@@ -65,6 +65,9 @@ input (`confirmsX == true`) standing in for the rule. Never move the rule into `
 `implementation hint` prose; prose alone leaves the rule unenforced in rendered scope.
 
 For eligible command reads, declare `command reads protected` at the application root.
+A command that declares protected reads must not also declare `concurrency` (PLAY0783).
+A production's `for` must resolve to the command's scalar identifier: one command writes
+one stream declaratively.
 Retain absence/conflict specifications and verify whether the selected renderer preserves protection.
 Semantic Host/executor support has separate severity and outside-append limits. A payload-keyed
 fan-in such as the course-capacity example remains refused; the preamble is not a
