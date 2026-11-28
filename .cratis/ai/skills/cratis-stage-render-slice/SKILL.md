@@ -1,6 +1,6 @@
 ---
 name: cratis-stage-render-slice
-description: Use when an implementer needs to invoke Stage generation and review the generated target. Not for implementing the working outcome by hand (use cratis-platform-deliver-slice).
+description: Use when an implementer needs to invoke Stage generation and review the generated target. Not for implementing the working outcome by hand.
 compatibility: Requires the Cratis CLI and the toolchain named by the generated application README.
 ---
 

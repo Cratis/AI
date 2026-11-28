@@ -2,7 +2,7 @@
 
 Prerequisite: an Arc host with the command registered; `ICommandPipeline` comes from dependency injection.
 
-Inject `ICommandPipeline` into the service that initiates registration. In a reactor, return the command invocation instead of injecting the pipeline; see `cratis-chronicle-react-to-fact`. `Execute(command)` creates its own service scope. Await the result before recording the import as successful.
+Inject `ICommandPipeline` into the service that initiates registration. In a reactor, return the command invocation instead of injecting the pipeline; see `cratis-chronicle-react-to-fact` (in `cratis/chronicle`). `Execute(command)` creates its own service scope. Await the result before recording the import as successful.
 
 `RegisterAuthor` and `AuthorId` are the declared command and its identity. In `Features/Authors/Registration/AuthorImporter.cs`, using the `Cratis` global usings:
 
@@ -47,7 +47,7 @@ Inspect the final result: `!IsAuthorized` means access was denied, `!IsValid` po
 | `IsMissingHandler` | No handler is registered. A deployment fault, not a domain refusal. |
 | `HasExceptions` | Execution faulted. |
 
-`result.GetRefusal()` returns a typed `CommandRefusal` for an authorization, constraint or rule refusal and `null` for success or a fault. Branch on it and on the typed validation data, not on rendered message text. For returned reactor commands, see "Handle a refused follow-up command" in `cratis-chronicle-react-to-fact`.
+`result.GetRefusal()` returns a typed `CommandRefusal` for an authorization, constraint or rule refusal and `null` for success or a fault. Branch on it and on the typed validation data, not on rendered message text. For returned reactor commands, see "Handle a refused follow-up command" in `cratis-chronicle-react-to-fact` (in `cratis/chronicle`).
 
 An ordinary nested Chronicle command joins the outer command's transaction even when it uses a different DI scope. A successful child result is not a commit; a later outer refusal or fault discards the child's pending events. Await the child and inspect and propagate failure. Use one outer command when the effects must be atomic; use separate top-level executions when they are independent. In a pipeline spec, let the child succeed, then refuse the outer command and assert that no child event persisted rather than checking only the child result. `Recovery` and `OperationOutcomes` are server-side observations and are not part of the HTTP response.
 

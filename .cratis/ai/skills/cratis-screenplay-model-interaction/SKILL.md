@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-model-interaction
-description: Use when a modeler needs to bind a Screenplay form or screen to an operation, navigation destination or performer-specific action. Not for React bindings; use the `cratis-arc-react-bind-slice` skill (installed by the `cratis/arc/react` profile) for those.
+description: Use when a modeler needs to bind a Screenplay form or screen to an operation, navigation destination or performer-specific action. Not for React bindings.
 compatibility: Requires the Screenplay CLI.
 ---
 

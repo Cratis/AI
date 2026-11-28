@@ -13,13 +13,18 @@ the registry descriptor can lag the release; do not treat its version or image a
 
 `cratis ai` installs complete, profile-selected descriptors for harnesses with a supported adapter. The corpus catalog includes Screenplay, CodeScene and Playwright, not Chronicle or Studio. Selecting a Chronicle profile does not launch this server. Native Pi registration is separate from those CLI harness adapters; confirm the configured server with `tools/list` before requesting a read.
 
-For unset connection values: explicit options → `CHRONICLE_CONNECTION_STRING`
-→ active CLI context (`~/.cratis/config.json`) → development defaults
-(`chronicle://localhost:35000`, store `default`, namespace `Default`).
-`UseCliConfiguration=false` disables CLI inheritance. A Docker container sees
-only its own configuration unless host paths are mounted. Keep credentials in
-a secret store or environment, never committed configuration. Profile/policy
-settings do not fall back to CLI contexts or development credentials.
+The first nonempty connection string wins:
+
+1. The MCP `ConnectionString` option. Set it through `Cratis__Chronicle__Mcp__ConnectionString` or in the file selected by `--config /absolute/path` (or `CHRONICLE_MCP_CONFIG`). Environment options override the file. The server does not load `appsettings.json` automatically.
+2. `CHRONICLE_CONNECTION_STRING`.
+3. The server from the selected CLI context (the active context unless `Context` is set). This requires `UseCliConfiguration=true` and an absolute `CliConfigurationPath` visible to the MCP process.
+4. `chronicle://localhost:35000`, only if `UseDevelopmentCredentials=true`. With no match, connection resolution fails.
+
+Both opt-ins default to `false`. A selected destination still needs usable credentials. The event store and namespace resolve from
+explicit options, then the selected CLI context if enabled, then `default` and
+`Default` respectively. Keep credentials in a secret store or environment,
+never committed configuration. Profile/policy settings do not fall back to CLI
+contexts or development credentials.
 
 ## Mutation policy
 

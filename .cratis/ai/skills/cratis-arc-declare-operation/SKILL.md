@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-declare-operation
-description: Use when a developer needs an Arc command to call an external provider before it commits, with a way to undo that call if the command fails. Not for work after commit (use cratis-chronicle-react-to-fact).
+description: Use when a developer needs an Arc command to call an external provider before it commits, with a way to undo that call if the command fails. Not for work after commit.
 compatibility: Requires an Arc backend whose SDK supports command operations.
 ---
 

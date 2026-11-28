@@ -1,6 +1,6 @@
 ---
 name: cratis-specifications-test-typescript-behavior
-description: Use when a TypeScript library author needs to isolate a calculation, serializer or service decision in the package runner. Not for mounting application UI (use cratis-specifications-test-application-ui).
+description: Use when a TypeScript library author needs to isolate a calculation, serializer or service decision in the package runner. Not for mounting application UI.
 compatibility: Requires the application’s TypeScript test project and its installed runner.
 ---
 
@@ -15,3 +15,5 @@ For example, to specify that a serializer preserves an empty collection, pass an
 Use Chai’s `should` when the package setup installs it; promise and spy assertions need their corresponding plugins, and metadata-dependent code needs the package’s reflection setup. Use `expect` where adjacent tests already use it. Restore timers and stubs before leaving the suite. Run the package’s configured test project and confirm that the new case is collected: a green run of a different project proves nothing.
 
 Do not assume every local `given` has the same constructor signature: the Components helper passes the registered suite, whereas the Fundamentals serializer fixture creates a parameterless context. Copy the import and signature from the package whose tests will actually run.
+
+For mounting the application UI, use `cratis-specifications-test-application-ui` (in `cratis/application/react`).

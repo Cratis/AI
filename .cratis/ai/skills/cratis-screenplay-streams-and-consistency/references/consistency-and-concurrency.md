@@ -56,7 +56,7 @@ observed legacy check from verified atomic protection.
 | a value across all sources | `unique <prop> on <Event>` | value owned by one source; same source may re-claim |
 | a fact at most once per source; mutually exclusive facts | `unique event` (+ `released by`) | covers simple lifecycle transitions |
 | state-dependent rule (balance, capacity, "only if approved") | eligible `reads` + `require` under `command reads protected` (v25) | required absence rejects; matching intervening facts conflict. Payload-key fan-in, joins, reducers and other refused shapes remain target gaps |
-| a view (read model) | unguarded materialized reads are not protection | legacy command and trigger reads remain unprotected; protected-read rendering needs Stage 4.138.0 (STAGE-ESM-044 otherwise); semantic Host/executor evidence is not generated-app protection |
+| a view (read model) | unguarded materialized reads are not protection | legacy command and trigger reads remain unprotected; semantic Host/executor evidence is not generated-app protection |
 
 ## 3. Record each state-dependent rule that the model cannot enforce
 Never accept the caller's copy of the state: `currentStatus Status` on the command with
@@ -65,7 +65,7 @@ input (`confirmsX == true`) standing in for the rule. Never move the rule into `
 `implementation hint` prose; prose alone leaves the rule unenforced in rendered scope.
 
 For eligible command reads, declare `command reads protected` at the application root.
-Retain absence/conflict specifications and verify target consistency separately. Stage admits v25 and renders protected reads from 4.138.0 (STAGE-ESM-044 otherwise).
+Retain absence/conflict specifications and verify whether the selected renderer preserves protection.
 Semantic Host/executor support has separate severity and outside-append limits. A payload-keyed
 fan-in such as the course-capacity example remains refused; the preamble is not a
 blanket admission of arbitrary projections.
@@ -136,8 +136,6 @@ For each enforced or recorded rule write three short scenarios:
   When a command's protected read changed and its uniqueness constraint is violated in the same
   commit, the observable refusal is the constraint refusal, not the concurrency conflict: assert
   the constraint's message in the `then` expectation.
-  Requires Screenplay 4.245.0 (`screenplay --version`);
-  older reference evaluators report the concurrency conflict.
 - **retry** (same request and operation identity, after a lost reply) -> must not record a
   second occurrence, without blocking a different legitimate operation. A once-only fact uses
   `unique event`; a repeatable operation needs an operation identity and target-side
@@ -176,7 +174,6 @@ behaviour. Write the answer in the slice `documentation`.
   The reference evaluator defers the child until its original parent exists. A parent
   that never arrives leaves the child absent; an ambiguous parent still fails closed.
   This is reference execution, not a Chronicle runtime/race proof. Use [cratis-screenplay-specify-outcome](../../cratis-screenplay-specify-outcome/SKILL.md) to run the outcome specifications.
-  Requires Screenplay 4.149.1 or later (`screenplay --version`) for child-before-parent ordering.
 - Constraints are evaluated in append order, including earlier appends of the same command.
 
 ## 8. Projection lag and rebuild

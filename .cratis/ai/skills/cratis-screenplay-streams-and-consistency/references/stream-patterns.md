@@ -203,6 +203,7 @@ Ask for each stream:
   (per source type or stream) cannot be declared yet.
 - `unique <prop> on <Event>`: the value belongs to one source; that source may re-claim it,
   and a new value from the same source frees the old one. Nulls are skipped.
+- Constraint names are application-wide. Name an event property directly, not a nested path; do not mix event and property rules under one name. `ignore casing` applies only to property rules.
 - `unique event <Event>`: at most once per source. Several `unique event` lines under one
   name are mutually exclusive until `released by`. This is how simple lifecycle rules
   ("one result per attempt", "withdraw once") can be enforced atomically today.
@@ -214,9 +215,7 @@ Some event stores decide consistency by a query over tagged events instead of on
 (often called dynamic consistency boundaries). Chronicle's concurrency scopes can narrow a
 check to event types, source type or stream (`concurrency` block, Screenplay
 `commands.md`). Legacy concurrency metadata still fails binding (PLAY0271),
-but sources/streams/routes bind and reference-execute as ESM v8 on 4.125.0.
-Route admission does not make a view read protected. The CLI reaches Stage construct checks
-through v10. Model the stream by business
+but sources, streams and routes can bind without it. Route admission does not make a view read protected. Model the stream by business
 identity; when a rule truly needs a cross-stream decision, record it (see
 `consistency-and-concurrency.md`) rather than inventing a construct.
 

@@ -1,6 +1,6 @@
 ---
 name: cratis-observability
-description: Use when an application or kernel must export traces, metrics and logs across services or change published telemetry. Not for inspecting a Chronicle observer checkpoint (use cratis-chronicle-inspect-observer).
+description: Use when an application or kernel must export traces, metrics and logs across services or change published telemetry. Not for inspecting a Chronicle observer checkpoint.
 compatibility: An OpenTelemetry-compatible collector and access to the application's runtime configuration.
 ---
 

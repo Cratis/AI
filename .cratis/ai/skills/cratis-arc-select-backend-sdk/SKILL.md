@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-select-backend-sdk
-description: Use when a developer needs to choose an Arc backend or run a native command in Node, Kotlin, Java, Elixir or Go. Not for the Chronicle client lifecycle (use cratis-chronicle-select-client).
+description: Use when a developer needs to choose an Arc backend or run a native command in Node, Kotlin, Java, Elixir or Go. Not for the Chronicle client lifecycle.
 compatibility: Requires the toolchain for the selected host.
 ---
 

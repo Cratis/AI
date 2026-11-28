@@ -1,6 +1,6 @@
 ---
 name: cratis-components-display-list
-description: Use when a developer displays generated query results in a DataPage table with columns, selection or row actions. Not for custom markup around a query hook (use cratis-arc-react-bind-slice).
+description: Use when a developer displays generated query results in a DataPage table with columns, selection or row actions. Not for custom markup around a query hook.
 compatibility: Requires @cratis/components and @cratis/arc.react.
 ---
 
@@ -46,6 +46,7 @@ By default, search and column filters match only the loaded page. Set `globalFil
 
 ## Related skills
 
+- For custom markup around a query hook, see `cratis-arc-react-bind-slice` (in `cratis/arc/react`).
 - [Explore data](../cratis-components-explore-data/SKILL.md) when readers need to group records by category or browse dated versions of one record.
 
 - [Confirm a row action](../cratis-components-coordinate-feedback/SKILL.md)

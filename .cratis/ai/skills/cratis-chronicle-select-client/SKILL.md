@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-select-client
-description: Use when choosing a Chronicle dependency for an application or a protocol inspection tool. Not for choosing an HTTP command or query host (use cratis-arc-select-backend-sdk).
+description: Use when choosing a Chronicle dependency for an application or a protocol inspection tool. Not for choosing an HTTP command or query host.
 compatibility: The chosen language toolchain and a versioned Chronicle release.
 ---
 

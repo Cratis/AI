@@ -77,7 +77,7 @@ Check relevant Markdown/LLM exports for lost boundaries or duplicate/misleading
 labels. Rendering success does not establish export correctness, citation
 resolution, runtime behavior or assistant answer quality. Use
 [reader review](reader-review.md) for an uncoached task attempt, and the
-**cratis-llm-friendly-documentation** skill for bounded retrieval/citation work.
+`cratis-llm-friendly-documentation` skill for bounded retrieval/citation work (in `cratis/documentation`, if installed).
 
 ## Maturity
 

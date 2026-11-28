@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-authorize-request
-description: Use when a developer needs to require sign-in or restrict an Arc command or query by role or policy. Not for selecting a tenant (use cratis-arc-isolate-tenant).
+description: Use when a developer needs to require sign-in or restrict an Arc command or query by role or policy. Not for selecting a tenant.
 compatibility: Requires an Arc backend whose host already authenticates callers.
 ---
 

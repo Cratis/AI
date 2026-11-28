@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-validate-command
-description: Use when a developer needs an Arc command to reject invalid input or refuse a business rule before its handler runs. Not for uniqueness across writers (use cratis-chronicle-constrain-append).
+description: Use when a developer needs an Arc command to reject invalid input or refuse a business rule before its handler runs. Not for uniqueness across writers.
 compatibility: Requires an Arc backend with the command already declared.
 ---
 

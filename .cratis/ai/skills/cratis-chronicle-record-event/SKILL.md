@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-record-event
-description: Use when declaring a Chronicle event, appending it from a standalone writer or checking its accepted position. Not for returning a fact from an Arc command (use cratis-arc-declare-command).
+description: Use when declaring a Chronicle event, appending it from a standalone writer or checking its accepted position. Not for returning a fact from an Arc command.
 compatibility: A supported application client and access to the intended kernel.
 ---
 

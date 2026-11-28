@@ -17,10 +17,10 @@ placement, navigation, and rendering.
 
 Read this skill to plan the reader journey, then read
 **cratis-engineering-docs-authoring** to draft from product evidence,
-**cratis-technical-examples** to verify code, commands, configuration and output,
-and **cratis-llm-friendly-documentation** when discovery or exported representations
-are involved. Read **cratis-writing-voice-and-cadence** before revising existing
-prose. Skill availability is not evidence that its instructions were read.
+**cratis-technical-examples** to verify code, commands, configuration and output.
+If installed, also read `cratis-llm-friendly-documentation` for discovery or exported
+representations and `cratis-writing-voice-and-cadence` before revising prose (both in
+`cratis/documentation`). Skill availability is not evidence that its instructions were read.
 Before drafting or revising explanations beside examples, read and apply
 [Explaining code](../cratis-engineering-docs-authoring/references/explaining-code.md).
 Use its worked transformations to choose the detail that carries the explanation;

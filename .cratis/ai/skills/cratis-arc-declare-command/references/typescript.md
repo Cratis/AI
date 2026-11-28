@@ -32,7 +32,7 @@ When observers must see an append before the reply, `completionTimeoutMs` bounds
 
 An optional `provide()` runs on the same command instance after authorization and validation, before `handle()`. A plain return value is the first `handle()` argument, before injected services. For several prepared values, return `tuple(a, b)` and bind each handler parameter explicitly: `@inject(provided(A), commandContext(), provided(B))` supplies the two prepared instances by runtime type and the context between them. Use service tokens for injected services. On a command, use `@inject` only on `provide()` or `handle()`; the preparation method itself cannot consume a `provided(...)` token.
 
-Return `rejected(validation(...))` from `provide()` when the prepared record is missing: the caller receives 400 and `handle()` is not called. Prove both outcomes in the spec. Hand off severity and rejection details to “Reject from `provide()` or `handle()`” in `cratis-arc-validation-typescript`.
+Return `rejected(validation(...))` from `provide()` when the prepared record is missing: the caller receives 400 and `handle()` is not called. Prove both outcomes in the spec. For severity and rejection details, read “Reject from `provide()` or `handle()`” in `cratis-arc-validation-typescript` (in `cratis/arc/server-typescript`). If it is not installed, use the rejection pattern above and the TypeScript reference in `cratis-arc-validate-command` for field rules.
 
 ## Route and protect returned events
 
@@ -51,4 +51,4 @@ return eventsWithConcurrencyScopes([
 });
 ```
 
-Use `cratis-chronicle-protect-decision` for the design. With `ChronicleKernelScenario`, advance a guarded history after observation and assert that the stale-position refusal appends nothing from the batch to either history.
+Use the `cratis-chronicle-protect-decision` skill (in `cratis/chronicle`) for the design. With `ChronicleKernelScenario`, advance a guarded history after observation and assert that the stale-position refusal appends nothing from the batch to either history.

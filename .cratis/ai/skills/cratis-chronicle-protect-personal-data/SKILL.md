@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-protect-personal-data
-description: Use when marking personal fields, releasing an encrypted read model or evaluating subject-key erasure. Not for deciding who may access a profile (use cratis-arc-authorize-request).
+description: Use when marking personal fields, releasing an encrypted read model or evaluating subject-key erasure. Not for deciding who may access a profile.
 compatibility: A supported application client and access to the intended kernel.
 ---
 

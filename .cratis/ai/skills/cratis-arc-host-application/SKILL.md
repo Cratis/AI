@@ -1,13 +1,13 @@
 ---
 name: cratis-arc-host-application
-description: Use when starting an Arc application and verifying that its host serves a registered endpoint. Not for connecting a Chronicle kernel (use cratis-chronicle-connect-application).
+description: Use when configuring or starting an Arc application and verifying that its host serves a registered endpoint. Not for connecting a Chronicle kernel.
 ---
 
 # Start and verify the registered host
 
 Start with one finite query or command that needs no external store. Read the recipe for the module that serves requests, not the language of its client:
 
-- For an ASP.NET Core web project, read [C#](references/csharp.md).
+- For an ASP.NET Core web project, read [C#](references/csharp.md) ([configuration and defaults](references/csharp-configuration.md)).
 - For a Node server package, read [TypeScript](references/typescript.md).
 - For Spring Boot with Kotlin sources, read [Kotlin](references/kotlin.md).
 - For Spring Boot with Java sources, read [Java](references/java.md).

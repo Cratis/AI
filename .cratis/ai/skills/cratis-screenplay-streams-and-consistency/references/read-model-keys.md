@@ -3,9 +3,7 @@
 
 # Read-model keys: one id, flat parts or a composite-typed key
 
-Requires Screenplay 4.204.0 (ESM v27; `screenplay --version`) for a read model with two or
-more `key` marks; older binders refuse it with PLAY0268. A read model with one `key` mark
-keeps its earlier version and bytes.
+Multiple `key` marks use ESM v27.
 
 A read model's key says which instance a lookup or projection reaches. It is not a stream
 identity and not an atomic decision point: choose it after the streams, and keep invariants
@@ -39,12 +37,9 @@ composite type only to carry flat parts: both hide the identity the model should
   (PLAY0271, PLAY0781 reason `by-parts`, or PLAY0268 for a producing reaction), so decide on a stream
   the command owns instead, or restructure the read. Do not drop the read to bind.
 - **Limits.** Joins, `children`, `nested`, `every`, `all`, `variant` and reducers on the
-  composite-keyed view are PLAY0268. Stage v4.197.0 renders bounded scoped
-  composite-key projections and equality-filtered lists; unsupported shapes retain
-  STAGE-ESM-048 and single-instance lookup by parts retains STAGE-ESM-047.
-  DateTime parts and decimal parts (a `Decimal` primitive or a concept over
-  `Decimal`) are refused STAGE-ESM-048; a decimal part can split `1.0` and `1.00`
-  into two instances on replay. Choose a non-decimal key part.
+  composite-keyed view are PLAY0268. Check the exact shape against the target
+  renderer before promising delivery. Avoid decimal parts: `1.0` and `1.00`
+  can split into two instances on replay.
   Semantic Host support does not imply specification-executor support for
   multi-part keys. Check target admission with the `cratis-stage-render-slice` skill (in `cratis/stage`).
 

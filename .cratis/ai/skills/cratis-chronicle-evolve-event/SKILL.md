@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-evolve-event
-description: Use when evolving a stored event shape without breaking history or deployed readers, or planning an explicitly authorized historical repair. Not for changing a relational schema (use cratis-arc-migrate-relational-schema).
+description: Use when evolving a stored event shape without breaking history or deployed readers, or planning an explicitly authorized historical repair. Not for changing a relational schema.
 compatibility: A supported application client and access to the intended kernel.
 ---
 

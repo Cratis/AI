@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-isolate-tenant
-description: Use when resolving a request tenant, checking membership or isolating a background job's storage scope. Not for choosing a database server (use cratis-arc-connect-storage).
+description: Use when resolving a request tenant, checking membership or isolating a background job's storage scope. Not for choosing a database server.
 ---
 
 # Resolve and verify tenant scope

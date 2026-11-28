@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-diagnose-live-query
-description: Use when a live Arc query shows its first result but a later change never reaches the client. Not for declaring the query (use cratis-arc-expose-query).
+description: Use when a live Arc query shows its first result but a later change never reaches the client. Not for declaring the query.
 compatibility: Requires a running Arc backend, its database and credentials for the affected caller.
 ---
 

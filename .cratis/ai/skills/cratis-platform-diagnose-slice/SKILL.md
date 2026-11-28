@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-diagnose-slice
-description: Use when a slice outcome is missing or stale and the failing boundary is unknown. Not for a confirmed correct stored row and stale live view (use cratis-arc-diagnose-live-query) or a confirmed observer failure (use cratis-chronicle-inspect-observer).
+description: Use when a slice outcome is missing or stale and the failing boundary is unknown. Not for a confirmed correct stored row and stale live view (use cratis-arc-diagnose-live-query) or a confirmed observer failure.
 compatibility: Chronicle diagnostics below use the Cratis CLI 3.154.2.
 ---
 

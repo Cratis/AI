@@ -25,18 +25,12 @@ Confirm scope, bound each read, check each follow-up call independently, and kee
 
 ## Confirm the target first
 
-Unset connection values resolve in this order: explicit MCP options
-(environment or `appsettings.json`), `CHRONICLE_CONNECTION_STRING`, the active
-CLI context in `~/.cratis/config.json`, then `chronicle://localhost:35000` with
-development credentials. Default event store/namespace are `default`/`Default`.
+Set the connection, event store and namespace explicitly for the intended target.
+CLI configuration and development credentials are both off by default. If CLI
+configuration is enabled, the selected context may point to production. Confirm
+the resolved target before reads as well as writes.
 
-**The active CLI context may be production.** A locally launched MCP server can
-silently inherit it. Set `Cratis__Chronicle__Mcp__UseCliConfiguration=false` and
-explicit connection/store/namespace settings when inheritance is not intended.
-Reconfirm resolved scope before reads as well as writes. Docker does not see the
-host's `~/.cratis` unless it is mounted.
-
-Read [deployment and authorization](references/deployment.md) when configuring
+Read [connection precedence and authorization](references/deployment.md) when configuring
 a server or interpreting a denial. `cratis ai` does not register Chronicle MCP;
 manual stdio registration is a separate, explicitly requested setup action.
 

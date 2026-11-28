@@ -1,6 +1,6 @@
 ---
 name: cratis-modeling-trace-existing-behavior
-description: Use when an existing application with source or shipped evidence needs a candidate event model, or its behavior must be compared with an agreed model. Not for inferring intent from a recording (use cratis-screenplay-recover-intent).
+description: Use when an existing application with source or shipped evidence needs a candidate event model, or its behavior must be compared with an agreed model. Not for inferring intent from a recording.
 ---
 
 # Trace one journey through existing code

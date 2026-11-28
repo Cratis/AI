@@ -158,8 +158,7 @@ integration support.
   internal step.
 - Treat a public event like a published API: evolution follows `evolution.md` with the
   consumers named, and breaking changes become new events.
-- Events are private by default. Mark a public contract with `public event X` (ESM v9, released in
-  Screenplay 4.117.0); declare a foreign public event's shape locally with `event X from "store"`.
+- Events are private by default. Mark a public contract with `public event X` (ESM v9); declare a foreign public event's shape locally with `event X from "store"`.
   A command never produces a public event (PLAY0607/0613); crossing the boundary is a `Translate`
   slice with an explicit direction. Use [cratis-screenplay-model-translation](../../cratis-screenplay-model-translation/SKILL.md) to declare it. Nothing checks
   that the foreign shape matches the other store, so name consumers in the event’s `documentation`

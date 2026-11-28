@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-specify-outcome
-description: Use when a modeler needs Given/When/Then examples for success or refusal in a Screenplay .play slice. Not for exercising a running backend (use cratis-specifications-exercise-backend).
+description: Use when a modeler needs Given/When/Then examples for success or refusal in a Screenplay .play slice. Not for exercising a running backend.
 compatibility: Requires the Screenplay CLI.
 ---
 

@@ -62,15 +62,11 @@ retain earlier versions, bytes and revisions. MCP's
 compatibility `eventPinWarnings` array is empty.
 
 Consumers must explicitly admit v16 and preserve `storedName`, or refuse it.
-A renderer that stops before v16 does not: it emits argument-free `[EventType]`, and a CLI
-bundle can carry an older compiler. Do not
-promise rendered storage compatibility or remove the pin to make rendering pass.
+Check the rendered event type against the stored name. Do not promise storage compatibility or remove the pin to make rendering pass.
 A passing reference specification is not a stored-history test: reference facts
 still use contract/display names. If an older renderer already stored events under
 the new name, switching the stored type needs a reviewed baseline correction or
 data migration, not a silent re-render.
-
-Requires Screenplay 4.152.0 or later (`screenplay --version`) for `storedName` (ESM v16) and 4.153.0 or later for the release baseline.
 
 Source and stream stored names already travel in ESM v8; stream `All` remains reserved regardless of a pin.
 
@@ -130,6 +126,8 @@ The owning session, or an agent explicitly assigned the rename, applies identity
 Complete compiled example: `evolution-example.md` (generation, rename pin, meaning change).
 
 ## Generations, pins and storedName diagnostics
+
+An event property cannot declare `identifier` (PLAY0019). If PLAY0469 flags a duplicated source ID in possibly stored payload, draft a removal in a new generation rather than editing the stored declaration.
 
 - Generations are declared in full, numbered 1..N without gaps, in the same slice
   (PLAY0446-0448). Referencing a removed property is PLAY0273; a `given` needing a previous-generation

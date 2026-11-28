@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-start-application
-description: Use when scaffolding a new Cratis application in .NET, Kotlin, or Java. Not for checking an existing host's Chronicle connection (use cratis-platform-configure-environment).
+description: Use when scaffolding a new Cratis application in .NET, Kotlin, or Java. Not for checking an existing host's Chronicle connection.
 ---
 
 # Scaffold and run a local Cratis application

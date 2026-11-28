@@ -119,12 +119,8 @@ module Billing
   the consumer keys on.
 - Both sides run in the reference evaluator: the producer's publication
   specification, and the consumer's capture over events, which a specification
-  drives by presenting the consumed public event (`when append <Event>`;
-  Requires Screenplay 4.171.0).
+  drives by presenting the consumed public event (`when append <Event>`).
 - Use [cratis-screenplay-model-translation](../../cratis-screenplay-model-translation/SKILL.md) to declare the contract crossing with an explicit direction.
-
-Requires Screenplay 4.117.0 or later (`screenplay --version`) for public events,
-origins and direction (ESM v9).
 
 ## Diagnostics at the service boundary
 
@@ -141,7 +137,6 @@ origins and direction (ESM v9).
 One capture reads one origin: split a capture whose `from` events come from several
 origins into one capture per origin (`PLAY0687`). Chronicle realizes one capture as one inbox observer and refuses a mixed capture at runtime.
 
-Requires Screenplay 4.155.0 or later for `PLAY0687`; older compilers accept a mixed capture silently, so check origins by review there.
 
 ## Tooling: one workspace and one verdict set per service
 

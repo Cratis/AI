@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-deploy-kernel
-description: Use when an operator needs to run a Chronicle kernel container, configure production storage and TLS, or diagnose a readiness probe. Not for registering an application client (use cratis-chronicle-connect-application).
+description: Use when an operator needs to run a Chronicle kernel container, configure production storage and TLS, or diagnose a readiness probe. Not for registering an application client.
 compatibility: Docker, curl, and a Chronicle image release matching the application.
 ---
 

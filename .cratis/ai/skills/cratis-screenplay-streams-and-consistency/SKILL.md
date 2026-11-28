@@ -89,44 +89,10 @@ Unattended work takes the conservative option and marks it `ASSUMED` in model
 
 ## Rules
 
-**Compiler contracts** (diagnostics; check binding and renderer admission separately)
-- `identifier` on an event property is PLAY0019; the source id is never payload by declaration.
-  Copying it as a payload value is PLAY0469 (information, warning for inline events);
-  for a possibly stored contract, retire it as an evolution draft with `propose-property`
-  `remove` + `newGeneration: true`, not by editing the event in place. Use [cratis-screenplay-edit-workspace](../cratis-screenplay-edit-workspace/SKILL.md) for typed edits.
-- In the executable model a production's `for` must resolve to the command's scalar identifier:
-  one command writes one stream declaratively; described handlers bind v23 but
-  their payload-only contract does not grant arbitrary destinations.
-- Constraint names are application-wide identities (PLAY0392); properties must be declared
-  directly on the event (PLAY0391); never mix event and property rules under one name (PLAY0135);
-  `ignore casing` is not allowed on `unique event` (PLAY0393).
-- Generations are declared in full, numbered 1..N without gaps, in the same slice (PLAY0446-0448); `id` pins are shared by all generations and unique application-wide (PLAY0472); `storedName` needs ESM v16. See `references/evolution.md` ("Generations, pins and storedName diagnostics").
-
-- Application-root `command reads protected` admits eligible reads and single-level
-  requirement/mapping paths (v25). Absence rejects, matching decide/commit changes
-  conflict. Legacy reads remain PLAY0271/PLAY0268; `concurrency` remains unbound and
-  combining it with protected reads is PLAY0783. Stage rendering requires 4.138.0 or later
-  (STAGE-ESM-044 otherwise); the v25 pair itself is admitted. A rule that lives only in
-  `description` text is unenforced in rendered code.
-- `pii` and `secret` bind as ESM v13;
-  enum/identity compliance and protected events with explicit subject marks still refuse PLAY0268.
-  Legacy markers are
-  deprecated (PLAY0565). Never remove protection to pass a tool. PLAY0515 also refuses
-  scalar/composite stream-id types and route mapping sources, including nested paths.
-- Stream-id literals must be nonempty NFC text; composite ids use at least two named scalar parts; PLAY0504 is an error for route/destination type mismatch; a stored stream name exactly `All` (and a stored source name exactly `Default`) is refused with PLAY0802, including via an `id` pin (rename via `propose-rename`; a pin away from `All` is valid). Read [references/stream-id-rules.md](references/stream-id-rules.md) when choosing stream-id types, literals, composite ids or renaming a stream.
-
-- Chronicle limits: before 19.59.6 (InMemory: 19.59.3) the SQL and InMemory providers do not settle unique claims (see the Requires line below);
-  index updates run after commit and may fail silently; composite values can
-  collide on the separator. A declared constraint is a declaration, not a runtime test.
-- `[ProtectedDecision]` ships in Arc and Stage's rendered package set. It is not emitted protection: gap-fill must enroll an admitted
-  decision read, or redesign the stream/identity when the shape is refused
-  (`references/consistency-and-concurrency.md`, section 3).
-
-Requires Screenplay 4.150.0 or later (`screenplay --version`) for the `All` stored-stream refusal, 4.152.0 or later for `storedName` (ESM v16) and 4.153.0 or later for the release baseline.
-
-Requires Arc 22.39.0 or later and Chronicle 19.23.0 or later for `[ProtectedDecision]`.
-
-Requires Chronicle 19.59.6 or later (19.59.3 for the InMemory provider) for the SQL provider to settle unique-constraint claims; before it, two concurrent appends can both claim one value.
+- Check compiler binding and renderer admission separately. For protected reads, retain the absence and conflict specs and verify that the chosen target preserves protection. See [consistency and concurrency](references/consistency-and-concurrency.md) for admitted shapes and refusals.
+- `pii` and `secret` concept markers bind as ESM v13 in a model that uses no newer feature. Compliance on identifiers or enums is refused, as are explicit subject marks on events carrying PII or a subject-scoped secret. Never remove compliance to pass a tool.
+- For stream identities, check [stream ID rules](references/stream-id-rules.md). For generation or stored-name changes, check [event evolution](references/evolution.md) before applying an identity-aware edit. Do not remove stored payload in place.
+- Verify contention against the application's store provider. A declared constraint and a passing sequential specification do not establish that competing writes are resolved by the runtime.
 
 **Modeling defaults** (deviate with a recorded reason)
 - One business identity per stream; cross-stream references are payload properties.
@@ -165,16 +131,15 @@ Do not report done until all hold; otherwise report what is open:
 - Report the compiler result (warnings as errors), executable diagnostics, binding, reference specifications, and delivery (admission, publication, build and tests) separately, naming the tool/version or why a check did not run.
 
 ## Verify
-- Run the compile check on the model (V1, warnings as errors) and state the tool and version;
-  say what was not run. Parsing and binding do not execute specifications, and sequential
-  specifications do not prove race safety.
+- Compile with the CLI-bundled compiler, with warnings treated as errors. Read any refusal
+  before editing. Report the tool and version and say what was not run. Parsing and binding
+  do not execute specifications; sequential specifications do not prove race safety.
 - Value uniqueness: a competing-claim spec (another source, `when <Command>`, earlier fact as
   `given`); once-only facts: the same source repeating; release and reclaim when declared. Pin the
   fixed message with `then error`. Report target-side concurrency evidence separately.
 - Retry answers cover a lost acknowledgement, reuse of the operation identity, conflicting
   payloads and duplicate intent under a new identity, where applicable.
-- Read [references/streams-example.md](references/streams-example.md) when designing stream membership, constraints or a recorded state-dependent rule; read [references/evolution-example.md](references/evolution-example.md) when planning a generation, identity-preserving rename or change of event meaning. Examples that compile (`references/streams-example.md`, `references/evolution-example.md`):
-  `bash` the repository's compile check over this skill folder.
+- Use the [streams example](references/streams-example.md) for stream membership, constraints or a recorded rule, and the [evolution example](references/evolution-example.md) for generations, renames or changed event meaning. Validate the streams example in source mode and the evolution example in executable mode.
 
 ## Route near misses
 Read [references/neighbouring-skills.md](references/neighbouring-skills.md) when the work is grammar, Chronicle C# compliance, reactions, slice design, review or rendering rather than stream and consistency decisions.

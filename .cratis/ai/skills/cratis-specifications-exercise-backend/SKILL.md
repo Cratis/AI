@@ -1,6 +1,6 @@
 ---
 name: cratis-specifications-exercise-backend
-description: Use when a backend author needs to check which event an Arc command appends, why it refuses input, or which row Chronicle projects. Not for a decision invoked without the pipeline (use cratis-specifications-isolate-behavior).
+description: Use when a backend author needs to check which event an Arc command appends, why it refuses input, or which row Chronicle projects. Not for a decision invoked without the pipeline.
 compatibility: Requires the test runner the application already uses and the Arc or Chronicle testing package released for its SDK, at the versions the application references.
 ---
 
@@ -12,7 +12,7 @@ Pick the harness by the guarantee the spec has to prove, not by the artifact's n
 - **Model or reaction scenario.** Where the SDK provides one, use it to check the row a projection or reducer produces, or the effect a reactor returns, from given events.
 - **Running kernel or HTTP host.** Use a kernel for persistence, discovery, delivery, or any store guarantee the SDK substitute omits, such as unsupported constraint shapes or concurrency rules. Use a hosted HTTP request for transport binding: passing a typed argument to the pipeline does not test JSON binding.
 
-A decision that can be invoked directly without the pipeline needs none of these.
+If the decision can be invoked without the pipeline, call it directly. For .NET examples, see `cratis-specifications-isolate-behavior` (in `cratis/specifications/dotnet`).
 
 Commit one spec per uncovered consequential rule, and add the accepted case only when the handler decides something. See the case defaults under "Verify what can go wrong" in the `general` rule; do not repeat a decision that a direct spec already covers. Use the `specs` rule to distinguish contract coverage from proposed cases.
 

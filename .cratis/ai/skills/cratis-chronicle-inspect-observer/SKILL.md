@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-inspect-observer
-description: Use when a Chronicle observer failure is confirmed and an operator needs to inspect its checkpoint or failed partitions. Not for a stale result with an unknown failing boundary (use cratis-platform-diagnose-slice).
+description: Use when a Chronicle observer failure is confirmed and an operator needs to inspect its checkpoint or failed partitions. Not for a stale result with an unknown failing boundary.
 compatibility: Access to observer diagnostics for the affected store and namespace.
 ---
 

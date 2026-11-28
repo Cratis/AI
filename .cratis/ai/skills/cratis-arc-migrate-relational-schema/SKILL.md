@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-migrate-relational-schema
-description: Use when a developer needs to generate, review or apply an EF Core migration to an existing relational database used by Arc. Not for changing the shape of a stored Chronicle event (use cratis-chronicle-evolve-event).
+description: Use when a developer needs to generate, review or apply an EF Core migration to an existing relational database used by Arc. Not for changing the shape of a stored Chronicle event.
 compatibility: Requires the application's relational EF provider, Cratis.Arc.EntityFrameworkCore, Microsoft.EntityFrameworkCore.Design and a matching dotnet-ef tool.
 ---
 

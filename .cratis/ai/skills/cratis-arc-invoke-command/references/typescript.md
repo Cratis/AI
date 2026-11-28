@@ -20,7 +20,7 @@ Spec the refusal through the command pipeline: for a verified caller denied by t
 
 ## Reactors that return commands (Chronicle)
 
-Return an Arc `@command()` instance or a non-empty array of commands only. Arc executes each through its full command pipeline. See `cratis-chronicle-react-to-fact` for handler matching and replay declarations; handlers receive parsed JSON content, not event-class instances. `ARCCHR0006` flags typed command-returning handlers with neither `@onceOnly()` nor an explicit replay handler. Ensure returned commands tolerate a failed partition re-delivering a batch whose earlier commands already succeeded. Spec replay and re-delivery separately: replay must not run a live command, and re-delivery must not repeat the committed effect.
+Return an Arc `@command()` instance or a non-empty array of commands only. Arc executes each through its full command pipeline. See `cratis-chronicle-react-to-fact` (in `cratis/chronicle`) for handler matching and replay declarations; handlers receive parsed JSON content, not event-class instances. `ARCCHR0006` flags typed command-returning handlers with neither `@onceOnly()` nor an explicit replay handler. Ensure returned commands tolerate a failed partition re-delivering a batch whose earlier commands already succeeded. Spec replay and re-delivery separately: replay must not run a live command, and re-delivery must not repeat the committed effect.
 
 With `@cratis/chronicle` 6.29.0 or later, opt in to `withChronicle({ ..., activateArtifactsInScopes: true })` on the Arc-owned client. Arc DI resolves reactors and reducers in one scope per delivered batch, with the Chronicle namespace as tenant and no principal. Explicit registrations win.
 
