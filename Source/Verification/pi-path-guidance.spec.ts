@@ -3,13 +3,13 @@
 
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import test, { after } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { DefaultResourceLoader, SettingsManager } from '@earendil-works/pi-coding-agent';
-import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
+import { DefaultResourceLoader, ExtensionRunner, SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
+import type { ExtensionAPI, ModelRegistry } from '@earendil-works/pi-coding-agent';
 import registerPathGuidance from '../../.cratis/ai/harnesses/pi/extensions/cratis-path-guidance/index.ts';
 import { standsDown } from '../../.cratis/ai/harnesses/pi/extensions/cratis-path-guidance/standDown.ts';
 import { skillsRead } from '../../.cratis/ai/harnesses/pi/extensions/cratis-path-guidance/skillReads.ts';
@@ -523,33 +523,53 @@ test('the skill selection path guidance uses equals the one @cratis/pi loads', (
     }
 });
 
-test('cratis-path-guidance loads through the Pi SDK and works without cratis-rules', async () => {
-    const project = mkdtempSync(join(tmpdir(), 'cratis-guidance-'));
-    const agentDirectory = mkdtempSync(join(tmpdir(), 'cratis-guidance-agent-'));
-    try {
-        const loader = new DefaultResourceLoader({
-            cwd: project,
-            agentDir: agentDirectory,
-            settingsManager: SettingsManager.inMemory(),
-            noExtensions: true,
-            noSkills: true,
-            noPromptTemplates: true,
-            noContextFiles: true,
-            additionalExtensionPaths: [join(extensionsRoot, 'cratis-path-guidance', 'index.ts')],
-        });
-        await loader.reload();
-        const { extensions, errors } = loader.getExtensions();
-        assert.deepEqual(errors, []);
-        assert.equal(extensions.length, 1);
-        assert.ok(extensions[0].path.endsWith('cratis-path-guidance/index.ts'));
-        const registered = [...extensions[0].handlers.keys()].sort();
-        assert.deepEqual(registered, ['before_agent_start', 'session_before_switch', 'session_compact', 'session_start', 'tool_result']);
-        assert.equal(extensions.some(extension => extension.path.includes('cratis-rules')), false);
-    } finally {
-        rmSync(project, { recursive: true, force: true });
-        rmSync(agentDirectory, { recursive: true, force: true });
-    }
-});
+for (const layout of ['managed', 'standalone']) {
+    test(`cratis-path-guidance announces the ${layout} policy directory without other extensions`, async () => {
+        const { workspace, project, corpus } = packagedWorkspace({});
+        const originalDirectory = process.cwd();
+        try {
+            const managed = layout === 'managed';
+            const rulesDirectory = managed ? join(project, '.cratis', 'ai', 'rules') : join(corpus, 'rules');
+            if (managed) cpSync(join(corpus, 'rules'), rulesDirectory, { recursive: true });
+            const extensionRoot = managed ? extensionsRoot : join(corpus, 'harnesses', 'pi', 'extensions');
+            process.chdir(project);
+            const loader = new DefaultResourceLoader({
+                cwd: project,
+                agentDir: join(workspace, 'agent'),
+                settingsManager: SettingsManager.inMemory(),
+                noExtensions: true,
+                noSkills: true,
+                noPromptTemplates: true,
+                noContextFiles: true,
+                additionalExtensionPaths: [join(extensionRoot, 'cratis-path-guidance', 'index.ts')],
+            });
+            await loader.reload();
+            const { extensions, errors, runtime } = loader.getExtensions();
+            assert.deepEqual(errors, []);
+            assert.equal(extensions.length, 1);
+            assert.ok(extensions[0].path.endsWith('cratis-path-guidance/index.ts'));
+            const registered = [...extensions[0].handlers.keys()].sort();
+            assert.deepEqual(registered, ['before_agent_start', 'session_before_switch', 'session_compact', 'session_start', 'tool_result']);
+
+            const runner = new ExtensionRunner(extensions, runtime, project, SessionManager.inMemory(project), {} as ModelRegistry);
+            runner.onError(error => assert.fail(error.error));
+            const result = await runner.emitToolResult({
+                type: 'tool_result', toolName: 'read', toolCallId: 'read-csharp', input: { path: 'Source/Thing.cs' },
+                details: undefined, isError: false, content: [],
+            });
+            const delivered = result?.content?.map(part => part.type === 'text' ? part.text : '').join('') ?? '';
+            assert.ok(delivered.includes(readFileSync(join(rulesDirectory, 'code-health.md'), 'utf8')));
+            const announced = [...delivered.matchAll(/^Cratis rules directory: (.+)$/gm)].map(([, directory]) => directory);
+            assert.equal(announced.length, 1, 'the rules directory is announced once for the batch');
+            assert.ok(isAbsolute(announced[0]));
+            assert.equal(realpathSync(announced[0]), realpathSync(rulesDirectory));
+            assert.ok(existsSync(join(announced[0], 'code-health-policy.txt')));
+        } finally {
+            process.chdir(originalDirectory);
+            rmSync(workspace, { recursive: true, force: true });
+        }
+    });
+}
 
 test('the packaged copy stands down whenever a managed installation already delivers path guidance', () => {
     const project = mkdtempSync(join(tmpdir(), 'cratis-guidance-'));

@@ -2,7 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import type { AiConfiguration } from './AiConfiguration.ts';
 import { corpusRoot } from './corpusRoot.ts';
 import { frontmatter } from './frontmatter.ts';
@@ -10,8 +10,8 @@ import { globToRegExp, universalGlobs } from './globs.ts';
 import type { ManagedRule } from './ManagedRule.ts';
 import { selectedProfileIds } from './skillSelection.ts';
 
-function rulesRoot(cwd: string): string {
-    const managedRoot = join(cwd, '.cratis', 'ai', 'rules');
+export function rulesRoot(cwd: string): string {
+    const managedRoot = resolve(cwd, '.cratis', 'ai', 'rules');
     return existsSync(managedRoot) ? managedRoot : join(corpusRoot, 'rules');
 }
 
