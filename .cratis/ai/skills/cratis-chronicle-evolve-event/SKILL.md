@@ -6,6 +6,8 @@ compatibility: A supported application client and access to the intended kernel.
 
 # Preserve the meaning of a stored generation
 
+For changing a relational schema, use `cratis-arc-migrate-relational-schema` (installed with `cratis/arc/ef-core`) if available.
+
 Keep the deployed event type ID. Give the changed shape its own generation and retain the previous shape. Specify both mappings; a split or default is not automatically reversible. Do not rewrite old history to make a current reader pass.
 
 - C# (`.csproj`): [define the C# migration](references/csharp.md).

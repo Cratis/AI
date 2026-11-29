@@ -6,6 +6,8 @@ compatibility: Requires the application's relational EF provider, Cratis.Arc.Ent
 
 # Add a column without losing existing rows
 
+For changing the shape of a stored Chronicle event, use `cratis-chronicle-evolve-event` (installed with `cratis/chronicle`) if available.
+
 Change the EF model and its mapping first. For example, add a nullable `Subtitle` to the existing `Books` entity. Use a nullable column when older rows have no meaningful value; do not invent a default solely to satisfy a constraint.
 
 1. From the backend project run `dotnet ef dbcontext info`. Confirm the intended context and provider. If the context is created by a design-time factory, supply the same maps, concept converters and GUID storage options as the host. Otherwise the scaffold may propose unrelated changes.

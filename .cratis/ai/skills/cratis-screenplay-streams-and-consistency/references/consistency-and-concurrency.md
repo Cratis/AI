@@ -40,11 +40,11 @@ Status describes how the model treats the requirement:
 - `eventual by choice`: the business accepts temporary disagreement; name detection, the
   compensating fact and the consequence that remains possible.
 
-`enforced` is a declaration, not a runtime test result. In Chronicle the kernel checks a
-constraint at append, but before Chronicle 19.59.6 (InMemory: 19.59.3) the SQL and InMemory providers do not settle unique claims,
-and index updates run after commit; composite values can collide when a component contains the separator; name the target's storage
-provider when you rely on a constraint, record runtime evidence separately, and never claim
-atomic index-and-append durability. Per row, cite the exact construct or description address
+`enforced` is a declaration, not a runtime test result. Chronicle checks a constraint at append
+and updates the index after commit. Composite values can collide when a component contains the
+separator. Name the target's storage provider when you rely on a constraint, record runtime
+evidence separately, and never claim atomic index-and-append durability.
+Per row, cite the exact construct or description address
 and the scenario names; on extracted models keep the legacy evidence locator and separate an
 observed legacy check from verified atomic protection.
 
@@ -101,14 +101,14 @@ b. **reservation by identity**: if the scarce things can be named (seat 1..N, sl
 c. **accept and compensate**: allow the over-commit, detect it in a view or automation and
    record a compensating fact (`EnrolmentWaitlisted`); only when the business agrees.
 
-Target realization (for the handoff, not the model): in an Arc/Chronicle target (Arc 22.39.0 or
-later, Chronicle 19.23 or later; see the Requires line below) the rule is a `[ProtectedDecision]` command reading `DecisionRead<T>` (or `IDecisionReads.Get<T>(key)` for
+Target realization (for the handoff, not the model): in an Arc/Chronicle target the rule is a
+`[ProtectedDecision]` command reading `DecisionRead<T>` (or `IDecisionReads.Get<T>(key)` for
 another event source) in `Provide()`/`Handle()` and returning a validation result; a conflict
 at commit is reported as a concurrency violation. Equivalently a Chronicle decision-consistency
 read with a `concurrency` scope on the event source or stream. A passive read is fresh
 computation, not an atomic read-and-append; a plain materialized view and a validator are
-advisory under Arc read protection `Off` (an explicit opt-out on Arc 23, or the Arc 22 default); `On` is the default from Arc 23 (legacy: Arc 22.106.0 or later must set it) and the read
-model parameters of `Handle()` and of a validator constructor are guarded. Protection covers a single
+advisory under Arc read protection `Off`. Under `On` (the default), the read model parameters
+of `Handle()` and of a validator constructor are guarded. Protection covers a single
 projection keyed directly by the event source id (routing key empty or `$eventSourceId`) and an
 unfiltered reducer without constructor dependencies. Filtered reducers, reducers with dependencies,
 joins, children, nested sources and **event-property routing** (fan-in from many streams by a payload reference) are refused, and a concurrency scope
@@ -119,15 +119,12 @@ deciding fact on the source that owns the state, or give each scarce item its ow
 **Availability in Stage-rendered applications.** The Stage scaffold pins Arc and Chronicle client/kernel
 releases (not the latest). `[ProtectedDecision]` and `DecisionRead<T>` /
 `IDecisionReads` exist in that package set.
-This does not mean Stage emits protected decisions. Gap-fill must opt into the
-protected command profile, use an admitted projection/key shape and enroll the
-read in the active unit of work. For refused shapes choose option a/b (state on
-its owning stream or one identity per scarce item), or agreed compensation c.
-Keep the rule **NOT enforced in the model today** with its race consequence.
-Never infer protection from `.play` `reads` + `require`, weaken the rule to render,
+The scaffold pin alone does not protect a read. For a hand-authored `[ProtectedDecision]`,
+use an admitted projection/key shape and enroll the read in the active unit of work.
+For refused shapes choose option a/b (state on its owning stream or one identity per scarce
+item), or agreed compensation c. Keep the rule **NOT enforced in the model today** with its
+race consequence. Never infer protection from `.play` `reads` + `require` alone, weaken the rule to render,
 or edit managed dependency files. A rendered scaffold pins its own Arc and Chronicle releases and does not move with newer ones.
-
-Requires Arc 22.39.0 or later and Chronicle 19.23.0 or later for `[ProtectedDecision]`.
 
 ## 4. Concurrency scenarios
 For each enforced or recorded rule write three short scenarios:

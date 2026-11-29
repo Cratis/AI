@@ -6,6 +6,8 @@ compatibility: The chosen language toolchain and a versioned Chronicle release.
 
 # Choose the client that will run the workload
 
+For choosing an HTTP command or query host, use `cratis-arc-select-backend-sdk` (installed with `cratis/arc`) if available.
+
 For application work, choose the client for the process that will append or observe events, not the language of its caller. For example, when a React screen submits an order to a Node service, the service owns the Chronicle dependency; the screen calls the service. Start with that service's manifest:
 
 - `.csproj`: [select the C# client](references/csharp.md).

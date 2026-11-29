@@ -73,7 +73,7 @@ Unattended work takes the conservative option and marks it `ASSUMED` in model
    subject per event; never personal data, a secret, or a `pii`/`secret` concept as
    identifier or subject (CHR0034, CHR0052, PLAY0515/0592). Use a surrogate identity
    and protected payload. A stream identity and an event's data subject may differ:
-   trailing event-property `subject` records that lineage but is report-only
+   where admitted, trailing event-property `subject` records that lineage but is report-only
    (PLAY0270), not runtime propagation or generated C# `[Subject]`. Without a
    supplied subject, the runtime defaults to the event source. For stored personal data, use the `cratis-chronicle-protect-personal-data` skill (in `cratis/chronicle`).
 5. **Plan evolution.** Read [event evolution](references/evolution.md) before editing stored
@@ -90,7 +90,7 @@ Unattended work takes the conservative option and marks it `ASSUMED` in model
 ## Rules
 
 - Check compiler binding and renderer admission separately. For protected reads, retain the absence and conflict specs and verify that the chosen target preserves protection. See [consistency and concurrency](references/consistency-and-concurrency.md) for admitted shapes and refusals.
-- `pii` and `secret` concept markers bind as ESM v13 in a model that uses no newer feature. Compliance on identifiers or enums is refused, as are explicit subject marks on events carrying PII or a subject-scoped secret. Never remove compliance to pass a tool.
+- `pii` and `secret` concept markers bind and require at least ESM v13. The compiler rejects compliance on identifiers or enums, and rejects an explicit `subject` on events carrying PII or a subject-scoped secret (PLAY0268). Never remove compliance to pass a tool.
 - For stream identities, check [stream ID rules](references/stream-id-rules.md). For generation or stored-name changes, check [event evolution](references/evolution.md) before applying an identity-aware edit. Do not remove stored payload in place.
 - Verify contention against the application's store provider. A declared constraint and a passing sequential specification do not establish that competing writes are resolved by the runtime.
 

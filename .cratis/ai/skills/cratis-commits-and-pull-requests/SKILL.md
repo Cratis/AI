@@ -10,6 +10,8 @@ compatibility: Requires Git.
 
 # Commits and pull requests
 
+For preparing a platform release, use `cratis-platform-prepare-release-pr` (installed with `cratis/methodology/governed-releases`) if available.
+
 Loading this skill grants no permission to push, publish, merge or mutate issues.
 
 Inspect the diff before choosing logical commit boundaries. Read

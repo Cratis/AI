@@ -6,6 +6,8 @@ compatibility: A supported application client and access to the intended kernel.
 
 # Append a fact to its intended history
 
+For returning a fact from an Arc command, use `cratis-arc-declare-command` (installed with `cratis/arc/core`) if available.
+
 Choose the stable event type and generation, source key and target sequence before writing. The source identifies the history; a correlation ID identifies a workflow, not a business entity. Keep the payload a fact about the past.
 
 - C# (`.csproj`): [declare and check the C# event](references/csharp.md), or [record only changes from repeated observations](references/csharp.md#observation-commands).

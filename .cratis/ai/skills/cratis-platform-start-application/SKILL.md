@@ -5,6 +5,8 @@ description: Use when scaffolding a new Cratis application in .NET, Kotlin, or J
 
 # Scaffold and run a local Cratis application
 
+For checking an existing host's Chronicle connection, use `cratis-platform-configure-environment` (installed with `cratis/application/arc-chronicle`) if available.
+
 Use this code-first path when you will implement the application by hand, including when an accepted Screenplay model supplies the design. Keep the `.play` files and scaffold into a new application directory. If you don't yet have an agreed design, [discover the timeline](../cratis-modeling-discover-timeline/SKILL.md) and [design the event model](../cratis-modeling-design-event-model/SKILL.md) first. If Stage will generate the application, do not run `cratis new`; the initial render supplies the scaffold. Use the `cratis-stage-render-slice` skill (installed by the `cratis/stage` profile) instead.
 
 ## Choose the backend

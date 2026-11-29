@@ -7,7 +7,7 @@ Wire telemetry once, prove spans and metrics reach a backend, and keep sensitive
 
 Sibling skills own adjacent ground:
 
-- For application-owned instruments, use `cratis-fundamentals-telemetry` (in `cratis/fundamentals`) to declare generated metrics and spans (`[Counter]`, `[Span]`) and subscribe application meters.
+- For application-owned instruments, use `cratis-fundamentals-telemetry` to declare generated metrics and spans (`[Counter]`, `[Span]`) and subscribe application meters. If the skill is missing, install the `cratis/fundamentals` profile.
 - For kernel storage, TLS and other deployment settings, use the `cratis-chronicle-deploy-kernel` skill (in `cratis/chronicle/core`).
 
 ## Setup (.NET)

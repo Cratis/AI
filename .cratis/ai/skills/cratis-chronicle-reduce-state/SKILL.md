@@ -6,6 +6,8 @@ compatibility: A supported application client and access to the intended kernel.
 
 # Fold only what a projection cannot map
 
+For a side effect after commit, use `cratis-chronicle-react-to-fact` (installed with `cratis/chronicle`) if available.
+
 For a running balance, the first credit creates the balance and the next credit adds to it. Define both paths. The same ordered facts and instance key must always yield the same state. Do not read the clock, call a gateway, or consult mutable external state while folding.
 
 - C# (`.csproj`): [fold state on the C# model](references/csharp.md).

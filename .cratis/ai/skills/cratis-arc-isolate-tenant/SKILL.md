@@ -5,6 +5,8 @@ description: Use when resolving a request tenant, checking membership or isolati
 
 # Resolve and verify tenant scope
 
+For choosing a database server, use `cratis-arc-connect-storage` (installed with `cratis/arc/core`) if available.
+
 Select the tenant, check the authenticated caller's membership, then open storage for that tenant. A request header, host or query parameter expresses a choice, not a grant. Reject missing selections when the operation requires a named tenant.
 
 Read the recipe for the **server** handling the operation:

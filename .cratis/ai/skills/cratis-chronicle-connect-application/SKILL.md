@@ -6,6 +6,8 @@ compatibility: A supported application client and access to the intended kernel.
 
 # Open the store the workload will actually use
 
+For starting a kernel, use `cratis-chronicle-deploy-kernel` (installed with `cratis/chronicle/core`) if available.
+
 Start with the trusted kernel endpoint, application credentials, intended store and namespace. Use an application-lifetime client, not a connection per request. Keep credentials out of logs.
 
 - C# (`.csproj`): [configure the standalone or combined host](references/csharp.md).

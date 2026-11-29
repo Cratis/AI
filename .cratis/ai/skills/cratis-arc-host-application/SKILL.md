@@ -5,6 +5,8 @@ description: Use when configuring or starting an Arc application and verifying t
 
 # Start and verify the registered host
 
+For connecting an application to a Chronicle kernel, use `cratis-chronicle-connect-application` (installed with `cratis/chronicle`) if available.
+
 Start with one finite query or command that needs no external store. Read the recipe for the module that serves requests, not the language of its client:
 
 - For an ASP.NET Core web project, read [C#](references/csharp.md) ([configuration and defaults](references/csharp-configuration.md)).

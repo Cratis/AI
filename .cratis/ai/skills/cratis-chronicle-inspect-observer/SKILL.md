@@ -6,6 +6,8 @@ compatibility: Access to observer diagnostics for the affected store and namespa
 
 # Locate the first missing delivery
 
+For a stale result with an unknown failing boundary, use `cratis-platform-diagnose-slice` (installed with `cratis/application/arc-chronicle`) if available.
+
 Start with the accepted event's sequence and position, its source ID, and the expected observer ID. Select the **same store and namespace**. For example, a listing observer at position 15 is behind an author registration at 20 only if both positions are actual positions on the same sequence. Even reaching 20 doesn't prove the author's partition succeeded.
 
 Read the inspection path for the host:

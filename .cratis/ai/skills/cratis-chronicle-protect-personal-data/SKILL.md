@@ -6,6 +6,8 @@ compatibility: A supported application client and access to the intended kernel.
 
 # Separate field protection, authorized release and key deletion
 
+For deciding who may access a profile, use `cratis-arc-authorize-request` (installed with `cratis/arc/identity`) if available.
+
 Choose an opaque subject ID, not an email, phone number or name. Mark each sensitive field in the schema that stores it. Do not assume the source ID is the data subject, that field marking grants access, or that a new annotation retroactively protects old plaintext.
 
 - C# (`.csproj`): [mark the C# schema and check release and erasure](references/csharp.md).

@@ -6,6 +6,8 @@ compatibility: An OpenTelemetry-compatible collector and access to the applicati
 
 # Follow one operation across the service boundary
 
+For inspecting a Chronicle observer checkpoint, use `cratis-chronicle-inspect-observer` (installed with `cratis/chronicle/client-dotnet`) if available.
+
 Give each logical service a stable name, configure the intended exporter and start with one synthetic command. Follow its trace from the application to the kernel, then check the outcome and duration. Configure each process separately. Do not turn source IDs, URLs, payloads or raw exception messages into metric labels. Verify the exported data, not just the configuration.
 
 - `.csproj`: [configure the application and choose a source-ID policy](references/csharp.md). For [sampling, resources or cardinality](references/dotnet-setup-and-options.md), inspect the host options; for an [Arc or Chronicle signal](references/arc-and-chronicle-signals.md), select the instrument by scope.
