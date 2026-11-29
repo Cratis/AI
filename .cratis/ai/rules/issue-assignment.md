@@ -1,4 +1,7 @@
 ---
+applyTo: "**/.cratis/ai/rules/issue-assignment.*"
+paths:
+  - "**/.cratis/ai/rules/issue-assignment.*"
 profile: cratis/engineering
 ---
 

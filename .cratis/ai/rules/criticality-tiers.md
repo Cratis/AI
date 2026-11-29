@@ -1,7 +1,7 @@
 ---
-applyTo: "**/*"
+applyTo: "**/.cratis/ai/rules/criticality-tiers.*"
 paths:
-  - "**/*"
+  - "**/.cratis/ai/rules/criticality-tiers.*"
 ---
 
 <!-- Copyright (c) Cratis. All rights reserved. -->

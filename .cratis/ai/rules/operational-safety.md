@@ -1,5 +1,7 @@
 ---
-applyTo: "**/*"
+applyTo: "**/.cratis/ai/rules/operational-safety.*"
+paths:
+  - "**/.cratis/ai/rules/operational-safety.*"
 ---
 
 # Operational safety

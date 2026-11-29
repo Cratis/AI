@@ -1,4 +1,7 @@
 ---
+applyTo: "**/.cratis/ai/rules/local-verification-and-delivery.*"
+paths:
+  - "**/.cratis/ai/rules/local-verification-and-delivery.*"
 profile: cratis/engineering
 ---
 

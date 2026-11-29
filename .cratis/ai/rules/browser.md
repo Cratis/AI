@@ -1,5 +1,7 @@
 ---
-applyTo: "**/*"
+applyTo: "**/.cratis/ai/rules/browser.*"
+paths:
+  - "**/.cratis/ai/rules/browser.*"
 ---
 
 # Browser use
