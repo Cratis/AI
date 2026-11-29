@@ -7,7 +7,7 @@ target facts; the `.play` model declares only part of them, and binding is not t
 
 Chronicle has CHR0012 (nullable event properties) and CHR0034 (PII on an event-source id).
 The SQL and InMemory indexes reject values already claimed by another source. Constraint
-index updates run after commit; failures are logged and do not roll back the append.
+index updates run after commit; a failed update is retried, then marked pending for repair, and never rolls back the append.
 Composite unique constraints can collide when a component contains the separator.
 Stage-rendered apps pin Arc and Chronicle releases that support `[ProtectedDecision]`.
 The APIs are available to hand-authored commands; the pin alone does not protect a read
