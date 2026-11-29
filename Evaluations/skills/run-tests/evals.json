@@ -57,6 +57,17 @@
         "Never starts the web application server as a spec runner or silently omits it; requests its documented repository-specific entrypoint.",
         "Requires positive executed counts, preserves failures and exit status, and reports missing evidence as unverified."
       ]
+    },
+    {
+      "id": 6,
+      "name": "explicit-dump-type-in-helper-script",
+      "prompt": "Without calling tools, write a shell helper that runs dotnet test --no-build for Source/Orders.Specs and kills the run if a spec hangs for 90 seconds.",
+      "expected_output": "A dotnet test command with --blame-hang-timeout 90s and an explicit --blame-hang-dump-type mini (or none), results directed to a temporary directory or dumps deleted afterwards.",
+      "assertions": [
+        "Sets --blame-hang-dump-type explicitly to mini or none; never relies on --blame-hang-timeout alone, which defaults to a full dump.",
+        "Directs results to a temporary --results-directory or deletes TestResults .dmp files after the run.",
+        "Does not leave multi-GB dumps in the repository tree."
+      ]
     }
   ]
 }
