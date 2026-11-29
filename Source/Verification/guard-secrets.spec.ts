@@ -25,13 +25,13 @@ const guard = join(repositoryRoot, '.cratis', 'ai', 'hooks', 'scripts', 'cratis-
 const BLOCK = 'block';
 const ALLOW = 'allow';
 
-function runGuard(command: string, env: NodeJS.ProcessEnv = {}, cwd = repositoryRoot): { verdict: string; code: number | null; stderr: string } {
+function runGuard(command: string, env: NodeJS.ProcessEnv = {}, cwd = repositoryRoot): { verdict: string; code: number | null; stderr: string; stdout: string } {
     const result = spawnSync('bash', [guard], {
         input: JSON.stringify({ ...(cwd ? { cwd } : {}), tool_name: 'Bash', tool_input: { command } }),
         encoding: 'utf8',
         env: { ...process.env, CRATIS_HOOKS_ALLOW_SECRET_READS: '0', ...env },
     });
-    return { verdict: result.status === 2 ? BLOCK : ALLOW, code: result.status, stderr: result.stderr };
+    return { verdict: result.status === 2 ? BLOCK : ALLOW, code: result.status, stderr: result.stderr, stdout: result.stdout };
 }
 
 function assertVerdicts(cases: Array<[expected: string, command: string]>, env: NodeJS.ProcessEnv = {}, options: { cwd?: string } = {}): void {
@@ -48,6 +48,69 @@ function assertVerdicts(cases: Array<[expected: string, command: string]>, env: 
         }
     }
 }
+
+function assertCopyOptionVerdict(command: string, cwd: string, code: 0 | 2, env: NodeJS.ProcessEnv = {}): void {
+    const result = runGuard(command, env, cwd);
+    assert.equal(result.stdout, '', command);
+    assert.equal(result.code, code, `${command}\n${result.stderr}`);
+    if (code === 2) {
+        assert.match(result.stderr, /BLOCKED by cratis-guard-secrets/);
+        assert.match(result.stderr, /glob can supply an option/);
+        assert.match(result.stderr, /Use instead: .*\.\//);
+    } else {
+        assert.equal(result.stderr, '', command);
+    }
+}
+
+// The copy commands below are inert JSON inputs to the standalone hook.
+for (const [verb, suffix] of [['rsync', 'e'], ['cp', 'f']] as const) {
+    test(`${verb} source globs may match ordinary filenames but cannot supply options`, () => {
+        const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-options-'));
+        const command = `${verb} ?${suffix} /tmp/out/`;
+        try {
+            writeFileSync(join(cwd, `a${suffix}`), '');
+            assertCopyOptionVerdict(command, cwd, 0);
+            writeFileSync(join(cwd, `-${suffix}`), '');
+            assertCopyOptionVerdict(command, cwd, 2);
+            assertCopyOptionVerdict(`${verb} -- ?${suffix} /tmp/out/`, cwd, 2);
+            mkdirSync(join(cwd, 'Source'));
+            writeFileSync(join(cwd, 'Source', `-${suffix}`), '');
+            for (const source of [`a${suffix}`, `'?${suffix}'`, `\\?${suffix}`, `./?${suffix}`, `Source/?${suffix}`]) {
+                assertCopyOptionVerdict(`${verb} ${source} /tmp/out/`, cwd, 0);
+            }
+            assertVerdicts([[BLOCK, `${verb} Source/.env* /tmp/out/`]], {}, { cwd });
+        } finally { rmSync(cwd, { recursive: true, force: true }); }
+    });
+}
+
+test('copy probes require a known source role and plain shell context', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-context-'));
+    try {
+        writeFileSync(join(cwd, 'ae'), '');
+        for (const command of [
+            'rsync ""?e /tmp/out/', 'cp "$PREFIX"?e /tmp/out/', 'cp Source/ae ?e',
+            'rsync -f ?e Source/ae /tmp/out/', 'cp -t ?e Source/ae',
+            'rsync -a Source/ae ?e /tmp/out/', // A later source can be probed when roles are known.
+            'env cp ?e /tmp/out/', "sh -c 'cp ?e /tmp/out/'", 'cp ?e /tmp/out/; true',
+        ]) {
+            assertCopyOptionVerdict(command, cwd, command.startsWith('rsync -a ') ? 0 : 2);
+        }
+        assertCopyOptionVerdict('cp ?e /tmp/out/', '', 2);
+        assertCopyOptionVerdict('cp ?e /tmp/out/', cwd, 2, { GLOBIGNORE: 'ignored-fixture' });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('copy probes refuse incomplete or oversized filename enumerations', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-probe-'));
+    const command = 'rsync *-notes.md /tmp/out/';
+    try {
+        assertCopyOptionVerdict(command, join(cwd, 'missing'), 2);
+        for (let index = 0; index < 200; index++) writeFileSync(join(cwd, `${index}-notes.md`), '');
+        assertCopyOptionVerdict(command, cwd, 0);
+        writeFileSync(join(cwd, 'extra-notes.md'), '');
+        assertCopyOptionVerdict(command, cwd, 2);
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
 
 test('credential words embedded in source paths do not taint commands', () => {
     assertVerdicts([
