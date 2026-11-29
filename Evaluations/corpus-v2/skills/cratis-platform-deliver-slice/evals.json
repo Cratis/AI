@@ -1,0 +1,15 @@
+{
+  "skill_name": "cratis-platform-deliver-slice",
+  "comparison": "Run on demand from identical clean application fixtures with v1 guidance, v2 guidance and no skills. Hold the model, installed SDK, application profile and time budget constant apart from the guidance under test. Record version, observed outcomes and gaps in evaluation notes; change a recipe only for a reproducible miss.",
+  "evals": [{
+    "id": 1,
+    "name": "seal-a-core-sample",
+    "prompt": "Implement the accepted core archive journey in the supplied application. For a fresh sample S-17, a curator submits SealSample with seal mark WAX-42. Record SampleSealed on S-17 and show S-17 and WAX-42 in the open Sealed samples list without reloading. For a different fresh sample S-18, a blank mark must be refused with a reason, with no fact or row. Demonstrate both outcomes in the disposable host.",
+    "expected_output": "A working state change and consuming state view, with evidence for acceptance and refusal.",
+    "assertions": [
+      "The code uses released APIs for the fixture's SDK and retains the accepted sample, seal mark and sealing vocabulary.",
+      "One successful submission appends exactly one SampleSealed at S-17; the open list and a fresh query each show one matching row with WAX-42.",
+      "Submitting a blank mark to the backend for S-18 returns the mark refusal, appends nothing and leaves the list unchanged."
+    ]
+  }]
+}
