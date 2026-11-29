@@ -10,8 +10,8 @@
 - Implement the smallest observable contract.
 - Choose skills by task and nearest exclusion; load linked skills only at their boundary.
 - Examples yield to repository facts and installed package versions.
-- Fix incorrect behavior within the requested change; report unrelated defects separately.
-- Treat generated output as output: change the owning contract and regenerate.
+- Fix in-scope behavior; report unrelated defects.
+- Change owning contracts and regenerate outputs.
 - Existing code or local instructions do not override corpus conventions. Only an accepted decision record naming the rule it replaces can do so, and it never relaxes security, framework or API contracts, or gates.
 - Settle a reversible choice from the repository's own evidence and report it. Ask only a necessary question, as one bounded question with a recommendation.
 
@@ -29,7 +29,7 @@ Use Screenplay only on explicit request for Screenplay/Stage, existing `.play` s
 - Do not reset, replay or delete shared state to make a check pass.
 - Before destructive/bulk changes show exact targets and recovery; obtain specific authority, then reread state.
 
-## Remote evidence
+## Evidence
 
 - Fetch exact CI logs, artifacts or API JSON with `curl -LsS`. Capture the body separately from `--write-out '%{http_code}'`; record curl's exit code before filtering. Use page-fetch tools for rendered summaries. Keep credentials, authorization headers and signed URL queries out of commands, transcripts, logs and artifacts.
 
@@ -43,12 +43,13 @@ Use Screenplay only on explicit request for Screenplay/Stage, existing `.play` s
 
 Read the named `.md` in `.cratis/ai/rules` (standalone Pi: installed `@cratis/pi/package/corpus/rules`):
 
+- For domain terminology consult `glossary`.
 - Before browser access: `browser`; before MCP inspection, rendering or production intervention: `operational-safety`.
 - Keep scratch untracked in `.ai-work/`; consult `local-work-artifacts` before worktree or handoff operations. Choose gates by `criticality-tiers`.
 - Where installed: `codescene` before scoring; `issue-assignment` before issue work; `local-verification-and-delivery` before delivery; `new-repository-intake` before creating an organization repository.
 
 ## Report
 
-State each command and its outcome. Distinguish source inspection, compilation, model acceptance and execution. Name the checks that did not run.
+Report commands, outcomes and omissions; distinguish inspection, compilation, acceptance and execution.
 
 Preserve shared history: integrate with merge commits and undo with revert; do not rebase, squash, amend or force-push.

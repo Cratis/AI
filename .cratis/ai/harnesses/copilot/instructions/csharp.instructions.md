@@ -8,7 +8,7 @@ paths:
 
 # C# Conventions
 
-The goal is minimal ceremony, maximum clarity. Modern C# (13+) gives us records, primary constructors, pattern matching, and file-scoped namespaces — use them everywhere. The less boilerplate in a file, the faster a reader can understand what it *does*.
+Favor records, primary constructors, pattern matching and file-scoped namespaces. Where installed, consult `efcore` for Arc EF storage, `reactors` for after-commit effects and `orleans` for grains or silo hosting, regardless of filename.
 
 ## Building
 
@@ -17,8 +17,6 @@ The goal is minimal ceremony, maximum clarity. Modern C# (13+) gives us records,
 - Run affected spec executables; use `dotnet test <project> --no-build` only for VSTest (see `specs.csharp.md`).
 
 ## Formatting
-
-These rules exist so that every file in the codebase reads the same way. When formatting is consistent, code review focuses on logic, not style.
 
 - Apply code-formatting style defined in `.editorconfig`.
 - Use file-scoped namespace declarations — one less level of indentation for the entire file.
@@ -43,8 +41,6 @@ All identifiers, comments, XML docs, and string literals must use **American Eng
 
 ## Code Style
 
-Every rule here reduces noise. `var` avoids redundant type repetition. Expression bodies eliminate braces for trivial members. Primary constructors remove the constructor-plus-field ceremony.
-
 - Prefer `var` over explicit types — the right side of the assignment already tells you the type.
 - Use expression-bodied members for simple methods and properties.
 - Favor primary constructors for all types — they eliminate field declarations for injected dependencies.
@@ -63,8 +59,6 @@ Every rule here reduces noise. `var` avoids redundant type repetition. Expressio
 - Keep IDE style rule severities at `suggestion`, never `warning`: Release builds treat warnings as errors.
 
 ## Nullable Reference Types
-
-Embrace the type system — it is the first line of defense against null-related bugs. When it says something cannot be null, trust it.
 
 - Use `is null` / `is not null` — never `== null` / `!= null`.
 - Trust the C# null annotations; don't add defensive null checks when the type system guarantees a value.

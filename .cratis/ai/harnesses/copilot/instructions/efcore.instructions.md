@@ -1,7 +1,8 @@
 ---
-applyTo: "**/*.cs"
+applyTo: "**/*DbContext.cs,**/Migrations/**/*.cs"
 paths:
-  - "**/*.cs"
+  - "**/*DbContext.cs"
+  - "**/Migrations/**/*.cs"
 profile: application
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->

@@ -1,7 +1,8 @@
 ---
-applyTo: "**/*.cs"
+applyTo: "**/*Reactor.cs,**/Reactors/**/*.cs"
 paths:
-  - "**/*.cs"
+  - "**/*Reactor.cs"
+  - "**/Reactors/**/*.cs"
 profile: application
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->

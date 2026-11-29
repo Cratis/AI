@@ -1,8 +1,9 @@
 ---
-applyTo: "**/*.cs"
-profile: framework
+applyTo: "**/*Grain.cs,**/Grains/**/*.cs"
 paths:
-  - "**/*.cs"
+  - "**/*Grain.cs"
+  - "**/Grains/**/*.cs"
+profile: framework
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

@@ -8,11 +8,7 @@ paths:
 
 # TypeScript Conventions
 
-TypeScript's type system is the primary tool for catching bugs before they reach production. Every rule here pushes toward maximum compiler coverage and self-documenting code. If the types are right, the code almost writes itself.
-
-## Enums over Magic Strings
-
-String literal unions look concise but provide no refactoring support, no namespace, and no discoverability. Enums give you all three — plus `switch` exhaustiveness checking.
+## Use enums rather than string literal unions
 
 ```ts
 // ✅ Correct — refactorable, discoverable, exhaustive
@@ -32,8 +28,6 @@ export type SliceType = 'stateChange' | 'stateView' | 'automation' | 'translator
 - Export enums from `index.ts` without the `type` keyword.
 
 ## One Type or Enum per File
-
-Each type gets its own file because it makes the codebase navigable — finding `SliceType` means opening `SliceType.ts`, not hunting through `types.ts`. It also keeps diffs clean and makes imports explicit.
 
 - Every interface, type alias, and enum lives in **its own file**, named after the type (e.g. `SliceType.ts`).
 - **Never create** `types.ts`, `models.ts`, `interfaces.ts` grab-bag files — they become dumping grounds that grow without limit.
@@ -91,8 +85,6 @@ All identifiers, comments, JSDoc, and string literals must use **American Englis
   - Avoid folders like `components/`, `hooks/`, `utils/`, `types/` at the feature level.
 
 ## Advanced Type Safety
-
-Additional patterns for common tricky scenarios:
 
 **Storybook:**
 - Use `React.ComponentType<Record<string, never>>` for components with no props.

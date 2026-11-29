@@ -189,6 +189,7 @@ const matrix: Selection[] = [
     { profiles: [`${eng}/dotnet`], languages: ['csharp'] },
     { profiles: [governedReleases], languages: ['go'] },
     ...`arc/server-typescript,arc/react typescript
+application csharp,typescript
 application java,kotlin
 application/kotlin,arc/react kotlin,react
 arc go
@@ -300,7 +301,13 @@ for (const [label, selection] of labeledMatrix) {
             const assets = [...files.keys()].filter(path => path.startsWith(prefix)).map(path => path.slice(prefix.length));
             problems.push(...nativeRouteProblems(skill, skillBody(files.get(`${prefix}SKILL.md`)!), assets));
         }
-        assert.ok(universalRules(cwd).some(rule => rule.name === 'general.md'));
+        const resident = universalRules(cwd).map(rule => rule.name);
+        assert.ok(resident.includes('general.md'));
+        for (const name of ['browser', 'criticality-tiers', 'local-work-artifacts', 'operational-safety', 'glossary']) {
+            assert.ok(installedPaths.has(`rules/${name}.md`), `missing on-demand guidance: ${name}`);
+            assert.ok(!resident.includes(`${name}.md`), `unexpected startup guidance: ${name}`);
+        }
+        if (installedPaths.has('rules/code-health.md')) assert.ok(installedPaths.has('rules/code-health-policy.txt'));
         for (const language of languages) {
             const ext = ({ csharp: 'cs', typescript: 'ts', kotlin: 'kt', java: 'java', go: 'go', elixir: 'ex', python: 'py' } as Record<string, string>)[language];
             if (!ext) continue;

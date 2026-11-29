@@ -1,18 +1,7 @@
 ---
-applyTo: "**/*.cs,**/*.ts,**/*.tsx,**/*.go,**/*.kt,**/*.kts,**/*.java,**/*.ex,**/*.exs,**/*.play,**/Documentation/**/*.md,**/Documentation/**/*.mdx"
+applyTo: "**/.cratis/ai/rules/glossary.*"
 paths:
-  - "**/*.cs"
-  - "**/*.ts"
-  - "**/*.tsx"
-  - "**/*.go"
-  - "**/*.kt"
-  - "**/*.kts"
-  - "**/*.java"
-  - "**/*.ex"
-  - "**/*.exs"
-  - "**/*.play"
-  - "**/Documentation/**/*.md"
-  - "**/Documentation/**/*.mdx"
+  - "**/.cratis/ai/rules/glossary.*"
 ---
 
 # Cratis Glossary

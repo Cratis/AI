@@ -1,7 +1,8 @@
 ---
-applyTo: "**/*.cs"
+applyTo: "**/*DbContext.cs,**/Migrations/**/*.cs"
 paths:
-  - "**/*.cs"
+  - "**/*DbContext.cs"
+  - "**/Migrations/**/*.cs"
 profile: application
 ---
 
