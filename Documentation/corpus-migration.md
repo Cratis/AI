@@ -10,7 +10,7 @@ cratis ai update
 cratis ai status
 ```
 
-For an existing application install, run these commands with its application profile still selected. Use the CLI release that filters Copilot instruction copies: the update installs copies only for selected rules and removes no-longer-selected copies it owns. The dry run lists the files that will be added, replaced and removed. Update stops when a managed file was edited locally; move the edit elsewhere or pass `--force` to replace it. Files the CLI does not own are left alone.
+For an existing application install, run these commands with its application profile still selected. Use Cratis CLI 3.158.0 or later: it installs Copilot instruction copies only for selected rules, removes no-longer-selected copies it owns, removes links to folders the corpus no longer carries (such as `prompts`) and the folders retired files leave empty. The dry run lists the files that will be added, replaced and removed. Update stops when a managed file was edited locally; move the edit elsewhere or pass `--force` to replace it. Files the CLI does not own are left alone.
 
 Afterwards, change the selection in `.cratis/ai.json` to the profile that matches the repository:
 
