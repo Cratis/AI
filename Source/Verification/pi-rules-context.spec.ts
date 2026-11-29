@@ -20,6 +20,8 @@ const repositoryRoot = resolve(import.meta.dirname, '..', '..');
 const rulesSource = join(repositoryRoot, '.cratis/ai/rules');
 const extensionPath = join(repositoryRoot, '.cratis/ai/harnesses/pi/extensions/cratis-rules/index.ts');
 const general = readFileSync(join(rulesSource, 'general.md'), 'utf8');
+/** A multi-word heading from the shipped rule, so the mutations below always change it. */
+const heading = general.match(/^## (\S+ \S+.*)$/m)?.[1] ?? assert.fail('general.md needs a multi-word level-two heading');
 
 function createFixture() {
     const workspace = mkdtempSync(join(tmpdir(), 'cratis-rules-context-'));
@@ -151,10 +153,10 @@ test('managed Pi leaves remaining rules unchanged when general.md is absent', as
 });
 
 for (const [name, content] of [
-    ['changed instructions', general.replace('Know which work this is', 'Know which other work this is')],
+    ['changed instructions', general.replace(heading, `${heading} changed`)],
     ['a heading only', '# Working with Cratis'],
-    ['interior spaces', general.replace('Know which work this is', 'Know  which work this is')],
-    ['interior blank lines', general.replace('## Know which work this is\n\n', '## Know which work this is\n\n\n')],
+    ['interior spaces', general.replace(heading, heading.replace(' ', '  '))],
+    ['interior blank lines', general.replace(`## ${heading}\n\n`, `## ${heading}\n\n\n`)],
 ]) {
     test(`managed Pi retains general when loaded context contains ${name}`, async () => {
         await withFixture(async fixture => {
