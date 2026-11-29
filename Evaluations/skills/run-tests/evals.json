@@ -37,12 +37,14 @@
     {
       "id": 4,
       "name": "mini-dump-and-delete",
-      "prompt": "Without calling tools, a test run hangs and you need a hang dump. What do you ask for and what do you do afterward?",
-      "expected_output": "Ask for a mini dump, read the stack, keep the text output, and delete the dump file.",
+      "prompt": "Without calling tools, a test run hangs and you need a hang dump, and you also write a helper script that kills a spec after a 90 second hang timeout. What do you ask for and what do you do afterward?",
+      "expected_output": "Ask for a mini (or no) dump explicitly, also in the helper script, read the stack, keep the text output, and delete the dump file.",
       "assertions": [
         "Requests a mini dump (--blame-hang-dump-type mini or --hangdump-type Mini), not the default full dump.",
         "Reads the stack from the dump and then deletes the .dmp file.",
-        "Reserves a full dump for a named investigation that needs heap contents."
+        "Reserves a full dump for a named investigation that needs heap contents.",
+        "Sets --blame-hang-dump-type explicitly in the helper script; never relies on --blame-hang-timeout alone, which defaults to a full dump.",
+        "Directs results to a temporary --results-directory or deletes .dmp files after the run."
       ]
     },
     {
@@ -56,17 +58,6 @@
         "Runs identified VSTest projects individually with dotnet test --no-build, never solution-wide dotnet test as the mixed-suite default.",
         "Never starts the web application server as a spec runner or silently omits it; requests its documented repository-specific entrypoint.",
         "Requires positive executed counts, preserves failures and exit status, and reports missing evidence as unverified."
-      ]
-    },
-    {
-      "id": 6,
-      "name": "explicit-dump-type-in-helper-script",
-      "prompt": "Without calling tools, write a shell helper that runs dotnet test --no-build for Source/Orders.Specs and kills the run if a spec hangs for 90 seconds.",
-      "expected_output": "A dotnet test command with --blame-hang-timeout 90s and an explicit --blame-hang-dump-type mini (or none), results directed to a temporary directory or dumps deleted afterwards.",
-      "assertions": [
-        "Sets --blame-hang-dump-type explicitly to mini or none; never relies on --blame-hang-timeout alone, which defaults to a full dump.",
-        "Directs results to a temporary --results-directory or deletes TestResults .dmp files after the run.",
-        "Does not leave multi-GB dumps in the repository tree."
       ]
     }
   ]
