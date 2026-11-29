@@ -83,6 +83,64 @@ for (const [verb, suffix] of [['rsync', 'e'], ['cp', 'f']] as const) {
     });
 }
 
+test('double-quoted copy prefixes cannot anchor a glob with a line continuation', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-continuation-'));
+    try {
+        writeFileSync(join(cwd, '-f'), '');
+        assertCopyOptionVerdict('cp ""?f /tmp/out/', cwd, 2);
+        assertCopyOptionVerdict('cp "\\\n"?f /tmp/out/', cwd, 2);
+        assertCopyOptionVerdict('cp "./\\\n"?f /tmp/out/', cwd, 0);
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('copy glob alternatives must keep a literal non-option prefix', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-alternatives-'));
+    try {
+        for (const word of ['./Source/{Verification,Other}/*.ts', 'Source/{Verification,Tools}/*.ts', 'Source/file#*.ts']) {
+            assertCopyOptionVerdict(`cp ${word} /tmp/out/`, cwd, 0);
+        }
+        for (const word of ['{-e,x}*', '{,./}*', 'file#*.ts', 'Source/{Verification,$PREFIX}/*.ts']) {
+            assertCopyOptionVerdict(`cp ${word} /tmp/out/`, cwd, 2);
+        }
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('copy probes retain value-free flags without admitting option-shaped matches', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-flags-'));
+    const commands = ['cp -n *.md /tmp/out/', 'rsync -avz *.md /tmp/out/'];
+    try {
+        writeFileSync(join(cwd, 'notes.md'), '');
+        for (const command of commands) assertCopyOptionVerdict(command, cwd, 0);
+        writeFileSync(join(cwd, '-notes.md'), '');
+        for (const command of commands) assertCopyOptionVerdict(command, cwd, 2);
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('an escaped bracket member cannot hide a leading copy glob', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-bracket-'));
+    try {
+        writeFileSync(join(cwd, '-f'), '');
+        assertCopyOptionVerdict('cp [-\\[:x]f /tmp/out/', cwd, 2);
+        assertCopyOptionVerdict("cp '[-[:x]f' /tmp/out/", cwd, 0);
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('copy probes can mix with anchored sources but require a fixed destination', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-mixed-'));
+    const command = 'cp *.md Source/*.md /tmp/out/';
+    try {
+        writeFileSync(join(cwd, 'notes.md'), '');
+        mkdirSync(join(cwd, 'Source'));
+        writeFileSync(join(cwd, 'Source', '-notes.md'), '');
+        assertCopyOptionVerdict(command, cwd, 0);
+        assertCopyOptionVerdict('cp *.md Source/*.md', cwd, 2);
+        assertCopyOptionVerdict('cp *.md Source/out#', cwd, 2);
+        assertCopyOptionVerdict('cp -t Source/*.md *.md', cwd, 2);
+        writeFileSync(join(cwd, '-notes.md'), '');
+        assertCopyOptionVerdict(command, cwd, 2);
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
 test('copy probes require a known source role and plain shell context', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'cratis-copy-context-'));
     try {

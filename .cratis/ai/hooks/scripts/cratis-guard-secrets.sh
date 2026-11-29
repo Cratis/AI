@@ -925,7 +925,11 @@ function tokenize(s,    i, n, c, c2, j, dash, delim) {
             wquoted = 1; inword = 1; quote_boundary = 1; i++; dq_closed = 0
             while (i <= n) {
                 c = substr(s, i, 1)
-                if (c == "\\") { addw(substr(s, i + 1, 1), "l"); i += 2; continue }
+                if (c == "\\") {
+                    c2 = substr(s, i + 1, 1)
+                    if (c2 != "\n") addw(c2, "l")
+                    i += 2; continue
+                }
                 if (c == "\"") { quote_boundary = 1; dq_closed = 1; i++; break }
                 if (c == "$" && substr(s, i + 1, 1) == "(") { i = cmdsub(s, i + 2, n); addw("x", "c"); continue }
                 if (c == "`") {
@@ -2131,6 +2135,13 @@ function drop_redirects(A, s, n,    k, m, w) {
     }
     return m
 }
+# A static path pattern keeps its prefix through brace expansion and globbing. No part can
+# split into an independent word. For `#` repetition, require a literal directory and a
+# literal suffix atom before the first `#`, so the repetition cannot consume the prefix.
+function anchored_copy_pattern(w, m, translated) {
+    if (translated || m !~ /^[uUdDlL]+$/ || w !~ /^[a-zA-Z0-9_.\/][][a-zA-Z0-9_.*?,\/{}#-]*$/) return 0
+    return !index(w, "#") || w ~ /^\/?([a-zA-Z0-9_.][a-zA-Z0-9_.-]*\/)+[a-zA-Z0-9_.-]+#/
+}
 # Inspect decoded words with their quote/escape masks. A glob must retain a literal first
 # character other than `-`; an empty quote or an option terminator contributes no character.
 function copy_glob_risky(w, m, translated,    k, c, mk, glob, unstable, first) {
@@ -2141,25 +2152,36 @@ function copy_glob_risky(w, m, translated,    k, c, mk, glob, unstable, first) {
         if (mk == "c" || c == "$" && mk != "l") unstable = 1
         if (mk != "u") continue
         if (c ~ /[{#]/) unstable = 1
-        if (c ~ /[*?^(]/ || c == "[" && bracket_end(w, k) || glob_negation(w, k)) {
+        # Do not dismiss an active `[` from the decoded spelling: an escaped member can
+        # look like a class opener even when the shell sees an ordinary bracket expression.
+        if (c ~ /[*?^(]/ || c == "[" || glob_negation(w, k)) {
             glob = 1
             if (k == 1 || c == "(" && k == 2 && tolower(substr(m, 1, 1)) == "u" && first ~ /[+!@]/) unstable = 1
         }
     }
-    return glob && unstable
+    return glob && unstable && !anchored_copy_pattern(w, m, translated)
 }
 function simple_copy_pattern(w, m) { return length(w) <= 128 && w ~ /^[*?][a-zA-Z0-9._*?-]*$/ && m ~ /^u+$/ }
-# Establish source roles only for a plain invocation with no uncertain option arity or word count.
-# These flag sets limit the metadata exception; they do not validate or grant other copy verdicts.
-function copy_source_start(A, s, n, b,    k, w, flags) {
+function copy_word_expands(w, m,    k) {
+    if (expands(w, m)) return 1
+    for (k = 1; k <= length(w); k++) if (tolower(substr(m, k, 1)) == "u" && substr(w, k, 1) ~ /[#^]/) return 1
+    return 0
+}
+# Keep value-free flags aligned with the copy schemas in the shell-write guard. This
+# only establishes operand roles for the metadata exception, not permission to copy.
+function copy_value_free_flag(w, b) {
+    if (b == "cp") return w ~ /^-[rRaTpfvniuLPHdl]+$/ || w ~ /^--(archive|recursive|no-target-directory|force|verbose|no-clobber|update)$/
+    return w ~ /^-[rapvniuLPHdzctgoDlq]+$/ || w ~ /^--(archive|recursive|force|verbose|update|compress|times|perms|ignore-existing|existing|dry-run|delete|delete-before|delete-during|delete-delay|delete-after|delete-excluded)$/
+}
+# Establish source roles only for a plain invocation with known option arity and a fixed destination.
+function copy_source_start(A, s, n, b,    k, w) {
     if (s != 1 || n != nw || W[1] != b || WM[1] !~ /^u+$/ || qi != 1 || commands != 1 ||
         filter_compound || complex || nwrap || ENVIRON["GS_GLOB_SAFE"] != "1" || ENVIRON["GS_CWD"] !~ /^\//) return 0
-    flags = b == "rsync" ? "^-[anrvq]+$" : "^-[aRrfiHLPpv]+$"
     for (k = s + 1; k < n; k++) {
         w = A[k]
         if (expands(w, mask_of(A, k)) || VT[k]) break
         if (w == "--") { k++; break }
-        if (w !~ flags) break
+        if (!copy_value_free_flag(w, b)) break
     }
     return k < n ? k : 0
 }
@@ -2185,7 +2207,9 @@ function copy_globs_safe(A, s, n, b,    k, w, m, start, patterns, count) {
     if (!count) return 1
     for (k = start; k <= n; k++) {
         w = A[k]; m = mask_of(A, k)
-        if (w ~ /^[-~]/ || w == "" || VT[k] || (expands(w, m) && !(k < n && simple_copy_pattern(w, m)))) return 0
+        if (w ~ /^[-~]/ || w == "" || VT[k]) return 0
+        if (!copy_word_expands(w, m)) continue
+        if (k == n || !(simple_copy_pattern(w, m) || anchored_copy_pattern(w, m, VT[k]))) return 0
     }
     return copy_glob_probe(patterns)
 }
