@@ -52,6 +52,8 @@ module Library
 
 Run `screenplay test model --format json` on the composed model. Require both capture specifications to execute and pass; they supply observations without polling the actual directory.
 
+If Directory assigns D-73 independently of author A, record the confirmed association while both IDs are known. Resolve a later D-73 notification at the adapter before appending to A; if no unique association exists, reconcile rather than guessing from the name. A fixture already keyed by A does not test resolution. The match identifies a history, not a delivery: distinguish a new change for D-73 from redelivery using the provider's semantics.
+
 Check the configured source adapter's actual options; a non-event source can accept an unrecognized setting at parse time. The capture's root key identifies remembered state, while a payload selector reads incoming values. For a public event, check the producer's exported schema and the receiver's declared origin independently. Compiling a local declaration of a foreign event does not verify that producer's deployment. Decide how corrections, lost ordering and repeated delivery change local state before choosing mappings.
 
 Distinguish a fresh snapshot from a foreign event's partial update. In a `source events` capture the first observation is added; later observations overlay remembered state for that key. An unchanged overlay produces nothing. Absence from a single event is not evidence that the root disappeared. For a collection in a snapshot, compare children by their declared identity, not their position. Test a reorder separately from a deletion. Keep the raw payload and private fields out of the local fact unless its consumer needs them.

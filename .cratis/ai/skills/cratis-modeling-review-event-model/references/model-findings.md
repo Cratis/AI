@@ -22,4 +22,6 @@
 
 **Observation mistaken for follow-up.** If seeing Aster in Directory counts as proof that Library sent a welcome, a delivery failure disappears from the model. [Distinguish inbound translation from local automation](../../cratis-modeling-design-event-model/SKILL.md): `DirectoryAuthorSeen` establishes observation; a welcome request is a separate outcome, not evidence of delivery.
 
+**Whose decision do these cases test?** Different registration refusals can belong together. If correction cases require a different actor and intent, ask whether combining them grants registration rights to someone permitted only to correct spelling. Split for that consequence, not the number of cases.
+
 **One promise, independent requests.** If one click issues two sequential commands for an all-or-nothing decision, refusal of the second can leave the first committed. [Model one decision with one commit for its facts](../../cratis-modeling-design-event-model/SKILL.md), or describe the partial outcomes if the owner intends two decisions. Several actions on a screen, or alternatives that select only one command, do not imply partial execution. For the latter, bind the selected action (`cratis-screenplay-model-interaction` skill in `cratis/screenplay`) when using Screenplay.

@@ -77,7 +77,7 @@ tf 07 pcr <ReactorName>
 tf 08 cmd <CommandName>
 tf 09 evt <EntityName><PastTenseVerb>
 
-%% -- Translation: <Outside>.<Fact> -> <Adapter> -> our event --
+%% -- Inbound translation: outside fact -> adapter -> local fact --
 rf 10 evt <ExternalSource>.<FactName>
 tf 11 pcr <AdapterName>
 tf 12 evt <EntityName><PastTenseVerb>
@@ -86,14 +86,10 @@ tf 12 evt <EntityName><PastTenseVerb>
 - A state view's `rmo` references the event frames it projects from by number;
   its consumer `ui` frame auto-chains after it. A passive read model has no
   consumer UI — emit only the `rmo ... ->>` line with a `%% passive` comment.
-- One definition of Translation everywhere: data from **outside** our own facts
-  becomes our own facts. Its flow starts at an outside-origin `evt` (an
-  `<ExternalSource>.` prefix marks it), passes through the adapter `pcr`, and
-  ends at an event we own. A `pcr` that reacts to **our own** event is an
-  **automation**, whether it causes an external side effect, appends a
-  follow-up event, or invokes a command (then draw the `cmd` and its resulting
-  `evt` after the `pcr`). Classify by where the data comes from, not by how the
-  reactor is built.
+- Translation crosses a vocabulary boundary. Inbound, draw the outside fact,
+  adapter and local fact. Outbound, draw the private fact, publisher (`pcr`)
+  and public contract (`evt`); publication does not prove delivery. A local
+  reaction that requests follow-up work is automation, not outbound translation.
 - Several consumers of one read model: declare each consumer `ui` as its own
   `rf` frame with an explicit `->>` back to the `rmo`.
 
@@ -128,8 +124,8 @@ language. Include commands that emit no event.
    define them: command records for state changes, read models without a command
    handler for state views, `IReactor` implementations that call out of the
    system or return events or commands in response to our own events for
-   automations, and adapters that take outside data in as our own events for
-   translations. Choose the **authority** here: when an accepted model covers
+   automations, and mappings between outside and local facts or private facts and public
+   contracts for translations. Choose the **authority** here: when an accepted model covers
    the scope (or the repository is opted in to Screenplay), read the behaviors from
    its slices (`StateChange`, `StateView`, `Automation`, `Translate`) and render
    from the model; otherwise the code is the authority. Report code that
