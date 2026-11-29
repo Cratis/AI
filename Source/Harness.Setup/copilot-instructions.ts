@@ -45,10 +45,19 @@ export function rewriteCopilotLinks(body: string, sourceDirectory: string, adapt
     });
 }
 
+// Copilot may preserve user root instructions instead of loading general.md.
+function preflightAdapter(general?: string): CopilotInstruction[] {
+    const section = general?.split('\n## ').find(part => part.startsWith('Task preflight\n'));
+    return section ? [{
+        path: `${copilotInstructionsDirectory}/general.instructions.md`,
+        content: `---\napplyTo: "**/*"\n---\n${marker}\n\n## ${section.trimEnd()}\n`,
+    }] : [];
+}
+
 /** Generate copied path rules, not symlinks: consumers receive this directory as corpus files. */
 export function copilotInstructions(corpus: string): CopilotInstruction[] {
-    const instructions: CopilotInstruction[] = [];
     const canonical = rules(corpus);
+    const instructions = preflightAdapter(canonical.find(rule => rule.name === 'general.md')?.content);
     const generatedRules = new Set(canonical.filter(rule => applyTo(rule.content)).map(rule => resolve(corpus, 'rules', rule.name)));
     for (const { name, content } of canonical) {
         const match = applyTo(content);

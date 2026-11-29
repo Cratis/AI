@@ -130,7 +130,7 @@ test('the Pi package prompt and path guidance select the same rules for every la
         ]) {
             writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify(configuration));
             const result = pluginHandlers().get('before_agent_start')?.({ cwd: project, systemPrompt: 'base' }, { cwd: project }) as { systemPrompt: string };
-            assert.equal(result.systemPrompt, `base\n\n${universalRules(project).map(rule => rule.content).join('\n\n')}`, JSON.stringify(configuration));
+            assert.equal(result.systemPrompt, `base\n\nCratis rules directory: ${join(repositoryRoot, 'Source/Pi.Plugin/corpus/rules')}\n\n${universalRules(project).map(rule => rule.content).join('\n\n')}`, JSON.stringify(configuration));
         }
     } finally {
         rmSync(project, { recursive: true, force: true });
@@ -141,7 +141,7 @@ test('the Pi package system prompt carries exactly the universal rules so path g
     const project = mkdtempSync(join(tmpdir(), 'cratis-pi-'));
     try {
         const result = pluginHandlers().get('before_agent_start')?.({ cwd: project, systemPrompt: 'base' }, { cwd: project }) as { systemPrompt: string };
-        assert.equal(result.systemPrompt, `base\n\n${universalRules(project).map(rule => rule.content).join('\n\n')}`);
+        assert.equal(result.systemPrompt, `base\n\nCratis rules directory: ${join(repositoryRoot, 'Source/Pi.Plugin/corpus/rules')}\n\n${universalRules(project).map(rule => rule.content).join('\n\n')}`);
     } finally {
         rmSync(project, { recursive: true, force: true });
     }
@@ -190,7 +190,7 @@ for (const { reason, configuration, rules } of ruleSelections) {
 
             const universal = rules.filter(name => universalRuleNames.includes(name));
             const prompt = pluginHandlers(piPackage.register).get('before_agent_start')?.({ cwd: project, systemPrompt: 'base' }, { cwd: project }) as { systemPrompt: string };
-            assert.equal(prompt.systemPrompt, `base\n\n${universal.map(ruleContent).join('\n\n')}`, 'the system prompt carries exactly the selected universal rules');
+            assert.equal(prompt.systemPrompt, `base\n\nCratis rules directory: ${join(piPackage.corpus, 'rules')}\n\n${universal.map(ruleContent).join('\n\n')}`, 'the system prompt carries exactly the selected universal rules');
 
             for (const [path, matching] of Object.entries(rulesMatchingPath)) {
                 const delivered = piPackage.rulesForPath(project, path).map(rule => rule.name);

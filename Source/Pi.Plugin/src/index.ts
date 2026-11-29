@@ -149,5 +149,5 @@ export default function (pi: ExtensionAPI): void {
     pi.on('resources_discover', event => isManagedInstallation(event.cwd) ? undefined : ({ skillPaths: selectedSkillPaths(event.cwd) }));
     pi.on('before_agent_start', (event, context) => isManagedInstallation(context.cwd)
         ? undefined
-        : ({ systemPrompt: `${event.systemPrompt}\n\n${rules(context.cwd)}` }));
+        : ({ systemPrompt: `${event.systemPrompt}\n\nCratis rules directory: ${join(corpusRoot, 'rules')}\n\n${rules(context.cwd)}` }));
 }

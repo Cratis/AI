@@ -12,7 +12,7 @@ Follow the adjacent specs: keep their assertion API, file extension (`.ts` or `.
 
 Only in repositories that already use the strict `when_*.ts` convention: act once in `beforeEach`, start each `it` description with “should”, and make one Chai `.should` assertion per `it`. Elsewhere keep related observations together when that is the existing style; don't replace `expect` with `.should`.
 
-[general.md](../../../rules/general.md) decides whether a spec is needed and at which layer. This file covers assertion style only.
+The `general.md` rule decides whether a spec is needed and at which layer. This file covers assertion style only.
 
 Compare JSON by parsing both sides and using the runner's deep equality assertion, not string equality. If saving canonical JSON fixtures, sort object keys recursively, including objects inside arrays, but preserve array order.
 

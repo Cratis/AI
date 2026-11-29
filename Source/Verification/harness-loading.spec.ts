@@ -76,8 +76,10 @@ test('relative Markdown links in every generated Copilot adapter resolve to exis
         for (const match of body.matchAll(/\]\((<[^>\n]+>|[^\s)]+)|^ {0,3}\[[^\]\n]+\]:[ \t]*(<[^>\n]+>|[^\s]+)/gm)) {
             const target = (match[1] ?? match[2]).replace(/^<|>$/g, '');
             if (/^(?:[A-Za-z][\w+.-]*:|\/|#|\?)/.test(target)) continue;
-            const path = resolve(dirname(adapter), decodeURIComponent(target.split(/[?#]/)[0]));
-            assert.ok(existsSync(path) && statSync(path).isFile(), `${name}: ${target} must resolve to an existing file`);
+            for (const base of [dirname(adapter), join(repositoryRoot, '.github/instructions')]) {
+                const path = resolve(base, decodeURIComponent(target.split(/[?#]/)[0]));
+                assert.ok(existsSync(path) && statSync(path).isFile(), `${base}/${name}: ${target} must resolve to an existing file`);
+            }
             relativeLinks++;
         }
     }
@@ -105,8 +107,8 @@ test('every supported harness resolves canonical rules or shared project instruc
     assert.equal(realpathSync(copilotDirectory), realpathSync(join(corpusRoot, copilotInstructionsDirectory)));
     assert.deepEqual(checkCopilotInstructions(corpusRoot), []);
     const pathRules = readdirSync(join(corpusRoot, 'rules')).filter(name => frontmatter(readFileSync(join(corpusRoot, 'rules', name), 'utf8')).has('applyTo'));
-    assert.deepEqual(readdirSync(copilotDirectory).sort(), pathRules.map(name => name.replace(/\.md$/, '.instructions.md')).sort());
-    for (const rule of pathRules) {
+    assert.deepEqual(readdirSync(copilotDirectory).sort(), ['general.md', ...pathRules].map(name => name.replace(/\.md$/, '.instructions.md')).sort());
+    for (const rule of ['general.md', ...pathRules]) {
         const path = join(copilotDirectory, rule.replace(/\.md$/, '.instructions.md'));
         assert.ok(lstatSync(path).isFile(), `${rule}: portable adapters are files, not symlinks`);
         assert.equal(realpathSync(path), realpathSync(join(corpusRoot, copilotInstructionsDirectory, rule.replace(/\.md$/, '.instructions.md'))));
@@ -121,7 +123,11 @@ test('every supported harness resolves canonical rules or shared project instruc
     assert.equal(readFileSync(rootPath, 'utf8'), readFileSync(join(corpusRoot, 'rules/general.md'), 'utf8'), 'repository-wide policy is unchanged');
     for (const name of readdirSync(join(corpusRoot, 'rules'))) {
         const content = readFileSync(join(corpusRoot, 'rules', name), 'utf8');
-        if (!frontmatter(content).has('applyTo')) {
+        if (name === 'general.md') {
+            const fallback = readFileSync(join(copilotDirectory, 'general.instructions.md'), 'utf8');
+            assert.deepEqual(frontmatter(fallback).get('applyTo'), ['**/*']);
+            assert.ok(fallback.includes(content.split('## Task preflight')[1].split('\n## ')[0].trim()));
+        } else if (!frontmatter(content).has('applyTo')) {
             assert.ok(!existsSync(join(copilotDirectory, name.replace(/\.md$/, '.instructions.md'))), `${name}: universal rules are not path adapters`);
         }
     }
