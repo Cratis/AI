@@ -87,8 +87,8 @@ tf 12 evt <EntityName><PastTenseVerb>
   its consumer `ui` frame auto-chains after it. A passive read model has no
   consumer UI — emit only the `rmo ... ->>` line with a `%% passive` comment.
 - Translation crosses a vocabulary boundary. Inbound, draw the outside fact,
-  adapter and local fact. Outbound, draw the private fact, publisher (`pcr`)
-  and public contract (`evt`); publication does not prove delivery. A local
+  adapter and local fact. Outbound, draw the private fact, a `pcr` frame for
+  the publishing projection and the public contract (`evt`); publication does not prove delivery. A local
   reaction that requests follow-up work is automation, not outbound translation.
 - Several consumers of one read model: declare each consumer `ui` as its own
   `rf` frame with an explicit `->>` back to the `rmo`.

@@ -22,7 +22,10 @@ advisory preference is not a merge gate. Missing required evidence yields
 
 ## Budget the review
 
-- Schedule review when the changed contract, repository policy or explicit request calls for it; honor requested depth and all required security review. Otherwise a branch or lane alone needs no review. Default to one independent review of the change. A complete, clean required review ends review.
+- Schedule independent review when the changed contract, its tier (Tier A always),
+  repository policy or an explicit request calls for it; honor requested depth and
+  all required security review. Being a branch or a lane does not by itself call
+  for review. Run one complete review of the change; a clean required review ends review.
   Open a follow-up only for a named blocker fix, a newly introduced in-scope
   risk, or a missing required slot. Cover only that correction, risk, or gap.
   Advisories, non-normative wording changes, or a new SHA alone do not open a round.

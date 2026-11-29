@@ -99,7 +99,7 @@ Add integration specs for observer replay on redaction
 
 ## When to commit
 
-- **After verifying the staged unit** as described under “Before an authorized commit.” If its tests built the same inputs in the required configuration, do not build them again.
+- **After verifying the staged unit** as described under “Before an authorized commit”, with zero errors and zero warnings. If its tests built the same inputs in the required configuration, do not build them again.
 - **Before starting a different kind of work**: about to switch from fixing a bug to adding a feature? Commit the bug fix first.
 - **After completing specs for a change**: if the specs are a separate commit from the source change.
 - **Never commit code that does not compile.** Every commit must be a buildable, working state of the codebase.

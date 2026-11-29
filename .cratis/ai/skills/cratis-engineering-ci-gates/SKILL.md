@@ -28,13 +28,16 @@ replaces defaults; project overrides still apply.
    workflows and invoked scripts. Extract commands, solution and test selection,
    configuration, warning settings, analyzers, lint and formatting checks.
 2. Honor explicit local gates. Otherwise choose the smallest owning check that
-   could disprove the changed promise. For Tier A, run the full local gates for
-   the changed inputs and their dependencies. Reuse passing results only for
-   the same inputs and configuration.
+   could disprove the changed promise. For Tier A (criticality-tiers), run the
+   full local gates for the changed inputs and their dependencies. Use CI's
+   configuration and warning settings; for a dependency or analyzer bump, the
+   exact CI Release build is the gate, and a Debug build is not evidence. Reuse
+   passing results only for the same inputs and configuration.
 3. Leave wider matrix and integration coverage to required CI where it runs on
    the candidate. If CI is absent or skips the changed contract, name the gap,
    run a compensating check where possible and report what remains unverified.
-   Audit or add project coverage gates only on an authorized CI-coverage task.
+   A spec project that no CI test job executes is unverified: report it. Audit
+   or add project coverage gates only on an authorized CI-coverage task.
 4. A change to a command, read model or query shape runs the repository's proxy
    and API regeneration checks; never hand-edit generated files. A package bump
    regenerates the checked-in snapshots that pin versions, in the same commit.
@@ -43,7 +46,7 @@ replaces defaults; project overrides still apply.
    its local mirror: pass `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`
    (`CratisProxiesSkip` needs Arc 22.185.1 or later; the empty path covers older Arc).
 
-Before pushing, run only the required local coverage still missing.
+Before pushing, run every required local gate not yet passed on the candidate.
 When several deliveries form one candidate, the assembler runs the final gate
 on the assembled state; deliveries bring targeted results. A changed state after
 a failure needs the required gate again.
