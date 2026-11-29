@@ -15,4 +15,4 @@ Generate from the server that owns the command or query. Use its registration an
 
 For Go, read the [generator release boundary](references/go.md). No [Python](references/python.md) Arc application generator is verified. Maintain an HTTP client against the service contract rather than installing a tool from an unrelated module tag.
 
-Regenerate after renaming a contract, compile the consumer, and call one real endpoint. A successful build with a wrong route is not a passing check.
+Regenerate after renaming a contract, compile the consumer, and call one real endpoint. A successful build with a wrong route is not a passing check. Verify ignored or disposable output without staging it. For required tracked output, review the relevant generated diff and stage it only within the assignment; stop if the repository policy and brief conflict.

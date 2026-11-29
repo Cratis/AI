@@ -62,7 +62,7 @@ keep following this skill.
    owner (a role or team) and the Status may be "Needs decision". The review
    becomes Final only when every action has exactly one named accountable
    owner and exactly one linked issue, in the repository that owns the work.
-   Prefer a gate that catches the class over a prose reminder.
+   Distinguish temporary containment from the demonstrated fix. In the action row for an enduring gate, record the recurrence or severity it addresses, its ongoing cost, and when its owner may retire it. Retain required protection until equivalent evidence exists.
 8. **Record lessons:** what went well, what went poorly and where luck helped.
 9. **Run the public-safe pass** last, before anything is published or filed.
 

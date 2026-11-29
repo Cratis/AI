@@ -22,7 +22,7 @@ advisory preference is not a merge gate. Missing required evidence yields
 
 ## Budget the review
 
-- Review each branch whole once. A complete, clean required review ends review.
+- Schedule review when the changed contract, repository policy or explicit request calls for it; honor requested depth and all required security review. Otherwise a branch or lane alone needs no review. Default to one independent review of the change. A complete, clean required review ends review.
   Open a follow-up only for a named blocker fix, a newly introduced in-scope
   risk, or a missing required slot. Cover only that correction, risk, or gap.
   Advisories, non-normative wording changes, or a new SHA alone do not open a round.
@@ -31,8 +31,7 @@ advisory preference is not a merge gate. Missing required evidence yields
   item heads and review `git diff <that merge> <train head>` (merge resolutions,
   fix-ups; for main merges, the conflict resolutions). Item reviews are not an
   integration pass; the train's gate and CI still run on the merged state.
-- Start review in parallel with the gate when possible, but keep it
-  provisional: required gates must pass before an approval report is finalized.
+- Start with focused verification; required gates must pass before approval.
   Do not launch duplicate gates for review.
 - Keep a review log at the path the coordinator names, default
   `review-log.tsv` in the ignored scratch folder. Append one row per

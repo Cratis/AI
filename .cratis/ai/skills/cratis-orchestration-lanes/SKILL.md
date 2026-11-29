@@ -89,11 +89,7 @@ production data, product direction, spending, and any effect the request or
 brief does not authorize.
 Everything else a lane decides, records and reports.
 
-- Stopping and escalating never wait for anything. When a lane decides a
-  non-escalated judgment call with real alternatives and consequences itself
-  (not a trivial choice such as an internal name), it first gets a review from
-  a different provider family where the harness can select one, and otherwise
-  states `single-provider`.
+- Escalate immediately. Decide ordinary technical questions from evidence; seek independent review when the changed contract, repository policy or assignment calls for it.
 - Escalate to `<coordinator>`, who forwards only what needs the operator.
 - A lane blocked longer than the blocked-report threshold sends a `blocked`
   message instead of waiting silently.

@@ -4,13 +4,9 @@ description: Use when a third regression hits the same surface, a fix keeps bein
 license: LICENSE
 ---
 
-# The third issue on one surface names a failure class
+# Check whether repeated failures share a cause
 
-Each bug fixed alone adds one specification for one symptom. When the same
-**surface** (one screen, endpoint, command, query, workflow, module or rule
-area) breaks a third time, the instances share a cause that no specification
-owns yet, and the fourth instance is already on its way. Stop fixing instances:
-name the **failure class**, give it an **owning gate**, then fix the instance.
+Name the observed failure, the promised outcome and the first boundary where they differ. If the cause is unknown, identify the observation that would distinguish the alternatives. Preserve the guarantee the failing check protects.
 
 ## Count first
 
@@ -22,8 +18,7 @@ git log --oneline -- <paths of the surface>
 ```
 
 Count bugs, regressions, reverts and review findings, open or closed. Fewer
-than three: fix the instance with a regression specification. Three or more:
-follow the steps below before writing the fix.
+than three: fix the instance with a regression specification. Three or more: compare their failure signatures. Follow the steps below only for a shared signature; if the evidence points to one path, fix and prove that path alone.
 
 ## Steps
 
