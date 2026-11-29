@@ -3,32 +3,28 @@
 
 # Chronicle MCP deployment and denials
 
-Source: `Cratis/Chronicle.Mcp`:
-[configuration](https://github.com/Cratis/Chronicle.Mcp/blob/main/Documentation/configuration.md),
-[deployment profiles](https://github.com/Cratis/Chronicle.Mcp/blob/main/Documentation/deployment-profiles.md),
-[ToolCatalog.cs](https://github.com/Cratis/Chronicle.Mcp/blob/main/Source/Authorization/ToolCatalog.cs)
-and [Program.cs](https://github.com/Cratis/Chronicle.Mcp/blob/main/Source/Program.cs).
-
 ## Registration and target
 
 The product documents Docker/stdio launch using `docker run -i --rm`, passing
 `Cratis__Chronicle__Mcp__ConnectionString` into the container. Use a verified
 image/version and your harness's stdio registration shape, only when setup is
 requested. The registry identity is `io.github.Cratis/chronicle-mcp`, but
-the checked-in `server.json` can lag the release; do not treat its version/image as an image pin. The [README](https://github.com/Cratis/Chronicle.Mcp/blob/main/README.md)
-documents transport setup.
+the registry descriptor can lag the release; do not treat its version or image as an image pin.
 
-`cratis ai` only writes the Screenplay descriptor, not Chronicle or
-Studio ([AiMcpHarnesses.cs](https://github.com/Cratis/cli/blob/main/Source/Cli/Commands/Ai/AiMcpHarnesses.cs)).
-Do not add an unsupported descriptor to the corpus catalog.
+`cratis ai` installs complete, profile-selected descriptors for harnesses with a supported adapter. The corpus catalog includes Screenplay, CodeScene and Playwright, not Chronicle or Studio. Selecting a Chronicle profile does not launch this server. Native Pi registration is separate from those CLI harness adapters; confirm the configured server with `tools/list` before requesting a read.
 
-For unset connection values: explicit options → `CHRONICLE_CONNECTION_STRING`
-→ active CLI context (`~/.cratis/config.json`) → development defaults
-(`chronicle://localhost:35000`, store `default`, namespace `Default`).
-`UseCliConfiguration=false` disables CLI inheritance. A Docker container sees
-only its own configuration unless host paths are mounted. Keep credentials in
-a secret store or environment, never committed configuration. Profile/policy
-settings do not fall back to CLI contexts or development credentials.
+The first nonempty connection string wins:
+
+1. The MCP `ConnectionString` option. Set it through `Cratis__Chronicle__Mcp__ConnectionString` or in the file selected by `--config /absolute/path` (or `CHRONICLE_MCP_CONFIG`). Environment options override the file. The server does not load `appsettings.json` automatically.
+2. `CHRONICLE_CONNECTION_STRING`.
+3. The server from the selected CLI context (the active context unless `Context` is set). This requires `UseCliConfiguration=true` and an absolute `CliConfigurationPath` visible to the MCP process.
+4. `chronicle://localhost:35000`, only if `UseDevelopmentCredentials=true`. With no match, connection resolution fails.
+
+Both opt-ins default to `false`. A selected destination still needs usable credentials. The event store and namespace resolve from
+explicit options, then the selected CLI context if enabled, then `default` and
+`Default` respectively. Keep credentials in a secret store or environment,
+never committed configuration. Profile/policy settings do not fall back to CLI
+contexts or development credentials.
 
 ## Mutation policy
 
@@ -71,6 +67,5 @@ text block, for example:
 
 Mutation checks run in table order through `not_authorized`, first failure wins;
 `chronicle_denied` occurs only after reaching Chronicle. The envelope/log omits
-scope, target, principal, credentials and exception text. These codes are
-verified in [DenialCodes.cs](https://github.com/Cratis/Chronicle.Mcp/blob/main/Source/Authorization/DenialCodes.cs).
+scope, target, principal, credentials and exception text.
 Never turn a denial into success or widen policy automatically.

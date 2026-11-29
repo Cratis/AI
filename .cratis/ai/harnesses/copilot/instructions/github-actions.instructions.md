@@ -65,7 +65,7 @@ paths:
   `permissions:` on each job. Run `zizmor` locally on edited workflows: its `unpinned-uses`
   and `excessive-permissions` audits check exactly this. `actionlint` checks syntax,
   expressions and embedded shell, not pinning. Do not assume CI runs either tool.
-- To make a workflow faster, use the `cratis-ci-pipeline-performance` skill.
+- To make a workflow faster, use the `cratis-ci-pipeline-performance` skill (in `cratis/engineering/core`).
 
 ## Matrices and operating systems
 
@@ -90,7 +90,7 @@ capacity numbers into workflows or guidance.
   A repository runner variable can make routing configurable.
 - Compare job memory and in-job parallelism with the documented limits before
   increasing fan-out. Both sets share nodes; pod ceilings and node cold starts can
-  make extra jobs wait. Use the `cratis-ci-pipeline-performance` skill for sizing.
+  make extra jobs wait. Use the `cratis-ci-pipeline-performance` skill (in `cratis/engineering/core`) for sizing.
 - Runner pods are ephemeral: workspaces, Docker data and local package downloads do
   not persist between jobs. Use the shared Cratis cache actions, `actions/cache` or
   `setup-*` caching keyed on lockfiles; never assume a warm local package cache.
@@ -107,15 +107,15 @@ capacity numbers into workflows or guidance.
 
 - Workflows never generate Arc TypeScript proxies; the client commits them. Every `dotnet
   build`/`publish` of an Arc project passes `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`
-  (Skip needs Arc 22.185.1 or later; the empty path covers earlier Arc). See the
-  **cratis-arc-command** proxy-generation reference.
+  (Skip needs Arc 22.185.1 or later; the empty path covers earlier Arc). See
+  **cratis-arc-generate-proxies**.
 
 ## Automation that writes back
 
 - A bot that pushes to a branch must **retry by merging** — the branch moves while the
   job runs, and a plain push loses the whole run to a non-fast-forward. Fetch, merge the
   remote branch into the bot's commit (`git pull --no-rebase`), and push again. Never
-  rebase, amend, reset or force-push: `git-commits` forbids rewriting history, with no
+  rebase, amend, reset or force-push: published history is never rewritten, with no
   automation exception.
 - A bot's pre-push verification build must match the strictest configuration any CI in
   the organization applies to the same commit (build `Release` when consumers enforce
@@ -127,7 +127,7 @@ capacity numbers into workflows or guidance.
   repository. Package-update bots, and any commit touching another file, keep normal CI.
 - Never put a skip token in a pull request title or an ordinary commit message: a
   merge commit inherits the pull request title, so GitHub then runs nothing on the
-  default branch. See `cratis-engineering-release-trains`.
+  default branch. See `cratis-engineering-release-trains` (in `cratis/engineering/core`).
 - Comment-triggered agent workflows must gate on the trigger phrase in the job's `if:`
   (for example `contains(github.event.comment.body, '@claude')`) so a runner only
   starts when the agent is actually addressed.
@@ -135,9 +135,8 @@ capacity numbers into workflows or guidance.
 ## Releases
 
 - A pull request that changes nothing outward-facing — workflow edits, CI configuration,
-  documentation — carries the **`no-release`** label, never `patch`. See
-  [`pull-requests.md`](./pull-requests.instructions.md). Merging config-only work under `patch` cut
-  four unintended releases on 2026-08-25.
+  documentation — carries the **`no-release`** label, never `patch`. Merging config-only work under `patch` cuts
+  an unintended release.
 - Every repository's release-intent gate must accept `no-release`; a gate that only
   accepts `major`/`minor`/`patch` forces exactly that mistake.
 - Do not merge a pull request that changes `.github/workflows/` while a release Publish

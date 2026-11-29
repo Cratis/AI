@@ -3,7 +3,7 @@
 
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { isKnownToolName, normalizeToolsDetailed } from '../../.cratis/ai/harnesses/pi/extensions/subagent/tool-names.ts';
+import { agentTools } from './agent-adapter.ts';
 import { pinnedModelMessage, readCanonicalAgents, type CanonicalAgent, type GeneratedAgent } from './opencode-agents.ts';
 
 export const piAgentsDirectory = 'harnesses/pi/agents';
@@ -22,11 +22,7 @@ export const piAgentMarkerPrefix = '<!-- cratis-ai: generated Pi adapter of agen
  */
 export function generatePiAgent(agent: CanonicalAgent): GeneratedAgent {
     refusePinnedModel(agent);
-    const unresolved = agent.tools.filter(tool => !isKnownToolName(tool));
-    if (unresolved.length > 0) throw new Error(`${agent.file} declares unresolved Pi tools: ${unresolved.join(', ')}.`);
-    const { tools } = normalizeToolsDetailed(agent.tools);
-    // An empty allowlist can mean "inherit all tools" to a loader. Never widen a restricted agent that way.
-    if (!tools?.length) throw new Error(`${agent.file} declares no Pi-resolvable tools.`);
+    const tools = agentTools(agent.file, agent.tools, 'pi');
     const frontmatter = [...agent.frontmatter];
     const index = frontmatter.findIndex(line => line.startsWith('tools:'));
     if (index < 0) throw new Error(`${agent.file} declares no tools field.`);

@@ -10,10 +10,10 @@ compatibility: Requires git and the GitHub CLI (gh).
 
 # Review the change, then its corrections
 
-Read [review-reports.md](../../rules/review-reports.md) before choosing reviewers
-or reporting findings. Its report shape, verdicts, scope limits, and reviewer
-independence apply to every round. This skill schedules reviews; it does not
-replace the criteria in `cratis-code-review` or specialist review skills.
+Where installed with `cratis/review`, read the `review-reports` rule before
+choosing reviewers or reporting findings. Its report shape, verdicts, scope
+limits, and reviewer independence apply to every round. This skill schedules reviews; it does not
+replace the criteria in `cratis-code-review` (in `cratis/review`) or specialist review skills.
 
 **Blocking** means a must-fix finding in **Blockers**, yielding **Changes
 requested**. **Advisory** means a non-blocking finding in **Suggestions**. An
@@ -22,7 +22,10 @@ advisory preference is not a merge gate. Missing required evidence yields
 
 ## Budget the review
 
-- Review each branch whole once. A complete, clean required review ends review.
+- Schedule independent review when the changed contract, its tier (Tier A always),
+  repository policy or an explicit request calls for it; honor requested depth and
+  all required security review. Being a branch or a lane does not by itself call
+  for review. Run one complete review of the change; a clean required review ends review.
   Open a follow-up only for a named blocker fix, a newly introduced in-scope
   risk, or a missing required slot. Cover only that correction, risk, or gap.
   Advisories, non-normative wording changes, or a new SHA alone do not open a round.
@@ -31,11 +34,10 @@ advisory preference is not a merge gate. Missing required evidence yields
   item heads and review `git diff <that merge> <train head>` (merge resolutions,
   fix-ups; for main merges, the conflict resolutions). Item reviews are not an
   integration pass; the train's gate and CI still run on the merged state.
-- Start review in parallel with the gate when possible, but keep it
-  provisional: required gates must pass before an approval report is finalized.
+- Start with focused verification; required gates must pass before approval.
   Do not launch duplicate gates for review.
 - Keep a review log at the path the coordinator names, default
-  `.ai-work/review-log.tsv` (ignored work area, configurable). Append one row per
+  `review-log.tsv` in the ignored scratch folder. Append one row per
   attempt: repo, branch/PR, full base and head SHAs, run id, mode, ranges
   covered, verdict (PASS / NOT PASS / INCOMPLETE), date. An attempt is always
   recorded, but an unexamined partition never advances certified coverage.
@@ -87,8 +89,8 @@ later completes a valid review.
    rule directs, rather than manufacturing a verdict.
 3. Review the whole diff using the applicable criteria and real gate results.
    Record round 1 with its base/head and retain the complete report unchanged.
-   Keep local review records under `.ai-work/`; public reviewer notes follow
-   [pull-requests.md](../../rules/pull-requests.md), never the release note.
+   Keep local review records in the ignored scratch folder. Put public reviewer
+   notes in a PR comment, never in the release note.
 4. The writer independently verifies each finding against the code and behavior;
    do not implement feedback merely because a reviewer asserted it. Fix confirmed
    Blockers together and run authorized gates for the corrections. Retain stable
@@ -186,6 +188,6 @@ Suggestions, Dismissed (with reason), Verdict, and Not examined, per the shared
 rule. No Blockers and complete required evidence permit approval; suggestions
 alone permit Approved with suggestions.
 
-For PR descriptions and release notes, run the deterministic
-`cratis-check-pr.mjs` command from `pull-requests.md` and require a zero exit.
-Do not spend a review round on checks that script owns.
+For PR descriptions and release notes, run the repository's deterministic PR
+policy check when supplied and require a zero exit. Do not spend a review round
+on checks the script owns.

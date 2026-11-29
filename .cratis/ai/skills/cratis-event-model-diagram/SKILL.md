@@ -19,11 +19,6 @@ and later). The grammar is owned by Mermaid, and
 file and Mermaid disagree. Confirm the Mermaid version available to the renderer
 before relying on a construct.
 
-The Cratis artifacts a diagram refers to were originally checked against `Cratis.Chronicle`
-18.3.0 and re-read against Chronicle 19.50.0 and the Arc query and command surface it is used with
-(tool versions: `cratis-screenplay-toolchain` `SKILL.md`). The Mermaid claim above is
-external and was not re-verified here.
-
 ## What an event model is
 
 It arranges a module's commands, events, read models, and automations on a
@@ -82,7 +77,7 @@ tf 07 pcr <ReactorName>
 tf 08 cmd <CommandName>
 tf 09 evt <EntityName><PastTenseVerb>
 
-%% -- Translation: <Outside>.<Fact> -> <Adapter> -> our event --
+%% -- Inbound translation: outside fact -> adapter -> local fact --
 rf 10 evt <ExternalSource>.<FactName>
 tf 11 pcr <AdapterName>
 tf 12 evt <EntityName><PastTenseVerb>
@@ -91,14 +86,10 @@ tf 12 evt <EntityName><PastTenseVerb>
 - A state view's `rmo` references the event frames it projects from by number;
   its consumer `ui` frame auto-chains after it. A passive read model has no
   consumer UI — emit only the `rmo ... ->>` line with a `%% passive` comment.
-- One definition of Translation everywhere: data from **outside** our own facts
-  becomes our own facts. Its flow starts at an outside-origin `evt` (an
-  `<ExternalSource>.` prefix marks it), passes through the adapter `pcr`, and
-  ends at an event we own. A `pcr` that reacts to **our own** event is an
-  **automation**, whether it causes an external side effect, appends a
-  follow-up event, or invokes a command (then draw the `cmd` and its resulting
-  `evt` after the `pcr`). Classify by where the data comes from, not by how the
-  reactor is built.
+- Translation crosses a vocabulary boundary. Inbound, draw the outside fact,
+  adapter and local fact. Outbound, draw the private fact, a `pcr` frame for
+  the publishing projection and the public contract (`evt`); publication does not prove delivery. A local
+  reaction that requests follow-up work is automation, not outbound translation.
 - Several consumers of one read model: declare each consumer `ui` as its own
   `rf` frame with an explicit `->>` back to the `rmo`.
 
@@ -119,9 +110,6 @@ earlier one. In practice:
 - If the natural place for a frame is already taken, insert it just before or after rather than
   wiring across the gap.
 
-Adapted from Martin Dilger and Nebulit GmbH's core rules (`references/provenance.md`); their
-board mechanics (columns, cells, linked copies) do not apply to Mermaid frames.
-
 ## The command rules table
 
 Mermaid's eventmodeling grammar has no shape for validation or guards. After the
@@ -136,9 +124,9 @@ language. Include commands that emit no event.
    define them: command records for state changes, read models without a command
    handler for state views, `IReactor` implementations that call out of the
    system or return events or commands in response to our own events for
-   automations, and adapters that take outside data in as our own events for
-   translations. Choose the **authority** here: when an accepted model covers
-   the scope (or the repository is opted in, per `cratis-screenplay-modeling-lifecycle`), read the behaviors from
+   automations, and mappings between outside and local facts or private facts and public
+   contracts for translations. Choose the **authority** here: when an accepted model covers
+   the scope (or the repository is opted in to Screenplay), read the behaviors from
    its slices (`StateChange`, `StateView`, `Automation`, `Translate`) and render
    from the model; otherwise the code is the authority. Report code that
    disagrees with the model as drift, separately; do not add unmodeled behavior
@@ -158,7 +146,7 @@ language. Include commands that emit no event.
    the behavior commits in the module's folders since then
    (`git log --reverse <baseline>..HEAD -- <module folders>`), oldest first, and check each against
    the diagram. When an accepted model is the authority, report code that disagrees with it through
-   `cratis-screenplay-render-and-gap-fill` (hand-written changes), not in the diagram.
+   the `cratis-screenplay-handoff-slice` skill (in `cratis/screenplay`) for hand-written changes, not in the diagram.
 
 ## Common mistakes
 
@@ -189,9 +177,4 @@ language. Include commands that emit no event.
 - An accepted model covers the scope (or the repository is opted in): it is the source for this
   diagram; do not redraw from code and never change the model to match a
   diagram. The diagram is a view of it.
-- Deciding the model rather than drawing one: `cratis-chronicle-event-modeling`
-  for a hand-written Chronicle implementation, or
-  `cratis-screenplay-event-modeling` when the model is authored as a Screenplay
-  `.play` document.
-
-Attribution for adapted method text: `references/provenance.md`.
+- Deciding the model rather than drawing one: the `cratis-modeling-design-event-model` skill (installed by the `cratis/screenplay` profile). Use the same profile’s `cratis-screenplay-declare-slice` skill to declare the resulting slice.
