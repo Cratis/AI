@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Yarp.ReverseProxy.Configuration;
 using Yarp.ReverseProxy.Forwarder;
+using Yarp.ReverseProxy.Transforms;
 
 namespace Cratis.AI.ReverseProxy;
 
@@ -34,10 +35,24 @@ public static class ReverseProxyExtensions
         services.TryAddSingleton(options);
         services.TryAddSingleton<IModelEndpoints, ModelEndpoints>();
         services.TryAddSingleton<IModelAccess, DenyModelAccess>();
-        services.TryAddSingleton<IModelTransport, DirectModelTransport>();
+        services.TryAddSingleton<IModelTransport>(_ => new DirectModelTransport());
         services.TryAddSingleton<IProxyConfigProvider, ModelProxyConfigProvider>();
         services.TryAddSingleton<IForwarderHttpClientFactory, ModelForwarderHttpClientFactory>();
-        services.AddReverseProxy();
+        services.AddReverseProxy().AddTransforms(builder =>
+        {
+            if (builder.Route.RouteId == ModelProxyConfigProvider.RouteId)
+            {
+                builder.AddRequestTransform(context =>
+                {
+                    if (context.HttpContext.Features.Get<ModelSelection>() is { } selection)
+                    {
+                        context.ProxyRequest.Options.Set(ModelSelection.RequestOption, selection);
+                    }
+
+                    return ValueTask.CompletedTask;
+                });
+            }
+        });
 
         // AddReverseProxy registers YARP's own socket-based factory first; ours replaces it so every request goes through the transport.
         services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory, ModelForwarderHttpClientFactory>());

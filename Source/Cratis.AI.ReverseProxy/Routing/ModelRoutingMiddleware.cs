@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Text.Json;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Protocols;
@@ -33,16 +34,7 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
     {
         var prefix = options.NormalizedPrefix;
         var path = context.Request.Path.Value ?? string.Empty;
-        var below = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
-
-        var pinnedId = string.Empty;
-        if (below.StartsWith(PinnedSegment, StringComparison.OrdinalIgnoreCase))
-        {
-            var rest = below[PinnedSegment.Length..];
-            var slash = rest.IndexOf('/');
-            pinnedId = (slash < 0 ? rest : rest[..slash]).ToLowerInvariant();
-            below = slash < 0 ? string.Empty : rest[slash..];
-        }
+        var (pinnedId, below) = SplitPath(path, prefix);
 
         var hasVersion = context.Request.Headers.ContainsKey(AIProtocols.AnthropicVersionHeader);
         var protocol = AIProtocols.Detect(below, hasVersion);
@@ -66,13 +58,42 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return;
         }
 
-        var (endpoint, problem) = await Resolve(context, protocol, pinnedId, isListing);
-        if (endpoint is null)
+        var generation = endpoints.GetChangeToken();
+        var (resolved, problem) = await Resolve(context, protocol, pinnedId, isListing);
+        if (resolved is null)
         {
             await Refuse(context, protocol, problem!.Value.Status, problem.Value.Type, problem.Value.Message);
             return;
         }
 
+        var endpoint = resolved with { Models = resolved.Models.ToImmutableArray() };
+        var selection = new ModelSelection(endpoint, protocol, generation);
+        await Forward(context, selection, below);
+    }
+
+    static (string PinnedId, string Path) SplitPath(string path, string prefix)
+    {
+        var below = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
+        if (!below.StartsWith(PinnedSegment, StringComparison.OrdinalIgnoreCase))
+        {
+            return (string.Empty, below);
+        }
+
+        var rest = below[PinnedSegment.Length..];
+        var slash = rest.IndexOf('/');
+        return ((slash < 0 ? rest : rest[..slash]).ToLowerInvariant(), slash < 0 ? string.Empty : rest[slash..]);
+    }
+
+    static Task Refuse(HttpContext context, AIProtocol protocol, int status, string type, string message)
+    {
+        context.Response.StatusCode = status;
+        context.Response.ContentType = "application/json";
+        return context.Response.WriteAsync(AIProtocols.Error(protocol, status, type, message));
+    }
+
+    async Task Forward(HttpContext context, ModelSelection selection, string path)
+    {
+        var (endpoint, protocol, _) = selection;
         if (!await access.Allows(context, endpoint))
         {
             await Refuse(context, protocol, StatusCodes.Status403Forbidden, "permission_error", "This credential may not use that model");
@@ -85,27 +106,21 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return;
         }
 
-        if (!proxyState.TryGetCluster(endpoint.Id, out var cluster))
+        if (!proxyState.TryGetCluster(ModelProxyConfigProvider.ClusterIdFor(endpoint.Id), out var cluster))
         {
             await Refuse(context, protocol, StatusCodes.Status503ServiceUnavailable, "overloaded_error", $"'{endpoint.Name}' has only just connected - try again in a moment");
             return;
         }
 
-        if (protocol == AIProtocol.Anthropic && !hasVersion)
+        if (protocol == AIProtocol.Anthropic && !context.Request.Headers.ContainsKey(AIProtocols.AnthropicVersionHeader))
         {
             context.Request.Headers[AIProtocols.AnthropicVersionHeader] = AIProtocols.DefaultAnthropicVersion;
         }
 
-        context.Request.Path = $"{prefix}{below}";
+        context.Features.Set(selection);
+        context.Request.Path = $"{options.NormalizedPrefix}{path}";
         context.ReassignProxyRequest(cluster);
         await next(context);
-    }
-
-    static Task Refuse(HttpContext context, AIProtocol protocol, int status, string type, string message)
-    {
-        context.Response.StatusCode = status;
-        context.Response.ContentType = "application/json";
-        return context.Response.WriteAsync(AIProtocols.Error(protocol, status, type, message));
     }
 
     async Task<(ModelEndpoint? Endpoint, (int Status, string Type, string Message)? Problem)> Resolve(HttpContext context, AIProtocol protocol, string pinnedId, bool isListing)
