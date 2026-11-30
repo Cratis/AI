@@ -17,6 +17,7 @@ public class when_handling : Specification
 
     void Because()
     {
+        using var scope = StartupSeedingScope.Begin();
         var command = new SeedAIProviderTierModels(_providerId, _seeded);
         _neverSet = command.Handle(null);
 

@@ -34,6 +34,11 @@ public record SeedAIProviderTierModels(AIProviderId Provider, TierModels Models)
     /// <returns>The events - none when the tier models were ever set.</returns>
     public Result<IEnumerable<object>, ValidationResult> Handle(SeededTierModelsHistory? history)
     {
+        if (!StartupSeedingScope.IsActive)
+        {
+            return ValidationResult.Error("This command can only run during startup seeding");
+        }
+
         if (history is not null)
         {
             return Result<IEnumerable<object>, ValidationResult>.Success([]);

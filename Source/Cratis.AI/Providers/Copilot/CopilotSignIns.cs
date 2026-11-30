@@ -98,9 +98,7 @@ public class CopilotSignIns(
 
                 if (result.Credential is { } credential)
                 {
-                    await RecordCredential(target, provider, credential);
-                    await Record(target, new EndCopilotSignIn(provider, true, string.Empty));
-                    logger.SignInCompleted(provider);
+                    await CompleteSignIn(target, provider, credential);
                     return;
                 }
 
@@ -127,7 +125,31 @@ public class CopilotSignIns(
         }
     }
 
-    async Task RecordCredential(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
+    /// <summary>
+    /// Records the credential and marks the sign-in complete only after the credential is recorded.
+    /// </summary>
+    /// <param name="target">The destination captured before the sign-in task detached.</param>
+    /// <param name="provider">The provider being signed in.</param>
+    /// <param name="credential">The credential returned by GitHub.</param>
+    /// <returns>A task that represents the recording attempt.</returns>
+    internal async Task CompleteSignIn(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
+    {
+        try
+        {
+            if (await RecordCredential(target, provider, credential) &&
+                await Record(target, new EndCopilotSignIn(provider, true, string.Empty)))
+            {
+                logger.SignInCompleted(provider);
+            }
+        }
+        catch (Exception)
+        {
+            // The append may have committed. Do not turn an unknown outcome into another sign-in fact.
+            logger.CommandNotSuccessful(nameof(CompleteSignIn), nameof(WaitForAuthorization), "The sign-in recording outcome is unknown");
+        }
+    }
+
+    async Task<bool> RecordCredential(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
     {
         var store = await target.GetEventStore(client);
         var current = await store.ReadModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)provider);
@@ -135,27 +157,33 @@ public class CopilotSignIns(
         if (result.TryGetResult(out var connected))
         {
             var appended = await store.EventLog.Append((EventSourceId)provider, connected);
-            Report(appended.ToCommandResult(), nameof(ReconfigureCopilotProvider));
+            return Report(appended.ToCommandResult(), nameof(ReconfigureCopilotProvider));
         }
-        else if (result.TryGetError(out var error))
+
+        if (result.TryGetError(out var error))
         {
             logger.CommandNotSuccessful(nameof(ReconfigureCopilotProvider), nameof(WaitForAuthorization), error.Message);
         }
+
+        // Without an attempt identity, a refusal cannot safely end whichever sign-in is pending now.
+        return false;
     }
 
-    async Task Record(SignInRecordingTarget target, EndCopilotSignIn command)
+    async Task<bool> Record(SignInRecordingTarget target, EndCopilotSignIn command)
     {
         var store = await target.GetEventStore(client);
         var result = await store.EventLog.Append(command.GetEventSourceId(), command.Handle());
-        Report(result.ToCommandResult(), nameof(EndCopilotSignIn));
+        return Report(result.ToCommandResult(), nameof(EndCopilotSignIn));
     }
 
-    void Report(CommandResult result, string command)
+    bool Report(CommandResult result, string command)
     {
         if (!result.IsSuccess)
         {
             logger.CommandNotSuccessful(command, nameof(WaitForAuthorization), result.Describe());
         }
+
+        return result.IsSuccess;
     }
 }
 
