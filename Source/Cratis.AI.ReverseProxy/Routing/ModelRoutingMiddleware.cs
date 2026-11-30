@@ -1,7 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Text.Json;
+using System.Collections.Immutable;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Protocols;
 using Microsoft.AspNetCore.Http;
@@ -33,16 +33,7 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
     {
         var prefix = options.NormalizedPrefix;
         var path = context.Request.Path.Value ?? string.Empty;
-        var below = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
-
-        var pinnedId = string.Empty;
-        if (below.StartsWith(PinnedSegment, StringComparison.OrdinalIgnoreCase))
-        {
-            var rest = below[PinnedSegment.Length..];
-            var slash = rest.IndexOf('/');
-            pinnedId = (slash < 0 ? rest : rest[..slash]).ToLowerInvariant();
-            below = slash < 0 ? string.Empty : rest[slash..];
-        }
+        var (pinnedId, below) = SplitPath(path, prefix);
 
         var hasVersion = context.Request.Headers.ContainsKey(AIProtocols.AnthropicVersionHeader);
         var protocol = AIProtocols.Detect(below, hasVersion);
@@ -66,13 +57,42 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return;
         }
 
-        var (endpoint, problem) = await Resolve(context, protocol, pinnedId, isListing);
-        if (endpoint is null)
+        var generation = endpoints.GetChangeToken();
+        var (resolved, problem) = await Resolve(context, protocol, pinnedId, isListing);
+        if (resolved is null)
         {
             await Refuse(context, protocol, problem!.Value.Status, problem.Value.Type, problem.Value.Message);
             return;
         }
 
+        var endpoint = resolved with { Models = resolved.Models.ToImmutableArray() };
+        var selection = new ModelSelection(endpoint, protocol, generation);
+        await Forward(context, selection, below);
+    }
+
+    static (string PinnedId, string Path) SplitPath(string path, string prefix)
+    {
+        var below = path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? path[prefix.Length..] : path;
+        if (!below.StartsWith(PinnedSegment, StringComparison.OrdinalIgnoreCase))
+        {
+            return (string.Empty, below);
+        }
+
+        var rest = below[PinnedSegment.Length..];
+        var slash = rest.IndexOf('/');
+        return ((slash < 0 ? rest : rest[..slash]).ToLowerInvariant(), slash < 0 ? string.Empty : rest[slash..]);
+    }
+
+    static Task Refuse(HttpContext context, AIProtocol protocol, int status, string type, string message)
+    {
+        context.Response.StatusCode = status;
+        context.Response.ContentType = "application/json";
+        return context.Response.WriteAsync(AIProtocols.Error(protocol, status, type, message));
+    }
+
+    async Task Forward(HttpContext context, ModelSelection selection, string path)
+    {
+        var (endpoint, protocol, _) = selection;
         if (!await access.Allows(context, endpoint))
         {
             await Refuse(context, protocol, StatusCodes.Status403Forbidden, "permission_error", "This credential may not use that model");
@@ -85,27 +105,21 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return;
         }
 
-        if (!proxyState.TryGetCluster(endpoint.Id, out var cluster))
+        if (!proxyState.TryGetCluster(ModelProxyConfigProvider.ClusterIdFor(endpoint.Id), out var cluster))
         {
             await Refuse(context, protocol, StatusCodes.Status503ServiceUnavailable, "overloaded_error", $"'{endpoint.Name}' has only just connected - try again in a moment");
             return;
         }
 
-        if (protocol == AIProtocol.Anthropic && !hasVersion)
+        if (protocol == AIProtocol.Anthropic && !context.Request.Headers.ContainsKey(AIProtocols.AnthropicVersionHeader))
         {
             context.Request.Headers[AIProtocols.AnthropicVersionHeader] = AIProtocols.DefaultAnthropicVersion;
         }
 
-        context.Request.Path = $"{prefix}{below}";
+        context.Features.Set(selection);
+        context.Request.Path = $"{options.NormalizedPrefix}{path}";
         context.ReassignProxyRequest(cluster);
         await next(context);
-    }
-
-    static Task Refuse(HttpContext context, AIProtocol protocol, int status, string type, string message)
-    {
-        context.Response.StatusCode = status;
-        context.Response.ContentType = "application/json";
-        return context.Response.WriteAsync(AIProtocols.Error(protocol, status, type, message));
     }
 
     async Task<(ModelEndpoint? Endpoint, (int Status, string Type, string Message)? Problem)> Resolve(HttpContext context, AIProtocol protocol, string pinnedId, bool isListing)
@@ -123,7 +137,12 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return (null, (StatusCodes.Status404NotFound, "not_found_error", "List models at the proxy root, or pin an endpoint"));
         }
 
-        var model = await ReadModel(context);
+        var (model, tooLarge) = await ModelRequestLookup.Read(context, options.MaxRequestBodyBytes);
+        if (tooLarge)
+        {
+            return (null, (StatusCodes.Status413PayloadTooLarge, "invalid_request_error", "The request body is too large to look up the model"));
+        }
+
         if (model is null)
         {
             return (null, (StatusCodes.Status400BadRequest, "invalid_request_error", "The request body must be JSON with a 'model'"));
@@ -132,37 +151,5 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
         return endpoints.FindForModel(model, protocol) is { } found
             ? (found, null)
             : (null, (StatusCodes.Status404NotFound, "not_found_error", $"No connected endpoint serves the model '{model}' over the {protocol} protocol"));
-    }
-
-    async Task<string?> ReadModel(HttpContext context)
-    {
-        if (context.Request.ContentLength > options.MaxRequestBodyBytes)
-        {
-            return null;
-        }
-
-        context.Request.EnableBuffering(bufferThreshold: 1024 * 1024, bufferLimit: options.MaxRequestBodyBytes);
-        try
-        {
-            using var document = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
-            return document.RootElement.ValueKind == JsonValueKind.Object &&
-                   document.RootElement.TryGetProperty("model", out var model) &&
-                   model.ValueKind == JsonValueKind.String &&
-                   model.GetString() is { Length: > 0 } name
-                ? name
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        finally
-        {
-            context.Request.Body.Position = 0;
-        }
     }
 }

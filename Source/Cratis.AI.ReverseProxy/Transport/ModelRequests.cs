@@ -39,7 +39,9 @@ public static class ModelRequests
             }
         }
 
-        Authenticate(request, endpoint);
+        var separator = pathAndQuery.IndexOf('?');
+        var path = separator < 0 ? pathAndQuery : pathAndQuery[..separator];
+        Authenticate(request, endpoint, DetectProtocol(path, request));
         return request;
     }
 
@@ -61,7 +63,21 @@ public static class ModelRequests
     /// </summary>
     /// <param name="request">The request.</param>
     /// <param name="endpoint">The <see cref="ModelEndpoint"/>.</param>
-    public static void Authenticate(HttpRequestMessage request, ModelEndpoint endpoint)
+    public static void Authenticate(HttpRequestMessage request, ModelEndpoint endpoint) =>
+        Authenticate(request, endpoint, DetectProtocol(request.RequestUri?.AbsolutePath ?? string.Empty, request));
+
+    /// <summary>Detects the protocol from the request path and headers.</summary>
+    /// <param name="path">The original protocol path.</param>
+    /// <param name="request">The request.</param>
+    /// <returns>The detected protocol.</returns>
+    internal static AIProtocol DetectProtocol(string path, HttpRequestMessage request) =>
+        AIProtocols.Detect(path, request.Headers.Contains(AIProtocols.AnthropicVersionHeader));
+
+    /// <summary>Sets the endpoint credential for the selected protocol.</summary>
+    /// <param name="request">The request.</param>
+    /// <param name="endpoint">The endpoint whose credential to use.</param>
+    /// <param name="protocol">The selected protocol.</param>
+    internal static void Authenticate(HttpRequestMessage request, ModelEndpoint endpoint, AIProtocol protocol)
     {
         request.Headers.Remove("Authorization");
         request.Headers.Remove("x-api-key");
@@ -70,9 +86,7 @@ public static class ModelRequests
             return;
         }
 
-        var path = request.RequestUri?.AbsolutePath ?? string.Empty;
-        var anthropic = AIProtocols.Detect(path, request.Headers.Contains(AIProtocols.AnthropicVersionHeader)) == AIProtocol.Anthropic;
-        if (anthropic)
+        if (protocol == AIProtocol.Anthropic)
         {
             request.Headers.TryAddWithoutValidation("x-api-key", endpoint.ApiKey);
         }

@@ -14,7 +14,7 @@ public sealed class ModelEndpoints : IModelEndpoints, IDisposable
 {
     readonly Lock _lock = new();
     ImmutableSortedDictionary<string, ModelEndpoint> _endpoints = ImmutableSortedDictionary.Create<string, ModelEndpoint>(StringComparer.Ordinal);
-    CancellationTokenSource _changed = new();
+    Generation _generation = new();
 
     /// <inheritdoc/>
     public IReadOnlyList<ModelEndpoint> All => [.. _endpoints.Values];
@@ -36,14 +36,14 @@ public sealed class ModelEndpoints : IModelEndpoints, IDisposable
         left.Models.SequenceEqual(right.Models);
 
     /// <inheritdoc/>
-    public void Dispose() => _changed.Dispose();
+    public void Dispose() => _generation.Source.Dispose();
 
     /// <inheritdoc/>
     public IChangeToken GetChangeToken()
     {
         lock (_lock)
         {
-            return new CancellationChangeToken(_changed.Token);
+            return _generation.Token;
         }
     }
 
@@ -85,6 +85,27 @@ public sealed class ModelEndpoints : IModelEndpoints, IDisposable
         Change(_ => ImmutableSortedDictionary.CreateRange(StringComparer.Ordinal, next.Select(endpoint => KeyValuePair.Create(endpoint.Id, endpoint))));
     }
 
+    /// <summary>Captures the endpoints and their change token together.</summary>
+    /// <returns>The endpoints and the token for that snapshot.</returns>
+    internal (IReadOnlyList<ModelEndpoint> Endpoints, IChangeToken Token) CaptureSnapshot()
+    {
+        lock (_lock)
+        {
+            return (All, _generation.Token);
+        }
+    }
+
+    /// <summary>Checks whether the token still identifies the current registry generation.</summary>
+    /// <param name="token">The token held by the caller.</param>
+    /// <returns>Whether the token is current.</returns>
+    internal bool IsCurrent(IChangeToken token)
+    {
+        lock (_lock)
+        {
+            return ReferenceEquals(token, _generation.Token);
+        }
+    }
+
     void Change(Func<ImmutableSortedDictionary<string, ModelEndpoint>, ImmutableSortedDictionary<string, ModelEndpoint>> change)
     {
         CancellationTokenSource previous;
@@ -97,11 +118,20 @@ public sealed class ModelEndpoints : IModelEndpoints, IDisposable
             }
 
             _endpoints = next;
-            previous = _changed;
-            _changed = new();
+            previous = _generation.Source;
+            _generation = new();
         }
 
         previous.Cancel();
         previous.Dispose();
+    }
+
+    sealed class Generation
+    {
+        public Generation() => Token = new(Source.Token);
+
+        public CancellationTokenSource Source { get; } = new();
+
+        public CancellationChangeToken Token { get; }
     }
 }
