@@ -46,7 +46,9 @@ dumps, and similar coordination files. These are **work records, not documentati
   pushed is not merged — and never forces. It keeps worktrees with non-empty `.ai-work/`
   directories; manual `--include-work-records=<path>` lifts that for that worktree only;
   hooks never opt in. Ignored or untracked files, a live process using it, or a failed holder
-  check (hooks README) keep a worktree. `git worktree lock <path>` pins one: locked worktrees are always kept. Do not hand-remove worktrees
+  check (hooks README) keep a worktree. `git worktree lock <path>` pins one: locked worktrees are always kept.
+  A worktree costs its build output (gigabytes of `bin/obj`, `node_modules`): one per deliverable task,
+  reuse idle ones, build only what you changed. The script also deletes idle worktrees' build output. Do not hand-remove worktrees
   or `git branch -D` a delivered branch when the script can; `gh pr merge --delete-branch`
   inside a worktree leaves the worktree and branch behind. If the branch must outlive the task
   unmerged, leave the worktree and say so in the handoff. Never `--force` a removal; a

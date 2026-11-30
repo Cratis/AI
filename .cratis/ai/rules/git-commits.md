@@ -38,7 +38,7 @@ If a repository's settings only allow squash or rebase merges, that is a **setti
 - **Landing a PR?** `gh pr merge --merge` (a real merge commit). **Not `--squash`, not `--rebase`.**
 - **Need someone else's changes?** `git merge`, never `git rebase`.
 - **Need to move a commit to another branch?** `git cherry-pick` — it copies, leaving the original reachable.
-- **Working alongside another agent or session?** Use `git worktree add` so each has its own checkout and branch. Never two sessions committing in one working tree.
+- **Working alongside another agent or session?** Run `cratis-cleanup-worktrees.sh` first, then `git worktree add` so each has its own checkout and branch. Never two sessions committing in one working tree.
 
 ### Before you finish
 

@@ -85,7 +85,9 @@ cost real disk and accumulate across sessions. After the merge succeeds:
    `--include-work-records=<path>` opt-in (repeatable, exact worktree only; bare flag exits 2).
    This permits clean tracked records, never ignored/untracked files: archive or remove those first,
    including `.ai-work/`. Automatic hooks never opt in. Use `git worktree lock <path>` to pin a
-   long-lived worktree; locked and live-held worktrees remain kept even with opt-in. Holder checks
+   long-lived worktree; locked and live-held worktrees remain kept even with opt-in. The script also
+   deletes regenerable build output (`bin`, `obj`, `node_modules`, `dist`, ...) from the shipped worktree and
+   from every other idle, unlocked, unheld worktree (`--no-reclaim` opts out), reporting the megabytes freed. Holder checks
    prefer validated `pi-holders --json` with `jq`, otherwise one process-wide `lsof` name listing per
    candidate (not `+D`, up to three attempts on incomplete/error results). Only the script/descendants
    are excluded; ancestor shells/sessions still count. Unrelated absolute-path FD-info diagnostics do

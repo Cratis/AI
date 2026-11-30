@@ -93,7 +93,7 @@ program (conservative: `$1 > 5` is refused); a word-leading `*` or `?` glob is a
 option can still change what those print, never what they write; and exactly
 `node .cratis/ai/hooks/scripts/cratis-check-pr.mjs` (options `--body-file`, `--label`, `--add-label`,
 `--remove-label`, `--pr`, `--base`, `--repo` with a plain value, and `--strict`) and
-`bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh` (`--dry-run`, `--quiet`, `--no-fetch`) may
+`bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh` (`--dry-run`, `--quiet`, `--no-fetch`, `--reclaim`, `--no-reclaim`) may
 run: the path must match as one literal word (no `./`, `..`, absolute, variable or glob spelling), nothing
 is admitted after a `cd`, and writes to those files stay refused. The working directory decides which
 copy runs. A write-target word with expansion syntax (`$`, backtick, `~`, parentheses or braces) is judged by every
@@ -349,6 +349,17 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
   no GitHub call, abort, or failed-attempt marker.
 - **Pin a long-lived worktree.** Use `git worktree lock <path>` to keep it out of cleanup; release the
   pin with `git worktree unlock <path>` when ready.
+- **Reclaiming build output.** A worktree's weight is its build output (`bin/` and `obj/` per .NET project, `node_modules`,
+  `dist`), not its source, and that output used to pin worktrees forever as "has ignored/untracked files". Now (1) a
+  delivered worktree has its regenerable output deleted so it can be removed, and (2) with `--reclaim` (the default for
+  manual runs and `SessionStart`; the per-command `PostToolUse` hook skips it) the same output is deleted from every other
+  linked worktree that is **idle** (no file or git metadata changed for `CRATIS_RECLAIM_IDLE_MINUTES`, default 60),
+  unlocked, and not held by a live process, even when its work is undelivered. Only directories that are git-ignored, fully
+  untracked, not symlinks and named `bin`, `obj`, `node_modules`, `dist`, `build`, `out`, `coverage`, `TestResults`,
+  `target`, `_build`, `.vite`, `.next`, `.nuxt`, `.turbo`, `.nx`, `.angular`, `.parcel-cache`, `.gradle`, `.venv` or
+  `__pycache__` are deleted. Source, commits, branches, work records, `.env` and any other ignored file stay; the next
+  build recreates the output. `--dry-run` reports the megabytes reclaimable; `--no-reclaim` or
+  `CRATIS_HOOKS_SKIP_RECLAIM=1` disables it; a hook run stops starting new worktrees after about 45 seconds.
 - **Self-test.** `--self-test` plants delivered, dirty, unmerged, brand-new, work-record and locked cases
   (including detached locks), checks manual opt-in and hook protection, and fails if any is handled wrongly.
 - **Opt out.** `CRATIS_HOOKS_SKIP_CLEANUP=1`.
