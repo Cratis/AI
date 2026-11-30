@@ -11,7 +11,7 @@ public class and_the_observed_worker_changes_revision : given.a_launch
     {
         var name = DockerWorkerRuntime.NameFor(_job.Session);
         _currentJob = new V1Job { Metadata = new V1ObjectMeta { Name = name, Uid = "worker-uid", ResourceVersion = "1" } };
-        _beforeDelete = () => _currentJob!.Metadata.ResourceVersion = "2";
+        _beforeDelete = () => _currentJob.Metadata.ResourceVersion = "2";
     }
 
     Task Because() => Runtime().Stop(_job.Session);

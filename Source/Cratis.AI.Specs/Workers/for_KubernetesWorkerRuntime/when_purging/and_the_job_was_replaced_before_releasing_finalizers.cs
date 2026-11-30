@@ -15,7 +15,7 @@ public class and_the_job_was_replaced_before_releasing_finalizers : given.a_laun
     {
         var name = DockerWorkerRuntime.NameFor(_job.Session);
         _currentJob = new V1Job { Metadata = new V1ObjectMeta { Name = name, Uid = "purged-uid", ResourceVersion = "1" } };
-        _beforeDelete = () => _currentJob!.Metadata.ResourceVersion = "2";
+        _beforeDelete = () => _currentJob.Metadata.ResourceVersion = "2";
         _core.DeleteCollectionNamespacedPodWithHttpMessagesAsync(Arg.Any<string>(), Arg.Any<V1DeleteOptions>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<string>>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {

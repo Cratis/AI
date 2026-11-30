@@ -14,6 +14,7 @@ namespace Cratis.AI.ReverseProxy.Routing;
 /// </summary>
 public static class ModelListing
 {
+    /// <summary>The cache directive for caller-specific model listings.</summary>
     internal const string NoStoreCacheControl = "private, no-store";
 
     /// <summary>

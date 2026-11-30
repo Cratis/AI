@@ -89,6 +89,7 @@ public static class ReverseProxyExtensions
             pipeline.UseMiddleware<ModelRoutingMiddleware>();
             pipeline.UseLoadBalancing();
         });
+
         // Pinned model listings go through YARP, so cache lookup must be disabled before its access checks run.
         proxy.CacheOutput(policy => policy.NoCache(), excludeDefaultPolicy: true);
 
