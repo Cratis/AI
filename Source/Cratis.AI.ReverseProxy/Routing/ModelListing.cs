@@ -14,6 +14,8 @@ namespace Cratis.AI.ReverseProxy.Routing;
 /// </summary>
 public static class ModelListing
 {
+    internal const string NoStoreCacheControl = "private, no-store";
+
     /// <summary>
     /// Writes the listing.
     /// </summary>
@@ -23,7 +25,7 @@ public static class ModelListing
     /// <returns>A <see cref="Task"/> that completes when the response is written.</returns>
     public static async Task Respond(HttpContext context, IModelEndpoints endpoints, IModelAccess access)
     {
-        context.Response.Headers.CacheControl = "private, no-store";
+        context.Response.Headers.CacheControl = NoStoreCacheControl;
         var protocol = AIProtocols.Detect("/v1/models", context.Request.Headers.ContainsKey(AIProtocols.AnthropicVersionHeader));
         if (!await access.IsCaller(context))
         {

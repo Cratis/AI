@@ -51,6 +51,16 @@ public static class ReverseProxyExtensions
 
                     return ValueTask.CompletedTask;
                 });
+                builder.AddResponseTransform(context =>
+                {
+                    // The routing middleware only forwards GETs for model listings.
+                    if (HttpMethods.IsGet(context.HttpContext.Request.Method))
+                    {
+                        context.HttpContext.Response.Headers.CacheControl = ModelListing.NoStoreCacheControl;
+                    }
+
+                    return ValueTask.CompletedTask;
+                });
             }
         });
 
@@ -79,6 +89,8 @@ public static class ReverseProxyExtensions
             pipeline.UseMiddleware<ModelRoutingMiddleware>();
             pipeline.UseLoadBalancing();
         });
+        // Pinned model listings go through YARP, so cache lookup must be disabled before its access checks run.
+        proxy.CacheOutput(policy => policy.NoCache(), excludeDefaultPolicy: true);
 
         return new CompositeConventionBuilder(listing, proxy);
     }

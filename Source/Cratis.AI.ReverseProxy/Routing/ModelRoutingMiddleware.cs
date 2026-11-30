@@ -51,6 +51,8 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return;
         }
 
+        PreventListingCaching(context, isListing);
+
         if (!await access.IsCaller(context))
         {
             await Refuse(context, protocol, StatusCodes.Status401Unauthorized, "authentication_error", "A valid credential is required");
@@ -81,6 +83,14 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
         var rest = below[PinnedSegment.Length..];
         var slash = rest.IndexOf('/');
         return ((slash < 0 ? rest : rest[..slash]).ToLowerInvariant(), slash < 0 ? string.Empty : rest[slash..]);
+    }
+
+    static void PreventListingCaching(HttpContext context, bool isListing)
+    {
+        if (isListing)
+        {
+            context.Response.Headers.CacheControl = ModelListing.NoStoreCacheControl;
+        }
     }
 
     static Task Refuse(HttpContext context, AIProtocol protocol, int status, string type, string message)
