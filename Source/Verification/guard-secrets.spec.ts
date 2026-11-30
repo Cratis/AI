@@ -2557,3 +2557,23 @@ test('classifies mixed directory and file links without reading their targets', 
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('process descriptor links name the command being checked, while process directory links are still resolved', { skip: !existsSync('/proc/self/fd') }, () => {
+    const directory = mkdtempSync(join(tmpdir(), 'cratis-process-links-'));
+    try {
+        mkdirSync(join(directory, '.docker'));
+        writeFileSync(join(directory, '.docker/config.json'), 'synthetic fixture');
+        symlinkSync('.docker/config.json', join(directory, 'alias.txt'));
+        assertVerdicts([
+            [ALLOW, "echo 'echo ready' | bash /dev/stdin"],
+            [ALLOW, "bash /dev/fd/0 <<< 'echo ready'"],
+            [ALLOW, "bash /proc/self/fd/0 <<< 'echo ready'"],
+            [ALLOW, 'cat /dev/stdout'],
+            [ALLOW, 'cat /dev/fd/3 3< notes.txt'],
+            [BLOCK, 'cat /proc/self/cwd/alias.txt'],
+            [BLOCK, `cat /proc/self/root${directory}/alias.txt`],
+        ], {}, { cwd: directory });
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});

@@ -69,12 +69,19 @@ resolve_link_path() {
             ..) resolved="${resolved%/*}"; continue ;;
         esac
         candidate="$resolved/$part"
+        # /proc/self read through readlink names the short-lived readlink process; use this walker's
+        # own process, whose cwd and root match the command's.
+        case "$candidate" in /proc/self|/proc/thread-self) resolved="/proc/$$"; continue ;; esac
         if [ -L "$candidate" ]; then
             hops=$((hops + 1))
             [ "$hops" -le 16 ] || return 1
             # The sentinel keeps command substitution from stripping newlines in a target.
             target="$(readlink -n -- "$candidate" 2>/dev/null && printf '.')" || return 1
             target="${target%.}"
+            # A /proc fd link to a pipe, socket or anonymous inode names no file to read.
+            case "$resolved" in /proc/*)
+                case "$target" in pipe:\[[0-9]*\]|socket:\[[0-9]*\]|anon_inode:*) return 0 ;; esac ;;
+            esac
             case "$target" in /*) addressed="$target" ;; *) addressed="$resolved/$target" ;; esac
             suffix="${remaining:+/$remaining}$tail"
             emit_target "$addressed$suffix"
@@ -83,6 +90,9 @@ resolve_link_path() {
         elif [ -e "$candidate" ]; then
             resolved="$candidate"
         else
+            # A descriptor the walker lacks belongs to the command being checked, not to a file;
+            # its redirection operands are checked as words.
+            case "$resolved" in /proc/[0-9]*/fd) [ -z "$remaining" ] && return 0 ;; esac
             # Ordinary words can name a path that does not exist yet; a link's own target cannot.
             [ "$required" = 0 ] || return 1
             resolved="$candidate${remaining:+/$remaining}"
