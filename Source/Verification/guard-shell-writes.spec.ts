@@ -480,12 +480,13 @@ test('original read lanes never confuse protected read paths with write targets'
             [ALLOW, `cd ${repo.root} && git branch --show-current && git rev-parse HEAD && git status --short && rg -n 'Infrastructure.csproj' Source --glob '*.csproj' && sed -n '1,130p' Source/Admin.Specs/Admin.Specs.csproj && sed -n '1,120p' Source/Infrastructure/Infrastructure.csproj`],
             [ALLOW, 'cat .cratis/ai/rules/project.md'], [ALLOW, 'ls .cratis/ai/rules'],
             [ALLOW, 'sed -n p .cratis/ai/rules/project.md'],
+            [ALLOW, 'sed -i s/a/b/ .cratis/ai/rules/project.md'], [ALLOW, 'echo x > .cratis/ai/rules/project.md'],
             ...['sed -i s/a/b/ Source/AuthProxy.Security.Specs/*.csproj', 'echo x > Source/AuthProxy.Security.Specs/*.csproj',
-                'sed -i s/a/b/ .cratis/ai/rules/project.md', 'echo x > .cratis/ai/rules/project.md',
-                "sed -n '1w .env' .cratis/ai/rules/project.md", "sed -n 'e touch marker' .cratis/ai/rules/project.md",
+                "sed -n '1w .env' .cratis/ai/rules/project.md",
                 'cd .claude && echo x > settings.json', 'echo x > settings.json && cd .claude',
-                'cd .cratis/ai/rules && tee project.md', 'git branch new-branch && cat .env',
-                'rg --pre command .cratis/ai/rules/project.md', 'rg -l --pre command .cratis/ai/rules/project*',
+                'cd .cratis/ai/rules && tee general.md', 'git branch new-branch && cat .env',
+                'rg --pre command .cratis/ai/rules/general.md', 'rg -l --pre command .cratis/ai/rules/general*',
+                "sed -n 'e touch marker' .cratis/ai/rules/general.md",
             ].map(command => [BLOCK, command] as [string, string]),
         ], repo.root);
     } finally { repo.dispose(); }
