@@ -1,8 +1,6 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Net;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Protocols;
@@ -30,30 +28,7 @@ public class ModelDiscovery(HttpClient client)
             return DiscoveryResult.Unreachable($"'{baseUrl}' is not an http or https address");
         }
 
-        var listing = await Get(new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/v1/models"), apiKey, withAnthropicHeaders: false, cancellationToken);
-        if (listing.Status == HttpStatusCode.OK && listing.Body is { } body)
-        {
-            var parsed = ParseListing(body);
-            if (parsed is not null)
-            {
-                return parsed;
-            }
-        }
-
-        if (listing.Status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-        {
-            return DiscoveryResult.Unreachable("It answered, but refused the credential - set the API key it expects");
-        }
-
-        var native = await Get(new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/api/tags"), apiKey, withAnthropicHeaders: false, cancellationToken);
-        if (native.Status == HttpStatusCode.OK && native.Body is { } tags && ParseOllamaTags(tags) is { } ollama)
-        {
-            return ollama;
-        }
-
-        return DiscoveryResult.Unreachable(listing.Status is null
-            ? $"Nothing answered at {root}: {listing.Failure}"
-            : $"It answered {(int)listing.Status.Value}, which is not a model list - check the address and port");
+        return await new ModelDiscoveryProbe(client).Probe(root, apiKey, cancellationToken);
     }
 
     /// <summary>
@@ -135,33 +110,5 @@ public class ModelDiscovery(HttpClient client)
         }
 
         return 0;
-    }
-
-    async Task<(HttpStatusCode? Status, string? Body, string Failure)> Get(Uri uri, string apiKey, bool withAnthropicHeaders, CancellationToken cancellationToken)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Get, uri);
-        if (!string.IsNullOrEmpty(apiKey))
-        {
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-        }
-
-        if (withAnthropicHeaders)
-        {
-            request.Headers.TryAddWithoutValidation(AIProtocols.AnthropicVersionHeader, AIProtocols.DefaultAnthropicVersion);
-        }
-
-        try
-        {
-            using var response = await client.SendAsync(request, cancellationToken);
-            return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken), string.Empty);
-        }
-        catch (HttpRequestException exception)
-        {
-            return (null, null, exception.InnerException?.Message ?? exception.Message);
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return (null, null, "it did not answer in time");
-        }
     }
 }
