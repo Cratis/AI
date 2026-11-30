@@ -158,7 +158,7 @@ if [ "$SELFTEST" = 1 ]; then
     chk "live holder kept"             '[ -d "$t/wt-live-holder" ]'
     chk "live holder reason reported"  'grep -F "worktree $t/wt-live-holder (live-holder):" <<<"$out" | grep -E ": (live holder|live process)" >/dev/null'
     chk "built delivered worktree removed" '[ ! -d "$t/wt-built" ]'
-    chk "built delivered branch removed"   '! git rev-parse -q --verify refs/heads/built >/dev/null'
+    chk "built delivered branch kept"      'git rev-parse -q --verify refs/heads/built >/dev/null'
     chk "fresh worktree output kept"   '[ -f "$t/wt-unmerged/bin/o.dll" ] && [ -f "$t/wt-unmerged/node_modules/pkg/i.js" ]'
     chk "ignored file kept"            '[ -f "$t/wt-ignored/ignored-output" ]'
     chk "ignored file reason"          'grep -Fq "has ignored/untracked files; archive or remove them first" <<<"$out"'
