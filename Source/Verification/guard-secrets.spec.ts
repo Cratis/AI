@@ -2500,8 +2500,59 @@ test('a link whose target is a protected file is refused while a harmless link i
         ]) {
             assert.equal(runGuard(command, {}, directory).verdict, expected, command);
         }
-        assert.ok([0, 2].includes(runGuard('cat loop.txt', {}, directory).code ?? -1), 'a link loop must not hang or crash');
-        assert.ok([0, 2].includes(runGuard('cat notes.txt', {}, join(directory, 'missing')).code ?? -1), 'a missing directory must not crash');
+        assert.equal(runGuard('cat loop.txt', {}, directory).code, 2, 'a link loop is unresolved');
+
+        const missing = join(directory, 'missing');
+        const dangling = join(directory, 'dangling');
+        symlinkSync(missing, dangling);
+        const stdinSearch = 'echo foo | rg foo';
+        assert.equal(runGuard(stdinSearch, {}, missing).code, 0, 'an ordinary missing cwd does not affect a stdin search');
+        assert.equal(runGuard(stdinSearch, {}, dangling).code, 2, 'a dangling cwd link is unresolved');
+        assert.equal(runGuard(`cat '${join(directory, 'notes.txt')}'`, {}, missing).code, 2, 'an absolute protected link is still checked');
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('classifies mixed directory and file links without reading their targets', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'cratis-linked-components-'));
+    try {
+        for (const path of ['.docker', 'actual/nested', 'actual/normal']) mkdirSync(join(directory, path), { recursive: true });
+        for (const path of ['.docker/config.json', 'actual/normal/config.json']) writeFileSync(join(directory, path), 'synthetic fixture');
+        for (const [target, link] of [
+            ['.docker', 'landing'],
+            ['landing/config.json', 'alias.txt'],
+            ['actual/normal', '.kube'],
+            ['.kube/config.json', 'named-target.txt'],
+            ['actual/nested', 'visible'],
+            ['../.docker', 'actual/relay'],
+            ['../relay/config.json', 'actual/nested/up.txt'],
+            ['../normal/config.json', 'actual/nested/ok.txt'],
+            ['absent/plain.txt', 'actual/nested/missing-link.txt'],
+            ['loop', 'actual/nested/loop'],
+        ]) symlinkSync(target, join(directory, link));
+
+        assertVerdicts([
+            [BLOCK, 'cat alias.txt'],
+            [BLOCK, 'cat named-target.txt'],
+            [BLOCK, 'cat visible/up.txt'],
+            [BLOCK, 'cat visible/../relay/config.json'],
+            [BLOCK, 'cat visible/missing-link.txt'],
+            [BLOCK, 'cat visible/loop/notes.txt'],
+            [ALLOW, 'cat visible/ok.txt'],
+            [ALLOW, 'cat ordinary/not-created.txt'],
+        ], {}, { cwd: directory });
+
+        const inaccessible = join(directory, 'inaccessible');
+        mkdirSync(inaccessible);
+        writeFileSync(join(inaccessible, 'plain.txt'), 'synthetic fixture');
+        symlinkSync('inaccessible/plain.txt', join(directory, 'inaccessible-link.txt'));
+        chmodSync(inaccessible, 0o600);
+        try {
+            assert.equal(runGuard('cat inaccessible-link.txt', {}, directory).code, 2);
+        } finally {
+            chmodSync(inaccessible, 0o700);
+        }
     } finally {
         rmSync(directory, { recursive: true, force: true });
     }

@@ -270,7 +270,7 @@ for (const scenario of cleanupCases) {
             if (scenario.otherRecords) assert.equal(readFileSync(join(other, '.ai-work', '.handoff'), 'utf8'), 'Keep this handoff\n');
             if (!scenario.detached) {
                 const branches = git(repository, 'branch', '--format=%(refname:short)');
-                assert.equal(branches.split('\n').includes('delivered'), scenario.kept);
+                assert.ok(branches.split('\n').includes('delivered'));
             }
         } finally {
             if (holder) {
@@ -346,14 +346,14 @@ for (const unavailable of ['NO_GH', 'gh missing', 'jq missing', 'non-GitHub orig
                 writeToolStub({ bin: fixture.env.PATH, tool: 'lsof', content: clearLsofReport });
             }
             const output = fixture.run(['--hook']);
-            assert.match(output, /3 removed/);
+            assert.match(output, /1 removed/);
             assert.doesNotMatch(output, /GitHub evidence unavailable/);
             assert.equal(existsSync(fixture.worktrees[0]), false);
             assert.ok(existsSync(fixture.worktrees[1]));
             assert.ok(existsSync(fixture.worktrees[2]));
             const branches = fixture.git(fixture.repository, 'branch', '--format=%(refname:short)').split('\n');
-            assert.ok(!branches.includes('ancestry-only'));
-            assert.ok(!branches.includes('topic-0'));
+            assert.ok(branches.includes('ancestry-only'));
+            assert.ok(branches.includes('topic-0'));
             assert.ok(branches.includes('unproven'));
             assert.equal(fixture.calls().length, 0);
             assert.equal(existsSync(join(fixture.repository, '.git/cratis-cleanup-gh')), false);
@@ -361,19 +361,68 @@ for (const unavailable of ['NO_GH', 'gh missing', 'jq missing', 'non-GitHub orig
     });
 }
 
-test('ancestry-only cleanup drains branch membership checks even when output exceeds pipe capacity', () => {
+test('ancestry-only cleanup keeps branches even when the worktree list exceeds pipe capacity', () => {
     const fixture = cleanupGithubFixture();
     try {
         fixture.deliver();
         fixture.git(fixture.repository, 'branch', 'ancestry-only', 'topic-0');
         fixture.env.CRATIS_CLEANUP_NO_GH = '1';
         fixture.padWorktreeList();
-        assert.match(fixture.run(['--hook']), /3 removed/);
+        assert.match(fixture.run(['--hook']), /1 removed/);
         assert.equal(existsSync(fixture.worktrees[0]), false);
-        assert.ok(!fixture.git(fixture.repository, 'branch', '--format=%(refname:short)').split('\n').includes('topic-0'));
+        assert.ok(fixture.git(fixture.repository, 'branch', '--format=%(refname:short)').split('\n').includes('topic-0'));
         assert.equal(fixture.calls().length, 0);
     } finally { fixture.dispose(); }
 });
+
+for (const change of ['advance', 'checkout'] as const) {
+    test(`cleanup keeps a delivered branch when a concurrent operation ${change === 'advance' ? 'advances its tip' : 'checks it out'}`, () => {
+        const fixture = cleanupGithubFixture(1);
+        try {
+            const { repository, env, directory, git } = fixture;
+            fixture.deliver();
+            const branch = 'loose.delivered';
+            const ref = `refs/heads/${branch}`;
+            const tip = fixture.pulls[0].head.sha;
+            const next = git(repository, 'commit-tree', `${tip}^{tree}`, '-p', tip, '-m', 'not delivered');
+            git(repository, 'branch', branch, tip);
+            env.CRATIS_CLEANUP_NO_GH = '1';
+            const located = spawnSync('bash', ['-c', 'command -v git'], { env, encoding: 'utf8' });
+            assert.equal(located.status, 0, located.stderr);
+            const bin = env.PATH.split(':')[0];
+            writeToolStub({ bin, tool: 'pi-holders', content: clearHolderReport });
+            writeToolStub({ bin, tool: 'git', content: `git=${JSON.stringify(located.stdout.trim())}
+state="$CLEANUP_FIXTURE/verified"
+if [ "$*" = 'rev-parse -q --verify ${ref}' ]; then
+    listing=$("$git" "$@") || exit $?
+    touch "$state"
+    ${change === 'advance' ? `"$git" update-ref '${ref}' '${next}' '${tip}' || exit $?` : ':'}
+    printf '%s\\n' "$listing"
+    exit 0
+fi
+if [ "$*" = 'worktree list --porcelain' ] && [ -f "$state" ] && [ ! -f "$CLEANUP_FIXTURE/checkout" ] && [ '${change}' = checkout ]; then
+    listing=$("$git" "$@") || exit $?
+    "$git" worktree add -q "$CLEANUP_FIXTURE/concurrent" '${branch}' || exit $?
+    touch "$CLEANUP_FIXTURE/checkout"
+    printf '%s\\n' "$listing"
+    exit 0
+fi
+exec "$git" "$@"
+` });
+
+            const output = fixture.run([]);
+            assert.ok(output.includes(`branch ${branch}:`));
+            assert.ok(existsSync(join(directory, 'verified')));
+            assert.equal(git(repository, 'rev-parse', '--verify', ref), change === 'advance' ? next : tip);
+            assert.equal(git(repository, 'rev-parse', '--verify', 'refs/heads/topic-0'), tip);
+            assert.equal(existsSync(fixture.worktrees[0]), false);
+            if (change === 'checkout') {
+                assert.ok(existsSync(join(directory, 'checkout')));
+                assert.equal(git(join(directory, 'concurrent'), 'symbolic-ref', 'HEAD'), ref);
+            }
+        } finally { fixture.dispose(); }
+    });
+}
 
 for (const failure of ['API rate limit already exceeded', 'network unavailable', 'invalid JSON', 'invalid shape', 'invalid entry', 'lock held']) {
     test(`a mixed sweep aborts every worktree and branch removal: ${failure}`, () => {
@@ -415,7 +464,7 @@ test('a failed window does not block a sweep that needs only ancestry evidence',
         writeFileSync(join(fixture.directory, 'fail'), 'API rate limit already exceeded');
         fixture.run(['--hook']);
         fixture.pulls.forEach((_, index) => fixture.deliver(index));
-        assert.match(fixture.run(['--hook']), /6 removed/);
+        assert.match(fixture.run(['--hook']), /3 removed/);
         fixture.worktrees.forEach(worktree => assert.equal(existsSync(worktree), false));
         assert.equal(fixture.calls().length, 1);
     } finally { fixture.dispose(); }
@@ -512,8 +561,9 @@ test('only a merged PR with both the exact head ref and SHA is delivery evidence
         ];
         writeFileSync(join(fixture.directory, 'response'), JSON.stringify(pulls));
         const output = fixture.run(['--hook']);
-        assert.match(output, /2 removed/); // The worktree and its now-unused branch are counted separately.
+        assert.match(output, /1 removed/);
         assert.equal(existsSync(fixture.worktrees[0]), false);
+        assert.equal(fixture.git(fixture.repository, 'rev-parse', '--verify', 'refs/heads/topic-0'), fixture.pulls[0].head.sha);
         assert.ok(existsSync(fixture.worktrees[1]));
         assert.ok(existsSync(fixture.worktrees[2]));
         assert.equal(fixture.calls().length, 1);
