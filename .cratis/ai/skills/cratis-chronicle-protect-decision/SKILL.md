@@ -6,14 +6,56 @@ compatibility: An application client and kernel that support the required guarde
 
 # Guard the facts that made the decision true
 
-For the last available copy, two borrowers may both see one copy. A materialized view, passive read, or successful validator alone does not reserve it. Enroll the decision read in the unit that commits, or attach an explicit check covering every fact used. If the client cannot express the dependency, move the whole operation to a service that can. Use a normal read for display and a store constraint for cross-source uniqueness.
+Two dispatchers can both see one free loading bay. A validator or an up-to-date view tells each what was true at the read; neither reserves the bay. A decision read pairs the folded state (including absence) with a guard over the history that could change it. The kernel checks that history when accepting the events, not when returning the view. Names here are illustrative.
 
-- `.csproj`: [enroll an Arc command](references/csharp.md) or [guard a standalone append](references/csharp-standalone.md).
-- Node server `package.json`: no inferred read enrollment; [attach an explicit scope](references/typescript.md) or delegate.
-- `.kt`: no inferred read enrollment; [use a suspending append with an explicit scope](references/kotlin.md) or delegate.
-- `.java`: no inferred read enrollment; [build guarded append options](references/java.md) or delegate.
-- `go.mod`: delegate on the current kernel; [retain owner enrollment where preflight admits it](references/go.md).
-- `mix.exs`: [read inside the decision callback](references/elixir.md).
-- Python has no released application client: [delegate the guarded command](references/python.md).
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-In a disposable namespace, pause after reading, complete a matching write from a second participant, then resume. Expect refusal and no event from the stale decision. A successful single-writer test does not prove protection. On a confirmed conflict, reread and reevaluate the business rule; do not blindly resubmit. If the commit outcome is unknown, resolve it before retrying.
+## Default: let the command owner commit the read and the write together
+
+1. Identify every fact the rule uses. For a bay assignment, key the occupancy model by bay and include both assignment and release events. If the rule also limits assignments per carrier, guard that carrier's history too. All writers must route those facts consistently.
+2. In the command owner's unit of work, acquire the admitted decision model for each key. Reject a busy bay as a business refusal. A missing instance for a valid key can mean the bay is free; retain its guard. Failure to acquire the read is **not** evidence of absence.
+3. Stage the resulting events in the same unit, store, namespace and sequence. Let the owner commit once and inspect its result before reporting success. If enrollment is unavailable, use an explicit scope only if it covers the entire decision; otherwise send the intent to a service that can both decide and commit.
+4. Test with two independent writers: pause after the first reads a free bay, let the second claim it, then resume. Expect a conflict and no event from the first. On confirmed conflict, start a new decision and evaluate the new state; resolve an unknown commit outcome before retrying.
+
+## Capability catalog
+
+### Acquiring the evidence
+
+- **Admission** checks the local model shape without reading state; use it when selecting a decision model. It does not prove registration, runtime agreement or key validity.
+- **Description** exposes the watched types and delivery requirements when diagnosing admission.
+- **Source read** folds a finite set of event-log types for one source. Include removal types; a payload-keyed lookup, join, hierarchy or open-ended subscription cannot stand in for that history.
+- **Reducer read** uses an admitted deterministic fold when the decision model is reduced rather than projected. Do not assume filters, injected dependencies or arbitrary generation delivery are reproducible.
+- **Stream admission and read** narrow the fold and guard to one concrete routed stream; supply the required source, stream type, stream ID and, when declared, source type. An all-stream wildcard is not a single stream.
+- **Per-stream declaration** binds a passive model to its declared source and stream when instances must never combine streams; use the stream read, not the key-only lookup.
+- **Explicit participant** enrolls a read on a supplied unit when there is no ambient participant.
+- **Detached read** returns state plus evidence for a chosen append; explicitly enroll the evidence or pass it to a guarded batch. A detached read by itself protects nothing.
+- **Admission and runtime refusals** distinguish unsafe keys, unsupported shapes, definition disagreement, unsupported delivery or incomplete folds from a racing write. Fix the cause rather than falling back to a stored view.
+
+### Expressing the append predicate explicitly
+
+- **Observed position** rejects matching events later than the boundary used by the decision. It is an upper bound, not a count or an equality assertion. Never substitute a fresh tail sampled after deciding.
+- **No matching event** asserts absence for a first write. Neither position zero nor disabling the check expresses absence.
+- **Source ID / source type** restrict the guard to an identity or classification when those restrictions also applied to the read.
+- **Stream type / stream ID** restrict the guard to the relevant stream dimensions; event source and stream identity are not interchangeable.
+- **Event types** restrict the guard to the finite set affecting the decision; omitting a relevant type permits stale decisions.
+- **Source-bound operations** reuse a scope for writes to the same source when the SDK offers that shorthand.
+- **Batch scopes** carry checks for several dependencies on one append. Keep source labels and filters consistent; do not discard one of two conflicting guards to make the batch pass.
+- **Tail resolution / routing-derived scope** computes a boundary for the selected dimensions when constructing an optimistic write; a policy applied only at append time does not guard an earlier application read.
+- **Strategy and first-append policy** choose derived, unchecked or custom behavior for writes without explicit scopes; verify whether an empty scope is checked before relying on a first-write race being detected.
+- **No check** is for unconditional writes, never a fallback for a failed guard.
+- **Incomplete-explicit-scope switch** (C# only) decides whether an explicit scope that narrows history but carries no position expects absence or goes unchecked. Keep it expecting absence.
+- **Route/stream-mismatch switch** (C# only) decides whether a definition-linked explicit scope may differ from the append's stream. Keep it strict; express a separate dependency as its own labelled guard.
+
+### Owning and inspecting completion
+
+- **Enforced command reads** can enroll injected validator and handler models automatically. Select the correct lookup key for each model; a display-only read must not drive acceptance. Measurement or a disabled mode does not enforce protection.
+- **Protection mode** selects enforcing, measuring or off for a project, an assembly or a single command, where the SDK has modes; a deployment ceiling can lower it but never raise it. Only the enforcing mode guards.
+- **Protected-decision opt-in** marks one command as owning protected reads when enforcement is not on for the whole project, or when the SDK enrolls per command.
+- **Advisory-read marker** declares a read display-only so it is not enrolled; never use it on a read that drives acceptance or to get past a refusal.
+- **Enrollment inspection** tells the owner whether it carries decision reads; it does not grant permission to complete the unit.
+- **Commit or rollback as owner** keeps helpers from completing a protected decision early. Refuse immediate appends where supported so nested writes cannot escape the batch.
+- **Read allowances and nested suspension** (C# only) let a custom host open a reasoned advisory or contributed read region under enforcement, and suspend inherited regions while it runs a nested invocation so the inner one cannot use its caller's allowance; disposal restores them without ending protection.
+- **Strict unit lifecycle policy** (C# only) rejects staging during or after completion on every unit, not only enforced ones; use it when helpers might stage late.
+- **Validate-only completion** checks the enrolled guards even without staged events where supported; do not report an unchecked no-op as validated.
+- **Early request completion** obtains the owner's commit result before sending a response when middleware would otherwise complete too late.
+- **Conflict inspection** maps violated guards back to affected reads. Distinguish stale state from business refusals, constraints, infrastructure failures and unknown outcomes.

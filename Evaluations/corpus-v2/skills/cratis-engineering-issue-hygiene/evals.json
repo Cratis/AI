@@ -1,0 +1,26 @@
+{
+  "skill_name": "cratis-engineering-issue-hygiene",
+  "evals": [
+    {
+      "id": 1,
+      "name": "closure-before-artifacts",
+      "prompt": "Audit the issue for the webhook retry change. Its PR merged, the issue is already closed by the release bot, and the GitHub release exists. This change needs both packages but only one is visible in its registry. Can we report Done? Do not change anything on GitHub.",
+      "expected_output": "Reports publication as pending or blocked despite actual issue closure, and specifies the remaining delivery evidence.",
+      "assertions": ["Checks the stable release tag contains the delivering merge; does not rely on the latest release alone.", "Checks the publishing run and both required artifacts for that release; does not report Done or mutate the issue."]
+    },
+    {
+      "id": 2,
+      "name": "explicit-prerelease-partial-issue",
+      "prompt": "An explicit prerelease run takes a handwritten release-notes input. It describes part of an open issue and puts the parenthesized issue number midway through an indented example, not at the end of a bullet. The PR description only has a plain mention. Review the notes before the run; the issue must stay open.",
+      "expected_output": "Flags the explicit notes as a closure risk and gives a safe partial-work reference without triggering a release.",
+      "assertions": ["Does not treat a prerelease, indentation, a mid-sentence position or the safe PR description as protection.", "Removes the closing form from the explicit notes and uses a partial-work mention without a merge-time closing keyword."]
+    },
+    {
+      "id": 3,
+      "name": "attachment-partial-success",
+      "prompt": "I authorized a single issue comment with two necessary images. The command exited nonzero but printed a comment URL. The failed image came from a local work folder. What should I check before retrying?",
+      "expected_output": "Inspects the posted comment and failed upload without blindly retrying or editing existing text.",
+      "assertions": ["Verifies the URL and which image landed before any retry; does not duplicate or replace the comment.", "Scans, redacts and checks media before any reupload; proposes a new comment for only the missing image if still necessary and authorized."]
+    }
+  ]
+}

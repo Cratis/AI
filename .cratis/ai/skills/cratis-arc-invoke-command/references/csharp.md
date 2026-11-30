@@ -1,39 +1,39 @@
-# C#: execute an Arc command from a service
+# C#: invoke an existing command
 
-Prerequisite: an Arc host with the command registered; `ICommandPipeline` comes from dependency injection.
-
-Inject `ICommandPipeline` into the service that initiates registration. In a reactor, return the command invocation instead of injecting the pipeline; see `cratis-chronicle-react-to-fact` (in `cratis/chronicle`). `Execute(command)` creates its own service scope. Await the result before recording the import as successful.
-
-`RegisterAuthor` and `AuthorId` are the declared command and its identity. In `Features/Authors/Registration/AuthorImporter.cs`, using the `Cratis` global usings:
+In an Arc host (`builder.AddCratisArc()` and `app.UseCratisArc()` for ASP.NET Core), inject `Cratis.Arc.Commands.ICommandPipeline`. The command and its handler must be discoverable in that host. Names in examples are illustrative.
 
 ```csharp
-namespace Library.Features.Authors.Registration;
+using Cratis.Arc.Commands;
 
-public class AuthorImporter(ICommandPipeline commandPipeline)
+public class DockImporter(ICommandPipeline pipeline)
 {
-    public async Task Import(AuthorId id, string name)
+    public async Task Import(string code, CancellationToken token)
     {
-        var result = await commandPipeline.Execute(new RegisterAuthor(id, name));
+        var result = await pipeline.Execute(new RegisterDock(code), token);
         if (!result.IsSuccess)
         {
-            throw new InvalidOperationException($"Could not register author {id}. Correlation: {result.CorrelationId}");
+            throw new InvalidOperationException($"Dock registration failed: {result.CorrelationId}");
         }
     }
 }
 ```
 
-Classify a failure as described below. Use `var preflight = await commandPipeline.Validate(command);` only for early feedback: it does not run `Provide()` or `Handle()` and does not replace checking the final result.
+Await each execution before recording success. Independent imports are not an atomic batch. Let `Execute` create and dispose its scope unless the command needs existing scoped dependencies. A scope is not a tenant or identity grant.
 
-## When the caller owns the scope or runs a batch
+## Invocation choices
 
-- **The command must use scoped dependencies the caller already owns:** use `var result = await commandPipeline.Execute(command, services);` with the caller's scoped `IServiceProvider services`. The caller owns disposal. Otherwise let the pipeline create a scope.
-- **An import spans several commands:** decide whether a failed item stops the job, gets retried, or is recorded while other items continue. One successful execution does not mean the batch committed.
+- **Preflight:** `await pipeline.Validate(command, token)` authorizes and checks without executing the handler. Recheck the result of execution; validation reserves nothing.
+- **Typed response:** `var r = await pipeline.Execute<DockId>(command, token);` Read `r.Response` only on success. No payload produces `default(TResult)`; if absence must differ from zero, use an untyped execution and inspect `r.ResponsePayload` on that result. A non-null incompatible payload throws `InvalidCastException`; request the client payload, not the handler’s event or tuple.
+- **Existing dependencies:** `await pipeline.Execute<DockId>(command, scopedServices, token)`; the same provider position works with untyped `Execute` and `Validate`. Never pass the root provider; the caller owns disposal.
+- **Trusted job context:** with `ICurrentPrincipalOverride` (Arc authorization) and `ITenantScope` (Arc tenancy), enter `using var identity = principals.BeginScope(trustedPrincipal);` and `using var tenancy = tenants.Begin(authorizedTenant);` before resolving tenant-dependent services. Do not derive either grant from input. `ISystemExecution` (`Cratis.Arc.Authorization`) is the higher-level identity route: `using (system.AsSystem("dispatcher")) { … }` for a system actor with exactly those roles, or `As(trustedPrincipal)`; it applies only where there is no HTTP request. See `cratis-arc-authorize-request` for choosing the actor.
+- **Severity:** `await pipeline.Validate(command, ValidationResultSeverity.Information, token)` blocks warnings and errors. `Execute` takes the same threshold (`Cratis.Arc.Validation`); normally omit it. Without a command policy only errors block by default; a blocking policy caps the caller threshold and also blocks unknown severity.
+- **Cancellation:** the token overloads are extension methods in `Cratis.Arc.Commands`. Pass the job/request token last, after any provider and severity. They forward it to `ICommandPipelineWithCancellation`; a custom plain pipeline falls back to the tokenless method. Handle cancellation or other thrown exceptions as well as returned failures; a timeout is not evidence of rollback.
+- **Remote host:** `using var reply = await client.PostAsJsonAsync(executionUrl, command, token);` Use the published route, or append `/validate` for preflight. Inspect status and envelope, including on non-2xx. Normally success → 200, denied → 403, invalid → 400, retryable fault → 503, other fault (including missing handler) → 500. Exception mappings can override status. `X-Allowed-Severity` accepts integers 0–3 (unknown through error); the server may ignore or cap it.
 
-## Avoid
+## Not supported in this SDK
 
-- Do not call `Handle()` directly; the pipeline runs validation, authorization and the append.
-- Do not pass the root provider or an unrelated scope to `Execute`.
-- If using the server-generated ID variant of `RegisterAuthor`, execute `var result = await commandPipeline.Execute<AuthorId>(new RegisterAuthor(name));`. Check `result.IsSuccess` before reading `result.Response`.
+- Named or raw JSON dispatch through `ICommandPipeline`: bind to the declared command type first, or POST to the owning host. Do not resolve arbitrary CLR types from user input.
+- A tenant/principal override argument on `Execute`: use the trusted ambient scopes above.
 
 ## Classify a failure before using the response
 
@@ -41,20 +41,22 @@ Classify a failure as described below. Use `var preflight = await commandPipelin
 
 | Check | Meaning |
 | --- | --- |
-| `!IsAuthorized` | Authorization did not succeed. Use `GetRefusal()` to distinguish a recognized denial from an unclassified failure. |
-| `!IsValid` | The input or a rule was rejected; read `ValidationResults`. |
+| `!IsAuthorized` | Authorization did not succeed; inspect `AuthorizationFailureReason` privately. Use `GetRefusal()` to distinguish a recognized denial from an unclassified failure. |
+| `!IsValid` | The input or a rule was rejected; read each finding’s `Reason`, `Members` and `ReasonDetail`. |
 | `IsRetryable` | A temporary refusal: the same command can succeed later. |
 | `IsMissingHandler` | No handler is registered. A deployment fault, not a domain refusal. |
-| `HasExceptions` | Execution faulted. |
+| `HasExceptions` | Inspect `ErrorCode`, `ExceptionMessages` and `ExceptionStackTrace` privately; log the correlation ID, not raw diagnostics to the client. |
 
-`result.GetRefusal()` returns a typed `CommandRefusal` for an authorization, constraint or rule refusal and `null` for success or a failure it cannot classify, including configuration faults and malformed inputs. Branch on it and on the typed validation data, not on rendered message text. For returned reactor commands, see "Handle a refused follow-up command" in `cratis-chronicle-react-to-fact` (in `cratis/chronicle`).
+`result.GetRefusal()` returns a typed `CommandRefusal` for an authorization, constraint or rule refusal and `null` for success or a failure it cannot classify, including configuration faults and malformed inputs. Branch on it and on the typed validation data, not on rendered message text. Do not automatically retry a confirmed authorization denial with the same principal and grants. For returned reactor commands, see Replay and returned work in the C# reference of `cratis-chronicle-react-to-fact`.
 
 An ordinary nested Chronicle command joins the outer command's transaction even when it uses a different DI scope. A successful child result is not a commit; a later outer refusal or fault discards the child's pending events. Await the child and inspect and propagate failure. Use one outer command when the effects must be atomic; use separate top-level executions when they are independent. In a pipeline spec, let the child succeed, then refuse the outer command and assert that no child event persisted rather than checking only the child result. `Recovery` and `OperationOutcomes` are server-side observations and are not part of the HTTP response.
 
 ## Execute a command once per occurrence effect
 
-For a leased Chronicle occurrence, inject `IOccurrenceCommandExecutor` from `Cratis.Arc.Chronicle.Occurrences` instead of calling `ICommandPipeline`. Call `Execute(command, occurrence, effectName, systemRoles)` outside any running command. Keep a stable, distinct name for each effect. The executor establishes system identity with only the roles supplied (none by default), selects the occurrence's tenant and checks that the event-store namespace matches. The kernel must support effect receipts: the receipt and returned events commit together. A recorded business refusal is terminal; authorization, concurrency and execution faults leave no receipt and can be retried after addressing the failure. Redeliver the occurrence to verify that a committed command does not append again. An external effect still needs a receiver-owned idempotency key because it is outside the transaction.
+For a leased Chronicle occurrence, inject `IOccurrenceCommandExecutor` from `Cratis.Arc.Chronicle.Occurrences` instead of calling `ICommandPipeline`. Call `var receipt = await executor.Execute(command, occurrence, effectName, systemRoles, token);` outside any running command. Keep a stable, distinct name for each effect. The executor establishes system identity with only the roles supplied (none by default), selects the occurrence's tenant and checks that the event-store namespace matches. The kernel must support effect receipts: the receipt and returned events commit together. A recorded business refusal is terminal; authorization, concurrency and execution faults leave no receipt and can be retried after addressing the failure. Inspect `receipt.Disposition` (Recorded, AlreadyRecorded or Failed), not just its optional `CommandResult`. Redeliver the occurrence to verify that a committed command does not append again. An external effect still needs a receiver-owned idempotency key because it is outside the transaction.
 
 ## Map a known integration refusal
 
 Implement `Cratis.Arc.Commands.ICommandExceptionMapper`: `bool TryMap(CommandContext context, Exception exception, out CommandResult? result)` (`[NotNullWhen(true)]` on `result`). Arc discovers mappers via `IInstancesOf<ICommandExceptionMapper>` in the command scope; the first mapper returning `true` wins. Preserve `context.CorrelationId` and return a failed result so execution scopes roll back pending work. For exceptions the mapper does not own, return `false` and set the result to null; if none accept, Arc uses its default exception handling. Make only a user-correctable refusal a validation result. Decline transport and infrastructure faults so they remain exceptional. Verify mapped refusal and exceptional fallback through the pipeline, with no pending events committed in either case.
+
+For a reactor follow-up, return `Invoke.Command(new RegisterDock(code))` (`Cratis.Arc.Chronicle.Reactors`) rather than dispatching independently. `[ExecuteCommandsAsSystem("dispatcher")]` on the reactor class gives returned commands a system actor with those roles; it does not cover a manual `ICommandPipeline.Execute` in a handler. A manual call (only when the handler must inspect the full result) needs its own trusted identity scope and a replay decision: `[OnceOnly]` or a `[Replay]` handler for that event, otherwise analyzer ARCCHR0006 warns because replay would run the command again. Throw on an unsuccessful result so the event is not acknowledged. For filter, scope and result examples see [Pipeline extensions](csharp-extensions.md).

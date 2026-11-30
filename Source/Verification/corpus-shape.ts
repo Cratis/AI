@@ -41,7 +41,7 @@ chronicle-configuration chronicle-decision-reads chronicle-event-constraints chr
 chronicle-event-specifications chronicle-event-type-migration chronicle-hosting chronicle-multi-tenancy
 chronicle-projection chronicle-reactor chronicle-read-model chronicle-read-model-specifications
 chronicle-reducer components-common-controls components-data-surfaces components-schema-editor
-components-stepper-command-dialog components-styling components-toolbar fundamentals-concept
+components-stepper-command-dialog components-styling components-toolbar
 multi-service-architecture screenplay-automations-and-translations screenplay-captures-and-reactions screenplay-command-surface
 screenplay-delivery-planning screenplay-discovery screenplay-event-modeling screenplay-extension-packages
 screenplay-legacy-extraction screenplay-model-authoring screenplay-model-review screenplay-modeling-lifecycle

@@ -1,78 +1,130 @@
-# Store each registered author's name in a read model
+# Projections in C#
 
-Use a projection, the observer that maps events to the `Author` read model. That read model is the data the state view queries.
+## Contents
 
-1. In the backend project that references `Cratis.Chronicle`, put `Author` beside the query that lists authors. Import `AuthorId` from Name a domain value (`cratis-fundamentals-name-value` skill in `cratis/fundamentals`) and `AuthorRegistered` from Record an event (`cratis-chronicle-record-event`).
-2. Put `[FromEvent<AuthorRegistered>]` on the record. Chronicle uses the event source ID as `Id`. Chronicle copies event properties to read-model properties with the same name, without an explicit mapping. Both `AuthorRegistered.Name` and `Author.Name` are `string`, so the value copies unchanged.
-3. Import `AuthorRemoved` from `Features/Authors/Removal/AuthorRemoved.cs` in Reserve a name (`cratis-chronicle-constrain-append`). Put `[RemovedWith<AuthorRemoved>]` on the record. When this event is appended, Chronicle removes the instance with that author ID.
+- Default path
+- Projection-level options
+- Registration and identity
+- Indexes
+- Choose a sink
+- Not supported in this SDK
+- Where the rest is
+
+Names in every example (`Order`, `OrderPlaced`, `LineAdded`, `CustomerRegistered`) are illustrative; use the application's own domain language and its own value types instead of the primitives shown.
+
+## Default path
+
+Reference `Cratis.Chronicle` in the server project and connect the host to the intended event store and namespace. Keep the event and model types visible to discovery.
+
+Declare the mapping on the read model with model-bound attributes. The client discovers any type that carries a projection attribute; no marker attribute and no registration call is needed.
 
 ```csharp
-// Features/Authors/Listing/Author.cs
+using Cratis.Chronicle.Events;
+using Cratis.Chronicle.Keys;
 using Cratis.Chronicle.Projections.ModelBound;
-using Library.Features.Authors;
-using Library.Features.Authors.Registration;
-using Library.Features.Authors.Removal;
 
-namespace Library.Features.Authors.Listing;
+[EventType] public record OrderPlaced(Guid CustomerId, string Reference);
+[EventType] public record OrderShipped(string Carrier);
+[EventType] public record OrderCancelled;
 
-[FromEvent<AuthorRegistered>]
-[RemovedWith<AuthorRemoved>]
-public record Author(AuthorId Id, string Name);
+[FromEvent<OrderPlaced>]
+[FromEvent<OrderShipped>]
+[RemovedWith<OrderCancelled>]
+public record Order([Key] Guid Id, Guid CustomerId, string Reference, string? Carrier);
 ```
 
-Add `Cratis.Arc.Queries.ModelBound.ReadModelAttribute` (`[ReadModel]`) only when Arc should discover model-bound queries on this type. It is not needed for Chronicle projection discovery.
+- The instance key is the event source id of the event. `[Key]` marks the member that holds it.
+- AutoMap copies every event property to the read-model member with the same name. `OrderShipped` updates only `Carrier`.
+- `[RemovedWith<OrderCancelled>]` deletes the instance whose key is the event source id.
 
-Leave the listing active: `[Passive]` would compute by ID on demand instead of storing rows. For counts, use projection operators such as `[Increment<CopyAdded>, Decrement<BookBorrowed>] int Available`. A simple counter does not need a reducer. These operators see events, not transitions: a duplicate add or close drifts the value, and replay reproduces the drift. Refuse non-transitions in the producing command. Before shipping, fold the authoritative membership or open-state history for the same key and assert that its count equals the projection counter after replay.
+Read it with `IReadModels` (`eventStore.ReadModels`): `GetInstanceById<Order>(orderId)` returns the instance or null. See [reading and operating](csharp-reading.md).
 
-## When it goes off the usual path
+## Projection-level options
 
-- **The payload and model use different property names:** declare `[SetFrom<AuthorRegistered>(nameof(AuthorRegistered.Name))] string DisplayName`. This mapping can target a positional parameter or an explicit property. Match the payload's type; the mapping does not change how Chronicle selects the row. In a fluent projection, use `.To(e => e.Name)` for an event member and `.ToValue(...)` for a constant.
-- **The row is keyed by an event property rather than the source:** if `BookBorrowed` carries a `MemberId`, put `[FromEvent<BookBorrowed>(key: nameof(BookBorrowed.MemberId))]` on the member view. This selects the displayed row; it does not make the view a protected command read.
-- **A child event carries a parent ID different from its source ID:** for a separate `AuthorPublications(AuthorId Id, IEnumerable<Listing> Listings)` view, declare `public record Listing(string Id);` and `[EventType] public record ListingAdded(AuthorId AuthorId, string Id);`. Implement `IProjectionFor<AuthorPublications>` from `Cratis.Chronicle.Projections`. In `Define(IProjectionBuilderFor<AuthorPublications> builder)`, use `builder.From<AuthorRegistered>().Children(m => m.Listings, c => c.IdentifiedBy(m => m.Id).From<ListingAdded>(e => e.UsingParentKey(p => p.AuthorId).UsingKey(p => p.Id)));`. Test with two parents and assert each child appears only under its intended parent.
+| Need | Attribute on the read model | Fluent builder |
+|---|---|---|
+| Read another event sequence than the event log | `[EventSequence("name")]` (`Cratis.Chronicle.EventSequences`) | `.FromEventSequence("name")` |
+| Compute on read, store nothing; key must be the event source id | `[Passive]` (`Cratis.Chronicle.ReadModels`) | `.Passive()` |
+| Mark the definition non-rewindable; does not block observer replay | `[NotRewindable]` | `.NotRewindable()` |
+| Stable projection id | `[Projection("orders")]` (`Cratis.Chronicle.Projections`) | same attribute on the projection class |
+| Named sink | `[Sink("reporting")]` (`Cratis.Chronicle.Sinks`) | same attribute on the read model |
+| Container (collection or table) name | not supported as an attribute | `.ContainerName("orders")` |
+| Initial values for a new instance | not supported as an attribute | `.WithInitialValues(() => new Order(...))` |
+| No AutoMap | `[NoAutoMap]` on the type, or on one member | `.NoAutoMap()`; `.AutoMap()` re-enables it in a nested scope |
+| Leave a member to the query that serves the model | `[NotProjected]` on the member | not applicable: do not map it |
 
-## Check removal by author ID
+Label a projection or read model with `[Cratis.Chronicle.Tag("shipping")]` or `[Cratis.Chronicle.Tags("shipping", "operations")]` for discovery, not event filtering.
 
-One-off wiring check in a disposable namespace, not a committed spec of Chronicle removal. For an uncovered application mapping, use a `ReadModelScenario<Author>` (`cratis-specifications-exercise-backend` skill in `cratis/application`) instead.
+For an active typed projection that must handle a specific event generation, set `options.EventGenerationDelivery = Cratis.Chronicle.Observation.EventGenerationDelivery.Pinned` in the client options and map the CLR event type for that generation. All clauses must agree on one generation per event type. Compatibility delivery is the default; passive and wildcard definitions retain it.
 
-With default discovery, keep `Author` in the backend assembly; Chronicle discovers records with model-bound projection attributes. With an `IEventStore eventStore` for that namespace, register Aster with `var result = await eventStore.EventLog.Append(authorId, new AuthorRegistered("Aster"));`. Check `result.IsSuccess`, then check `(await result.WaitForCompletion()).IsSuccess` (import `Cratis.Chronicle.Observation`). Repeat for Birch with a different ID. List `await eventStore.ReadModels.GetInstances<Author>()` and check both names and IDs. Append `new AuthorRemoved()` for Aster; check acceptance and completion the same way. List again and expect only Birch.
+A passive read replays only the stream whose event source id equals the requested key. Do not combine `[Passive]` with `key:`, `UsingKey`, joins or events from other sources: the read returns a default-initialised model while registration and specs still pass. Materialise such a view instead. `[Passive]` alone does not make a type a projection; it needs at least one mapping attribute. `[Projection(eventSequence: ...)]` configures fluent projections only; a model-bound read model uses `[EventSequence]`. `[Passive]` together with `[Sink]` is an analyzer error, because a passive read model has no sink.
 
-When the next value requires a computation over prior state that projection operators cannot express, switch to a self-reducing model (`cratis-chronicle-reduce-state`). Keep side effects out of both.
+## Registration and identity
 
-## Related skills
+- Automatic discovery submits model-bound read models and `IProjectionFor<T>` definitions on connect. A full set retires omitted projections owned by that application without deleting sink data; runtime registration and discovery batches with local build failures are partial and retire nothing.
+- The default projection id is the fully qualified type name of the read model (model-bound) or of the projection class (fluent). Put `[Projection("id")]` on it before renaming or moving the type, using the previous id, so the kernel keeps treating it as the same projection.
+- Two local projections cannot share an id; registration fails naming the id and both owners.
+- Runtime registration for a type that discovery cannot see: `await eventStore.Projections.Register<Order>()` (model-bound) or `await eventStore.Projections.Register<Order>(builder => builder.From<OrderPlaced>(), id)` (callback-defined).
+- Registration is not catch-up. For history-changing mappings, check Workbench replay progress or recommendations under the kernel’s `definitionEvolution` policy. If a retired projection shared the successor’s container, check the recommendation to rebuild that container from the successor alone.
+- Check `eventStore.Registration.IsSuccess` and `IsRegistering` before relying on startup registration. Inspect `Failures` for artifacts that did not register and `Failure` for an error that stopped the run. One failed definition does not roll back successful ones; fix local build failures before retrying.
 
-- Expose the query (`cratis-arc-expose-query` skill in `cratis/arc/csharp`)
+## Indexes
 
-## Keep subscriptions, routing and mapping separate
+```csharp
+using Cratis.Chronicle.ReadModels;
 
-`[FromEvent<T>]` starts with matching names and source-key routing. Use an explicit key and field mapping when either differs. Auto-mapping is on by default. `[NoAutoMap]` changes mapping, not identity; `.AutoMap()` can re-enable mapping in a child scope beneath `.NoAutoMap()`. Preserve the previous explicit projection ID when moving a type or namespace; the default derives from its full type name. A join consumes an event, not a read model. If local and joined facts both change a field, a subsequent event may overwrite it; keep independent facts in separate fields and derive the display instead. Do not assign a target twice from one event. `FromAll` expands what the observer consumes and may create rows from unrelated events. `FromEvery` maps events already consumed, including child events. An unmatched join is not a fallback create.
+[FromEvent<OrderPlaced>]
+[CompositeIndex(nameof(CustomerId), nameof(PlacedAt), IsDescending = new[] { false, true })]
+public record OrderByCustomer(
+    [Key] Guid Id,
+    [Index] Guid CustomerId,
+    [SetFromContext<OrderPlaced>(nameof(EventContext.Occurred))] DateTimeOffset PlacedAt);
+```
 
-For a basket with line items, route the event to its basket ID first, then identify the line within that basket (`IdentifiedBy` on the child). Route removal to that same basket and line; deleting the entire parent is a different transition. For mutually exclusive shapes sharing an identity use `[VariantOf<T>]` and a deliberate `[EntersOn<TEvent>]` entry event. For a status that changes but leaves the shape intact, keep a field instead.
-
-Set the sequence explicitly for inputs outside the log. An artifact tag is not a delivery filter. Projections consume their declared event types, regardless of append metadata. Use a reducer for filtered state or a reactor for a filtered effect. These support `[FilterEventsByTag]`, `[EventSourceType]` and `[EventStreamType]` against append metadata. A stream-scoped passive read declares a different dependency. Query one key with `GetInstanceById`; a passive fold is not a protected command decision. For a materialized collection, `Observe<T>(filter)` reports snapshots and applies the predicate client-side after release; it does not bound transport or page on the server. Use `GetInstanceById` for a keyed read or a query with supported pagination. `Watch<T>()` reports changesets. Do not expose an on-demand fold as a materialized observable collection. `[Index]` and `[CompositeIndex]` describe read-side indexes, not uniqueness. Verify physical indexes and bounded string/path support on the intended provider, not in an in-memory model scenario.
-
-## Keep first values, per-key totals and ordered children
-
-Use `SetOnce = true` on `[SetFrom<TEvent>]` or `[SetFromContext<TEvent>]`; clearing the property to null lets a subsequent event assign it again. For a dictionary of 64-bit totals, use fluent `Increment`, `Decrement`, `Count`, `Add`, `Subtract` or `RemoveKey` with a key selector, for example `.Increment(m => m.SalesByCategory, e => e.Category)` in `From<ItemSold>`. Use `CausedBy.Subject` rather than an email for context-derived keys. Event-content keys must not be empty, contain `.`, `[`, `]` or NUL, or begin with `$`. A null or missing key skips the mapping; a malformed value fails the event, and an unknown declared path fails registration.
-
-Use `[ChildrenFrom<TEvent>(key: ..., Prepend = true)]` for newest first or `OrderBy = nameof(Child.Priority)` / `OrderByDescending = nameof(Child.Priority)` for sorted children. Choose one ordering for the collection; equal sort values break ties by child ID ascending. Specify a malformed key leaving the view unchanged and reporting a failure, and equal priorities inserted in reverse ID order ending in ascending ID order after replay.
+- `[Index]` on a member indexes that member; `[Index(IsDescending = true)]` makes it descending. On a child or nested type it indexes the full path.
+- `[CompositeIndex(...)]` on the type declares an ordered multi-property index; several are allowed.
+- The key is already indexed. Indexes are not uniqueness constraints; uniqueness belongs to an append constraint.
+- An invalid declaration (unknown property, repeated property, direction array of the wrong length) fails registration with `InvalidIndexDeclaration`.
 
 ## Choose a sink
 
-For a named destination put `[Sink("reporting")]` on the materialized read-model type, not its builder. Configure `sinks.configurations.reporting` on the kernel with `type: SQL` (or `MongoDB`) and a connection supplied through `connectionDetailsFile`. Precedence is the explicit attribute, client `DefaultSinkName`, kernel `sinks.readModels`, then the kernel storage connection with the client’s `DefaultSinkTypeId`. Graphs use `DefaultGraphSinkName` and `sinks.graphs` instead. Unknown names fail with `UnknownSinkName`; routing a graph to a read-model sink or the reverse fails with `SinkConfigurationIsForAnotherKindOfReadModel`. `[Passive]` has no sink and combining it with `[Sink]` is CHR0069. Event targets ignore sink names.
+Materialized read models go to the kernel's default document sink (MongoDB unless the client sets `DefaultSinkTypeId`). To store one read model elsewhere, configure a named sink in the kernel's `sinks` section and put `[Sink("name")]` on the read-model type.
 
-Moving a view can require a rebuild. `Manual` can leave the new destination empty with only a recommendation. Check the actual replay (see “Definition change replay” in `cratis-chronicle-inspect-observer`) and read from the new destination before routing traffic to it.
-
-## Graph projections
-
-Use a graph for relationship queries. Give each node one `[Key]`, map its creation with `[FromEvent<TEvent>]` and use `[RemovedWith<TEvent>(detach: true)]` when removing the node must also remove its incident edges. Store primitives or arrays of primitives as properties, not nested objects. For example, a person node is `[Graph("Organization"), Node, FromEvent<PersonRegistered>, RemovedWith<PersonRemoved>(detach: true)] public record Person([Key] Guid PersonId, string Name);`. Declare `Group` as a second node in the same graph with a keyed `GroupId` and `FromEvent<GroupCreated>`.
+Resolution order: `[Sink]` on the type, then the client's `DefaultSinkName`, then the kernel's `sinks.readModels`, then the kernel storage connection with the client's `DefaultSinkTypeId`. Graphs use `DefaultGraphSinkName`, `sinks.graphs` and `DefaultGraphSinkTypeId` the same way.
 
 ```csharp
-[Graph("Organization"), Edge("MEMBER_OF")]
-[EdgeFrom<MemberAdded>(sourceKey: nameof(MemberAdded.PersonId), targetKey: nameof(MemberAdded.GroupId), identity: nameof(MemberAdded.MembershipId))]
-[EdgeRemovedWith<MemberRemoved>(sourceKey: nameof(MemberRemoved.PersonId), targetKey: nameof(MemberRemoved.GroupId), identity: nameof(MemberRemoved.MembershipId))]
-public record Membership([Source<Person>] Guid PersonId, [Target<Group>] Guid GroupId, [Key] Guid MembershipId);
+builder.AddCratisChronicle(configureOptions: options => options.DefaultSinkName = "reporting");
 ```
 
-Without the extra `[Key]`, type plus endpoints identify one edge. Use an extra identity only when parallel edges are meaningful. To deploy, configure a named `Neo4j` sink in `sinks.configurations` with the Bolt `server`, `userName` and mounted `passwordFile`; select it with the same `[Sink]` name on the graph elements or `sinks.graphs` for the kernel default. Different names on elements of one graph fail with `GraphHasConflictingSinks`.
+- A name the kernel has no configuration for is refused with `UnknownSinkName`. A read model naming a graph sink, or a graph naming a document sink, is refused with `SinkConfigurationIsForAnotherKindOfReadModel`.
+- Moving a read model to another sink rebuilds it there through a replay, under the kernel's definition-evolution policy. With a manual policy the new destination stays empty until the recommended replay is run; check it before routing reads there.
 
-With `GraphScenario`, append both node events and two membership events with the same endpoints and distinct IDs. Read `Edges<Membership>()` and assert both exist. Append `MemberRemoved` for one identity and assert only that edge disappears; append `PersonRemoved` and assert the remaining incident edge is detached.
+To publish state rather than store a document, target a registered event type instead:
+
+```csharp
+[EventType, Public] public record ShippingNotice(string Carrier);
+public class PublishShippingNotice : IProjectionFor<ShippingNotice>
+{
+    public void Define(IProjectionBuilderFor<ShippingNotice> builder) => builder.From<OrderShipped>();
+}
+```
+
+Read the notices from the outbox. For a different destination put `[Cratis.Chronicle.Sinks.PublishTo("notifications")]` on `ShippingNotice`, or select `PublishTo` in explicit event type registration. The event log is not a publication destination. Outbox targets must be public; compliance-bearing target schemas and competing publishers for the same event type and sequence are rejected. Replay can publish again; deleting projected state does not retract an event.
+
+## Not supported in this SDK
+
+- Filtering projection input by event metadata (`[FilterEventsByTag]` is for reactors and reducers) — select declared event types, or give the filtered subset its own producer.
+- Event-target preview or enumeration as documents — consume the destination sequence instead.
+- Per-stream materialization or collection reads of a stream-scoped model — query a specific source and stream, or design a separate materialized collection.
+- Model-bound equivalents of every fluent operation — use the fluent builder for the exceptions in the model-bound reference.
+
+## Where the rest is
+
+- [Model-bound attributes](csharp-model-bound.md): every attribute for mapping, keys, joins, children, nested objects, removal and variants.
+- [Fluent builder](csharp-fluent.md): `IProjectionFor<T>` and every builder method, including dictionaries, composite keys and child operations that have no attribute.
+- [Reading and operating](csharp-reading.md): `IReadModels`, watching, snapshots, replay, state, ad-hoc queries, waiting.
+- [Graph projections](csharp-graphs.md): nodes, edges, views.
+
+Choose the fluent builder only when the read model cannot carry the mapping: the type is shared or owned elsewhere, or the mapping needs a dictionary entry, a composite root key, `FromEventProperty`, `AddChild`, initial values or a container name. A read model has one builder, a projection or a reducer: do not declare both styles for the same type.
+
+Specify a projection with `ReadModelScenario<T>` from the testing package; `cratis-specifications-exercise-backend` teaches it.

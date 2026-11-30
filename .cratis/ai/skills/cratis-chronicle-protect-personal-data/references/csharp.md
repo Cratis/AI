@@ -1,73 +1,89 @@
-# Protect a library member's name and email
+# Protect technician contact details in C#
 
-1. Reference `Cratis.Chronicle`, `Cratis.Arc` and `Cratis.Fundamentals`. Use a surrogate member ID, not an email address. Use the event source ID as the subject when the history belongs to the person described.
-2. Mark the name concept with `[PII]`. Mark a personal scalar such as email on both the event and the read model. Give the reason for collecting each value.
-3. When reading the profile directly from the application's database collection, authorize the caller, check the profile is not null, then use `var readable = await eventStore.ReadModels.Release(profile);`. Release cannot recover the original name or email after key deletion. A successful `Release` does not prove the values were decrypted.
+Use the `Cratis.Chronicle` client with an `IEventStore` bound to the intended store and namespace. Register events and projections through normal client discovery. The examples use opaque IDs; never put a contact number in a route, reason, schema annotation or log.
+
+## Classify the event and its destination
 
 ```csharp
-// Shared imports for the three feature namespaces below.
-using Cratis.Arc.Queries.ModelBound;
+using Cratis.Chronicle;
+using Cratis.Chronicle.Compliance;
 using Cratis.Chronicle.Compliance.GDPR;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.Projections.ModelBound;
+using Cratis.Chronicle.ProtectedValues;
 using Cratis.Concepts;
 
-using Library.Features.Members;
-using Library.Features.Members.Registration;
+[PII("Call the assigned technician")]
+public record ContactNumber(string Value) : ConceptAs<string>(Value);
 
-namespace Library.Features.Members
+[EventType]
+public record TechnicianAssigned([Subject] Guid TechnicianId, ContactNumber Number,
+    [PII("Address for shift notices")] string Email);
+
+[FromEvent<TechnicianAssigned>]
+public record OrderContact(Guid Id, [Subject] Guid TechnicianId, ContactNumber Number,
+    [PII, ComplianceDetails("Address for shift notices")] string Email);
+```
+
+Here an order owns the history, but the technician owns the contact data. `[Subject]` works on a property or its matching record parameter. With no explicit or declared event subject the event source ID is the default. An explicit append subject wins: `var result = await eventStore.EventLog.Append(orderId, assignment, subject: technicianId);`. Check `result.IsSuccess` before treating the assignment as recorded. For a reactor that supplies the owner for returned side-effect events, implement `ICanProvideSubject` on the reactor (`public Subject GetSubject() => technicianId;`). For typed model release the fallback after `[Subject]` is `Id`.
+
+- Mark a class (concept or value object) only if every use is personal. Otherwise mark just the personal property or constructor parameter. Mark destinations separately, including reducer result types. Inspect both registered schemas and test a synthetic value at rest and after release.
+- Marking a nested member protects that member. Marking a collection property (e.g. `[PII] string[] ContactNumbers`) protects the whole collection, precluding element indexing; erasure empties it. To retain other members, mark the personal members of a concrete item type instead.
+- Details default to empty and document purpose, not key selection. Nonempty resolved `[ComplianceDetails]` takes precedence; otherwise the first nonempty PII details on the property, matching parameter, declaring type or property type win, in that order.
+- `[PII(SpecialCategory = SpecialCategory.Health)]` classifies Article 9 data. Alternatives are `RacialOrEthnicOrigin`, `PoliticalOpinions`, `ReligiousOrPhilosophicalBeliefs`, `TradeUnionMembership`, `Genetic`, `Biometric`, `SexLifeOrSexualOrientation`; default `None`. `[PII(Criminal = true)]` classifies conviction/offense data; `[PII(OperationalSecret = true)]` classifies personal data that is also a secret. Both flags default to false. These flags are not emitted as schema metadata and add no protection layer.
+- For a **non-personal** secret use `[Encrypted]` on a property, parameter or class instead. Its default `EncryptionScope.Subject` uses a separate non-erasable-by-PII key; `[Encrypted(EncryptionScope.Namespace, details: "Authenticate the dispatch integration")]` shares a key within the store namespace; `EncryptionScope.Global` shares across the installation. Details default to empty. Never combine with PII on the same value.
+- Adding protection metadata to an existing generation protects future writes only. Removing or changing existing protection metadata in place is refused. Review earlier plaintext and other writers before rollout.
+
+## Supply policy when annotations are unavailable
+
+The normal ASP.NET Core `AddCratisChronicle` setup already includes compliance. When configuring services separately, `services.AddCompliance()` (namespace `Microsoft.Extensions.DependencyInjection`) registers the built-in PII type and property provider. For an external type, make an implementation discoverable for the relevant provider interface. Its `CanProvide` must select only the intended type or property; `Provide` supplies the classification and rationale. For example, for an unannotatable payload `ImportedContact` with a personal `Pager` property:
+
+```csharp
+public sealed class PagerPolicy : ICanProvideComplianceMetadataForProperty
 {
-    // Features/Members/MemberId.cs and MemberName.cs
-    public record MemberId(Guid Value) : EventSourceId<Guid>(Value);
-    [PII("Member name for identification and correspondence")]
-    public record MemberName(string Value) : ConceptAs<string>(Value);
-}
-namespace Library.Features.Members.Registration
-{
-    // Features/Members/Registration/MemberRegistered.cs
-    [EventType] public record MemberRegistered(MemberName Name, [PII("Email for member correspondence")] string Email);
-}
-namespace Library.Features.Members.Profiles
-{
-    // Features/Members/Profiles/MemberProfile.cs
-    [ReadModel, FromEvent<MemberRegistered>]
-    public record MemberProfile(MemberId Id, MemberName Name, [PII("Email for member correspondence")] string Email);
+    public bool CanProvide(System.Reflection.PropertyInfo property) =>
+        property.DeclaringType == typeof(ImportedContact) && property.Name == nameof(ImportedContact.Pager);
+
+    public ComplianceMetadata Provide(System.Reflection.PropertyInfo property) =>
+        new(ComplianceMetadataType.PII, "Reach the on-call technician");
 }
 ```
 
-## Delete one member's key
+For an always-personal external concept implement `ICanProvideComplianceMetadataForType` instead (`bool CanProvide(Type type) => type == typeof(ExternalPagerNumber);`, `ComplianceMetadata Provide(Type type) => new(ComplianceMetadataType.PII, "Reach the technician");`). Verify the generated schema rather than assuming a provider was discovered.
 
-Erasure is irreversible. Demonstrate this only in a disposable namespace with synthetic data. In production, require separate authorization, stop in-flight personal-data writes and prevent new ones from recreating protected data. Include other namespaces, retained exports and backup keys in the erasure plan.
+## Query after authorization
 
-With an `IEventStore` from `Cratis.Chronicle` for the correct namespace, call `await eventStore.PII.DeleteEncryptionKeyFor(memberId.Value.ToString());`. For an application store, deletion targets that store and the other registered non-system stores in the same namespace. It needs complete store discovery and authorization where enforced. Successful erasure fences the subject's old key, deletes it and evicts cached copies. It does not remove retained read-model documents or erase plaintext exports.
+```csharp
+var contact = await eventStore.ReadModels.GetInstanceById<OrderContact>(orderId);
+var contacts = await eventStore.ReadModels.GetInstances<OrderContact>();
+// For single-owner instances obtained from a raw collection, cache or Watch:
+var released = await eventStore.ReadModels.Release(rawContact);
+var releasedBatch = await eventStore.ReadModels.Release<OrderContact>(rawContacts);
+```
 
-The call rejects store-discovery or authorization gaps before deleting anything. A failure during deletion can leave some stores erased: resolve it and retry. Other namespaces and forwarding destinations are not covered; erase them separately. Verify that protected values are unreadable in each affected store and check retained documents, exports and recoverable key backups separately before closing the request.
+Prefer managed queries for joins: Chronicle keeps `__subject` and per-property `__subjects` with stored ciphertext. Do not declare these on the DTO. A reconstructed typed instance cannot recover lost per-property owners. Do not release a joined DTO under one person's key. Check two subjects independently, including after a rebuild.
 
-Run these verification reads outside command decision logic. With `using Cratis.Chronicle.Events;` for `EventSequenceNumber`, read `await eventStore.EventLog.GetFromSequenceNumberWithErasedProperties(EventSequenceNumber.First, memberId)`. For the registration, check `registration.Context.ErasedProperties.Any(path => path.EndsWith("email", StringComparison.OrdinalIgnoreCase))` and `((MemberRegistered)registration.Content).Email != originalEmail`. Read `await eventStore.ReadModels.GetInstanceById<MemberProfile>(controlMemberId.Value)` and check the control member's email still equals the original.
+`Release` is best-effort, not authorization or an integrity check. Plaintext passes through; missing schema metadata or an error response can leave the original instance unchanged. Transport or materialization can throw. An erased string is empty; a wrong key can also empty a property. Never cache or export the released result as though key deletion could retract it.
 
-## When it goes off the usual path
+## Erase and verify under the provisioning fence
 
-- **A history describes someone other than its owner:** use `await eventStore.EventLog.Append(historyId, new MemberRegistered(name, email), subject: memberId.Value.ToString());` with the ID of the member described. In a multi-subject view, delete A's key with the call above and check that release withholds A's fields but still releases B's. Don't declare `__subject` or `__subjects` on the model; Chronicle owns them.
-- **An old event or projected field was stored unmarked:** adding `[PII]` does not erase plaintext already written. Inventory and verify cleanup of each affected store and independently retained copy instead of relying on key deletion.
-- **A released field is empty:** check `registration.Context.ErasedProperties` as above before attributing the empty value to erasure.
+After approval, pause affected writes. In a disposable test, use a known synthetic value and keep an unaffected control. Outside command decision logic:
 
-## Avoid
+```csharp
+await eventStore.PII.DeleteEncryptionKeyFor(technicianId.ToString());
+var history = await eventStore.EventLog.GetFromSequenceNumberWithErasedProperties(
+    EventSequenceNumber.First, orderId);
+var erasedPaths = history.SelectMany(entry => entry.Context.ErasedProperties);
+```
 
-- Don't store personal values in IDs.
-- Don't use release to decide authorization or pass it a missing profile.
-- Don't promise to retract copies already released or erase backups by deleting the key.
+Check the expected field paths on the affected event and query the view afresh; confirm the control still releases. The read optionally takes `filterEventTypes` as well as `eventSourceId`; omit the source only when the wider read is intended. Erasure fences new provisioning, removes the key, evicts cached keys and removes associated uniqueness claims across registered non-system stores in the namespace for an application store. Discovery and permission must cover the targets. Failure mid-deletion may be partial: resolve and retry. Do not report document deletion or coverage of forwarded copies, other namespaces or recoverable backups.
 
-## Related skills
+Only after independent approval for **future** personal data: `await eventStore.PII.AllowNewEncryptionKeyFor(technicianId.ToString());`. Never do this automatically on refusal to provision. A new key cannot release earlier ciphertext.
 
-- Authorize access (`cratis-arc-authorize-request` skill in `cratis/arc/identity`)
-- [Project the member profile](../../cratis-chronicle-project-view/SKILL.md)
+To redact event content instead, use `await eventStore.EventLog.Redact(sequenceNumber, reason);` or `await eventStore.EventLog.Redact(orderId, reason, typeof(TechnicianAssigned));`. Omitting the type filter on the latter targets the entire source. Redaction removes event content and retained causation property values, not the subject's key.
 
-## Preserve policy when the schema changes
+## Not supported in this SDK
 
-In this client nonempty `[ComplianceDetails]` takes precedence over the `[PII]` details; the PII attribute’s own details are used as a fallback. Do not combine `[Encrypted]` and `[PII]` as two layers of the same erasure policy: they have different key ownership. After deletion, `EncryptionKeyErased` is a refusal, not permission to re-provision silently. `AllowNewEncryptionKeyFor` is an explicit decision for **future data** and cannot recover previous revisions. `IEventSequence.Redact` targets an event or selected source/types with a reason, not every value protected by a subject key. Protect key storage and its replicas alongside the event store.
-
-For a hosting change, follow the dedicated key store cutover in `cratis-chronicle-deploy-kernel` before interpreting empty values as evidence of erasure.
-
-## Handle retained causation separately
-
-Deleting the subject key does not scrub causation property values. Set `events.causationPropertyRetention` to `Omit` (`Cratis__Chronicle__Events__CausationPropertyRetention=Omit`; default `Retain`) to stop retaining property values on new writes only. For existing events, use targeted Workbench redaction (see `cratis-chronicle-web-workbench`) when authorized; it removes event content as well as retained causation property values. Forwarded copies and backups need separate handling. Check a synthetic marker before and after changing retention or redacting; never use real personal data.
+- PII on an `EventSourceId` type: use an opaque surrogate and a separately marked property. Erasable geospatial converter values are not supported either: omit personal coordinates or model erasable scalar fields separately.
+- No strict option on `IReadModels.Release`: if all-or-nothing verification is required, use the compliance service contract with `ReleaseRequest.Strict = true`, require the strict response echo and reject errors; `FailedProperties` identifies the first failing path, not every failure. Intentional erasure is not a strict error.
+- No append-time SDK option to omit retained causation values. Set kernel `events.causationPropertyRetention` to `Omit` (default `Retain`) for subsequent writes. Subject erasure does not scrub old causation values; handle them through separately authorized redaction.

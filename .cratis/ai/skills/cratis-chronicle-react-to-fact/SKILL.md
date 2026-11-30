@@ -1,19 +1,69 @@
 ---
 name: cratis-chronicle-react-to-fact
-description: Use when handling an appended Chronicle fact with a reactor, including replay-safe effects and derived events. Not for deriving a read model without effects (use cratis-chronicle-project-view).
-compatibility: A supported application client and an observed event type.
+description: Use when a service must act on an appended Chronicle fact, including replay-safe external effects and derived events. Not for maintaining query state from facts (use cratis-chronicle-project-view).
+compatibility: A supported application client and a registered event type.
 ---
 
-# Deliver an effect without sending it twice
+# React to a committed fact
 
-For a notification that must only begin after deployment, set the initial subscription position to the tail **and** exclude the notification from replay. Neither choice prevents retries after an interrupted acknowledgement. Give each distinct effect a stable key for the observed delivery, and have the receiver enforce it atomically with the effect. A local “sent” flag written after a successful external call leaves a crash window.
+A reactor is a named observer. Chronicle delivers matching events to the connected application and tracks its position. Handler success acknowledges work; it is not a transaction with an external system. Use a reactor when something must happen **after** a fact is recorded, not to accept or reject the original decision.
 
-- `.csproj`: [implement a reactor and receipt](references/csharp.md) or [record durable work that is not a domain event](references/csharp-occurrences.md).
-- Node `package.json`: [bind a method to the event](references/typescript.md).
-- `.kt`: [register the annotated handler](references/kotlin.md).
-- `.java`: [handle a single event or explicit batch](references/java.md).
-- `go.mod`: [register the reactor factory](references/go.md).
-- `mix.exs`: [handle the registered event module](references/elixir.md).
-- Python has no released application client: [delegate subscription ownership](references/python.md).
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-Deliver the same event twice after simulating a lost acknowledgement. Expect one externally visible effect. Test replay separately from retry and initial catch-up. If the receiver cannot deduplicate, stop before enabling automatic redelivery of an irreversible effect. For a failing partition, inspect progress (`cratis-chronicle-inspect-observer` skill in `cratis/chronicle/client-dotnet`) before changing delivery policy.
+## Default: one typed handler, one idempotent effect
+
+1. Start with a connected service and a registered event. Bind one per-event handler to that type in the service's normal artifact registration. Keep the observer ID stable across deployments: a new identity has no checkpoint.
+2. For example, on ParcelDispatched ask the carrier to issue a tracking notice (names are illustrative). Give the receiver a stable key scoped to the observer, store, namespace, sequence, partition, sequence number and effect name. The receiver must record the key atomically with issuing the notice. A local flag written after a successful request leaves a crash window.
+3. For **new notices only**, start the new subscription at the tail and exclude the notice from replay. Otherwise expect initial catch-up from history. Restart resumes the stored position. Neither setting excludes retry. Await the receiver's outcome; propagate failure rather than acknowledging unfinished work.
+4. Wait for subscription, append a matching fact and verify the notice. Interrupt acknowledgement after the receiver accepts it; on redelivery expect the same key and one notice. Test replay separately. If no handler ran, check the store, namespace, sequence, registered type, filters and failed partitions before changing the ID. If the receiver cannot deduplicate, do not automate irreversible redelivery.
+
+## Capability catalog
+
+Use the project's reference for the supported form of each operation.
+
+**Subscription and dispatch**
+
+- Discovery or explicit registration — bind typed handlers once; don't register a second subscription just to wait for the first.
+- Identity — pin the deployed identity before renaming or moving a reactor to retain its checkpoint.
+- Sequence — observe the event log normally; select another sequence only when it owns the input.
+- Source store — react to another store's facts from the local per-source inbox. Where the SDK infers the route from a declared origin, registration also provisions the forwarding subscription: do not add another for the same source, since a second subscription ID forwards its own copies into the same inbox. An explicit input sequence suppresses that provisioning and needs exactly one explicit subscription. Either way the producer must publish the fact to its outbox; its event log is not forwarded. See `cratis-chronicle-publish-contract`.
+- Generation delivery — use compatibility delivery normally; pin the declared generation when conversion would change the handler's contract.
+- Tags — label the observer for inspection; labels do not filter deliveries.
+- Event-tag filter — accept any of the selected event tags; combine with source-type and stream-type restrictions when both must match.
+- Declared source and stream filter (C#-only) — restrict to a declared event-source definition and one of its declared streams in one declaration instead of separate source-type and stream-type values; an unknown source or undeclared stream fails registration.
+- Output stream ID — direct bare returned events to a stream; this sets output metadata, not an input filter.
+- Runtime definition — define typed callbacks for selected types or subscribe a common callback when classes are inconvenient.
+- Raw delegate — declare observed types and process content plus context when runtime types are not available; unregister a dynamic subscription when finished.
+- Event context — inspect the triggering source and sequence position rather than assuming the event payload contains routing metadata.
+- Activation and services — obtain dependencies from the host's scope; select per-event activation when state must not be shared within a page; do not rely on mutable handler fields surviving redelivery.
+- Read-model argument — resolve related state by event source, or supply a key resolver when the model uses a different key. Stored state may lag.
+- Middleware — wrap individual invocations for tracing or shared infrastructure, not business ordering.
+
+**Replay and effects**
+
+- Start at tail — skip existing facts only on first registration in a namespace; it does not suppress explicit replay.
+- Replay exclusion — disable replay for the whole observer or skip selected handlers when replay must not repeat their effects.
+- Replay override — substitute a replay handler for the ordinary handler of that type, or bind a replay-only event type; ordinary handlers otherwise run unless excluded.
+- Replay lifecycle — receive begin/end notifications for the replay or a partition when rebuilding auxiliary state.
+- Delivery identity — use the stable delivery identity plus a distinct label per external operation; a delivery attempt number is not a receipt key.
+- Derived fact — return a registered event when success should append a fact, or complete without a result for no append.
+- Targeted output — explicitly route an output to another source instead of inheriting the trigger's source.
+- Multiple outputs — return an ordered collection for one append operation rather than appending incrementally in a loop.
+- Output metadata — supply source, subject or stream metadata when the derived event needs routing or subject information distinct from its trigger.
+- Guarded outputs — attach independent concurrency conditions to an ordered multi-target append when stale decisions must fail together. Missing or unset conditions permit strategy resolution; explicit no-check bypasses it. Where the SDK permits repeated guard labels, preserve them rather than collapsing them into a map.
+- Effect epoch — deliberately change the identity of automatic returned outputs when redefining already-processed effects; keep output order stable otherwise.
+- Result handler — register a custom interpreter only for recognized application return contracts; a command returned through an Arc integration is a new decision, not an already-established fact.
+- Durable work without a fact — when an activation is operational rather than domain history, use an occurrence and a receipted effect where supported.
+
+**Pages, recovery and alternatives**
+
+- Explicit batch handler — bulk-process matching entries of a page, possibly across sources; bind each event type to exactly one method. Do not depend on order across methods or return per-event effects from a batch.
+- Batch context — inspect whole-page identity, bounds and origin to distinguish live, catch-up, replay and retry from the filtered entries delivered to a method.
+- Settlement — fail an affected partition at its entry or defer it when temporary unavailability is not a handling error; report by source to restart at its first entry or by entry to retain earlier progress. A whole-call failure fails all participating partitions; other methods can see duplicates after partial failure.
+- Page size — bound event count or serialized bytes for downstream capacity; an oversized event travels alone. The kernel does not wait to fill live pages on the delay hint.
+- Partition concurrency — cap independent partitions processed concurrently for downstream capacity; preserve order within each partition, not across them.
+- Subscription readiness — wait before appending in a live-only test; handle timeout or cancellation rather than assuming registration means ready.
+- State and failures — inspect progress and failed partitions before retrying; clear quarantine only after fixing the cause.
+- Replay or fast-forward — replay to process history again; fast-forward abandons pending work rather than repairing it.
+- Operational diagnosis and repair — diagnose with `cratis-chronicle-inspect-observer`, which stops before changing state; perform an authorized retry, quarantine clear, replay or fast-forward through `cratis-chronicle-cli-operations`.
+- Read-model reactor — observe additions, modifications or removals when the change to a view is the trigger. Use materialized change detection for stored snapshots when needed; best-effort changes are not a durable event subscription.

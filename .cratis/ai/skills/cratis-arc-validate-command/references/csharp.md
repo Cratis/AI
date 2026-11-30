@@ -2,33 +2,40 @@
 
 Prerequisite: `Cratis.Arc`; validators use FluentValidation.
 
-Add the validator beside the existing `RegisterAuthor` command in its feature slice. Arc discovers `CommandValidator<RegisterAuthor>`; no dependency injection registration is necessary. Keep the file's existing namespace declaration; add the validator class below the command. Add `using Cratis.Arc.Commands;` for the base class and `using FluentValidation;` for the rule extensions unless those namespaces are already in scope.
+For field operations, annotations, composition and scoped callbacks see [C# rule declarations](csharp-rules.md).
+
+Add the validator beside the existing `ScheduleDelivery` command in its feature slice. Arc discovers `CommandValidator<ScheduleDelivery>`; no dependency injection registration is necessary. Keep the file's existing namespace declaration; add the validator class below the command. Add `using Cratis.Arc.Commands;` for the base class and `using FluentValidation;` for the rule extensions unless those namespaces are already in scope.
 
 ```csharp
-public class RegisterAuthorValidator : CommandValidator<RegisterAuthor>
+public class ScheduleDeliveryValidator : CommandValidator<ScheduleDelivery>
 {
-    public RegisterAuthorValidator()
+    public ScheduleDeliveryValidator()
     {
-        RuleFor(command => command.Name).NotEmpty();
+        RuleFor(command => command.Destination).NotEmpty();
     }
 }
 ```
 
-The execute pipeline applies blocking validation before `Handle`. A separate `/validate` request can provide early feedback, but is not needed to enforce the rule. For a one-off wiring check, execute registration with an empty name. Expect `IsValid` and `IsSuccess` to be false, `ValidationResults` to identify the name member, and no event to be appended. With `Aster`, expect success and one registration.
+The execute pipeline applies blocking validation before `Handle`. A separate `/validate` request can provide early feedback, but is not needed to enforce the rule. For a one-off wiring check, execute the command with an empty destination. Expect `IsValid` and `IsSuccess` to be false, `ValidationResults` to identify `destination`, and no event to be appended. With `Aster`, expect success and one delivery.
 
 Refuse with a message → request the decision model in the validator. Need the state to build the event → take it as a `Handle` parameter. An eligible Chronicle decision read guards the append only under **effective `On`**. Resolve the command first: `[Unprotected]` forces `Off`; otherwise use its read-protection declaration, then the assembly's, then `Off`. Projects importing `Cratis.Arc.Chronicle` build properties default the unset `CratisReadProtection` to `On`. Cap the resolved mode at `Cratis:Arc:ReadProtection:MaximumMode`; consult `ReadProtection:MaximumMode` only if the namespaced key is absent. In a committed-path test, advance the protected state after validation but before append. Expect a concurrency refusal and no event from the stale decision; a passing validator test alone cannot prove that guard.
 
-For a relationship rule, take the related model as a typed validator constructor parameter (for example, `[LookUpBy(nameof(CancelReservation.ReservationId))] Reservation? reservation`, from `Cratis.Arc.Commands`). Check both existence and the relationship to the entity being changed. Nullable allows an absent instance; it doesn't turn an invalid key into a valid one. For a committed spec of this relationship rule, supply an existing reservation for a different book: the command must still be rejected.
+For a relationship rule, take the related model as a typed validator constructor parameter (for example, `[LookUpBy(nameof(CancelReservation.ReservationId))] Reservation? reservation`, from `Cratis.Arc.Commands`). Check both existence and the relationship to the entity being changed. Nullable allows an absent instance; it doesn't turn an invalid key into a valid one. For a committed spec of this relationship rule, supply an existing reservation belonging to a different shipment: the command must still be rejected.
+
+## Specify the rule
+
+Give every rule a direct spec: construct the validator, passing any read-model state its constructor takes, and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior`. Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a validator never built because the spec did not seed the read model its constructor takes.
 
 ## Avoid
 
 - Do not throw from `Handle` for a missing field; attach the rule to that field.
-- Do not register a validator per rule. Add registration-specific rules to the existing validator.
+- Do not register a validator per rule. Add operation-specific rules to the existing validator.
+- Do not invent command members: `CommandContext` has `AuthorizedPrincipal`, not `User`. Read host identity from `ICurrentPrincipalAccessor`, and use `IHttpContextAccessor` only for ASP.NET data. Express a refusal as `ValidationResult.Error` or a typed event, not `CommandResult.Forbidden()` or a `CommandResult` returned from `Handle`.
 - Do not substitute a database lookup for a protected model parameter. For uniqueness across writers use an append constraint.
 
 ## Reuse a value rule
 
-To require a nonempty value wherever `AuthorName` is itself validated, put `public class AuthorNameValidator : ConceptValidator<AuthorName> { public AuthorNameValidator() => RuleFor(name => name.Value).NotEmpty(); }` next to `AuthorName`. Import `Cratis.Arc.Validation` and `FluentValidation`. `AuthorName` contributes only supported literal, unconditional rules to generated clients; see the C# reference in `cratis-arc-generate-proxies` for the extractable families.
+To require a nonempty value wherever `DestinationCode` is itself validated, put `public class DestinationCodeValidator : ConceptValidator<DestinationCode> { public DestinationCodeValidator() => RuleFor(name => name.Value).NotEmpty(); }` next to `DestinationCode`. Import `Cratis.Arc.Validation` and `FluentValidation`. `DestinationCode` contributes only supported literal, unconditional rules to generated clients; see the C# reference in `cratis-arc-generate-proxies` for the extractable families.
 
 ## Where each kind of check belongs
 
@@ -53,9 +60,11 @@ A result blocks when its severity is greater than the allowed threshold, and an 
 - The command or assembly can declare a blocking floor. To block confirmed warnings, add `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` to the command. Import `Cratis.Arc.Commands.ModelBound` and `Cratis.Arc.Validation`. A caller cannot weaken this floor.
 - Without an explicit command or assembly severity policy, **declared** read protection `On` supplies an `Error` floor even if the runtime protection cap is lower. With that floor, `Error` and `Unknown` block.
 
+For example, `await pipeline.Validate(command, allowedSeverity: ValidationResultSeverity.Information)` retains warnings and errors but never invokes the handler. Use `pipeline.Execute(command, allowedSeverity: ...)` for the actual decision. Model-bound HTTP exposes `POST <command-route>/validate`; both routes honor the integer header (`0` Unknown, `1` Information, `2` Warning, `3` Error). `[AllowCallerValidationSeverity(ValidationResultSeverity.Error)]` replaces the host `Command.MaximumCallerAllowedSeverity` cap for that command; `Command.IgnoreCallerAllowedSeverity = true` ignores the header even there. The floor on the command (including inherited policy) precedes the assembly floor; any floor also blocks Unknown. MVC `[TreatWarningsAsErrors]` is a controller/action filter policy, not a model-bound command floor.
+
 ## Read models as validator inputs
 
-`[ReadModel]` marks a type; it does not load it. The provider that owns the type does: Chronicle, an EF Core `ReadOnlyDbContext` or MongoDB. Work out which one before debugging a missing instance, and tell apart no instance for a valid key, no provider for the type, and an invalid key. Declare the parameter non-nullable when the rule needs the state, so absence refuses; use a nullable parameter only when the rule handles absence. A missing or removed materialized projection or reducer (including a passive reducer) returns null. A never-created `[Passive]` projection instead returns a default-valued instance, so neither nullability path detects it. Project an explicit existence flag, such as `[SetValue<AuthorRegistered>(true)] bool Exists`, with one assignment per creation event, and check `Exists`. Renumbering an enum does not establish existence. `CommandScenario` returns null for unseeded IDs; also seed a default-valued instance and assert that the decision refuses it.
+`[ReadModel]` marks a type; it does not load it. The provider that owns the type does: Chronicle, an EF Core `ReadOnlyDbContext` or MongoDB. Work out which one before debugging a missing instance, and tell apart no instance for a valid key, no provider for the type, and an invalid key. Declare the parameter non-nullable when the rule needs the state, so absence refuses; use a nullable parameter only when the rule handles absence. A missing or removed materialized projection or reducer (including a passive reducer) returns null. A never-created `[Passive]` projection instead returns a default-valued instance, so neither nullability path detects it. Project an explicit existence flag, such as `[SetValue<ShipmentCreated>(true)] bool Exists`, with one assignment per creation event, and check `Exists`. Renumbering an enum does not establish existence. `CommandScenario` returns null for unseeded IDs; also seed a default-valued instance and assert that the decision refuses it.
 
 For explicitly protected validators outside `On`, use the "Validators outside On" guidance in `cratis-chronicle-protect-decision` (in `cratis/chronicle`).
 
@@ -64,3 +73,13 @@ For explicitly protected validators outside `On`, use the "Validators outside On
 `[property: ExplicitOffset]` on a `DateTimeOffset` or `DateTime` command property refuses a JSON instant without an offset or `Z`. It does not apply to route or query-string values, and `DateOnly` has no offset to require.
 
 Authorization takes precedence in the response, so a caller refused by authorization gets a denial rather than a binding error. Member paths in results are camel-cased per segment and keep array indices, such as `lines[2].quantity`; pass them through unchanged for field feedback.
+
+## Result details
+
+FluentValidation failures normally carry `ValidationResultReason.Rule`. Where an operation explicitly returns an Arc result, for example `ValidationResult.Error("Choose an available slot", ["slot"], state: new { retryable = true }, reason: ValidationResultReason.Rule, reasonDetail: "slotTaken")`, `Information` and `Warning` take the same arguments. Do not use a handler result to implement a pre-handler rule. Handle `malformedRequest`, `validatorFailed`, `dependencyUnavailable`, `frameworkFailure`, `concurrencyViolation` and `constraintViolation` separately from authored rules; retain a fallback for unknown reasons. Do not expose sensitive state or branch on message text.
+
+## Not supported in this SDK
+
+- No model-bound command switch for disabling the graph or arbitrary per-property traversal exclusion. Use a purpose-built input type; `IgnoreConceptRules()` skips only that immediate concept validator. `[IgnoreValidation]` on an MVC action/controller restores ASP.NET Core handling; it is not a graph exclusion.
+- No inline command-definition validation callback is needed or supplied on the model-bound command declaration. Put `Must` or `MustAsync` inside its discoverable validator.
+- Generated clients cannot execute arbitrary predicates, conditional rules, decision reads or credit-card checks. Keep them server-side; use the validation endpoint for early feedback.

@@ -21,3 +21,13 @@ A concept classifies the value; a processing purpose explains the use. Keep the 
 `produces event` declares a local fact; referring to an existing event is not another definition. If extracting an inline event, preserve its production position, mappings, identity and destination. A `public event` is a contract to expose through the boundary, not a new permission on a command. Likewise `produces operation X` defines an operation; `produces X` refers to it.
 
 Pre-commit work with an external system is an operation, not a reaction to an already accepted event. Model execution and compensation in their actual order. An accepted description is useful for discussion even when it cannot bind for execution: report the missing capability instead of moving the call after commit without the owner's agreement.
+
+## Generated identity
+
+The server owns a generated ID: the form never asks for it. In the model, pin the generated value in an example so specifications are deterministic. At runtime, test that each generated UUID is valid and that two requests get distinct values, not the interpreter's deterministic literal. Neither a pin nor a runtime check proves the store holds no earlier fact under that ID; use a constraint or first-append check for that.
+
+A generated-fixture refusal depends on the selected target, so read its diagnostic instead of treating it as a universal renderer failure:
+
+- `STAGE-ESM-028`: the generated shape or strategy is not one the target renders. Change the concept to a required scalar UUID (or a strategy the target supports) or report the gap.
+- `STAGE-ESM-038`, two separate causes. If a specification leaves a generated value unpinned while a concept rule on it is not proven, pin the value in the example or simplify the rule. If the command shape is unsupported (rules or requirements reading generated properties, unsupported response source, destination allocation), a pin does not help: report a target gap or change the shape.
+- `STAGE-ESM-011`: a pin is invalid for the concept's shape or rules. Fix the pin.

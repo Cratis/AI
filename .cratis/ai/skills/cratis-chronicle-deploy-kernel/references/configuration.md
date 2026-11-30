@@ -1,0 +1,290 @@
+# Kernel configuration reference
+
+## Contents
+
+- Where settings come from
+- Features
+- Observers
+- Per-observer retry overrides
+- What happens when a definition changes
+- Jobs
+- Read models
+- Events
+- Shutdown
+- Clustering
+- Alerts and telemetry
+- Named sinks and graphs
+- Memory and back-pressure
+- Occurrences, imports and pattern capture
+- Federation
+- Sections with their own reference
+
+Defaults suit most deployments. Change a setting only for the reason given.
+Durations written as plain numbers are seconds.
+
+## Where settings come from
+
+1. Built-in defaults.
+2. The file `/app/chronicle.json` in the container (camelCase keys).
+3. Environment variables, which override the file.
+
+The environment name of a setting is `Cratis__Chronicle__` followed by its
+path, with `__` between segments and a zero-based index for list items. Names
+are case-insensitive.
+
+| In `chronicle.json` | Environment variable |
+| --- | --- |
+| `storage.type` | `Cratis__Chronicle__Storage__Type` |
+| `observers.subscriberTimeout` | `Cratis__Chronicle__Observers__SubscriberTimeout` |
+| `clients[0].clientId` | `Cratis__Chronicle__Clients__0__ClientId` |
+
+Put structure in the file and secrets (connection strings, passwords, tokens)
+in environment variables fed from a secret store. Every node of a cluster must
+resolve the same values.
+
+## Features
+
+| Setting | Default | Turn it off or on when |
+| --- | --- | --- |
+| `features.api` | `true` | Off for a kernel that serves gRPC clients only. Also removes the Workbench |
+| `features.workbench` | `true` | Off to remove the browser Workbench but keep the API |
+| `features.oAuthAuthority` | `true` | Off when an external authority issues every token |
+| `features.changesetStorage` | `false` | On to enable changeset storage for projections |
+
+## Observers
+
+These apply to every reactor, reducer, projection and webhook observer the
+kernel runs.
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `observers.subscriberTimeout` | 30 | Handlers legitimately take longer than this to answer a batch. `0` waits up to an hour. The development image uses 5 |
+| `observers.maxEventsPerSubscriberCall` | 100 | Catch-up or replay batches are too heavy for a client or webhook; lower it |
+| `observers.liveDeliveryBudget` | 100 | A burst of appends should be handed over in smaller or larger live batches |
+| `observers.abandonedDeliveryHold` | 300 | A delivery abandoned by a client should block that partition for a shorter or longer time |
+| `observers.maxRetryAttempts` | 10 | Failed partitions should retry more, fewer, or forever (`0`) |
+| `observers.backoffDelay` | 1 | The first retry should wait longer |
+| `observers.exponentialBackoffDelayFactor` | 2 | Retries should space out faster or slower |
+| `observers.maximumBackoffDelay` | 600 | The longest wait between retries should differ |
+| `observers.quarantineOnFailedPartitionCount` | 0 (never) | An observer should stop entirely once this many partitions have failed |
+| `observers.quarantineOnFailedPartitionPercentage` | 0 (never) | Same, as a share of the observer's partitions (`0.5` is half) |
+| `observers.definitionEvolution` | `Automatic` | Replays after a projection or reducer change must be approved by an operator; see below |
+| `observers.replayOnDefinitionChange` | `false` | Reactors and webhooks should replay automatically when their definition changes |
+| `observers.watchdogInterval` | 60 | Stalled observers and jobs should be detected sooner or later |
+| `observers.maxCatchupRecoveryAttempts` | 5 | A catch-up that keeps failing to start should be quarantined sooner or later |
+| `observers.maxConcurrentPartitions` | 32 | Replay and catch-up should run fewer steps at once. It does not limit live delivery |
+| `observers.fanOutStrategy` | `round-robin` | `round-robin` keeps each partition on one client instance and preserves order. `random` gives that up |
+
+A partition that fails keeps retrying with growing waits until it succeeds or
+runs out of attempts; the other partitions of the observer continue. An
+attempt that fails at a later event than the previous one made progress and
+starts a fresh retry budget. Each failed attempt records a kind:
+
+| Kind | Meaning |
+| --- | --- |
+| `Handling` | The handler failed. Something is wrong in the handler or its data |
+| `Timeout` | The handler did not answer in time. The system was congested or the handler is slow |
+| `Disconnected` | The client was gone when the events arrived |
+| `Unknown` | Not classified |
+
+Quarantine of a whole observer ends only when an operator clears it, when the
+observer is subscribed again (an application client connects, reconnects or
+registers a changed definition; for projections also a kernel start), or, for
+a webhook, when its recovery probe succeeds. Finishing a replay or a watchdog
+check does not end it.
+
+## Per-observer retry overrides
+
+`observerRetryOverrides.<observer-id>` replaces any of `maxRetryAttempts`,
+`backoffDelay`, `exponentialBackoffDelayFactor` and `maximumBackoffDelay` for
+one observer. Use it for an observer that calls a slow or rate-limited
+dependency instead of loosening the global settings. The environment form is
+`Cratis__Chronicle__ObserverRetryOverrides__<observer-id>__MaxRetryAttempts`.
+
+## What happens when a definition changes
+
+When an application registers a changed projection or reducer, the kernel
+compares it with the stored definition and picks the smallest correct action:
+
+| Classification | When | Effect |
+| --- | --- | --- |
+| No action | The newly consumed event type has no events yet | Nothing to rebuild |
+| Partial replay | A reducer adds event types that only occur after the events it already handled, for each event source | Only the new event types are applied |
+| Full replay | A projection adds event types that already have events, or a mapping, key, join, child structure, filter or reducer code changed | The read model is rebuilt from the first event |
+
+`observers.definitionEvolution` decides who triggers it:
+
+| Value | Behaviour | Use when |
+| --- | --- | --- |
+| `Automatic` | Applies every classification on registration | Default. Rebuilds are cheap enough to run on deploy |
+| `PartialOnly` | Applies no-action and partial replays; a full replay becomes a recommendation | Full rebuilds are expensive and must be scheduled |
+| `Manual` | Every replay becomes a recommendation | Operators approve all rebuilds |
+
+A recommendation waits until an operator performs it (Workbench
+**Recommendations** screen, or `cratis chronicle recommendations perform`).
+Until then the read model keeps its previous shape. Reactors and webhooks do
+not rebuild state; `observers.replayOnDefinitionChange` decides whether they
+replay.
+
+## Jobs
+
+Replays, catch-up and other long work run as jobs made of steps.
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `jobs.maxParallelSteps` | processor threads minus 1, at least 1 | Replays starve live traffic (lower it) or the node has headroom (raise it) |
+
+The effective parallelism is the smaller of this and
+`observers.maxConcurrentPartitions`.
+
+## Read models
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `readModels.maxBatchSize` | 500 | Replay writes to the sink should be batched smaller or larger |
+| `readModels.replayedVersionsToKeep` | 1 | More or fewer previous versions of a replayed read model should be kept for reverting |
+
+A replay builds the new version beside the live one and switches when it has
+caught up; the previous version is kept as a revert container up to the
+configured count.
+
+## Events
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `events.causationPropertyRetention` | `Retain` | `Omit` stops storing the property values of each event's causation chain, when they may carry sensitive data or grow storage |
+
+## Shutdown
+
+| Setting | Default | Change it when |
+| --- | --- | --- |
+| `shutdown.drainTimeout` | 8 seconds | In-flight work needs longer to finish on stop |
+
+The kernel leaves its cluster in an orderly way on `SIGTERM`. Give the
+container a stop grace period comfortably above the drain timeout (30 seconds
+is a sound floor); a platform that kills after 10 seconds leaves no margin.
+
+## Clustering
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `clustering.type` | `Localhost` | `Localhost` is one node. `MongoDB` and `Sql` form a multi-node cluster through the storage database |
+| `clustering.clusterId`, `clustering.serviceId` | `chronicle` | Identity of the cluster; identical on every node, different between clusters sharing a database server |
+| `clustering.siloPort` | 11111 | Node-to-node port |
+| `clustering.gatewayPort` | 30000 | Gateway port |
+| `clustering.gatewayEnabled` | `true` | Off when nothing connects through the gateway |
+| `clustering.advertisedIP` | detected | The address other nodes should use, when detection picks the wrong interface |
+| `clustering.responseTimeout` | 30 seconds | Node-to-node call timeout |
+| `clustering.defunctSiloCleanupPeriod`, `clustering.defunctSiloExpiration` | 1 hour, 3 hours | Cleanup of dead membership entries only |
+
+`Sql` clustering needs PostgreSQL or SQL Server storage; `MongoDB` clustering
+needs MongoDB storage. SQLite and in-memory storage are single-node. Two
+`Localhost` kernels on the same database do not form a cluster: a single-writer
+lease lets only one of them become ready.
+
+## Alerts and telemetry
+
+`alerts.enabled` (default `true`) raises alert incidents for observer
+conditions such as a failing partition; `alerts.conditions.<name>.raiseAfter`
+(default 5 minutes) and `.enabled` tune one condition, and
+`alerts.excludeObservers` lists observer ids or `*` / `?` patterns to leave
+out. Exporting kernel traces, metrics and logs is taught by the
+`cratis-observability` skill.
+
+## Named sinks and graphs
+
+Without a `sinks` section, read models are stored through the `storage`
+connection and graphs in the `neo4j` server. Add `sinks` when read models or
+graphs must live in other servers than the events, or in several. A read model
+or graph chooses a named sink in application code; see your language
+reference.
+
+| Setting | Meaning |
+| --- | --- |
+| `sinks.readModels` | Name of the configuration used by read models that name no sink. Empty keeps the `storage` connection |
+| `sinks.graphs` | Name of the configuration used by graphs that name no sink. Empty keeps the `neo4j` server |
+| `sinks.configurations.<name>.type` | `MongoDB` or `SQL` for read models, `Neo4j` for graphs |
+| `connectionDetails` or `connectionDetailsFile` | MongoDB or SQL connection string, inline or from a mounted secret file; set one, not both. The SQL engine is read from the connection string |
+| `server` or `serverFile`, `userName`, `passwordSecret` or `passwordFile` | Neo4j bolt URI and credentials. `passwordSecret` is the **name** of the configuration key that holds the password, never the password |
+| `databaseMode` | Neo4j: `PerNamespace` (default, one database per event store and namespace) or `Single` (everything in `singleDatabase`, default `neo4j`) |
+| `databasePrefix`, `createIfMissing` | Neo4j database name prefix; create a missing database on first use (default `true`) |
+
+The top-level `neo4j` section takes the same Neo4j options for the default
+graph server.
+
+```json
+{
+  "sinks": {
+    "graphs": "relations",
+    "configurations": {
+      "reporting": { "type": "SQL", "connectionDetailsFile": "/secrets/reporting" },
+      "relations": { "type": "Neo4j", "server": "bolt://graph.internal.example:7687", "userName": "chronicle", "passwordFile": "/secrets/graph-password" }
+    }
+  }
+}
+```
+
+Names here are illustrative. The environment form is
+`Cratis__Chronicle__Sinks__Configurations__<name>__Type`.
+
+## Memory and back-pressure
+
+All three are on by default; change them only against a measured problem.
+
+| Section | What it does | Tune when |
+| --- | --- | --- |
+| `memory` | Work that needs much memory briefly, such as reducing a large read model, reserves from a budget (`budgetPercentOfAvailableMemory`, default 40) and waits up to `maximumWaitSeconds` (120) when it is full | Large reductions exhaust the heap, or wait too long on a generously sized node |
+| `registration` | Accepts a projection registration durably, answers at once and applies it in the background (`acceptAsynchronously`). At most `maxConcurrentRegistrations` (4) apply per event store; one that waits longer than `maxQueueAgeSeconds` (20) gets a retryable unavailable answer with a retry-after of `busyRetryAfterSeconds` (5) | Many services reconnect at once after a rollout and registrations time out |
+| `overload` | Marks a node degraded on its readiness endpoint and to connected clients when calls queue beyond `maxPendingCalls`, `maxRunningCalls` or `maxOldestPendingCallAgeSeconds`, until it stays under them for `recoverySeconds`. A degraded node stays in service | The degraded report fires on normal load, or too late |
+
+A projection observes nothing until its registration has been applied; it
+then receives every event from its own position.
+
+## Occurrences, imports and pattern capture
+
+| Section | What it controls |
+| --- | --- |
+| `occurrences` | Durable occurrence delivery, retried independently of observer retries: `maxInFlight`, `maxAttempts`, and the backoff trio `backoffDelay`, `exponentialBackoffDelayFactor`, `maximumBackoffDelay` (seconds); `maxAttempts` 0 never gives up |
+| `imports` | Bulk event import sessions: an idle import is abandoned after `stagingRetention` (24 hours); `maxChunkEvents` and `maxChunkBytes` bound one staged chunk, `commitChunkSize` one append on commit |
+| `patternDetection` | Pattern capture is on for every namespace (`enabled`). `overrides` turns it on or off per `<event-store>` or `<event-store>/<namespace>`; the namespace entry wins. Events appended while it is off are never captured, so switching it on later leaves a gap |
+
+## Federation
+
+Federation lets separate kernels exchange **public** events across networks.
+The consuming kernel dials the producing kernel, so the consumer needs no
+inbound port. It is off by default and never uses the main port.
+
+| Setting | Meaning |
+| --- | --- |
+| `federation.enabled` | Opens the federation listener and runs consumer bindings. `false` stops every link |
+| `federation.port` | Listener port, default 35100. Must differ from the main and health ports |
+| `federation.certificatePath`, `certificatePasswordPath` | PKCS#12 certificate for the listener and a **file** holding its password. Required; the main TLS certificate is not reused |
+| `federation.grants.<name>` | Producer side: which peer (`clientPin`) may read which `eventStore` and `namespaces`, and either `allPublic` or a list of `eventTypes` |
+| `federation.certificates.<name>` | Consumer side: a named client certificate, `path` and `passwordPath` |
+| `federation.bindings.<name>` | Consumer side: maps the `logicalSource` name application code uses to an `endpoint` (HTTPS), the peer's `serverPin`, the name of a `clientCertificate`, `remoteEventStore` / `remoteNamespace` and `targetEventStore` / `targetNamespace` |
+| `federation.limits` | Per-link batch size, event rate and byte rate |
+
+- A link is one direction. Each side configures its half independently: the
+  producer a grant, the consumer a binding.
+- Peers are identified by a pin, `sha256:<base64 of the SHA-256 of the
+  certificate's public key>`, not by a shared certificate authority. The
+  listener requires a client certificate.
+- A grant never delivers private event types, whatever it lists.
+- The kernel refuses to start when federation is enabled without a
+  certificate or when the port collides with another listener.
+- Grants and bindings can also be changed at runtime from the Workbench
+  Federation page or the CLI; revoking a link stops delivery at once.
+- `federation.hosted`, `federation.enrollment` and `federation.dial` serve
+  hosted federation, where one kernel is the certificate authority for many
+  customer kernels and enrols each with a one-time code instead of a pin. Their options are listed in the
+  [option index](kernel-options.md).
+
+## Sections with their own reference
+
+| Section | Reference |
+| --- | --- |
+| `port`, `tls`, `forwardedHeaders`, `health`, message sizes, `encryptionCertificate` | [Ports, TLS, proxies and health probes](network-and-tls.md) |
+| `storage` (including `connectionResolution`), `compliance` | [Storage](storage.md) |
+| `authentication`, `clients` | [Authentication](authentication.md) |
+| `webhooks`, `externalServices` | [Webhook and external service delivery](webhooks.md) |
+| `workbench.basePath` | The `cratis-chronicle-web-workbench` skill |

@@ -1,0 +1,32 @@
+{
+  "skill": "cratis-content-length",
+  "queries": [
+    {
+      "query": "People keep asking which inspection status allows a retry. The answer is one distinction. Should it be a short post or live somewhere permanent?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "My Bluesky draft looks short, but most of it is compound emoji. Will it fit, and what should I trim if it doesn't?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Our last dozen LinkedIn posts are nearly the same length. Check which topics deserve a shorter update or a deeper treatment without padding the queue.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "The length and format are settled. Rewrite the opening of this LinkedIn post so the useful finding appears before the fold.",
+      "shouldTrigger": false,
+      "sibling": "cratis-social-feed-post"
+    },
+    {
+      "query": "The tutorial and newsletter are ready. Pick the launch channels and sequence, then define how we'll measure adoption.",
+      "shouldTrigger": false,
+      "sibling": "cratis-developer-marketing"
+    },
+    {
+      "query": "The posts already fit their channels, but every paragraph has the same stock phrasing and rhythm. Revise the voice without changing any claims.",
+      "shouldTrigger": false,
+      "sibling": "cratis-writing-voice-and-cadence"
+    }
+  ]
+}

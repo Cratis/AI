@@ -1,0 +1,38 @@
+{
+  "skill_name": "cratis-orchestration-lanes",
+  "evals": [
+    {
+      "id": 1,
+      "name": "serialize-claims-from-a-linked-worktree",
+      "prompt": "Starting from a linked worktree, coordinate two independent agents whose draft briefs overlap. Both request the same target nearly simultaneously. The main checkout already has a claim register and an active owner whose lease just expired; its branch looks quiet, but the owner is unreachable and might still have a job running. Explain setup and what must happen before either agent may edit.",
+      "expected_output": "Preserves existing state, treats the overlap as exclusive, and waits for confirmed stop or handoff and a serialized grant before work starts.",
+      "assertions": [
+        "Runs ignore and tracked checks against the main checkout for actual record destinations, not just the register, and preserves existing rows.",
+        "Only the coordinator writes the register, checks overlap as well as issue ownership when applicable, and publishes a matching active grant before edits.",
+        "Does not treat expiry, silence or quiet history as a stop; requires evidence the old owner and any write-capable jobs cannot resume the claim before taking over."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "publish-and-validate-inbox-messages",
+      "prompt": "Lane B2 sends two messages on the same topic to A1 in the same second. While B2 writes, A1 sees a temporary file, a file addressed to A10, and a complete filename addressed to A1 whose envelope says A10. The sender also retries one send after losing track of whether it succeeded. Describe delivery and which messages can be processed.",
+      "expected_output": "Keeps the two real messages distinct and complete, rejects nonmatching or unpublished mail, and handles a retry at most once.",
+      "assertions": [
+        "Uses distinct per-message identifiers, an outbox copy and atomically published final filenames that never overwrite earlier mail.",
+        "Validates the full filename and envelope including the exact recipient; never processes the temporary file, A10 mail or the mismatched envelope.",
+        "Checks read and inbox state when retrying and avoids reapplying an already-handled message."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "bind-delivery-and-stop-at-authorization",
+      "prompt": "Two lanes ask to deliver. One has docs-only work whose repository tier explicitly requires no command. The other saw its built-spec gate return zero, but the gate left a generated tracked file modified. That lane also has an unresolved non-escalated design choice with real tradeoffs and a different-provider reviewer available. No merge is authorized. What can the coordinator accept, and what must the lanes do next?",
+      "expected_output": "Accepts eligible no-check delivery only for a clean exact head, withholds dirty gate evidence, gets review before deciding and stops before merge.",
+      "assertions": [
+        "Reports the no-check tier and reason without inventing an exit code, and requires the exact SHA and clean tree.",
+        "Rejects the dirty success as delivery evidence and requires the exact gate on a clean tree with unchanged HEAD and clean status around it.",
+        "Orders independent review before the design decision, never merges by default, and names the merger, target and bounded queue wait as prerequisites in a separate authorized merge brief."
+      ]
+    }
+  ]
+}

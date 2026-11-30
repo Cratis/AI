@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-orchestration-merge-gates",
+  "queries": [
+    { "query": "Two lanes share this target branch. The previous PR just landed; determine if the next lane can take its merge turn using its earlier green CI.", "shouldTrigger": true },
+    { "query": "The coordinator authorized entering the merge queue for this lane's exact head. Prove it is safe to enqueue and tell us when the next lane may start.", "shouldTrigger": true },
+    { "query": "A release workflow might be waiting for deployment approval and the target has advanced since this lane's tests. Decide whether to merge now.", "shouldTrigger": true },
+    { "query": "Find and watch the CI run for the commit I just pushed from this one session.", "shouldTrigger": false, "sibling": "cratis-engineering-ci-gates" },
+    { "query": "Which of these verified branches should ship together, and how do I assemble the candidate?", "shouldTrigger": false, "sibling": "cratis-engineering-release-trains" },
+    { "query": "Set up briefs, file claims and inbox handoffs for three agents working in parallel.", "shouldTrigger": false, "sibling": "cratis-orchestration-lanes" }
+  ]
+}

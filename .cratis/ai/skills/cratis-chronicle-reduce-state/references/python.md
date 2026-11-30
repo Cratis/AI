@@ -1,3 +1,3 @@
-# Keep the fold in a supported service
+# Read reducer state from Python
 
-No released Python application reducer is available. Read the folded state from the owning service. If Python performs an analysis on an exported snapshot, label that output as analysis; it is not a registered, replayable Chronicle read model.
+The generated Python gRPC contracts are not an application SDK for hosting reducers. Register the fold in the owning service and read its result through that service's API.

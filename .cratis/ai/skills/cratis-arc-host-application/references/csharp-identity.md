@@ -1,0 +1,165 @@
+# Authentication and identity in a C# Arc host
+
+## Contents
+
+- The model
+- ASP.NET Core host
+- Self-hosted listener
+- Forwarded identity
+- Identity details
+- Development users and tenants
+- Read the caller in code
+- Avoid
+
+## The model
+
+Three separate things, in this order:
+
+1. **Authentication** establishes a `ClaimsPrincipal` for the request. The host owns this; Arc does not infer a scheme.
+2. **Identity details** enrich what the frontend shows for that principal, served at `/.cratis/me`.
+3. **Authorization** decides per command or query; the `cratis-arc-authorize-request` skill teaches it.
+
+## ASP.NET Core host
+
+Use ASP.NET Core authentication schemes (JWT bearer, cookies, OpenID Connect, or the forwarded-header scheme below) and put the middleware before Arc:
+
+```csharp
+var app = builder.Build();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseCratisArc();
+app.Run();
+```
+
+Behind Azure App Service or Container Apps authentication, or Cratis AuthProxy, register the scheme that rebuilds the principal from the `x-ms-client-principal`, `x-ms-client-principal-id` and `x-ms-client-principal-name` headers:
+
+```csharp
+using Cratis.Arc.Identity;
+
+builder.AddCratisArc(options => options.TrustForwardedIdentityHeaders = true);
+builder.Services.AddMicrosoftIdentityPlatformIdentityAuthentication();
+builder.Services.AddAuthorization();
+```
+
+The scheme is named `MicrosoftIdentityPlatform`; pass a string to use another name. `AddCratis()` registers this scheme for you, but it stays inert until the trust option is on.
+
+## Self-hosted listener
+
+`ArcApplication` hosts discover `IAuthenticationHandler` implementations and try them in turn. Do not rely on their order; make each handler's applicability unambiguous.
+
+| Result | Meaning |
+| --- | --- |
+| `AuthenticationResult.Anonymous` | This handler does not apply; the next one is tried. |
+| `AuthenticationResult.Succeeded(principal)` | Stops the sequence and sets the request principal. |
+| `AuthenticationResult.Failed(reason)` | Stops the sequence without authenticating. |
+
+```csharp
+using Cratis.Arc.Authentication;
+using Cratis.Arc.Http;
+
+public class BearerTokenAuthenticationHandler(ITokenValidator validator) : IAuthenticationHandler
+{
+    public async Task<AuthenticationResult> HandleAuthentication(IHttpRequestContext context)
+    {
+        if (!context.Headers.TryGetValue("Authorization", out var header) ||
+            !header.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+        {
+            return AuthenticationResult.Anonymous;
+        }
+
+        var principal = await validator.Validate(header["Bearer ".Length..].Trim());
+        return principal?.Identity?.IsAuthenticated == true
+            ? AuthenticationResult.Succeeded(principal)
+            : AuthenticationResult.Failed("Invalid credentials");
+    }
+}
+```
+
+`ITokenValidator` is application-owned: it must verify signature, issuer, audience and lifetime. Decoding a token is not validating it.
+
+- With handlers present, a protected endpoint returns 401 when none succeeds and 403 when the caller lacks a required role.
+- Handlers also run on anonymous endpoints, so a signed-in caller is still known there. Override `AppliesToAnonymousEndpoints` to return `false` to skip a handler on those endpoints, or check `context.AllowsAnonymous()` inside the handler.
+- With no handlers, an endpoint that requires authentication throws `AuthenticationRequiredWithoutHandlers` instead of serving.
+- The built-in `MicrosoftIdentityPlatformAuthenticationHandler` reads the same three forwarded headers and returns `Anonymous` until `TrustForwardedIdentityHeaders` is on. A custom handler that reads forwarded headers must check that option itself.
+
+## Forwarded identity
+
+| Mode | Enable | Use when |
+| --- | --- | --- |
+| Unsigned headers | `TrustForwardedIdentityHeaders` | The ingress authenticates callers, strips caller-supplied identity headers, writes its own, and the backend cannot be reached around it. Base64 is not a signature. |
+| Signed forwarding | `TrustForwardedIdentityHeaders` and `ForwardedIdentity:Enabled`, with `Audience` and 1 to 8 `Keys` (`KeyId`, `SecretBase64` of 32 random bytes) | The ingress can sign what it forwards. Unsigned forwards then establish no identity. Provision secrets through a secret provider. Optionally require the forwarding peer's client certificate with `ForwardedIdentity:ClientCertificate`. |
+| Acting on behalf of | `OnBehalfOf:Enabled` with `Issuer`, `Audience`, `SigningKeys` | Support staff or an agent acts for a user. The represented user supplies roles; the actor is kept for audit, and with Chronicle is recorded as the cause of the events. |
+| Verified callers | `arc.WithVerifiedCallers(...)` | Agents and machine callers on a dedicated port; see `cratis-arc-expose-mcp-operation`. |
+
+For mutual TLS set `ForwardedIdentity:ClientCertificate:Required`, point `TrustedCertificateAuthoritiesPath` at a mounted PEM bundle and set `AllowedDnsNames` to exact peer DNS SANs. No system roots, wildcard names or CN fallback. `ReloadInterval` defaults to one minute. For delegation, set `OnBehalfOf:Service` if assertions must also match this service.
+
+A rejected forwarded credential leaves the request anonymous; it does not veto an earlier successful native authentication. Signature validity grants no roles, proves no tenant membership and authorizes nothing.
+
+## Identity details
+
+Implement `IProvideIdentityDetails` when the frontend needs more than the principal carries. Arc discovers it; when several exist, select one with `options.IdentityDetailsProvider`.
+
+```csharp
+using Cratis.Arc.Identity;
+
+public class StaffDetailsProvider(IStaffDirectory directory) : IProvideIdentityDetails
+{
+    public async Task<IdentityDetails> Provide(IdentityProviderContext context)
+    {
+        var member = await directory.Find(context.Id);
+        return new IdentityDetails(member is not null, new { DisplayName = context.Name, Depot = member?.Depot });
+    }
+}
+```
+
+- `IdentityProviderContext` carries `Id` (the `sub` claim, `unknown` when absent), `Name` and `Claims`.
+- `IdentityDetails(IsUserAuthorized, Details)`: `false` makes `/.cratis/me` answer 403. That gates application entry in the frontend only; it adds no claims and protects no command or query.
+- Implement `IProvideIdentityDetails<TDetails>` to give the details a declared type, which also describes them at `/.cratis/identity-details/schema`.
+- `/.cratis/me` returns 401 without an authenticated principal. Responses are per user and sent with `Cache-Control: no-store, private`; do not let a shared cache override that.
+- Without a custom provider, authenticated callers pass with empty details.
+
+## Development users and tenants
+
+`ICanProvideUsers` and `ICanProvideTenants` feed `/.cratis/users` and `/.cratis/tenants`, which development tooling uses to switch user and tenant. They are rosters only: they authenticate nobody and prove no membership.
+
+```csharp
+using Cratis.Arc.Identity;
+using Cratis.Arc.Tenancy;
+
+public class DevelopmentUsers : ICanProvideUsers
+{
+    public Task<IEnumerable<User>> Provide() => Task.FromResult<IEnumerable<User>>(
+    [
+        new User(
+            new ClientPrincipal
+            {
+                UserId = "dana@example.test",
+                UserDetails = "Dana Dispatcher",
+                IdentityProvider = "aad",
+                UserRoles = ["dispatcher"]
+            },
+            Details: new { Depot = "North" })
+    ]);
+}
+
+public class DevelopmentTenants : ICanProvideTenants
+{
+    public Task<IEnumerable<Tenant>> Provide() => Task.FromResult<IEnumerable<Tenant>>(
+    [
+        new Tenant("north", "North depot")
+    ]);
+}
+```
+
+Both endpoints are anonymous in Development and need authentication elsewhere; `Introspection:IdentityDiscovery = false` removes them. Keep development providers out of deployed hosts.
+
+## Read the caller in code
+
+Inject `ICurrentPrincipalAccessor` (`Cratis.Arc.Authorization`) and read `Current`, a `ClaimsPrincipal?`. Use it, not identity details, for decisions about the caller.
+
+## Avoid
+
+- Do not enable `TrustForwardedIdentityHeaders` without the ingress boundary; anyone who reaches the backend could then name themselves.
+- Do not accept custom headers such as a user id or role header without the same boundary.
+- Do not authorize from `IdentityDetails`, the development rosters or a tenant header.
+- Do not test only the valid token: cover missing, malformed, expired, wrong-issuer and wrong-audience credentials, and forged forwarded headers.

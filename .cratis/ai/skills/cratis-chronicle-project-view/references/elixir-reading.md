@@ -1,0 +1,17 @@
+# Read and operate a projection
+
+Assume `alias Cratis.Chronicle.{ReadModels, Projections, Observers}`. Read options `client:` and `namespace:` override the configured defaults. For a non-default event sequence pass `event_sequence_id:` where the read folds events.
+
+| Need | Call and result |
+|---|---|
+| Keyed fold | `ReadModels.get(Route, id)` returns a struct or nil inside `{:ok, ...}`. `ReadModels.get_instance_by_key_raw(Route, id)` also reports `last_handled` and `stream_scoped`; it is not an append guard. |
+| Session | `ReadModels.get(Route, id, session_id: sid)` then `ReadModels.dehydrate_session(Route, id, sid)` to release the session. |
+| Bounded history | `ReadModels.all(Route, event_count: 200)` bounds input events, not rows. Without the bound, materialized models read stored instances from the sink. |
+| Stored page | `ReadModels.query(Route, page: 1, page_size: 20)` returns `instances` and `total_count`; pages start at zero, size defaults to 50. `filter: [driver: "Lee"], sort: {:visits, :desc}, max_scan: 500` scans client-side before paging; the default scan cap is 10,000. Use the sink for large searches. |
+| Replay history | `ReadModels.snapshots(Route, id)` returns correlated historical snapshots. `ReadModels.occurrences(Route)` lists occurrences; pass `occurrence:` on a stored page to select one. `ReadModels.definitions()` inspects registered models. |
+| Changes | `{:ok, pid} = ReadModels.watch(Route)` delivers `{:chronicle_read_model_changed, Route, changeset}` to the caller; stop with `ReadModels.unwatch(pid)`. `subscribe` / `unsubscribe` share a reconnecting stream. Neither supplies the initial list. On `{:chronicle_read_model_watch_resumed, Route}`, re-query to refresh state; missed changes are not replayed. |
+| Live page | `{:ok, pid} = ReadModels.observe(Route, page_size: 20)` sends `{:chronicle_read_model_instances, Route, result}` initially and on changes. Filtering and sorting apply within the transferred page. `ReadModels.unobserve(pid)` stops it; `ReadModels.observe_stream(Route, page_size: 20)` exposes an enumerable. |
+| React to sink changes | `use Cratis.Chronicle.ReadModels.Reactor, model: Route`; implement the needed `on_added(route, changeset)`, `on_modified(route, changeset)` or `on_removed(key, changeset)` callbacks. This is not a materialized-window diff. |
+| Decision | `Cratis.Chronicle.ReadModels.DecisionReads.admit(Route)` checks eligibility; `DecisionReads.get(Route, id)` under that alias attaches the dependency to the current unit of work. A detached read (`get_detached`) must be explicitly guarded; see `cratis-chronicle-protect-decision`. |
+| Progress | `Projections.wait_for(Route, position)` returns `:ok` or an error; on timeout inspect `Observers.get_all()` and failed partitions rather than treating an absent instance as proof of empty history. `Observers.retry_partition("Route", key)` requests recovery. `Observers.fast_forward("Route")` deliberately skips backlog rather than correcting it. |
+| One-off query | `Projections.query("projection RouteSummary\n  from RouteOpened")` returns maps; pass `read_model: Route` for structs. Invalid declarations return `{:error, {:invalid_declaration, diagnostics}}`. `Projections.preview(Route)` runs the registered declaration. Both are bounded document diagnostics, not complete historical queries. Register graphs and read the graph sink. In text, set `automap` or `no automap` in a join’s `with` block to override its scope. |

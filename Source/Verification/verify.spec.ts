@@ -81,6 +81,14 @@ describe('verify corpus', () => {
         }), []);
     });
 
+    it('should accept language references routed by pattern', async () => {
+        assert.deepEqual(await failuresFor(files => {
+            files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Read `references/<language>.md` for the project\'s SDK (`.csproj` → csharp, `go.mod` → go); only the languages the project uses are installed.');
+            files['.cratis/ai/skills/demo-skill/references/csharp.md'] = '# C#\n';
+            files['.cratis/ai/skills/demo-skill/references/go.md'] = '# Go\n';
+        }), []);
+    });
+
     it('should fail when the corpus directory is missing', async () => {
         assert.match((await verifyCorpus(root)).failures[0], /\.cratis\/ai is missing/);
     });
@@ -102,6 +110,8 @@ describe('verify corpus', () => {
         ['a description without an invocation condition', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', 'Adds a demo.'); }, /must start with 'Use when' or 'Use before'/],
         ['a broken relative link', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'See [next](../gone/SKILL.md).'); }, /links to '\.\.\/gone\/SKILL\.md', which does not exist/],
         ['a reference the skill never names', files => { files['.cratis/ai/skills/demo-skill/references/detail.md'] = '# Detail\n'; }, /must directly reference 'references\/detail\.md'/],
+        ['a linked language reference', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Read `references/<language>.md` (`go.mod` → go) or [Go](references/go.md).'); files['.cratis/ai/skills/demo-skill/references/go.md'] = '# Go\n'; }, /SKILL\.md: 'references\/go\.md' links a go reference/],
+        ['language references without a routing line', files => { files['.cratis/ai/skills/demo-skill/references/go.md'] = '# Go\n'; }, /has language references but never names the pattern/],
         ['a checkout-only path in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run the example in `Evaluations/corpus-v2/examples/demo/`.'); }, /SKILL\.md:\d+: skill content contains a checkout-only path/],
         ['a file-and-line citation in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'See Handler.cs:12 for proof.'); }, /SKILL\.md:\d+: skill content contains a source citation/],
         ['a product version citation in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Verified against Arc@v20.65.0.'); }, /skill content contains a source citation/],

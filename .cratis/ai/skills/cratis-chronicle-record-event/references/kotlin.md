@@ -1,37 +1,86 @@
-# Append from a Kotlin coroutine
+# Record events with Kotlin
 
-Include the event type in registration. In a coroutine, append through the scoped store:
+Use `io.cratis:chronicle` against a running kernel, or inject `IEventStore` from the Spring Boot starter. Names below are illustrative. In a standalone host, keep the client for the application lifetime and close it on shutdown. From a suspend function:
 
 ```kotlin
-import io.cratis.chronicle.IEventStore
-import io.cratis.chronicle.events.EventType
-
-@EventType
-data class AuthorRegistered(val name: String)
-
-suspend fun registerAuthor(store: IEventStore, authorId: String, name: String) =
-    store.eventLog.append(authorId, AuthorRegistered(name))
+val client = ChronicleClient(ChronicleOptions.fromConnectionString(connectionString))
+val store = client.getEventStore("Dispatch", namespace)
+store.awaitRegistration()
+val log = store.eventLog
 ```
 
-Inspect the returned `result.isSuccess` before publishing success to the caller. The source ID passed to append, not a similarly named payload field, selects the history.
+Discovery and registration are enabled by default; include the annotated classes in the configured client artifacts. With automatic registration disabled, call `store.registerAll()` yourself. Use `store.getEventSequence(EventSequenceId(sequenceId))` only for a deliberately different sequence.
 
-The default ID is the class simple name. Choose an explicit ID to avoid an ID collision or preserve a deployed ID when renaming the class. A failed append can report constraint or concurrency violations: inspect which rule refused before deciding whether to reevaluate.
-
-## Append through a declared event source
-
-Choose this when the account declares named streams or default concurrency dimensions. Include the definition in artifact discovery:
+## Record one fact
 
 ```kotlin
-import io.cratis.chronicle.eventSources.ConcurrencyDimension
-import io.cratis.chronicle.eventSources.EventSource
-import io.cratis.chronicle.eventSources.EventStream
-import io.cratis.chronicle.eventSequences.appendThroughEventSource
+@EventType(id = "parcel-weighed")
+data class ParcelWeighed(val grams: Int)
 
-@EventSource(
+data class ParcelId(val raw: String) : EventSourceId {
+    override fun value(): String = raw
+}
+
+val parcel = ParcelId("P-17")
+val result = log.append(parcel, ParcelWeighed(420))
+if (!result.isSuccess) {
+    handleRefusal(result.constraintViolations, result.concurrencyViolation, result.errors)
+    return
+}
+val position = result.sequenceNumber
+```
+
+Import `events.EventType` and `concepts.EventSourceId` / `concepts.append` under `io.cratis.chronicle`; a plain `String` needs no append extension. With `@EventType` alone the ID is the simple class name and the generation is 1. Use `@EventType(id = "parcel-weighed", generation = 2)` with a migration for a breaking shape; `@EventType(tombstone = true)` declares a terminal fact, not erasure or a write guard.
+
+## Routing, context and batches
+
+```kotlin
+@EventSource(name = "Parcel", description = "Dispatch parcel",
     concurrency = [ConcurrencyDimension.EventSourceId, ConcurrencyDimension.EventStreamType],
-    streams = [EventStream("Transactions", "Account movements")]
-)
-class AccountEventSource
+    streams = [EventStream("Inspection", "Inspection visits")])
+class ParcelEventSource
+
+val options = AppendOptions(eventStreamId = visitId, occurred = measuredAt,
+    subject = recipientId, correlationId = workflowId, causation = causes, tags = listOf("recheck"))
+val recorded = log.appendThroughEventSource(ParcelEventSource::class, parcel.raw,
+    ParcelWeighed(428), eventStream = "Inspection", options = options)
 ```
 
-In a suspend function call `eventLog.appendThroughEventSource(AccountEventSource::class, accountId, deposited, eventStream = "Transactions")`. The named stream is validated. A contradictory explicit route fails the whole append, including a multi-entry batch. Unless an explicit concurrency scope is supplied, the declared dimensions narrow the tail that is read and checked. Verify that the event lands in the declared stream and a batch containing a contradictory route appends nothing.
+Import declarations from `eventSources` and the extensions and options from `eventSequences`. `store.eventSources` (root package extension) exposes `all`, `getFor(ParcelEventSource::class)` and `getFor("Parcel")`. Name defaults to class name minus `EventSource`. Use `appendManyThroughEventSource` for a declared same-source batch. Unknown streams and contradictory explicit routes fail. Alternatively pass `eventSource` and `eventStream` in options, or use free-form `AppendOptions(eventSourceType = "Parcel", eventStreamType = "Inspection", eventStreamId = visitId)` for an externally owned route.
+
+Occurrence is an `Instant`, not a sequence position. Append subject defaults to source ID. Ordinary writes take the actor from `identity.identityProvider.currentIdentity` (system by default); prefer the host's authenticated identity scope. Nonempty causation overrides ambient causation. Use one correlation ID and one causation chain per batch.
+
+```kotlin
+val scope = ConcurrencyScope(previousTail, eventSourceId = true)
+val oneSource = log.appendMany(parcel.raw, facts, AppendOptions(concurrencyScope = scope))
+val entries = listOf(EventForEventSourceId(parcel.raw, weighed, subject = recipientId),
+    EventForEventSourceId(containerId, loaded, tags = listOf("dispatch")))
+val mixed = log.appendMany(entries, concurrencyScopes = mapOf(parcel.raw to scope), correlationId = workflowId)
+```
+
+Each call submits one ordered batch; inspect every `AppendResult` before using positions. Plain, undeclared append does not protect an earlier read. For guards see `cratis-chronicle-protect-decision`.
+
+## Build, stage or observe writes
+
+```kotlin
+val ops = log.operations().withCorrelationId(workflowId).withCausation(causes)
+ops.forEventSourceId(parcel.raw) { withConcurrencyScope(scope); append(weighed) }
+ops.forEventSourceId(containerId) { append(loaded) }
+val entriesToReview = ops.getEventsToAppend() // getAppendedEvents() gives just the payloads
+val results = ops.perform() // or ops.clear() to discard pending entries
+```
+
+Import `eventSequences.operations.operations`. For deferred writes use `val unit = store.unitOfWorkManager.begin()`, stage via `log.transactional.append(parcel.raw, weighed)` or `appendMany`, then `unit.commit()` and check `unit.isSuccess`, `getConstraintViolations()`, `getConcurrencyViolations()` and `getAppendErrors()`. Alternatively `unit.rollback()` before completion. Staged success has no assigned position; without a current unit the transactional facade writes immediately. The ordinary log is always immediate.
+
+The Spring request filter commits after the chain returns unless already completed. If the HTTP result promises persistence, commit the existing `store.unitOfWorkManager.current` and inspect it **before** sending the response; do not begin a second unit. Collect `log.appendOperations.collect { batch -> batch.forEach { inspect(it.context, it.event, it.result) } }` in a separate coroutine for client instrumentation, not durable delivery.
+
+For corrections, imports, reads and seeding see [History and bootstrap](kotlin-history.md).
+
+## Not supported in this SDK
+
+- Event-property subject derivation: `@Subject` serves read models; set `AppendOptions.subject` for an event.
+- Static event tags, named tags, tag scopes/enrichers and audience declarations: pass ordinary `tags` for plain selection; enforce audience access in the owning service. No serialization-time payload provider: construct shared facts explicitly.
+- Ordinary keyed append, prepared append and prepared-content verification: import keys are not normal append keys. Reconcile uncertain writes in the original history; if ambiguous, escalate rather than retry blindly.
+- Waiting for observers from an append result: use a durable reactor or check the dependent read model separately.
+- Position revision: append a correcting fact or declared compensation. No scope-based conditional completion, closure inspection or manual reopening: delegate those operations to a capable owning service.
+- No metadata-only, erased-properties, paged or latest-first sequence read: use filtered forward reads when appropriate, otherwise query a purpose-built read model. No routed seed-entry builder: use ordinary routed writes for operational setup requiring explicit routes.

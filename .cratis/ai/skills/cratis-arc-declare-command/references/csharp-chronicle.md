@@ -1,0 +1,139 @@
+# C#: commands that record Chronicle events
+
+## Contents
+
+- Return the event
+- Which event source receives the events
+- Refuse without recording
+- Events for another event source
+- Stream routing and completion
+- Server-allocated identity
+- Subject and tags
+- What the audit record keeps
+
+Prerequisite: the `Cratis` package (Arc with its Chronicle integration). Read `references/csharp.md` first; this file adds only what changes when `Handle` returns events.
+
+## Return the event
+
+Return the fact from `Handle`. Arc resolves the event source, enrols the event in the command's transaction and appends it once when the command succeeds. Do not also append it through the event log.
+
+```csharp
+namespace Bank.Accounts.Opening;
+
+[Command]
+public record OpenAccount(AccountId AccountId, OwnerName Owner)
+{
+    public AccountOpened Handle() => new(Owner);
+}
+```
+
+| `Handle` returns | What Chronicle does |
+| --- | --- |
+| An `[EventType]` event | Appended to the command's event source. |
+| `IEnumerable<object>` of events | Each appended in order, atomically. |
+| `EventForEventSourceId`, or a collection of them | Appended to the ID each value carries. |
+| `EventsWithConcurrencyScopes` | Ordered cross-source events with exact, labelled concurrency scopes. |
+| Tuple `(event, value)` | The event is appended; the value becomes the response. |
+| Tuple containing an `EventSourceId` and an event | The ID selects the event source and becomes the response. |
+| Tuple `(event, EventTags)` | The tags attach to every returned event. |
+| Tuple `(event, Subject)` | The subject attaches as compliance metadata. |
+| `CompleteStream` | Closes a non-default stream after the events commit. |
+| `Result<TEvent, ValidationResult>` | The event is appended, or the blocking validation result refuses the command and rolls back the pending events. |
+
+Returned events commit together and roll back together. An immediate event-log append, an explicit early commit and an external service call are outside that boundary.
+
+## Which event source receives the events
+
+1. `ICanProvideEventSourceId.GetEventSourceId()` wins.
+2. Otherwise the first public property that is an `EventSourceId`, derives from `EventSourceId<T>`, or carries Chronicle's `[Key]` (`Cratis.Chronicle.Keys`). The typed and attributed forms have equal priority and never form a composite: declare exactly one candidate.
+3. With no candidate Arc generates a new identity, which suits creation only.
+
+The default is an identity concept deriving from `EventSourceId<T>`, shared by the command, the events and the read models. A property named `Id` alone selects nothing. Chronicle's `[Key]` selects the event source; `[Key]` from `System.ComponentModel.DataAnnotations` selects only the Arc command key.
+
+When two identities could own the history, name the owner instead of relying on property order:
+
+```csharp
+[Command]
+public record TransferFunds(AccountId From, AccountId To, Amount Amount) : ICanProvideEventSourceId
+{
+    public EventSourceId GetEventSourceId() => From;
+
+    public FundsWithdrawn Handle() => new(To, Amount);
+}
+```
+
+A returned `EventSourceId` addresses the returned events and becomes the response, but it arrives after dependencies were loaded: it never reloads a read model or retargets an aggregate. A returned raw `Guid` is only a response.
+
+## Refuse without recording
+
+Return a validation failure, never a nullable event or an empty collection: returning no events does not fail the command.
+
+```csharp
+[Command]
+public record WithdrawFunds(AccountId AccountId, Amount Amount)
+{
+    public Result<FundsWithdrawn, ValidationResult> Handle(AccountBalance balance) =>
+        balance.Available >= Amount
+            ? new FundsWithdrawn(AccountId, Amount)
+            : ValidationResult.Error("The account does not hold that amount.", [nameof(Amount)]);
+}
+```
+
+Put a rule that should give feedback before submission in a validator instead. Reading state to decide needs the decision guard: `cratis-chronicle-protect-decision` skill.
+
+## Events for another event source
+
+```csharp
+public IEnumerable<EventForEventSourceId> Handle() =>
+[
+    new(From, new FundsWithdrawn(To, Amount)),
+    new(To, new FundsDeposited(From, Amount))
+];
+```
+
+`EventForEventSourceId` is in `Cratis.Chronicle.EventSequences`. Use it only when an event belongs to a different source than the command's own.
+
+## Stream routing and completion
+
+Source identity, stream selection and concurrency are separate decisions. Add stream metadata only when one source needs separate routes.
+
+| Declaration | Effect |
+| --- | --- |
+| `[EventSource<TSource>]`, optionally with a stream name (`Cratis.Arc.Chronicle.Commands`) | Routes the command through a registered event source definition; the definition supplies the source type, validates the stream and declares the concurrency dimensions. The default when definitions are used. |
+| `[EventStreamId("{A}:{B}")]` | Stream ID from a literal or from command properties. |
+| `ICanProvideEventStreamId` | Stream ID computed in code. Combining it with a valued `[EventStreamId]` throws `AmbiguousEventStreamId`. |
+| `[EventStreamType("name")]`, `[EventSourceType("name")]` | String metadata for commands that do not use definitions. Do not combine with a contradicting definition. |
+
+Per-event routing overrides the command for one event: `new EventForEventSourceId(id, fact) { EventStream = "Archive" }` selects another stream on the command's definition; setting `EventSource = typeof(OtherDefinition)` selects another definition and its own stream. Neither changes the route used to load command dependencies.
+
+With `IEventRoutes` (`Cratis.Arc.Chronicle.Streams`), `routes.For<AccountHistory>("Statement").WithStreamId("2025-03")` derives a route; `route.Route(id, fact)` creates the routed event, and `IStreamReads.Stream(id, route)` or `StreamType(id, route)` guards a decision on that stream or stream type.
+
+Return `CompleteStream` (for example `route.Complete()`) to close a non-default stream. Arc commits the events first and completes separately; a declared source scopes the completion to that source, otherwise it applies across sources. If completion fails after the commit, retry completion alone and never append the events again.
+
+## Server-allocated identity
+
+`[GeneratedValue]` on an identity parameter (see "Server-generated values" in `references/csharp.md`) works with returned events:
+
+```csharp
+[Command]
+public record OpenSavingsAccount(OwnerName Owner)
+{
+    public (AccountId, EventForEventSourceId) Handle([GeneratedValue] AccountId accountId) =>
+        (accountId, new EventForEventSourceId(accountId, new AccountOpened(Owner)));
+}
+```
+
+The generated identity is guarded: the whole event source has to be empty when returned events target it, so a collision refuses the command instead of merging histories. The guard does not cover an immediate event-log append, an external store or an ID the client supplied.
+
+## Subject and tags
+
+Use `ICanProvideSubject.GetSubject()` on the command for a compliance identity known before handling, or return `(fact, new Subject(customerId.ToString()))` when the decision supplies it. The subject need not own the event source.
+
+- `[EventTag("account", nameof(AccountId))]` tags from an input; `[EventTag("origin", Value = "import")]` adds a constant.
+- For computed tags implement `ICanProvideEventTags.GetEventTags()` on the command, e.g. `=> [new NamedTag("channel", Channel)]`. For a convention shared across commands implement `ICanProvideCommandEventTags.GetEventTags(object command)` on a discovered service; return an empty sequence when not applicable.
+- Return `(fact, new EventTags(new NamedTag("batch", batchId)))` to tag all returned events after handling. Set `NamedTags = [new NamedTag("leg", "credit")]` on an `EventForEventSourceId` to tag only that event. Arc merges by name/value pair at append, not during preflight.
+- For explicit guards, return `new EventsWithConcurrencyScopes(events, [new(label, new ConcurrencyScope(expected, EventSourceId: accountId))])`: use the expected revision for the exact history read, and a meaningful nonempty scope label. A label identifies a guard; it does not select the history.
+
+## What the audit record keeps
+
+Arc copies public command values into each event's causation, separately from the event itself. `[NotAudited]` (`Cratis.Arc.Chronicle.Commands`) on a command, property or parameter and Chronicle's `[PII]` on a top-level command property keep the value out. Exclusion is not recursive: mark the containing property or the whole command when nested data is sensitive. Encrypting the event property does not remove the command value from causation. Never store a password or token as a reversible event value.

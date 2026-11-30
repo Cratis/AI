@@ -1,0 +1,47 @@
+# Configure request access on the Elixir host
+
+Put these settings under `config :depot, Depot.Arc` in the owning OTP app. Configure only the mechanisms the deployment needs.
+
+## Principal and delegation
+
+By default `Cratis.Arc.Authentication.FromAssigns` reads a verified `:arc_principal`, `:current_scope` user or `:current_user` from upstream Plug assigns. To handle another credential, configure `authentication: [Depot.SessionAuth, Cratis.Arc.Authentication.FromAssigns]`. Each handler implements `Cratis.Arc.Authentication.authenticate/1`: `{:authenticated, principal}` succeeds, `:anonymous` continues, `:failed` stops with 401. Never construct a principal from an unverified token.
+
+For an authenticating ingress only, register the Microsoft handler. Block direct backend access, use TLS and strip and replace client-supplied identity headers at ingress. The unsigned option alone trusts those headers; prefer signed forwarding when the ingress supports it:
+
+```elixir
+config :depot, Depot.Arc,
+  authentication: [Cratis.Arc.Authentication.MicrosoftIdentityPlatform],
+  trust_forwarded_identity_headers: true,
+  forwarded_identity: [enabled: true, audience: "dispatch",
+    keys: [[key_id: "ingress", secret_base64: System.fetch_env!("DISPATCH_FORWARD_KEY")]]]
+```
+
+Trust, signing and delegation default off. Supply one to eight distinct IDs and standard-base64 secrets of exactly 32 random bytes each. Signed mode has no unsigned fallback; replay detection needs the supervised Arc instance and is not shared between nodes. The signature does not attest tenant membership or body integrity.
+
+If the ingress delegates, add `on_behalf_of: [enabled: true, issuer: "https://ingress.example", audience: "dispatch", service: "dispatch", signing_keys: [[key_id: "support", public_key_pem: System.fetch_env!("SUPPORT_PUBLIC_PEM")]]]` alongside handler and trust settings. Arc validates the RS256 assertion with RSA public keys (at least 2048 bits); optional `service` binds it to this service, `clock_skew` defaults to 30 seconds. Authorize the represented principal; preserve `principal.actor` for attribution.
+
+## Identity, policies and tenant
+
+- **Application entry:** `identity_details: Depot.IdentityDetails` selects the provider for `/.cratis/me`; without one Arc passes the route through. Otherwise it discovers a single `Cratis.Arc.Identity.Provider`. In that module `use Cratis.Arc.Identity.Provider, details: Depot.Profile` and implement `details(context)` returning `{:ok, details}` for admission or `{:unauthorized, details}` for 403. This is not operation authorization.
+- **Development rosters:** in development-only candidate modules declare `@behaviour Cratis.Arc.Identity.UsersProvider` with `def users, do: [%Cratis.Arc.Identity.User{user_id: "dispatcher", user_details: "Dispatch"}]`; analogously implement `Cratis.Arc.Identity.TenantsProvider` with `def tenants, do: [%Cratis.Arc.Identity.Tenant{id: "north", name: "North"}]`. Neither list grants access.
+- **Shared rules:** `policies: [release: Depot.ReleasePolicy], filters: [Depot.MembershipFilter]` installs named `Cratis.Arc.Policy` modules and cross-cutting `Cratis.Arc.Filter` modules; both lists start empty. See `cratis-arc-authorize-request`.
+- **Selection:** `tenancy: [resolver: :claim, claim_type: "dispatch_tenant"]` selects from the authenticated principal (claim default `tenant_id`). Default `:header` uses `tenant_header` (`x-cratis-tenant-id`) unless overridden by `tenancy[:header]`. Alternatives: `:query` with `query_parameter` (default `tenantId`); `:subdomain` with required owned `base_domain` (one label, otherwise header fallback); `:fixed` or `:development` with `tenant_id` (default `development`); or a `Cratis.Arc.Tenancy` module implementing `resolve(conn, principal, options)`. Strip untrusted fallback headers. Enforce membership separately before tenant data access. A named tenant scopes Chronicle calls unless `:namespace` was explicitly set.
+
+## Availability
+
+```elixir
+defmodule Depot.Availability do
+  use Cratis.Arc.Availability.Definition
+  audience "Dispatchers", "Dispatch workstations"
+end
+
+config :depot, Depot.Arc,
+  availability: [definition: Depot.Availability, audience_source: Depot.Audiences,
+    suspension_source: Depot.Suspensions, development_tools: false]
+```
+
+Declare `available for: "Dispatchers"` in the gated command. Implement `Cratis.Arc.Availability.AudienceSource.grants/1` over the subject's tenant/user/application, returning `{:ok, names}`; `Cratis.Arc.Availability.SuspensionSource.suspended/0` returns `{:ok, paths}`. Suspension takes precedence. Missing access denies (403); return `{:error, reason}` for an undecidable lookup (retryable 503). Call `Cratis.Arc.Availability.changed(Depot.Arc)` after changes; configure `pubsub: Depot.PubSub` inside `availability` for cross-node notifications with Phoenix PubSub. Availability enables the `/.cratis/availability` observable. To ask whether one part is offered for given input before showing it, call `Cratis.Arc.Availability.unavailable(ctx, part: inspect(Depot.Dispatch.AssignTruck), arguments: %{truck: truck_id})`; it returns `{:ok, refused}`, where an empty list means available, and the server still gates execution. `Cratis.Arc.Availability.Manifest.to_json(Depot.Arc)` writes the availability manifest file for review and contract tests; `decode/1` reads one and `decide(document, name, %{audiences: [...], values: %{...}})` decides a part from it. `development_tools` defaults to `:auto` (Mix dev); overrides via `/.cratis/availability/model` and `/.cratis/availability/overrides` affect the whole app, not one caller. Keep them off in production.
+
+## Not supported in this SDK
+
+No native verified session/workload/PAT registry, named-scheme selector, ingress certificate trust setting or capability-group gate. Verify transport at ingress and credentials in authentication middleware, then authorize operations. No independent identity catalog hiding, role-based introspection setting or identity-cookie secure-policy switch: restrict discovery paths at ingress or disable introspection, and set secure transport on cookies owned by the session layer.

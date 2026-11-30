@@ -2,9 +2,17 @@
 
 Save the code, location, selected root and failing gate. Fix the earliest defect that explains the others, then repeat the same gate. When an edit changes what a caller can do or what history means, get the new behavior reviewed rather than calling it a mechanical repair.
 
+Identify a diagnostic's subject from its code and `arguments`, never from the message; messages are for people and may be reworded. The Screenplay CLI's JSON output and the MCP diagnostic views (`diagnostics`, and the `diagnostics` and `executable-diagnostics` views of `read-workspace` and `read-proposal`) carry `arguments` keyed by name. Each argument has a `kind` and a `value`: `text` is verbatim authored text, `keyword` a stable language spelling, `index` a zero-based number, and `declaration` holds the declaration `kind` and its `path` (module, features outermost first, slice, then the declaration name). A diagnostic with no subjects has `{}`; optional arguments are omitted when unknown. Tolerate unknown argument names and keyword values. For example, `PLAY0524` names the `specification`, `step`, `stepIndex`, missing `property` and `type`, plus `example`, `case` or `parameter` when known; `PLAY0268` names the refused construct's enclosing `subject` and any tracking `issue`.
+
 | Observed code | What to inspect and change |
 | --- | --- |
 | `PLAY0029` | The parser skipped an unknown construct in a slice. Look at its indentation and spelling; confirm the expected declaration is in the resulting model. |
+| `PLAY0533` | On by default: a StateChange command nothing issues (no screen action, hook, attached `execute` or reaction). It fails a warnings-as-errors gate. Ask how the caller issues the command and model that issuer; a form alone is not one. Automation and Translate commands are exempt. |
+| `PLAY0524` | `screenplay test` reports `unbound`: a specification step lacks a required property after expansion, usually because a command or event gained a required property. Supply it in the example or step, then confirm the owner accepted the new property. |
+| `PLAY0268` | The model is valid but not executable: a construct the executable model cannot represent yet. Accept at source level only and record the target gap; do not delete the construct to make binding pass. |
+| `PLAY0980` | An exposed agent operation has no effective `authorize` gate, so any token holder with the scope can call it. Add the gate; the allowlist entry is not a substitute. |
+| `PLAY0982` | A performed or graph query is in the `agents` block. It has no portable operation identity, so remove it from the allowlist or expose a plain query instead. |
+| `PLAY1167` | More than 20 operations are exposed to agents. Ask the owner which focused set agents need. |
 | `PLAY0479` | Use postfix `optional` on the intended type. This information diagnostic is not a warnings-as-errors tripwire. |
 | `PLAY0817` | Put one subject (`for item` or `for screen`) on the action, before its inline label. A toolbar heading is not an action. |
 | `PLAY0819`, `PLAY0820` | Name the binding explicitly when case or multiple compatible nominal keys could change the submitted value. Recheck with two distinct IDs. |
@@ -23,3 +31,5 @@ Save the code, location, selected root and failing gate. Fix the earliest defect
 | `PLAY0881`, `PLAY0883` | The graph query's `return` must populate the result shape with compatible types. A property reached only through an optional path cannot promise a required value. |
 
 On a missing result without diagnostics, check file reachability, whether the query is looking up the full identity, and whether the target actually supports the bound feature. Preserve comments the model owner relies on before applying an edit that canonically prints the file. Use a model note rather than a comment for a question the acceptance gate must detect.
+
+Existing `cratis screenplay validate` scripts may spell `--warnings-as-errors` as `--warnaserror`; neither flag is implied.

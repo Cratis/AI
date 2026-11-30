@@ -1,3 +1,77 @@
-# Register and append the Go value
+# Record an event with Go
 
-With `type AuthorRegistered struct { Name string }`, register the type before creating the client: `_, err := chronicle.RegisterEvent[AuthorRegistered](registry)`. Handle registration errors. Use `events.WithID` only when matching an external contract or preserving a deployed ID across a rename. After opening the scoped store call `result, err := store.EventLog().Append(ctx, authorID, AuthorRegistered{Name: name})`. Check `err` first, then `result.Err()`. Reconcile a transport loss before retry; refusal is not the same as an unknown commit.
+Use `github.com/cratis/chronicle.go` (import as `chronicle`) and its named subpackages. Connect to a running kernel. Names are illustrative. Keep the source ID outside the payload.
+
+## Record and confirm
+
+```go
+type DockAssigned struct {
+    Dock string `json:"dock"`
+}
+
+registry := chronicle.NewRegistry()
+assigned, err := chronicle.RegisterEvent[DockAssigned](registry, events.WithID("dock-assigned"))
+if err != nil { return err }
+// Local development only; use deployment credentials and TLS settings in production.
+client, err := chronicle.Dial(ctx, chronicle.WithConnectionString(endpoint), chronicle.WithDevelopmentDefaults(), chronicle.WithRegistry(registry))
+if err != nil { return err }
+defer client.Close()
+store, err := client.EventStore(ctx, "dispatch", chronicle.WithNamespace("north"))
+if err != nil { return err }
+seq := store.EventLog()
+source := events.SourceID("delivery-37")
+fact := DockAssigned{Dock: "A2"}
+r, err := seq.Append(ctx, source, fact)
+if err != nil { return err }
+if err := r.Err(); err != nil { return err }
+position := *r.Position
+rows, err := seq.ReadSource(ctx, source, eventsequences.SourceFilter{EventTypes: []events.TypeRef{assigned.Ref()}})
+if err != nil { return err }
+// Match row.Context.SequenceNumber to position and check row.Content and row.Context.
+```
+
+Positions start at zero across the sequence. For another sequence use `seq, err := store.EventSequence(id)`. On error inspect the result **as well as** the error: `Committed` is durable even if a requested check was unsupported; `Rejected` with violations stored nothing. Use `errors.As` on `r.Err()` for `*eventsequences.ConstraintError` and `*eventsequences.ConcurrencyError` and retain `Errors` and both violation lists. A transport failure or `*eventsequences.OutcomeUnknownError` after dispatch is not a confirmed rejection: reconcile in the original history; do not blindly retry.
+
+## Declare and route
+
+- Registration defaults to the Go type name and generation 1. Pin the ID across renames. Pass `events.WithGeneration(2)` with a migration for incompatible changes (`cratis-chronicle-evolve-event`). Use `events.WithTags("dispatch")` for type-level classification; `events.WithTombstone()` for a terminal fact, not erasure or a closure guard. Register the compensating type with `events.WithCompensationFor(assigned)`.
+- `store.EventSources().Register(ctx, eventsources.Definition{Name: "Delivery", Concurrency: eventsources.EventSourceID, Streams: []eventsources.Stream{{Name: "Transit"}}})` returns an error. Both definition and stream accept `Description` and a `Concurrency` bitmask (source ID/type, stream type/ID). These flags don't select the client's append scope.
+- Pass `eventsequences.WithEventSource("Delivery")` and `eventsequences.WithRoute(eventsequences.Route{StreamType: "Transit", StreamID: "leg-3"})` to `Append` or `AppendMany`. Named source must agree with any non-default route source type, and non-`All` stream type must be declared. For free-form routes set `Route.SourceType` directly. Defaults are `Default` / `All` / `Default`; stream ID is not inferred.
+- `eventsequences.WithSubject(subject)` overrides a type-level `events.WithSubjectResolver(func(e DockAssigned) (events.Subject, bool) { ... })` or a scalar field tagged `chronicle:"subject"`. A resolver returning false goes straight to the source ID, bypassing the field. Without resolver or explicit subject the tagged field wins if present, otherwise the source ID.
+- `eventsequences.WithOccurred(occurred)` overrides kernel append time without changing order. `WithTags("urgent")` and `WithNamedTags(events.NamedTag{Name: "zone", Value: "west"})` add envelope labels. Exact named pairs coalesce; name cannot be blank.
+- Set audit context with `metadata.WithIdentity(ctx, actor)`, `metadata.WithCausation(ctx, cause)` or `metadata.WithCausationChain(ctx, chain)`, and `metadata.WithCorrelation(ctx, id)`; pass each returned context onward. `eventsequences.WithCorrelation(id)` explicitly selects the operation UUID. Client options `chronicle.WithIdentityProvider`, `WithCorrelationProvider`, `WithCausationProvider` and `WithRootCausation` supply per-call policy; without providers, context supplies audit values, missing identity becomes NotSet, missing correlation gets a UUID, and there is no implicit root.
+- For shared **payload** properties pass `chronicle.WithEventEnrichers(func(ctx context.Context, ref events.TypeRef, c *events.EventContent) error { if ref != assigned.Ref() { return nil }; return c.Set("dock", resolvedDock(ctx)) })` at construction. Callbacks run in order on declared serialized properties, not the original struct. `Get` reads raw JSON; `Remove` requires an omittable field. Subject selection precedes enrichment.
+
+## Coordinate writes
+
+- `seq.AppendMany(ctx, source, []any{arrival, fact})` writes an ordered atomic single-source batch. For mixed sources use `entries := []eventsequences.Entry{{Source: source, Event: fact}, {Source: other, Event: arrival}}` then `seq.AppendBatch(ctx, entries)`. Each entry can specify `Route`, `EventSource`, `Subject`, `Occurred`, `Tags`, `NamedTags`. Batch-wide options: `WithBatchCorrelation(id)`, `WithBatchTags("dispatch")`, `WithBatchNamedTags(pair)` in `eventsequences`. Check operation error and `result.Err()`; positions follow input order.
+- When a decision depends on earlier state, use `history, err := seq.ReadHistory(ctx, source, filter)`; after checking the error decide from `history.Events` and append with `eventsequences.WithScope(history.Scope())`. For mixed sources use `eventsequences.WithScopes(eventsequences.LabeledScope{Label: "delivery", Scope: history.Scope()})`; independent protected scopes can check a decision with no output events. `seq.ResolveScope(ctx, dimensions)` resolves policy now, not at the time of a previous read. See `cratis-chronicle-protect-decision`.
+- Freeze serialized entries with `snapshot, err := seq.PrepareBatch(ctx, entries)` then `seq.AppendPreparedBatch(ctx, snapshot)` after checking preparation. This preserves bytes; it does not verify a stored event.
+- `unit, owner, err := transactions.Begin(ctx, seq)` creates a unit tied to one sequence. Propagate `ctx = transactions.WithUnitOfWork(ctx, unit)`; participants retrieve it with `transactions.FromContext(ctx)` and call `unit.Stage(ctx, entries)` (optional labeled scopes). Check staging errors; snapshots aren't persisted until `owner.Commit(ctx)`. Inspect commit error and batch result **before writing an HTTP response**. Only the owner commits or calls `owner.Rollback()`; neither rollback nor an unknown commit outcome justifies repeating an immediate append.
+- Subscribe locally with `off := seq.OnAppend(func(n eventsequences.AppendNotification) { ... }); defer off()`. For process-local attribution use `eventsequences.WithOrigin(ctx, eventsequences.NewOrigin())`; not durable metadata. Use a reactor for durable processing.
+- `op, err := seq.AppendWithMetadata(ctx, source, fact)` (or `AppendManyWithMetadata` / `AppendBatchWithMetadata`). After checking `err` and `op.Result().Err()`, inspect both the completion result and error from `op.WaitForCompletion(ctx, store.Observers(), timeout)`. Timeout doesn't undo acceptance.
+
+## Correct and inspect history
+
+Prefer `seq.Append(ctx, source, correction)` for a later decision. `seq.Compensate(ctx, position, withdrawal)` appends a declared compensation linked to the original; don't override its source, stream or subject. Check both append outcomes as above. `seq.Revise(ctx, position, replacement)` returns an error and preserves revisions. `seq.CompleteStream(ctx, "Transit", "leg-3")` returns the completion position and error; default stream cannot be completed.
+
+Erase with `seq.Redact(ctx, position, reason)` or `seq.RedactForEventSource(ctx, source, reason, assigned.Ref().ID)` (omit type IDs for the whole source). `seq.Copy(ctx, source, target, assigned.Ref().ID)` submits a job, not a completed copy; omit type IDs for all types.
+
+`ReadSource` also accepts `SourceType`, `StreamType`, `StreamID`; empty or default route sentinels don't narrow. `seq.ReadFrom(ctx, position, eventsequences.FromFilter{SourceID: &source})` starts inclusively; optional `EventTypes` matches IDs across generations. Rows expose context, JSON, original and generational content and revisions when available. `seq.HasEvents(ctx, source)` tests existence. `seq.Next(ctx)` doesn't reserve a position. `seq.Tail(ctx, eventsequences.TailFilter{})` and `seq.TailForObserver(ctx, []events.TypeRef{assigned.Ref()})` return position, presence and error; absence isn't position zero.
+
+## Import and seed
+
+- One-shot historical import: `result, err := seq.Import(ctx, eventsequences.ImportEntries(entries))` or supply a lazy `iter.Seq2[eventsequences.Entry, error]`. Entries can carry `Generation`, `SourceSequenceNumber`, `Occurred`, `CorrelationID`, `Causation`, `CausedBy` and a stable `IdempotencyKey`; new positions are assigned. Check `State`, `EventsStaged`, `EventsCommitted`, `AlreadyAppended`, `FirstSequenceNumber`, `LastSequenceNumber`, `RejectedCount`, indexed `Rejections` and `FailureReason` as well as `err`.
+- Pass `eventsequences.WithOnInvalid(eventsequences.SkipInvalidEvents)` only when partial acceptance is intended (default rejects invalid input without committing). `WithMaxEventsPerChunk(n)` caps the kernel limit; `WithMaxChunksInFlight(n)` defaults to four; `WithMaxChunkAttempts(n)` defaults to five. `WithImportProgress(report)` provides best-effort one-shot progress. `WithoutWaitingForCommit()` returns after submission rather than final commit.
+- `s, err := seq.BeginImport(ctx)` (or supply `eventsequences.WithImportID(id)`); persist `s.ID()`. Check `s.Add(ctx, iterator)` before `s.Complete(ctx)`; a partial chunk may remain buffered until completion. `s.Progress(ctx)` polls; `s.ObserveProgress(ctx, report)` watches; `s.Abandon(ctx)` stops rather than completes. After interruption, `s, err := seq.ReattachImport(ctx, id)` and resume input **after** `s.EventsAcknowledged()` contiguous entries.
+- Before connecting register `chronicle.RegisterSeederFunc(registry, func(b *seeding.Builder) error { seeding.For(b.ForNamespace("demo"), "delivery-37", DockAssigned{Dock: "A2"}); return nil })` and check the registration error. `RegisterSeeder(registry, seeds)` accepts a type implementing `Seed(*seeding.Builder) error`; `RegisterSeederFactory` supports scoped construction. No I/O or retained builders. `seeding.For(b, source, facts...)` takes homogeneous facts; `b.WithStream("Transit", "leg-3").ForEventSource(source, arrival, fact)` mixes registered types. Root builder is global, not scoped to the handle's namespace. Keep occurrences and routing stable across startups: matching seeds aren't appended again, removing declarations doesn't erase history.
+- Explicit bootstrap: `batch, err := store.PrepareSeeds(seeding.Func(seed))`, then `batch.Register(ctx)` after checking preparation. Failure retains pending entries; success consumes them, without rerunning the callback.
+
+## Not supported in this SDK
+
+- No ordinary keyed single/batch append, single-event preparation or stored-content comparison. Reconcile in the same history; neither correlation nor an import key makes ordinary writes retry-safe.
+- No grouped operation builder: accumulate, inspect or clear a slice of entries before `AppendBatch`. No automatic request-response completion: own the commit boundary explicitly.
+- No ambient named-tag scopes/enrichers, audience declarations or field-derived routing: validate audience in application code, pass named tags and routes explicitly, and authorize independently.
+- No source-definition lookup/watch (`Observe` returns unsupported): share the writer's registered definition rather than discovering routes at runtime.
+- No expected-tail closure overload, closed-scope query/list or manual reopen: use a service supporting the required closure operation, not an unchecked close after a separate read.
+- No metadata-only lookup, erased-properties read, paged/tag-filtered or latest-first browse: inspect context from scoped full reads where authorized; use an appropriate read model for bounded queries or an owning service for restricted content.

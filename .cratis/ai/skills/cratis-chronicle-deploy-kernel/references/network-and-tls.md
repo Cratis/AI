@@ -1,0 +1,131 @@
+# Ports, TLS, proxies and health probes
+
+## Contents
+
+- Ports
+- TLS on the kernel port
+- Run behind an HTTPS proxy
+- Trust forwarded headers
+- Health probes
+- Message size limits
+- Encryption certificate
+
+Setting names are written as they appear in `chronicle.json`. The environment
+form is `Cratis__Chronicle__` plus the path with `__` between segments, such as
+`Cratis__Chronicle__Tls__CertificatePath`.
+
+## Ports
+
+| Port | Setting | Carries | Expose to |
+| --- | --- | --- | --- |
+| 35000 | `port` | gRPC for clients, plus the Workbench, REST API, sign-in and token endpoints and health | Clients and operators |
+| 11111 | `clustering.siloPort` | Orleans silo-to-silo traffic | Other kernel nodes only |
+| 30000 | `clustering.gatewayPort` | Orleans gateway | Other kernel nodes only |
+| 27017 | none | MongoDB bundled in the full development image | The developer's machine only |
+| unset | `health.port` | Optional dedicated health listener | The orchestrator only |
+| 35100 | `federation.port` | Federation listener, only when `federation.enabled` | Peer kernels only |
+
+One TLS port serves everything: HTTP/2 for gRPC and HTTP/1.1 for the browser
+and REST, chosen per connection. Publish only 35000 from a single-node kernel.
+`bindTimeout` (30 seconds) bounds how long startup waits to bind the port.
+
+## TLS on the kernel port
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `tls.enabled` | `true` | Serve HTTPS on the kernel port |
+| `tls.certificatePath` | unset | PFX (PKCS#12) file with the private key and chain |
+| `tls.certificatePassword` | unset | Password of that file |
+
+- With a certificate, the kernel serves HTTPS with it.
+- Without a certificate, a development image generates a self-signed one in
+  memory; a production image **refuses to start**. A missing or invalid
+  certificate never downgrades to HTTP.
+- Mount the PFX read-only and supply the password from a secret. Clients must
+  trust the issuing certificate authority; connecting with TLS validation
+  switched off is for local development only.
+
+## Run behind an HTTPS proxy
+
+Use this only when a TLS-terminating proxy fronts a private kernel port. Set
+`tls.enabled` to `false`. The kernel then serves **cleartext HTTP/2 only** and
+warns at startup.
+
+- The proxy must forward all traffic, including Workbench and REST, over
+  cleartext HTTP/2. A proxy that forwards HTTP/1.1 does not work.
+- Block every direct route to the kernel port. Never publish it.
+- With authentication on, an external HTTPS `authentication.authority` is
+  required; startup fails without it. The kernel's own token endpoint is not
+  served in this mode, so a client that obtains its token from the kernel
+  through client credentials cannot connect. Callers must bring a bearer token
+  from the external authority. Workbench sign-in with a cookie still works.
+- A health probe on the main port must speak HTTP/2; a dedicated health port
+  is usually simpler.
+
+## Trust forwarded headers
+
+The kernel accepts `X-Forwarded-For` and `X-Forwarded-Proto` only from
+loopback. To trust a proxy on another address, list its **immediate** source
+address or network:
+
+| Setting | Environment form |
+| --- | --- |
+| `forwardedHeaders.knownProxies` (addresses) | `Cratis__Chronicle__ForwardedHeaders__KnownProxies__0` |
+| `forwardedHeaders.knownNetworks` (CIDR ranges) | `Cratis__Chronicle__ForwardedHeaders__KnownNetworks__0` |
+
+List the proxy's addresses, not the clients'. Never use a wildcard range. The
+proxy must **replace** client-supplied forwarded headers, or callers can forge
+them. `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` does not widen the trust. A
+kernel published directly needs none of this.
+
+## Health probes
+
+| Path | Answers 200 when | Use for |
+| --- | --- | --- |
+| `/health/live` | The listener accepts requests, even during startup | Startup and liveness probes |
+| `/health/ready`, `/health` | Startup completed, storage checks pass and shutdown has not begun; otherwise 503 | Readiness and traffic gating |
+
+`healthCheckEndpoint` (default `/health`) moves all three paths together. Until
+ready, the kernel refuses other traffic with HTTP 503 or gRPC `Unavailable`.
+**Ready does not mean observers have caught up**; projections and reactors keep
+catching up in the background.
+
+Probes that cannot validate the certificate should use a dedicated listener:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `health.port` | unset | Extra HTTP/1.1 listener that serves the health paths |
+| `health.tls` | `true` | TLS on that listener. `true` needs the `tls` certificate; set `false` for a private plaintext probe port |
+| `health.exclusive` | `false` | Answer only the health paths on that listener, 404 for everything else |
+
+Without `health.exclusive`, the Workbench, REST API and sign-in endpoints are
+also reachable on the health port, so set it to `true` or keep the port
+cluster-internal. gRPC is never served there. The production image contains no
+shell or `curl`; probe from the orchestrator over HTTP, not with an exec
+command.
+
+On a single node with persistent storage, readiness also requires that this
+process holds the single-writer lease; a second kernel on the same storage
+stays not ready.
+
+## Message size limits
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `maxReceiveMessageSize` | 100 MiB | Largest gRPC message the kernel accepts |
+| `maxSendMessageSize` | unset (no limit) | Largest gRPC message the kernel sends |
+
+A `ResourceExhausted` error on a large append or query means a limit was hit.
+Raise the kernel limit and the matching client limit together; the smaller of
+the two wins. Prefer smaller batches over larger limits.
+
+## Encryption certificate
+
+`encryptionCertificate.certificatePath` and `certificatePassword` name the PFX
+the kernel uses to protect its token signing keys and stored secrets. A
+development image works without one; a production image requires it while the
+kernel issues its own tokens. A configured path that does not exist stops
+startup. Every node needs
+the same certificate. To rotate, make the new one current and list the old one
+under `encryptionCertificate.previous` so existing data stays readable. Back it
+up with the data; losing it makes protected state unreadable.

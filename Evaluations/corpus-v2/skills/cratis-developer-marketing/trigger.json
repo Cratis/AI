@@ -1,0 +1,12 @@
+{
+  "skill": "cratis-developer-marketing",
+  "queries": [
+    { "query": "We're releasing a tool that checks the calibration of lab sensors. The guide is ready; decide where and how our team should get it in front of maintainers.", "shouldTrigger": true },
+    { "query": "We have time for one article and a few spin-offs per month. Decide what belongs on our site, the founder's account and the developer forums.", "shouldTrigger": true },
+    { "query": "Our Linux tracing guide went out via email and two communities. Decide how we can tell if people went beyond reading it and tried the tool.", "shouldTrigger": true },
+    { "query": "Turn this approved sensor calibration finding into a short LinkedIn post and pick an asset to go with it.", "shouldTrigger": false, "sibling": "cratis-social-feed-post" },
+    { "query": "This 45-minute maintenance tutorial feels too long. Find the natural split and decide what to cut.", "shouldTrigger": false, "sibling": "cratis-content-length" },
+    { "query": "Search is showing the wrong title for our setup page. Audit its metadata and indexing signals.", "shouldTrigger": false, "sibling": "cratis-discoverability" },
+    { "query": "How many tiles measuring 30 cm by 30 cm fit in a 2.4 m by 3 m rectangle?", "shouldTrigger": false }
+  ]
+}

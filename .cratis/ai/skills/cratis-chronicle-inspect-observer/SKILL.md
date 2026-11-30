@@ -1,23 +1,52 @@
 ---
 name: cratis-chronicle-inspect-observer
-description: Use when a Chronicle observer failure is confirmed and an operator needs to inspect its checkpoint or failed partitions. Not for a stale result with an unknown failing boundary (use cratis-platform-diagnose-slice).
-compatibility: Access to observer diagnostics for the affected store and namespace.
+description: Use when an accepted event appears not to have reached a known Chronicle observer, or to distinguish lag, partition failure and replay. Not for an unknown failing boundary or for repairing an observer.
+compatibility: Read access to observer diagnostics in the affected store and namespace.
 ---
 
 # Locate the first missing delivery
 
-For a stale result with an unknown failing boundary, use `cratis-platform-diagnose-slice` (installed with `cratis/application/arc-chronicle`) if available.
+An observer consumes selected event types from an event sequence. Its checkpoint describes progress through that sequence, not the outcome of every partition. An append receipt establishes acceptance, not delivery. If the stale result has not been traced to an observer, start with `cratis-platform-diagnose-slice` instead.
 
-Start with the accepted event's sequence and position, its source ID, and the expected observer ID. Select the **same store and namespace**. For example, a listing observer at position 15 is behind an author registration at 20 only if both positions are actual positions on the same sequence. Even reaching 20 doesn't prove the author's partition succeeded.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-Read the inspection path for the host:
+## Default inspection
 
-- `.csproj`: [inspect registration, progress and failures](references/csharp.md).
-- Node server: [read the observer list and failed partitions](references/typescript.md).
-- `.kt`: [inspect from a coroutine](references/kotlin.md).
-- `.java`: the blocking store has no observer inspection facade; [inspect from Workbench](references/java.md).
-- `go.mod`: [read scoped snapshots](references/go.md).
-- `mix.exs`: [query the selected client](references/elixir.md).
-- Python has no released application client: [request a scoped diagnostic from the owning service](references/python.md).
+1. Start from the accepted event: record store, namespace, sequence, actual position, event type and source ID. Identify the expected observer and its partition key; do not assume that every observer partitions by source ID.
+2. List registrations in that store and namespace. Match the observer ID **and sequence**. A successful list without the observer calls for checking scope and registration, not waiting for catch-up. A failed read does not establish absence.
+3. Compare its **last handled** actual position to the accepted position. Ignore reserved positions, not zero. A smaller position can indicate lag; confirm the observer handles this event type. A position at or beyond the write does not establish that this partition succeeded.
+4. Read failed partitions for that observer and match the partition. Check the attempt position and time, and distinguish an unresolved failure from recorded history. An empty result means no recorded failure in this lookup, not proof of delivery.
+5. Report scope, observer, running state, actual positions, partition and last relevant failure category without payloads, raw messages or stacks. If progress has reached the event without a matching failure, verify the expected persisted result or external effect separately. Stop before changing state.
 
-If the observer is absent, check scope and registration; do not diagnose lag. If present, distinguish a failed partition from a paused or quarantined observer and a failed lookup from a successful empty result. Record the observer ID, sequence, last actual position, affected partition and last failure without payloads. For a changed definition, [check the deployed definition, replay policy and actual job](references/csharp.md#definition-change-replay) separately from previously stored views. Rebuilding a view does not undo an external effect. Stop before retry, replay, removal or job changes.
+## Inspection catalog
+
+- **List observers** to distinguish missing registration from a registered observer with no progress; use ID, sequence and observer type to identify it.
+- **Inspect one observer** when a live subscription matters; a list row without subscription data is not evidence of disconnection.
+- **Owner and subscribed event types** identify where handling runs and whether this event type and generation should reach it.
+- **Running state** distinguishes active, suspended, replaying, disconnected, quarantined and unknown; use the state-change time when available to correlate a transition with the incident.
+- **Last handled, next expected and sequence tail** answer different questions: compare actual positions only within the same sequence. The next position is not a completed delivery.
+- **Lag measurement**, where the SDK offers it, reports tail minus last handled per observer; it summarises the same positions and is no substitute for the partition check.
+- **Handled count** measures activity, not the position of a particular event. **Replayability** describes policy, not whether a replay has run.
+- **Observer-scoped failures** identify affected partitions; list failures across the namespace only to investigate an incident spanning observers.
+- **Failure record ID, observer ID and partition** identify a failure history. Resolution and partition quarantine are independent; an unavailable flag does not mean false.
+- **Attempt history** gives time, sequence position, messages and stack for private diagnosis. Where classified, handling means subscriber rejection, timeout means no timely reply, disconnected means no subscriber at delivery, and unknown supplies no cause.
+- **Registration wait**, on the process that registers the observer, tells whether its definitions reached the server; it does not show that the observer is subscribed or caught up.
+- **Append-completion wait**, for a write already accepted, asks the server to wait within a time budget until observers on the write's sequence reach its position or record a failed partition. The SDKs differ in what it needs (the original append result or a known accepted position), whether it narrows to the appended event types, and whether a timeout returns outstanding observers or only an error: check Append-completion wait in your language reference before relying on it. Success is also reported when no observer matches, so it proves neither registration nor handling by the expected observer; a reported failed partition can predate this write; a timeout without a recorded failure is inconclusive. Never append again to obtain a result.
+- **Webhook definitions** show a webhook's sequence, event types, active flag and replay policy; they are store-wide definitions, not live subscriptions or delivery evidence.
+- **Job list, individual job and steps** distinguish an actual catch-up or rebuild from a recommendation; a missing job is not proof of completion.
+- **Workbench** provides the read-only alternative: select the store and namespace, inspect Observers and Failed partitions, then correlate the position in Sequences. From a terminal, `cratis-chronicle-cli-operations` covers the same reads (`failed-partitions list` and `failed-partitions show`); through an MCP connection, `cratis-chronicle-mcp-inspection` does (`list_observers`, `diagnose_observer`).
+- **Local attempt summary**: with Node available, run `node scripts/summarize-failure.mjs <attempts.json>` from the skill directory on a JSON array of attempts with `sequenceNumber` and `kind`; use the emitted position/category pairs only on success.
+
+## When the definition changed
+
+Compare the deployed definition to the stored one before interpreting old read models. For projections and reducers, `observers.definitionEvolution` determines what happens to history:
+
+| Classification | Automatic (default) | PartialOnly | Manual |
+| --- | --- | --- | --- |
+| Added event types have no history | No action | No action | No action |
+| For each affected source, all newly consumed reducer events follow its previously consumed events | Replay new types for affected sources | Same partial replay | Recommend partial replay |
+| Projection needs historical backfill; reducer history is interleaved; mapping, key, filter, join, child structure or reducer implementation changes require a rebuild | Full replay | Recommend full replay | Recommend full replay |
+
+Global projections receive a recommendation rather than an automatic rebuild. For reactors and webhooks, the separate `replayOnDefinitionChange` switch governs automatic replay; it is off by default. A recommendation is not a job, and a completed rebuild does not undo an external effect.
+
+Retry, quarantine clearance, replay, fast-forward, failure deletion, observer removal and job changes are **not inspection**. Fast-forward skips work; retry or replay may repeat effects. Hand the evidence to the operator before choosing a repair.

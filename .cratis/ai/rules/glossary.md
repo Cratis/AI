@@ -24,10 +24,10 @@ One precise line per load-bearing term, so the same word means the same thing ev
 
 - **Read model** — derived state built from events by a projection or reducer; an optional Arc `[ReadModel]` record exposes static queries, but Chronicle-only models need no query attribute.
 - **Projection** — declares how events build a read model (model-bound attributes, fluent `IProjectionFor<T>`, or PDL outside application code); pure events→state, no side effects, never reads other read models.
-- **Reducer** — computes next state from current state and an event. Use **cratis-chronicle-reduce-state** for the client’s default and alternatives.
+- **Reducer** — computes next state from current state and an event. Use `cratis-chronicle-reduce-state` for the client’s default and alternatives. A .NET reducer may declare an optional third `EventContext` argument for recorded occurrence or sequence metadata, never wall-clock time.
 - **Reactor** — observes recorded events to trigger effects such as notifications, commands or follow-up events. See `cratis-chronicle-react-to-fact` for the client’s registration and delivery conventions.
-- **Observer** — a projection, reducer or reactor consuming an event sequence and maintaining subscription, replay and quarantine state.
-- **Sink** — where Chronicle sends projection or reducer state: a store such as MongoDB or SQL, or an event-sequence sink that publishes the state as new events.
+- **Observer** — a projection, reducer or reactor consuming an event sequence and maintaining subscription, replay and quarantine state. A projection's replay and catch-up are one globally ordered step, a new failure stops that catch-up, a full replay leaves the observer inactive, and completing it does not resume an observer from quarantine; do not generalize this ordering to reducers.
+- **Sink** — where Chronicle sends projection or reducer state: a store such as MongoDB (the default document store) or an EF Core-backed SQL sink, or an event-sequence sink that publishes the state as new events.
 - **AutoMap** — Chronicle's on-by-default mapping of matching event→read-model property names; omit `.AutoMap()` unless explicitly re-enabling mapping after `.NoAutoMap()`.
 - **Graph** — a named property graph that events build through a graph projection: nodes, edges and their properties. Derived state like a read model; nothing writes to it directly.
 - **Node** — a graph element with a label, one unique key and primitive properties. The label is the type name.
@@ -38,31 +38,31 @@ One precise line per load-bearing term, so the same word means the same thing ev
 ## Write side
 
 - **Command** — a `[Command]` record expressing an imperative **intent**; its public `Handle()` produces event(s) (or a response).
-- **Provide()** — acquires inputs before `Handle()`. Keep ordinary validation, including read-model existence checks, in validators. Arc also accepts `CommandResult`, `ValidationResult` (single or sequence), and `AuthorizationResult` as control results from `Provide()`; blocking results prevent `Handle()`.
+- **Provide()** — acquires inputs after authorization and validation pass, before `Handle()`. Keep ordinary validation, including read-model existence checks, in validators. Arc also accepts `CommandResult`, `ValidationResult` (single or sequence), and `AuthorizationResult` as control results from `Provide()`; blocking results prevent `Handle()`.
 - **Causation chain** — the ordered links saying how an append came about (root process → command → …), each carrying properties. A command records its **name and its property values** there, so an event says what the command was asked to do; the chain lives in the event log and is as permanent as the events.
 - **Observation command** — a command whose input comes from outside the model's own decisions (webhook, poll, sweep, retry, classifier). It compares with current state and appends nothing when nothing changed; looking is not a fact.
 - **Signal event** — an event appended only to make a reactor do something (`…Requested`, `…Started`, `…Skipped`). Not a domain fact; use a job, state machine or command operation. Execute a command through the pipeline from a service; for a reactor follow-up, return the command invocation instead.
 - **Constraint** — `IConstraint`; an **append-time** invariant (uniqueness / concurrency) enforced at the event-store level.
-- **DCB (Dynamic Consistency Boundary)** — enforces a state-dependent invariant under concurrency over explicitly enrolled event-state reads. Use **cratis-chronicle-protect-decision**; an ordinary read or validation result does not enforce it.
+- **DCB (Dynamic Consistency Boundary)** — enforces a state-dependent invariant under concurrency over explicitly enrolled event-state reads. Use `cratis-chronicle-protect-decision`; an ordinary read or validation result does not enforce it. An Arc aggregate root contributes its position as captured before its events are applied, separately from enrolled reads; a projection lookup does not.
 - **Consistency boundary** — the scope within which an invariant holds atomically (an event source, a routed stream, or the event state enrolled by an admitted protected read).
-- **EventForEventSourceId** — an envelope for appending an event to an explicit event source, with routing and append metadata where needed.
-- **ReactorDelivery** — a stable identity for an event delivered to a reactor partition. Use it as an idempotency key; it is not a record that the effect ran.
+- **EventForEventSourceId** — an envelope for appending an event to an explicit event source, with explicit `EventStreamType` and `EventStreamId` routing, and optional `Occurred` and `Causation` overrides.
+- **ReactorDelivery** — a stable identity for an event delivered to a reactor partition. `delivery.Id` is the same across retry, failed-partition recovery and replay; derive an effect-specific `IdempotencyKeyFor` and a durably recorded receipt for the effect. It is not a record that the effect ran.
 
 ## Structure & types
 
 - **Slice** — the vertical unit of one behavior (command + events + projection + read model + component + specs), created/changed/deleted together.
 - **Slice types** — **State Change** (command → events), **State View** (events → read model), **Automation** (events → side effect, including a follow-up command or event — a Screenplay `produces` / `invokes`), **Translation** (data from *outside* the model's own facts → our own facts: an external system's or another service's data recorded as events we own, keeping the external fact distinct from the local one; a Screenplay `Translate` slice with `direction outbound` is the other direction, publishing our private facts as one public contract event). A reactor that turns our own event into a follow-up event or command is an Automation, not a Translation.
-- **Concept** — a `ConceptAs<T>`, a strongly-typed wrapper over a primitive domain value (never raw `Guid`/`string`/`int`).
-- **EventSourceId<T>** — the strongly-typed event-source identity; derive entity identities from this, not `ConceptAs<Guid>`.
-- **Proxy** — the generated TypeScript command/query client, produced from C# by the configured build target; carries a `// @generated by Cratis` header and is never hand-edited.
+- **Concept** — a named type wrapping exactly one scalar domain value (`ConceptAs<T>` in C#, TypeScript, Kotlin and Java; a defined type in Go; `use Cratis.Chronicle.Concept` in Elixir); the bare scalar on every wire and in every store.
+- **Event-source identity** — the concept type that addresses one Chronicle event history (`EventSourceId<T>` in C#); only such identities use it, every other identity is a plain concept.
+- **Proxy** — the generated TypeScript command/query client, produced from the backend contract by the configured build target; carries a `// @generated by Cratis` header and is never hand-edited.
 
 ## Compliance & multi-tenancy
 
-- **Subject / `[Subject]`** — the natural person a piece of PII belongs to (for GDPR erasure); defaults to the `EventSourceId<T>` identity.
+- **Subject / `[Subject]`** — the natural person a piece of PII belongs to (for GDPR erasure); defaults to the event-source identity.
 - **`[PII]`** — marks an inherently personal value so Chronicle can manage/erase it.
 - **`[NotAudited]`** — Arc marker that omits a command value from causation audit. It is not encryption or erasure.
-- **`[Encrypted]`** — Chronicle marker for encrypting protected event values at rest. It does not suppress command auditing. Prefer a secret reference over persisting credentials; use **cratis-chronicle-protect-personal-data** for storage and erasure choices.
-- **`[OnceOnly]`** — suppresses reactor delivery during replay. It does not guarantee exactly-once effects or suppress catch-up and recovery deliveries.
+- **`[Encrypted]`** — Chronicle marker for encrypting protected event values at rest. It does not suppress command auditing. Prefer a secret reference over persisting credentials; use `cratis-chronicle-protect-personal-data` for storage and erasure choices.
+- **`[OnceOnly]`** — suppresses reactor delivery during replay. On a reactor class the replay never starts; on a handler method only that handler is skipped. It does not guarantee exactly-once effects or suppress catch-up and recovery deliveries. Analyzer CHR0022 warns about a handler that returns an event side effect without `[OnceOnly]`; it is not a delivery-deduplication check.
 - **Namespace / tenant** — Chronicle isolates tenants by **namespace**; each namespace has its own events, observers, and read models.
 
 ## Profiles

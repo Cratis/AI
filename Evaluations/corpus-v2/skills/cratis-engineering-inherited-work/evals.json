@@ -1,0 +1,38 @@
+{
+  "skill_name": "cratis-engineering-inherited-work",
+  "evals": [
+    {
+      "id": 1,
+      "name": "recommend-only-with-complete-evidence",
+      "prompt": "Assess, but don't take over, an old dispatch retry PR. The 101st review thread has a key reply on its second comment page. The PR description references an issue in another repository and a competing release note ends with an issue marker. The base has no competing implementation of this goal and the inherited design still fits.",
+      "expected_output": "Pins the source and base, verifies the issue and review evidence, recommends Continue and stops without implementation or publication.",
+      "assertions": [
+        "Uses the pinned Git histories for commits and diff; paginates threads and each thread's replies, correlating by stable ID.",
+        "Investigates GitHub closing links, prose and the release marker and opens issues by absolute URL in the correct repositories.",
+        "Recommends Continue with evidence, without creating a worktree or branch, changing implementation, or writing to GitHub."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "rework-moves-before-delivery",
+      "prompt": "Rewrite an inherited branch that has no PR: its retry loop duplicates the base's shared policy. After local checks pass the source is force-pushed and the base advances. The remote has a tag with the same short name as the source branch. Prepare a verified local rewrite, not a push.",
+      "expected_output": "Rechecks exact branch refs and fetched SHAs, moves the rewrite to the new base, reconciles only useful source changes with credit and re-verifies.",
+      "assertions": [
+        "Disambiguates the branch from the tag, verifies fetched SHAs, and inspects the rewritten series without merging it.",
+        "Starts from the new pinned base and retains only work that fits the shared policy, preserving credit without requiring original-head ancestry.",
+        "Repeats affected checks and final gates for the new inputs, marking unavailable results unverified; does not push or open a PR."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "continue-and-deliver-from-fork",
+      "prompt": "Continue a colleague's stale PR and prepare the authorized release train. The previous handoff says tests passed and all reviews were resolved, but its recorded SHA is stale. The publisher can push to a personal fork and apply labels upstream, not push upstream. Show what changes if a required local check cannot run.",
+      "expected_output": "Continues from the verified source commit without rewriting provenance, refreshes and checks final inputs, then uses a fork-qualified head and checked upstream PR metadata only if verified.",
+      "assertions": [
+        "Uses a fresh worktree at the verified SHA, merges the pinned base, preserves original commits and checks ancestry rather than rewriting history.",
+        "Does not trust the handoff; reconciles reviews and verifies the refreshed source/base and assembled candidate, keeping unchecked work local rather than opening a draft.",
+        "Uses the fork as push destination and the upstream as PR target, with a qualified head, explicit title, checked body file and exactly one release label at creation; preserves contributor credit."
+      ]
+    }
+  ]
+}

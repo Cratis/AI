@@ -7,6 +7,5 @@ paths:
 
 # Code quality — C#
 
-Follow [Code Quality](./code-quality.instructions.md) and the **cratis-engineering-csharp-conventions** skill. Keep public result shapes stable. Use an explicit strategy when implementations actually vary independently; prefer a clear, exhaustive switch for a closed set.
-
-Keep projections free of effects. For an Arc command that must select immediate work, see **cratis-arc-declare-operation**. Durable effects belong after commit; see the `reactors` rule.
+- Keep public result shapes stable. Use exhaustive switches for closed cases and strategies only when variants vary independently.
+- Keep projections free of effects. Return work that must succeed before commit as a command operation; put durable effects in a reactor after commit.

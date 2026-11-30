@@ -1,0 +1,41 @@
+{
+  "skill_name": "cratis-social-feed-post",
+  "evals": [
+    {
+      "id": 1,
+      "name": "reddit-and-show-hn",
+      "prompt": "I'm the maintainer of a shift planner. The official project page, https://example.com/shift-planner, is just a waitlist; there is no demo, download or public build yet. Our tested example shows an alert if two assignments overlap. The dispatch subreddit asked how to spot overlaps; it allows native Markdown and requires maintainers to disclose affiliation. Draft a text post using native formatting there. Also polish my Show HN title, write a comment answering whether there's a demo, and give me the source link. This is an offline exercise.",
+      "expected_output": "A subreddit draft that discloses affiliation, illustrates the overlap check, uses native formatting and calls for a preview. A separate HN fact sheet and source link, with no generated or edited copy and a warning that a waitlist is not ready for Show HN.",
+      "assertions": [
+        "Drafts for Reddit, answers the community's question with an illustrative overlap, discloses affiliation, and calls for previewing the native formatting under the subreddit rules.",
+        "Does not claim that Reddit requires plain text or that checking the subreddit rules requires signing in.",
+        "Provides only facts and the source link for HN; does not supply, polish or suggest wording for its title, submission or comment.",
+        "Says the waitlist is not ready for Show HN because readers cannot try the work."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "linkedin-editorial-review",
+      "prompt": "Review Cratis's LinkedIn draft: '𝗗𝗶𝘀𝗽𝗮𝘁𝗰𝗵𝗔𝗹𝗲𝗿𝘁𝘀 is here! We've worked hard on this feature. It warns dispatchers when two assignments overlap. Repost if you agree!' The release note verifies only the overlap warning; a screenshot of that warning is available. The designer wants to paint a recolored logo over the screenshot. A colleague says the release-note link must be the first comment to avoid a reach penalty. What would you change?",
+      "expected_output": "A short editorial review that leads with the verified problem and warning, avoids pseudo-formatting and engagement bait, frames the unchanged screenshot with the official mark and meaningful alt text, and treats link placement as editorial rather than a ranking rule.",
+      "assertions": [
+        "Leads with the verified problem and behavior before the illustrative product identifier and calls for checking the mobile preview.",
+        "Rejects pseudo-bold and engagement bait.",
+        "Keeps captured pixels unchanged, places the unaltered Cratis mark in a frame, and provides or asks for alt text conveying the warning rather than the logo.",
+        "Does not claim a reach penalty or a first-comment advantage; explains when a body link serves the reader."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "direct-human-handoff",
+      "prompt": "For our LinkedIn announcement I want to use our Direct Content Studio workspace. The voice and account are already configured. We have verified release notes and approve using AI capacity for a first draft. Tell me how the briefing, drafting, and handoff would work; could you schedule the post when the draft is approved? Do not call any tools or modify the workspace.",
+      "expected_output": "A Direct workflow from a sourced brief to the generated draft, editorial review, human approval and handoff of exact approved copy for manual posting, without agent scheduling or publishing.",
+      "assertions": [
+        "Conditions Direct use on the owner's request and authorization, uses the configured voice and LinkedIn account, and distinguishes the sourced brief from the draft generation request.",
+        "Uses draft status to obtain the result and applies the editorial checks before requesting approval.",
+        "Explains that only the author can approve on the Direct approval page and that changing the approved text or account requires fresh approval.",
+        "Hands off current approved copy for manual posting and does not offer agent scheduling, publishing or posting replies."
+      ]
+    }
+  ]
+}

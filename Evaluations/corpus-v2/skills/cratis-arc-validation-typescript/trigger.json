@@ -1,0 +1,8 @@
+[
+  {"query":"Our Node Arc server accepts RegisterTask with an empty title. Make it reject that and point the form at the title field.","shouldTrigger":true},
+  {"query":"In our TypeScript Arc backend a RenameTask command should be refused when the task already has that title in the read model. How do I check that before the handler runs?","shouldTrigger":true},
+  {"query":"Our @cratis/arc.core service lets callers send X-Allowed-Severity. Which findings will a warning-level rule still block, and how do I spec it with CommandScenario?","shouldTrigger":true},
+  {"query":"Our ASP.NET Core Arc command must reject an empty title before the handler runs.","shouldTrigger":false,"notes":"cratis-arc-validate-command"},
+  {"query":"Our Spring Boot Arc service written in Kotlin needs a rule that a task title is not blank.","shouldTrigger":false,"notes":"cratis-arc-validation-kotlin"},
+  {"query":"Two users registering the same task code at the same moment must never both succeed on our Node server.","shouldTrigger":false,"notes":"cratis-chronicle-constrain-append"}
+]

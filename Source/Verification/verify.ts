@@ -5,7 +5,8 @@ import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { installedLinkProblems, referenceLinkProblems } from './installed-links.ts';
+import { installedLinkProblems, languageLinkProblems, referenceLinkProblems } from './installed-links.ts';
+import { languageRouteProblems, referenceLanguage } from './language-references.ts';
 import { packageProblems, retiredSkills, sharedSkills } from './corpus-shape.ts';
 import { nativeRouteProblems } from './native-routes.ts';
 import { validateMcpServers } from './mcp-servers.ts';
@@ -137,7 +138,8 @@ async function referenceProblems(skill: Skill): Promise<string[]> {
     const body = skillBody(skill.content);
     const assets = skill.files.map(within);
     const problems = [
-        ...skillReferenceProblems(skill.shown, body, references.map(within)),
+        ...skillReferenceProblems(skill.shown, body, references.map(within).filter(path => !referenceLanguage(path))),
+        ...languageRouteProblems(skill.shown, body, assets),
         ...referenceLinkProblems(skill.shown, body, assets),
         ...(sharedSkills.includes(skill.name) ? nativeRouteProblems(skill.shown, body, assets) : []),
     ];
@@ -290,7 +292,7 @@ async function packagedSkillProblems(directory: string, { profiles, languages }:
     const installed = new Map(await Promise.all(paths.filter(path => !path.endsWith('/verification.json') && !path.includes('/evals/')).map(async path => [
         relative(directory, path).replaceAll('\\', '/'), path.endsWith('.md') ? await readFile(path, 'utf8') : '',
     ] as const)));
-    return [...packageProblems(installed, retiredSkills), ...installedLinkProblems(installed), ...profileLinkProblems(installed, profiles, languages)];
+    return [...packageProblems(installed, retiredSkills), ...installedLinkProblems(installed), ...languageLinkProblems(installed), ...profileLinkProblems(installed, profiles, languages)];
 }
 
 /** The one static check of the shipped corpus at `.cratis/ai`: no model, no network, no generated state. */

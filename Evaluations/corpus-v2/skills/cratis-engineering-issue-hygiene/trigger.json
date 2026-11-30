@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-engineering-issue-hygiene",
+  "queries": [
+    {"query": "Start work on the open webhook retry issue I linked. Who should be assigned, and do I need a starting comment?", "shouldTrigger": true},
+    {"query": "I found a separate defect while fixing retries. Check whether it is already tracked before filing the necessary follow-up.", "shouldTrigger": true},
+    {"query": "The fix merged and the issue is still open. Check whether we should wait for release automation or close it ourselves.", "shouldTrigger": true},
+    {"query": "Prepare a design note for the issue comparing two retry policies and spelling out the chosen behavior and verification.", "shouldTrigger": false, "sibling": "cratis-engineering-issue-design-note"},
+    {"query": "Review my patch PR title, release-note bullets and release-intent labels before opening it.", "shouldTrigger": false, "sibling": "cratis-commits-and-pull-requests"},
+    {"query": "A session left a worktree and branch for the retry fix. Decide what work can be safely continued and what evidence is stale.", "shouldTrigger": false, "sibling": "cratis-engineering-inherited-work"}
+  ]
+}

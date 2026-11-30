@@ -1,0 +1,195 @@
+# Projections
+
+## Contents
+
+- What a projection is
+- Operation catalog
+- Routing: which instance an event changes
+- Mapping lines
+- Expressions
+- Projection fragment
+- Joins
+- Children and nested objects
+- Removal
+- Variants
+- Projecting to a public event
+
+Names in the examples are illustrative.
+
+## What a projection is
+
+`projection <Name> => <ReadModel>` declares how events become a stored, queryable read model. It is processed asynchronously after events are committed, so a read model is eventually consistent: a command's caller sees the change when the projection has caught up, and an `observable` query pushes it. A projection is rebuilt by replaying events, so it must depend only on events, never on the order of unrelated instances or on the current time. A projection is the default way to build a read model; use a reducer only when the next state needs the previous state in a way the operations below cannot express.
+
+## Operation catalog
+
+| Operation | What it does | Use when |
+| --- | --- | --- |
+| `from <Event>[, <Event>…]` | Creates or updates the instance an event selects. | Always: every projection has at least one. |
+| automatic mapping (default) | Copies each event property into the read-model property with the same name and a compatible type. | Leave on; write lines only for renamed, constant or metadata values. |
+| `no automap` | Turns automatic mapping off for the projection, or inside one `every` block. `automap` turns it back on in an inner scope that supports it. | Every value must be chosen explicitly, for example when a same-named property means something else. |
+| `key <expr>` on a `from` | Selects the instance from a payload value instead of the event source id. | The read model is keyed by something other than the event's own source. |
+| `key` block of `part = expr` lines | Selects an instance of a read model with several `key` properties. | Composite identity. |
+| `key <Type>` block | Builds one composite-typed key value. | The key property itself is a `type`. |
+| `every` | Mappings applied for every event the projection subscribes to. `exclude children` keeps child events out. | A last-changed timestamp or similar shared value. |
+| `all` | Subscribes across every event type in the sequence. | A view of activity regardless of event type. Rare. |
+| `join <label> on <property>` with `with <Event>` blocks | Keeps values from a related entity current on existing instances. | The view shows data owned by another event source. |
+| `children <property> identified by <expr>` | Maintains a collection property, one item per identity. | A list inside the view. |
+| `nested <property>` | Maintains one optional object property. | A single owned sub-object. |
+| `clear with <Event>` | Inside `nested`: sets the object back to absent. | The sub-object stops existing. |
+| `remove with <Event> [key <expr>]` | Deletes the instance, or one child inside `children`. | The thing leaves the view. |
+| `remove via join on <Event>` | Inside `children`: removes the matching child from every parent when the related entity's event arrives. | A referenced entity is deleted. |
+| `variant <ReadModel>` with `enters on <Event>` | One identity appears in exactly one of several read models. | Lifecycle stages need different shapes. |
+| `sort by <path> [ascending\|descending]` | Inside `children`: inserts items in sorted position. | An ordered list. |
+| `insert first` / `insert last` | Inside `children`: where a new item goes. | Newest-first or oldest-first lists. |
+| `parent <expr>` | Inside a child `from`: the value that selects the parent instance. | The child event comes from a different event source than the parent. |
+| `sequence <Name>` | Reads a named event sequence instead of the default one. | The events are stored in another sequence. |
+| `file <path>` | Navigation to the realizing source. Additive. | An existing implementation. |
+
+A `key` line directly on the projection does not route anything and warns (`PLAY0381`); put keys on each `from`.
+
+## Routing: which instance an event changes
+
+- A `from` without a key changes the instance whose identity is the event's event source id.
+- A key on one `from` does not carry over to another. Every handler for an event from a different source needs its own `key`.
+- `from EventA key idA, EventB key idB, EventC` shares one mapping block between events that name the identity differently.
+- The read model's `key` properties describe lookups. They do not route events; align each `from` key with them.
+
+For each event, write down its event source, its payload and the row it should change before writing the handler. Test two rows that would collide under the wrong key.
+
+## Mapping lines
+
+| Line | Effect |
+| --- | --- |
+| `target = <expr>` | Assigns. `set target to <expr>` is the same thing spelled out. |
+| `set once target = <expr>` | Assigns only while the target has no value. |
+| `clear target` | Sets the target to absent. |
+| `increment target` / `decrement target` | Adds or subtracts one. |
+| `count target` | Counts the events handled by this block. |
+| `add target by <expr>` / `subtract target by <expr>` | Adds or subtracts an event value. |
+| `target.<dynamic key> = <expr>` | Writes one dictionary entry; the key is `$eventContent.<path>`, `$eventContext.<path>` or `$causedBy.<member>`. |
+| `remove target.<dynamic key>` | Deletes one dictionary entry. |
+
+Dynamic-key targets and their removal compile but are refused at executable binding.
+
+An explicit line wins over automatic mapping for the same target. A mapping whose source is absent writes absent; it does not keep the earlier value.
+
+## Expressions
+
+| Expression | Value |
+| --- | --- |
+| `name`, `address.city` | An event property or a path into it. |
+| `$eventSourceId` | The event source id of the occurrence. |
+| `$eventContext.occurred` | When the event occurred. |
+| `$eventContext.eventSourceId`, `$eventContext.eventType` | Other occurrence metadata. |
+| `$causedBy.subject`, `$causedBy.name`, `$causedBy.userName` | The identity recorded as the cause. |
+| `"text"`, `42`, `true` | A literal. |
+| `` `Order ${orderNumber}` `` | A template string, in backticks; a double-quoted string is a plain literal. Compiles, but refused at executable binding (`PLAY0268`). |
+
+`$eventContext.` is the event's metadata. It is a different namespace from the command-side `$context.`; neither falls back to the other.
+
+## Projection fragment
+
+```play
+type TripLine
+  tripId TripId
+  distance Distance
+
+type Insurance
+  provider String
+  policyNumber String
+
+module Fleet
+  feature Vehicles
+    slice StateView VehicleOverview
+      readmodel Vehicle
+        id VehicleId key
+        plate String
+        depotId DepotId
+        depotName String
+        driverName String optional
+        totalDistance Distance
+        tripCount Int
+        addedAt DateTime
+        lastActivity DateTime
+        trips TripLine[]
+        insurance Insurance optional
+
+      projection VehicleProjection => Vehicle
+        every
+          lastActivity = $eventContext.occurred
+          exclude children
+        from VehicleAdded
+          id = $eventSourceId
+          set once addedAt = $eventContext.occurred
+        from DriverAssigned
+          driverName = driverName
+        from DriverUnassigned
+          clear driverName
+        from TripLogged
+          add totalDistance by distance
+          count tripCount
+        from TripVoided
+          decrement tripCount
+        join depotName on depotId
+          with DepotOpened
+            depotName = name
+          with DepotRenamed
+            depotName = name
+        children trips identified by tripId
+          sort by distance descending
+          from TripLogged key tripId
+            parent $eventSourceId
+            distance = distance
+          remove with TripVoided key tripId
+        nested insurance
+          from InsuranceSet
+            provider = provider
+            policyNumber = policyNumber
+          clear with InsuranceCancelled
+        remove with VehicleRetired
+```
+
+The fragment assumes the concepts and the events are declared elsewhere in the model; `plate` and `depotId` arrive through automatic mapping from `VehicleAdded`.
+
+## Joins
+
+`join <label> on <property>` matches the joined event's **event source id** against the read-model property. A payload field with the same name does not establish the match. The label is for readers.
+
+- A join enriches instances that exist. It never creates one.
+- When a `from` later sets the `on` property, the latest joined values are looked up, so both arrival orders end in the same state. Prove both orders in specifications.
+- Inside a `with` block, `automap` copies same-named properties of the joined event.
+- Inside `children`, the child's identity is what must match.
+
+## Children and nested objects
+
+Declare the item shape as an application-root `type` and the property as `Type[]`. `identified by` names the item property that identifies one item.
+
+- A child `from` routes to the parent by event source id unless `parent <expr>` names the parent's identity.
+- `key <expr>` on a child `from` selects the item.
+- `sort by` positions an item when it is inserted; a later change to the sort field does not move it.
+- Children blocks nest: a child may itself declare `children`, `nested`, `join` and `remove with`.
+- `nested <property>` builds one optional object from its own `from` blocks and returns it to absent with `clear with`.
+
+## Removal
+
+- Root `remove with <Event>` deletes the whole instance; a later `from` for the same key creates it again.
+- Use the same key rule for removal as for creation: `remove with UserDeleted key userId`, or a `key` block naming every part.
+- Inside `children`, `remove with` removes one item and leaves the parent.
+- `remove via join on <Event>` is for children whose related entity disappears. At the root it parses but is not executed; do not rely on it there.
+
+## Variants
+
+```play
+projection VehicleState
+  variant OnRoad
+    enters on VehicleAdded
+    enters on ServiceCompleted
+  variant InService
+    enters on ServiceStarted
+```
+
+The projection names a shared identity, not a read model; it has no `=> Target`. Each variant is a declared read model. An entering event places the identity in that variant and removes it from the siblings. Other handlers inside a variant update it only while the identity is there. Keep the entering events on the shared entity's event source.
+
+## Projecting to a public event
+
+In a `Translate` slice with `direction outbound`, a projection may name the slice's `public event` after `=>`. It then publishes that event from private events. See the `cratis-screenplay-model-translation` skill.

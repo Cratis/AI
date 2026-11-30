@@ -1,16 +1,17 @@
 # Sign-up review
 
-Review is off by default and changes nothing while off. Turn it on when a person must be approved
-before an organization is created.
+Review is off by default. Set `Ante:Registration:Review` for direct Ante configuration,
+`Ante:Onboarding:RegistrationReview` for the onboarding contract, or `onboarding.registrationReview`
+in a Performance when the host must approve a sign-up before an organization is created.
 
 ## Flow
 
 1. A person finishes the sign-up. With review on, Ante accepts it but holds it: no
    `OrganizationRegistrationCompleted` is published and the registration is not complete.
 2. Ante publishes `OrganizationRegistrationAwaitingReview` to its outbox, once per registration, on
-   the registration id. It carries the same details `OrganizationRegistrationCompleted` would carry:
-   the organization name asked for, the contact address (can be empty, never verified), the names,
-   the sign-in subject and provider, and the untrusted sign-up context.
+   the registration id. It carries `TenantName`, `Subject`, `IdentityProvider`, `FirstName`,
+   `MiddleName`, `LastName`, `Email` (can be empty, never verified) and `SignupContext` (untrusted).
+   Unlike completion, it does not include `IdentityProviderKey` or `IdentityIssuer`.
 3. The host shows the sign-up to its reviewers. Ante has no administrator screen and takes no
    decision itself.
 4. The host appends one of these to **its own store's outbox**, with the registration id as the
@@ -33,7 +34,10 @@ before an organization is created.
 - While a sign-up is held the lobby tells the person it is waiting for review; after a decline it
   says the sign-up was not approved, stops polling and offers no second submission.
 - Ante emails no one. The host sends the person the declined message from
-  `OrganizationRegistrationDeclined` (Herald, `signupDeclined` template with `decline.message`).
+  `OrganizationRegistrationDeclined` (the model's `signupDeclined` email, Herald kind
+  `signup-declined`, with `decline.message`). The model has no review syntax and the rendered
+  application has no approve or decline command: turn review on with the Performance's
+  `registrationReview` and write the decision yourself.
 - `OrganizationRegistrationDeclined` is the only outcome that says a person was turned down.
   `InvitationRejected` says an invitation did not match what the host allows; treat it as a
   configuration problem for whoever issued the invitation.

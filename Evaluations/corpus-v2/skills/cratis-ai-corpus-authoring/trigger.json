@@ -1,0 +1,36 @@
+{
+  "skill": "cratis-ai-corpus-authoring",
+  "queries": [
+    {
+      "query": "Our assistant cannot find the new rule-writing workflow. How should we package and test it?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Audit this shared SDK skill before we replace its language examples.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Plan a held-out comparison for our updated corpus.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Write the getting-started page for a new product feature.",
+      "shouldTrigger": false,
+      "sibling": "cratis-engineering-docs-authoring"
+    },
+    {
+      "query": "Review my repository documentation for missing prerequisites.",
+      "shouldTrigger": false,
+      "sibling": "cratis-engineering-docs-authoring"
+    },
+    {
+      "query": "Draft a documentation page about deployment options.",
+      "shouldTrigger": false,
+      "sibling": "cratis-engineering-docs-authoring"
+    },
+    {
+      "query": "Set up a disk-usage alert for our build server in the monitoring dashboard.",
+      "shouldTrigger": false
+    }
+  ]
+}

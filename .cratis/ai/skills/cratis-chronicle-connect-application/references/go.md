@@ -1,5 +1,71 @@
-# Dial and scope the Go store
+# Connect and register a Go workload
 
-`chronicle.NewClient` constructs a client; `chronicle.Dial(ctx, options...)` connects and returns startup errors. Check the error before deferring `client.Close()`. Select `store, err := client.EventStore(ctx, chronicle.StoreName("library"), chronicle.WithNamespace("test"))` and handle its error separately. Use a bounded context and validated TLS. With `WithGRPCConnection`, the channel is borrowed: its original owner closes it after the client has finished.
+From the application's Go module run `go get github.com/cratis/chronicle.go`. Use a compatible Go toolchain and a reachable kernel. Import the module as `chronicle` and its subpackages by their final path component (`events`, `eventsequences`, etc.). Names below are illustrative.
 
-For a bounded shutdown use `CloseContext`. Retain startup/registration errors separately from shutdown errors; an unsupported legacy hook is not evidence that registration completed.
+## Start and stop one client
+
+Prepare a registry at startup. Obtain `uri` (including production credentials) from secret configuration; reject a missing value. Supply a bounded startup context and an already authorized namespace. Return the client to the process owner only after registration succeeds:
+
+```go
+type GateOpened struct { Lane string `json:"lane"` }
+
+func open(ctx context.Context, uri string, ns chronicle.Namespace) (*chronicle.Client, *chronicle.EventStore, error) {
+    r := chronicle.NewRegistry()
+    if _, err := chronicle.RegisterEvent[GateOpened](r, events.WithID("gate-opened")); err != nil {
+        return nil, nil, err
+    }
+    c, err := chronicle.Dial(ctx, chronicle.WithConnectionString(uri), chronicle.WithRegistry(r))
+    if err != nil { return nil, nil, err }
+    s, err := c.EventStore(ctx, "yard", chronicle.WithNamespace(ns))
+    if err != nil { return nil, nil, errors.Join(err, c.Close()) }
+    return c, s, nil
+}
+```
+
+`NewClient(opts...)` or `NewClientContext(ctx, opts...)` prepares without connecting; call `c.Connect(ctx)` when ready. For separate host configuration and activation phases, `p, err := chronicle.CaptureClient(opts...)`, then `c, err := p.Prepare(ctx, scopes)`; check each error. Prepare once; retry failed preparation with a fresh capture. `WithServices(scopes)` supplies a borrowed `reactors.ScopeFactory`; do not also pass explicit scopes to `Prepare`.
+
+`EventStore` ensures the store/namespace and waits for required registration before returning its cached handle. Omitting `WithNamespace` selects `Default`; selection is not authorization. Handles are concurrency-safe. `s.Name()` and `s.Namespace()` identify their coordinates. `out, err := s.WaitForRegistration(ctx)` waits for this namespace's current generation; cancellation stops the waiter, not the shared pass. Inspect `out.IsSuccess()`, `Generation`, `Pass`, `Attempts`, `Artifacts`, `Failure`, `RetryPending`; a zero outcome is not success. Use `errors.As` with `*chronicle.RegistrationError` for partial progress and `errors.Is(err, context.DeadlineExceeded)` for timeout. `c.Ready(ctx)` covers handles cached at call time, not future stores or observer catch-up.
+
+For a wiring test only, in a disposable namespace call `res, err := s.EventLog().Append(ctx, freshSource, GateOpened{Lane:"north"})`; check `err` then `res.Err()`. Never blindly retry an ambiguous write. Read `items, err := s.EventLog().ReadSource(ctx, freshSource, eventsequences.SourceFilter{})`; expect one matching event there and none with the same query on a second empty namespace handle. Check both read errors before comparing.
+
+- `names, err := c.EventStores(ctx)` lists authorized stores; `partitions, err := s.Namespaces().List(ctx)` lists namespaces in this store.
+- `s.Namespaces().Ensure(ctx, ns)` idempotently creates. `s.Namespaces().Remove(ctx, ns)` irreversibly deletes the explicit target, not necessarily this handle's namespace. Stop **all** clients using it first. Missing target is a no-op; default namespace and system store are protected. Inspect server state after uncertain failure; handles are not invalidated.
+- `err := c.EvictEventStores()` clears lookup and future automatic registration membership without I/O. Old handles and watches remain live; the next lookup uses a new facade. Not a resource cleanup operation.
+- Stop admitting work, then `err := c.Shutdown(shutdownCtx)` to drain admitted calls and close. `c.CloseContext(ctx)` cancels immediately with a bounded wait; `c.Close()` cancels and joins without a deadline. A deadline leaves cleanup in progress; join again. Close borrowed resources afterwards.
+
+## Endpoint, security and supervision options
+
+Below, `With…` options are in `chronicle` and are passed to `Dial` or `NewClient`. Never log raw URIs. `chronicle.ParseConnectionString(uri)` validates syntax without I/O; unknown and duplicate keys fail. Percent-encode reserved credential characters.
+
+- `WithConnectionString("chronicle://one:35000,two:35000")` uses direct endpoints. Default is `chronicle://localhost:35000`; omitted TLS credentials use the public development OAuth client, not anonymous auth. For a matching local self-signed kernel only, `WithDevelopmentDefaults()` permits its certificate.
+- `chronicle+srv://cluster.example` re-resolves `_chronicle._tcp.cluster.example` each generation. Trust DNS: the target receives credentials. At most 64 candidates. `?srvNameServer=127.0.0.1:53` selects DNS or `WithSRVResolver(resolver)` supplies a cancelable resolver.
+- Default `least-connections` probes endpoint counts and reserves best effort. `?loadBalancer=round-robin` or `random` selects per generation. `WithLoadBalancer(strategy)` calls `Next(ctx, candidates)` each attempt; return an offered address, respect cancellation. Do not combine with a URI balancer or borrowed channel.
+- Use OAuth userinfo (`client-id:encoded-secret@host`), `?apiKey=encoded-key` for `api-key` RPC metadata, or `WithTokenSource(source)` for a concurrent, cancelable external bearer source. `WithNoAuthentication()` or `?auth=none` suppresses SDK authentication. Do not combine authentication modes.
+- TLS verifies by default. `?caCertificatePath=/run/ca.pem` replaces system roots; `certificatePath=/run/client.pem` adds a leaf-first client chain and unencrypted private key for mutual TLS. Or `WithTLS(&tls.Config{RootCAs: roots, Certificates: certs})`; do not mix with URI certificate files. `skipTlsValidation=true` disables verification, not encryption; `false` overrides development defaults. `disableTls=true` uses plaintext even for OAuth and probes: use only on an independently secured hop, never with `WithTLS` or a client certificate.
+- `WithGRPCConnection(conn)` borrows an owner-secured channel. Explicitly select an OAuth authority URI, token source or `WithNoAuthentication()` (e.g. owner handles auth); owner controls routing and must disable ambiguous write retries. Client shutdown does not close the channel.
+- `WithConnectTimeout(8*time.Second)` changes the positive connection budget (default 5s); bound registration separately with its context. `WithSkipCompatibilityCheck()` or `skipCompatibilityCheck=true` skips structural negotiation at caller risk, not authentication.
+- `WithKeepAliveTimeout(12*time.Second)` changes the logical heartbeat silence limit (5s). Transient loss reconnects and replays registration; authentication rejection or incompatibility requires explicit `Connect` after correction.
+- For a short-lived producer, `WithSkipKeepAlive()` or `skipKeepAlive=true` substitutes a protected startup probe for the logical session; HTTP/2 pings remain. No guaranteed replay on kernel restart; incompatible with heartbeat timeout, reactors, read-model reactors and even passive reducers.
+- `WithRegistrationRetry(chronicle.RegistrationRetry{MaxAttempts:3, InitialDelay:time.Second, MaximumDelay:10*time.Second, AttemptTimeout:8*time.Second})` replaces the entire idempotent-stage policy (defaults 5, 2s, 30s, 30s). One worker retries transient exhaustion after maximum delay; don't loop on invalid definitions.
+- `WithMaxSendMessageSize(8<<20)` and `WithMaxReceiveMessageSize(16<<20)` set independent byte limits (1 through 2147483647). Owned channels default to 100 MiB each; borrowed channels retain owner limits absent an override.
+
+## Artifacts, context and diagnostics
+
+- `WithRegistryForStore("yard", r)` replaces the default `WithRegistry` snapshot for that store, not one namespace. `a, err := c.Artifacts("yard")` inspects prepared artifacts; `ec, rc, err := c.Catalogs("yard")` accesses event and read-model catalogs.
+- `WithEventTypeGenerationValidation(true)` opts into kernel schema checks and requires complete adjacent migrations above generation one. Give artifacts stable explicit IDs.
+- For generation-specific delivery use `reactors.WithGenerationDelivery(events.Pinned)` or `reducers.WithGenerationDelivery(events.Pinned)` on the declaration. Default `events.Compatibility` selects from generational content with content fallback.
+- `WithDefaultSinkType(readmodels.SQL)` changes the MongoDB model default; `readmodels.InMemory` and `readmodels.NoSink` are alternatives. `WithDefaultGraphSinkType(graphs.InMemoryGraph)` changes the separate Neo4j default. Explicit artifact sinks win; neither provisions a backend.
+- `WithNamingPolicy(serialization.CamelCase)` changes field naming across artifacts; default preserves Go spelling, explicit JSON tags win. `serialization.LegacyGoCamelCase` is for contracts using that spelling.
+- `WithDefaultConcurrencyStrategy(strategy)` replaces automatic optimistic scope selection; explicit scopes bypass it. `WithCheckFirstAppendIntoAScope(true)` protects competing first writes in empty resolved scopes, not explicit unchecked appends.
+- `WithIdentityProvider(actor)`, `WithCorrelationProvider(correlation)` and `WithCausationProvider(chain)` supply actor, correlation and full causation from application context. Handled provider values override context; explicit append correlation bypasses the provider. `WithRootCausation(metadata.RootCausation{ProgramIdentifier:"yard-worker", SoftwareVersion:build, SoftwareCommit:revision})` captures root attribution once; existing upstream roots win. Machine name and process ID are separate opt-ins.
+- `WithEventEnrichers(first, second)` runs borrowed enrichers in order. `WithAppendOriginResolver(resolve)` selects local immediate-append attribution; unit commits bypass it. Providers must support concurrent synchronous calls.
+- `WithLogger(logger)` borrows a `*slog.Logger` instead of the captured `slog.Default()`. `WithGRPCStatsHandler(handler)` instruments every owned generation, not a borrowed channel; owner flushes exporters. `WithOnConnected(onUp)` and `WithOnDisconnected(onDown)` receive `func(context.Context, chronicle.ConnectionEvent)` notifications, not registration receipts.
+
+## Not supported in this SDK
+
+- Implicit request namespace or automatic middleware: authenticate and authorize in application middleware, propagate context and select the namespace explicitly.
+- Automatic artifact scanning, deployment/event-types-only registration modes, or a default-ID drift policy: build the intended explicit registry, use stable IDs and check registration. No general serverless preset: use the short-lived producer option only within its exclusions.
+- Password-protected certificate URI (`certificatePassword`): load keys securely into `WithTLS` instead.
+- Client-wide delivery, observation multiplexing or partition-concurrency switches: use declaration-level generation selection and capacity-plan observer workloads separately.
+- Global unit-of-work lifecycle or reactor result/error pipeline switches: own transaction boundaries and handle outcomes in the application; `reactors.WithReadModelErrorHandler(handler)` is specific to read-model reactors.
+- A general program/build identity option for the session: use root causation for occurrence attribution and deployment logging for operations.

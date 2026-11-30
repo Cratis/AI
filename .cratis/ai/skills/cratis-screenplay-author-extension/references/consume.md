@@ -1,14 +1,35 @@
 # Consume an extension package
 
-Declare the system using the approved package name. Omit the version selector to resolve the latest release when first locking it.
+Names are illustrative.
 
-```play
-system Payments
-  extension "cratis/stripe"
-```
+1. Point the system at the package. A version selector limits first resolution to a release line:
 
-From the model workspace, run `cratis extension restore` to resolve a newly added reference and populate the digest-keyed cache. Review `screenplay.lock` (including the artifact digest and contract hash) and commit it with the reference. The compiler consumes the restored contract for that lock, not a fresh release lookup; a resolved contract alone does not prove a compatible backend loaded.
+   ```screenplay
+   secret CarrierApiKey
+     description "The parcel carrier's API key"
 
-Use `cratis extension restore --locked` in CI; it never writes the lock. To prepare for offline restore, run `cratis extension vendor ./vendor` on a trusted setup, then `cratis extension restore --locked --source ./vendor` on the offline setup. The vendor folder contains the pinned packages and signatures; the cache is the local restored store, not the reviewable lock.
+   system Shipping
+     extension "acme/parcel-carrier" version 2
+     setting apiKey from secret CarrierApiKey
+     setting region = "eu"
+   ```
 
-A changed digest or contract, altered or unallowed publisher, or bad signature is a refusal. Fail the gate and report it to the owner; review a proposed package and lock diff rather than relocking or adding publisher trust to make CI pass. For package readiness, use the strict verification step in the authoring skill.
+   The system declares no abilities of its own. It gets the contract's abilities, triggers (`Shipping.ParcelDelivered`) and components (`component Shipping.TrackingWidget tracking` on a screen).
+2. From the model root run `cratis extension restore`. It resolves the reference, checks the signature and the allow-list in `.cratis/extensions.json`, and writes `screenplay.lock`. In an interactive terminal it may ask to trust a new publisher. An agent or CI fails `Unallowed` instead, so report it to the owner and do not add the publisher yourself.
+3. Review the lock entry (`resolved`, `version`, `digest`, `contract`, `publisher`) and commit it with the allow-list.
+4. In CI run `cratis extension restore --locked`. It never resolves a range and exits `5` for a reference the lock does not pin.
+5. Run the model with `cratis run ./model -e <environment>`. Every contract setting and named secret must be set in that environment (`systems.<System>.<setting>`, `secrets.<Name>`). Use `cratis config --requires ./model` to list what is missing and `cratis config set secrets.<Name>` to set a secret.
+
+## Moving to a newer release
+
+Run `cratis extension update Shipping --dry-run`. Review the contract changes and any incompatible uses, then run it without `--dry-run`. Use `--allow-incompatible` only when you will fix the model uses it reports.
+
+## Offline and mirrors
+
+On a trusted machine run `cratis extension vendor ./vendor` (or `oci://registry.internal/mirror`). Then run `cratis extension restore --locked --source ./vendor` where the original registry is unreachable. With `--source`, a miss fails; it never falls back to the origin.
+
+For compiling only (contracts, no packages), `screenplay restore [<folder>]` pins and restores contracts from a local directory laid out `<full reference>/<version>/contract.play` (`--source <directory>` or `SCREENPLAY_EXTENSION_SOURCE`). `--update` re-resolves every reference to the newest in range, `--locked` never resolves (exit `1` on an unpinned reference), and `--vendor` copies the contracts into the model's `extensions/` folder so they can be committed. Every other compiling command fails on an unpinned reference (`PLAY1107`) or an unrestored contract (`PLAY1108`).
+
+## When something is refused
+
+A changed digest or contract, an altered or unallowed publisher, or a bad signature is a refusal. Fail the gate and report it. Do not relock, edit hashes or widen the allow-list to get past it.

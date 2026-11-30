@@ -1,5 +1,8 @@
 # Environment file
 
+The CLI writes `.cratis/environments/<name>.yaml` by replacing it with a temporary file.
+Commit it only after verifying storage kinds and checking that plain entries are non-sensitive.
+
 ```yaml
 secretsProvider: passphrase
 encryptionSalt: <base64>
@@ -8,39 +11,41 @@ encryption:
   iterations: 600000
   check: <base64>
 config:
-  auth:clientId: <client-id>
-  smtp:host: mail.example.com
-  smtp:password:
+  authentication.providers.GitHub.clientId: <client-id>
+  onboarding.email.server.host: mail.example.com
+  authentication.providers.GitHub.clientSecret:
     secure: <base64>
 ```
 
 | Entry | Meaning |
 |---|---|
 | `key: value` | A plain value. |
-| `key: { secure: <base64> }` | A secret encrypted by the passphrase provider; bound to its key, so moving the ciphertext to another key fails. Safe to commit. |
-| `key: { ref: <name> }` | A secret kept in Azure Key Vault or HashiCorp Vault. The file holds only the reference. |
+| `key: { secure: <base64> }` | A secret encrypted by the passphrase provider (nonce, authentication tag and ciphertext). Bound to its key, so moving the ciphertext to another key fails. Safe to commit. |
+| `key: { ref: <reference> }` | A secret kept in Azure Key Vault or HashiCorp Vault. The file holds only the reference. |
 
 `secretsProvider`, `encryptionSalt` and `encryption` describe where secrets live. The salt is per
-environment, so two environments with one passphrase get different ciphertext. Do not edit these
-fields by hand; use `cratis env change-passphrase` or `cratis env change-secrets-provider`.
+environment, so two environments with one passphrase get different ciphertext. `check` lets the
+CLI detect a wrong passphrase (exit `4`) before it decrypts anything. A vault environment has
+only `secretsProvider` and `config`. Do not edit these fields by hand; use
+`cratis env change-passphrase` or `cratis env change-secrets-provider`.
+
+A `secrets.` key is protected automatically by `cratis config set`; other keys need `--secret`
+for protection. Inspect only key names and stored kinds, not raw YAML or patches; see Transcript safety
+in the skill.
 
 ## Vault storage
 
-- Azure Key Vault: secrets named `cratis-<environment>-<key>` with a short hash suffix; the file holds the name as `ref:`.
-- HashiCorp Vault: KV v2 at `<path>/<environment>/<key>` (the path defaults to `cratis`); the file holds that path as `ref:`.
-- `VAULT_AUTH_MOUNT` overrides the auth method mount and `VAULT_NAMESPACE` sets the Vault namespace.
+- **Azure Key Vault**: the readable prefix starts as `cratis-<environment>-<key>`. Characters other
+  than ASCII letters and digits become `-`; the CLI trims and caps the prefix at 100 characters,
+  then appends `-` and eight hex characters derived from the original environment and key. Use
+  the stored `ref:`, not a guessed name. Authenticate to the vault before using the secret.
+- **HashiCorp Vault**: KV v2 at `<path>/<environment>/<key>` inside the mount; `<path>` defaults
+  to `cratis`. The file holds that path as `ref:`.
+- Removing a key (`cratis config rm`), overwriting a vault secret with a plain value, or removing
+  the environment (`cratis env rm`) deletes the vault entry as well.
 
-## Reading environments from code
+## If env or config is missing
 
-The `Cratis.Environments` package reads the same files, so other tools resolve values and
-secrets exactly as the CLI does.
-
-```csharp
-var environments = ProjectEnvironments.Discover(Directory.GetCurrentDirectory());
-var selected = environments.Resolve(explicitName: null);
-var environment = ProjectEnvironment.Open(environments, selected.Name, PassphraseSources.FromEnvironment());
-
-var clientId = await environment.GetValueAsync("auth:clientId");
-```
-
-Keep a resolved secret in memory only; never log it or write it to a file the repository tracks.
+If `cratis env` or `cratis config` is not found, run `type -a cratis` (or `which -a cratis`) to
+see every executable on `PATH`, check `cratis --help`, and correct `PATH` if it selects the wrong
+executable. Do not edit an environment file because of a command-not-found error.

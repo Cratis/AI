@@ -1,59 +1,80 @@
-# Find out why a registered author is missing from the listing
+# Inspect observer delivery in C#
 
-1. Reference `Cratis.Chronicle`. If you have the append result, check `result.IsSuccess` and keep `result.SequenceNumber`. Otherwise read `eventStore.EventLog.GetForEventSourceIdAndEventTypes` for the author and registration event type, identify the intended occurrence and take its `Context.SequenceNumber`. Keep the author's event source ID and observer ID. The default ID for the listing projection is its model's full name (`Library.Features.Authors.Listing.Author`); for a reactor it is the reactor class's full name. Use the configured ID instead if explicitly overridden. Use the same store, namespace and event sequence as the write.
-2. Read `await eventStore.Observers.GetAll()` and look for the expected ID.
-   - If the observer is missing, verify the scope and ID. On the host that registers `Author`, call `await eventStore.WaitForRegistration()` (import `Cratis.Chronicle.Registrations`) when registration may still be running. A timeout is not a completed registration failure. Inspect `eventStore.Registration.Failure` and `eventStore.Registration.Artifacts.FirstOrDefault(a => a.ArtifactType == typeof(Author))?.Failure`. The former reports a run failure; the latter reports failure of that projection. A missing entry or `eventStore.Registration.HasRun == false` doesn't establish a failure. With no observer to compare, don't report lag.
-   - If the observer is present, check `observer.RunningState` and compare positions only on the same event sequence. For a write at 20 and a last-handled position of 15, next position 16 means the observer is behind.
-3. Only if you have the accepted append result, use `var completion = await result.WaitForCompletion();` from `Cratis.Chronicle.Observation` and inspect `completion.FailedPartitions`. With or without that result, use `await eventStore.FailedPartitions.GetFailedPartitionsFor(observer.Id)` and match `failure.Partition.Value` to the author ID for this projection. For other observers, first resolve their actual partition key. A failure in a different partition is not evidence that this partition failed.
+Use the `Cratis.Chronicle` package and the application's connected `IEventStore` (`Cratis.Chronicle`), scoped to the write's store and namespace. Names below are illustrative. Start with the successful append's `result.SequenceNumber` (`write`), its sequence ID (`sequence`), the configured observer ID (`id`) and its expected partition key (`key`). Don't append another event to test delivery.
+
+## Compare the registration and checkpoint
 
 ```csharp
-// Features/Authors/Diagnostics/AuthorListingProgress.cs
-using Cratis.Chronicle.EventSequences;
-using Cratis.Chronicle.Observation;
+var rows = await eventStore.Observers.GetAll();
+var row = rows.SingleOrDefault(r => r.Id == id && r.EventSequenceId == sequence);
+if (row is null) return; // Check scope and registration, not lag.
+var last = row.LastHandledEventSequenceNumber;
+var next = row.NextEventSequenceNumber;
+bool? behind = last.IsActualValue && write.IsActualValue ? last.Value < write.Value : null;
+var activity = (row.Type, row.RunningState, row.RunningStateChangedAt, row.HandledEventCount);
+```
 
-namespace Library.Features.Authors.Diagnostics;
+Don't turn a failed read into an empty list. On the registering host, `await eventStore.WaitForRegistration()` (`Cratis.Chronicle.Registrations`) waits for the local registration run: inspect its `IsSuccess`, `Failure` and `Failures` rather than treating a wait timeout as an artifact failure.
 
-public static class AuthorListingProgress
+`RunningState` is `Active`, `Suspended`, `Replaying`, `Disconnected`, `Quarantined` or `Unknown`; a null transition time means unavailable. `HandledEventCount` measures activity. `next` is expected, not handled. Check `IsActualValue` before displaying or comparing any position: zero is real; `BeforeFirst`, `Max` and `Unavailable` are not. Even `behind == false` does not prove partition success.
+
+## Inspect subscription and tail
+
+On a host that knows the artifact, read its state rather than inferring a subscription from the list:
+
+```csharp
+var handler = eventStore.Reactors.GetHandlerFor<DispatchNotice>();
+var inputs = handler.EventTypes; // Configured event types and generations on this host.
+var state = await handler.GetState();
+var delivery = (state.IsSubscribed, state.RunningState, state.LastHandledEventSequenceNumber,
+                state.NextEventSequenceNumber, state.TailEventSequenceNumber);
+```
+
+- For a reactor or reducer use `eventStore.Reactors.GetStateFor<DispatchNotice>()` or `eventStore.Reducers.GetStateFor<StockBalanceReducer>()` (await either). Both accept a runtime `Type` instead. Their registered handlers also expose `GetState()`, `GetFailedPartitions()` and `EventTypes`; use `GetHandlerById(id)` on the corresponding collection with the reactor or reducer ID when there is no convenient CLR type.
+- For a projection use `await eventStore.Projections.GetStateFor<StockListingProjection>()`; for a model-bound projection use `GetStateForModel<StockListing>()` or `GetStateForModel(typeof(StockListing))`. The model lookup also works for a fluent projection. `GetProjectionIdForModel<StockListing>()` on the same collection resolves its configured ID. `eventStore.Projections.GetHandlerFor<StockListingProjection>()` returns the registered handler with `Id`, `GetState()` and `GetFailedPartitions()`.
+- For the whole event log's tail use `await eventStore.EventLog.GetTailSequenceNumber()` only when that is the sequence in question. To restrict the tail to an observer's inputs, call `GetTailSequenceNumberForObserver(typeof(DispatchNotice))` on the sequence, or pass `filterEventTypes: inputs` when you already hold the event types. No tail is a checkpoint.
+- For webhook **definitions**, `await eventStore.Webhooks.GetAll()` lists the store's definitions, not live namespace subscriptions. Match `Identifier` and `EventSequenceId`; inspect `EventTypes`, `GenerationDelivery`, `IsActive` and `IsReplayable`. Replay policy is not replay status; don't export the target definition.
+
+## Check the affected partition
+
+```csharp
+var failures = await eventStore.FailedPartitions.GetFailedPartitionsFor(row.Id);
+foreach (var failure in failures.Where(f => f.Partition.Value == key))
 {
-    public static string ComparePosition(ObserverInformation observer, EventSequenceId sequence, ulong write)
+    var identity = (failure.Id, failure.ObserverId, failure.Partition);
+    var flags = (failure.IsResolved, failure.IsQuarantined);
+    foreach (var attempt in failure.Attempts.OrderBy(a => a.Occurred))
     {
-        if (observer.EventSequenceId != sequence) return "Different sequence: do not compare positions";
-        var last = observer.LastHandledEventSequenceNumber;
-        if (!last.IsActualValue) return "No actual last-handled position reported";
-        if (last.Value < write) return $"Behind; last handled position is {last.Value}";
-        return "Position reached; check this author's failed partition and read model";
+        var evidence = (attempt.Occurred, attempt.SequenceNumber, attempt.Kind);
+        // Messages and StackTrace are private diagnostics, not report fields.
     }
 }
 ```
 
-To summarize captured attempts without printing their payloads, run `node scripts/summarize-failure.mjs /absolute/path/to/attempts.json` from this skill's installed directory. Pass a JSON array with `sequenceNumber` and `kind` for each attempt.
+`IsResolved` separates history from unresolved failures; `IsQuarantined` can be null (unknown). A different partition or attempt position does not identify this write. `Kind` is `Handling`, `Timeout`, `Disconnected` or `Unknown` (default); don't infer rejection from a timeout. With no matching failure, verify the persisted result or external effect independently.
 
-## When it goes off the usual path
+- For a cross-observer incident use `await eventStore.FailedPartitions.GetAllFailedPartitions()` in this namespace. For a known reactor or reducer use its collection's `GetFailedPartitionsFor<T>()` or `GetFailedPartitionsFor(typeof(T))`.
+- For projections use `eventStore.Projections.GetFailedPartitionsFor<StockListingProjection>()` or `GetFailedPartitionsForModel<StockListing>()`; the latter accepts a runtime model `Type` too. `GetFailedPartitionsFor(Type)` accepts either projection or model type.
 
-- **You cannot run the .NET calls:** open the deployment's configured Chronicle Workbench URL. Select the affected store and namespace and open **Observers** for the observer's positions. In **Failed partitions**, select its failed partition and follow the latest attempt's sequence number. Verify the store, namespace and sequence in **Sequences**. Share positions and failure metadata, not payloads.
-- **Catch-up or replay is already running:** use `eventStore.Jobs.GetJobs()` and open `eventStore.Jobs.GetJob(id)` only for the matching job. A null result is not evidence of completion.
+## Append-completion wait
 
-## Avoid
+Only the original accepted append result can wait: `var completion = await result.WaitForCompletion();` (`Cratis.Chronicle.Observation`) waits for observers of the appended event types. Inspect `IsSuccess`, `TimedOut`, `OutstandingObservers` and `FailedPartitions`; timeout with no recorded failure is inconclusive. Both completion and registration waits accept a `TimeSpan`; the default is five seconds unless overridden by `CHRONICLE_TEST_TIMEOUT_SECONDS`, or infinite with a debugger attached.
 
-- Don't interpret an unavailable position as a large position ahead of the write.
-- Don't use client health or an observer's position alone to declare the author's read model current.
-- Stop at the diagnosis. Don't retry a partition, remove an observer, stop a job or start replay. Give the operator the affected identities, positions and likely repeated effects before seeking separate repair approval.
+## Check a reported replay or catch-up
 
-## Related skills
+```csharp
+var jobs = await eventStore.Jobs.GetJobs(); // Identify the matching operation, not just the newest job.
+var job = await eventStore.Jobs.GetJob(jobId);
+if (job is not null)
+{
+    var summary = (job.Type, job.Status, job.Progress);
+    var steps = (await job.GetJobSteps()).Select(s => (s.Id, s.Type, s.Status, s.Progress));
+}
+```
 
-- Use `cratis-chronicle-react-to-fact` to check delivery handling if retrying an announcement could send it twice.
+Use the correlated job ID. Missing detail does not establish completion. For definition changes apply the shared policy table, then verify the actual job and result. Stop before retrying, replaying, fast-forwarding or changing a job.
 
-- Check the original append with `cratis-chronicle-record-event`.
-- Diagnose the live query connection (`cratis-arc-diagnose-live-query` skill in `cratis/arc/csharp`)
+## Not supported in this SDK
 
-## Definition change replay
-
-| Change | `Automatic` (default) | `PartialOnly` | `Manual` |
-| --- | --- | --- | --- |
-| Only adds event types with no history | No action | No action | No action |
-| Reducer adds types whose events all follow the old inputs for each affected source | Partial replay | Partial replay | Recommend partial replay |
-| Projection adds a type with history; reducer history is interleaved; mapping, key, filter or reducer implementation changes | Full replay | Recommend full replay | Recommend full replay |
-
-The setting is `observers.definitionEvolution`. Global projections are an exception: replay is refused even when a rebuild is recommended. A recommendation is not a completed rebuild. Check actual jobs with `eventStore.Jobs.GetJobs()` or Workbench and verify representative persisted state in the expected destination.
-
-For rolling projection deployments, give each release a real `ChronicleOptions.SoftwareVersion`. Versions compare by SemVer precedence without build metadata. An older registration cannot replace a newer definition, and an older full set cannot retire the newer projections. Equal, missing or invalid versions do not protect against replacement. To deliberately roll back a definition, stamp the rollback build higher than the stored version (`Cratis__Chronicle__SoftwareVersion`), then confirm the stored definition and rebuild status. The version alone does not trigger replay.
+- **Generic single-observer detail by arbitrary ID and sequence** on `Observers`: filter `GetAll()` for the checkpoint; use the typed state reads above or scoped Workbench for further inspection.
+- **Owner, subscribed event types/generations and replayability on the observer list row**: check the owning service's deployed definition and applicable handler or webhook metadata. Don't infer these from `Type`, progress or `RunningState`.

@@ -1,0 +1,32 @@
+{
+  "skill": "cratis-session-handoff",
+  "queries": [
+    {
+      "query": "I'll need several sittings for this checkout migration. Start a running note so you can pick it up after a reset.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Your context is nearly full and the test job will run overnight. Leave a checkpoint for your next session.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Start with the handoff from your previous session and continue my task from the recorded state.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Set up three concurrent sessions with separate worktrees, file claims and inboxes.",
+      "shouldTrigger": false,
+      "sibling": "cratis-orchestration-lanes"
+    },
+    {
+      "query": "Another engineer left this pull request half done. Figure out what they intended and finish their work.",
+      "shouldTrigger": false,
+      "sibling": "cratis-engineering-inherited-work"
+    },
+    {
+      "query": "Record why we chose per-site exports so future maintainers can revisit the tradeoffs after this migration ships.",
+      "shouldTrigger": false,
+      "sibling": "cratis-engineering-decision-record"
+    }
+  ]
+}

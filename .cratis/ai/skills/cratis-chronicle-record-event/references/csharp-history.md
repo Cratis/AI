@@ -1,0 +1,86 @@
+# Inspect, correct and bootstrap C# history
+
+## Read without mutating
+
+```csharp
+var packedType = store.EventTypes.GetEventTypeFor(typeof(ShipmentPacked));
+var history = await eventLog.GetForEventSourceIdAndEventTypes(shipmentId, [packedType]);
+var later = await eventLog.GetFromSequenceNumber(position, shipmentId, [packedType]);
+var erased = await eventLog.GetFromSequenceNumberWithErasedProperties(position, shipmentId);
+var metadata = await eventLog.GetMetadataAt(position);       // null if absent
+var found = await eventLog.GetMetadataAt(positions);         // dictionary by position
+var any = await eventLog.HasEventsFor(shipmentId);
+var next = await eventLog.GetNextSequenceNumber();           // not reserved
+var tail = await eventLog.GetTailSequenceNumber(shipmentId);
+var relevant = await eventLog.GetTailSequenceNumberForObserver(typeof(PackingReactor));
+var filter = new EventSequenceFilter(EventSourceId: shipmentId, EventTypes: [packedType]);
+var page = await eventLog.GetPage(EventSequencePageRequest.Forward(null, 50, filter), cancellationToken);
+var latest = await eventLog.GetLatest(20, filter);
+```
+
+Source/type history accepts stream type, stream ID and source type. Tail reads also accept those dimensions and event types; `GetTailSequenceNumberWithCancellation(cancellationToken, shipmentId)` supports cancellation. On a paged read consume `page.Events`; while `page.HasMore`, use `page.Next` with the same direction and filter. Use `Backward` for reverse navigation, `Until` on the request for an end bound. Filter by source ID/type, stream ID/type, event types and plain tags. For a missing event check the sequence and namespace as well as every filter before writing again.
+
+## Correct, close or copy
+
+Normally append a new business fact. To link a reversal to an original without replacing it, declare `[EventType, CompensationFor<ShipmentPacked>] public record PackingCancelled(string Reason);` and check the `AppendResult`:
+
+```csharp
+var reversal = await eventLog.Compensate(position, new PackingCancelled("Shipment cancelled"));
+```
+
+The original supplies the route and subject; the consumer implements the reversal. `correlationId`, `tags` and `occurred` can describe the correction. For mistaken recorded content rather than a later decision use `await eventLog.Revise(position, new ShipmentPacked(correctCount));`.
+
+```csharp
+var scope = ClosedStreamScope.ForEventSource(shipmentId);
+var closure = await eventLog.CompleteStream(scope, expectedTailSequenceNumber: observedTail);
+var closed = await eventLog.IsStreamCompleted(scope);
+var closures = await eventLog.GetClosedStreams(scope);
+```
+
+Inspect the closure result (`Result<EventSequenceNumber, CompleteStreamError>`); a tail mismatch is not success. Construct a scope from nonempty source ID/type and/or stream type/ID to choose closure dimensions. `CompleteStream(streamType, streamId)` and `IsStreamCompleted(streamType, streamId)` target a stream; omit the scope on `GetClosedStreams()` for all. A tombstone is not this guard.
+
+```csharp
+await eventLog.Redact(position, new RedactionReason(reason));
+await eventLog.Redact(shipmentId, new RedactionReason(reason), typeof(ShipmentPacked));
+Guid copyJob = await eventLog.Copy(shipmentId, targetId, typeof(ShipmentPacked));
+```
+
+Redact by position **or** source; omit the type list for the entire source. Copy optionally filters types too. Track the returned job, not just its submission.
+
+## Import historical entries
+
+Use `Cratis.Chronicle.Imports`. For a finite input call `await eventLog.Import(entries, cancellationToken: token)` with an enumerable or async enumerable. Supply original metadata on each `EventForEventSourceId`, not in its payload:
+
+```csharp
+var entry = new EventForEventSourceId(shipmentId, packed, originalCause) {
+    Occurred = occurred, CorrelationId = originalCorrelation, CausedBy = originalIdentity,
+    Generation = originalGeneration, SourceSequenceNumber = originalPosition,
+    IdempotencyKey = new IdempotencyKey(externalRecordKey)
+};
+```
+
+The target assigns new positions; the original position is provenance. Use stable entry keys across repeat imports. `ImportOptions` defaults to rejecting invalid input without committing, waiting for commit, four chunks in flight, five chunk attempts, a generated import ID and the server chunk limit. Set `OnInvalid = OnInvalidEvent.Skip` only for an explicitly partial import. `MaxEventsPerChunk` caps chunk size (server limit still applies); tune `MaxChunksInFlight` and `MaxChunkAttempts` for load and connection failures. With `WaitForCommit = false` do not equate submission with commit. Pass an `IProgress<ImportProgress>` to `Import` to track staged vs committed counts.
+
+```csharp
+await using var session = await eventLog.BeginImport(importId, cancellationToken: token);
+// Open the SAME ordered input at session.EventsAcknowledged; don't resend that prefix.
+await session.Add(ReadEntriesFrom(session.EventsAcknowledged), token);
+var imported = await session.Complete(token);
+```
+
+Begin without an ID for a new session and retain `session.ImportId`, or supply `ImportOptions.ImportId`. Subscribe to `session.Progress` while adding; `Abandon` stops instead of completing and isn't compensation for committed facts. Inspect `State`, `IsSuccess`, `EventsStaged`, `EventsCommitted`, `AlreadyAppended`, `FirstSequenceNumber`, `LastSequenceNumber`, `FailureReason`, `RejectedCount` and `Rejections` (index/type/reasons). Successful completion under skip policy still requires reconciling rejected entries.
+
+## Seed repeatable startup history
+
+```csharp
+using Cratis.Chronicle.Seeding;
+
+public class PackingSeed : ICanSeedEvents
+{
+    public void Seed(IEventSeedingBuilder builder) => builder
+        .For("demo-parcel", new[] { new ShipmentPacked(2) })
+        .ForNamespace("training").ForEventSource("training-parcel", [new ShipmentPacked(1)]);
+}
+```
+
+Discovered seeders declare globals or namespace-specific entries. `For<TEvent>` groups homogeneous events; `ForEventSource` accepts mixed types. Both accept `(id, streamType, streamId, events, eventSourceType?)`. `ForEvents(entries)` takes individual routes. Preserve membership, multiplicity and routing for idempotent reconciliation; removing a declaration doesn't retract history. For explicit bootstrap use `var seeds = store.CreateEventSeeding(); seeds.ForEvents(entries); await seeds.Register();`. Explicit global additions remain in the stored global set. Verify the history even on successful registration: check server logs for a rejected seed batch and re-register corrected entries with a fresh buffer.

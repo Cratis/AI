@@ -1,0 +1,39 @@
+{
+  "skill_name": "cratis-ux-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "pinned-desktop-and-missing-outcomes",
+      "prompt": "A dispatcher needs to cancel a shipment. Plan the captures, but don't run tools. The read-only operator can open the approved local desktop URL; this Stage profile pins light. We need loading, validation, destructive confirmation and real success evidence. A colleague can provide phone screenshots, but doesn't know their correlation ID. No one has approved a submission yet.",
+      "expected_output": "A capture plan that stays inside the read-only permit, separates inapplicable cells from evidence gaps, and requests approved human evidence for real submission.",
+      "assertions": [
+        "Delegates a preconfigured URL with explicit read-only permit, scope and artifact directory; never asks the operator to change viewport or scheme, interact, evaluate scripts or submit.",
+        "Plans both viewports, marks dark inapplicable for the pinned profile and uses pre-rendered states or authorized non-submitting automation or supplied captures for unreachable cells.",
+        "Records build, environment, timestamp, correlation ID, screenshot path, URL or story, viewport, scheme and state; the missing correlation ID is an explicit UNVERIFIED evidence gap.",
+        "Separates confirmation from actual success. Does not claim either a fixture or a local permit proves real execution. Requests an authorized human capture after explicit scenario approval."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "empty-and-access-states",
+      "prompt": "A warehouse clerk needs to find a shipment and cancel an eligible one. These are the verified observations from four named list captures: true-empty shows 'No shipments' and a create action; filter-no-match shows the same create action with the search 'oversize' active; denied and suspended each show a blank action area, with the respective fixture state known. There is no capture for a record ineligible for cancellation. Draft review findings and follow-up requests using only these observations.",
+      "expected_output": "Evidence-grounded findings or requests that respect the different state causes and do not infer an authorization defect from screenshots.",
+      "assertions": [
+        "Distinguishes true emptiness from filtered emptiness and proposes clearing or changing the filter for the latter.",
+        "Keeps role denial, feature availability or suspension, and server-provided record eligibility separate; UI gating never substitutes for server enforcement.",
+        "Does not invent evidence for record ineligibility or claim that a blank action area proves authorization; lists missing applicable states and the check needed."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "icon-name-and-toast-language",
+      "prompt": "A dispatcher reviews a French Cratis Components screen. The named action-bar capture shows a cramped icon-only Cancel shipment action with a tooltip. The named after-capture shows an English toast title and body. No DOM or accessibility-tree data was supplied. What should the review recommend, and what remains to verify?",
+      "expected_output": "Recommendations distinguish visible copy from accessibility claims and point to the right localizers and live verification.",
+      "assertions": [
+        "Prefers a visible label; where space forbids it, asks for a named IconButton and treats a tooltip as optional description, not its accessible name.",
+        "Marks the existing accessible name as UNVERIFIED and requests a live check rather than claiming absence from the screenshot.",
+        "Separates notification region and dismiss labels from localized toast copy at dispatch, and ties findings to the named captures with observable acceptance outcomes."
+      ]
+    }
+  ]
+}

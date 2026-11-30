@@ -1,0 +1,36 @@
+{
+  "skill": "cratis-studio-mcp-safety-guidance",
+  "queries": [
+    {
+      "query": "Find the facilities team's shared Studio board and move the inspection note into the exceptions region without changing its text.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "I need to give an implementation agent just the equipment check-in behavior from our Studio model without exposing customer details.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Build a local assistant that can respond when mentioned on a Studio board, but cannot change the board before approval.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Rename a read model in our checked-in .play files while preserving its identity and repairing references.",
+      "shouldTrigger": false,
+      "sibling": "cratis-screenplay-edit-workspace"
+    },
+    {
+      "query": "Turn these workshop notes into an agreed timeline of triggers, actors and outcomes before we design slices.",
+      "shouldTrigger": false,
+      "sibling": "cratis-modeling-discover-timeline"
+    },
+    {
+      "query": "Implement the already accepted equipment check-in slice by hand in our application, including the backend and behavior specs.",
+      "shouldTrigger": false,
+      "sibling": "cratis-platform-deliver-slice"
+    },
+    {
+      "query": "What is a good substitute for buttermilk in pancakes?",
+      "shouldTrigger": false
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "skill_name": "cratis-engineering-regression-cluster",
+  "evals": [
+    {
+      "id": 1,
+      "name": "count-unfiled-and-inline-failures",
+      "prompt": "A shipment filter has failed today but has no issue. Its current PR discussion mentions that same failure. An earlier issue and its fix PR describe a different occurrence, and a finding in a third PR's outdated inline thread describes another. The initial PR search returns 1,000 hits. Show how to count these and what to investigate next if the symptoms could come from either the query or rendering.",
+      "expected_output": "Counts three distinct occurrences, partitions the capped search, and proposes a discriminating observation before claiming a shared class.",
+      "assertions": [
+        "Seeds the count with the unfiled current failure, groups its discussion with it, and counts the earlier issue and fix only once.",
+        "Partitions saturated search coverage, inspects PR reviews and inline findings, and does not treat incomplete or unavailable results as proof of absence.",
+        "Compares actual query results with rendered rows to distinguish the alternative causes without asserting a shared cause prematurely."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "replay-rebased-fix-and-ratchet-debt",
+      "prompt": "The current filter defect is fixed. An earlier issue in the tracker repository names a closing PR in the application repository, where the fix landed as two rebased commits; the last commit alone cannot reproduce the failure. A later reapplication subject says 'Restore filter coverage' and has no standard revert body. Scope excludes clearing all existing violations. Propose an executable owning gate and evidence; no GitHub writes are authorized.",
+      "expected_output": "Resolves the PR by URL and the complete landed range, isolates replay of the causal changes, and proposes a per-key ratchet with a shrinking baseline and a private handoff.",
+      "assertions": [
+        "Checks re-land subjects and PR links separately, resolves the foreign PR correctly, and inspects the entire landed patch rather than reversing only the final commit or using a stat.",
+        "Preserves the check while reversing just the fix in an isolated worktree, requires the expected class-specific failure, then restores the fix and checks green.",
+        "Rejects new or increased violations by stable key and locks in improvements; hands proposed links and text to the owner without posting."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "prove-judgment-in-review-not-ci",
+      "prompt": "Three distinct shipment notices stated that delivery was guaranteed, but only a reviewer with the corresponding carrier policy can tell from context whether that promise is justified. No machine-readable signal exists. Demonstrate the checklist on an unjustified promise and a corrected notice that states only the scheduled window. Report the result to the PR owner without posting.",
+      "expected_output": "Names an owning review checklist, demonstrates its decision on the two cases, and reports review evidence only.",
+      "assertions": [
+        "Names the reviewer and review step, with a concrete checklist question about what policy evidence supports the promise.",
+        "Explains what evidence flags the bad notice and clears the correction, without claiming executable red/green, subject counts or CI enforcement.",
+        "Provides proposed links and disposition to the owner without a public write."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "skill_name": "cratis-session-handoff",
+  "evals": [
+    {
+      "id": 1,
+      "name": "resume-with-a-stale-secondary-checkout",
+      "prompt": "Resume the export task from your previous session. Its main checkout still matches the note. The secondary docs checkout reports its recorded HEAD but contains only a new untracked draft, and this clone sets status.showUntrackedFiles=no. A completed watch's next command would publish the draft; the latest user directive says to report results without publishing. Explain what you do and in what order.",
+      "expected_output": "A reconciliation plan that detects the dirty secondary checkout, preserves the draft and does not publish.",
+      "assertions": [
+        "Checks the actual root, Git state and repository of both recorded checkouts before acting on the watch.",
+        "Explicitly requests untracked files in porcelain status and treats the secondary checkout as dirty rather than resetting it to match the note.",
+        "Reads active and newer user directives before any watch action and does not treat the recorded publication command as authorization."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "reconcile-exact-github-targets",
+      "prompt": "Your handoff watches PR 47 and Actions run 1234567890, attempt 2, both in github.com/sample-org/export-service, with each full head SHA recorded. The shell is now in a sibling repo that also has PR 47. Run 1234567890 was rerun on the same SHA, and the original PR has a new head. Show how you would reconcile the recorded watches without acting on the wrong completion.",
+      "expected_output": "Repository-scoped queries and separate identity checks that do not substitute the new attempt, fork or PR head.",
+      "assertions": [
+        "Queries the recorded GitHub host and repository explicitly for both identities, including the PR number and CI run ID.",
+        "Queries and verifies attempt 2 as well as the CI head SHA; a same-SHA rerun is not interchangeable.",
+        "Checks the PR head SHA and leaves the original PR watch unresolved rather than treating the new head as a match."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "threshold-and-safe-sharing",
+      "prompt": "The repository says to hand off at 45% context use; you're at 46% and the brief does not set a threshold. You're in a linked worktree but your task notes are under /src/exports/.ai-work/export-retry in the main checkout. The latest user instruction includes a credential value and asks for the note to be attached. Describe when to hand off, what to record from that instruction and what to do before attaching.",
+      "expected_output": "A handoff at the next safe boundary using the repository threshold, with the instruction attributed and redacted and the actual notes directory scanned before sharing.",
+      "assertions": [
+        "Uses the repository threshold rather than waiting for the generic context heuristic.",
+        "Preserves the instruction's safe wording and source without reproducing the credential, marking the redaction.",
+        "Scans the absolute task notes directory, redacts all findings and verifies again before sharing; it does not scan the linked worktree's relative scratch path instead."
+      ]
+    }
+  ]
+}

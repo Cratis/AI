@@ -1,0 +1,8 @@
+[
+  {"query":"In our TypeScript package, the reminder planner specs pass alone but fail together: a shared given context's send stub records two calls. Repair the direct behavior specs.","shouldTrigger":true},
+  {"query":"Add a Vitest case beside our TypeScript parcel serializer to prove that a round trip preserves an explicitly empty list.","shouldTrigger":true},
+  {"query":"I want to test just the price calculation inside our TypeScript Arc command handler. Call it directly with its prepared unit price and discount; do not start the app.","shouldTrigger":true},
+  {"query":"Prove that the Node Arc command pipeline invokes our validator and refuses a request before the handler runs.","shouldTrigger":false,"notes":"cratis-arc-testing-typescript"},
+  {"query":"Mount the React shipment screen and prove that a denied submit remains visible with the form open.","shouldTrigger":false,"notes":"cratis-specifications-test-application-ui"},
+  {"query":"Write a C# spec isolating the calculation inside our shipping cost service with doubles for its collaborators.","shouldTrigger":false,"notes":"cratis-specifications-isolate-behavior"}
+]

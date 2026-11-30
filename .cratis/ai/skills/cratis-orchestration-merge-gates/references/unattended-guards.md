@@ -10,7 +10,9 @@ box.
 ## The no-prompt contract
 
 - Every command runs without a terminal prompt: explicit flags, values passed
-  by argument or environment, stdin closed (`< /dev/null`).
+  by argument or environment, stdin closed (`< /dev/null`). Set
+  `GH_PROMPT_DISABLED=1` for the GitHub CLI and `GIT_TERMINAL_PROMPT=0` so Git
+  fails instead of asking for credentials.
 - Every command has a deadline. A hung command is killed by its box, not
   waited on.
 - A hook that would ask is a blocker, not an obstacle. Never loosen a hook,
@@ -26,9 +28,9 @@ a brief may override within those bounds. The queue wait is set by the brief.
 
 | Box | Value from | Action at the limit |
 |---|---|---|
-| Targeted check | placeholders.md | Stop and diagnose |
-| Build or test phase | placeholders.md | Stop and diagnose; longer needs approval |
-| Detach threshold | placeholders.md | Run detached; do not wait |
+| Targeted check | Lanes defaults | Stop and diagnose |
+| Build or test phase | Lanes defaults | Stop and diagnose; longer needs approval |
+| Detach threshold | Lanes defaults | Run detached; do not wait |
 | Queue wait | the brief | Send a `blocked` message |
 
 ## A silent command is diagnosed
@@ -46,8 +48,8 @@ blocking watch described in `cratis-engineering-ci-gates` holds the wait.
 
 ## Checkable example
 
-Set the repository and PR number first. Use the harness's 120-second command
-limit for this read-only inspection:
+Set the repository and pull request number first. Run this read-only
+inspection within the targeted-check time box:
 
 ```sh
 GH_PROMPT_DISABLED=1 gh pr view "$pr" --repo "$repo" --json state,headRefOid < /dev/null
@@ -56,3 +58,5 @@ GH_PROMPT_DISABLED=1 gh pr view "$pr" --repo "$repo" --json state,headRefOid < /
 Expect exit 0 and the state and head SHA. Any failure or timeout blocks that
 check. GitHub CLI prompt suppression does not authorize a merge or bypass a
 hook; only the designated merge owner may act on the verified state.
+
+If the brief uses GNU `timeout`, status 124 normally means its deadline expired. `timeout` is not installed on every platform; where it is missing, use the harness's command limit. A harness may report a timeout differently. In either case record a timeout, stop and diagnose; do not count it as a gate result.

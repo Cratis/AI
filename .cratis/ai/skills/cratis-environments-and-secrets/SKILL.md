@@ -1,127 +1,265 @@
 ---
 name: cratis-environments-and-secrets
-description: Use when a Cratis project needs named environments, per-environment configuration values or secrets, or when a Screenplay model's environment keys must be filled. Not for operating on a Chronicle server context (use cratis-chronicle-cli-operations).
+description: Use when creating or targeting a named Cratis project environment, supplying or rotating Screenplay settings and secrets, choosing a secrets provider, or checking required keys before cratis run. Not for Chronicle server contexts or event-store selection; use cratis-chronicle-cli-operations instead.
 license: MIT
 ---
 
 # Cratis environments and secrets
 
-A Screenplay model is the same in every environment. What it needs to run (a client id, an SMTP
-host, a signing key) is not. A project keeps that in **named environments**, one committed file
-per environment next to the model. The keys the model needs come from its declarations.
+## Contents
 
-This is not a Chronicle server context: `cratis context` and `-e/--event-store` on `chronicle`
-commands belong to `cratis-chronicle-cli-operations`.
+- How environments work
+- The secrets contract
+- Default path
+- Keys a model needs
+- What cratis run does with an environment
+- Choosing a secrets provider
+- Capability catalog
+- Verify
+- Route near misses
+
+## How environments work
+
+A Screenplay model stays the same across deployments. Its settings and secrets vary by
+**named environment**: one `.cratis/environments/<name>.yaml` file beside the model.
+
+- **Entries.** Each key holds a plain value, a `secure:` value (encrypted by the passphrase
+  provider, safe to commit) or a `ref:` (the value lives in a vault; the file holds only the
+  reference). These protect storage, not runtime delivery. File shape and vault naming:
+  [environment file](references/environment-file.md).
+- **Project root.** Discovery walks up to the nearest `.cratis` folder (ignoring the one in the
+  home folder), then the nearest Git root, then falls back to the starting folder. Environment
+  commands and host-side extension registry lookup start from the current directory; `cratis run`
+  resolves runtime values starting from the model's folder. Use the same project for both.
+- **Names** are 1-64 characters: ASCII letters, digits, `.`, `_` and `-`, starting with a letter
+  or digit, without `..`.
+- **The environment in effect**, in order of precedence: explicit `--environment` (`-e` where
+  supported), `CRATIS_ENVIRONMENT`, the user's selection in `.cratis/local/selected-environment`,
+  then `development`. The selection is per user; `env select` cannot override the variable.
+  `cratis init`, `cratis env init`, `cratis env select` and a `cratis run` that writes local mail
+  add `.cratis/local/` to `.gitignore`.
+- **Creating does not select.** `env init` takes the target name as an argument; pass `-e <name>`
+  on subsequent commands that resolve it. `config` exits `1` if that environment has no file.
+- **Passphrase access is lazy after creation.** Storing, revealing or moving passphrase secrets
+  may need it; presence checks and plain values do not.
+- **No prompt without a person at a terminal.** When the terminal is not interactive, the CLI
+  detects a coding-agent session, or `CRATIS_NONINTERACTIVE` is set, it never prompts: a command
+  that needs a passphrase, a new passphrase, a secret value or a confirmation it was not given
+  exits `5`. An agent hands such a command to the person to run in their own terminal, or relies
+  on passphrase variables already set in its session.
+- **Keys** are case-sensitive and must be nonblank, with no control characters.
+
+This is not a Chronicle server context. On `chronicle` commands `-e` means `--event-store`; use
+the long `--environment` there.
 
 ## The secrets contract
 
-- **A secret enters only through stdin or the hidden prompt.** Never as an argument (it lands in shell history and the transcript).
-- **An agent never runs `cratis config get <key> --show-secret`** and never prints a secret by
-  any other route. Without the flag a secret prints as `[secret]`, which is the form to use.
-- **An agent does not receive the value to set.** When a secret is needed and the person has not
-  provided it through a channel the agent cannot read, ask them to run the `--secret` command in
-  their own terminal. Do not ask them to paste it into the chat.
-- **A passphrase is not a value to hold.** It comes from `CRATIS_PASSPHRASE`, the file named by
-  `CRATIS_PASSPHRASE_FILE`, or the hidden prompt. Never write one to a file in the repository,
-  and never export one inline in a command.
+- **A secret enters only through stdin or the hidden prompt**, never as an argument (shell
+  history and the transcript keep arguments). `config set <key> --secret` rejects an argument.
+- **Check presence without values.** Use `--requires`; `set` means the key exists, not that it
+  is protected, resolvable or correct. Verify storage kind separately. An agent never runs
+  `config get --show-secret` and never reads an unverified entry with `config` or `config get`:
+  these print entries stored as plain text, including misclassified credentials.
+- **Keep credentials out of the conversation.** Have the operator enter secrets at a hidden
+  prompt or feed stdin from approved secret injection with no command tracing. Never ask for a
+  paste into chat. Supply passphrases from an approved variable, file or hidden prompt, never
+  inline on the command line or from a tracked file. Never reuse development credentials in production.
+- **Stop at a guard refusal.** Do not retry through a different command, file edit or tool to
+  bypass it. Redact before archiving anything; see [transcript safety](references/transcript-safety.md).
 
-## Files and selection
+## Default path
 
-Each environment is `.cratis/environments/<name>.yaml`; a name is a safe file name such as
-`development`, `staging` or `customer-x`. Entries are a plain `key: value`, a `secure: <base64>`
-secret encrypted by the passphrase provider (safe to commit), or a `ref:` to a vault. The file
-never holds a clear-text secret. Read [environment file](references/environment-file.md) for the
-exact shape.
+Names in examples are illustrative. Start in the project containing the model. Choose one
+explicit target for the whole operation, including commands given to an operator.
 
-The environment in effect is, in order: `--environment <name>` (`-e` on `env` and `config`),
-`CRATIS_ENVIRONMENT`, the user's selection in `.cratis/local/selected-environment` (not committed), then
-`development`. On Chronicle commands `-e` means `--event-store`; use `--environment` there.
+1. Create the target (`cratis env init staging`) if absent. The passphrase provider needs a new
+   passphrase now; if none is supplied, the operator runs the command and confirms it at the hidden
+   prompt. `cratis env ls -e staging` should list it as selected by the explicit option.
+2. For a model with extensions, restore its locked contracts:
+   `cratis extension restore --locked --root ./model -e staging`. Provision private registry
+   credentials in that same environment first. Then run `cratis config --requires ./model -e staging`.
+   Fix compile errors and unresolved contracts before relying on the list.
+3. Set only known non-sensitive settings as plain values. For credentials, give the operator the
+   exact secret commands with the target and project directory, not just the key names:
 
-## Commands
+   ```bash
+   cratis config set systems.Payments.accountId demo-account -e staging
+   # In the operator's terminal, from the same project:
+   cratis config set authentication.providers.GitHub.clientSecret --secret -e staging
+   cratis config set secrets.PaymentKey -e staging
+   ```
 
-```bash
-cratis env init                          # creates "development"
-cratis env init production --secrets-provider azurekeyvault://<vault>
-cratis env select production
-cratis env ls
-cratis config set auth:clientId <client-id>
-cratis config set smtp:password --secret # reads stdin or a hidden prompt
-cratis config get smtp:password          # [secret]
-cratis config                            # list; secrets show as [secret]
-cratis config --missing ./model          # keys the model needs and the environment lacks
-```
+4. Re-run `cratis config --requires ./model -e staging` for presence, then check storage kinds and
+   the proposed commit as described in Verify. Expect exit `0` when fully provisioned. For an
+   intentional local mail pickup run, compare against the mail exception below; do not add dummy
+   SMTP credentials to make the inventory pass.
+5. Commit only verified environment files and never `.cratis/local/`. Run `cratis run ./model -e staging`
+   in the foreground and check that the sandbox starts. If it does not, use missing-key or startup
+   diagnostics, not a bulk dump of configuration.
 
-| Command | Purpose |
-|---|---|
-| `cratis env init [name]` | Create an environment; `--secrets-provider` picks where secrets live. |
-| `cratis env select <name>` / `ls` / `rm <name>` | Select for this user, list (the one in effect is marked), remove (confirms; `--yes` skips). |
-| `cratis env change-secrets-provider <uri>` | Move every secret to another provider; the file never holds clear text in between. |
-| `cratis env change-passphrase` | Re-encrypt every secret under a new passphrase and salt. |
-| `cratis config set <key> <value>` | Set a plain value. |
-| `cratis config set <key> --secret` | Set a secret. |
-| `cratis config get <key>` / `rm <key>` | Read (secrets masked) / remove (also from the vault). |
-| `cratis config [--missing <path>]` | List keys, or the keys a model needs that are absent. |
+## Keys a model needs
 
-All accept `-o json`. Exit codes: `0` success, `1` not found, `4` authentication failed (wrong
-passphrase), `5` validation, including any key missing under `--missing`.
+The keys come from the model's declarations; the convention is Screenplay's. Secrets marked
+"secret" must be set with `--secret` - only `secrets.` keys become secrets automatically.
 
-## Extension settings and secrets
-
-A Screenplay system realized by an extension needs values that belong to the environment, not the model. The model says where each value comes from; the environment holds the value. Never put a value in the model, the lock or a brief.
-
-| The model says | Environment key | Kind |
+| Key | Kind | Required when |
 |---|---|---|
-| Nothing about a setting the extension's contract declares | `systems.<System>.<setting>` | Secret when the contract declares the setting `secret`, otherwise plain |
-| `secret <Name>`, used by `setting <name> from secret <Name>` | `secrets.<Name>` | Always a secret; one value for every system that maps it |
-| `setting <name> = <literal>` (non-secret settings only) | `systems.<System>.<name>` | Optional; the environment value overrides the literal |
+| `authentication.providers.<Identity>.clientId` | setting | Every identity provider. `<Identity>` is the provider's `name` alias, else the provider name; renaming the alias renames the keys. |
+| `authentication.providers.<Identity>.clientSecret` | secret | Every identity provider. |
+| `authentication.providers.<Identity>.tenantId` | setting | `EntraId` providers. |
+| `authentication.providers.<Identity>.authority` | setting | `OpenId` providers. |
+| `onboarding.email.sender` | setting | The model declares `onboarding`. |
+| `onboarding.email.server.host`, `.server.port`, `.server.username` | setting | The model declares `onboarding`. |
+| `onboarding.email.server.password` | secret | The model declares `onboarding`. |
+| `secrets.<Name>` | secret | The model declares `secret <Name>`; one value serves every system that maps it. |
+| `systems.<System>.<setting>` | secret if the unmapped extension setting's contract says so | Supply an unmapped setting, or override a public `setting <name> = <literal>`. Use `secrets.<Name>` for a named-secret mapping, not a `systems.` override. |
+| `extensions.registry.<host>.token` | secret | Use token authentication to fetch private extension packages. Host-side lookup happens on challenge; include a non-default port for host-side lookup only. |
+| `extensions.registry.<host>.username` | setting | Supply a username for username/password authentication instead of a token. |
+| `extensions.registry.<host>.password` | secret | Supply the password for that username. |
+| `extensions.registry.<host>.bearer-realm-authority` | setting | Host-side OCI client only (`extension restore` and `run` admission): allow credentials to a trusted cross-authority token service at this exact HTTPS origin (no path or query); otherwise it is contacted anonymously. Not forwarded to Stage. |
+| `extensions.npm.registry` | setting | Set an alternate npm registry for host resolution and Stage. Never embed credentials: the URL travels in Docker arguments. |
 
-```bash
-cratis config --requires ./model                 # keys, kind (setting or secret), set or missing; never prints a value
-cratis config set secrets.StripeKey              # always stored as a secret; stdin or hidden prompt
-cratis config set systems.Payments.accountId acct_123
-cratis run ./model -e development
-```
+Model-side mistakes (a malformed or duplicate `secret` declaration, an unknown or unused secret,
+an unknown or duplicate setting mapping, a literal on a secret setting, a secret on a public
+setting) are compile errors, `PLAY0990` to `PLAY0997`; fix them in the model, not in the
+environment.
 
-- A key under `secrets.` is stored as a secret with or without `--secret` and is never read from an argument.
-- `--requires` exits `5` while any key is missing, and when an extension is not restored, because its contract's settings cannot be known. `--missing` remains the narrower check.
-- `activation always` or `activation on demand [idle after <n> <unit>]` on the system overrides the extension contract's default; neither is an environment key.
-- A literal on a `secret` setting, an unknown setting, an unused secret and a duplicate mapping are errors (`PLAY0990` to `PLAY0997`).
-- Registry credentials for private extension packages are environment keys too: `extensions.registry.<host>.token`, or `.username` with `.password`, set as secrets. For authoring those packages, use the `cratis-screenplay-author-extension` skill (in `cratis/v2/application`).
-- `cratis run` hands the Stage the settings and secrets of the admitted extensions; read the CLI environments and `run` pages for details rather than assuming.
+## What cratis run does with an environment
+
+For a model with `authentication` or extensions, `cratis run -e <name>` resolves values before
+starting containers. A missing required key stops the run with key names and exit `5`; if the
+file is absent, all applicable keys are missing. The CLI resolves required values plus provider
+extras under declared identity prefixes, `systems.` and `extensions.` entries, and applicable mail keys.
+Any protected value read must be unlocked through its provider.
+
+- **Mail is opt-in.** If `onboarding.email.server.host` is present, onboarding needs all its
+  mail keys and uses SMTP. Without a host, the run excludes mail requirements, reads the sender
+  if set, and saves `.eml` files to `.cratis/local/mail`. Model presence reports still include
+  declared onboarding mail requirements regardless of the host.
+- **Auth and mail use files.** AuthProxy gets provider values and Stage gets mail values from
+  separate read-only mounts, one value per file. In that stack Stage gets `CRATIS_ENVIRONMENT`
+  and `CRATIS_SECRETS_DIRECTORY` for its files. Run directories and files use `0700` and `0600`
+  respectively on Unix; those modes do not apply on Windows. Cleanup is best-effort: treat
+  leftover directories and local mail as sensitive.
+- **Stage extensions use variables.** `systems__<System>__<setting>` goes into a temporary
+  Docker environment file when mapped to a named secret or declared secret by an unmapped setting's
+  contract. Ordinary settings (including overrides of literals) go in Docker arguments even if
+  stored using `--secret`. For a credential, use a secret contract and, for an explicit model
+  mapping, a named secret; never put it in an ordinary override. Docker environment variables
+  remain visible to privileged inspection. The environment file uses `0600` on Unix.
+- **Stage registry forwarding** puts token/password and username in the same Docker environment
+  file, but does not forward `bearer-realm-authority`. Do not rely on the host-side trust setting
+  for Stage fetches. A multiline value in this file or a forwarded registry host with a port
+  fails the run before containers start.
 
 ## Choosing a secrets provider
 
-Default to **passphrase** for a project with one team and a committed environment file. Choose a
-vault when secrets must not travel with the repository or are shared with a cluster.
+Default to **passphrase** for a team sharing an encrypted file. Choose a vault to keep secrets
+out of the repository or manage them centrally. Set the provider at `env init`; migrate it with
+`env change-secrets-provider`.
 
 | Provider | Use when | Credentials come from |
 |---|---|---|
-| `passphrase` (default) | Secrets are committed encrypted (AES-256-GCM, key derived per environment). | `CRATIS_PASSPHRASE`, `CRATIS_PASSPHRASE_FILE` or a prompt. |
-| `azurekeyvault://<vault>` | The team already runs Azure Key Vault. | `DefaultAzureCredential` (Azure CLI login, managed or workload identity). |
-| `hashivault://<address>/<mount>[/<path>]` | The team runs HashiCorp Vault KV v2. `hashivault+http://` is for a development server. | `VAULT_TOKEN`, or `VAULT_ROLE_ID` and `VAULT_SECRET_ID`, or `VAULT_K8S_ROLE`. |
+| `passphrase` (default) | Secrets travel encrypted with the repository. AES-256-GCM; key from PBKDF2-SHA256 with a per-environment salt (600,000 iterations); each ciphertext is bound to its key. | `CRATIS_PASSPHRASE`, `CRATIS_PASSPHRASE_FILE`, or the hidden prompt. |
+| `azurekeyvault://<vault>` | The team runs Azure Key Vault. `<vault>` is a name (`<name>.vault.azure.net`), a host or a URL; `azure-keyvault://` is an alias. | The default Azure credential chain: Azure CLI login, managed identity, workload identity. |
+| `hashivault://<address>/<mount>[/<path>]` | The team runs HashiCorp Vault with a KV v2 mount. HTTPS; `hashivault+http://` only for a development server. | `VAULT_TOKEN`, else `VAULT_ROLE_ID` + `VAULT_SECRET_ID`, else `VAULT_K8S_ROLE` with the token in `VAULT_K8S_TOKEN_FILE` (default: the pod's service-account token). `VAULT_AUTH_MOUNT`, `VAULT_NAMESPACE` adjust auth mount and namespace. |
 
-`cratis run` on a model with `authentication` resolves the selected environment (or `-e <name>`)
-before starting Docker, hands the provider and onboarding values to the AuthProxy and Ante
-containers, and stops with exit `5` listing the missing keys, never their values. A mail
-server is optional: without `onboarding.email.server.host`, emails are written as `.eml` files.
+## Capability catalog
 
-## Pitfalls
+`env` and `config` use exit `0` for success, `1` for environment/key not found, `3` for an
+unavailable vault secret, `4` for a wrong passphrase (do not guess or retry in a loop), and `5`
+for validation. Common options:
 
-- Setting a secret with `cratis config set smtp:password <value>` stores a plain value and leaks it. Always add `--secret` and pipe or prompt.
-- Committing a `.cratis/local/` folder: it holds the personal selection and is git-ignored by `cratis init` and `cratis env select`.
-- Wrong passphrase is exit `4` before anything is decrypted; do not retry it in a loop.
-- `cratis config --missing` on a model that does not compile exits `5` and names the first errors; fix the model first.
-- A key added to the model later is missing from existing environments; re-run `--missing` per environment.
+- `-o/--output <table|plain|json|json-compact>` selects human or structured output.
+- `-q/--quiet` selects reduced output where supported; it is **not** a redaction option.
+- `--debug` requests CLI diagnostics; avoid it in transcripts because connection details may appear.
+
+### Environments (`cratis env`)
+
+| Command | What it does, and when |
+|---|---|
+| `env init [NAME]` | Create an environment (`development` without a name); exit `5` if it exists. Does not select it. The passphrase provider asks for the new passphrase here. |
+| `env init [NAME] --secrets-provider <spec>` | Create it on a vault: `azurekeyvault://...` or `hashivault://...`. |
+| `env select <NAME>` | Record this user's selection; exit `1` if the environment does not exist. |
+| `env ls` | List environments: name, selected marker, provider, and what selected it (`Option`, `EnvironmentVariable`, `SelectionFile`, `Default`). |
+| `env rm <NAME>` | Remove the file, clear a selection of it, and delete its `ref:` secrets from the vault. Asks to confirm; non-interactive runs need `-y/--yes` or exit `5`. |
+| `env change-passphrase` | Passphrase provider only (exit `5` otherwise): re-encrypt every secret under a new passphrase and a new salt. Needs the current passphrase and a new one. |
+| `env change-secrets-provider <spec>` | Move every secret to another provider (`passphrase`, `azurekeyvault://...`, `hashivault://...`). Reads through the current provider, writes through the new one; moving to `passphrase` asks for a new passphrase. Reports moved and removed counts and warnings. |
+
+`env ls`, `env change-passphrase` and `env change-secrets-provider` act on the environment in
+effect and take `-e/--environment`; `init`, `select` and `rm` take the name as an argument.
+
+Provider moves can delete the old vault entry after saving the new file. This applies across
+provider kinds, across different Azure hosts, and when a matching endpoint has a changed mount,
+namespace or reference. Different HashiCorp endpoints are treated as possibly the same and the
+old entry is retained; inspect warnings by name and verify separation before manual cleanup.
+Do not migrate between DNS aliases of the same Azure vault: different hosts are treated as distinct.
+If any cleanup fails, reread storage metadata before retrying; the new file may already be in place.
+
+### Values and secrets (`cratis config`)
+
+| Command | What it does, and when |
+|---|---|
+| `config` (or `config list`) | List keys and their values; entries stored as secrets show as `[secret]`. Only for known-safe configuration, never a bulk inspection of unverified files. |
+| `config --requires <model>` | Default presence check. Compiles a `.play` file or model folder and lists keys, expected kind, status and description, never environment values. Exits `5` for missing keys, compile errors or unresolved contracts. Takes precedence over `--missing`. |
+| `config --missing <path>` | Print only missing keys and exit `5` if any. For a model it does not report unresolved contracts; prefer `--requires` there. For an independent list, `.json` accepts an array of strings or an object with a `keys` array of strings; other key-list files accept one key per line, ignoring blanks and `#` comments. |
+| `config set <KEY> <VALUE>` | Set only a non-sensitive value. Replacing a vault secret with a plain value deletes its old reference from the vault; omitting the value on a plain write exits `5`. |
+| `config set <KEY> --secret` | Set a secret from stdin (trailing newline dropped) or a hidden prompt. An argument value or an empty value exits `5`. |
+| `config set secrets.<Name>` | A named secret: always stored as a secret, with or without `--secret`, so it also rejects an argument value. |
+| `config get <KEY>` | Read a value only after verifying it is non-sensitive. Plain entries print verbatim; entries stored as secrets print `[secret]`. Exit `1` if not set. |
+| `config get <KEY> --show-secret` | Resolve and print a secret. For a person at their own terminal only; an agent never runs it. |
+| `config rm <KEY>` | Remove a key; a `ref:` secret is deleted from the vault too. Exit `1` if not set. |
+
+All `config` commands act on the environment in effect and take `-e/--environment`.
+
+### Passphrase sources
+
+| Source | Used for |
+|---|---|
+| `CRATIS_PASSPHRASE` | The current passphrase, first choice. |
+| `CRATIS_PASSPHRASE_FILE` | A file holding the current passphrase (trailing newline dropped); a missing file exits `5`. |
+| Hidden prompt | Last resort, interactive terminals only; otherwise the command exits `5`. |
+| `CRATIS_NEW_PASSPHRASE`, `CRATIS_NEW_PASSPHRASE_FILE` | The new passphrase for `env change-passphrase`, a move to `passphrase`, and `env init`. Otherwise a prompt asks twice. Only `env init` falls back to `CRATIS_PASSPHRASE`/`CRATIS_PASSPHRASE_FILE` for it. |
+
+### Other consumers
+
+- `extension restore -e/--environment <name>` targets the named environment for host registry lookup.
+- `extension restore --root <path>` selects the model folder; use it if running from elsewhere.
+- `extension restore --locked` requires pinned references and never rewrites the lock; omit only
+  when authorized to resolve and pin new references.
+- `extension restore --source <folder|oci://host/prefix>` fetches from a vendored folder or mirror;
+  use it only when the project has an approved alternate package source.
+- `run -e/--environment <name>` targets registry lookup and runtime configuration. Use the model
+  folder for extensions so the lock file ships with it. `--detach` is rejected for models with
+  authentication, onboarding or extensions; use a foreground run for these.
+- `screenplay environment [<path>]` inventories model keys without checking an environment.
+  Without extension contracts it cannot list unmapped `systems.` settings; use `config --requires`.
+- `screenplay environment --format <text|json>` chooses the human-readable list (`text`, the
+  default) or structured JSON for tools.
+- Programmatic environment-file access is C#-only; see Reading environments in code in your
+  language reference.
+
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
 ## Verify
 
-1. `cratis env ls` marks the environment you intend; `cratis config -e <name>` lists the expected keys.
-2. `cratis config --missing <model-folder> -e <name>` exits `0` (`echo $?`).
-3. `git diff` on `.cratis/environments/` shows only plain values, `secure:` or `ref:` entries, and no clear-text secret.
-4. No command in the session used `--show-secret`, and no secret appears in the transcript.
+Recheck every target after a model rename. If `env` or `config` is absent, see If env or config
+is missing in the environment file reference.
+
+1. `cratis env ls -e <name>` shows the intended environment and source `Option`.
+2. Run `cratis config --requires <model> -e <name>` for every target. Expect `0` for fully
+   provisioned targets; for intentional pickup, only the mail keys may be missing.
+3. Verify expected secrets are stored as `secure:` or `ref:` and plain entries are known to be
+   non-sensitive. Check the working file before running; check the staged snapshot before committing.
+   Use the metadata-only procedure in [transcript safety](references/transcript-safety.md), not raw
+   file reads or patch output. Verify nothing under `.cratis/local/` is tracked or staged.
+4. No secret-revealing command was run and no credential or passphrase was printed, recorded or
+   staged. If exposure is suspected, stop and treat it as an incident rather than testing by printing.
 
 ## Route near misses
 
 - Chronicle server contexts and operations: `cratis-chronicle-cli-operations`.
-- The model's `authentication` and `onboarding` blocks and their keys: cratis-screenplay-authentication-and-onboarding (`cratis/screenplay`).
-- Running the application with the resolved values: `cratis-onboarding-runtime` (in `cratis/modeling/screenplay-stage`) for the cluster; the `cratis-stage-render-slice` skill (in `cratis/stage`) for Stage rendering.
+- Declaring `authentication` and `onboarding` in the model: `cratis-screenplay-authentication-and-onboarding`.
+- Declaring `secret`, `setting` and `activation` lines, and restoring extensions: `cratis-screenplay-author-extension`.
+- Proving a deployed host's Chronicle binding: `cratis-platform-configure-environment`.
+- Running onboarding in a cluster: `cratis-onboarding-runtime`.

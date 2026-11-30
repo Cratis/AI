@@ -1,58 +1,364 @@
-# C#: expose a model-bound Arc query
+# Expose an Arc query in C#
 
-Prerequisite: an Arc host with the storage integration for the read model registered.
+## Contents
 
-Connect MongoDB with `WithMongoDB()` before resolving the collection. Start with the existing `Author` projection; it already owns the row shape and event mapping. Mark the record `[ReadModel]` if it is not already marked and add this public static method. Import `Cratis.Arc.Queries.ModelBound` for the attribute and `MongoDB.Driver` for the collection. Arc supplies the collection; it is not a client argument.
+- Declare a read model and its queries
+- Method requirements
+- Return shapes
+- Arguments and injected services
+- Route and HTTP method
+- Observable sources
+- Chronicle-backed read models
+- Query filters
+- Renderers
+- Read-model interceptors
+- Emission guards
+- Row narrowing
+- Options
+- Date-sensitive live queries
+- Run a query in process
+- Not supported in this SDK
 
-```csharp
-public static IEnumerable<Author> AllAuthors(IMongoCollection<Author> collection) =>
-    collection.Find(_ => true).ToList();
-```
+`ParkingPermit`, `PermitId` and the other names below are illustrative; use the application's own domain language.
 
-Register an author and check that calling the query returns the known `Id` and `Name`.
+## Declare a read model and its queries
 
-## Choose a live query when an open view must stay current
+In an ASP.NET Core Arc host, reference `Cratis.Arc.MongoDB` for this example and configure its database. Import `Cratis.Arc`. Before building the app call `builder.AddCratisArc(configureBuilder: arc => arc.WithMongoDB());`; on the built app call `app.UseCratisArc();`. Enable WebSockets before that call if serving live queries. Other providers only need to supply the dependencies the query actually requests.
 
-Replace the snapshot method with this method and import `System.Reactive.Subjects`:
-
-```csharp
-public static ISubject<IEnumerable<Author>> AllAuthors(IMongoCollection<Author> collection) =>
-    collection.Observe();
-```
-
-Subscribe to `AllAuthors`. Check its first list, register an author, then check that the same subscription delivers the new `Id` and `Name`.
-
-## When the first result is empty or changes never arrive
-
-- **The first result looks empty:** a ready, successful frame with `data: []` is a valid list. If no initial frame is ready, keep it pending or show the transport failure; do not show an empty list.
-- **Initial rows load but changes never arrive:** verify MongoDB supports change streams and check the live response before changing the projection or adding client polling.
-
-## When the caller wants one graph snapshot
-
-Start with registered graph views and the graph projection's existing `Group`, `Person` and `MemberOf` declarations. Import `Cratis.Chronicle.Graphs` and `Cratis.Arc.Queries.ModelBound`. Anchor a view at the root node; follow the edge only for the member the caller needs:
+A read model is a type marked `[ReadModel]`. Each public static method that returns the read model, a collection of it, or a supported wrapper becomes a query. The data source and any other service arrive as method parameters.
 
 ```csharp
-[ViewOf<Person>]
-public record MemberSummary(PersonId Id, PersonName? Name);
+using System.Reactive.Subjects;
+using Cratis.Arc.Queries.ModelBound;
+using MongoDB.Driver;
 
-[ReadModel, ViewOf<Group>]
-public record GroupWithMembers(GroupId Id, [Follows<MemberOf>] IReadOnlyList<MemberSummary> Members)
+namespace Parking.Permits.Listing;
+
+[ReadModel]
+public record ParkingPermit(PermitId Id, ZoneName Zone, DateOnly ValidUntil)
 {
-    public static Task<GroupWithMembers?> ById(GroupId id, IGraph graph) =>
-        graph.Nodes<GroupWithMembers>().Where(g => g.Id, id).FirstOrDefault();
+    public static IQueryable<ParkingPermit> AllPermits(IMongoCollection<ParkingPermit> collection) =>
+        collection.AsQueryable().OrderBy(permit => permit.Id);
+
+    public static Task<ParkingPermit?> PermitById(PermitId id, IMongoCollection<ParkingPermit> collection) =>
+        collection.FindByIdAsync(id);
+
+    public static ISubject<IEnumerable<ParkingPermit>> PermitsInZone(ZoneName zone, IMongoCollection<ParkingPermit> collection) =>
+        collection.Observe(permit => permit.Zone == zone);
 }
 ```
 
-Expect `null` for a missing group, an empty list for an existing group with no members. A relation filter selects matching **roots**, not a subset of each root's members. Return this as a finite query; it isn't a live subscription. For a path of unknown length, use parameterized Cypher with a tenant-scoped `IGraphSession` rather than expanding a recursive view. In shared-database mode the session alone does not isolate raw Cypher: restrict every matched node and relationship to the trusted namespace or keep the typed view. For an ordinary list or a single document by ID, don't add a graph just to populate a DTO.
+With the host's default route settings this maps `GET /api/parking/permits/listing/all-permits`, `.../permit-by-id?id=<value>` and `.../permits-in-zone?zone=<value>`. The route is the API prefix, the namespace segments in kebab case (minus the segments the host skips), and the method name in kebab case.
 
-## Avoid
+## Method requirements
 
-- Do not materialize `Observe()` into a list; subscribers need subsequent deliveries.
-- Do not expose helper methods as public static queries; keep helpers private.
-- Use `ISubject<IEnumerable<Author>>` for this .NET observable list; a finite query does not need a subject.
+- The declaring type has `[ReadModel]`.
+- The method is `public static` and non-generic. Internal and private methods are never exposed.
+- The method returns the declaring read model in one of the supported shapes.
+- The method has no parameter of the read model's own type (nullable or not). Such a method is a fold or helper, never a query.
 
-## Routes, transformations and time
+Every eligible method is a query by convention. When the type also holds query-shaped helpers that must stay private to the server, switch to explicit selection:
 
-- **Route:** Arc derives the route. To set it, put `[Path("/api/authors")]` (`Cratis.Arc.Queries.ModelBound`) on the query method; not ASP.NET `[Route]`, which a model-bound query does not read.
-- **Per-caller transformation:** implement `IInterceptReadModel<Author>` to format or resolve values after the query selected the rows. An interceptor sees only delivered rows, so it cannot rebuild totals and does not replace authorization or owner-scoped selection.
-- **Time:** an observable emits when stored data changes. For a view that must also emit when time passes, see "Date-sensitive observable queries" in `cratis-arc-diagnose-live-query`.
+```csharp
+[ReadModel(RequireQueryAttribute = true)]
+public record ParkingPermit(PermitId Id, ZoneName Zone, DateOnly ValidUntil)
+{
+    [Query]
+    public static IQueryable<ParkingPermit> AllPermits(IMongoCollection<ParkingPermit> collection) =>
+        collection.AsQueryable();
+
+    public static ParkingPermit Blank() => new(PermitId.NotSet, ZoneName.NotSet, default);
+}
+```
+
+A marked method must be an ordinary method with value parameters (no `ref` or `out`); an invalid marker is an invalid declaration, not a way to expose an unsupported result. Adding `[Query]` to one method without `RequireQueryAttribute = true` does not hide its siblings.
+
+## Return shapes
+
+| Declared return type | Result |
+| --- | --- |
+| `T` or `T?` | One model. `null` is a successful empty answer, not a 404. |
+| `IEnumerable<T>`, `List<T>`, `T[]` or another collection of `T` | A collection, returned whole. |
+| `IQueryable<T>` | A collection the framework counts, sorts and pages in the provider. |
+| `ISubject<T>` | A live single model. |
+| `ISubject<IEnumerable<T>>` | A live collection. |
+| `IAsyncEnumerable<T>` | An asynchronous stream. No frontend proxy is generated for it. |
+| `Task<...>` around any of the above | Awaited first, then treated as the inner shape. |
+
+Not discovered: a `Task` without a value, `ValueTask<T>`, a bare `IObservable<T>`, an unrelated scalar or model, and a custom envelope such as `QueryResult` or a hand-built page type. A query that returns another shape belongs on the type it returns: a summary query lives on the summary read model.
+
+With MongoDB, materialize a fluent `Find(...)` with `ToListAsync()` before returning a collection, or return `collection.AsQueryable()` when the client pages. Let storage failures throw; never turn them into `null` or an empty list.
+
+## Arguments and injected services
+
+Arc classifies each parameter by its type:
+
+| Parameter type | Bound from |
+| --- | --- |
+| Primitive, `Guid`, date/time, enum, `ConceptAs<T>` (nullable or not) | The caller, by name |
+| Collection of those (`IEnumerable<int>`, arrays, lists) | The caller; a repeated GET key or a JSON array |
+| String-keyed dictionary of those | The caller |
+| Any other type the container can supply | Dependency injection |
+| `CancellationToken` | The request's abort token; neither argument nor service |
+
+- GET reads arguments from the query string, never from route values. QUERY reads them from `arguments` in the body.
+- A nullable or defaulted parameter is optional. A supplied value that cannot convert answers 400 with a validation error naming the argument; the method does not run.
+- There is no nested-object binding. Flatten a search-criteria object into scalar parameters.
+- `page`, `pageSize`, `sortBy`, `sortDirection` and the two first-result wait flags are reserved on GET (case-insensitive). Read them through `IQueryContextManager.Current`; `cratis-arc-page-query` covers paging.
+- For `string[] zones`, use `?zones=north&zones=south`; GET splits delimited values. Use QUERY `{"arguments":{"zones":["North, Annex"]}}` for a literal comma. For `Dictionary<string,int> limits` send `{"arguments":{"limits":{"north":3}}}`, not `?north=3`. Optional scalar parameters receive their declared defaults on omission; plain strings can also be omitted; non-nullable concepts are required unless defaulted. Use validation to require nonempty text.
+- Value types, concepts and recognized argument collections remain caller arguments even if the container can resolve them. For other reference types a service registration can change binding to injection.
+- Filtering by a caller-supplied owner is not authorization. Check access separately.
+
+## Route and HTTP method
+
+Under `ArcOptions.GeneratedApis`, `RoutePrefix` defaults to `api`, `SegmentsToSkipForRoute` to zero, and `IncludeQueryNameInRoute` to true. If the name is disabled Arc still includes it to distinguish queries sharing a location. Match proxy generation to these settings.
+
+`[Path]` replaces the conventional route. On a method it wins over `[Path]` on the read model. The API prefix is not prepended to an explicit path.
+
+```csharp
+[Path("/api/permits/by-zone")]
+public static ISubject<IEnumerable<ParkingPermit>> PermitsInZone(ZoneName zone, IMongoCollection<ParkingPermit> collection) =>
+    collection.Observe(permit => permit.Zone == zone);
+```
+
+Every query is served on GET and on HTTP QUERY (arguments in a JSON body). `[QueryHttpMethod]` chooses which one the generated client uses; it does not disable the other verb.
+
+```csharp
+[QueryHttpMethod(QueryHttpMethod.Query)]
+public static IQueryable<ParkingPermit> Search(string text, IMongoCollection<ParkingPermit> collection) =>
+    collection.AsQueryable().Where(permit => permit.Zone.Value.Contains(text));
+```
+
+| Value | Client behaviour | Use when |
+| --- | --- | --- |
+| `Get` | Arguments in the query string | The default; needs no attribute |
+| `Query` | Arguments in the body, no fallback | Arguments are long or must stay out of URLs |
+| `Auto` | QUERY first, GET when the path answers 405 or 501 or the request fails | A gateway may not pass QUERY and the arguments are safe in a URL |
+
+The attribute on the read model sets the default for its queries; a method-level attribute wins. Set `ArcOptions.GeneratedApis.EnableQueryHttpMethod = false` to map GET only.
+
+A QUERY request uses `Content-Type: application/json`, for example `{"arguments":{"text":"north"},"paging":{"page":0,"pageSize":20},"sorting":{"field":"id","direction":"asc"}}`. Permit QUERY through the gateway and CORS policy. The built-in body reader sets `Cache-Control: no-store`.
+
+For a different verb/format implement `IQueryRequestReader`. For example, a discoverable reader for a private gateway can declare `HttpMethod => "SEARCH"`, `EndpointNamePrefix => "Search"`, `RequestBodyType => typeof(SearchEnvelope)`, `IncludeInApiDescription => false`, and `ResponseCacheControl => "no-store"`. Its `Task<QueryRequest> Read(IHttpRequestContext context, IQueryPerformer performer)` decodes the format to `new QueryRequest(arguments, paging, sorting)` using the performer's parameter metadata. Use a distinct verb; disabling the QUERY verb in generated APIs filters out all non-GET readers.
+
+For an existing MVC contract, map an attribute-routed controller action instead, e.g. `[HttpGet("/status/permits"), AspNetResult] public IActionResult Status() => Ok(new { available = true });`. `[AspNetResult]` (namespace `Cratis.Arc`) requests native MVC responses; do not consume these as Arc query envelopes.
+
+## Observable sources
+
+An observable query returns `ISubject<T>` or `ISubject<IEnumerable<T>>`. Prefer a provider source: it emits the current result, re-emits on change, and stops watching when the subscriber leaves.
+
+| Source | Emits | Notes |
+| --- | --- | --- |
+| `IMongoCollection<T>.Observe()` | The collection | Applies the request's paging and sorting and maintains the total count |
+| `.Observe(filter)` | Matching documents | Filter is a lambda or a `FilterDefinition<T>` |
+| `.Observe(filter, ignoreQueryContext: true)` | Matching documents, unpaged | For a supporting collection in a combined query, so only one source owns paging |
+| `.ObserveSingle(filter)` | The first matching document | Never paged or sorted |
+| `.ObserveById<T, TId>(id)` | The document with that `_id` | Never paged or sorted |
+| `DbSet<T>.Observe(filter?, configure?)` | Matching entities | EF Core; applies paging and sorting |
+| `DbSet<T>.ObserveSingle(filter?, configure?)` / `.ObserveById(id)` | One entity | EF Core |
+| `IReadModels.Observe<T>(filter?)` | Every stored instance of a Chronicle read model | See the next section |
+| A subject the application owns | Whatever it publishes | The producer owns paging, initial value and teardown |
+
+`Observe` and `ObserveSingle` on MongoDB also accept a non-generic `FindOptions` for settings such as a timeout. `FindById` and `FindByIdAsync` are the one-shot counterparts.
+
+MongoDB observation needs change streams: a replica set or sharded cluster. A standalone server fails with `MongoDBChangeStreamsNotSupported`. With the EF integration (`arc.WithEntityFrameworkCore()`), use `db.Permits.Observe(p => p.Zone == zone)`; its collection overload also accepts `ignoreQueryContext: true`. For an independently configured EF context, register `services.AddEntityFrameworkCoreObservation()` and call `options.AddObservation(serviceProvider)` on its options builder. EF Core observation refreshes on `SaveChanges` through an Arc-registered context, plus `LISTEN/NOTIFY` on PostgreSQL and `SqlDependency` on SQL Server; SQLite sees only in-process writes.
+
+A plain GET on an observable route is a snapshot. When the subject exposes no readable `Value` property the snapshot answers 202 with `isReady: false`; add `waitForFirstResult=true` to wait, and `waitForFirstResultTimeout=<seconds>` to bound the wait (default 30 seconds; 408 when it expires). An application-owned `BehaviorSubject<T>` has a current value and answers 200.
+
+A plain `Subject<T>` has no readable current value, even after `OnNext`; use `new BehaviorSubject<T>(initial)` only when `initial` is a genuine answer. For joined streams observe each contributing collection, re-evaluate on changes to either, and dispose all source subscriptions when the consumer leaves. Do not keep a request-scoped context in a process-wide subject.
+
+For one live query, request its URL with `Accept: text/event-stream` or upgrade to WebSocket. For multiplexing, connect to `/.cratis/queries/ws`, then send `{"type":"Subscribe","queryId":"zone-view","revision":1,"payload":{"queryName":"Parking.Permits.Listing.ParkingPermit.PermitsInZone","arguments":{"zone":"north"},"transferMode":"delta"}}`. Alternatively open GET `/.cratis/queries/sse`; use its Connected ID in a JSON POST to `/.cratis/queries/sse/subscribe` with `connectionId`, `queryId`, `revision`, and the same payload under `request`. POST those three identifiers without `request` to `/.cratis/queries/sse/unsubscribe`. Keep control requests on the same server instance. After reconnect, subscribe afresh; do not replay an old delta against stale state.
+
+The WebSocket transports use ASP.NET Core's WebSocket middleware: add `app.UseWebSockets()` to the host ahead of the Arc call that maps endpoints. Server-sent events need no extra middleware.
+
+## Chronicle-backed read models
+
+`[ReadModel]` makes a type queryable through Arc. It does not make Chronicle maintain it; a projection or reducer does that and writes the instances to the read-model store.
+
+Default: query the stored collection through the storage provider, exactly as above (`IMongoCollection<T>` with `AsQueryable()`, `FindByIdAsync` or `Observe()`). This gives filtering, sorting, paging and live updates in the database. Arc's Chronicle integration releases protected (encrypted or personal) values on the way out through its built-in read-model interceptor, so the query needs no release code.
+
+Use `Cratis.Chronicle.ReadModels.IReadModels` when the read must go through Chronicle instead:
+
+| Call | Returns | Use when |
+| --- | --- | --- |
+| `GetInstanceById<T>(key)` | One instance | The read model is passive (not stored) and the answer must reflect every appended event, or the store must stay hidden |
+| `GetInstances<T>()` | Every instance | A small set, a report or a diagnostic |
+| `Materialized.GetInstances<T>(skip, take)` | A stored window | Store-agnostic skip/take without filtering or sorting |
+| `Observe<T>(filter?)` | `ISubject<IEnumerable<T>>` of whole collections | A live list that must not depend on the store type; the filter runs in the client and nothing is paged |
+| `Materialized.ObserveInstances<T>(skip, take)` | `IObservable<IEnumerable<T>>` | A live skip/take window; wrap it in a subject to return it from a query |
+| `Watch<T>()` | `IObservable<ReadModelChangeset<T>>` | Reacting to individual changes rather than serving a list |
+| `GetWatcherFor<T>()` | `IReadModelWatcher<T>` | Holding the watcher itself, to start and stop observation explicitly |
+| `GetSnapshotsById<T>(key)` | The instance's history | Showing how one instance changed over time |
+| `Release(instance)` / `Release(instances)` | Released copies | Data read straight from storage outside an Arc query |
+
+```csharp
+public static ISubject<IEnumerable<ParkingPermit>> LivePermits(IReadModels readModels) =>
+    readModels.Observe<ParkingPermit>();
+```
+
+Collection observation requires a stored projection- or reducer-backed model; passive and event-sequence targets cannot be observed this way. Chronicle has no general query language over read models. When a read needs a field search, first consider a read model keyed for that read; otherwise query the store directly.
+
+## Query filters
+
+A filter runs before the query method, for snapshots and once when a subscription opens. Arc discovers implementations; resolve dependencies through the constructor.
+
+| Interface | Runs | Use for |
+| --- | --- | --- |
+| `IAvailabilityQueryFilter` | First | Feature availability for the caller |
+| `IAuthorizationQueryFilter` | Second | An access decision that must precede validation |
+| `IQueryFilter` | Last | Cross-cutting validation or preconditions |
+
+```csharp
+using Cratis.Arc.Queries;
+
+public class RequireTenant : IAuthorizationQueryFilter
+{
+    public Task<QueryResult> OnPerform(QueryContext context) =>
+        Task.FromResult(context.AuthorizedPrincipal?.HasClaim(claim => claim.Type == "tenant") == true
+            ? QueryResult.Success(context.CorrelationId)
+            : QueryResult.Unauthorized(context.CorrelationId));
+}
+```
+
+Return `QueryResult.Success(...)` to continue, `QueryResult.Unauthorized(...)` to deny (403), and `QueryResult.WithValidationError(correlationId, member, message)` to reject input (400). Built-in filters already cover availability, the query's `[Authorize]`/`[Roles]`/`[AllowAnonymous]` declarations, DataAnnotations on parameters, and FluentValidation validators.
+
+With the availability integration configured, `[Available<PermitServiceOnline>]` gates the read model using an application `AvailabilityBlock`, not an authorization policy. For admission require a policy with `[Authorize(Policy = "permit-read")]`, opt a deliberately public query out with `[AllowAnonymous]`, or restrict the query with `[Roles("PermitInspector")]` from `Cratis.Arc.Authorization`. For local validation put `[StringLength(40)]` on `string text`. For a whole-argument rule on `Search(string text, IMongoCollection<ParkingPermit> collection)`, put this model and validator in the read model assembly:
+
+```csharp
+public record ParkingPermitSearchParameters(string Text);
+public class PermitSearchValidator : QueryValidator<ParkingPermitSearchParameters>
+{
+    public PermitSearchValidator() => RuleFor(p => p.Text).NotEmpty();
+}
+```
+
+Import `FluentValidation` for the rule extensions. Arc matches `{ReadModelName}{QueryName}Parameters` or `{QueryName}Parameters` by caller-argument names and types, not by DI parameters. Missing members receive type defaults, not the method's optional defaults. Without a matching model, individual argument validation does not enforce cross-field rules.
+
+## Renderers
+
+A renderer turns a provider-owned query object into the page and total. The built-in one handles `IQueryable<T>`. Add one only for a provider type the framework cannot page.
+
+```csharp
+public class PermitSearchRenderer : IQueryRendererFor<PermitSearch>
+{
+    public QueryRendererResult Execute(PermitSearch query, QueryContext queryContext)
+    {
+        var total = query.Count();
+        var sorted = query.Sort(queryContext.Sorting);
+        var items = queryContext.Paging.IsPaged
+            ? sorted.Page(queryContext.Paging.Skip, queryContext.Paging.Size)
+            : sorted.ToList();
+        return new QueryRendererResult(total, items);
+    }
+}
+```
+
+`PermitSearch` and its operations are provider-specific here: count the restricted selection, then sort it and page only if paging was requested. Implement `IQueryRendererFor<T>` for one query type only. The query method must still return a discovered shape for the generated endpoint; a custom provider type suits controller queries and `IQueryPipeline` callers.
+
+## Read-model interceptors
+
+`IInterceptReadModel<T>` transforms each instance of `T` before delivery: one-shot results, observable snapshots and every stream emission. Use it to enrich, normalize, mask or decrypt. Arc discovers it; it can also be registered as a service.
+
+```csharp
+public class NormalizeZoneName : IInterceptReadModel<ParkingPermit>
+{
+    public Task<ParkingPermit> Intercept(ParkingPermit readModel) =>
+        Task.FromResult(readModel with { Zone = new(readModel.Zone.Value.ToUpperInvariant()) });
+}
+```
+
+Return a replacement; items in a collection can be intercepted concurrently. Do not rely on the order of several interceptors for one model. A failing interceptor fails the result; the raw value is never sent.
+
+## Emission guards
+
+The initial authorization filter runs when the subscription opens; do not rely on that verdict alone for long-lived access. `IGuardObservableQueryEmission` runs before every delivery, including snapshots, after interception. Arc discovers it.
+
+```csharp
+public class RequireActiveSession(ISessions sessions) : IGuardObservableQueryEmission
+{
+    public async Task<ObservableQueryEmissionVerdict> Guard(ObservableQueryEmissionContext context)
+    {
+        var sessionId = context.Principal?.FindFirst("sid")?.Value;
+        return sessionId is not null && await sessions.IsActive(sessionId, context.CancellationToken)
+            ? ObservableQueryEmissionVerdict.Allow
+            : ObservableQueryEmissionVerdict.DenyAndTerminate;
+    }
+}
+```
+
+| Verdict | Effect |
+| --- | --- |
+| `Allow` | Deliver the result |
+| `Suppress` | Withhold this emission; the subscription stays open. A snapshot answers 202 |
+| `DenyAndTerminate` | Send nothing, report unauthorized, end the subscription. A snapshot answers 403 |
+
+When access depends on mutable state, `StateAwareEmissionGuard<TState>` supplies a fail-closed implementation: override `GetKey(context)`, `Read(key, cancellationToken)` and `Decide(principal, state)`. Missing keys, missing state, read failures and rejection terminate delivery; override `OnDenied` for diagnostics. For a decision tied to the opened subscription, a filter can set `QueryContext.SubscriptionScope`; the guard reads a snapshot via `context.SubscriptionScope`.
+
+`ISessions` is the application's own contract. The context carries `QueryName`, `Arguments`, `Principal`, `ServiceProvider`, `IsFirstEmission` and `IsSnapshot`.
+
+## Row narrowing
+
+Row narrowing restricts which rows of a read model a caller can get, inside the provider query, so no query on that model can return a row the caller may not see. Derive from `QueryRowNarrowing<TReadModel, TKey>`:
+
+```csharp
+public class PermitsInOwnZones(IZoneAccess access) : QueryRowNarrowing<ParkingPermit, ZoneName>
+{
+    protected override Expression<Func<ParkingPermit, ZoneName>> Key => permit => permit.Zone;
+
+    protected override bool AppliesTo(QueryContext context) =>
+        context.AuthorizedPrincipal?.IsInRole("inspector") != true;
+
+    protected override async ValueTask<IEnumerable<ZoneName>> GetAllowedKeys(QueryContext context) =>
+        await access.ZonesFor(context.AuthorizedPrincipal);
+}
+```
+
+When a predicate applies, Arc composes it into `IQueryable` before rendering, or filters a materialized object sequence in memory. Other shapes (including subjects) fail closed; scope live data in the producer.
+
+`Key` selects the property to restrict on, `GetAllowedKeys` returns the values the caller may see, and the optional `AppliesTo` exempts callers. Register it with `services.AddSingleton<IQueryRowNarrowing, PermitsInOwnZones>()`. `IZoneAccess` is the application's own contract. Implement `IQueryRowNarrowing` directly only when the restriction is not a key list. `cratis-arc-authorize-request` covers the surrounding access rules.
+
+## Options
+
+Bind `Cratis:Arc:Query` or set `ArcOptions.Query`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `KeepAliveInterval` | 30 seconds | Idle hub keep-alive; a nonpositive interval disables it |
+| `AllowedWebSocketOrigins` | unset (any origin) | Once set, only same-origin, listed origins and requests without `Origin` connect; others get 403 |
+| `MaxQueuedEmissionsPerSubscription` | 256 | Includes the emission in progress; overflow ends the subscription (direct: closes the connection) |
+
+`ArcOptions.QueryHealth` (`Cratis:Arc:QueryHealth`) secures the live health feed at `/.cratis/queries/health` with `RequireAuthentication` and `Roles`. Outside Development the feed requires authentication by default.
+
+Origins must be valid origins or `*`; queue capacity must be positive. Health `Roles` accepts comma-separated alternatives and forces authentication in every environment.
+
+`transferMode: "full"` sends full snapshots; `"delta"` sends a snapshot first and then changes; omission retains snapshots alongside subsequent changes. This contract is for subject-backed collections on the hub. Delta delivery is chosen by the subscriber, not the server: the hub compares consecutive collection results by each item's `Id` property and sends added, replaced and removed items. Give list read models a stable `Id`; without one every emission is a full list.
+
+## Date-sensitive live queries
+
+A live list such as "permits expiring today" must change at midnight even when no data changes. Re-evaluate the candidates at clock boundaries:
+
+Inject `IClockBoundaries` (namespace `Cratis.Arc.Calendar`) and create one boundary context for the subscription with `await clockBoundaries.Begin(tenant, operationZone, token)`; pass `null` for the zone to use the tenant's or application's zone. Observe the candidates without a clock-bound predicate, then:
+
+```csharp
+return collection.Observe(ignoreQueryContext: true).ReevaluateAtBoundaries(
+    context,
+    (permits, reading) => new ClockEvaluation<IEnumerable<ParkingPermit>>(
+        [.. permits.Where(permit => permit.ValidUntil == reading.Today)],
+        LocalDateChanges.NextLocalDateChange(reading.Zone, reading.Instant)));
+```
+
+Use a bounded candidate set: the calendar predicate must see all candidates before any paging. The evaluation returns the answer and the next instant at which the clock alone could change it, or `null` when it cannot. That instant must be later than `reading.Instant`; use the zone-aware helper, because adding 24 hours is wrong across daylight-saving changes. The zone is resolved once per subscription. In a spec, advance the registered `FakeTimeProvider` past local midnight and assert a new emission without a database write. Use this only when the result depends on the current local date; otherwise return the provider subject directly.
+
+## Run a query in process
+
+`IQueryPipeline.Perform(queryName, arguments, paging, sorting, serviceProvider)` runs a query by its fully qualified name through the same filters, renderer and interceptors as HTTP and returns a `QueryResult`. Calling the static method directly skips all of them, so it proves the read logic but not discovery, binding or authorization.
+
+For example, `var result = await pipeline.Perform(queryName, arguments, Paging.NotPaged, Sorting.None, scopedServices, token);`. Use `result.Data` and `result.Paging` only after `IsSuccess`. Check `IsAuthorized` and `AuthorizationFailureReason`, `IsValid` and `ValidationResults`, `HasExceptions` and `ExceptionMessages`, and `IsRetryable` before treating `!IsReady` as pending. Record `CorrelationId` when diagnosing failures; a ready null or empty answer is not a retry signal.
+
+## Not supported in this SDK
+
+- No `id`/`consumes`/field-type metadata on `[ReadModel]`: model CLR properties explicitly, keep a stable `Id` for delta delivery, and configure event consumption on the projection or reducer.
+- No presence-preserving flag on a model-bound parameter. Use a separate explicit criterion when “omitted” differs from “use this default”. No arbitrary nested DTO binding: use scalar arguments or an MVC action for that contract.
+- No declarative watch/topic list on a query. Compose provider observations or return a subscription-owned subject that emits refreshed data on notifications.
+- No model-bound attribute to force a transport independently of result type, or built-in counted-page return wrapper for these methods. Return a supported subject for live delivery or `IQueryable<T>` for provider paging.
+- No per-caller hub quotas or frame-byte limits in `QueryOptions`. Bound emissions there and enforce additional connection and request limits at the host or gateway.

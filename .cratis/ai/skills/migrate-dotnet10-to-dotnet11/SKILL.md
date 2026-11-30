@@ -50,9 +50,11 @@ Cratis rules in `.cratis/ai/rules/` (including `csharp.md`) and the `cratis-*` s
 
 Read only the references that match the technology areas and the actual errors:
 
+Language references are named `references/<language>-<topic>.md` (`.csproj` → csharp); only the languages the project uses are installed.
+
 | Reference | Read when |
 |-----------|-----------|
-| [csharp-compiler-dotnet10to11.md](references/csharp-compiler-dotnet10to11.md) | A C# compiler error or warning appears after the SDK or target change |
+| `references/csharp-compiler-dotnet10to11.md` | A C# compiler error or warning appears after the SDK or target change |
 | [core-libraries-dotnet10to11.md](references/core-libraries-dotnet10to11.md) | Code uses compression, TAR, `MemoryStream`, `NamedPipeClientStream`, `BackgroundService`, `Environment.TickCount` or the Japanese calendar |
 | [sdk-msbuild-dotnet10to11.md](references/sdk-msbuild-dotnet10to11.md) | A restore, publish, pack or MSBuild warning appears, or CI and SDK settings change |
 | [aspnetcore-dotnet10to11.md](references/aspnetcore-dotnet10to11.md) | The project uses ASP.NET Core OpenAPI or Blazor |

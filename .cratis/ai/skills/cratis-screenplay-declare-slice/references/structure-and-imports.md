@@ -1,0 +1,138 @@
+# Document structure, containers and imports
+
+## Contents
+
+- Application-root preambles
+- Containers
+- Imports and how a model is loaded
+- Text on declarations
+- Realization: `file` and inline blocks
+- Names, escapes and optional values
+- Structured values
+- Seed data and named examples
+
+Names in the examples are illustrative; the application's own domain language replaces them.
+
+## Application-root preambles
+
+Each appears at most once across all composed documents, at the application root, before other declarations.
+
+| Line | Effect | Use when |
+| --- | --- | --- |
+| `numbers exact` | Exact numeric literals in this file. Must be the first line of the file. Authoring-only: an exact-mode file is refused at executable binding (`PLAY0268`). | Decimal literals must not pass through floating point and no executable verdict is needed yet. |
+| `domain <Qualified.Name>` | Names the application's domain. Put it before every other application declaration (`PLAY0004`). | Always, in the root document. |
+| `reaction batches atomic` | A reaction's facts for one trigger commit together or not at all. | Any reaction produces more than one event. |
+| `command reads protected` | A command's `reads` state is protected against concurrent change; an omitted `by` uses the command identifier. | Any command decides from a `reads` view. |
+| `time zone "<IANA id>"` | The application's business time zone. `time zone configurable default "<IANA id>"` lets the host override it. | Any rule uses `today`, `now` or a `calendar`. |
+
+```play
+domain Example.Desk
+command reads protected
+time zone "Europe/Oslo"
+```
+
+## Containers
+
+| Declaration | Holds | Notes |
+| --- | --- | --- |
+| `module <Name>` | Features, free screens, templates, forms, examples | Sets the first address segment. Accepts `description`, `documentation`, `purpose`, `provide`, `available`, `authorize`, `depends on`. |
+| `feature <Name>` | Slices, nested features, free screens, examples | Features nest to any depth; each level adds an address segment. Same members as a module. |
+| `slice <Type> <Name>` | The declarations of one unit of behavior | `<Type>` is `StateChange`, `StateView`, `Automation` or `Translate`. |
+| `depends on <Module[.Feature]>` | — | Authoring metadata, one target per line. Naming itself, an ancestor or a descendant warns (`PLAY0554`). |
+| `shows event <Path>` / `shows readmodel <Path>` | — | Slice member. Draws a linked copy of another slice's event or read model on this slice of the board. Presentation only. |
+
+An address is `Module.Feature[.SubFeature].Slice.Declaration`. Addresses, not file paths, identify declarations, so moving a file never renames anything.
+
+`concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`, design and layout declarations belong to the application root, not to a slice. A `type` inside a slice is an unknown construct (`PLAY0029`).
+
+## Imports and how a model is loaded
+
+- **Folder input** compiles every `.play` file below the folder, including scratch files.
+- **File input** compiles that file and whatever its quoted imports reach.
+
+| Form | Meaning |
+| --- | --- |
+| `import "<pattern>"` | Imports `.play` files. The pattern is relative to the importing file: `*` within one folder, `**` any number of folders, `?` one character, `..` climbs. |
+| The same line inside a `module` or `feature` | Places each imported file's top level in that container, so the file starts at slice (or feature) level without repeating the wrapper. Application-level declarations in the file still belong to the application. |
+| `import Qualified.Name` | Names a contract from another application. It never loads a file. Add `from "<origin>"` to state the owning application. |
+
+A file matched by several imports is imported once, at the deepest placement.
+
+```play
+domain Example.Parking
+
+import "shared/*.play"
+
+module Parking
+  feature Permits
+    import "permits/**/*.play"
+```
+
+A slice visible in a folder compile but missing from a root-file build is usually not reached by any import.
+
+## Text on declarations
+
+- `description "<one line>"` records meaning. For several lines, put a fenced `text` block under a bare `description` line.
+- `documentation` with a fenced `markdown` block records the reasoning behind a tradeoff. It is accepted on modules, features, slices, commands, read models, graphs and events, not on queries or reaction triggers.
+
+Neither text enforces anything.
+
+## Realization: `file` and inline blocks
+
+`file <repository-relative path>` names the source file that realizes a declaration so a reader can navigate to it. On a projection, an event, a read model or a concept it is additive: the declaration still states everything. The compiler never resolves the path.
+
+A body that only code can state takes exactly one of:
+
+- `file <path>`, or
+- a fenced block with a language tag (for example a fence opened with three backticks and `csharp`).
+
+Bodies are accepted on: a `policy`, a concept or command `validate`, a named `rule`, a command `handler`, a reducer `on` rule, a query `performer`, an operation phase, a system ability, a `constraint` (file only), a `generate rule`, an `identity` detail, a `provide` line, a screen, a behavior and a specification. Prefer the declarative form. Bodies are opaque to the standalone reference runner; use the execution target’s skill for body APIs and target checks.
+
+`implementation` wraps optional ordered `hint "<text>"` lines and at most one `file` or fenced block. It is accepted on a command `handler`, an operation phase and a command property `rule`. Executable admission depends on the owner: a command with a valid output contract and a bodyless wrapper binds to a pending requirement, but cannot run its handler.
+
+## Names, escapes and optional values
+
+- `@name` escapes a property whose name is also a keyword: `@key String`, `@stream String`.
+- A type is followed by `[]` for a collection and then `optional` for an absent value: `tags String[] optional`.
+- Property modifiers follow the type in this order: `generated`, `identifier`, `subject`; or `key` alone on a read-model property.
+- Strings use double quotes with backslash escapes.
+
+## Structured values
+
+Screenplay has no JSON; inline `{...}` or `[...]` is `PLAY0833`. An object or list is an indented block under the line that names it.
+
+```play
+shipTo
+  street = "1 Harbor Road"
+  city = "Bergen"
+lines
+  item
+    sku = "A-1"
+    quantity = 2
+  item
+    sku = "B-7"
+    quantity = 1
+tags none
+metadata empty
+```
+
+A block whose first line is `item` is a list; otherwise it is an object. `none` is an empty list and `empty` is an object without members.
+
+## Seed data and named examples
+
+`seed` at the application root lists starting facts grouped by event source. It is operational metadata, not behavior in the executable model. Stage replay-checks each group before appending anything, warns and omits the entire group on refusal, and skips a source that already has events.
+
+```play
+seed "demo"
+  for "11111111-1111-4111-8111-111111111111"
+    DepotOpened
+      name = "North depot"
+```
+
+`example <Name> : <Command or Event>` names a reusable filled-in value. Declare it in a slice, feature or module, and use it in a specification's `given` or `when` or as screen design data.
+
+```play
+example BookTomorrow : BookDesk
+  deskId = "22222222-2222-4222-8222-222222222222"
+  day = "2030-01-02"
+```

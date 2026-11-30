@@ -4,7 +4,7 @@ A complete design-mode model showing the three evolution routes from `evolution.
 generation (compatible change), an identity-aware rename that keeps the authored stored-name
 intent as an `id` pin, and a changed meaning that becomes a new event.
 Binding `storedName` does not prove rendered stored-history compatibility; verify that the chosen renderer preserves it.
-See [event evolution](evolution.md) for the deployment boundary.
+See [event evolution](evolution.md) for the deployment boundary. A reader must explicitly admit generations, differing stored names and enum pins, or refuse the model.
 
 ```screenplay
 // cratis-screenplay-streams-and-consistency: event evolution, complete model example.

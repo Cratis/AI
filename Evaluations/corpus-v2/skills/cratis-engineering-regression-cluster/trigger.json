@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-engineering-regression-cluster",
+  "queries": [
+    { "query": "A shipment filter failed again. We have one older issue and a separate bug noticed only in review. Can one check catch this across all the filters?", "shouldTrigger": true },
+    { "query": "Three different endpoints have let archived shipments into the active queue. Find the common invariant and give it one regression check, not three separate fixes.", "shouldTrigger": true },
+    { "query": "The last three workflow changes each reintroduced the same class of unsafe input handling. Find an enforcement point and show it catches the next mistake.", "shouldTrigger": true },
+    { "query": "A dispatch operation reports success even when one of its writes fails. Trace what it actually committed and correct the result contract.", "shouldTrigger": false, "sibling": "cratis-engineering-effect-boundaries" },
+    { "query": "Fold these already reviewed PRs together and prove that the re-landed fixes weren't dropped along the way.", "shouldTrigger": false, "sibling": "cratis-engineering-consolidation-guard" },
+    { "query": "We addressed findings on this branch. Decide whether we need a fresh independent review or only a delta review before delivery.", "shouldTrigger": false, "sibling": "cratis-engineering-review-rounds" }
+  ]
+}

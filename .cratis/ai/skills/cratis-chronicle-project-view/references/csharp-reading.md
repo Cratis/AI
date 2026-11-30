@@ -1,0 +1,114 @@
+# Reading and operating projections in C#
+
+## Contents
+
+- Read instances
+- Watch and observe
+- Wait for a projection
+- Operate a projection
+- Ad-hoc declaration query
+
+`IReadModels` is `eventStore.ReadModels`; `IProjections` is `eventStore.Projections`.
+
+## Read instances
+
+| Call | Returns |
+|---|---|
+| `ReadModels.GetInstanceById<Order>(key)` | One instance, or null when it was never created or was removed. The read for a passive projection. |
+| `ReadModels.GetInstances<Order>()` | All instances; `eventCount:` caps the history that is folded. |
+| `ReadModels.Materialized.GetInstances<Order>(skip, take)` | A page from the sink; default skip 0, take 50 (also for observed pages). |
+| `ReadModels.GetSnapshotsById<Order>(key)` | `ReadModelSnapshot<Order>` per correlation group: `Instance`, `Events`, `Occurred`, `CorrelationId`. |
+
+Use `ReadModelSessionId.New()` for a reusable read session: pass `sessionId` to `GetInstanceById<Order>(key, sessionId)` and finish with `await models.DehydrateSession(sessionId, typeof(Order), key)` on the same `IReadModels models`. This does not guard an append.
+
+A source can declare a named stream with `[Cratis.Chronicle.EventSources.EventStream("Shipments")]` on its `IEventSource` definition. Scope a model to one such stream:
+
+```csharp
+[Cratis.Chronicle.ReadModels.EventStream<OrderSource>("Shipments")]
+[FromEvent<OrderShipped>]
+public record Shipment(Guid Id, string Carrier);
+
+// sourceId is EventSourceId; shipmentId is EventStreamId.
+var shipment = await models.GetInstanceById<Shipment>(sourceId, shipmentId);
+```
+
+The attribute implies passive. The key is still the source id; a key-only read is refused rather than mixing stream instances.
+
+When protected fields must be released, `await models.Release(order)` or `await models.Release<Order>(orders)` decrypts annotated fields using the instance's subject (falling back to `Id`). Missing subject or failed release can leave the instance unchanged.
+
+For command decisions, use `eventStore.GetDecisionReads().Admit<Order>()` to assess a shape, then `Get<Order>(key)` in an ambient unit, `GetFor<Order>(unit, key)` for an explicit unit, or `GetDetached<Order>(key)` with a guarded append. Do not substitute a session or a passive display read. See `cratis-chronicle-protect-decision`.
+
+## Watch and observe
+
+```csharp
+using var subscription = eventStore.ReadModels
+    .Watch<Order>()
+    .Subscribe(changeset =>
+    {
+        if (changeset.Removed || changeset.ReadModel is null) return;
+        Console.WriteLine($"{changeset.ModelKey}: {changeset.ReadModel.Reference}");
+    });
+```
+
+- `Watch<T>()` emits a `ReadModelChangeset<T>` per change (`ModelKey`, `ReadModel`, `Removed`, `ChangeType`).
+- `Observe<T>(filter)` emits the whole collection on each change; the filter runs in the client and does not page on the server.
+- `Materialized.ObserveInstances<T>(skip, take)` emits one stored page on each change.
+- Subscribe before appending and keep the subscription for as long as the consumer needs updates.
+
+When startup ordering matters, subscribe to `models.GetWatcherFor<Order>().Observable`, start that watcher and await its `Subscribed` task before appending. Stop it when its owner is finished.
+
+For a discovered consumer of stored snapshots rather than individual change-stream notifications:
+
+```csharp
+[Materialized]
+public class StoredOrders : IReadModelReactor
+{
+    public void Added(Order order) => Console.WriteLine(order.Reference);
+}
+```
+
+`Added`, `Modified` and `Removed` react to inferred differences across complete snapshots. Intermediate changes may coalesce; do not use this as a reliable event handler. Omit `[Materialized]` for a change-stream reactor.
+
+## Wait for a projection
+
+A successful append does not mean the read model is updated. When a caller must read its own change:
+
+```csharp
+using Cratis.Chronicle.Observation;
+
+var result = await eventStore.EventLog.Append(orderId, new OrderPlaced(customerId, "A-1"));
+if (!result.IsSuccess) return;
+var completion = await result.WaitForCompletion();
+if (!completion.IsSuccess) return;
+```
+
+Check `result.IsSuccess` before waiting and `completion.IsSuccess` before querying. Waiting does not make the append and the query atomic. For tooling, `eventStore.Projections.GetHandlerFor<OrderProjection>()` returns a handler with `WaitTillActive()`, `WaitTillSubscribed()` and `WaitTillReachesEventSequenceNumber(number)`, each with an optional timeout. Use `handler.WaitForState(runningState)` for a specific state.
+
+## Operate a projection
+
+| Call on `IProjections` | Effect |
+|---|---|
+| `Replay<TProjection>()`, `Replay(projectionId)` | Rebuild from the start of the sequence; returns a job id. |
+| `FastForward<TProjection>()`, `FastForward(projectionId)` | Skip the unhandled backlog and discard failed partitions. Nothing is repaired; use only to abandon that backlog. |
+| `GetStateFor<TProjection>()`, `GetStateForModel<TReadModel>()` | `ProjectionState`: running state, subscribed, next, last handled and tail sequence numbers. |
+| `GetFailedPartitionsFor<TProjection>()`, `GetFailedPartitionsForModel<TReadModel>()` | Partitions that stopped on a failing event. |
+| `GetProjectionIdFor<TProjection>()`, `GetProjectionIdForModel<TReadModel>()` | The deployed projection id. |
+
+Diagnosis of a stuck or failed projection is taught by `cratis-chronicle-inspect-observer`.
+
+## Ad-hoc declaration query
+
+`await projections.Query(declaration, eventSequenceId)` runs a projection declaration without registering it and returns a `ProjectionQueryResult` whose `ReadModelEntries` contains one JSON string per instance. It reads at most 1,000 matching events from the start of the sequence, stores nothing and throws `UnableToQueryProjection` for an invalid declaration. Use it for small, bounded investigations only. Register graphs and query the graph sink instead. In text, set `automap` or `no automap` in a join’s `with` block to override its scope. Keep the declaration as the source of truth; code generation loses the override.
+
+For example, with a registered `Shipping.ParcelTotals` model and an event containing `Units` and `UnitWeight`, preview the accumulated weight without introducing a stored collection:
+
+```csharp
+var preview = await projections.Query("""
+    projection ParcelWeights => Shipping.ParcelTotals
+      from ParcelLoaded
+        add Weight by Units * UnitWeight
+    """);
+foreach (var json in preview.ReadModelEntries) Console.WriteLine(json);
+```
+
+Match registered identifier and property casing. Do not confuse this preview with `ProjectionResult<T>` (state `ReadModel`, `ProjectedEventsCount`, `LastHandledEventSequenceNumber`); `Query` returns JSON entries, not progress or a guard.

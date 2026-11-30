@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-engineering-release-trains",
+  "queries": [
+    { "query": "Ship these two certified branches together; neither has a pull request yet.", "shouldTrigger": true },
+    { "query": "A delivery based on our outstanding breaking-change train is marked ready. Decide whether it can join the patch train.", "shouldTrigger": true },
+    { "query": "Remove the failing item from the frozen candidate and ship the remaining work.", "shouldTrigger": true },
+    { "query": "Find and diagnose the failing CI run for this tested commit; leave the pull request untouched.", "shouldTrigger": false, "sibling": "cratis-engineering-ci-gates" },
+    { "query": "Choose the bump label and write the pull request's public release note for this final diff.", "shouldTrigger": false, "sibling": "cratis-platform-prepare-release-pr" },
+    { "query": "Prove that a completed fold preserved both source pull requests' changes.", "shouldTrigger": false, "sibling": "cratis-engineering-consolidation-guard" }
+  ]
+}

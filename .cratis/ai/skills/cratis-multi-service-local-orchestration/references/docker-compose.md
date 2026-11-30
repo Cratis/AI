@@ -1,33 +1,76 @@
-<!-- Copyright (c) Cratis. All rights reserved. -->
-<!-- Licensed under the MIT license. See LICENSE file in the project root for full license information. -->
-
 # Docker Compose for several Cratis services
 
 ## Contents
 
-- The file
+- Kernel-only file
+- Full file
 - What each part is for
 - Per-service settings
 - Checks
 
-## The file
+## Kernel-only file
+
+One development-image kernel for services started from the IDE or shell. This is the
+shape Stage renders as the root `docker-compose.yml`, with the ports bound to the local
+machine:
+
+```yaml
+services:
+  chronicle:
+    image: cratis/chronicle:latest-development
+    ports:
+      - "127.0.0.1:27017:27017"
+      - "127.0.0.1:35000:35000"
+    volumes:
+      - chronicle-data:/data/db
+      - chronicle-config:/data/configdb
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "--show-error", "--insecure", "--http2", "https://localhost:35000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+volumes:
+  chronicle-data:
+  chronicle-config:
+```
+
+- Named volumes keep the bundled database across `docker compose down` and `up`; only
+  `docker compose down --volumes` empties it.
+- The health check uses `--insecure` because the certificate is self-signed and
+  `--http2` because the port multiplexes gRPC and HTTP.
+- If the kernel logs that the embedded MongoDB's open-file limit is below the minimum,
+  add `ulimits: { nofile: { soft: 65536, hard: 65536 } }` to the service.
+- Services use `chronicle://chronicle-dev-client:chronicle-dev-secret@localhost:35000`
+  and `mongodb://localhost:27017/?directConnection=true`.
+
+Done when `docker compose ps` shows `chronicle` healthy.
+
+## Full file
 
 Two services, `ordering` and `billing`, each built from its own Dockerfile, on one
 Chronicle kernel backed by a single-node MongoDB replica set. The Chronicle image is
 the development image without bundled MongoDB, so it uses the replica set below and
 accepts the well-known development client.
 
-Before `docker compose up`, create `chronicle-client.env` next to the compose file
-and keep it out of version control. It holds one setting,
-`Cratis__Chronicle__ConnectionString`, whose value is a `chronicle://` connection
-string for the kernel's service name `chronicle` and port `35000`, carrying the
-development client id and secret. Both
-services read it through `env_file`, so no credential appears in the compose file.
+Start from the repository root. Supply `Source/Ordering/Dockerfile` and
+`Source/Billing/Dockerfile`: Stage does not render them. Each Dockerfile builds its
+service from the repository-root context so that restore and build can see the shared
+build files. Keep required files in the context, including any local contracts projects.
+Each image must start its service listening on the container network (for these mappings,
+`0.0.0.0:8080`, not loopback; for a Stage ASP.NET Core host set
+`ASPNETCORE_URLS=http://0.0.0.0:8080` unless the host configures its listener explicitly).
+
+Services reach the kernel by its service name, `chronicle`, on port 35000, with the
+development client's credentials. The kernel's generated certificate names `chronicle`
+but is self-signed and new on every start, so validation is turned off explicitly for
+this local kernel only.
 
 ```yaml
 services:
   mongodb:
-    image: mongo:8.2
+    image: mongo
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all"]
     volumes:
       - mongodb-data:/data/db
@@ -38,7 +81,7 @@ services:
       retries: 30
 
   mongodb-init:
-    image: mongo:8.2
+    image: mongo
     depends_on:
       mongodb:
         condition: service_healthy
@@ -79,13 +122,14 @@ services:
       - "127.0.0.1:35000:35000"
 
   ordering:
-    build: ./Ordering
+    build:
+      context: .
+      dockerfile: Source/Ordering/Dockerfile
     depends_on:
       chronicle:
         condition: service_healthy
-    env_file:
-      - ./chronicle-client.env
     environment:
+      Cratis__Chronicle__ConnectionString: chronicle://chronicle-dev-client:chronicle-dev-secret@chronicle:35000?skipTlsValidation=true
       Cratis__Chronicle__EventStore: Ordering
       Cratis__MongoDB__Server: mongodb://mongodb:27017/?replicaSet=rs0&directConnection=true
       Cratis__MongoDB__Database: Ordering
@@ -93,13 +137,14 @@ services:
       - "127.0.0.1:5101:8080"
 
   billing:
-    build: ./Billing
+    build:
+      context: .
+      dockerfile: Source/Billing/Dockerfile
     depends_on:
       chronicle:
         condition: service_healthy
-    env_file:
-      - ./chronicle-client.env
     environment:
+      Cratis__Chronicle__ConnectionString: chronicle://chronicle-dev-client:chronicle-dev-secret@chronicle:35000?skipTlsValidation=true
       Cratis__Chronicle__EventStore: Billing
       Cratis__MongoDB__Server: mongodb://mongodb:27017/?replicaSet=rs0&directConnection=true
       Cratis__MongoDB__Database: Billing
@@ -113,40 +158,41 @@ volumes:
 ## What each part is for
 
 - **Replica set first.** Chronicle needs MongoDB transactions and change streams,
-  which a standalone `mongod` does not provide. `mongodb-init` initiates the set once
-  and tolerates an already initiated one (error code 94), so `docker compose up`
-  is repeatable. `directConnection=true` keeps the driver on the address it was
-  given.
+  which a standalone `mongod` does not provide. `mongodb-init` initiates the set if
+  its status reports `NotYetInitialized` (code 94), leaving an initialized set intact
+  on later runs. `directConnection=true` keeps the driver on the address it was given.
 - **Health-gated kernel.** The dedicated health port serves `/health` over plain
   HTTP/1.1; `Health__Exclusive` makes it answer nothing else, and it is not
   published. The image ships `curl` for the check. Services wait for
   `service_healthy`; the client would also reconnect on its own.
-- **Ports.** Only 35000 (clients, Workbench, REST and OAuth over TLS) is published,
-  bound to `127.0.0.1`, because the development image accepts well-known
-  credentials. The Orleans silo (11111) and gateway (30000) ports are for
-  clustering and stay unpublished for one node.
+- **Ports.** Publish only the kernel's 35000 and the services' HTTP ports, bound
+  to `127.0.0.1`, because the development image accepts well-known credentials.
+  Leave the kernel and services' Orleans silo and gateway ports unpublished; the
+  service containers have separate network namespaces, so their defaults do not collide.
 - **Image choice.** The development image bundles MongoDB and suits a kernel alone;
-  with external storage use the development-slim image as above. The production
-  image starts only with storage, a TLS certificate and an encryption certificate,
-  and generates no development client. Pin an exact
-  image version in shared environments instead of a floating tag.
+  with external storage use the development-slim image. The production image has
+  no development client. Plan for configured storage, a certificate for TLS listeners
+  and an encryption certificate for internal authentication; see
+  `cratis-chronicle-deploy-kernel` for exceptions.
 
 ## Per-service settings
 
 | Setting | Value |
 | --- | --- |
-| `Cratis__Chronicle__ConnectionString` | The kernel's service name and port inside the network; the development client and secret locally, a per-service client and `skipTlsValidation=false` with a real certificate elsewhere |
-| `Cratis__Chronicle__EventStore` | The service's own store name, equal to its contracts' `[EventStore]` |
+| `Cratis__Chronicle__ConnectionString` | The kernel's service name and port inside the network, with the development credentials and `skipTlsValidation=true` locally; a per-service client and validation against a trusted certificate elsewhere |
+| `Cratis__Chronicle__EventStore` | The service's own store name, equal to the store its contracts are marked with |
 | `Cratis__MongoDB__Server`, `Cratis__MongoDB__Database` | The replica set, and the service's event-store name as the database |
 | Host port | A distinct port per service, bound to `127.0.0.1` |
 
-For the .NET client connection, use the `cratis-chronicle-connect-application` skill (in `cratis/chronicle/client-dotnet`).
+See your SDK reference for which settings the host binds and which values it must pass
+explicitly. Use the SDK's own development TLS settings if they differ from the example.
 
 ## Checks
 
 - `docker compose ps` shows `mongodb-init` exited 0 and every other service healthy
   or running.
-- `cratis chronicle event-stores list --server chronicle://localhost:35000` lists
-  `Ordering` and `Billing` once each.
+- Use the same explicit development connection string at `localhost:35000` for the
+  CLI store and subscription checks in Verify the local system. Confirm `Ordering`
+  and `Billing` are present, regardless of other initialized stores.
 - `docker compose restart chronicle`: both services reconnect and forwarding resumes
   without restarting them.

@@ -87,12 +87,13 @@ jobs:
       - name: Test the shard's projects
         env:
           PROJECTS: ${{ matrix.projects }}
+          TFM: <target-framework>
         run: |
           failed=0
           for project in $PROJECTS; do
             mkdir -p "$RUNNER_TEMP/test-results"
             # xUnit v3 mtp-off example: resolve each project's actual AssemblyName/TFM.
-            "$project/bin/Release/net10.0/$(basename "$project")" \
+            "$project/bin/Release/$TFM/$(basename "$project")" \
               -result-trx "$RUNNER_TEMP/test-results/$(basename "$project").trx" || failed=1
           done
           exit "$failed"
@@ -119,7 +120,22 @@ jobs:
 
 Each matrix entry carries its own `projects` list, which the test step reads, so
 shards run different tests. If you shard VSTest projects by filter instead of project list, carry the filter
-in the entry and pass it to `dotnet test --filter`. For built executables use
+in the entry and pass it to `dotnet test --filter`:
+
+```yaml
+matrix:
+  include:
+    - name: specs-core
+      filter: FullyQualifiedName~Core
+    - name: specs-api
+      filter: FullyQualifiedName~Api
+# test step
+env:
+  SHARD_FILTER: ${{ matrix.filter }}
+run: dotnet test --no-build --configuration Release --filter "$SHARD_FILTER"
+```
+
+Ensure the filters together cover every test exactly once, or each shard silently reruns the same tests. For built executables use
 the runner’s native filter syntax; VSTest filters are not portable. Keep the assignment in the workflow or one checked-in script so that
 adding a project cannot leave it unassigned; review the list when a project is added.
 
@@ -139,8 +155,8 @@ never zero, and a second owner only repeats the cost.
   build with the analyzers on and warnings as errors, and fails early on compile and
   analyzer errors. The spec build is a non-owner and passes `-p:RunAnalyzers=false`.
   The owning job is a required check: never leave it out of branch protection, and
-  the pre-push gate runs the analyzers too (see
-  [analyzer cost](test-setup-cost.md#analyzer-cost)).
+  the pre-push gate runs the analyzers too (see Analyzer cost in
+  `test-setup-cost.md`).
 - **Alternative owner: the shared spec build.** A repository may choose, by its own
   decision record, that the build feeding the specs owns the analyzers, so the specs
   run on analyzed output. Then no separate analyzer job exists for that tuple.
@@ -154,7 +170,7 @@ never zero, and a second owner only repeats the cost.
   non-owner build's output before trusting it.
 - **A tuple that is packed or published is always owned**, so shipped binaries were
   analyzed by some build.
-- **Match tuples.** A shard that builds Release/net10.0 after an owner built Debug
+- **Match tuples.** A shard that builds `Release` after an owner built `Debug`
   compiles again and leaves its own tuple unowned. Reuse the owner's output, or make
   the second tuple own its analyzers.
 
@@ -178,8 +194,7 @@ directory instead of `dotnet test`, which rebuilds implicitly. Use the repositor
 configured test runner and its native filter syntax. Fail closed on counts:
 
 - every shard reports executed > 0;
-- the total across shards equals the spec count before the change;
-- repositories with unmigrated v3 consumers track them in their own migration issue.
+- the total across shards equals the spec count before the change.
 
 ## Decisions
 
