@@ -36,7 +36,9 @@ public class JevDecisionEngineClient(
     /// </summary>
     public const string HttpClientName = "Cratis.AI.Decisions.Jev";
 
-    const double ProbabilitySumTolerance = 0.0001;
+    // Jev rounds each probability to four decimal places.
+    const double ProbabilityRoundingTolerance = 0.00005;
+    const double ProbabilitySumEpsilon = 1e-12;
     const string DecideRoute = "v1/systemone";
     const string ModelsRoute = "v1/models";
     const string DefaultInstructions = "Which of the options best applies?";
@@ -143,9 +145,9 @@ public class JevDecisionEngineClient(
     static ModelName ModelFor(DecisionEngineConnection connection) =>
         string.IsNullOrWhiteSpace(connection.Model.Value) ? JevDefaults.Model : connection.Model;
 
-    static bool IsProbabilityDistribution(IEnumerable<double> values) =>
-        values.All(value => double.IsFinite(value) && value is >= 0 and <= 1) &&
-        Math.Abs(values.Sum() - 1d) <= ProbabilitySumTolerance;
+    static bool IsProbabilityDistribution(IReadOnlyDictionary<string, double> probabilities) =>
+        probabilities.Values.All(value => double.IsFinite(value) && value is >= 0 and <= 1) &&
+        Math.Abs(probabilities.Values.Sum() - 1d) <= (probabilities.Count * ProbabilityRoundingTolerance) + ProbabilitySumEpsilon;
 
     static async Task<JevResponse> Read(HttpResponseMessage response, CancellationToken cancellationToken)
     {
@@ -176,7 +178,7 @@ public class JevDecisionEngineClient(
             throw new DecisionChoicesNotCovered(missing);
         }
 
-        if (probabilities.Count != request.Choices.Count || !IsProbabilityDistribution(probabilities.Values))
+        if (probabilities.Count != request.Choices.Count || !IsProbabilityDistribution(probabilities))
         {
             throw new DecisionEngineRefusedTheRequest(Type, statusCode);
         }
