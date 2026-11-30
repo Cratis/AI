@@ -24,7 +24,28 @@ Default model: `convaiinnovations/laya-multilingual` (mmBERT-base, 322M); checkp
 
 `POST /v1/decisions` accepts `requestId` (optional), `context` containing nonempty `text` and/or `structured` string pairs, `choices` (one to 32 distinct strings), optional `question` and `descriptions` keyed by choice. Response: `requestId`, `choices` (every choice scored, normalized to sum to 1), `model`, `engine`, `latencyMs`. `POST /v1/decisions/batch` accepts `{ "decisions": [ ... ] }` (max 32) and returns `{ "results": [ ... ] }` in the same order. It serializes inference for bounded memory; batch saves network round trips, not model time. This preserves the existing C# `BuiltInDecisionEngineClient` contract.
 
-`POST /v1/labels` is **multi-label**: `{ "context": { "text": "Issue title and body" }, "labels": ["bug", "documentation"], "threshold": 0.5, "descriptions": {} }`. Response: `{ "labels": [...], "probabilities": { "bug": 0.7, "documentation": 0.6 }, "model": "...", "latencyMs": 123 }`. Each candidate is independently asked as a Laya `noul` question. Labels are scored one per forward pass and inference text longer than 1,500 characters keeps its first and last 750 characters. Valid 8K contexts OOM-killed 2 GiB pods (even for one label on Apple Silicon); callers may still send up to 8K, but middle text is not read by the model. This bounds peak memory at the cost of information loss and higher multi-label latency. Evaluate that trade-off on representative issues. The C# `BuiltInDecisionEngineClient.ClassifyLabels` calls this route. Direct integration is tracked by [Cratis/Direct#1287](https://github.com/Cratis/Direct/issues/1287). These probabilities need calibration on your issues before automating labels.
+`POST /v1/labels` is **multi-label**: `{ "context": { "text": "Issue title and body" }, "labels": ["bug", "documentation"], "threshold": 0.5, "descriptions": {} }`. Response: `{ "labels": [...], "probabilities": { "bug": 0.7, "documentation": 0.6 }, "model": "...", "latencyMs": 123 }`. Each candidate is independently asked as a Laya `noul` question. Labels are scored one per forward pass and inference text longer than 1,500 characters keeps its first and last 750 characters. Valid 8K contexts OOM-killed 2 GiB pods (even for one label on Apple Silicon); callers may still send up to 8K, but middle text is not read by the model. This retains the existing text window at the cost of information loss and higher multi-label latency. Evaluate that trade-off on representative issues. The C# `BuiltInDecisionEngineClient.ClassifyLabels` calls this route. Direct integration is tracked by [Cratis/Direct#1287](https://github.com/Cratis/Direct/issues/1287). These probabilities need calibration on your issues before automating labels.
+
+## Service limits
+
+Inference POSTs reserve capacity before reading the body. The following environment variables configure the limits for each adapter process. Startup rejects invalid values. The Docker image runs one server worker per process.
+
+| Variable | Default | What it limits |
+| --- | --- | --- |
+| `DECISION_MAX_BODY_BYTES` | 1,048,576 (1 MiB) | Bytes received per request, including chunked bodies. An oversized declared length is refused without reading the body. |
+| `DECISION_MAX_ITEM_BYTES` | 65,536 (64 KiB) | UTF-8 JSON bytes per validated decision or labels payload, including keys, context, question, choices or labels, descriptions, and request ID. The full text counts before the model's text window is applied. |
+| `DECISION_MAX_PAYLOAD_BYTES` | 1,048,576 (1 MiB) | Sum of the validated item sizes for the whole request, including a batch. |
+| `DECISION_MAX_TOKENS` | 512 | Tokens per model pass, including serialized context, rendered instructions, options, and special tokens. The checkpoint's sequence, question head, and option limits also apply. Requests that would require the model to truncate its input are refused. |
+| `DECISION_MAX_PASSES` | 32 | Model passes per request: one per multi-choice decision or candidate label, zero for a single-choice decision. The entire batch is checked before any pass runs. |
+| `DECISION_MAX_WAITING` | 1 | Additional admitted requests beyond one execution slot. Requests still sending their bodies use admission capacity too. Set to `0` to admit only one request at a time. |
+| `DECISION_REQUEST_TIMEOUT_SECONDS` | 30 | Elapsed seconds from admission through body read, queue wait, and inference. |
+
+Byte, token, and pass limits must be positive integers. The waiting limit must be a nonnegative integer, and the timeout must be positive and finite. The existing API field and item count limits still apply.
+
+- **413 Payload Too Large:** A body, validated payload, token, or pass limit was exceeded. Reduce or split the input before retrying. The adapter does not drop choices or return partial batch results.
+- **503 Service Unavailable** with **`Retry-After: 1`**: No admission slot was available, or the request exceeded its deadline. Back off before retrying. A timeout or disconnect does not interrupt a native model call already in progress; it holds its slot until it returns. Expired or disconnected requests do not start any more model passes. Use external supervision if you need to terminate a hung call.
+
+Health, readiness, model metadata, and metrics do not use admission slots. Check representative batches, deadlines, and peak memory in your deployment before increasing any budget.
 
 ## Known limitations
 

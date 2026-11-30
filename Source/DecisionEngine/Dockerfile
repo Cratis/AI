@@ -42,4 +42,4 @@ USER laya
 WORKDIR /home/laya
 EXPOSE 8080
 ENTRYPOINT ["python", "/opt/laya/entrypoint.py"]
-CMD ["uvicorn", "adapter:app", "--app-dir", "/opt/laya", "--host", "0.0.0.0", "--port", "8080"]
+CMD ["uvicorn", "adapter:app", "--app-dir", "/opt/laya", "--host", "0.0.0.0", "--port", "8080", "--workers", "1"]
