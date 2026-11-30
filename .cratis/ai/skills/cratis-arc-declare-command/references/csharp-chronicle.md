@@ -18,12 +18,42 @@ Prerequisite: the `Cratis` package (Arc with its Chronicle integration). Read `r
 Return the fact from `Handle`. Arc resolves the event source, enrols the event in the command's transaction and appends it once when the command succeeds. Do not also append it through the event log.
 
 ```csharp
+using Cratis.Arc.Commands.ModelBound;
+using Cratis.Chronicle.Events;
+
 namespace Bank.Accounts.Opening;
+
+public record AccountId(Guid Value) : EventSourceId<Guid>(Value)
+{
+    public static AccountId New() => new(Guid.NewGuid());
+    public static implicit operator AccountId(Guid value) => new(value);
+}
+
+[EventType]
+public record AccountOpened(OwnerName Owner);
 
 [Command]
 public record OpenAccount(AccountId AccountId, OwnerName Owner)
 {
     public AccountOpened Handle() => new(Owner);
+}
+```
+
+- Mark every event with the parameterless `[EventType]`; its ID is then the type name. Pass an explicit string ID only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system already publishes.
+- Type the identity as a concept deriving from `EventSourceId<T>` on the command, not a raw `Guid` or `string`: the typed property is what selects the event source, and a plain `ConceptAs<Guid>` does not.
+- The event is the result. Do not wrap it in a separate response record; when the caller also needs a value, return a tuple.
+
+When the command creates the entity and chooses its identity, return the identity beside the event. The ID addresses the event and is the caller's response:
+
+```csharp
+[Command]
+public record OpenAccount(OwnerName Owner)
+{
+    public (AccountId, AccountOpened) Handle()
+    {
+        var accountId = AccountId.New();
+        return (accountId, new AccountOpened(Owner));
+    }
 }
 ```
 
@@ -66,7 +96,7 @@ A returned `EventSourceId` addresses the returned events and becomes the respons
 
 ## Refuse without recording
 
-Return a validation failure, never a nullable event or an empty collection: returning no events does not fail the command.
+A business rule decided in `Handle` returns `Result<TEvent, ValidationResult>` (`Cratis.Monads`, `Cratis.Arc.Validation`): the event, or a failure. Never return a nullable event or an empty collection, since returning no events does not fail the command, and do not move a decision that needs loaded state into a validator class.
 
 ```csharp
 [Command]

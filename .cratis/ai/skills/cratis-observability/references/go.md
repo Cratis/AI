@@ -10,7 +10,7 @@
 - Arc: trace HTTP requests
 - Arc: logs and correlation
 - Arc: operation diagnostics
-- Trace propagation to Chronicle
+- Trace propagation
 - Chronicle: client diagnostics logger
 - Event source ids
 - Shutdown order
@@ -192,7 +192,7 @@ Correlation:
 
 Arc counts every command and query outcome, with durations, per registered artifact in an in-process recorder. Enable it with `arc.Options.Diagnostics` and export it as OpenTelemetry metrics, events or the protected query health endpoint: see [Arc diagnostics](go-arc-diagnostics.md).
 
-## Trace propagation to Chronicle
+## Trace propagation
 
 Attach an `otelgrpc` client handler with `chronicle.WithGRPCStatsHandler`. It instruments every connection the client owns, including replacements on reconnect, and sends the active W3C trace context to the kernel, so the kernel's append span joins the command's trace.
 

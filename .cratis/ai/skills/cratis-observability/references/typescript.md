@@ -92,7 +92,7 @@ Observable emissions start no span; they are counted. `command_type` and `query_
 - Outcome (`OperationOutcome`), first match wins: `authorization` for unauthorized results; `cancelled` for an exception when the request's `AbortSignal` is aborted, otherwise `error`; `success` without validation issues; `append_rejected` for constraint or concurrency violations; otherwise `validation`.
 - Transport (`QueryTransport`): `snapshot` for an ordinary result, including empty data; `observable` for an observable source, whatever the delivery protocol; `unknown` for a failure before a result existed.
 - Status: execute, validate and perform spans get Error status for any exception result, `cancelled` included; `cratis.arc.http.handle` gets Error for responses of 500 and above. Validation, authorization and append rejections leave status unset. A thrown failure is recorded as an `exception` event with the type name only.
-- Constants: `WellKnownTelemetryNames` (scope, span, attribute and instrument names), `OperationOutcome` and `QueryTransport` from `@cratis/arc.core`. `WellKnownTelemetryNames.queryEmissionSpan` is no longer emitted.
+- Constants: `WellKnownTelemetryNames` (scope, span, attribute and instrument names), `OperationOutcome` and `QueryTransport` from `@cratis/arc.core`. No span is emitted for `WellKnownTelemetryNames.queryEmissionSpan`; do not build dashboards on it.
 
 ## Correlation ids
 

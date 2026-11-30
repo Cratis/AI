@@ -99,7 +99,7 @@ produces `Registration.ts`) and `CratisProxiesSkipOutputDeletion` (see Gotchas).
 `CratisReadProtection` is `On` in the scaffold. Supported decision reads, such as Chronicle read-model
 parameters in a command handler, are read fresh and can guard the append: if an intervening event
 matches the guard, the append is rejected and the command writes nothing. `Measure` records without
-enforcing, `Off` disables protection, and any other value fails the build.
+enforcing, `Off` leaves those parameters unguarded, and any other value fails the build.
 
 ## Run
 

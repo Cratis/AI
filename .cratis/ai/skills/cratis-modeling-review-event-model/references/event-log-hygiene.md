@@ -34,10 +34,11 @@ Increment, decrement and count mappings know the event, not the item's previous 
 
 ## Measure the log
 
-With read access to a store:
+With read access to a store, start from metadata over a bounded range and read payloads only where the owner explicitly approved it:
 
 - Set an event-volume budget from the product's real activity, in events per entity lifecycle and per day. A sustained rate far above it is a defect to find, not load to provision for.
-- Read representative streams with `cratis chronicle events get --event-source-id <id> --output json` and find identical consecutive events of the same type: the same payload, ignoring sequence number and occurrence time. Each pair names an observation command that lacks a comparison.
+- Get metadata-only evidence from `cratis screenplay conform-namespace <model root> --max-events <count>`: it reports appended counts per command and reactor without reading payloads. A count far above the budget is a lead.
+- To confirm a lead, get the owner's explicit approval to read payloads for one event source they name, then run `cratis chronicle events get --event-source-id <id> --from <number> -o json`. `events get` fetches payloads in every output format, `-o plain` included. Take `<number>` from `cratis chronicle events tail --event-source-id <id>` minus the number of events wanted; `--to` shortens the output, not the read. Find identical consecutive events of the same type: the same payload, ignoring sequence number and occurrence time. Payloads can hold personal data, so keep them out of the report. A pair is a lead, not a finding: confirm which command appended both before naming an observation command that lacks a comparison.
 - For a drifting counter, fold that stream's events by hand and compare the result with `cratis chronicle read-models get <read-model> <key>`.
 - Per entity, compare the measured events per lifecycle with the modeled facts. The difference is almost always non-facts.
 - `cratis chronicle events tail` gives the highest used sequence number, not a count of events: the sequence can have gaps. Compare tails sampled at the start and end of a period only as an upper bound on its volume.

@@ -10,7 +10,7 @@ type DockAssigned struct {
 }
 
 registry := chronicle.NewRegistry()
-assigned, err := chronicle.RegisterEvent[DockAssigned](registry, events.WithID("dock-assigned"))
+assigned, err := chronicle.RegisterEvent[DockAssigned](registry)
 if err != nil { return err }
 // Local development only; use deployment credentials and TLS settings in production.
 client, err := chronicle.Dial(ctx, chronicle.WithConnectionString(endpoint), chronicle.WithDevelopmentDefaults(), chronicle.WithRegistry(registry))
@@ -34,7 +34,7 @@ Positions start at zero across the sequence. For another sequence use `seq, err 
 
 ## Declare and route
 
-- Registration defaults to the Go type name and generation 1. Pin the ID across renames. Pass `events.WithGeneration(2)` with a migration for incompatible changes (`cratis-chronicle-evolve-event`). Use `events.WithTags("dispatch")` for type-level classification; `events.WithTombstone()` for a terminal fact, not erasure or a closure guard. Register the compensating type with `events.WithCompensationFor(assigned)`.
+- Registration defaults to the Go type name and generation 1. Pass `events.WithID("dock-assigned")` only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system publishes. Pass `events.WithGeneration(2)` with a migration for incompatible changes (`cratis-chronicle-evolve-event`). Use `events.WithTags("dispatch")` for type-level classification; `events.WithTombstone()` for a terminal fact, not erasure or a closure guard. Register the compensating type with `events.WithCompensationFor(assigned)`.
 - `store.EventSources().Register(ctx, eventsources.Definition{Name: "Delivery", Concurrency: eventsources.EventSourceID, Streams: []eventsources.Stream{{Name: "Transit"}}})` returns an error. Both definition and stream accept `Description` and a `Concurrency` bitmask (source ID/type, stream type/ID). These flags don't select the client's append scope.
 - Pass `eventsequences.WithEventSource("Delivery")` and `eventsequences.WithRoute(eventsequences.Route{StreamType: "Transit", StreamID: "leg-3"})` to `Append` or `AppendMany`. Named source must agree with any non-default route source type, and non-`All` stream type must be declared. For free-form routes set `Route.SourceType` directly. Defaults are `Default` / `All` / `Default`; stream ID is not inferred.
 - `eventsequences.WithSubject(subject)` overrides a type-level `events.WithSubjectResolver(func(e DockAssigned) (events.Subject, bool) { ... })` or a scalar field tagged `chronicle:"subject"`. A resolver returning false goes straight to the source ID, bypassing the field. Without resolver or explicit subject the tagged field wins if present, otherwise the source ID.

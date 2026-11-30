@@ -18,6 +18,18 @@ public class DockImporter(ICommandPipeline pipeline)
 }
 ```
 
+When the caller reads what the command returns, use the typed form; untyped `Execute` gives no typed `Response`:
+
+```csharp
+var result = await pipeline.Execute<DockId>(new RegisterDock(code), token);
+if (result.IsSuccess)
+{
+    var dockId = result.Response;
+}
+```
+
+The argument order is fixed: command, then optional `IServiceProvider`, then optional `ValidationResultSeverity`, then the optional `CancellationToken` last. `using Cratis.Arc.Commands;` is required for the token overloads. Omit the token when the caller has none; do not invent one.
+
 Await each execution before recording success. Independent imports are not an atomic batch. Let `Execute` create and dispose its scope unless the command needs existing scoped dependencies. A scope is not a tenant or identity grant.
 
 ## Invocation choices

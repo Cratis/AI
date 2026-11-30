@@ -15,13 +15,15 @@
 - Analyzers
 - Not supported in this SDK
 
-Prerequisite: the `Cratis.Arc` package (or `Cratis`, which adds the Chronicle integration). `[Command]` and `[ProtocolOnly]` are in `Cratis.Arc.Commands.ModelBound`; `Cratis` supplies them as global usings. Names in the examples are illustrative. In an ASP.NET Core host call `builder.AddCratisArc()` before `builder.Build()` and `app.UseCratisArc()` before `app.Run()`. For Arc with Chronicle use `builder.AddCratis()` and `app.UseCratis()` instead.
+Prerequisite: the `Cratis.Arc` package (or `Cratis`, which adds the Chronicle integration). `[Command]` and `[ProtocolOnly]` are in `Cratis.Arc.Commands.ModelBound`: write `using Cratis.Arc.Commands.ModelBound;` in every command file unless the project references the `Cratis` package, which supplies it as a global using. Names in the examples are illustrative. In an ASP.NET Core host call `builder.AddCratisArc()` before `builder.Build()` and `app.UseCratisArc()` before `app.Run()`. For Arc with Chronicle use `builder.AddCratis()` and `app.UseCratis()` instead.
 
 ## The default: a command with `Handle`
 
 A command is a record marked `[Command]` with one public instance `Handle()` method. Arc discovers it, exposes it over HTTP POST, and runs it through the command pipeline. Put it in the slice that owns the change.
 
 ```csharp
+using Cratis.Arc.Commands.ModelBound;
+
 namespace Shop.Carts.AddingItems;
 
 [Command]
@@ -32,9 +34,18 @@ public record AddItemToCart([property: System.ComponentModel.DataAnnotations.Key
 ```
 
 - The record's properties are the request body; use concepts (`ConceptAs<T>`) rather than primitives. Arc serializes a concept as its underlying value.
-- `Handle` may be synchronous or return `Task`, `Task<T>` or `ValueTask<T>`.
+- `Handle` may be synchronous or return `Task`, `Task<T>` or `ValueTask<T>`. Follow the collaborator's actual signature: call a synchronous method synchronously, and `await` only what returns a task. Do not invent an asynchronous overload or a `CancellationToken` parameter the collaborator does not declare.
 - Parameters of `Handle` are resolved from the command's service scope; register the services in the host as usual.
 - One command type has exactly one handler; a second fails startup with `MultipleCommandHandlersForSameCommandType`.
+
+Decide where each part of the work goes before writing `Handle`:
+
+| Need | Put it in |
+| --- | --- |
+| Look up data the decision depends on | `Provide()`, received as a `Handle` parameter |
+| Refuse because of that data | `Result<T, ValidationResult>` from `Provide` or `Handle` |
+| The one change the command is named for | `Handle`, through the owning service or a returned event |
+| A further side effect (audit entry, notification, external call) | A returned `ICommandOperation`, in a tuple beside the response |
 
 To record events instead of calling a service, read [Chronicle commands](csharp-chronicle.md). To expose a command from an MVC controller, read [controller commands](csharp-controller.md).
 
@@ -64,6 +75,24 @@ public record ApplyDiscountCode(CartId CartId, DiscountCode Code)
 }
 ```
 
+A further side effect is returned, not performed in `Handle`. Pair the response with an operation in a tuple; Arc sends the first to the caller and executes the second in the pipeline:
+
+```csharp
+public record RecordCartEmptied(CartId CartId) : ICommandOperation
+{
+    public void Execute(IAuditTrail audit) => audit.CartEmptied(CartId);
+}
+
+[Command]
+public record EmptyCart(CartId CartId)
+{
+    public (CartEmptied, RecordCartEmptied) Handle() =>
+        (new CartEmptied(CartId), new RecordCartEmptied(CartId));
+}
+```
+
+`ICommandOperation` is in `Cratis.Arc.Commands`; `Execute` takes its services as parameters and follows their signatures (`cratis-arc-declare-operation` skill). Use a response value handler instead only when many commands return the same server-consumed type (see "Consume a returned value on the server").
+
 - A single `ValidationResult` on the ordinary response path refuses the command. An error-named record in a `Result` is plain response data and leaves the command successful.
 - With a compiler supporting native unions, `public readonly union DiscountOutcome(DiscountApplied, ValidationResult);` can be the declared return type. Only the active case is processed; declare nameable closed alternatives so the generator can emit metadata and the typed accessor. This does not enable union request binding or native-union `Provide`.
 - Return `new CommandOperations([reserveStock, notifyWarehouse])` for two ordered `ICommandOperation` values, not a bare array. With operations present, validation collections are control values rather than response candidates.
@@ -73,18 +102,22 @@ public record ApplyDiscountCode(CartId CartId, DiscountCode Code)
 
 ## Dependencies and `Provide`
 
-Add `Provide()` when the decision needs data fetched first. It runs after authorization, validation and filters pass, and before `Handle`; it never runs for a validate-only request. Its return value is matched to `Handle` parameters by type.
+Add `Provide()` when the decision needs data fetched first: `Provide` loads, `Handle` decides from what it is given. Prefer it to loading inside `Handle` or a validator whenever loaded state drives the decision, so `Handle` can be exercised with plain values. `Provide` runs after authorization, validation and filters pass, and before `Handle`; it never runs for a validate-only request. Its return value is matched to `Handle` parameters by type.
 
 ```csharp
 [Command]
 public record ApplyShippingRate(CartId CartId, PostalCode Destination)
 {
-    public Task<ShippingRate> Provide(IShippingRates rates, CancellationToken cancellationToken) =>
-        rates.For(Destination, cancellationToken);
+    public Result<ShippingRate, ValidationResult> Provide(IShippingRates rates) =>
+        rates.Find(Destination) is { } rate
+            ? rate
+            : ValidationResult.Error("We do not ship to that destination.", [nameof(Destination)]);
 
     public ShippingRateApplied Handle(ShippingRate rate) => new(CartId, rate.Amount);
 }
 ```
+
+When nothing can be missing, return the value directly (`public ShippingRate Provide(IShippingRates rates) => rates.For(Destination);`). `Provide` is synchronous or asynchronous to match the lookup it calls: return `Task<T>` and take a `CancellationToken` only when that lookup is itself asynchronous.
 
 | `Provide` returns | Effect |
 | --- | --- |

@@ -16,6 +16,7 @@ Use for OTP applications with Arc or Chronicle. Consume authorized `mix format -
 - **`ARCE0004` warning:** a direct Chronicle append in an Arc command bypasses the intended response path; return events.
 - **`ARCE0005` error:** two commands or queries resolve to the same route; make the public routes distinct.
 - **Coverage:** the analyzer sees declarations and reported calls, not arbitrary calls hidden in helpers or the value a handler returns. Verify actual routing and result shape in the review.
+- **Suppression:** `@arc_analyzer ignore: ["ARCE0001"]` on a module switches a rule off for it. Treat each one as a suppression that needs a stated reason. Warnings fail the build only under `mix compile --warnings-as-errors`.
 
 ## Decision safety
 

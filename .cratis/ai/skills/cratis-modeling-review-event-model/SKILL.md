@@ -18,6 +18,8 @@ description: Use when critiquing an existing event model or its implementation (
 
 A review asks whether the recorded facts, the histories they are appended to and the consumers that read them deliver the outcomes the owner agreed, and how a concrete failure could occur. It is read-only. Findings are evidence and recommendations; the owner decides, and the task that owns the element makes the change.
 
+SDK defaults decide several findings: whether the first append into a scope is checked, which stored ids a rename changes, and which reads are guarded. Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+
 Each kind of evidence proves only what it shows:
 
 | Evidence | Lets you check | Cannot show |
@@ -53,7 +55,7 @@ Names in this skill are illustrative: a training provider registers attendees, e
 
 1. **Pin the subject.** Choose one outcome that matters to a caller, such as "the coordinator registers Ada and sees her in the Attendees list". Record the exact revision examined: commit, model revision, or event store and namespace. Done when the outcome and revision are written at the top of the report.
 2. **Collect the minimum chain.** Identify only the command or trigger, its decision inputs, the appended fact with the event source it is appended to, the consumers (views, reactions) and any external effect needed to explain the outcome. Done when each link names a concrete element, or is marked unknown.
-3. **Gather mechanical evidence that is available, read-only.** For a Screenplay model, run the scoped source check, `find-modeling-smells` and `find-assertion-gaps`, and trace the lineage of any value whose origin is in doubt. With store access, read one representative stream's events. Treat tool output as prompts for questions, not findings. Done when each tool has returned a result or is recorded as not run, with the reason.
+3. **Gather mechanical evidence that is available, read-only.** For a Screenplay model, run the scoped source check, `find-modeling-smells` and `find-assertion-gaps`, and trace the lineage of any value whose origin is in doubt. With store access, start with metadata: event types, positions and counts for one bounded range. Read events only with the owner's explicit approval, for one named event source from a chosen starting position; every `events get` read fetches payloads. Treat tool output as prompts for questions, not findings. Done when each tool has returned a result or is recorded as not run, with the reason and the range read.
 4. **Ask the review questions in catalog order:** what the fact tells its consumers; whose history changes; whether the slice can deliver its promise; where the decision is enforced; what happens on rebuild or retry; whether stored history keeps its meaning; whether the log holds only facts. With only a sketch, skip the runtime questions. Done when every question group is marked examined, skipped or not applicable.
 5. **Confirm each candidate.** Keep it only when an agreed outcome fails or you can state a concrete failure sequence. When intent, guard or destination is unknown, ask the one question that would settle it. Done when every candidate is kept, dropped or turned into one open question.
 6. **Report** findings in order of consequence (see Report findings), and name what was not examined.
@@ -115,7 +117,7 @@ Read [implementation findings](references/implementation-findings.md) for each f
 | Deletion offered as undo or erasure | A business reversal, a mistaken record or a privacy request is handled by removing history or hiding a row | `cratis-chronicle-record-event`, `cratis-chronicle-protect-personal-data` |
 | Counter fed by non-transitions | The producing command appends "added" or "closed" when nothing changed | `cratis-chronicle-project-view` |
 
-In the C# Arc backend, decision reads are also governed by Arc read protection, set per project or per command: `On` (the default) guards eligible reads, `Measure` only observes and `Off` disables it; a read marked unprotected is advisory only. In a Screenplay model, view reads are protected only under the application-root `command reads protected` declaration. Check these before reporting an unguarded read.
+Before reporting an unguarded read, find the guard actually applied. Some backends guard a command's decision reads without any code in the handler; the section "Decision reads" in your language reference says whether this SDK does and how it is switched off. In a Screenplay model, view reads are protected only under the application-root `command reads protected` declaration; a command cannot combine protected reads with a `concurrency` block, and reads that cannot be protected are refused rather than left unguarded.
 
 ### Event-log hygiene questions
 
@@ -134,46 +136,32 @@ Use this off-path review only when the question is what still works when a depen
 
 ### Screenplay evidence
 
-All read-only. Rows marked MCP are tools of the `screenplay` MCP server; connecting it is covered by `cratis-screenplay-onboard-workspace`.
+All read-only. Read [Screenplay model evidence](references/screenplay-evidence.md) for each command and tool, its options and what its result cannot show.
 
-| Command or tool | Use when |
+| Evidence | Answers |
 | --- | --- |
-| `screenplay <root> --scope <Module>[.<Feature>[.<Slice>]] --warnaserror` | Source-check the examined part; whole-application counts are still reported |
-| `--check <name>[,<name>]` or `--check all` | Opt-in completeness warnings, run only on an error-free model: `field-origins` (unsupplied view fields), `event-consumers` (events nothing consumes), `query-keys`, `data-bindings`, `input-surfaces`, `navigation`, `personas`, `privilege`, `purposes`, `enum-pinning` |
-| `--open-questions report` or `--open-questions fail` | List or gate on the owner's open model questions |
-| `screenplay test <root> [--filter <specification address>] [--format json]` | Run the model's specifications; `unsupported` is not a pass |
-| `screenplay lineage <address> [<root>] [--direction upstream\|downstream\|both] [--format text\|json]` | See where a property's value comes from and where it goes |
-| `screenplay diff <before> <after> [--format json]` | Compare two revisions; event changes that break stored events are marked `[contract-breaking]` |
-| `screenplay baseline check <root>` | Confirm admitted released event revisions are unchanged |
-| MCP `find-modeling-smells` | Information-level questions, never verdicts; thresholds `eventFanOutThreshold` and `propertyFanInThreshold` accept 1 to 200 |
-| MCP `find-assertion-gaps` | Slices without a specification that declares a `then` assertion |
-| MCP `find-specification-obligations` | Per-declaration obligations, met or unmet; met means a matching specification exists, not that it passes |
-| MCP `run-specifications` | MCP form of `screenplay test` |
-| MCP `list-release-baseline` | Admitted event revisions, each unchanged, changed (with the first differing stored path) or missing |
-| MCP `list-model-notes` | The owner's committed questions, tasks and notes, open by default, by scope or anchor |
-| MCP `processing-record` | Per-purpose personal-data inventory with protection mappings and erasure conflicts, when reviewing erasure or privacy |
-| MCP `trace-lineage` | Paged form of `screenplay lineage` |
-| MCP `diagnostics` with `checks` | The same completeness checks from the MCP server |
-| MCP `semantic-diff` | Structural comparison of two revisions without rebinding the workspace |
+| Source check, gate and completeness checks | Whether the examined part compiles, and opt-in gaps such as unsupplied view fields, unconsumed events and a privileged reaction reachable by an unprivileged caller |
+| Specifications and obligations | Which outcomes have an executable example, and which declarations lack one |
+| Lineage and dependencies | Where a value comes from, dependency cycles and declarations nothing references |
+| Revision comparison | Contract-breaking event changes, changed stored enumeration numbers and changed agent exposure |
+| Release baseline | Whether admitted released event revisions are unchanged |
+| Modeling smells | Naming, duplication, fan-out and unread-property questions |
+| Code and rendered output | Whether C# source or committed rendered code still matches the model |
+| Studio board | The same findings on the board, plus storylines, a caller preview and value tracing |
 
-`find-modeling-smells` rules:
+Two results are easy to over-read:
 
-| Rule | Prompted by |
-| --- | --- |
-| `SMELL001` | Event name ending in `Updated`, `Changed`, `Edited`, `Saved`, `Modified`, `Deleted`, `Synced` or `Received` |
-| `SMELL002` | Command name starting with the word `Update`, `Edit`, `Save`, `Set`, `Manage`, `Get`, `Load` or `Fetch` |
-| `SMELL003` | Event with the same nonempty property set as an event produced by a different command |
-| `SMELL004` | Command producing more distinct events than `eventFanOutThreshold` |
-| `SMELL005` | Read-model property fed by more distinct events than `propertyFanInThreshold` |
-| `SMELL006` | Event property that no projection, reducer, reaction, condition or specification reads |
+- **A passing baseline check.** It also passes when no baseline exists. Claim that released contracts are preserved only when `list-release-baseline` reports a baseline revision with at least one entry, and lists the events under review as unchanged.
+- **A clean smell or findings result.** Unread-property detection cannot see into code bodies, and a board result of `indeterminate` means the check could not run.
 
 ### Chronicle store evidence
 
-All read-only; the full command catalog is in `cratis-chronicle-cli-operations`.
+All read-only; the full command catalog is in `cratis-chronicle-cli-operations`. Default to metadata over a bounded range, from `conform-namespace`. Stored payloads and event source ids can hold personal data, and `events get` fetches payloads in every output format. Run it only after the owner explicitly approves reading payloads for one event source they named, and keep payloads out of the report.
 
 | Command | Use when |
 | --- | --- |
-| `cratis chronicle events get --event-source-id <id> --event-type <types> --output json` | Read one stream's history to check payloads and consecutive repeats; bound it with `--from` and `--to` |
+| `cratis screenplay conform-namespace <model root> --max-events <count>` | Compare a Screenplay model with what one store, namespace and sequence recorded: registered event types, appended counts per command and reactor, and reactor subscriptions. It reads metadata only, never payloads |
+| `cratis chronicle events get --event-source-id <id> --event-type <types> --from <number> -o json` | Payload read, only with explicit approval: read one agreed event source's events, to check content and consecutive repeats |
 | `cratis chronicle events tail` | Highest used sequence number, overall or with `--event-type` or `--event-source-id`; not a count |
 | `cratis chronicle event-types list` and `show` | Stored event type ids and generations |
 | `cratis chronicle observers list` and `show` | Compare stored observer ids and positions with the ids the code declares |
@@ -183,4 +171,10 @@ All read-only; the full command catalog is in `cratis-chronicle-cli-operations`.
 | `cratis chronicle streams closed list` | Which scopes are closed to further appends |
 | `cratis chronicle check-release --release <file>` | Check, without registering anything, whether a release is compatible with the store: kernel version, wire contracts and event type registrations |
 
-The C# and Elixir clients can also compare declared artifacts with the store before registration and report likely identity drift, such as a renamed event type or reactor (C#) or a changed schema without a new generation (Elixir). A policy warns (the default), fails registration (use it to gate CI or staging) or skips the check. It is a heuristic: findings are prompts, and it can miss renames.
+Limits of these reads:
+
+- **`events get` always fetches payloads and is bounded only from below.** `-o plain` hides payloads from the output but does not stop them being fetched, so it is not a metadata-only read. `--from` limits what is fetched. `--to` is applied after the fetch, so it shortens the output, not the read. Always pass `--event-source-id`, and take `--from` from `events tail --event-source-id <id>` minus the number of events wanted. It selects by event source id and event type only; it cannot select one stream type or stream id.
+- **`conform-namespace` stops at `--max-events`** and at the tail captured when it starts. Events beyond the bound are unexamined, and the report says the coverage is partial. It attributes events to commands and reactors through their causation, and does not check payloads or prove behavior.
+- **Repeats are leads.** Two identical consecutive payloads show that something appended twice, not why. Confirm the producing command before reporting it.
+
+Some SDKs can also compare declared artifacts with the store before registration and report likely identity drift; see "Identity drift check" in your language reference.

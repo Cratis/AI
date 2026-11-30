@@ -9,6 +9,8 @@ Use for Arc or Chronicle Go modules. Consume authorized `go vet` and `go test` e
 - **Queries:** verify the `queries.Register` adapter or generated equivalent. A paging request does not page every slice automatically; use an explicit `Page[T]` for provider-paged output or a renderer. Count only authorized rows before sorting and windowing; avoid fetching everything merely to page in memory.
 - **Live queries:** verify authorization and tenant selection for snapshots and ongoing subscriptions. An `AddEmissionGuard` is subscription delivery policy after rendering/interception, not an alternative to authorization or row filtering.
 - **Module boundary:** Arc's generator, Chronicle integration, and MongoDB integration are separate Go modules. Verify the application's module resolution and test each module whose code changes; a root-module tag does not establish nested-module availability.
+- **Authorization:** an operation with no declaration is public unless the application sets `Authorization.Fallback` in its options. `AllowAnonymous: true` makes one operation public and suppresses the fallback. Flag an undeclared operation in an application without a fallback.
+- **Static checks:** `arc-vet` reports `ARC` codes for declarations Arc will not discover or that conflict; it does not replace `arc-gen -check`, so look for both. `chroniclevet` runs as `go vet -vettool=<path>`, which replaces the standard vet checks for that run, so plain `go vet` evidence is still needed.
 
 ## Decision safety
 

@@ -196,7 +196,7 @@ whether or not the class is a `@Component`. Add the reactor to the artifact list
 
 ```java
 @Reactor
-@ExecuteCommandsAsSystem({"permit-automation"})          // only when the command requires roles
+@ExecuteCommandsAsSystem(roles = {"permit-automation"})  // only when the command requires roles
 public class ExpiryReactor {
     private final ChronicleCommandSideEffectHandler commands;
     public ExpiryReactor(ChronicleCommandSideEffectHandler commands) { this.commands = commands; }

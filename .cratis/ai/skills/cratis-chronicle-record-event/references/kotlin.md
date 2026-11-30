@@ -14,7 +14,7 @@ Discovery and registration are enabled by default; include the annotated classes
 ## Record one fact
 
 ```kotlin
-@EventType(id = "parcel-weighed")
+@EventType
 data class ParcelWeighed(val grams: Int)
 
 data class ParcelId(val raw: String) : EventSourceId {
@@ -30,7 +30,7 @@ if (!result.isSuccess) {
 val position = result.sequenceNumber
 ```
 
-Import `events.EventType` and `concepts.EventSourceId` / `concepts.append` under `io.cratis.chronicle`; a plain `String` needs no append extension. With `@EventType` alone the ID is the simple class name and the generation is 1. Use `@EventType(id = "parcel-weighed", generation = 2)` with a migration for a breaking shape; `@EventType(tombstone = true)` declares a terminal fact, not erasure or a write guard.
+Import `events.EventType` and `concepts.EventSourceId` / `concepts.append` under `io.cratis.chronicle`; a plain `String` needs no append extension. With `@EventType` alone, the default, the ID is the simple class name and the generation is 1. Pass `id = "..."` only to keep a stored ID stable across a class rename, to resolve a name collision, or to match an ID another system publishes. Use `@EventType(id = "parcel-weighed", generation = 2)` with a migration for a breaking shape; `@EventType(tombstone = true)` declares a terminal fact, not erasure or a write guard.
 
 ## Routing, context and batches
 

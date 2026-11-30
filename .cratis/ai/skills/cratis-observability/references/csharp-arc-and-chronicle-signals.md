@@ -31,13 +31,22 @@ Activity source and meter: `Cratis.Arc`. MongoDB meter: `Cratis.Arc.MongoDB`.
 | `cratis.tenant.id` | Tenant; query this key, not `cratis.tenant`. Span attribute only, never resource or baggage |
 | `http.route` | Route template, never a concrete URL |
 
+| Metric | Kind and unit | Tags |
+| --- | --- | --- |
+| `cratis.arc.command.duration` | Histogram, `s` | Command type, outcome |
+| `cratis.arc.command.outcomes` | Counter, `{command}` | Command type, outcome |
+| `cratis.arc.query.duration` | Histogram, `s` | Query name, transport, outcome |
+| `cratis.arc.query.subscriptions` | Up-down counter of open subscriptions, `{subscription}` | Query name, transport |
+| `cratis.arc.query.pushes` | Counter, `{push}` | Query name, transport |
+
+The tags use the attribute keys in the table above. `cratis.arc.query.transport` is one of `snapshot`, `observable`, `websocket`, `sse` or `unknown`.
+
+The `Cratis.Arc.MongoDB` meter publishes connection and command instruments:
+
 | Metric | Kind |
 | --- | --- |
-| `cratis.arc.command.duration` | Histogram, seconds |
-| `cratis.arc.command.outcomes` | Counter |
-| `cratis.arc.query.duration` | Histogram, seconds |
-| `cratis.arc.query.subscriptions` | Up-down counter of open subscriptions |
-| `cratis.arc.query.pushes` | Counter |
+| `mongodb.open.connections`, `mongodb.checked.out.connections`, `mongodb.connections.in.pool`, `mongodb.commands` | Gauges |
+| `mongodb.failed.connections`, `mongodb.aggregated.commands` | Counters |
 
 Arc records at most 1,000 distinct command types or query names per metric and folds the rest into `_other`. A command rejected by validation or authorization does not fail the span; the outcome attribute carries the rejection.
 

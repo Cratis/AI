@@ -1,8 +1,23 @@
 # C#: validate an Arc command
 
+## Contents
+
+- The default: a field rule
+- Specify the rule
+- Avoid
+- Reuse a value rule
+- Where each kind of check belongs
+- Severity
+- Read models as validator inputs
+- Dates and malformed input
+- Result details
+- Not supported in this SDK
+
 Prerequisite: `Cratis.Arc`; validators use FluentValidation.
 
 For field operations, annotations, composition and scoped callbacks see [C# rule declarations](csharp-rules.md).
+
+## The default: a field rule
 
 Add the validator beside the existing `ScheduleDelivery` command in its feature slice. Arc discovers `CommandValidator<ScheduleDelivery>`; no dependency injection registration is necessary. Keep the file's existing namespace declaration; add the validator class below the command. Add `using Cratis.Arc.Commands;` for the base class and `using FluentValidation;` for the rule extensions unless those namespaces are already in scope.
 
@@ -15,6 +30,8 @@ public class ScheduleDeliveryValidator : CommandValidator<ScheduleDelivery>
     }
 }
 ```
+
+Derive from `CommandValidator<T>`, never FluentValidation's `AbstractValidator<T>` directly: Arc does not discover a bare `AbstractValidator<T>` for a command.
 
 The execute pipeline applies blocking validation before `Handle`. A separate `/validate` request can provide early feedback, but is not needed to enforce the rule. For a one-off wiring check, execute the command with an empty destination. Expect `IsValid` and `IsSuccess` to be false, `ValidationResults` to identify `destination`, and no event to be appended. With `Aster`, expect success and one delivery.
 
@@ -42,14 +59,35 @@ To require a nonempty value wherever `DestinationCode` is itself validated, put 
 | Check | Place |
 | --- | --- |
 | Shape of the input | Rule on the field in the validator |
-| Business refusal with a message | Validator that takes the decision model |
-| Acquiring data | `Provide()` |
-| The decision | `Handle()` |
+| Business refusal from a read model the provider loads | Validator that takes the decision model |
+| Acquiring data from a service | `Provide()` on the command, which may itself refuse with `Result<T, ValidationResult>` |
+| The decision on acquired data | `Handle()` taking the provided value as a parameter and returning `Result<T, ValidationResult>` |
+| "Are you sure?" before a risky but permitted change | Validator rule with `.WithSeverity(Severity.Warning)` |
 | An answer that must still hold at append | Eligible Chronicle read model parameter with effective protection `On` |
 | An invariant of the store, such as uniqueness | Append constraint |
 | A fault | Exception |
 
 A test that calls `Handle()` directly proves none of these guards; execute through the pipeline.
+
+When a service lookup feeds the decision, keep loading and deciding apart instead of doing both in a validator. `Provide` matches the lookup's own signature, synchronous when the service is:
+
+```csharp
+[Command]
+public record ApproveClaim(ClaimId ClaimId, Amount Amount)
+{
+    public Result<Claim, ValidationResult> Provide(IClaims claims) =>
+        claims.Find(ClaimId) is { } claim
+            ? claim
+            : ValidationResult.Error("The claim does not exist.", [nameof(ClaimId)]);
+
+    public Result<ClaimApproved, ValidationResult> Handle(Claim claim) =>
+        Amount <= claim.Requested
+            ? new ClaimApproved(ClaimId, Amount)
+            : ValidationResult.Error("The approved amount exceeds the claim.", [nameof(Amount)]);
+}
+```
+
+`Result<,>` is in `Cratis.Monads` and `ValidationResult` in `Cratis.Arc.Validation`. Return the `Result`, not a bare `ValidationResult` or a `CommandResult`. A validate-only request runs neither method, so a rule that must give feedback before submission belongs in the validator.
 
 ## Severity
 
@@ -59,6 +97,17 @@ A result blocks when its severity is greater than the allowed threshold, and an 
 - `X-Allowed-Severity` is capped at `Warning` on model-bound HTTP endpoints, so a client cannot waive errors by sending `3`. Relaxing that takes an explicit command or host setting.
 - The command or assembly can declare a blocking floor. To block confirmed warnings, add `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` to the command. Import `Cratis.Arc.Commands.ModelBound` and `Cratis.Arc.Validation`. A caller cannot weaken this floor.
 - Without an explicit command or assembly severity policy, **declared** read protection `On` supplies an `Error` floor even if the runtime protection cap is lower. With that floor, `Error` and `Unknown` block.
+
+A change that is permitted but needs the caller's confirmation is a warning rule in the validator, checked before anything is written. Do not perform the write and then return an advisory:
+
+```csharp
+RuleFor(command => command.Quantity)
+    .LessThanOrEqualTo(100)
+    .WithMessage("This is an unusually large order.")
+    .WithSeverity(Severity.Warning);
+```
+
+Confirmation takes two requests with the unchanged command. The first allows only `Information` (`allowedSeverity: ValidationResultSeverity.Information`, or header value `1`), so the warning blocks and comes back in `ValidationResults` with nothing written. After the caller confirms, the second allows `Warning` (header value `2`); the rules run again, errors still block, and the handler runs. The default threshold already allows warnings, so a first request without the lower threshold executes straight away. The confirmation is a caller convention, not server-enforced consent.
 
 For example, `await pipeline.Validate(command, allowedSeverity: ValidationResultSeverity.Information)` retains warnings and errors but never invokes the handler. Use `pipeline.Execute(command, allowedSeverity: ...)` for the actual decision. Model-bound HTTP exposes `POST <command-route>/validate`; both routes honor the integer header (`0` Unknown, `1` Information, `2` Warning, `3` Error). `[AllowCallerValidationSeverity(ValidationResultSeverity.Error)]` replaces the host `Command.MaximumCallerAllowedSeverity` cap for that command; `Command.IgnoreCallerAllowedSeverity = true` ignores the header even there. The floor on the command (including inherited policy) precedes the assembly floor; any floor also blocks Unknown. MVC `[TreatWarningsAsErrors]` is a controller/action filter policy, not a model-bound command floor.
 

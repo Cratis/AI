@@ -5,11 +5,11 @@ Use the `io.cratis:chronicle` JVM client. The blocking facade and bridges are in
 ## Declare and register
 
 ```java
-@EventType(id = "parcel-weighed")
+@EventType
 public record ParcelWeighed(int grams) {}
 ```
 
-Use `io.cratis.chronicle.events.EventType`; without an ID the simple class name is used. Generation defaults to 1; use e.g. `generation = 2` only with the corresponding migration. `@EventType(tombstone = true)` marks terminal meaning; it does not close a stream. Declare a linked correction with `@EventType @CompensationFor(ParcelWeighed.class) public record WeighingWithdrawn(String reason) {}`.
+Use `io.cratis.chronicle.events.EventType`; without an ID, the default, the simple class name is used. Pass `id = "..."` only to keep a stored ID stable across a class rename, to resolve a name collision, or to match an ID another system publishes. Generation defaults to 1; use e.g. `generation = 2` only with the corresponding migration. `@EventType(tombstone = true)` marks terminal meaning; it does not close a stream. Declare a linked correction with `@EventType @CompensationFor(eventType = ParcelWeighed.class) public record WeighingWithdrawn(String reason) {}`.
 
 ```java
 var options = ChronicleOptions.fromConnectionString(connectionString).withArtifactsFrom("example.shipping");
