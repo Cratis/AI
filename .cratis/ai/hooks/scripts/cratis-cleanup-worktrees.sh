@@ -2,11 +2,11 @@
 # Copyright (c) Cratis. All rights reserved.
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 #
-# Deterministic cleanup of delivered work: linked worktrees and local branches whose work has
-# reached the default branch. One script, every harness: Claude Code and Pi run it from hooks, and
-# the ship-changes prompt runs it as a mandatory last step for harnesses without hooks.
+# Deterministic cleanup of linked worktrees whose work has reached the default branch. Local branches
+# are reported but kept: Git cannot atomically check that a branch is unused and delete its verified tip.
+# Claude Code and Pi run this from hooks, and the ship-changes prompt runs it for harnesses without hooks.
 #
-# A worktree or branch is removed only on EVIDENCE that its work was delivered, never on a guess:
+# Cleanup requires EVIDENCE that the work was delivered, never a guess:
 #   1. its tip is merged into origin/<default> AND was integrated (it is not simply sitting on the
 #      default branch's first-parent history, which is where a brand-new, empty branch sits), or
 #   2. its tip is merged into origin/<default> and its upstream is gone (the PR branch was deleted), or
@@ -113,8 +113,8 @@ if [ "$SELFTEST" = 1 ]; then
     out=$("$self" --no-fetch 2>&1) || { echo "FAIL: exit $?"; echo "$out"; exit 1; }
     fail=0; checks=0; chk() { checks=$((checks + 1)); if ! eval "$2"; then echo "FAIL: $1"; fail=1; fi; }
     chk "delivered worktree removed"   '[ ! -d "$t/wt-delivered" ]'
-    chk "delivered branch removed"     '! git rev-parse -q --verify refs/heads/delivered >/dev/null'
-    chk "loose merged branch removed"  '! git rev-parse -q --verify refs/heads/loose-delivered >/dev/null'
+    chk "delivered branch kept"        'git rev-parse -q --verify refs/heads/delivered >/dev/null'
+    chk "loose merged branch kept"     'git rev-parse -q --verify refs/heads/loose-delivered >/dev/null'
     chk "dirty worktree kept"          '[ -d "$t/wt-dirty" ]'
     chk "unmerged worktree kept"       '[ -d "$t/wt-unmerged" ]'
     chk "unmerged branch kept"         'git rev-parse -q --verify refs/heads/unmerged >/dev/null'
@@ -142,7 +142,7 @@ if [ "$SELFTEST" = 1 ]; then
     out=$("$self" --no-fetch "--include-work-records=$t/wt-records" "--include-work-records=$t/wt-tracked-records" 2>&1) || { echo "FAIL: opt-in exit $?"; echo "$out"; exit 1; }
     chk "opt-in keeps ignored records" '[ -f "$t/wt-records/.ai-work/.handoff" ]'
     chk "opt-in removes tracked records" '[ ! -d "$t/wt-tracked-records" ]'
-    chk "opt-in removes branch"        '! git rev-parse -q --verify refs/heads/tracked-records >/dev/null'
+    chk "opt-in preserves branch"      'git rev-parse -q --verify refs/heads/tracked-records >/dev/null'
     chk "opt-in scope preserves others" '[ -f "$t/wt-scoped-records/.ai-work/.handoff" ]'
     chk "opt-in keeps locked"          '[ -d "$t/wt-locked" ]'
     chk "opt-in keeps locked detached" '[ -d "$t/wt-locked-detached" ]'
@@ -480,17 +480,18 @@ while IFS= read -r line; do
 done < <(git worktree list --porcelain; echo)
 process_worktree
 
-in_use=$(git worktree list --porcelain | sed -n 's#^branch refs/heads/##p')
+contains_line() { [[ $'\n'"$1"$'\n' == *$'\n'"$2"$'\n'* ]]; }
+in_use=$(git worktree list --porcelain)
 planned_branches=$(printf '%s\n' "${PLAN_BRANCH[@]+"${PLAN_BRANCH[@]}"}")
-while IFS='|' read -r b bsha; do
+while IFS=$'\t' read -r ref bsha; do
+    b=${ref#refs/heads/}
     if [ -z "$b" ] || [ "$b" = "$default_local" ]; then continue; fi
-    # Drain producers under pipefail: grep -q can turn a match into a SIGPIPE failure.
-    if printf '%s\n' "$in_use" | grep -x "$b" >/dev/null; then
+    if contains_line "$in_use" "branch $ref"; then
         [ "$DRY" = 0 ] || continue
-        printf '%s\n' "$planned_branches" | grep -x "$b" >/dev/null || continue
+        contains_line "$planned_branches" "$b" || continue
     fi
     plan_item branch "$b" "$bsha" "$b"
-done < <(git for-each-ref --format='%(refname:short)|%(objectname)' refs/heads)
+done < <(git for-each-ref --format='%(refname)%09%(objectname)' refs/heads)
 
 abort_sweep() {
     echo "cratis-cleanup-worktrees: GitHub evidence unavailable; 0 removed, keeping the entire sweep" >&2
@@ -505,23 +506,34 @@ for ((i=0; i<${#PLAN_KIND[@]}; i++)); do
     fi
 done
 
+report_branch() {
+    local br="$1" sha="$2" ev="$3" ref listing
+    ref="refs/heads/$br"
+    if [ -n "$ev" ] && [ "$(git rev-parse -q --verify "$ref")" != "$sha" ]; then
+        note_kept "branch $br: tip changed since planning"
+    elif ! listing=$(git worktree list --porcelain) || [ -z "$listing" ]; then
+        note_kept "branch $br: could not verify worktree occupancy"
+    elif contains_line "$listing" "branch $ref"; then
+        [ -z "$ev" ] || note_kept "branch $br: checked out in a worktree"
+    elif [ -z "$ev" ]; then
+        note_kept "branch $br: work not delivered to $default"
+    else
+        # A future deletion needs an expected-old OID and exclusion of concurrent checkout.
+        # Git's ref transaction can compare the OID but cannot make this occupancy check atomic.
+        note_kept "branch $br: $ev; cannot rule out a concurrent checkout"
+    fi
+}
+
 # ── Execute the resolved plan, rechecking tips and worktree safety ─────────────
 git worktree prune >/dev/null 2>&1
 for ((i=0; i<${#PLAN_KIND[@]}; i++)); do
     kind=${PLAN_KIND[i]}; path=${PLAN_PATH[i]}; sha=${PLAN_SHA[i]}; br=${PLAN_BRANCH[i]}; ev=${PLAN_EVIDENCE[i]}
-    if [ "$kind" = branch ]; then
-        git worktree list --porcelain | sed -n 's#^branch refs/heads/##p' | grep -x "$br" >/dev/null && continue
-    fi
+    if [ "$kind" = branch ]; then report_branch "$br" "$sha" "$ev"; continue; fi
     if [ -z "$ev" ]; then
-        if [ "$kind" = worktree ]; then note_kept "worktree $path (${br:-detached}): work not delivered to $default"
-        else note_kept "branch $br: work not delivered to $default"; fi
+        note_kept "worktree $path (${br:-detached}): work not delivered to $default"
         continue
     fi
-    if [ "$kind" = worktree ]; then wt=$path; execute_worktree "$ev"; continue; fi
-    [ "$(git rev-parse -q --verify "refs/heads/$br")" = "$sha" ] || { note_kept "branch $br: tip changed since planning"; continue; }
-    if [ "$DRY" = 1 ]; then note_removed "branch $br: would delete, $ev"
-    elif git branch -D "$br" >/dev/null 2>&1; then note_removed "branch $br: $ev"
-    else note_kept "branch $br: git refused to delete it"; fi
+    wt=$path; execute_worktree "$ev"
 done
 
 # ── Report ────────────────────────────────────────────────────────────────────
