@@ -29,5 +29,7 @@ public class a_sign_in : SigningIn.given.a_detached_sign_in
         _signIns = new(_tokens, _client, _options, _tenants, Substitute.For<ILogger<CopilotSignIns>>());
     }
 
+    protected Task CompleteSignIn() => _signIns.CompleteSignIn(new(_options.Value.EventStore, _tenant), _provider, _credential);
+
     protected Task SignIn() => RunDetached(async () => _started = await _signIns.Begin(_provider));
 }

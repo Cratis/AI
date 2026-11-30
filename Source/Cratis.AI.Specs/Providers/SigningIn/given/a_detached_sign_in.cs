@@ -8,6 +8,7 @@ using Cratis.Arc.Http;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
 using Cratis.Chronicle.ReadModels;
+using Cratis.Execution;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Providers.SigningIn.given;
@@ -33,8 +34,10 @@ public class a_detached_sign_in : Specification
     protected ClaimsPrincipal? _principalDuringRecording;
     protected string? _ambientDuringRecording;
     protected bool _throwOnFirstFailure;
+    protected bool _refuseCredentialAppend;
     protected int _failureAttempts;
     protected TenantId _tenant = new("sign-in-tenant");
+    static readonly AppendError[] _credentialAppendErrors = [new("Refused")];
     readonly AsyncLocal<string?> _ambient = new();
 
     void Establish()
@@ -59,6 +62,11 @@ public class a_detached_sign_in : Specification
             Task.FromResult(Append(call.Arg<EventSourceId>(), call.Arg<object>())));
         _store.EventLog.AppendMany(Arg.Any<EventSourceId>(), Arg.Any<IEnumerable<object>>()).Returns(call =>
         {
+            if (_refuseCredentialAppend)
+            {
+                return Task.FromResult(AppendManyResult.Failed(CorrelationId.New(), _credentialAppendErrors));
+            }
+
             _events.AddRange(call.Arg<IEnumerable<object>>().Select(@event => (call.Arg<EventSourceId>(), @event)));
             return Task.FromResult(new AppendManyResult());
         });
@@ -66,6 +74,11 @@ public class a_detached_sign_in : Specification
 
     AppendResult Append(EventSourceId source, object @event)
     {
+        if (_refuseCredentialAppend && @event is CopilotProviderConnected)
+        {
+            return AppendResult.Failed(CorrelationId.New(), _credentialAppendErrors);
+        }
+
         if (@event is CopilotSignInFailed or OpenAISubscriptionSignInFailed)
         {
             _failureAttempts++;
