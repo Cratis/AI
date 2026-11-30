@@ -38,14 +38,13 @@ builder.AddHerald(herald =>
 ```
 
 - **Take the sender, host, user name and password from configuration, never literals.** For a
-  Screenplay application these are the `onboarding.email.*` environment values (see
-  [cratis-environments-and-secrets](../cratis-environments-and-secrets/SKILL.md)), and the
+  Screenplay application these are the `onboarding.email.*` environment values (see `cratis-environments-and-secrets` in `cratis/cli`), and the
   password is a secret that never enters source, a log, an event or the transcript.
 - `TemplatesFolder` is required and must exist; `Sender.Address` is required. Options are
   validated at startup and the error names the option.
 - Defaults worth knowing: `DefaultLanguage` `en`, `Transport` `Smtp`, `Smtp.Security` `StartTls`,
   `Retry.MaxAttempts` 6, `PollingInterval` 5 seconds. Read [options](references/options.md) for the full table.
-- A `signupDeclined` email is sent from `OrganizationRegistrationDeclined` with the reviewer's message as a value; see `cratis-onboarding-runtime`.
+- A `signupDeclined` email is sent from `OrganizationRegistrationDeclined` with the reviewer's message as a value; see `cratis-onboarding-runtime` (in `cratis/modeling/screenplay-stage`).
 - Chronicle finds Herald's events through type discovery of referenced `Cratis*` packages.
 - Run the worker in **one** application instance: delivery is at least once.
 
@@ -106,6 +105,6 @@ a custom `IEmailTransport` before `AddHerald`.
 
 ## Route near misses
 
-- Events, reactors and projections that call Herald: `cratis-chronicle-reactor`, `cratis-chronicle-projection`.
-- Invitation tokens, the lobby and acceptance: `cratis-onboarding-runtime`.
-- Erasing personal data: `cratis-chronicle-compliance`.
+- Events, reactors and projections that call Herald: the `cratis-chronicle-react-to-fact` skill (in `cratis/chronicle`) and the `cratis-chronicle-project-view` skill (in `cratis/chronicle`).
+- Invitation tokens, the lobby and acceptance: `cratis-onboarding-runtime` (in `cratis/modeling/screenplay-stage`).
+- Erasing personal data: the `cratis-chronicle-protect-personal-data` skill (in `cratis/chronicle`).

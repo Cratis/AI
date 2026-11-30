@@ -34,8 +34,7 @@ keep following this skill.
 1. **Scope.** Name the incident, its window, the affected surface and who
    declared it. A review without a bounded window cannot be checked.
 2. **Gather evidence.** List each source with a stable link and what was read.
-   Read logs without printing credentials; follow
-   [secrets.md](../../rules/secrets.md).
+   Read logs without printing secrets; redact credentials in anything you share.
 3. **Build the timeline in UTC.** One row per event: ISO-8601 UTC time, the
    event, a source link and a Confidence (columns: Time (UTC), Event, Source,
    Confidence). Convert local times and note the original zone. Bold the first and last row of the
@@ -63,20 +62,20 @@ keep following this skill.
    owner (a role or team) and the Status may be "Needs decision". The review
    becomes Final only when every action has exactly one named accountable
    owner and exactly one linked issue, in the repository that owns the work.
-   Prefer a gate that catches the class over a prose reminder.
+   Distinguish temporary containment from the demonstrated fix. In the action row for an enduring gate, record the recurrence or severity it addresses, its ongoing cost, and when its owner may retire it. Retain required protection until equivalent evidence exists.
 8. **Record lessons:** what went well, what went poorly and where luck helped.
 9. **Run the public-safe pass** last, before anything is published or filed.
 
-Read `references/review-template.md` for the copy-ready document format, with
+Read [references/review-template.md](references/review-template.md) for the copy-ready document format, with
 every heading, table and a small synthetic example.
 
-Read `references/public-safe-wording.md` before publishing: what to remove or
+Read [references/public-safe-wording.md](references/public-safe-wording.md) before publishing: what to remove or
 generalize, before and after pairs, and a scan checklist.
 
-Read `references/examples/silent-backup-failure.md` when the incident is a long
+Read [references/examples/silent-backup-failure.md](references/examples/silent-backup-failure.md) when the incident is a long
 undetected failure or a monitoring gap.
 
-Read `references/examples/unintended-release-regression.md` when the incident
+Read [references/examples/unintended-release-regression.md](references/examples/unintended-release-regression.md) when the incident
 is a release or deploy that caused a regression and needs a UTC timeline with
 inferred and unverified claims.
 

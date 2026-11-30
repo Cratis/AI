@@ -10,12 +10,12 @@ compatibility: Requires git and the GitHub CLI (gh).
 
 # Run the gate once, then watch the exact run
 
-Operate checks; do not redesign workflows here. Read
-[verification-discipline.md](../../rules/verification-discipline.md) for verification
-contracts, and
-[pull-requests.md](../cratis-commits-and-pull-requests/references/pr-labels-and-release.md#quality-gates) for required checks.
-Read [capability-is-not-authority.md](../../rules/capability-is-not-authority.md)
-before an external effect. A request to verify does not authorize a push.
+Operate checks; do not redesign workflows here. Run the applicable local gates
+before pushing and require the repository's required CI checks before merging.
+For release labels and PR body checks, use
+[cratis-platform-prepare-release-pr](../cratis-platform-prepare-release-pr/SKILL.md).
+A `no-release` label never waives required checks.
+A request to verify does not authorize a push.
 
 ## Derive the local gate
 
@@ -27,52 +27,26 @@ replaces defaults; project overrides still apply.
 1. Read `.github/workflows/` and the repository's tier policy. Follow reusable
    workflows and invoked scripts. Extract commands, solution and test selection,
    configuration, warning settings, analyzers, lint and formatting checks.
-2. Require an executable, repository-specific specification-project coverage
-   gate in CI; add one if absent and run its documented command locally where
-   inputs are available. Discover every spec project independently of CI's test
-   selection, then compare discovery with actual CI test commands and results.
-   Every project must run in some CI test job or be removed; a green subset,
-   a build-only job or solution membership is not execution coverage.
-   Follow reusable workflows and scripts, expand matrices and evaluate job/step
-   conditions for the relevant event and head SHA. Resolve project selection and
-   test filters; a command whose filters exclude all of a project's specs does
-   not cover it. A skipped conditional job cannot cover its assigned projects.
-   Keep command/filter mapping separate from runtime proof: correlate per-project
-   test results with the executed jobs for that SHA and require nonzero executed
-   specs per project. A static mapping alone cannot prove the tests ran.
-   Fail closed on empty or unknown discovery, unresolved selection/conditions,
-   missing results or uncovered projects. Print omitted project paths and the
-   missing/excluding job, command or filter so omissions are actionable. Pass only
-   when every discovered project has execution coverage; use repository tooling,
-   not a universal framework-specific scanner in this corpus.
-3. Prefer the repository's existing gate script. If none exists, keep a small
-   local runner under `.ai-work/`, with each phase's real exit status preserved.
-   Do not substitute only the touched projects for the final gate. The done gate
-   runs its tier's CI shards unfiltered; filters are for iterating only.
-4. **Tier 1** is the whole-solution build with CI's configuration and warning
-   settings, lint/format, and every non-integration test project. For example,
-   use Release with warnings as errors when that is what CI uses. For a
-   dependency or analyzer bump, that exact CI Release build is the gate; a Debug
-   build is not evidence.
-5. **Tier 2** adds integration tests. The repository's tier policy decides
-   whether they run locally. The default is CI-backed integration only if CI
-   runs that coverage, it passes before merge, and reviewer notes say it was
-   deferred to CI. If CI lacks that coverage, do not claim it is verified.
-6. Name anything CI runs that cannot run locally: services, platforms, secrets
-   or hosted checks. Say what ran instead and what remains unverified before
-   pushing. Missing coverage is not a local pass.
-7. A change to a command, read model or query shape runs the repository's proxy
+2. Honor explicit local gates. Otherwise choose the smallest owning check that
+   could disprove the changed promise. For Tier A (criticality-tiers), run the
+   full local gates for the changed inputs and their dependencies. Use CI's
+   configuration and warning settings; for a dependency or analyzer bump, the
+   exact CI Release build is the gate, and a Debug build is not evidence. Reuse
+   passing results only for the same inputs and configuration.
+3. Leave wider matrix and integration coverage to required CI where it runs on
+   the candidate. If CI is absent or skips the changed contract, name the gap,
+   run a compensating check where possible and report what remains unverified.
+   A spec project that no CI test job executes is unverified: report it. Audit
+   or add project coverage gates only on an authorized CI-coverage task.
+4. A change to a command, read model or query shape runs the repository's proxy
    and API regeneration checks; never hand-edit generated files. A package bump
    regenerates the checked-in snapshots that pin versions, in the same commit.
-   Arc TypeScript proxies are generated and committed by the client, never in CI:
-   CI, and local gates that mirror CI, pass `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`
-   (Skip needs Arc 22.185.1 or later; the empty path covers earlier Arc); only the
-   client's own Debug hook regenerates proxies. See the
-   **cratis-arc-command** proxy-generation reference.
+   For Arc TypeScript proxy generation in the client's Debug build, use
+   cratis-arc-generate-proxies (`cratis/arc/core`). Keep generation out of CI and
+   its local mirror: pass `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`
+   (`CratisProxiesSkip` needs Arc 22.185.1 or later; the empty path covers older Arc).
 
-Use affected-project checks while coding and writing specifications. Build once
-at the end: run the full local gate when the work is believed complete, not after
-every edit. Do not repeat a passing gate on unchanged inputs for reassurance.
+Before pushing, run every required local gate not yet passed on the candidate.
 When several deliveries form one candidate, the assembler runs the final gate
 on the assembled state; deliveries bring targeted results. A changed state after
 a failure needs the required gate again.
@@ -90,7 +64,7 @@ a failure needs the required gate again.
 - Capture the producer's exit status before summarizing output; `pipefail` alone is
   insufficient with early-closing consumers such as `head`. Never use
   `build/test | grep | sort/head/tail` as gate evidence. Printed zero-error counts are
-  not proof of success. Preserve needed full diagnostics in task-scoped `.ai-work/`
+  not proof of success. Preserve needed full diagnostics in the task’s ignored scratch folder
   logs rather than hiding them in `/tmp`.
 - Fast feedback is a product requirement: a spec takes milliseconds, the suite seconds;
   specs share setup and run in parallel; analyzers must not halt builds. CI builds the
@@ -103,8 +77,7 @@ reviewer comments, not the release-note description.
 ## Local first, and resource-aware
 
 CI is the final confirmation before merge and deploy, never a feedback loop.
-Run build, specifications, lint and frontend gates locally until green, then
-push. Do not push to see whether something compiles or passes, and do not use
+Pass the applicable local gates before an authorized push. Do not push to see whether something compiles or passes, and do not use
 a red run to discover the next failure.
 
 Several agents, worktrees or builds often share one machine. Keep it responsive:
@@ -146,7 +119,7 @@ repeated `gh run list`, `gh run view` or PR-check requests while waiting.
 
 Say: "Waiting on CI run <id> for the current PR head." Do independent work while
 it runs. If none remains, end the turn. If the watch cannot finish in the session,
-leave a handoff under `.ai-work/` with the SHA, run ID and outstanding checks;
+leave a [handoff](../cratis-session-handoff/SKILL.md) with the SHA, run ID and outstanding checks;
 report the wait as incomplete, not successful. A watch timeout does not cancel
 the remote run and is not a failed-test diagnosis.
 
@@ -231,13 +204,11 @@ When a test run hangs, ask for a mini hang dump (`--blame-hang-dump-type mini` o
 For a repository's Compose test setup, one scoped teardown example is
 `docker compose -p <task-project> down`, under its own deadline. Do not add
 volume deletion unless those volumes are disposable and owned by this task.
-Keep secrets out of logs and artifacts per
-[secrets.md](../../rules/secrets.md).
+Keep secrets out of logs and artifacts.
 
 ## What breaks
 
-- An affected-project build presented as Tier 1 leaves other projects unchecked.
-- A green Tier 1 presented as integration proof hides coverage deferred to CI.
+- A local build presented as integration proof hides coverage deferred to CI.
 - Watching a branch's newest run can report success for the wrong SHA.
 - Manual polling duplicates the watch and wastes time without improving proof.
 - Blind retries and one push per failure spend checks without fixing the run.

@@ -21,6 +21,7 @@
  * `harnesses/<harness>/` per selected harness, so this needs no new distribution mechanism.
  */
 
+import { agentTools } from './agent-adapter.ts';
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { AgentFrontmatterField } from './AgentFrontmatterField.ts';
@@ -168,10 +169,7 @@ function descriptionLines(agent: CanonicalAgent): string[] {
 export function generateOpenCodeAgent(agent: CanonicalAgent): GeneratedAgent {
     requireGeneratable(agent);
     const description = descriptionLines(agent);
-    const canEdit = allowsEditing(agent);
-    const canBash = agent.tools.includes('Bash');
-    const lines = ['---', ...description, 'mode: subagent'];
-    lines.push('permission:', `  edit: ${canEdit ? 'allow' : 'deny'}`, `  bash: ${canBash ? 'allow' : 'deny'}`, '---');
+    const lines = ['---', ...description, 'mode: subagent', 'permission:', '  "*": deny', ...agentTools(agent.file, agent.tools, 'opencode').map(tool => `  ${tool}: allow`), '---'];
 
     return {
         source: agent.file,

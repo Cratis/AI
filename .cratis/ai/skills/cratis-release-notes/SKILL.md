@@ -20,9 +20,8 @@ required to draft notes.
 Before writing, identify product, tag or candidate version, previous version,
 artifact/package names, supported platforms, and the audience. Inventory
 observable changes from the diff, specs, linked issues/PRs, and authoritative
-product source at that revision. A PR description is published verbatim as
-release notes in a Cratis repository; follow its current template and the
-pull-request contract, and confirm that behavior before drafting. Do not turn
+product source at that revision. Confirm whether the publishing workflow uses the PR description as release notes,
+then follow the repository's template and pull-request contract. Do not turn
 a draft into a claim about shipped behavior.
 
 For each change, ask: who uses this path, what happened before, what happens
@@ -44,15 +43,15 @@ one to add weight.
 
 ## Write for the right channel
 
-- **Exact-version release note (GitHub/PR):** in a Cratis repository this is
-  the merged PR description, published verbatim, so it follows the contract in
-  [pull-requests.md](../../rules/pull-requests.md), which holds the full
-  rules. The ones most often broken: no development write-up (no Overview,
-  Verification or Test plan headings, no review or provenance notes; those go
-  in a PR comment); `(#n)` at the end of the bullet that delivers an issue and
-  `(part of #n)` for anything that stays open (in repositories released by
-  `cratis/release-action`, `(#n)` is what closes the issue), never `Closes`, `Fixes` or
-  `Refs` before a number (also in bold or a link), and no issue reference
+- **Exact-version release note (GitHub/PR):** when the workflow publishes the
+  merged PR description, write it for the reader upgrading. Follow the repository’s PR
+  template and release policy. For release intent and labels, use
+  `cratis-platform-prepare-release-pr` from `cratis/engineering`. No development
+  write-up (no Overview, Verification or Test plan headings; put review notes
+  and verification details in a PR comment); follow the
+  [issue reference policy](../cratis-commits-and-pull-requests/references/pr-description.md#issue-references).
+  Never use `Closes`, `Fixes` or `Refs` before a number (also in bold or a link),
+  and put no issue reference
   inside an HTML comment (release-action removes comments before publishing,
   so the issue is silently not closed; a body that is only a comment counts as
   empty and GitHub generates the notes); and absolute
@@ -95,8 +94,7 @@ items. Use descriptive headings, meaningful links, and natural sentence rhythm.
 
 A `no-release` PR body still follows this contract. Its `(#n)` closes nothing
 because no release runs, so the issue is closed separately, and only when the
-request includes that effect; never imply automatic closing (see the issue
-section of [pull-requests.md](../../rules/pull-requests.md)).
+request includes that effect; never imply automatic closing.
 
 For every pull request, write the body file in a step of its own before
 `gh pr create --body-file`.
@@ -134,8 +132,8 @@ labels warn but are not permission to omit required PR labels.
 only the merge run for the hotfix fails; scheduled/other merge runs warn and leave
 the batch pending. An authorized manual Publish run with an empty version or
 `0.0.0` releases everything pending; obtain the required human major confirmation
-first. Inspect `pull-requests` and `reason` (`batched` or `nothing-pending`)
-rather than assuming every successful run released. Never turn on batching just
+first. Inspect the workflow outputs **pull-requests** and `reason` (`batched`
+or `nothing-pending`) rather than assuming every successful run released. Never turn on batching just
 to clear a queue without authorization.
 
 From release-action 1.5.2, check the main-step log or the step summary's
@@ -149,7 +147,14 @@ dispatch the publish workflow from the current default branch with the PR's
 release notes. Re-running the stale commit does not fix this. Other 403s keep
 their original cause; do not treat every permission failure as workflow drift.
 
-Before re-running a cancelled publish, check
+A failed run that calculated a tag claimed by another commit is a concurrent-tag
+collision, not a workflow-drift 403 or a skipped batch. Confirm the commit named
+in the failure owns the tag and check below that the intended change is not
+already in a release. Re-run the failed workflow only when authorized and the
+version was calculated: the action recalculates it from the newer release. A fixed
+version would collide again. Do not use the workflow-drift recovery for this case.
+
+Before re-running a failed or cancelled publish, check
 `git merge-base --is-ancestor <merge-commit> <latest-release-tag>`. If it is an
 ancestor, a release already contains the change, so do not cut another version.
 The tag alone does not prove it shipped: a release can be created before its

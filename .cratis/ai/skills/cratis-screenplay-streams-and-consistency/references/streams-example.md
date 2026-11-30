@@ -1,30 +1,11 @@
 # Example: streams, constraints and a recorded rule
 
-Legacy control: no `command reads protected` preamble is declared. The course-capacity
-payload-key fan-in remains refused even with opt-in; eligible active-enrolment reads
-can protect under v25, but reads plus concurrency cannot combine (PLAY0783). Read
-[protected reads](../../cratis-screenplay-command-surface/references/protected-reads.md)
-for admission and protected-read rendering (Stage 4.138.0; STAGE-ESM-044 otherwise). The legacy diagnostics below describe this
-control, not a blanket refusal of command reads.
+This design-mode course-enrolment example shows separate stream identities, cross-stream payload references, uniqueness constraints and an active-state view. It records rather than enforces the capacity rule. The payload-key fan-in remains refused even with `command reads protected`; read [consistency and concurrency](consistency-and-concurrency.md) before choosing an enforcement boundary.
 
-A complete design-mode model for course enrolment. It shows one business identity per stream,
-cross-stream references as payload, three kinds of uniqueness constraint, a state-dependent
-rule recorded as **NOT enforced in the model today**, a declared `concurrency` scope, and an
-active-state view with removal. Read it with `consistency-and-concurrency.md` (sections 1-4).
-
-The model compiles (V1, warnings as errors) but is not binding-ready by design:
-`reads` and the `concurrency` block are PLAY0271, and `require` over a view is PLAY0268.
-The `pii` concept failed binding on that compiler and still fails on the pinned CLI,
-but binds as v13 on standalone 4.142.0. Keep those lines: they state real intent.
+The example is intentionally not binding-ready: `reads` and the legacy `concurrency` block are PLAY0271; a `require` over the view is PLAY0268. Keep the `pii` marker for the email concept. Compliance markers are not the reason this example refuses binding.
 
 ```screenplay expect PLAY0516 test=unbound
-// cratis-screenplay-streams-and-consistency: complete design-mode example (V1 with --warnings-as-errors).
-// Shows: one business identity per stream, cross-stream references as payload, uniqueness
-// constraints (single, composite with release, unique event), a recorded state-dependent rule
-// that Screenplay cannot enforce, a declared concurrency scope, and an active-state view with removal.
-// Historical/CLI binding probes refuse compliance; standalone 4.142.0 binds this pii concept as v13 (since 4.141.0), the
-// concurrency block and `reads` are PLAY0271, `require` over a view is PLAY0268. Keep them: they state
-// real intent. The capacity rule is NOT enforced in the model today (see the slice description).
+// The capacity rule is NOT enforced in the model (see the slice description).
 
 domain Acme.Academy
 
