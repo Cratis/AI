@@ -31,13 +31,11 @@ For example: `Use when an existing Arc query needs server-side paging. Not for c
 
 ## Checked, timeless claims
 
-Check every API, flag, shape, package, default and version constraint against a released version before writing it. Keep the evidence in review notes, not in the skill: no source paths, line citations, commit hashes, issue or pull-request numbers, probe results or dates.
+Check every API, flag, shape, package and default against the latest released version before writing it. Keep the evidence in review notes, not in the skill: no source paths, line citations, commit hashes, issue or pull-request numbers, probe results or dates.
 
-A version is kept only when it marks a prerequisite. Before deleting one, decide what it marks, because deleting it blindly turns a true statement into a false one:
+**Latest only.** Skills and rules assume the latest released Cratis packages and teach their newest idiomatic API. Never name a Cratis package version, the release that introduced or changed a behavior, or what older releases do, and never pin a version in a Cratis install command. When a release changes a behavior, update the guidance to the new behavior instead of describing both. A non-Cratis platform requirement, such as a .NET SDK or Node.js major version, is stated only when the reader must act on it.
 
-- **History** (when something was verified or shipped): remove it.
-- **The release that introduced a behavior**: state it at the step that needs it, naming the release from the product's tags.
-- **A behavior that changed in a release**: state the release and what older releases do.
+**Conventional first, no restated defaults.** Lead with the pattern the Cratis documentation and samples use by default. Omit arguments, attributes and options whose value equals the default, for example `[GeneratedValue]` rather than `[GeneratedValue("authorId")]` on a parameter named `authorId`. Present a non-default form only as an alternative with the specific need that calls for it.
 
 ## Size, references and links
 
