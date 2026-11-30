@@ -220,6 +220,15 @@ public class when_issuing_a_permit_without_a_plate : Specification
 - `/.cratis/event-model/` shows the model recovered from source in a Debug build running in Development.
 - `cratis screenplay conform <model-root> --project <app.csproj>` compares this source structurally with
   the accepted model. The app need not run; a declaration in code missing from the model is blocking.
+  - The model root is an authored document with its imports, or a folder for one application.
+  - `--project` selects the solution, project or source folder; `--framework` picks the target of a
+    multi-targeted project.
+  - `--provider` selects `arc`, `marten` or `critter-stack` when `auto` does not resolve the provider.
+  - Match the authored addresses with `--domain`, `--module`, `--skip-segments` or
+    `--modules-from-namespace-roots` for Arc, and `--feature-root` for Marten or Critter Stack.
+  - `--authoring-only-constructs` includes Arc declarations that are not yet executable.
+  - Exit 0 means no blocking structural differences, 1 blocking defects, 2 incomplete or could not run.
+  - It is structural evidence only; `contract-reconciliation.md` says what it does not prove.
 - To publish a command or query as an MCP tool, use a stable snake_case name and a nonblank description:
   `[ExposeOverMcp("issue_permit", Description = "Issue a parking permit for a registration plate.")]`
   (`cratis-arc-expose-mcp-operation`).

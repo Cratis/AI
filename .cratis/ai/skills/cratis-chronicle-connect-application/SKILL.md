@@ -38,7 +38,7 @@ Use the spelling and constraints in the project’s SDK reference. URI parsing a
 - **Place request middleware** — when a namespace or audit identity depends on authentication, resolve it after authentication and before the application uses the scoped store.
 - **Borrow a channel** — supply an existing transport only when another component owns its security and lifecycle.
 - **Bound startup** — set the connection deadline separately from the registration wait.
-- **Compatibility check** — bypass negotiation only when the deployment has independently established compatibility.
+- **Compatibility check** — the client asks the kernel whether it still serves the client's contracts. When the check runs is language-specific: usually on connect, in some clients before the first append is admitted, so a mismatch can surface as a failed connect or as a refused append. Either way a refusal is a deployment mismatch, not a transient fault: it names the differences, and retrying cannot fix it. Align the client and kernel releases rather than catching it. Bypass the check only when the deployment has independently established compatibility.
 - **Keepalive** — retain session monitoring for services; change keepalive policy only for a known workload lifetime or network constraint.
 - **Message limits** — bound inbound and outbound messages independently when the expected payload exceeds the transport limit.
 - **Artifact selection** — restrict discovery to deployed artifacts, or supply explicit definitions when discovery is inappropriate.

@@ -1098,6 +1098,7 @@
         "cratis-chronicle-project-view",
         "cratis-chronicle-protect-decision",
         "cratis-chronicle-protect-personal-data",
+        "cratis-chronicle-react-to-fact",
         "cratis-chronicle-record-event",
         "cratis-chronicle-reduce-state"
       ],
@@ -1110,7 +1111,16 @@
       "id": "cratis/chronicle/core",
       "composes": [],
       "availableTargets": [
+        "cratis-chronicle-connect-application",
+        "cratis-chronicle-constrain-append",
         "cratis-chronicle-deploy-kernel",
+        "cratis-chronicle-evolve-event",
+        "cratis-chronicle-project-view",
+        "cratis-chronicle-protect-decision",
+        "cratis-chronicle-publish-contract",
+        "cratis-chronicle-react-to-fact",
+        "cratis-chronicle-record-event",
+        "cratis-chronicle-reduce-state",
         "cratis-code-review",
         "cratis-commits-and-pull-requests",
         "cratis-event-model-diagram",
@@ -1840,6 +1850,7 @@
       ],
       "availableTargets": [
         "coverage-analysis",
+        "cratis-platform-deliver-slice",
         "cratis-specifications-exercise-backend",
         "cratis-specifications-isolate-behavior",
         "filter-syntax",
@@ -2064,7 +2075,8 @@
         "cratis-fundamentals-concept",
         "cratis-fundamentals-name-value",
         "cratis-fundamentals-type-discovery",
-        "cratis-observability"
+        "cratis-observability",
+        "cratis-orleans-jobs"
       ],
       "languages": [
         "csharp"

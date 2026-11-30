@@ -61,7 +61,7 @@ use Cratis.Chronicle.Reactors.Reactor, generation_delivery: :pinned
 @handles ParcelRoutedV1
 ```
 
-Keep one generation per ID in a pinned observer. In a test store append `%ParcelRouted{route: "N7"}` and assert the handler receives `%ParcelRoutedV1{lane: "N7"}` with `context.appended_generation == 2`. Test catch-up as well as live delivery.
+Keep one generation per ID in a pinned observer; handling two generations of one ID raises `Cratis.Chronicle.Observers.MultipleGenerationsOfEventTypeInObserver`. In a test store append `%ParcelRouted{route: "N7"}` and assert the handler receives `%ParcelRoutedV1{lane: "N7"}` with `context.appended_generation == 2`. Test catch-up as well as live delivery.
 
 If a transformed field is protected, retain the applicable declarations on *both* endpoint modules, e.g. `pii :recipient_name` on the shape containing that field or `encrypted :access_code, :subject, "Delivery access code"` for a subject-encrypted code. Preserve the event's subject declaration (`subject: :recipient_id` if that field identifies the subject). A rename does not itself declare the target protected.
 

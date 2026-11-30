@@ -83,6 +83,7 @@ Use the local jobs service for all three; it answers "not found" or "unknown job
 ## Custom storage and wire contracts
 
 - Persist the complete job state, including the stop-finalized flag and the lists of counted completed and stopped steps. Counted outcomes can grow large for resumed jobs; the job logs a warning at 100,000 entries.
-- Persist the step attempt and lease; the defaults are attempt 1 and no lease. Counting steps by status and listing jobs excluding finalized stops have default implementations you can replace with cheaper queries.
+- Persist the step attempt and lease; the defaults are attempt 1 and no lease. Counting steps by status has a default implementation you can replace with a cheaper query.
+- `IJobStorage.GetJobsExcludingFinalizedStops(statuses)` is what the jobs manager reads when it rehydrates after a restart. It leaves out only a job that is `Stopped` with the stop-finalized flag set; a `Stopped` job whose stop is not yet finalized and every `Removing` job must still be returned, or their stop hook and cleanup never finish. The default filters the result of `GetJobs`, which loads every stopped job; override it to filter in storage.
 - Treat request, result and state types as wire contracts: add members, never rename or retype; never rename or move grain interfaces or classes, which are part of the wire identity.
 - An empty plan, one within `MaxInlineStepPlanSize`, or one without a backend plan store or confirmed silo support stays inline. An external plan needs both its store and the job's persisted plan reference and incarnation; keep them together while a job can still recover.

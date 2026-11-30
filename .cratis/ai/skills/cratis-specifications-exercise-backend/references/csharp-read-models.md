@@ -55,6 +55,22 @@ Compare every mapped field against a distinguishing input; default values alone 
 
 A green scenario proves the mapping in process. When `Substitutions` is not empty, the listed behavior is only proven against a running store (see Running kernel and HTTP host).
 
+## Failures that name the cause
+
+| Thrown | Means | Do |
+| --- | --- | --- |
+| `NoReadModelHandlerFound` | No reducer, projection or model-bound mapping was discovered for the model | Fix the definition or its discovery; do not paper over it with `WithProjection` |
+| `MultipleInstancesMaterialized` | `Instance` was read while several keyed instances exist | Read the intended one with `InstanceForEventSourceId(id)` or `InstanceForKey(...)` |
+| `ReadModelAlreadySeeded` | The same key was seeded twice | Seed each key once |
+| `UnsubscribedEventSeeded` | Under `WithStrictEventSubscription()`, a seeded event is not one the projection subscribes to | Remove the event or add the missing mapping |
+
+## Share or isolate the in-memory store
+
+`EventStoreForTesting` (namespace `Cratis.Chronicle.Testing.Events`) is the in-memory `IEventStore` behind Chronicle scenarios. A scenario constructed directly creates a private one when it first needs it; a scenario created from a store borrows that store; a `ReactorScenario` constructed with an `eventStore` argument uses the store it was given. A spec for one read model never needs to construct a store.
+
+- **Fold several read models against one store.** Test infrastructure that already holds an `EventStoreForTesting` calls `store.CreateReadModelScenario<TReadModel>()` instead of constructing a scenario per model. The scenario borrows the store's discovered artifacts, event types and serialization, and owns its own input, seeds and instances. It folds only the events it is given, never the store's event log: pass the events selected from the log to `ProcessAppendedEvents`. Disposing it leaves the store usable.
+- **Isolate schema generation.** Stores built without a custom service provider share a JSON schema generator with other stores of equivalent setup: the same naming policy and the same compliance and security metadata provider types. Stores whose setup differs get different generators, so sharing is per setup, not one generator for the whole process. Each store still gets its own copies of the generated schemas. Set the static `EventStoreForTesting.ShareSchemaGenerator = false` once in suite setup when specs need a fresh generator per store, for example when the same metadata providers must answer differently between stores. It affects only stores constructed afterwards, so never toggle it between specs that run concurrently. A store given a custom service provider always gets a fresh generator.
+
 ## ProjectionSlice
 
 `ProjectionSlice<TReadModel>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape over the same engine: `new ProjectionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)` per source, `await Run()`, then chain `Then.ShouldPartiallyMatchReadModel(id, expected)`, `.ShouldExactlyMatchReadModel(id, expected)`, `.ShouldHaveNoReadModel(id)` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReadModelScenario<T>` for routing, seeded state or strictness. Choose it when the spec reads as "given these events, then this row"; use the scenario directly for streams, tags or seeded state.

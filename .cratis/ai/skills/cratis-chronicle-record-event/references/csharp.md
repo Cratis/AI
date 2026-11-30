@@ -27,6 +27,16 @@ public record ShipmentPacked(int Cartons);
 
 In a configured host inject `IEventLog` for the intended store/namespace; select a different sequence only deliberately (`store.GetEventSequence(id)`). The client discovers event types in its configured assemblies. The parameterless `[EventType]` is the default: the ID is the type name, at the first generation. Pin an explicit ID such as `[EventType("shipment-packed")]` only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system publishes. For an incompatible shape pin the same ID with `generation: 2` and supply the migration (`cratis-chronicle-evolve-event`). `[Tombstone]` marks terminal meaning; it does not enforce closure. The Chronicle analyzer warns on a nullable property of an event type: record an optional fact as a separate event type instead.
 
+`IsSuccess` is true only when none of these holds. Branch on the cause rather than reporting one generic failure:
+
+| Check | Meaning | Response |
+| --- | --- | --- |
+| `HasConstraintViolations` (`ConstraintViolations`) | An append constraint refused the fact | Business refusal; report the named rule, do not retry |
+| `HasConcurrencyViolations` (`ConcurrencyViolation`) | A competing write moved the guarded history | Read again, decide again, then append |
+| `HasErrors` (`Errors`) | The kernel could not record it | With `IsRetryable`, retry unchanged after `RetryAfter`. A keyed append whose error starts with `IdempotencyKeyUnsettled` is also retryable although `IsRetryable` is false ([keyed appends](csharp-coordination.md)). Otherwise surface the failure |
+
+A refused append records nothing; use `SequenceNumber` only after success. `WasAlreadyAppended` on a successful result means the same idempotency key was already recorded: nothing new was written.
+
 ## Route one decision
 
 Use `Cratis.Chronicle.EventSources` to declare a route shared by writers:
@@ -49,7 +59,7 @@ var mixed = await eventLog.AppendMany([
 ]);
 ```
 
-These are alternatives. `AppendManyThroughEventSource` routes one source's batch through a definition. Check `IsSuccess` before consuming `SequenceNumbers`. For a free-form route use `eventSourceType`, `eventStreamType`, `eventStreamId`; absent overrides use the default source type, all-stream type and default stream ID. Use `occurred:` for historical time (otherwise approximately append time), `correlationId:` for the operation, `subject:` to override the subject derived from a `[property: Subject]` member. Ordinary append records the current identity, not an import entry's `CausedBy`.
+These are alternatives. `AppendManyThroughEventSource` routes one source's batch through a definition. A definition route is checked before anything is sent: `UnknownEventSource` (the definition is not registered in this store), `EventStreamDoesNotBelongToEventSource` (the named stream is not declared on it) and `EventRoutingContradictsEventSource` (an explicit `eventSourceType` or `eventStreamType` differs from the definition) are thrown, not returned in the result. Fix the route; do not drop the definition to make the append pass. Check `IsSuccess` before consuming `SequenceNumbers`. For a free-form route use `eventSourceType`, `eventStreamType`, `eventStreamId`; absent overrides use the default source type, all-stream type and default stream ID. Use `occurred:` for historical time (otherwise approximately append time), `correlationId:` for the operation, `subject:` to override the subject derived from a `[property: Subject]` member. Ordinary append records the current identity, not an import entry's `CausedBy`.
 
 The default optimistic strategy isn't a guard for an earlier decision read (first append into an empty scope isn't checked by default). Pass `concurrencyScope: new ConcurrencyScope(observedTail, EventSourceId: shipmentId)` from `Cratis.Chronicle.EventSequences.Concurrency`, or `concurrencyScopes:` keyed by source for mixed entries. Re-decide after a conflict; see `cratis-chronicle-protect-decision`.
 

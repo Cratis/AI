@@ -46,15 +46,16 @@ For example, map the "blank registration plate" outcome of an illustrative `Perm
 to its rule and to the one specification that checks the refusal and that nothing was appended, not to a
 green backend suite as a whole.
 
-For a .NET application, use `cratis screenplay conform <model-root>` to seed the structural comparison.
-The root is an authored document with its imports, or a folder for one application. Use `--project` to
-select the solution, project or source folder and `--provider` to select `arc`, `marten` or
-`critter-stack` if `auto` does not resolve the provider. Use `--framework` for multi-targeted projects.
-Match the authored addresses with `--domain`, `--module`, `--skip-segments` or `--modules-from-namespace-roots`
-with Arc, and `--feature-root` with Marten or Critter Stack. `--authoring-only-constructs` includes
-Arc declarations that are not yet executable. Exit 0 means no blocking structural differences; 1 means
-blocking defects, 2 means incomplete or could not run. Model-only declarations and missing extraction
-coverage are not proof of a missing implementation; reconcile them with executed witnesses.
+Keep every contracted specification intact. Realize each of its assertions, and never weaken, skip or
+delete a contract-derived specification to make code pass: change the code, or return an edit request for
+the contract. Change such a specification only after an accepted contract revision, and keep every
+assertion the revision does not touch. List specifications that were skipped or not executed.
+
+`cratis screenplay conform` (.NET source only; "Inspecting" in `references/csharp.md` has the invocation) seeds the
+structural comparison. It compares declarations by address and never executes behaviour. It reports
+specification differences as informational, so a clean comparison does not show that the specifications
+are intact. Model-only declarations and missing extraction coverage are not proof of a missing
+implementation; reconcile them with executed witnesses.
 
 ## When the evidence conflicts
 

@@ -39,6 +39,13 @@ Separate `PLAY*` compiler errors, `PLAN-*` execution issues, `STAGE-*` target fi
 unusable doc comments can produce `005`; documents rendered without doc comments warn with `006`.
 Unexpected planning failure (`027`, exit `10`) belongs in a Stage bug report.
 
+One check collects every independent refusal it can reach, each listed once, rather than stopping at
+the first. Classify the whole list before editing anything: several refusals often share one cause,
+and a per-refusal fix can undo another. Then check again, because a check that depended on a refused
+construct was skipped and can report once that construct is admitted. Two refusals are
+the exception and stop the plan before the other checks run, so fix them first: a target-profile
+mismatch (`STAGE-CRATIS-001`), then an executable model version the renderer does not admit.
+
 ## Ownership and recovery
 
 - **Managed slices:** the manifest records generated command, event, view, reaction, specification
@@ -103,6 +110,11 @@ the renderer bundled with the CLI:
   part; a property already named `Id`; protected live queries over the read model; and single-instance
   queries by key parts. Do not replace a domain key with a lossy string to pass admission; implement
   that read model by hand instead.
+- A policy that compares a claim with `subject` or with a property of the authorized command or query
+  can match only when that value is text, a UUID, a date or a date-time. A whole-number, decimal or
+  Boolean target renders, but the comparison never matches, so the gate denies every caller (and under
+  `not` it still never allows). Any other target, such as a collection or another type, is refused with
+  `STAGE-ESM-015`. Carry the compared value as text or a UUID.
 - `STAGE-IMPL-002` is a command handler described with `implementation` hints but no C# body. No
   engine can run it; attach the body in the model or implement the handler by hand.
 

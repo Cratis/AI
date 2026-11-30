@@ -60,7 +60,7 @@ Read the result through the read-model API (`cratis-chronicle-project-view` and,
 | Return | `TModel`, `TModel?`, `Task<TModel>` or `Task<TModel?>`. Bare `Task`, `ValueTask` and `Task<object>` are invalid on the self form. |
 | Remove | Return `null`. |
 | Ignore | Return `current`. |
-| Dispatch | By the first parameter: exact event type, then nearest base class, then most-derived interface. An unresolvable tie fails registration. One method per event type. |
+| Dispatch | By the first parameter: exact event type, then nearest base class, then most-derived interface. An unresolvable tie fails registration with `AmbiguousSelfReducerMethod`; a `Reduce` method outside the allowed shape fails with `InvalidSelfReducerSignature`. One method per event type. |
 | Dependencies | None. `Reduce` takes no services; if the fold needs one, it is not a reducer concern. |
 | Host type | Concrete and non-generic. |
 | Purity | Never mutate `current`; use `with`. No clock, I/O or static mutable state. Use `context.Occurred`, `context.CausedBy`, `context.SequenceNumber` and `context.EventSourceId` for recorded metadata. |
@@ -178,7 +178,7 @@ Separately, `options.Reducers.MaxConcurrentPartitions = 4` on `ChronicleOptions`
 - With discovery turned off, nominate the type through `ExplicitArtifacts.RegisterReducer<T>()` (optionally with an id); a self-reducing model is nominated the same way. See `cratis-chronicle-connect-application`.
 - `eventStore.Reducers.Register<TReducer, TReadModel>()` registers a reducer class at runtime.
 - For explicit runtime registration use `await eventStore.Reducers.Register<AccountBalance>()` for the self form, or `Register(typeof(AccountBalance))`. Hosts managing the discovery lifecycle can `await reducers.Discover()` then `await reducers.Register()`.
-- A model has one builder. A self-reducing model, an `IReducerFor<T>` for the same model and a projection to the same model are mutually exclusive and refused at registration.
+- Give a model one builder. Registration enforces this only where a self-reducing model is involved: giving it a second builder (a reducer class, a projection, or projection attributes on the model itself) throws `AmbiguousReadModelBuilder`, naming every conflicting builder: keep one and delete the rest. An `IReducerFor<T>` class and a projection for the same model are not caught by this check, so do not rely on it to find that pair.
 
 ## Operate
 

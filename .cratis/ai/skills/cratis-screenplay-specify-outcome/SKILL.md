@@ -227,6 +227,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **Routes or streams are part of the promise.** Use `stream` and `no stream` lines; the declarations are taught in `cratis-screenplay-streams-and-consistency`.
 - **Captures or translation slices:** see `cratis-screenplay-model-translation`.
 - **The runner reports unsupported.** Leave the outcome unverified and cover it at the first executable boundary; never weaken the assertion to get a pass. Embedding the evaluator to run supported attached bodies is C#-only; see Host body execution in your language reference.
+- **Finding cases with the owner:** ask the [case questions](references/case-questions.md).
 - **Handing off:** see [coverage worksheet](references/coverage-worksheet.md).
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.

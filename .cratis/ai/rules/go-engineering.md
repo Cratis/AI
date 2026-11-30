@@ -1,8 +1,10 @@
 ---
 profile: framework
-applyTo: "**/*.go"
+applyTo: "**/*.go,**/go.mod,**/go.sum"
 paths:
   - "**/*.go"
+  - "**/go.mod"
+  - "**/go.sum"
 ---
 
 # Go framework parity and module releases

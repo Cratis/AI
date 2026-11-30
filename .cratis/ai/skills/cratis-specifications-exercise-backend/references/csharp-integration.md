@@ -71,6 +71,17 @@ When the repository keeps specs inside the application assembly, follow its conv
 
 Collected appends accept the append-result assertions of an event scenario, plus `ShouldHaveEvent<T>(e => ...)` and `ShouldBeForEventSource(id)`.
 
+The context also asserts and mutates the stored event log directly (namespace `Cratis.Chronicle.XUnit.Integration.Events`). They are extension methods on the context, so call them with `this.` and await them:
+
+| Call | Use |
+| --- | --- |
+| `await this.ShouldHaveAppendedEvent<TEvent>(sequenceNumber, eventSourceId, e => ...)` | The event stored at that sequence number has that type and source; the callback asserts its content |
+| `await this.ShouldHaveTailSequenceNumber(number)` / `ShouldHaveNextSequenceNumber(number)` | The event log's last used / next free sequence number |
+| `await this.ReviseEvent(sequenceNumber, revisedEvent)` | Replace the content of a stored event, to prove how the application reacts to a revision. `revisedEvent` must be the same event type as the stored event; a revision cannot change the type |
+| `await this.RedactEvent(sequenceNumber, reason)` / `RedactEventsForEventSource(eventSourceId, reason, eventTypes)` | Redact one event, or a source's events (optionally only the listed event types) |
+
+This `ShouldHaveAppendedEvent` takes a sequence number, a source and an asserting callback. The command scenario's assertion of the same name takes `<TCommand, TEvent>`, a source and a predicate; the two are not interchangeable. The revise and redact calls return once the kernel has applied the change to the event log, and throw `InvalidOperationException` when the kernel rejects or fails it, or `TimeoutException` when it is not acknowledged in time. Returning does not mean the affected projections, reducers and reactors have finished replaying. Before asserting a read model or another downstream effect, await that replay separately with a job wait from [Wait for the store](#wait-for-the-store) or a signal the spec owns.
+
 The in-process fixture's MongoDB image can be replaced with the `CHRONICLE_MONGODB_IMAGE` environment variable. Derive from `ChronicleOutOfProcessFixture` and override `ConfigureImage` to change the kernel container.
 
 ## Wait for the store
@@ -88,6 +99,7 @@ The append wait and SDK observer waits below accept a `timeout`; the default is 
 | `await handler.WaitForThereToBeFailedPartitions()` | A failure is the expected outcome; returns the failed partitions |
 | `await EventStore.Reactors.WaitForHandlerById(reactorId)` | A reactor declared without a class is registered |
 | `await EventStore.WaitForRegistration()` | The client's artifacts are registered with the kernel |
+| A signal the spec owns | Nothing above fits: have the code that observes the effect release a `SemaphoreSlim` or complete a `TaskCompletionSource`, and await it under a timeout. Never poll |
 | `await jobs.WaitForJobsToDrainSuccessfully()`, `WaitForThereToBeJobs()`, `WaitForThereToBeNoJobs()`, `WaitTillJobProgressCompleted(jobId)` | A replay or other kernel job has run |
 
 ## Through the HTTP host

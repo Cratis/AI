@@ -155,7 +155,22 @@ Rules:
 - One `generate` line per concept.
 - `generated` is accepted only on a required scalar command property.
 - A generated value is independent each time: `pattern` and `random` promise neither order nor uniqueness. When uniqueness matters, add a `constraint` on the produced event.
-- The concept's `validate` rules must accept what the strategy produces; a strategy that can violate its own rules is refused.
+- The concept's `validate` rules must accept what the strategy produces. The compiler tries to prove each rule against every value the strategy can produce: a proven rule is silent, a refuted one is an error that quotes a violating value, and one it cannot decide is a warning with the reason.
+
+| Code | Meaning | Change |
+| --- | --- | --- |
+| `PLAY0688` (error) | The strategy can produce a value this rule rejects. | Change the strategy or the rule. When a repair is offered, it rewrites the rule to match the strategy's shape; review it, because the rule also validates supplied and stored values. No repair is offered when the strategy has no bounded, deterministic shape. |
+| `PLAY0689` (warning) | Consistency could not be proven, for example for an opaque rule. Passing samples are not proof. | Prefer a declarative rule, or accept the warning knowingly. |
+| `PLAY0684` (error) | A generated identifier has fewer than 64 random bits. | Lengthen it or widen the alphabet. |
+| `PLAY0683` (warning) | A generated non-identifier property has fewer than 64 random bits. | Lengthen it, or add a unique `constraint` on the event property it maps to. |
+| `PLAY0691` (error) | The pattern is too complex to assess. | Simplify the pattern. |
+| `PLAY0692` (error) | No value satisfies both the pattern and its checksum. | Change the digit positions or the pattern. |
+
+Through MCP, `declaration-details` for the concept reports under `generation`:
+
+- `entropyBits`: the random bits, or null with `entropyUnknownReason` when they cannot be assessed (an opaque `rule` strategy, an invalid or too complex pattern).
+- `derivedPattern`: the shape a repair would write, or null with `derivedPatternUnknownReason`. When it is null, `PLAY0688` has no repair; change the strategy or the rule by hand.
+- `rules[].status`: `proven`, `refuted` with a `witness`, or `unproven` with a `reason`.
 
 In a specification, pin a generated identifier with `for` and any other generated property with `generated <name> = <value>`; the evaluator never draws randomness. See the `cratis-screenplay-specify-outcome` skill.
 

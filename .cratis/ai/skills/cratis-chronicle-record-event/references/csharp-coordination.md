@@ -49,7 +49,7 @@ if (once.HasIdempotencyConflicts || !once.IsSuccess) return; // inspect Reasons 
 var outcome = once.Outcome; // Appended, AlreadyAppended, AlreadyAppendedAfterErasure
 ```
 
-A content, generation or unverifiable conflict is not a successful replay. Do not mint a replacement key. To serialize once, `var snapshot = await eventLog.Prepare(assigned);` then `await eventLog.AppendPrepared(parcelId, snapshot)` on the same sequence, or `AppendPreparedThroughEventSource(typeof(Shipment), shipmentId, snapshot, eventStream: "Packing")`. `await eventLog.VerifyContent(position, snapshot, parcelId)` yields `Equal`, `Different` or `Unavailable`; do not turn unavailable evidence into permission to retry.
+A content, generation or unverifiable conflict is not a successful replay. Do not mint a replacement key. One keyed refusal is transient by design: an entry in `Errors` whose text starts with `IdempotencyKeyUnsettled` means another append with the same key was still in progress, or the key protecting its values changed during the append. Nothing was written and `IsRetryable` stays false, so detect it by that prefix and retry a bounded number of times with the same key, route and content; surface it if it persists. To serialize once, `var snapshot = await eventLog.Prepare(assigned);` then `await eventLog.AppendPrepared(parcelId, snapshot)` on the same sequence, or `AppendPreparedThroughEventSource(typeof(Shipment), shipmentId, snapshot, eventStream: "Packing")`. `await eventLog.VerifyContent(position, snapshot, parcelId)` yields `Equal`, `Different` or `Unavailable`; do not turn unavailable evidence into permission to retry.
 
 ## Stage and complete
 

@@ -52,4 +52,4 @@ Report commands, outcomes and omissions; distinguish inspection, compilation, ac
 
 Preserve shared history: integrate with merge commits and undo with revert; do not rebase, squash, amend or force-push.
 
-Fetch raw CI logs with `curl -LsS`; capture exit and HTTP status before filtering. Never expose headers or signed URLs.
+Fetch raw remote content with `curl -LsS`; capture exit and HTTP status before filtering. Never expose headers or signed URLs.

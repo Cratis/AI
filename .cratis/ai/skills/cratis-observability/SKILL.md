@@ -164,6 +164,7 @@ Keep these out of span attributes, metric dimensions, baggage, resource attribut
 - Identity values, claims, tokens, headers or cookies.
 - Exception messages or stacks from foreign code; record the error type. If the SDK records details, sanitize or drop them before they reach the backend.
 - Concrete URLs; record the route template.
+- Database statement text that contains values; record the operation or the parameterized statement.
 - Tenant as a resource attribute or baggage entry; use a span attribute when tenant context is needed.
 - Per-request, per-event, stream, partition and event source identifiers as metric dimensions. Bounded artifact identifiers such as registered observer IDs can identify the component being measured.
 

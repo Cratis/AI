@@ -8,7 +8,7 @@ Add `[Cratis.Arc.Authorization.Authorize]` to the command type for sign-in. Put 
 
 - `[Roles("dispatcher", "supervisor")]` or `[Authorize(Roles = "dispatcher,supervisor")]`: either role suffices. Stacked attributes must **all** pass.
 - `[Authorize(Policy = "owns-shift")]`: evaluate the registered decision below. `[Authorize(AuthenticationSchemes = "StaffBearer")]` selects a registered ASP.NET Core scheme instead of trusting the default identity; comma-separate multiple schemes.
-- `[Roles("payroll")]` on a query method **replaces** the read-model authorization declaration; repeat any restrictions that should still apply. `[AllowAnonymous]` explicitly opens a method or type; do not combine it with a restriction on the same target. Independent filters still run.
+- `[Roles("payroll")]` on a query method **replaces** the read-model authorization declaration; repeat any restrictions that should still apply. `[AllowAnonymous]` explicitly opens a method or type; do not combine it with a restriction on the same target: that fails with `AmbiguousAuthorizationLevel`. Independent filters still run.
 - `[RequiresScope("shift:change")]` adds a ceiling, **not** sign-in: combine with ordinary authorization. For every verified caller identity, all required scopes must match exactly (ordinal); type and method scopes accumulate. An ordinary principal without a verified capability identity is not restricted by this ceiling.
 - `[Cratis.Arc.Identity.Approvals.RequiresApproval]` marks a command (inherited by derived types) as needing approval after authorization and validation. Without an installed approval package, execute and validate are refused as unauthorized (403) and neither `Provide` nor `Handle` runs; custom pipelines and controller actions always refuse marked commands. An application cannot supply the approval flow itself.
 - On ASP.NET Core, `Microsoft.AspNetCore.Authorization.AuthorizeAttribute` and `AllowAnonymousAttribute` on a model-bound operation are honoured too: authentication, roles, policies and schemes. Prefer Arc's attributes; the standalone Core host ignores the Microsoft ones.
@@ -37,6 +37,10 @@ For a decision without a keyed read, implement `IAuthorizationPolicy.IsAuthorize
 
 Policies normally require sign-in. Only for intentional guest evaluation, pass `evaluatesAnonymous: true` in the registration. For a native ASP.NET policy register it with the host and opt in separately with `builder.Services.AddArcAnonymousAspNetAuthorizationPolicy("guest-preview");`. Every stacked requirement must be an opted-in policy without roles or schemes; the policy still decides. Unknown or duplicate policy names are configuration errors.
 
+On ASP.NET Core a policy registered with the host, e.g. `builder.Services.AddAuthorizationBuilder().AddPolicy("owns-shift", policy => policy.RequireClaim("training", "dispatch"));`, is evaluated for the same `Policy` name. Its handlers receive Arc's `CommandContext` or `QueryContext` as the resource, not an MVC resource. Register a name either with Arc or with ASP.NET Core, never both: a name found in both or in neither is a configuration error.
+
+Do not decide access by calling the synchronous `IAuthorizationEvaluator.IsAuthorized(...)` yourself: on its own it checks only the scope ceiling, sign-in and roles, and for a declaration with a policy or scheme it throws `AsynchronousAuthorizationRequired` unless the pipeline has already evaluated that same declaration for the current request. Execute through the command or query pipeline.
+
 For a baseline on undeclared operations, implement the convention-discovered fallback:
 
 ```csharp
@@ -56,7 +60,7 @@ See [Filter, row and delivery examples](csharp-query-security.md) when a declara
 
 ## Trusted background work
 
-Outside HTTP use the injected `ISystemExecution` for a bounded scope: `using (systemExecution.AsSystem("dispatcher")) { var result = await pipeline.Execute(command); /* inspect result */ }`. With no roles the actor satisfies sign-in only. Use `As(trustedPrincipal)` for an explicit server-selected identity. Await inside the scope so disposal restores the previous actor. Do not take roles from request or event payloads. In the Chronicle integration put `[Cratis.Arc.Chronicle.Reactors.ExecuteCommandsAsSystem("dispatcher")]` on a reactor class for its **returned** commands only; separately invoked commands need their own principal.
+Outside HTTP use the injected `ISystemExecution` for a bounded scope: `using (systemExecution.AsSystem("dispatcher")) { var result = await pipeline.Execute(command); /* inspect result */ }`. With no roles the actor satisfies sign-in only. Use `As(trustedPrincipal)` for an explicit server-selected identity. Await inside the scope so disposal restores the previous actor. The system actor is authenticated with `SystemPrincipal.AuthenticationType` (`"System"`) and `SystemPrincipal.Subject` (`"[System]"`), which is what audit trails show. The scoped principal is used only when there is no HTTP request, so it cannot elevate an HTTP caller. Keep the scope as narrow as the work. Do not take roles from request or event payloads. In the Chronicle integration put `[Cratis.Arc.Chronicle.Reactors.ExecuteCommandsAsSystem("dispatcher")]` on a reactor class for its **returned** commands only; separately invoked commands need their own principal.
 
 ## Not supported in this SDK
 

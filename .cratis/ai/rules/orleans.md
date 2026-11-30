@@ -1,7 +1,7 @@
 ---
-applyTo: "**/Kernel/Core/**/*.cs,**/Choreography/**/*.cs,**/Choreography.*/**/*.cs,**/*Grain.cs,**/Grains/**/*.cs"
+applyTo: "**/Kernel/**/*.cs,**/Choreography/**/*.cs,**/Choreography.*/**/*.cs,**/*Grain.cs,**/Grains/**/*.cs"
 paths:
-  - "**/Kernel/Core/**/*.cs"
+  - "**/Kernel/**/*.cs"
   - "**/Choreography/**/*.cs"
   - "**/Choreography.*/**/*.cs"
   - "**/*Grain.cs"
@@ -15,13 +15,14 @@ profile: framework
 
 - Never move or rename a grain interface or class, or change or remove an existing interface method, because rolling upgrades run old and new silos side by side; a break needs a major release with a full stop.
 - Extend a grain by adding a method, keeping the old one forwarding to it, raising the interface `[Version]` (imported with `using`, not qualified) and regenerating `OrleansContracts.txt`.
-- Give a payload type that crosses silos a short stable alias such as `[Alias(nameof(ReadModelDefinition))]`, and keep the old alias string after a permitted CLR rename.
+- Give a `[GenerateSerializer]` payload type that crosses silos an explicit alias as a string literal of its full name, such as `[Alias("Cratis.Chronicle.Concepts.Auditing.Causation")]`, and keep that string after a permitted CLR rename; the alias, not the CLR name, is its wire identity.
 - Keep Chronicle grain interfaces and implementations in `Kernel/Core` and gRPC contracts in `Contracts`.
 
 ## Kernel state
 
-- Register each kernel storage provider in `StorageProviderExtensions.AddStorageProviders` with `AddKeyedSingleton(WellKnownGrainStorageProviders.X, CreateResilientStorageFor<TStorage>)`, because only that registration routes it through the resilience pipeline. Give each new kind of state its own constant instead of reusing another concern's key.
-- Reach storage through kernel `IStorage`, never through database driver calls from a grain.
+- Register each kernel storage provider in `StorageProviderExtensions.AddStorageProviders` with `AddKeyedSingleton(WellKnownGrainStorageProviders.X, CreateResilientStorageFor<TStorage>)`, because only that registration routes it through the resilience pipeline. Give each new kind of state its own constant instead of reusing another concern's key, and bind grain state to it by how the grain holds the state: `[StorageProvider(ProviderName = WellKnownGrainStorageProviders.<Name>)]` on the class for a `Grain<TState>`, and `[PersistentState(nameof(<StateType>), WellKnownGrainStorageProviders.<Name>)]` on each injected `IPersistentState<TState>` constructor parameter. A grain that holds both uses both.
+- Reach storage through kernel `IStorage`, never through database driver calls from a grain or a storage provider; the storage backend is chosen behind it. Jobs are the exception: their providers belong to Choreography and take its `IJobsStorage`, registered under Choreography's own `WellKnownGrainStorageProviders.Jobs` and `.JobSteps`.
+- Tune storage retries in the `Chronicle:ResilientStorage` configuration section, never with a retry loop in a grain.
 
 ## Hosting, jobs and reminders
 

@@ -7,6 +7,7 @@
 - Authorization
 - Tenant isolation
 - Exposure surfaces and host settings
+- Dependencies and serialization
 - Not supported in this SDK
 
 This reference gives the C# spelling of each control in the security catalog. Host options are `ArcOptions` properties, bound from the `Cratis:Arc` configuration section (for example `Cratis:Arc:Introspection:Roles`). Type names in the examples are illustrative.
@@ -99,6 +100,14 @@ Test guest policies with a host `FallbackPolicy` requiring an authenticated user
 | MCP resource | For OAuth admission, `PublicOrigin`, `Resource` equal to that origin plus `Path`, and `AuthorizationServers` identify the protected resource. Verify published `ScopesSupported`, enforced `ReadScope`, `WriteScope`, `WriteScopes`, and `AllowedOrigins`. |
 | MCP exclusive tools | `ExclusiveTools` stays enabled to serve the Arc catalog. Disabling it replaces the catalog with server-registered tools; review those tools and their authorization independently. |
 | Storage command-body logging | MongoDB `LogCommandBodies`; keep it off. |
+
+## Dependencies and serialization
+
+- No `BinaryFormatter`, and no `XmlSerializer` or `DataContractSerializer` whose target type comes from input.
+- Newtonsoft.Json keeps `TypeNameHandling.None`; any other value lets the payload name the type to create.
+- `System.Text.Json` polymorphism lists its derived types explicitly (`[JsonDerivedType]` or a resolver over a fixed set).
+- No `Type.GetType`, `Assembly.Load` or `Activator.CreateInstance` on a caller-supplied name.
+- `dotnet list package --vulnerable --include-transitive` reports no high-severity advisory for changed dependencies.
 
 ## Not supported in this SDK
 

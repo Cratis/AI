@@ -37,7 +37,7 @@ var closed = await eventLog.IsStreamCompleted(scope);
 var closures = await eventLog.GetClosedStreams(scope);
 ```
 
-Inspect the closure result (`Result<EventSequenceNumber, CompleteStreamError>`); a tail mismatch is not success. Construct a scope from nonempty source ID/type and/or stream type/ID to choose closure dimensions. `CompleteStream(streamType, streamId)` and `IsStreamCompleted(streamType, streamId)` target a stream; omit the scope on `GetClosedStreams()` for all. A tombstone is not this guard.
+Inspect the closure result (`Result<EventSequenceNumber, CompleteStreamError>`): `ExpectedTailMismatch` means the position you passed does not match the scope's current tail, so re-read and decide again, never retry blindly; `AlreadyCompleted` means it was closed earlier (still closed, but not by this call); `EmptyScope` means the scope names no dimension; `DefaultStreamCannotBeCompleted` refuses closing the catch-all stream, which would block every later append. Construct a scope from nonempty source ID/type and/or stream type/ID to choose closure dimensions. `CompleteStream(streamType, streamId)` and `IsStreamCompleted(streamType, streamId)` target a stream; omit the scope on `GetClosedStreams()` for all. A tombstone is not this guard.
 
 ```csharp
 await eventLog.Redact(position, new RedactionReason(reason));
@@ -45,7 +45,7 @@ await eventLog.Redact(shipmentId, new RedactionReason(reason), typeof(ShipmentPa
 Guid copyJob = await eventLog.Copy(shipmentId, targetId, typeof(ShipmentPacked));
 ```
 
-Redact by position **or** source; omit the type list for the entire source. Copy optionally filters types too. Track the returned job, not just its submission.
+Redact by position **or** source; omit the type list for the entire source. Redaction keeps the position and replaces the content with an `EventRedacted` marker (`Cratis.Chronicle.Events`: `Reason`, `OriginalEventType`, `Occurred`, `CorrelationId`, `Causation`, `CausedBy`). A reactor or reducer that already handles the original event type may add an `EventRedacted` handler to clean up what it derived: a reducer returns the sanitized model or `null` to remove it, a reactor asks the downstream system to delete its copy. Such an observer receives the marker only when the redacted event was of a type it handles, when it reads that position. That filter needs at least one ordinary event type: an observer handling nothing but `EventRedacted` receives the marker for every redaction in the sequence, whatever the original type, so check `OriginalEventType` there. Replayable observers of the affected events are also asked to replay, so review their external effects first. Copy optionally filters types too. Track the returned job, not just its submission.
 
 ## Import historical entries
 

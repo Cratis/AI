@@ -91,6 +91,10 @@ Several agents, worktrees or builds often share one machine. Keep it responsive:
   tests), never several at once.
 - If another session is using the same machine for a heavy phase, wait or lower
   parallelism; do not retry a starved or timed-out phase at full parallelism.
+- Treat a cold full spec run of about a minute as a budget to protect; never
+  meet it by deleting coverage.
+- Add an analyzer or source generator only if it stays cheap on every build;
+  report a slow one to its owner instead of working around it.
 
 The pull-request policy check (`policy / verify`) is a required gate like any
 other. Run its local checker before submitting a description or changing a

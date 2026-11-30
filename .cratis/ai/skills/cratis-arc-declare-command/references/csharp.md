@@ -153,7 +153,22 @@ public record ChangeQuantity([property: Key] CartLineId Id, Quantity Quantity)
 - To contribute an integration-wide key convention, implement `ICanResolveKeyForCommand.Resolve(object command)`, e.g. `command is MoveLine move ? move.LineId.ToString() : null`. Custom resolvers precede the default; first nonempty key wins.
 - Under effective Chronicle read protection `On`, `[LookUpBy(nameof(line), nameof(CartLine.CartId))] Cart cart` takes its key from the sibling protected `CartLine line` parameter. Both reads are guarded. Use `[ProtectedDecision]` on a command that requires guarded decision reads; mark an advisory parameter `[Unprotected("display only")]` only if it cannot affect the decision.
 - Which store loads the parameter is decided by the integration that owns the read model type (Chronicle, Entity Framework Core, MongoDB); nothing is registered per command. Only when writing an integration for another store, implement `ICanResolveReadModelForCommand` (`ReadModelTypes`, `Ownership`, `Resolve(Type readModelType, CommandContext commandContext)` returning `null` when nothing exists for the key) and register it with `services.AddReadModelsForCommand(resolver)`. `ReadModelForCommandOwnership.Declared` claims its types even when another provider resolves them; `Fallback` claims only types nothing else resolves.
+- Never return `null` or a nullable event to express "the record is missing": check the nullable parameter and return a `ValidationResult` failure instead.
 - Sharing the instance is not a lock or a freshness guarantee. Protect a rule that must hold under concurrent writes with a storage constraint, a conditional write, or the Chronicle decision guard (`cratis-chronicle-protect-decision` skill).
+
+Failures when the state cannot be loaded. The first two are client-input failures (HTTP 400, reason `ValidationResultReason.DependencyUnavailable`, a generic message that does not name the read model type); the rest are defects in the application and surface as server errors.
+
+| Failure | Cause | Fix |
+| --- | --- | --- |
+| `ReadModelDoesNotExistForCommand` | Non-nullable read-model parameter; the key resolved but no record exists. | Intended when the record is required. Make the parameter nullable when absence is valid. |
+| `UnableToResolveReadModelFromCommandContext` | The command carries no usable key. | Declare the command key (or the event source identity for a Chronicle command). |
+| `CannotResolveCommandDependency` | A non-nullable `Handle` or `Provide` parameter that is not a registered read model resolved to nothing. | Register the service, or make the parameter nullable. |
+| `CannotResolveValidatorDependency` | The same for a validator constructor parameter. | Register the service, or make the parameter nullable. |
+| `AmbiguousReadModelLookup` | Chronicle read model: several command properties have the model's key type. | Select one with `[LookUpBy(nameof(...))]`. |
+| `InvalidLookUpBy` | `[LookUpBy]` names a missing property, sits on a non-read-model parameter, combines the property and provider forms, or `Provide` supplies a value for a caller-keyed parameter. | Use exactly one lookup form on a read-model parameter and let Arc load it. |
+| `CommandReadModelKeysMissing` | Chronicle read model: the generated key metadata for the command or read model is absent while generated metadata is required. That is the default, and always the case where dynamic code is unavailable. | Enable the Arc source generator in the project that declares the type. Setting `ReadProtection:RequireGeneratedMetadata` to `false` instead falls back to reflection with a warning, only on a runtime that supports dynamic code. |
+
+A spec that only asserts "the command was refused" also passes on `DependencyUnavailable`, where no rule ran. Assert the specific rule failure.
 
 ## Server-generated values
 

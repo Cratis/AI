@@ -14,6 +14,15 @@
 2. Record each step's input and visible outcome, including denials and empty states, with a step locator. Prefer synthetic values, and scrub captures before use. For example, opening Bookings and seeing room 12 on Monday is observed. The participant asking to open the edit form directly is a request, not an observed transition.
 3. Keep the journey's exact scope in the ledger. For read-after checks, capture the state before and after approved actions. If you cannot observe either, record that gap rather than inferring that the action changed state.
 
+Walk one state at a time: open, read, decide the next action.
+
+- **Not a gate.** Ask once whether a running instance and a test account exist, then continue with source, documents and people. Without browser tools or access, name what is missing and which evidence it blocks; do not install tools to fill the gap. When access arrives, the walk confirms or corrects what was already derived.
+- **What to do next.** Follow the agreed journey closely. With no journey named, visit each main section once, then the main action on the current screen, then a form with approved example values, then the screen that follows. Never submit a form just to see what happens.
+- **What counts as a state.** A new address, or a major change on the same one: a dialog opens, a form is submitted, a refusal appears. Tell states apart by actor, journey and what is visible, because one address can show a refusal, a dialog and a completion. A tooltip, an opened menu or a spinner is not a state.
+- **Sample, do not exhaust.** Follow paging to one example page and sample a repeated layout once unless its differences answer a question. Skip sign-out, external links, destructive actions and administration unless they are in scope.
+- **Describe each state three ways:** what it shows, how the participant got there ("clicked New booking"), and what can be done from it, phrased as intent ("the receptionist can book a room") rather than as a label. Add the before and after difference with the exact refusal text, the command, view or event you read into it marked as inference, and the follow-up that would establish the rule or the cause.
+- **Stop** at the budget, at the journey's boundary, when no new state appears, or on unexpected production data, an access boundary or an unplanned change. Never guess credentials or reuse a token seen in an address. List the paths left unwalked; never call a walk exhaustive.
+
 ## Documentation-only intake
 
 1. Index the manuals, help pages, screenshots and other supplied material with short source IDs, URL or document name, and the section, page or figure that supports each claim. Quote sparingly and omit private data.

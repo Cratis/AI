@@ -199,7 +199,7 @@ its SDK does not support.
 - Event check — use `cratis chronicle events get` scoped to the store, namespace, sequence, source and test range to verify exact appends for the invocation (`cratis-chronicle-cli-operations`).
 - Event tail — use `cratis chronicle events tail` to read the highest used sequence position, not the number of events or proof of exactly-once delivery.
 - Observer check — use `cratis chronicle observers list` and `cratis chronicle observers show` to check subscription and progress (`cratis-chronicle-inspect-observer`).
-- Code against model — use `cratis screenplay conform` for structural comparison (C# only); see [provider and source scope](references/contract-reconciliation.md).
+- Code against model — use `cratis screenplay conform` for structural comparison (C# only); the invocation is under "Inspecting" in `references/csharp.md`; see [what it does not prove](references/contract-reconciliation.md).
 - Namespace against model — use `cratis screenplay conform-namespace` for observed registry, appends and subscriptions; see `cratis-chronicle-cli-operations` for scan bounds and exit semantics.
 - Namespace audit over MCP — use `audit_screenplay_conformance` with an explicit sequence and scan range; see `cratis-chronicle-mcp-inspection` for inputs, limits and coverage.
 - Executed witnesses — use specs and targeted live checks to prove outcomes; neither a clean structural comparison nor a namespace observation replaces them. No observed append is informational or unknown, not proof of missing implementation.

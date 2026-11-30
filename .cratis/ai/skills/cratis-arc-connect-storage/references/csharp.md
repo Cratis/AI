@@ -26,7 +26,15 @@ var one = await shipments.Find(filter & Builders<Shipment>.Filter.Eq(s => s.Id, 
 var matches = await shipments.Aggregate().Match(filter).ToListAsync();
 ```
 
-Validate the offset, bound size and allowlist sort members before composing the query. Use `FindByIdAsync(id)` only where ID and tenant are sufficient authorization. Use typed filters/pipelines, not in-memory filtering or arbitrary LINQ expressions the driver cannot translate.
+Validate the offset, bound size and allowlist sort members before composing the query. Use `FindByIdAsync(id)` only where ID and tenant are sufficient authorization.
+
+Default to the native driver, not LINQ:
+
+- Build filters, sorts, projections and updates with `Builders<T>`; read with `Find`, or `Aggregate` for anything beyond filter, sort and projection. Compose with `FilterDefinition<T>` and `PipelineDefinition<TInput, TOutput>`.
+- A member selector inside a `Builders<T>` call (`Filter.Eq(s => s.Depot, depot)`) only names a field and is fine. `Select`, `GroupBy`, `Join`, casts and method calls on members belong in an aggregation stage. A LINQ expression the driver cannot translate compiles and then fails when the query runs; concept-typed members and casts are the usual cause.
+- To skip expression translation, address a field by its stored element name: `Builders<Shipment>.Filter.Eq(new StringFieldDefinition<Shipment, ShipmentId>("_id"), id)`. Stage documents use stored element names too: `shipments.Aggregate().Match(filter).Group(new BsonDocument { { "_id", "$depot" }, { "count", new BsonDocument("$sum", 1) } })`.
+- Filter in the database (`Find` filter or `Match` stage), never after `ToList()`.
+- The one use of `shipments.AsQueryable()` is a finite query whose window Arc applies from the request (`cratis-arc-page-query`). In that case, and with `Observe`, do not also write `Skip`, `Limit` or a client-chosen sort; a materialized `Find(...).ToListAsync()` result is not paged by Arc, so keep it for bounded sets or page it yourself as above.
 
 ```csharp
 var live = shipments.Observe(filter);

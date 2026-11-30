@@ -31,12 +31,16 @@ If a commit has gone missing, `git reflog` is the recovery tool: find the SHA, `
 | Bring the target branch in | `git rebase` (also `--onto`, `--autosquash`), plain `git pull` or `git pull --rebase` | `git fetch <target-remote> <target-branch>`, then `git merge --no-ff FETCH_HEAD` before fetching again |
 | Land a pull request | `git merge --squash`, `gh pr merge --squash`, `gh pr merge --rebase` | `gh pr merge --merge` |
 | Correct the last commit | `git commit --amend` | A new commit that fixes it |
-| Undo a delivered change | `git reset --hard` on shared work, history filters such as `git filter-repo` | `git revert <sha>` |
+| Undo a delivered change | `git reset --hard` on shared work, history filters such as `git filter-branch` or `git filter-repo` | `git revert <sha>` |
 | Update a pushed branch | `git push --force`, `-f`, `--force-with-lease` | Push the new commits |
 | Reclaim space or tidy | `git gc --prune=now`, `git reflog expire` | Leave the reflog; it is the recovery path |
+| Remove a finished branch | `git branch -D`, or `git branch -d` while it holds unmerged commits | Keep the branch until its commits are merged; then delete it without force |
+| Leave a branch that holds another session's unpushed commits | `git checkout` or `git switch` in that checkout | A separate `git worktree add <path> <branch>` |
 | Work on two things at once | Switching one checkout back and forth | `git worktree add <path> <branch>` |
 
 Fetch from the remote that owns the actual pull request base, not necessarily `origin`. Merge only after the fetch succeeds. If the fetched target is already an ancestor, Git has nothing to merge. A branch with a fix-up commit and a merge from the target is the correct result. If repository settings only allow squash merging, report that instead of working around it.
+
+The Never column holds on every branch, including your own. Only the user asking for that specific command on that specific branch lifts it; a general request to tidy, fix or ship does not.
 
 ## Logical grouping
 

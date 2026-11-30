@@ -8,6 +8,7 @@
 - Tenant isolation
 - Exposure surfaces
 - Input validation and injection
+- Dependencies and serialization
 - Secrets and configuration
 - Frontend
 
@@ -32,6 +33,7 @@
 - PAT and workload callers: test wrong receiving target, revoked credentials and missing scopes as well as a valid caller. Review PAT authority and recovery fences or the workload allowlist and pod-revocation window, as applicable; see Identity and authentication in your language reference.
 - Browser identity is display state. Use the identity endpoint, not application cookie parsing. With Arc’s browser provider, clear the identity cache at logout; fallback to the display cookie is allowed only on a 404 from the identity endpoint, never on 401 or 403.
 - Claims are verified before acting on identity; a client cannot assert who it is through a command property.
+- Behind an authenticating proxy, the proxy decides who the caller is and the application authorizes the forwarded identity. Review the proxy's path lists: every anonymous path is the narrowest prefix with a stated reason. A caller the proxy can validate (a bearer or API token it issues or trusts) is admitted through a proxy-validated route, never an anonymous path. An anonymous path may accept a credential only when the application itself verifies it on every request, such as a signed third-party webhook or a token the application validates; then check that verification fails closed, that the caller's `Authorization` header is forwarded only on those exact paths, and that the handler trusts no forwarded identity there. For Cratis AuthProxy see `cratis-arc-authorize-request`.
 - Development users and development tenancy are inactive outside Development. In a single-tenant production deployment, verify that fixed tenancy takes its ID solely from trusted deployment configuration.
 - System-actor scopes are narrow, disposed, carry only the needed roles and never inherit the caller's principal; manually executed commands still have an owner.
 - Generated identifiers are not secrets, authorization proofs or idempotency keys.
@@ -76,6 +78,13 @@ Test each surface on a non-Development host:
 - No user-supplied value reaches a file path, shell command or process argument.
 - No user-supplied value becomes a store key or namespace without validation.
 - Response payloads carry only fields the client needs; over-fetching is an exposure surface.
+
+## Dependencies and serialization
+
+- No deserializer lets untrusted input choose the type to instantiate; polymorphic payloads resolve against a closed, declared set of types.
+- No type, assembly or module is loaded from a name supplied by a caller.
+- Added or upgraded packages have no known high-severity vulnerability; check with the ecosystem's audit command when the change touches dependencies.
+- An upcaster or migration copies only the fields it declares; unexpected properties in a stored or incoming payload are not carried into the new shape.
 
 ## Secrets and configuration
 

@@ -1,5 +1,15 @@
 # Reserve a seat only while capacity remains
 
+## Contents
+
+- Check the capacity rule
+- Check which read actually guards the append
+- Where does the lookup key come from?
+- Which scope guards the append?
+- Failures that mean the command is wired wrong
+- Related skills
+- Validators outside On
+
 Names are illustrative. Inject the model into the validator for refusals or `Handle` to build the event. Both are protected under `On`.
 
 1. Reference `Cratis.Arc.Chronicle`. Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
@@ -85,6 +95,21 @@ The project property becomes an assembly-level `[ReadProtection(mode)]` (`Cratis
 Outside Arc's command pipeline, [guard the standalone append explicitly](csharp-standalone.md). Check `Admit<T>()` before depending on a finite event-log projection or unfiltered reducer. A join, incompatible key, reducer filter or injected fold dependency can prevent admission. A stream read must cover that stream: use the declared stream type and ID where required, not a key-only read; reducers are not admitted for that path. Enroll a detached token in the unit that commits. Nested helpers must not complete the owner's unit. On refusal, do not degrade to a materialized read.
 
 For manual predicates and strategy settings see [Explicit append guards](csharp-scopes.md).
+
+## Failures that mean the command is wired wrong
+
+Under `On` these are code defects, not competing writes. Fix the command; never catch and retry them.
+
+| Failure | Cause | Fix |
+| --- | --- | --- |
+| `ReadRefusedWhileReadsAreProtected`, `DetachedReadWhileReadsAreProtected` | The command read state through a path that cannot be guarded | Take the model as a parameter, read through `IDecisionReads` or `DecisionRead<T>` in `Handle`, or mark an advisory read `[Unprotected("why")]` |
+| `ImmediateAppendWhileReadsAreProtected` | The command appended directly instead of through its commit | Return the event from `Handle`, or append through `IEventLog.Transactional` |
+| `ReadOfSourceWithStagedEvents` | A source was read after events for it were staged; the read cannot see them | Decide once in the outer command and pass the value down |
+| `ReadAfterProtectedCommit` | A read ran after an aggregate `Commit()` | Read before committing; return the commit result last |
+| `ReadAndAggregateOnSameSource` | A read model and an aggregate guard the same source | Decide from one of them |
+| `DecisionReadConflictsWithConcurrencyScope` | One source has both a decision read and an explicit concurrency scope | Remove the explicit scope, or do not decision-read that source |
+| `DeclaredRoutingNotCoveredByExplicitScope` | An explicit scope is narrower than the concurrency the event source declares | Widen the scope or remove the declared concurrency |
+| `DecisionReadRequiresUnitOfWork` | A decision read ran with no ambient unit of work | Read inside the command or an owned unit |
 
 ## Related skills
 

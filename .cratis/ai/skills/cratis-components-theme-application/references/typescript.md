@@ -150,7 +150,7 @@ Designsystemet hosts set `data-color-scheme` and `data-size` attributes instead 
   - `DataPage`: `tablePt` (DataTable parts of the inner table), `paginatorPt` (TablePaginator parts) and `menubarPt` (Button parts, applied to each action-menubar button); `tableClassName`, `paginatorClassName` and `menubarClassName` add a class to each.
   - `DataTableForQuery` / `DataTableForObservableQuery`: their own `pt` and `className` target the table; `paginatorPt` and `paginatorClassName` target its paginator.
   - `Column`: `filterPt` (ColumnFilterMenu parts of that column's filter popup).
-  - `StepperCommandDialog`: its own `pt` targets the inner stepper (CommandStepper parts); `dialogPt` and `dialogClassName` target the outer Dialog.
+  - `StepperCommandDialog`: its own `pt` targets the inner stepper (CommandStepper parts, typed `StepperParts` from `@cratis/components/CommandDialog`, the same type `CommandStepper` takes); `dialogPt` and `dialogClassName` target the outer Dialog.
   - `CommandDialog` takes the Dialog `pt` directly.
 - **Typed part names:** `@cratis/components/types` exports `cratisParts` (component → part names), `cratisPartStates` (component → part → canonical states) and `cratisCanonicalPartStates`, with the types `PartsOf<Component>`, `PartStatesOf<Component, Part>`, `CratisPartsManifest`, `CratisPartStatesManifest` and `CratisCanonicalPartState`. Use them to type test selectors instead of hand-copied strings:
 

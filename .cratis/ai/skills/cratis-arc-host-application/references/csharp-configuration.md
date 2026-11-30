@@ -122,7 +122,7 @@ A catalog lists every included operation to whoever may read it; discovery acces
 
 - **Build succeeds but no proxies appear:** check `CratisProxiesOutputPath` (empty means generation is off) and `CratisProxiesSkip`.
 - **Generated requests return 404:** compare the generated route with the running endpoint and the four matching settings above; then check discovery with `/.cratis/queries` or `/.cratis/commands`.
-- **Requests go to the wrong path behind a gateway:** in React, use `apiBasePath` for the deployment prefix, not the `/api` already in the proxy route. Match the path the ingress sends to the host.
+- **Requests go to the wrong path behind a gateway:** in React, use `apiBasePath` for the deployment prefix, not the `/api` already in the proxy route. Match the path the ingress sends to the host. When the ingress keeps the prefix, call `app.UsePathBase("/workbench")` before `app.UseCratisArc()` (the self-hosted `ArcApplication` has the same `UsePathBase`), and give the frontend router the same base. When the ingress strips the prefix, the host needs no path base; the frontend still does.
 - **Everyone is anonymous with `AddCratis()`:** the header scheme ignores forwarded identity until `TrustForwardedIdentityHeaders` is on; startup logs a warning naming the setting.
 - **Discovery returns 404 or challenges:** check which introspection switches are on and what authentication and roles they require. Outside Development the host needs an authentication mechanism or the endpoints are not mapped.
 - **The query-health feed refuses access:** check `QueryHealth:RequireAuthentication` and `QueryHealth:Roles`, not the discovery settings.

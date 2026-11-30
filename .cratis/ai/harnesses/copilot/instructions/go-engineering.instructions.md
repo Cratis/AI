@@ -1,8 +1,10 @@
 ---
 profile: framework
-applyTo: "**/*.go"
+applyTo: "**/*.go,**/go.mod,**/go.sum"
 paths:
   - "**/*.go"
+  - "**/go.mod"
+  - "**/go.sum"
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

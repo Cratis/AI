@@ -2,15 +2,16 @@
 
 ## Contents
 
-- [Policies](#policies)
-- [Attaching a policy](#attaching-a-policy)
-- [Policies that decide from state](#policies-that-decide-from-state)
-- [Personas](#personas)
-- [Processing purposes](#processing-purposes)
-
-Names in the examples are illustrative.
+- Policies
+- Attaching a policy
+- Policies that decide from state
+- Public commands and queries
+- Personas
+- Processing purposes
 
 ## Policies
+
+Names in the examples are illustrative.
 
 A `policy` names an access rule once, at the application root.
 
@@ -24,7 +25,7 @@ One `require` line, built from:
 | Term | True when |
 | --- | --- |
 | `authenticated` | The caller is signed in. |
-| `anonymous` | The caller is not signed in. |
+| `anonymous` | Every caller passes, signed in or not. It must be the whole condition; see [Public commands and queries](#public-commands-and-queries). |
 | `role "<role>"` | The caller has the role. |
 | `claim "<claim>" matches subject` | The claim equals the identifier the command or query acts on. |
 | `claim "<claim>" matches "<value>"` or `matches <property path>` | The claim equals a constant or a property of the authorized command or query. |
@@ -48,8 +49,28 @@ policy PlanAllowsExport
 
 - `reads <ReadModel> [as <alias>] [by <property>]`: `by` names a property of the command or query being authorized.
 - A read that finds nothing denies.
-- Executable binding admits a read property compared with a constant. Comparing with `$identity` or with a property of the authorized call compiles and is refused at binding (`PLAY0268`).
+- Executable binding admits a read property compared with a constant of its scalar type, or with the caller's identifier: `require authenticated and article.author == $identity.id`. The identifier comparison needs a required text property and `==` or `!=`. A caller without an identifier never satisfies `==`. With `!=` the outcome depends on where the policy runs: a specification treats the missing identifier as an absent value, so the comparison holds and the caller is allowed, while the application Stage renders denies any caller without an identifier. For an exclusion written with `!=`, add a specification whose caller fixture has no `id` and expect the outcome the owner intends, so the difference is found before rendering. Comparing with any other caller detail or with a property of the authorized call compiles and is refused at binding (`PLAY0268`).
 - A policy may declare typed inputs as `<input> <Type>` property lines so it does not depend on how each command names its key; the command or query then maps them as `<input> = <property>` lines beneath `authorize <Policy>`, and an unmapped input takes the same-named property.
+
+## Public commands and queries
+
+Leaving `authorize` off states no access requirement. To declare that something is public (browsing a catalog, signing up), name a policy that requires `anonymous` and authorize with it:
+
+```play
+policy Anyone
+  require anonymous
+```
+
+`anonymous` admits everyone, so it is the whole authorization of what it gates. Put it on the individual public commands and queries, and keep other gates off their module and feature.
+
+| Code | Refused because |
+| --- | --- |
+| `PLAY0804` | `anonymous` is combined with another condition in `require`. |
+| `PLAY0805` | `not anonymous`. Write `require authenticated`. |
+| `PLAY0806` | An `authorize` line names an anonymous policy together with another policy. |
+| `PLAY0807` | A command or query has an anonymous gate and another gate on itself, its feature or its module. |
+
+A host-wide sign-in requirement can still stop a caller before a public operation is reached; check the host's authentication settings too.
 
 ## Personas
 

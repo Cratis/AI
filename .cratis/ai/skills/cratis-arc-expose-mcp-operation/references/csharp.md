@@ -9,6 +9,7 @@
 - Declare in code instead
 - Scopes
 - Check the scope boundary
+- Connect a client
 - Receiver options
 - Curated tools
 - Tool authorizers
@@ -148,6 +149,36 @@ printf 'Authorization: Bearer %s\n' "$PAT" | curl -s http://localhost:5001/mcp \
 ```
 
 A token holding only `dispatch:read` lists `list_deliveries` and not `schedule_delivery`. Call a tool with `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"list_deliveries","arguments":{}}}`. Calling `schedule_delivery` with the read-only token returns 403 `insufficient_scope`. When the result differs, read [Diagnose a tool call](csharp-diagnose-tool-call.md).
+
+## Connect a client
+
+The endpoint speaks MCP streamable HTTP: a client posts JSON-RPC to the mapped path on the capabilities port and sends `Authorization: Bearer <token>`. Under the default `PatOnly` profile, give a command-line or IDE client the endpoint URL and a PAT holding the scopes it needs. Prompt for the token or read it from the environment; never commit it.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http dispatch https://dispatch.example.test:5001/mcp \
+  --header "Authorization: Bearer $PAT"
+```
+
+Visual Studio Code, in `.vscode/mcp.json`:
+
+```json
+{
+  "inputs": [
+    { "type": "promptString", "id": "dispatch-pat", "description": "Dispatch token", "password": true }
+  ],
+  "servers": {
+    "dispatch": {
+      "type": "http",
+      "url": "https://dispatch.example.test:5001/mcp",
+      "headers": { "Authorization": "Bearer ${input:dispatch-pat}" }
+    }
+  }
+}
+```
+
+A hosted connector, where a service calls the endpoint on a user's behalf, cannot be handed a PAT. It needs OAuth: choose `McpProfile.OAuthOnly` or `Combined` and set the public origin, resource and authorization servers in Receiver options. Arc verifies the grants; your own authorization server issues the tokens.
 
 ## Receiver options
 

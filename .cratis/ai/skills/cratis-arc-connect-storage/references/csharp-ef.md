@@ -33,7 +33,23 @@ Put each entity's physical mapping (table, columns, keys, indexes, relationships
 
 With a configured connection, `AutoDiscoverDbContexts` defaults on. Arc discovers public `BaseDbContext` subclasses except `[IgnoreAutoRegistration]`, registering `ReadOnlyDbContext` subclasses read-only. For restricted registration set `AutoDiscoverDbContexts = false`; use `configureEfCore: ef => ef.AddDbContext<DispatchWriter>()` for an explicitly writable context on the configured connection, `services.AddDbContextWithConnectionString<DispatchWriter>(connectionString)` for a writable context on its own connection string, or `services.AddReadOnlyDbContextWithConnectionString<DispatchReader>(connectionString)` for a query-only one. Both connection-string forms accept an optional `(serviceProvider, options)` callback and keep provider inference, concept support, observation and connection resolution. `DiscoverAndRegisterDbContexts()` requests discovery on the EF builder. Read-only registration adds no-tracking and a save interceptor; it is not a database permission boundary. Resolve inside the admitted scope: even a pooled context resolves connection purpose and tenant at open time.
 
-`optionsBuilder.AddConceptAsSupport()` adds query expression/parameter handling for plain EF options. For structured JSON, mark the property `[Json]` (`Cratis.Arc.EntityFrameworkCore.Json`); register a custom `System.Text.Json` converter via `o.JsonConverters.Add(new RoutingDetailsConverter())` if the stored representation needs one. For command model lookup expose a public `DbSet<T>` on the read-only context and mark `T` with `[ReadModel]`.
+Choose the registration by how much Arc should decide:
+
+| Need | Use |
+| --- | --- |
+| Every context in the application, one connection | `arc.WithEntityFrameworkCore(...)` with discovery (default). Without a connection string it discovers nothing. |
+| Read-only contexts from chosen assemblies, one connection | `services.AddReadModelDbContextsWithConnectionStringFromAssemblies(connectionString, (serviceProvider, options) => { }, typeof(DispatchReader).Assembly)` |
+| The same, but you configure the provider yourself | `services.AddReadModelDbContextsFromAssemblies((serviceProvider, options) => options.UseDatabaseFromConnectionString(connectionString), typeof(DispatchReader).Assembly)` |
+| One context | The single-context helpers above. |
+
+Both assembly forms register every public, non-abstract `ReadOnlyDbContext` subclass in the assemblies read-only, skip `[IgnoreAutoRegistration]`, and make `[ReadModel]` entities loadable into commands. They do not register writable contexts.
+
+- Derive from `ReadOnlyDbContext` (query-only; saving throws) or `BaseDbContext` (application-owned writes), never directly from `DbContext`: the base applies the entity maps and concept conversions.
+- Select the provider with `options.UseDatabaseFromConnectionString(connectionString)`. Never hard-code `UseSqlite`, `UseNpgsql` or `UseSqlServer`: the Arc call infers the provider, creates a SQLite file's directory, enables retry on failure for PostgreSQL and SQL Server, and installs the migration SQL support that `[Json]` columns need. An unrecognized connection string throws `UnsupportedDatabaseType`.
+- Keep one focused context per feature or closely related group. A context that gathers unrelated tables couples every schema change.
+- For schema changes use `cratis-arc-migrate-relational-schema`.
+
+`optionsBuilder.AddConceptAsSupport()` adds query expression/parameter handling for plain EF options. For structured JSON, mark the property `[Json]` (`Cratis.Arc.EntityFrameworkCore.Json`); register a custom `System.Text.Json` converter via `o.JsonConverters.Add(new RoutingDetailsConverter())` if the stored representation needs one. For command model lookup expose a public `DbSet<T>` on the read-only context and mark `T` with `[ReadModel]`. The entity needs a single-property primary key, which is matched against the command key; without one (or with a composite key) the lookup fails with `EntityDoesNotHavePrimaryKey`.
 
 ## Query and observe
 

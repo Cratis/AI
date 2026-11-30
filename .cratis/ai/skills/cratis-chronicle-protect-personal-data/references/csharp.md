@@ -51,6 +51,8 @@ public sealed class PagerPolicy : ICanProvideComplianceMetadataForProperty
 
 For an always-personal external concept implement `ICanProvideComplianceMetadataForType` instead (`bool CanProvide(Type type) => type == typeof(ExternalPagerNumber);`, `ComplianceMetadata Provide(Type type) => new(ComplianceMetadataType.PII, "Reach the technician");`). Verify the generated schema rather than assuming a provider was discovered.
 
+Confidentiality has its own pair of discovered providers, for a non-personal secret on a type you cannot mark `[Encrypted]`: `ICanProvideSecurityMetadataForType` and `ICanProvideSecurityMetadataForProperty` (`Cratis.Chronicle.Confidentiality`), with the same `CanProvide`/`Provide` shape, returning `new SecurityMetadata(SecurityMetadataType.EncryptedSubject, "Authenticate the dispatch integration")`. `EncryptedNamespace` and `EncryptedGlobal` select the wider key scopes. Never let a compliance provider and a security provider both classify the same value.
+
 ## Query after authorization
 
 ```csharp

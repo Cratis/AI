@@ -10,6 +10,22 @@ Two dispatchers can both see one free loading bay. A validator or an up-to-date 
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
+## Choose the mechanism by rule shape
+
+Take the first row that matches.
+
+| The rule | Use | Not |
+| --- | --- | --- |
+| A value is unique, or something exists once | A constraint (`cratis-chronicle-constrain-append`) | An "exists?" read followed by an append; a decision read guards one key's history, not a value across sources |
+| Depends on data that is not in events | Record the external fact as an event first, then decide on it | Presenting an outside lookup as a guarantee |
+| A rare violation is acceptable, or the read is only a hint | No guard: append, and correct with a reactor that records a compensating fact | Any guard |
+| The caller edited what it saw at a known position | An explicit scope built from the position the caller observed | A fresh tail sampled when the write arrives |
+| One entity's current state (last unit, balance, count) | A decision read of that key | A stored view, or a validator over one |
+| Two entities at once | One decision read per key, and one atomic append carrying the events for both | A guard on one side only, or two separate appends |
+| A limit inside one stream of a source | A stream-scoped decision read | A whole-source read, when other streams' events must not conflict |
+
+A stored or up-to-date view, a validator over such a view, a reactor, and a position that is never passed into a scope tell what was true earlier; none of them is a guard.
+
 ## Default: let the command owner commit the read and the write together
 
 1. Identify every fact the rule uses. For a bay assignment, key the occupancy model by bay and include both assignment and release events. If the rule also limits assignments per carrier, guard that carrier's history too. All writers must route those facts consistently.

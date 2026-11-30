@@ -29,3 +29,19 @@ Names are illustrative: a training provider registers attendees, enrolls them on
 **Whose decision do these cases test?** Different registration refusals can belong together. If correction cases require a different actor and intent, ask whether combining them grants registration rights to someone permitted only to correct spelling. Split for that consequence, not for the number of cases.
 
 **One promise, independent requests.** If one click issues two sequential commands for an all-or-nothing decision, refusal of the second can leave the first committed. Model one decision with one commit for its facts (`cratis-modeling-design-event-model`), or describe the partial outcomes if the owner intends two decisions. Several actions on a screen, or alternatives that select only one command, do not imply partial execution. In Screenplay, bind the selected action (`cratis-screenplay-model-interaction`).
+
+## Who may do this, and who may not?
+
+Persona descriptions and "cannot" statements are intent. Only a gate on the path refuses a caller, and only a specification that ends in a denial shows that it does.
+
+**Promise without a gate.** The owner says a trainer cannot register attendees, but `RegisterAttendee` carries no gate on itself, its feature or its module. Anyone who reaches the command can register. Ask which policy states the rule, declare it (`cratis-screenplay-declare-slice`) and add a specification in which the trainer is denied (`cratis-screenplay-specify-outcome`). A command attributed to a generic "user" has the same problem one step earlier: nobody has decided who the caller is.
+
+**Inherited gate never exercised.** A policy on the Enrollment feature protects every command and query below it, including ones added later. If only one of them has a denial case, nothing shows that the others are refused. Expect one denial case per protected command and query; Screenplay's `find-specification-obligations` lists the unmet ones. A gate that several operations share belongs on the feature or module, so new operations inherit it.
+
+**Caller chooses whose data to see.** If the "my enrollments" query takes an attendee id that the caller supplies and no gate compares it with the caller, any signed-in attendee reads another's enrollments. Whose rows a caller sees belongs to the query and its gate, never to a filter the screen fills in. A claim can only match a text, UUID, date or date-time value; a gate that compares a claim with a number or a Boolean never lets anyone in, so check the type of the compared property (`cratis-stage-render-slice` lists what a rendered gate accepts).
+
+**Public by accident.** An operation with no gate states no access requirement; an operation gated by an anonymous policy is declared public. Ask the owner to name every public operation. Report an anonymous gate on anything the owner did not name, and report a missing gate on anything that is not meant to be public.
+
+**Automation that is refused.** A reaction that invokes a gated command has no caller unless it declares the system identity it runs as, so the command is denied and the follow-up never happens. A command whose only gate is an anonymous policy is the exception: it needs no caller. Ask whether the automated path is trusted; if so the reaction states its identity and roles (`cratis-screenplay-model-automation`), and the decision is recorded. Screenplay warns about an undeclared identity once per invocation: `PLAY0557` when the invocation has an authorization refusal branch (in a specification that branch then always runs), otherwise `PLAY0648`.
+
+**Role nobody can use, operation nobody can reach.** A persona whose policies gate nothing, or an operation every persona is denied, is a finding. A read-only persona is legitimate when it can open at least one view. Screenplay's `personas` completeness check reports both (`PLAY0574`, `PLAY0575`).

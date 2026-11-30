@@ -41,6 +41,8 @@ time zone "Europe/Oslo"
 | `depends on <Module[.Feature]>` | — | Authoring metadata, one target per line. Naming itself, an ancestor or a descendant warns (`PLAY0554`). |
 | `shows event <Path>` / `shows readmodel <Path>` | — | Slice member. Draws a linked copy of another slice's event or read model on this slice of the board. Presentation only. |
 
+Write slices in story order, one whole slice after another, never grouped by kind: the slice that records a fact comes before the slices that project it, react to it or read a view built from it. The compiler reads the model as a timeline (modules in order, a feature's own slices before its sub-features) and reports a consumer placed before its producer as `PLAY0516` (information). Move the slice, or keep the order when the story really runs that way and say why. `PLAY0517` marks a group whose members depend on each other, which no reordering fixes; check whether the group is one slice split in two.
+
 An address is `Module.Feature[.SubFeature].Slice.Declaration`. Addresses, not file paths, identify declarations, so moving a file never renames anything.
 
 `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`, design and layout declarations belong to the application root, not to a slice. A `type` inside a slice is an unknown construct (`PLAY0029`).

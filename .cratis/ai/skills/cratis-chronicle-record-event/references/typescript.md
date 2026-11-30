@@ -96,7 +96,7 @@ const definition = store.eventSources?.getFor(OrderEventSource);
 const routed = await log.append(orderId, shipped, { eventSource: OrderEventSource, eventStream: 'Fulfilment', streamId: shipmentId });
 ```
 
-`eventSource` accepts the class or registered name (by default the class name without a trailing `EventSource`). Inspect `all` or `getFor(name)` for streams. Both decorators accept description and concurrency flags (`none`, or bitwise combinations of `eventSourceId`, `eventSourceType`, `eventStreamType`, `eventStreamId`); override the source name with `name`. Stream name must belong to this definition and explicit route fields cannot contradict it. Derived guards use the declared dimensions unless explicitly scoped. Named-tag batches with definition routing require the kernel to advertise support; do not strip tags on refusal.
+`eventSource` accepts the class or registered name (by default the class name without a trailing `EventSource`). Inspect `all` or `getFor(name)` for streams. Both decorators accept description and concurrency flags (`none`, or bitwise combinations of `eventSourceId`, `eventSourceType`, `eventStreamType`, `eventStreamId`); override the source name with `name`. The route is checked before anything is sent and throws: `UnknownEventSource` (not registered), `EventStreamRequiresEventSource` (`eventStream` without `eventSource`), `EventStreamDoesNotBelongToEventSource` (stream not declared on the definition) or `EventRoutingContradictsEventSource` (explicit `sourceType` or `streamType` differs from the definition). Derived guards use the declared dimensions unless explicitly scoped. Named-tag batches with definition routing require the kernel to advertise support; do not strip tags on refusal.
 
 ## Unit of work
 

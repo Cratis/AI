@@ -52,6 +52,18 @@ var result = ReleaseBaseline.Check(root.Workspace, root.ReleaseBaseline);
 
 `AgentCapabilityManifest.From(workspace.Compilation)` (namespace `Cratis.Screenplay.Agents`) returns an emission with `Manifest`, `Refusal` and `Operation`. `Manifest` is null when `Refusal` is `CompilationErrors`, `NoAgentsBlock` or `DescriptionTooLong` (`Operation` names the entry). `AgentCapabilityManifestJson.Write(manifest)` returns the portable `screenplay-capability-manifest/1` bytes that `screenplay export --format capability-manifest` writes.
 
+## Check generated values against their rules
+
+`RuleConsistency.Check(concept)` (namespace `Cratis.Screenplay.Semantics.Generation`) takes a `SemanticConcept` from the bound model's `Application.Concepts` and returns one `RuleConsistencyResult` per validation rule, in declared order. `Status` is `Proven`, `Refuted` (with a violating `Witness`) or `Unproven` (with a `Reason`). A concept without a `generate` line is checked as a generated UUID. The compiler already reports these outcomes as diagnostics; call this only when a tool needs the per-rule result.
+
+Three neighbouring checks in `Cratis.Screenplay.Semantics` answer different questions; none of them is a proof, and none replaces compiling the whole model:
+
+| Call | Answers |
+| --- | --- |
+| `SemanticConceptCheck.Check(concept, utcAssessmentYear)` | Is this one concept declaration sound? Takes a `ConceptSyntax` or a `SemanticConcept` (pass null for the current year) and returns `Findings` (code, severity, target), the `Proofs` above, `Support` and `RequiredVersion`. |
+| `SemanticValidationRules.Check(concept, value)` | Does this concrete `SemanticValue` satisfy the concept's rules? One `SemanticRuleCheck` per rule with `Status` `Satisfied`, `Failed` or `NotEvaluable` and a `Message`. An overload takes a single rule. |
+| `GenerationStrategyCatalog.All` and `Find(name)` | Which generation strategies exist, with their primitives and options. `Find` is case-sensitive and returns null for an unknown name. |
+
 ## Run one specification
 
 `new SemanticSpecificationRunner().Run(compilation, specificationId)` (namespace `Cratis.Screenplay.Semantics.Execution`) runs one specification in the reference evaluator against a bound `SemanticCompilation` (a workspace's `Compilation.Value`) and returns `Passed`, `Execution` and `Failures`. It does not select, count or classify `unsupported` scenarios or plan issues; gate acceptance on `screenplay test --format json`.

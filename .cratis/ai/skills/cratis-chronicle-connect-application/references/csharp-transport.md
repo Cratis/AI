@@ -19,7 +19,7 @@ Load the ID and secret at runtime. Use `.WithApiKey(apiKey)` instead of `.WithCr
 | Shared endpoint | Set `skipTlsValidation=false` or `Tls.SkipCertificateValidation = false`; validation is skipped by default. `disableTls=true` selects plaintext, not a solution for certificate errors. |
 | Multiple servers | `loadBalancer=round-robin` rotates instead of the default `least-connections`; `random` samples a server. For custom selection assign `options.LoadBalancerStrategy = strategy` implementing `ILoadBalancerStrategy`. |
 | A slow connection handshake | `options.ConnectTimeout = 15` (seconds, default 5). Independent of waiting for artifact registration. |
-| Independently verified compatibility | `options.SkipCompatibilityCheck = true` skips negotiation. Otherwise check the endpoint and deployment compatibility when negotiation fails. |
+| Independently verified compatibility | `options.SkipCompatibilityCheck = true` skips negotiation. Otherwise an incompatible kernel fails the connect with `IncompatibleServerException`, whose message lists the endpoint, kernel release and each incompatibility: align the releases; do not retry or catch it. |
 | No long-lived session | `options.SkipKeepAlive = true` disables the keepalive stream/watchdog. Prefer a workload preset for tools. |
 | Large gRPC payloads | `options.MaxReceiveMessageSize = 128 * 1024 * 1024` raises inbound bytes only; use `MaxSendMessageSize` separately for outbound. Both default to 100 MiB. Keep limits bounded. |
 

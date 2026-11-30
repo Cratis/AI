@@ -10,6 +10,8 @@ Authorization decides whether the caller may invoke an operation. Authentication
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
+When the application runs behind Cratis AuthProxy, read [who authenticates what](references/authproxy.md) before opening a path to anonymous or token-bearing callers.
+
 ## Default path: require sign-in on the operation
 
 1. Verify that the host supplies an authenticated principal for a real credential and does not accept a caller's assertion of identity. If it cannot distinguish that credential from an anonymous request, fix authentication first.

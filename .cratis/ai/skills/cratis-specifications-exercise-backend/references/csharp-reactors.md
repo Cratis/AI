@@ -16,7 +16,10 @@ Names are illustrative; the application's own domain language replaces them.
 
 - Register fakes in `scenario.Services` before the first event.
 - `await scenario.Given.ForEventSource(id).Events(...)` delivers the events. It does **not** build read models.
-- A reactor method that takes a read model needs it declared: `scenario.Given.ForEventSource(id).ReadModel(instance)` or `.NoReadModel<T>()` for a deliberate `null`. Omitting both throws `ReadModelNotSeededForReactorScenario`.
+- A reactor method that takes a read model needs it declared: `scenario.Given.ForEventSource(id).ReadModel(instance)` or `.NoReadModel<T>()` for a deliberate `null`. Omitting both throws `ReadModelNotSeededForReactorScenario`, for nullable and non-nullable parameters alike; its message lists the keys already seeded for that type. When the reactor implements `ICanResolveReadModelKey`, seed or declare absence under the key it returns, not the triggering event source id.
+- That guard applies to a parameter whose type has a discovered projection or reducer and that resolves to `null`, in the scenario's own store or an `EventStoreForTesting` passed as the constructor's `eventStore`. With any other explicit `IEventStore` the guard is off: the parameter is whatever that store resolves, and a scenario that seeded a read model throws `CannotSeedReadModelWithExplicitEventStore` when it delivers. Do not expect the missing-seed failure there.
+- Delivered events carry `EventContext.Occurred` set to the current UTC time at delivery, not a fixed or seeded time. When a reactor uses `Occurred`, assert its effect relative to a time captured in the spec, never against a literal timestamp.
+- A constructor dependency missing from `Services` throws `CannotActivateReactorForScenario`, naming the type. An exception thrown by a handler propagates to the spec as the original exception: capture it with `await Catch.Exception(() => scenario.Given.ForEventSource(id).Events(...))`.
 - Assert returned events with `scenario.ShouldHaveProduced<T>(e => ...)` and `scenario.ShouldNotHaveProduced<T>()`. `ShouldHaveProduced` checks presence, not a count; `ShouldHaveProducedEventsInOrder(first, second)` checks the complete list.
 - To prove a repeated delivery is harmless, record without delivering and deliver twice:
 
