@@ -98,7 +98,8 @@ public class KubernetesWorkerRuntime(
 
     readonly IKubernetesClientFactory _clients = clientFactory ?? new KubernetesClientFactory();
 
-    static Dictionary<string, string> ManagedByCratisAI => new() { ["app.kubernetes.io/managed-by"] = "cratis-ai-agents" };
+    /// <summary>Gets the management label shared by worker resources.</summary>
+    internal static Dictionary<string, string> ManagedByCratisAI => new() { ["app.kubernetes.io/managed-by"] = "cratis-ai-agents" };
 
     // A dedicated pod label is the stable NetworkPolicy identity for callback traffic. The broader
     // managed-by label also appears on Jobs and Secrets and may legitimately grow to cover other
@@ -305,6 +306,7 @@ public class KubernetesWorkerRuntime(
         var name = DockerWorkerRuntime.NameFor(job.Session);
         var inputs = new SpecificationInputs
         {
+            SecretName = parameters.SecretName ?? name,
             Cache = KubernetesWorkerCacheVolumes.Build(job, parameters.RepositoryCachePath, parameters.RepositoryCacheClaimName, parameters.RepositoryCacheEnvironmentVariable),
             CacheVariable = parameters.RepositoryCacheEnvironmentVariable,
             ImagePullSecret = parameters.ImagePullSecretName,
@@ -408,7 +410,7 @@ public class KubernetesWorkerRuntime(
                 Name = SecretVolumeName,
 
                 // Root owns mounted files; the pod's FsGroup gives the worker read access (0440).
-                Secret = new V1SecretVolumeSource { SecretName = DockerWorkerRuntime.NameFor(job.Session), DefaultMode = 288 }
+                Secret = new V1SecretVolumeSource { SecretName = inputs.SecretName, DefaultMode = 288 }
             }
         };
         var mounts = new List<V1VolumeMount>
@@ -521,7 +523,7 @@ public class KubernetesWorkerRuntime(
     /// reason never surfaces anywhere a person looks. Everything listed here resolves on its own or
     /// with a configuration change somewhere else, and none of it is a statement about the work.
     /// </remarks>
-    static bool IsAboutTheCluster(Exception exception) => exception switch
+    internal static bool IsAboutTheCluster(Exception exception) => exception switch
     {
         HttpOperationException http => http.Response?.StatusCode is
             HttpStatusCode.Unauthorized or
@@ -538,34 +540,8 @@ public class KubernetesWorkerRuntime(
     };
 
     /// <inheritdoc/>
-    public async Task Purge(AgentSessionId session, CancellationToken cancellationToken = default)
-    {
-        using var client = _clients.Create();
-        var name = DockerWorkerRuntime.NameFor(session);
-
-        await RemovePods(client, name, cancellationToken);
-
-        try
-        {
-            await client.BatchV1.DeleteNamespacedJobAsync(
-                name,
-                options.Value.KubernetesNamespace,
-                propagationPolicy: "Background",
-                cancellationToken: cancellationToken);
-        }
-        catch (HttpOperationException exception) when (exception.Response.StatusCode == HttpStatusCode.NotFound)
-        {
-            // Already gone, which is the outcome this method exists to reach.
-        }
-        catch (Exception exception)
-        {
-            logger.CouldNotStopWorker(exception, session);
-        }
-
-        await ReleaseFinalizers(client, name, cancellationToken);
-        await DeleteSecret(client, name, cancellationToken);
-        logger.PurgedWorkerLeftovers(name, session);
-    }
+    public Task Purge(AgentSessionId session, CancellationToken cancellationToken = default) =>
+        Stop(session, purge: true, cancellationToken);
 
     /// <inheritdoc/>
     public async Task<bool?> IsAlive(AgentSessionId session, CancellationToken cancellationToken = default)
@@ -622,27 +598,34 @@ public class KubernetesWorkerRuntime(
     }
 
     /// <inheritdoc/>
-    public async Task Stop(AgentSessionId session, CancellationToken cancellationToken = default)
+    public Task Stop(AgentSessionId session, CancellationToken cancellationToken = default) =>
+        Stop(session, purge: false, cancellationToken);
+
+    async Task Stop(AgentSessionId session, bool purge, CancellationToken cancellationToken)
     {
         using var client = _clients.Create();
+        var jobs = new KubernetesWorkerJobs(client, options.Value.KubernetesNamespace, logger);
+        var name = DockerWorkerRuntime.NameFor(session);
         try
         {
-            await client.BatchV1.DeleteNamespacedJobAsync(
-                DockerWorkerRuntime.NameFor(session),
-                options.Value.KubernetesNamespace,
-                propagationPolicy: "Foreground",
-                cancellationToken: cancellationToken);
-            logger.StoppedWorkerContainer(session);
+            if (await jobs.Read(name, cancellationToken) is { } observed &&
+                await jobs.TryDelete(observed, purge ? "Background" : "Foreground", cancellationToken))
+            {
+                if (purge)
+                {
+                    await jobs.Release(observed, cancellationToken);
+                    logger.PurgedWorkerLeftovers(name, session);
+                }
+                else
+                {
+                    logger.StoppedWorkerContainer(session);
+                }
+            }
         }
         catch (Exception exception)
         {
-            // The job may already be gone - stopping is best effort.
             logger.CouldNotStopWorker(exception, session);
         }
-
-        // Owner references clean this up with the job, but only when the job was actually adopted -
-        // deleting it here too means a stop always takes the credentials with it.
-        await DeleteSecret(client, DockerWorkerRuntime.NameFor(session), cancellationToken);
     }
 
     /// <inheritdoc/>
@@ -686,14 +669,25 @@ public class KubernetesWorkerRuntime(
         await webSocket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "done", cancellationToken);
     }
 
+    static Dictionary<string, string> BuildMountedFiles(WorkerJob job)
+    {
+        var files = WorkerFilePayload.Build(
+            job,
+            () => new ArgumentException("A worker configuration filename is invalid or reserved.", nameof(job)),
+            forKubernetesSecret: true);
+        files.Add(WorkerSecrets.ReadyFileName, string.Empty);
+        return files;
+    }
+
     static long DeadlineSeconds(TimeSpan? jobDeadline, TimeSpan? workerDeadline)
     {
         var deadline = jobDeadline is { TotalSeconds: > 0 } ? jobDeadline : workerDeadline;
         return deadline is { TotalSeconds: > 0 } positive ? (long)Math.Ceiling(positive.TotalSeconds) : DefaultDeadlineSeconds;
     }
 
-    V1Job BuildConfiguredJobSpecification(WorkerJob job) => BuildJobSpecificationFromParameters(job, new JobSpecificationParameters
+    V1Job BuildConfiguredJobSpecification(WorkerJob job, string secretName) => BuildJobSpecificationFromParameters(job, new JobSpecificationParameters
     {
+        SecretName = secretName,
         RepositoryCachePath = options.Value.RepositoryCachePath,
         RepositoryCacheClaimName = options.Value.RepositoryCacheClaimName,
         RepositoryCacheEnvironmentVariable = options.Value.RepositoryCacheEnvironmentVariable,
@@ -714,342 +708,59 @@ public class KubernetesWorkerRuntime(
     async Task<WorkerLaunchOutcome> Launch(WorkerJob job, Dictionary<string, string> files, CancellationToken cancellationToken)
     {
         using var client = _clients.Create();
-
+        var jobs = new KubernetesWorkerJobs(client, options.Value.KubernetesNamespace, logger);
         var name = DockerWorkerRuntime.NameFor(job.Session);
-
-        // Scheduled work is only ever dispatched because nothing believes it has a live container -
-        // but "nothing believes" is a statement about the read model, not about the cluster, and the
-        // two can disagree (Cratis/Stagehand#500: a launch whose acknowledgement was lost left the
-        // work Scheduled while its worker kept running; the next pass re-dispatched it). Asking the
-        // cluster directly, rather than trusting the assumption, is what makes the removal below safe
-        // rather than destructive.
-        if (await IsLiveWorkerPresent(client, name, cancellationToken))
+        var observed = await jobs.Read(name, cancellationToken);
+        if (observed is not null && await ClearPreviousAttempt(jobs, observed, job.Session, cancellationToken) is { } blocked)
         {
-            return WorkerLaunchOutcome.AlreadyRunning;
+            return blocked;
         }
 
-        // Clear anything a previous attempt at this same session left behind.
-        //
-        // Both the job and its secret are named from the session id, and a resumed session keeps
-        // its id on purpose - that is what keeps its branch and the commits already pushed to it.
-        // So a re-dispatch collides with the dead attempt's leftovers:
-        //
-        //   secrets "cratis-ai-agent-<id>" already exists (409 Conflict)
-        //
-        // and the launch fails. The work is then still not running, so the next pass finds it
-        // abandoned and resumes it again, and again, each round burning a dispatch and getting no
-        // further. The guard above is what makes "removing what is there is safe" true rather than
-        // assumed.
-        await RemovePreviousAttempt(client, name, cancellationToken);
-
-        // The secret is created before the job so the pod never starts against a missing mount, and
-        // it is adopted by the job afterwards so Kubernetes garbage-collects it with the job rather
-        // than leaving the credentials behind.
-        var secret = await client.CoreV1.CreateNamespacedSecretAsync(
-            new V1Secret
-            {
-                Metadata = new V1ObjectMeta
-                {
-                    Name = name,
-                    Labels = ManagedByCratisAI
-                },
-                Type = "Opaque",
-
-                // entrypoint.sh waits for the readiness marker, not just the secrets file's
-                // existence, to tell a complete file from one the Docker runtime is still copying
-                // in - a distinction that never applies to a Kubernetes Secret volume (mounted
-                // atomically, whole, before the container starts), but the entrypoint is shared
-                // across both runtimes and only knows the one wait. Without this key the marker
-                // never appears and every worker times out after the entrypoint's wait and starts
-                // with no credentials at all.
-                StringData = files
-            },
-            options.Value.KubernetesNamespace,
-            cancellationToken: cancellationToken);
-
-        var kubernetesJob = BuildConfiguredJobSpecification(job);
-
-        try
+        // The stable Job name is the cluster-wide reservation. Suspend it until its unique Secret
+        // exists. Creating the Secret with its owner already set avoids an unowned adoption window.
+        var attempt = new KubernetesWorkerLaunchAttempt(jobs);
+        var pending = BuildConfiguredJobSpecification(job, attempt.SecretName);
+        var outcome = await attempt.Start(pending, files, cancellationToken);
+        if (outcome == WorkerLaunchOutcome.Started)
         {
-            var created = await client.BatchV1.CreateNamespacedJobAsync(kubernetesJob, options.Value.KubernetesNamespace, cancellationToken: cancellationToken);
-            await AdoptSecret(client, secret, created, cancellationToken);
+            logger.CreatedKubernetesJob(name, job.Session);
         }
-        catch (HttpOperationException conflict) when (conflict.Response?.StatusCode == HttpStatusCode.Conflict)
+        return outcome;
+    }
+
+    async Task<WorkerLaunchOutcome?> ClearPreviousAttempt(KubernetesWorkerJobs jobs, V1Job observed, AgentSessionId session, CancellationToken cancellationToken)
+    {
+        if (observed.Metadata?.DeletionTimestamp is { } deleting)
         {
-            // The Job is named after the session, so the name is taken until the previous one has
-            // finished terminating. That is a "not yet" rather than a failure, and saying so is what
-            // keeps the work scheduled for the next pass instead of failed and invisible.
-            //
-            // Unless it has been "not yet" for longer than any shutdown takes, in which case it is
-            // never going to finish on its own and the answer is to take the leftovers away - see
-            // ReleaseIfStuck for what makes that happen and why it has to.
-            if (!await ReleaseIfStuck(client, name, job.Session, cancellationToken))
+            var terminatingFor = DateTime.UtcNow - deleting.ToUniversalTime();
+            if (terminatingFor < options.Value.StuckWorkerGrace)
             {
-                await DeleteSecret(client, name, cancellationToken);
                 return WorkerLaunchOutcome.StillGoingAway;
             }
 
-            try
-            {
-                var created = await client.BatchV1.CreateNamespacedJobAsync(kubernetesJob, options.Value.KubernetesNamespace, cancellationToken: cancellationToken);
-                await AdoptSecret(client, secret, created, cancellationToken);
-            }
-            catch (Exception)
-            {
-                await DeleteSecret(client, name, cancellationToken);
-                throw;
-            }
-        }
-        catch (Exception)
-        {
-            // Nothing owns the secret yet, so a failed job creation would strand it with the
-            // credentials in it.
-            await DeleteSecret(client, name, cancellationToken);
-            throw;
+            logger.ReleasingStuckWorkerJob(observed.Metadata.Name, session, terminatingFor);
+            await jobs.Release(observed, cancellationToken);
+            return null;
         }
 
-        logger.CreatedKubernetesJob(name, job.Session);
-        return WorkerLaunchOutcome.Started;
+        var reservation = KubernetesWorkerLaunchAttempt.IsReservation(observed);
+        if (!(reservation ? ReservationHasExpired(observed) : Aliveness(observed) == false))
+        {
+            return KubernetesWorkerLaunchAttempt.Blocked(observed);
+        }
+
+        return await jobs.TryDelete(observed, "Foreground", cancellationToken)
+            ? null
+            : KubernetesWorkerLaunchAttempt.Blocked(await jobs.Read(observed.Metadata.Name, cancellationToken));
     }
 
-    /// <summary>
-    /// Whether a worker is already actually running for this session - the check that makes
-    /// <see cref="RemovePreviousAttempt"/> safe to call unconditionally afterwards.
-    /// </summary>
-    /// <param name="client">The Kubernetes client.</param>
-    /// <param name="name">The job name a new launch would reuse.</param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
-    /// <returns>
-    /// <see langword="true"/> when the previous attempt's Job is still alive and not on its way out -
-    /// deleting it would destroy a container that is genuinely running the work
-    /// (Cratis/Stagehand#500), so the caller returns <see cref="WorkerLaunchOutcome.AlreadyRunning"/>
-    /// rather than launching over it.
-    /// </returns>
-    /// <remarks>
-    /// Deliberately narrow: a Job that is already being deleted is left to <see cref="ReleaseIfStuck"/>
-    /// below, which knows how long "still terminating" is allowed to take before its leftovers are
-    /// taken away - this only ever stops a launch over a Job nothing has asked to go anywhere. A read
-    /// that fails for a reason other than "no such Job" is left to propagate rather than guessed at
-    /// here - <see cref="Start"/> already turns a cluster-side failure into
-    /// <see cref="WorkerLaunchOutcome.RefusedByCluster"/>, which is the right outcome for "cannot
-    /// tell" exactly as it is for the launch itself.
-    /// </remarks>
-    async Task<bool> IsLiveWorkerPresent(IKubernetes client, string name, CancellationToken cancellationToken)
-    {
-        V1Job existing;
-        try
-        {
-            existing = await client.BatchV1.ReadNamespacedJobAsync(name, options.Value.KubernetesNamespace, cancellationToken: cancellationToken);
-        }
-        catch (HttpOperationException exception) when (exception.Response.StatusCode == HttpStatusCode.NotFound)
-        {
-            // Nothing there - the ordinary case for a first dispatch, and for one whose only leftover
-            // has already finished.
-            return false;
-        }
-
-        return Aliveness(existing) == true && existing.Metadata?.DeletionTimestamp is null;
-    }
-
-    /// <summary>
-    /// Removes the job and secret a previous attempt at the same session left behind, so a
-    /// re-dispatch does not collide with them.
-    /// </summary>
-    /// <param name="client">The Kubernetes client.</param>
-    /// <param name="name">The job and secret name, which is the same for both.</param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
-    /// <returns>Awaitable task.</returns>
-    async Task RemovePreviousAttempt(IKubernetes client, string name, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await client.BatchV1.DeleteNamespacedJobAsync(
-                name,
-                options.Value.KubernetesNamespace,
-                propagationPolicy: "Foreground",
-                cancellationToken: cancellationToken);
-        }
-        catch (HttpOperationException exception) when (exception.Response.StatusCode == HttpStatusCode.NotFound)
-        {
-            // Nothing to clear - the ordinary case for a first dispatch.
-        }
-
-        try
-        {
-            await client.CoreV1.DeleteNamespacedSecretAsync(name, options.Value.KubernetesNamespace, cancellationToken: cancellationToken);
-        }
-        catch (HttpOperationException exception) when (exception.Response.StatusCode == HttpStatusCode.NotFound)
-        {
-            // Owner references usually take the secret with the job, so this is expected to be a
-            // no-op whenever the job above existed.
-        }
-    }
-
-    /// <summary>
-    /// Takes away the leftovers of a worker that has been shutting down for longer than any shutdown
-    /// takes, so the name it is holding becomes free.
-    /// </summary>
-    /// <param name="client">The Kubernetes client.</param>
-    /// <param name="name">The job and secret name, which is the same for both.</param>
-    /// <param name="session">The agent session whose worker is in the way, for the log.</param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
-    /// <returns><see langword="true"/> when the name was released and the launch is worth retrying.</returns>
-    /// <remarks>
-    /// A Job deleted with foreground propagation carries a <c>foregroundDeletion</c> finalizer until
-    /// every pod it owns is confirmed deleted. A pod on a node that has stopped reporting can never
-    /// be confirmed, so the Job stays in the API server with the name, and every launch after it
-    /// answers <c>409 object is being deleted</c> - forever, with nothing in the system able to
-    /// resolve it. Removing the pods by force and then the finalizer is what a person does by hand;
-    /// doing it here is what keeps it from needing a person.
-    /// <para>
-    /// Bounded by <see cref="WorkerRuntimeOptions.StuckWorkerGrace"/> rather than done on sight,
-    /// because a worker that is genuinely terminating is still pushing what it committed from its
-    /// SIGTERM trap, and taking its pod away mid-push destroys exactly the work it is trying to save.
-    /// </para>
-    /// </remarks>
-    async Task<bool> ReleaseIfStuck(IKubernetes client, string name, AgentSessionId session, CancellationToken cancellationToken)
-    {
-        V1Job existing;
-        try
-        {
-            existing = await client.BatchV1.ReadNamespacedJobAsync(name, options.Value.KubernetesNamespace, cancellationToken: cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            // It answered 409 a moment ago, so failing to read it now says the cluster is unhappy
-            // rather than that anything is stuck. Leave it be and let the next pass try again.
-            logger.CouldNotReadWorkerState(exception, session);
-            return false;
-        }
-
-        if (existing?.Metadata?.DeletionTimestamp is not { } deleting)
-        {
-            // Not being deleted at all - the name is taken by something live, which the caller's
-            // "still going away" answer describes correctly.
-            return false;
-        }
-
-        var terminatingFor = DateTime.UtcNow - deleting.ToUniversalTime();
-        if (terminatingFor < options.Value.StuckWorkerGrace)
-        {
-            return false;
-        }
-
-        logger.ReleasingStuckWorkerJob(name, session, terminatingFor);
-        await RemovePods(client, name, cancellationToken);
-        await ReleaseFinalizers(client, name, cancellationToken);
-        await DeleteSecret(client, name, cancellationToken);
-        return true;
-    }
-
-    /// <summary>
-    /// Removes a job's pods without waiting for the node holding them to agree - the API-level
-    /// equivalent of <c>kubectl delete pod --force --grace-period=0</c>.
-    /// </summary>
-    /// <param name="client">The Kubernetes client.</param>
-    /// <param name="name">The job name, which is what its pods are labelled with.</param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
-    /// <returns>Awaitable task.</returns>
-    async Task RemovePods(IKubernetes client, string name, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await client.CoreV1.DeleteCollectionNamespacedPodAsync(
-                options.Value.KubernetesNamespace,
-                new V1DeleteOptions { GracePeriodSeconds = 0 },
-                gracePeriodSeconds: 0,
-                labelSelector: $"job-name={name}",
-                cancellationToken: cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            // Best effort - removing the finalizer below is what actually frees the name, and a pod
-            // left behind with no owner is garbage-collected on its own.
-            logger.CouldNotRemoveWorkerPods(exception, name);
-        }
-    }
-
-    /// <summary>
-    /// Clears whatever finalizers are holding a deleted job in the API server.
-    /// </summary>
-    /// <param name="client">The Kubernetes client.</param>
-    /// <param name="name">The job name.</param>
-    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
-    /// <returns>Awaitable task.</returns>
-    async Task ReleaseFinalizers(IKubernetes client, string name, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await client.BatchV1.PatchNamespacedJobAsync(
-                new V1Patch("{\"metadata\":{\"finalizers\":null}}", V1Patch.PatchType.MergePatch),
-                name,
-                options.Value.KubernetesNamespace,
-                cancellationToken: cancellationToken);
-        }
-        catch (HttpOperationException exception) when (exception.Response.StatusCode == HttpStatusCode.NotFound)
-        {
-            // Gone the moment its last dependent was - which is the point of the patch, so arriving
-            // here means the removal above was enough on its own.
-        }
-        catch (Exception exception)
-        {
-            logger.CouldNotReleaseWorkerJob(exception, name);
-        }
-    }
-
-    Dictionary<string, string> BuildMountedFiles(WorkerJob job)
-    {
-        var files = new Dictionary<string, string>
-        {
-            [WorkerSecrets.FileName] = WorkerSecrets.Render(job.Secrets),
-            [WorkerPromptFile.FileName] = WorkerPromptFile.Clamp(
-                job.EnvironmentVariables.GetValueOrDefault(WorkerPromptFile.LegacyVariableName, string.Empty)),
-        };
-        foreach (var (name, content) in job.ConfigurationFiles ?? new Dictionary<string, string>())
-        {
-            files[name] = content;
-        }
-        files[WorkerSecrets.ReadyFileName] = string.Empty;
-        return files;
-    }
-
-    async Task AdoptSecret(IKubernetes client, V1Secret secret, V1Job job, CancellationToken cancellationToken)
-    {
-        secret.Metadata.OwnerReferences =
-        [
-            new V1OwnerReference
-            {
-                ApiVersion = "batch/v1",
-                Kind = "Job",
-                Name = job.Metadata.Name,
-                Uid = job.Metadata.Uid,
-                BlockOwnerDeletion = true
-            }
-        ];
-
-        await client.CoreV1.ReplaceNamespacedSecretAsync(
-            secret,
-            secret.Metadata.Name,
-            options.Value.KubernetesNamespace,
-            cancellationToken: cancellationToken);
-    }
-
-    async Task DeleteSecret(IKubernetes client, string name, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await client.CoreV1.DeleteNamespacedSecretAsync(name, options.Value.KubernetesNamespace, cancellationToken: cancellationToken);
-        }
-        catch (Exception exception)
-        {
-            // Already gone, or garbage-collected with the job - either way the credentials are not
-            // left behind, which is the only thing this guarantees.
-            logger.CouldNotDeleteWorkerSecret(exception, name);
-        }
-    }
+    bool ReservationHasExpired(V1Job observed) =>
+        observed.Metadata?.CreationTimestamp is { } created &&
+        DateTime.UtcNow - created.ToUniversalTime() >= options.Value.StuckWorkerGrace;
 
     sealed record JobSpecificationParameters
     {
+        internal string? SecretName { get; init; }
         internal string? RepositoryCachePath { get; init; }
         internal string? RepositoryCacheClaimName { get; init; }
         internal string? RepositoryCacheEnvironmentVariable { get; init; }
@@ -1063,6 +774,7 @@ public class KubernetesWorkerRuntime(
 
     sealed record SpecificationInputs
     {
+        internal required string SecretName { get; init; }
         internal required KubernetesWorkerCacheVolumes Cache { get; init; }
         internal string? CacheVariable { get; init; }
         internal string? ImagePullSecret { get; init; }
