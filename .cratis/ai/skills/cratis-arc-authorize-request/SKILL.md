@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-authorize-request
-description: Use when restricting who may execute an Arc command or query on the server. Not for selecting a tenant (use cratis-arc-isolate-tenant).
+description: Use when restricting who may execute an Arc command or query on the server, including writing a custom authorization policy or a command/query filter that denies a request. Not for selecting a tenant (use cratis-arc-isolate-tenant).
 compatibility: Requires an Arc backend with a trusted source of caller identity.
 ---
 

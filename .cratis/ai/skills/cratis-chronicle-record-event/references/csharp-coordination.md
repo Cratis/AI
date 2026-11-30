@@ -1,5 +1,17 @@
 # Coordinate C# writes
 
+## Scope causation around a direct append
+
+In a configured ASP.NET Core host inject `ICausationManager` (`Cratis.Chronicle.Auditing`). The ordinary append uses its ambient chain; dispose the scope to restore the previous chain.
+
+```csharp
+using (causationManager.BeginScope("packing", new System.Collections.Generic.Dictionary<string, string> { ["step"] = "confirm" }))
+{
+    var result = await eventLog.Append(shipmentId, new ShipmentPacked(3));
+    if (!result.IsSuccess) return;
+}
+```
+
 ## Classify or enrich
 
 ```csharp
@@ -33,7 +45,11 @@ public class WriterInformation : ICanProvideAdditionalEventInformation
 ## Build, retry or verify
 
 ```csharp
-// Cratis.Chronicle.EventSequences.Operations
+using Cratis.Chronicle.Auditing;
+using Cratis.Chronicle.EventSequences.Operations;
+
+var cause = new Causation(System.DateTimeOffset.UtcNow, "packing",
+    new System.Collections.Generic.Dictionary<string, string> { ["step"] = "confirm" });
 var operations = eventLog.ForEventSourceId(parcelId, source => source.Append(assigned))
     .ForEventSourceId(depotId, source => source.WithConcurrencyScope(depotScope).Append(spaceReleased))
     .WithCausation(cause);

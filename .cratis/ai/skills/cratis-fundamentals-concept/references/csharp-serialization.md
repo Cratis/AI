@@ -3,6 +3,7 @@
 ## Contents
 
 - Default path
+- Host without Arc or Chronicle
 - What the Cratis JSON defaults do
 - Polymorphic members
 - Dictionaries keyed by an object
@@ -30,6 +31,29 @@ Alternatives:
 
 1. Inside an Arc host, use the options Arc itself serializes with (inject `IOptions<ArcOptions>` and read `Value.JsonSerializerOptions`), so hand-written JSON matches the HTTP surface.
 2. For options you own, add the converters you need from the table below, with the derived-type factory after the others, as the defaults do.
+
+## Host without Arc or Chronicle
+
+A host that references only Fundamentals (a worker, a console tool) gets no registration at startup. Configure the boundaries you use: register type converters before binding text, and pass JSON options on every serialization call:
+
+```csharp
+using System.Text.Json;
+using Cratis.Concepts;
+using Cratis.Json;
+
+// Text binding (configuration, TypeDescriptor): one ConceptAsTypeConverter<TConcept, TValue> per concept.
+typeof(CustomerName).Assembly.RegisterTypeConvertersForConcepts();
+
+// JSON: pass the Cratis defaults to every call.
+var json = JsonSerializer.Serialize(new CustomerName("Ada"), Globals.JsonSerializerOptions); // "Ada"
+var name = JsonSerializer.Deserialize<CustomerName>(json, Globals.JsonSerializerOptions)!;
+
+public record CustomerName(string Value) : ConceptAs<string>(Value);
+```
+
+- `RegisterTypeConvertersForConcepts()` covers the concepts in that one assembly; call it for each assembly that declares concepts, or call it on an `ITypes` (`Cratis.Types`) to cover every discovered assembly.
+- Without the JSON options a concept is written as an object holding `Value`, and a bare value fails to read. Without the type converters `TypeDescriptor` has no conversion from text to the concept, so configuration binding cannot produce it.
+- For options you build yourself, add `new EnumerableConceptAsJsonConverterFactory()` and `new ConceptAsJsonConverterFactory()` to `Converters`.
 
 ## What the Cratis JSON defaults do
 

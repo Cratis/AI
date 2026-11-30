@@ -3,6 +3,7 @@
 Add `Cratis.Chronicle` to the writer project and connect to a running kernel. Names are illustrative. For local development:
 
 ```csharp
+using System;
 using Cratis.Chronicle;
 using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Events;
@@ -11,8 +12,8 @@ using Cratis.Chronicle.EventSequences;
 using var client = new ChronicleClient(ChronicleConnectionString.Development);
 var store = await client.GetEventStore("Dispatch", "depot-east");
 var eventLog = store.EventLog;
-var shipmentId = new ShipmentId(shipmentKey); // existing instance Guid
-var result = await eventLog.Append(shipmentId, new ShipmentPacked(cartonCount));
+var shipmentId = new ShipmentId(Guid.NewGuid()); // keep this ID for later facts about the same shipment
+var result = await eventLog.Append(shipmentId, new ShipmentPacked(3));
 if (!result.IsSuccess)
 {
     // Return a refusal: inspect ConstraintViolations, ConcurrencyViolation and Errors.
@@ -24,6 +25,11 @@ public record ShipmentId(Guid Value) : EventSourceId<Guid>(Value);
 [EventType]
 public record ShipmentPacked(int Cartons);
 ```
+
+## Common mistakes
+
+- Await the append and inspect `IsSuccess`; returning a result does not mean the fact was accepted.
+- For related facts reuse the source ID, not a new GUID per append.
 
 In a configured host inject `IEventLog` for the intended store/namespace; select a different sequence only deliberately (`store.GetEventSequence(id)`). The client discovers event types in its configured assemblies. The parameterless `[EventType]` is the default: the ID is the type name, at the first generation. Pin an explicit ID such as `[EventType("shipment-packed")]` only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system publishes. For an incompatible shape pin the same ID with `generation: 2` and supply the migration (`cratis-chronicle-evolve-event`). `[Tombstone]` marks terminal meaning; it does not enforce closure. The Chronicle analyzer warns on a nullable property of an event type: record an optional fact as a separate event type instead.
 
@@ -41,7 +47,7 @@ A refused append records nothing; use `SequenceNumber` only after success. `WasA
 
 Chronicle describes each event type with a schema derived from the record, and uses it to read stored content back. Read models follow the same rules.
 
-- **Default:** primitives, enums, nested records, collections, and `ConceptAs<T>` value types (stored as their underlying primitive).
+- **Default:** primitives, enums, nested records, collections, and `ConceptAs<T>` value types (`using Cratis.Concepts;`) (stored as their underlying primitive).
 - **Location, route or area:** `Point` (longitude first, then latitude), `LineString` and `Polygon` from `Cratis.Geospatial`, e.g. `new Point(10.456, 42.123)` or `new Polygon(Shell: new LinearRing(points), Holes: [])`. A ring's first and last point are the same. Projections copy them with auto-mapping; never split a geometry into coordinate properties.
 - **A type with its own JSON converter (edge case):** when the converter writes a different shape than the type's members, declare that shape with `[JsonSchemaType(typeof(string))]` (`Cratis.Chronicle.Schemas`) beside `[JsonConverter]`. It changes only the schema, not serialization, and keeps `[PII]` and nullability.
 

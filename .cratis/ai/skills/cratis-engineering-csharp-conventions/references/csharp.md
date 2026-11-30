@@ -1,6 +1,15 @@
 # C# conventions and worked patterns
 
-Read the project's `.editorconfig`, analyzers, SDK, `LangVersion`, and `TargetFramework` or `TargetFrameworks` first. Follow the project's header, import and brace rules. Most Cratis framework projects enforce Release warnings as errors; do not assume a Debug pass is the release gate. One type per matching file is the framework house rule, not universal StyleCop enforcement: check whether SA1402 and SA1649 are enabled. In application slices, group the backend artifacts by behavior instead.
+Read the project's `.editorconfig`, analyzers, SDK, `LangVersion`, and `TargetFramework` or `TargetFrameworks` first. Follow the project's header, import and brace rules. Cratis framework repositories set the header in `.editorconfig` (`file_header_template`); start new handwritten C# files there with these two lines, before any `using`:
+
+```csharp
+// Copyright (c) Cratis. All rights reserved.
+// Licensed under the MIT license. See LICENSE file in the project root for full license information.
+```
+
+An application repository uses its own header, or none.
+
+Most Cratis framework projects enforce Release warnings as errors; do not assume a Debug pass is the release gate. One type per matching file is the framework house rule, not universal StyleCop enforcement: check whether SA1402 and SA1649 are enabled. In application slices, group the backend artifacts by behavior instead.
 
 ## Style and organization
 
@@ -19,6 +28,20 @@ Use PascalCase for types and members, camelCase for locals and parameters, `_cam
 ## Logging
 
 See [Logging](csharp-exceptions-logging-and-di.md#logging) for generated messages, typed categories, guarding expensive arguments and escalating the `CRARCH0015` / `CRARCH0024` conflict.
+
+```csharp
+using Microsoft.Extensions.Logging;
+
+namespace Processing;
+
+internal static partial class BatchLogMessages
+{
+    [LoggerMessage(LogLevel.Information, "Completed {Count} items")]
+    internal static partial void Completed(this ILogger logger, int count);
+}
+```
+
+**Common mistakes:** Do not interpolate a message template, include the exception as a placeholder, or compute an expensive argument before checking `IsEnabled`.
 
 ## Dependency injection
 

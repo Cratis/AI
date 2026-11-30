@@ -1,5 +1,16 @@
 # Inspect observer delivery in C#
 
+## Contents
+
+- Compare the registration and checkpoint
+- Inspect subscription and tail
+- Check the affected partition
+- Append-completion wait
+- Check a reported replay or catch-up
+- Change calls an operator may authorize
+- Not supported in this SDK
+- Recover a failed partition
+
 Use the `Cratis.Chronicle` package and the application's connected `IEventStore` (`Cratis.Chronicle`), scoped to the write's store and namespace. Names below are illustrative. Start with the successful append's `result.SequenceNumber` (`write`), its sequence ID (`sequence`), the configured observer ID (`id`) and its expected partition key (`key`). Don't append another event to test delivery.
 
 ## Compare the registration and checkpoint
@@ -93,3 +104,26 @@ These are not inspection. Run one only on an explicit, authorized request, after
 
 - **Generic single-observer detail by arbitrary ID and sequence** on `Observers`: filter `GetAll()` for the checkpoint; use the typed state reads above or scoped Workbench for further inspection.
 - **Owner, subscribed event types/generations and replayability on the observer list row**: check the owning service's deployed definition and applicable handler or webhook metadata. Don't infer these from `Type`, progress or `RunningState`.
+
+## Recover a failed partition
+
+For handler-side page processing, see [pages and recovery](../../cratis-chronicle-react-to-fact/references/csharp-pages.md). After repair and authorization, use the registered reactor type and the partition from its failure record:
+
+```csharp
+using System.Threading.Tasks;
+using Cratis.Chronicle;
+using Cratis.Chronicle.Observation;
+using Cratis.Chronicle.Reactors;
+
+public static class Recovery
+{
+    public static Task<ReactorPartitionRetryOutcome> Retry<T>(IEventStore store, Partition partition)
+        where T : IReactor => store.Reactors.RetryFailedPartitionFor<T>(partition);
+}
+```
+
+`Started` means recovery started; `Accepted` means a job was accepted. Neither proves completion. `PartitionNotFound` means no matching failure; `ObserverQuarantined` and `PartitionQuarantined` identify different fences. Treat `Unknown` and unrecognized values as inconclusive. Re-read `await store.Reactors.GetFailedPartitionsFor<T>()` and inspect `IsResolved`, `IsQuarantined` and `Attempts` on the matching `Partition`.
+
+With explicit authorization, `await store.Reactors.ClearFailedPartitionQuarantineFor<T>(partition, retryImmediately: false)` requests clearance of only the partition fence; the default requests an immediate retry. Read `Outcome` (`Cleared`, `NotFound`, `NotQuarantined`, `Accepted`, `Unknown`); `Accepted` does not confirm clearance. Examine `RetryOutcome` only for `Cleared` when an immediate retry was requested; it does not prove recovery completed. These extensions require an `IReactors` implementation supporting `IReactorPartitionRecovery`.
+
+**Common mistakes:** Don't use these reactor extensions on `store.Projections` or `store.Reducers`; neither offers per-partition retry. Their `Replay<T>()` requests a whole replay: retain the returned job ID and follow it with the jobs reads above.

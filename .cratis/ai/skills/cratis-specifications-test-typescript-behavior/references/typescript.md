@@ -11,7 +11,7 @@
 - Fake time
 - Arc command decision
 - Specs without globals
-- Recovery
+- Common mistakes and recovery
 
 ## Runner setup
 
@@ -281,7 +281,14 @@ When the package does not expose global suite functions, import them from the ru
 
 ```typescript
 import { describe, expect, it, vi } from 'vitest';
-import { ReminderPlanner } from './ReminderPlanner.js';
+class ReminderPlanner {
+    constructor(private readonly notifications: { send(id: string): Promise<void> }) {}
+
+    async plan(id: string, due: Date, now: Date): Promise<void> {
+        const remaining = due.getTime() - now.getTime();
+        if (0 <= remaining && remaining < 86_400_000) await this.notifications.send(id);
+    }
+}
 
 describe('when planning with a due date inside the window', () => {
     it('should send one reminder for the task', async () => {
@@ -294,7 +301,7 @@ describe('when planning with a due date inside the window', () => {
 
 Matchers: `toBe`, `toEqual`, `toContainEqual`, `toBeInstanceOf`, `toThrow`, `await expect(promise).rejects.toThrow(RangeError)`, `toHaveBeenCalledTimes(n)`.
 
-## Recovery
+## Common mistakes and recovery
 
 | Symptom | Fix |
 | --- | --- |

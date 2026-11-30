@@ -2,11 +2,19 @@
 
 ## Default: return the filtered query, not the page
 
-Start with a discovered model-bound collection query and an injected, tenant-scoped collection. Names are illustrative. Inside the existing `Ticket` read model (imports: `System.Linq`, `MongoDB.Driver`), for a reader authorized for all rows in that collection:
+Start with a discovered model-bound collection query and an injected, tenant-scoped collection. Names are illustrative. For a reader authorized for all rows in that collection:
 
 ```csharp
-public static IQueryable<Ticket> InQueue(string queue, IMongoCollection<Ticket> tickets) =>
-    tickets.AsQueryable().Where(t => t.Queue == queue).OrderBy(t => t.Id);
+using System.Linq;
+using Cratis.Arc.Queries.ModelBound;
+using MongoDB.Driver;
+
+[ReadModel]
+public record Ticket(string Id, string Queue)
+{
+    public static IQueryable<Ticket> InQueue(string queue, IMongoCollection<Ticket> tickets) =>
+        tickets.AsQueryable().Where(t => t.Queue == queue).OrderBy(t => t.Id);
+}
 ```
 
 If row visibility varies by caller, include its predicate in the returned selection. The same renderer handles an EF Core `DbSet<Ticket>` query and an `IQueryable<Ticket>` returned by an Arc-wrapped controller. Arc calls `Count()` before applying requested ordering, `Skip` and `Take`. Don't apply those window operators yourself. Count and enumeration are separate reads. Keep predicates translatable; `ToList().AsQueryable()` pages in memory, not in the database. Use `boundedRows.AsQueryable().OrderBy(t => t.Id)` only for a deliberately bounded in-memory selection.
@@ -67,3 +75,8 @@ With EF Core observation use `db.Tickets.Observe(t => t.Queue == queue)` (`Micro
 - A plain pre-paged DTO as Arc paging metadata: return a rendered source as above. Use `[AspNetResult]` only for an independent MVC response contract, not to obtain Arc paging.
 - Automatic application-specific size caps and field authorization: enforce them before rendering. Don't silently truncate unpaged reads.
 - React paging and Suspense hooks in C#: use the generated frontend collection proxy in the client (`cratis-arc-generate-proxies`).
+
+## Common mistakes
+
+- Applying `Skip` and `Take` twice: return the filtered selection to the renderer.
+- Counting all rows instead of the authorized, filtered selection.

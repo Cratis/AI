@@ -92,6 +92,22 @@ On `STAGE-IMPL-006` the plan still produces a compilable method that throws `Not
 
 Use these when a .NET tool, test or host must read the model itself rather than calling the CLI. Read [csharp-host-api.md](csharp-host-api.md) for setup, examples and gotchas.
 
+To gate the model rather than export its screens, use `cratis-screenplay-accept-model`.
+
+```csharp
+using System.IO;
+using Cratis.Screenplay.Ui;
+using Cratis.Screenplay.Workspaces;
+
+if (args.Length != 2) return 2;
+var opened = ScreenplayModelRoot.Open(args[0]);
+if (!opened.Success) return 1;
+File.WriteAllBytes(args[1], UiContractJson.Write(UiContractBuilder.For(opened.Workspace!)));
+return 0;
+```
+
+**Common mistakes:** Do not treat a UI contract as proof of executable screen admission, or a folder's compiled syntax as a workspace with persisted identities.
+
 | API | Use it to |
 |---|---|
 | `ScreenplayModelRoot.Open` / `PlayFileCompiler.CompileFolder` | Load a model root as a workspace, or compile a folder to syntax. |

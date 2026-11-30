@@ -33,6 +33,9 @@ builder.AddCratisArc(configureOptions: arc =>
 ```csharp
 using Cratis.Arc.Connections;
 
+public record Placement(string Database, DateTimeOffset ValidUntil);
+public interface ITenantDirectory { Task<Placement> Find(string tenant, CancellationToken cancellationToken); }
+
 public class TenantPlacements(ITenantDirectory directory) : IConnectionResolver
 {
     public async Task<ResolvedConnection> Resolve(ConnectionRequest request, CancellationToken cancellationToken = default)
@@ -42,7 +45,11 @@ public class TenantPlacements(ITenantDirectory directory) : IConnectionResolver
         return new(Database: placement.Database, ExpiresAt: placement.ValidUntil);
     }
 }
+```
 
+Select the placement resolver during host registration; configuring only `Identity` leaves the `Connection` slot unchanged.
+
+```csharp
 builder.AddCratisArc(configureBuilder: arc => arc.WithMongoDB(
     configureOptions: mongo => mongo.ConnectionResolution.Connection.UseCustom<TenantPlacements>()));
 ```

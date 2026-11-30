@@ -2,6 +2,7 @@
 
 ## Contents
 
+- Common mistakes
 - Check the capacity rule
 - Check which read actually guards the append
 - Where does the lookup key come from?
@@ -13,7 +14,7 @@
 Names are illustrative. Inject the model into the validator for refusals or `Handle` to build the event. Both are protected under `On`.
 
 1. Reference `Cratis.Arc.Chronicle`. Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
-2. Put `public record TripId(string Value) : EventSourceId<string>(Value);` in `Features/Trips/TripId.cs` (`Dispatch.Features.Trips`), and `[EventType] public record SeatOffered;` in `Features/Trips/Stock/SeatOffered.cs` (`Dispatch.Features.Trips.Stock`); import `Cratis.Chronicle.Events` in both. Request `TripCapacity?` in the validator constructor. For a trip with no events the validator receives `null` or an instance with `Available` 0; the rule refuses both.
+2. Share the source ID and event declarations across commands for the same trip. Request `TripCapacity?` in the validator constructor. For a trip with no events the validator receives `null` or an instance with `Available` 0; the rule refuses both.
 3. Leave `CratisReadProtection` unset: the `Cratis.Arc.Chronicle` build props default it to `On`. Without those props do not assume the default. Check with `dotnet msbuild -getProperty:CratisReadProtection`. In deployment, leave `Cratis__Arc__ReadProtection__MaximumMode` unset or set it to `On`; don't lower the maximum when competing writes must be refused.
 
 ```csharp
@@ -24,11 +25,12 @@ using Cratis.Arc.Queries.ModelBound;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.Projections.ModelBound;
 using Cratis.Chronicle.ReadModels;
-using Dispatch.Features.Trips;
-using Dispatch.Features.Trips.Stock;
 using FluentValidation;
 
 namespace Dispatch.Features.Trips.Reservations;
+
+public record TripId(string Value) : EventSourceId<string>(Value);
+[EventType] public record SeatOffered;
 
 // SeatReserved.cs
 [EventType] public record SeatReserved;
@@ -51,6 +53,11 @@ public class ReserveSeatValidator : CommandValidator<ReserveSeat>
             .WithMessage("The trip has no seats left.");
 }
 ```
+
+## Common mistakes
+
+- Inject the decision model into the command path; an earlier display read does not guard a later append.
+- Treat a concurrency refusal as a stale decision; read and decide again rather than resending the event.
 
 ## Check the capacity rule
 
@@ -94,7 +101,7 @@ The project property becomes an assembly-level `[ReadProtection(mode)]` (`Cratis
 
 Outside Arc's command pipeline, [guard the standalone append explicitly](csharp-standalone.md). Check `Admit<T>()` before depending on a finite event-log projection or unfiltered reducer. A join, incompatible key, reducer filter or injected fold dependency can prevent admission. A stream read must cover that stream: use the declared stream type and ID where required, not a key-only read; reducers are not admitted for that path. Enroll a detached token in the unit that commits. Nested helpers must not complete the owner's unit. On refusal, do not degrade to a materialized read.
 
-For manual predicates and strategy settings see [Explicit append guards](csharp-scopes.md).
+For a source’s filtered tail, an empty-history check, manual predicates and strategy settings see [Explicit append guards](csharp-scopes.md).
 
 ## Failures that mean the command is wired wrong
 

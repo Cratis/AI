@@ -80,3 +80,9 @@ export function Shipments() {
 ```
 
 `AllShipments` is an observable query, so the list updates itself after the command succeeds; the command does not touch it. A snapshot query would need its `perform()` after success (see Query hooks). The full result-state order is in Query hooks, and refusal classification is in Commands.
+
+## Common mistakes
+
+- Changing a proxy instead of regenerating it: for a configured .NET backend run `dotnet build -c Debug` on the endpoint project after changing a command, read model or query; then type-check the frontend.
+- Copying observable results into a second list: render the hook result; it already tracks pushes.
+- Treating a resolved execution as success: await it and check `isSuccess`.

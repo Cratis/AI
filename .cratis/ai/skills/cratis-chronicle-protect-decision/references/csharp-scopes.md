@@ -3,14 +3,22 @@
 Prefer the decision token: it captures both the fold's position and its filters. When you own a different, equally consistent read, import `Cratis.Chronicle.EventSequences.Concurrency` and build its predicate. Here `observed` is the position used by that read, **not** a tail fetched after deciding.
 
 ```csharp
-var scope = new ConcurrencyScopeBuilder()
-    .WithSequenceNumber(observed)
-    .WithEventSourceId(source)
-    .WithEventType<SeatOffered>()
-    .WithEventType<SeatReserved>()
-    .Build();
+var watched = new[] { typeof(SeatOffered).GetEventType()!, typeof(SeatReserved).GetEventType()! };
+var observed = await eventStore.EventLog.GetTailSequenceNumber(eventSourceId: source, filterEventTypes: watched);
+if (observed.IsUnavailable) return; // No seats offered.
+var history = await eventStore.EventLog.GetForEventSourceIdAndEventTypes(source, watched);
+var available = 0;
+foreach (var e in history)
+{
+    if (e.Context.SequenceNumber.Value > observed.Value) continue;
+    available += e.Content switch { SeatOffered => 1, SeatReserved => -1, _ => throw new System.InvalidOperationException() };
+}
+if (available <= 0) return;
+var scope = new ConcurrencyScopeBuilder().WithEventSourceId(source).WithEventTypes(watched).WithSequenceNumber(observed).Build();
 var result = await eventStore.EventLog.Append(source, new SeatReserved(), concurrencyScope: scope);
 ```
+
+Import `Cratis.Chronicle.Events` for `GetEventType()`.
 
 - `WithSequenceNumber` bounds matching history from above. For an empty matching history use `.ExpectingNoMatchingEvent()` instead. Zero is an actual position. `ConcurrencyScope.None` disables the check for a deliberately unconditional append; `NotSet` means no explicit scope supplied.
 - Add `.WithEventSourceType(sourceType)`, `.WithEventStreamType(streamType)` or `.WithEventStreamId(streamId)` only for dimensions that bounded the read; omitting a dimension broadens the predicate. `ForEventSource<Trip>(stream: "Departures", streamId: streamId)` uses an `IEventSource` definition to set source type and resolve the declared stream, **not** the source ID.

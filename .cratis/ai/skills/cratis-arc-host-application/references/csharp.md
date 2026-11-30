@@ -13,7 +13,7 @@
 - Event-model viewer
 - Declare availability
 - Not supported in this SDK
-- Avoid
+- Common mistakes
 
 ## Choose one bootstrap
 
@@ -26,6 +26,8 @@
 For a new web project use `Microsoft.NET.Sdk.Web`, target the latest .NET, enable implicit usings and run `dotnet add package Cratis.Arc`. The default finite-query host is:
 
 ```csharp
+using Microsoft.AspNetCore.Builder;
+
 var builder = WebApplication.CreateBuilder(args);
 builder.AddCratisArc();
 
@@ -184,7 +186,7 @@ When a part is offered only to some tenants, users or system callers (a package,
 - No Arc configuration for maximum live connections, subscriptions per connection, frame/byte budgets or connection lifetime. Bound these at the server or gateway, retaining Arc’s per-subscription emission bound. Use application telemetry for diagnostics beyond query health.
 - No feature-directory scan or explicit-only operation list: include the assembly containing the artifacts. No self-hosted well-known-files allowlist or implemented directory listing (`EnableDirectoryBrowsing` is declared but not consumed); publish selected public files explicitly.
 
-## Avoid
+## Common mistakes
 
 - Do not omit either half of the registration and activation pair, and do not mix `AddCratis` with a second `AddCratisArc`.
 - Do not add a controller for a model-bound query; put the method on its read model.

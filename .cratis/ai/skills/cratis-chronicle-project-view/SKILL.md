@@ -15,7 +15,7 @@ compatibility: A supported application client and access to the intended kernel.
 - Choosing off the default path
 - Checks
 
-A projection is a declarative mapping from events to a read model. The application only declares it and reads the result; the Chronicle kernel runs it, stores the instances in a sink and keeps them current. Names in the language references are illustrative; the application's own domain language replaces them.
+A projection is a mapping from events to a read model. The application only declares it and reads the result; the Chronicle kernel runs it. A materialized projection keeps instances current in a sink; a passive projection computes an instance on read without storing it. Names in the language references are illustrative; the application's own domain language replaces them.
 
 ## When to use it
 
@@ -57,7 +57,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Capability | What it does / when |
 |---|---|
 | Model-bound | Mapping declared on the read model. Default. |
-| Fluent builder | A separate projection definition. Use when the model cannot carry the mapping, or for operations with no model-bound form. |
+| Declarative projection (fluent builder) | A separate projection definition. Use when the model cannot carry the mapping, or for operations with no model-bound form. |
 | Explicit registration | Supply the model or separate mapping when discovery does not own registration. |
 | Generation delivery | Compatibility delivery is the default: events match by type regardless of generation. An active, typed projection can instead pin one generation per event type; passive and sequence-wide mappings stay on compatibility. C# SDK only. |
 | Tags | Label the definition for discovery by people; labels do not filter input or trigger rebuilds. Select input by event type and sequence, not append metadata. |

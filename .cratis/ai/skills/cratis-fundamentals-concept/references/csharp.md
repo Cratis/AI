@@ -8,6 +8,7 @@
 - Validation
 - Protected values
 - Gaps and analyzers
+- Common mistakes
 
 ## Declare
 
@@ -103,6 +104,10 @@ Mark the concept type, not each property, so every command and event that carrie
 | ARCCHR0002 | Several command properties can supply the event source; make the non-subject ones plain `ConceptAs<T>` or implement `ICanProvideEventSourceId`. |
 | CHR0026 / CHR0034 / CHR0052 / CHR0053 | Redundant `[Key]` on an `EventSourceId<T>`, `[PII]` or `[Encrypted]` on one, or `[PII]` with `[Encrypted]`. |
 
-A custom `JsonSerializerOptions` that does not start from the Cratis defaults loses the concept converters; the symptom is `{"value": ...}` objects on the wire.
+## Common mistakes
 
-For the Cratis JSON defaults, polymorphic members (`[DerivedType]`), dictionaries keyed by an object, geospatial values and the reflection helpers for concepts, read [JSON and typed values](csharp-serialization.md).
+- Passing a primitive to a query and wrapping it later bypasses concept validation.
+- Registering JSON converters does not register text binding.
+- Without a concept converter, `JsonSerializerOptions` serializes a concept as an object instead of its wrapped value. Custom options can register the converter explicitly.
+
+For a host that uses neither Arc nor Chronicle (registering the JSON and type converters yourself), the Cratis JSON defaults, polymorphic members (`[DerivedType]`), dictionaries keyed by an object, geospatial values and the reflection helpers for concepts, read [JSON and typed values](csharp-serialization.md).

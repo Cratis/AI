@@ -19,7 +19,7 @@ license: MIT
 
 A concept is a value type that wraps exactly one primitive (string, number, boolean, UUID and, in some SDKs, date, time or duration) and gives it domain meaning: `CustomerId` instead of a UUID, `CustomerName` instead of a string. The compiler then rejects a customer's id where an order's was expected, and a rule that belongs to the value is written once. Names in this skill and its references are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Python has no application SDK: call the owning service through its HTTP API, where every concept is its bare primitive.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. For standalone .NET JSON and text binding, read `references/csharp-serialization.md`. Python has no application SDK: call the owning service through its HTTP API, where every concept is its bare primitive.
 
 ## When to use one
 

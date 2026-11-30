@@ -84,3 +84,8 @@ Projected literal rules (e.g. required, lengths, comparisons, regex) provide cli
 - Server metadata publication, client-only source-binding inference, metadata drift check, adapter publication or endpoint-options resource: configure and test actual host registrations; compare a generated route to a live endpoint.
 - Manifest-fed renderer, public staged source pipeline, watch/poll controls: invoke the compiled-assembly generator through builds; trigger builds from the development watcher if needed.
 - Companion API description or Screenplay export from this target: use separate tooling for those artifacts.
+
+## Common mistakes
+
+- Building only the frontend after changing a backend contract: rebuild the configured endpoint project first.
+- Editing generated payloads or routes: correct the contract or generator settings and regenerate.

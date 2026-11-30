@@ -5,7 +5,17 @@
 - Use `await scenario.Perform(nameof(TReadModel.Method), arguments)` for a snapshot. It returns one `QueryResult`. Pass `QueryArguments` only when the query takes parameters. For an `ISubject<TReadModel>` or `ISubject<IEnumerable<TReadModel>>` query when only the initial result matters, `Perform` waits up to 30 seconds for the first emission and releases its subscription. A pending result does not prove an empty response.
 - Choose `await scenario.Observe(nameof(TReadModel.Method))` when later emissions matter. It returns a `QueryObservation`. `Initial` holds the first result, including a pipeline rejection; `await observation.Next()` waits for the next one. Waiting for either the initial emission during `Observe` or the next emission can throw `TimeoutException` after five seconds unless a timeout is passed. Dispose the observation and scenario with `await using` so they release their resources before the spec ends.
 - `Perform` rejects a query returning `IAsyncEnumerable<TReadModel>` with `StreamingQueryNotSupported`; use `Observe` for that shape.
-- The scenario takes no principal argument on `Perform` or `Observe`. Register an `ICurrentPrincipalAccessor` in `scenario.Services` before the first call; a denial shows as `IsAuthorized == false`. Specify both an authorized and a denied caller.
+- The scenario takes no principal argument on `Perform` or `Observe`. Register an `ICurrentPrincipalAccessor` in `scenario.Services` before the first call; a denial shows as `IsAuthorized == false`. Specify both an authorized and a denied caller. For a role-protected query, use an authenticated identity for both so only role membership differs.
+
+```csharp
+using System.Security.Claims;
+using Cratis.Arc.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+
+sealed record SpecCaller(ClaimsPrincipal Current) : ICurrentPrincipalAccessor;
+```
+
+In setup: `scenario.Services.AddSingleton<ICurrentPrincipalAccessor>(new SpecCaller(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], authenticationType: "spec"))));`.
 - Register a named policy the query's `[Authorize]` names with `scenario.Services.AddArcAuthorizationPolicy<TPolicy>("name")`; an unknown policy name fails at run time.
 - Command and query scenarios keep an `ICurrentPrincipalAccessor`, `ICurrentPrincipalOverride` or `IAuthorizationPolicyRuntime` registered in `Services` instead of replacing it with the default. Supply the caller through the accessor, or through a policy runtime that selects the principal, never both: the two identities can disagree.
 

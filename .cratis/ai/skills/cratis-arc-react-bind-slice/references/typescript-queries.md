@@ -34,6 +34,8 @@ export function VisitList() {
 
 A single-item observable query returns `[result]` and `result.data` is the item.
 
+For a Node backend, see `cratis-arc-expose-query` (`references/typescript.md`) for publishing a collection with `BehaviorSubject`. The observable proxy receives updates without polling.
+
 ## Snapshot query with arguments and refresh
 
 ```tsx
@@ -62,6 +64,8 @@ const [visits, setSorting] = AllVisits.use(AllVisits.sortBy.scheduledFor.ascendi
 
 <button onClick={() => setSorting(AllVisits.sortBy.title.descending)}>Sort by title</button>
 ```
+
+The setter takes one `Sorting`, not a field and direction separately. For a dynamic field, import `Sorting` and `SortDirection` from `@cratis/arc/queries` and `await setSorting(new Sorting(field, SortDirection.descending))`; `Sorting.none` clears it.
 
 For a query with parameters, sorting is the second argument: `VisitsForSite.use({ siteId }, VisitsForSite.sortBy.scheduledFor.ascending)`. Sorting is applied by the server before paging.
 

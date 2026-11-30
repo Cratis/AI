@@ -40,6 +40,7 @@ Add the `Cratis.OpenTelemetry` package to the host project (it is separate from 
 
 ```csharp
 using Cratis.OpenTelemetry;
+using Microsoft.AspNetCore.Builder;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddCratisOpenTelemetry();

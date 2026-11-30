@@ -1,7 +1,7 @@
 ---
 name: cratis-chronicle-inspect-observer
-description: Use when an accepted event appears not to have reached a known Chronicle observer, or to distinguish lag, partition failure and replay. Not for an unknown failing boundary or for repairing an observer.
-compatibility: Read access to observer diagnostics in the affected store and namespace.
+description: Use when an accepted event appears not to have reached a known Chronicle observer, to distinguish lag from failure, retry a partition, clear quarantine, request replay, or track and control Chronicle jobs through a supported client or operator tool. Not for an unknown failing boundary.
+compatibility: Diagnostics access and authorization for any mutation in the affected store and namespace.
 ---
 
 # Locate the first missing delivery
@@ -9,6 +9,8 @@ compatibility: Read access to observer diagnostics in the affected store and nam
 An observer consumes selected event types from an event sequence. Its checkpoint describes progress through that sequence, not the outcome of every partition. An append receipt establishes acceptance, not delivery. If the stale result has not been traced to an observer, start with `cratis-platform-diagnose-slice` instead.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+
+For authorized recovery, use the client reference if it covers the operation; otherwise use the CLI or Workbench. Fix the cause before retrying. Confirm progress for the same partition afterwards; acknowledgement is not delivery.
 
 ## Default inspection
 
@@ -52,4 +54,4 @@ Global projections receive a recommendation rather than an automatic rebuild. Fo
 
 Retry, quarantine clearance, replay, fast-forward, failure deletion, observer removal and job changes are **not inspection**. Fast-forward skips work; retry or replay may repeat effects. Hand the evidence to the operator before choosing a repair.
 
-Every one of those calls returns an outcome that must be read: a call that completes is not a repair that happened. Stopping or resuming a job is refused when the job is not found, has already completed, is not running, could not be saved or was not taken forward; completed and failed jobs cannot be deleted. Observer removal applies to the whole event store, not one namespace, and is refused while the observer runs or a client still subscribes or declares it anywhere; it deletes the observer's bookkeeping and leaves read-model data in place. Removal is not a reset: an observer registered again afterwards starts from the beginning.
+Inspect any returned outcome: a call that completes is not a repair that happened. Stopping or resuming a job is refused when the job is not found, has already completed, is not running, could not be saved or was not taken forward; completed and failed jobs cannot be deleted. Observer removal applies to the whole event store, not one namespace, and is refused while the observer runs or a client still subscribes or declares it anywhere; it deletes the observer's bookkeeping and leaves read-model data in place. Removal is not a reset: an observer registered again afterwards starts from the beginning.

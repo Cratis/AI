@@ -10,6 +10,8 @@ A reactor is a named observer. Chronicle delivers matching events to the connect
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
+For C# page handling and partition retry see `references/csharp-pages.md`. For observer recovery and job tracking, use `cratis-chronicle-inspect-observer`.
+
 ## Default: one typed handler, one idempotent effect
 
 1. Start with a connected service and a registered event. Bind one per-event handler to that type in the service's normal artifact registration. Keep the observer ID stable across deployments: a new identity has no checkpoint.

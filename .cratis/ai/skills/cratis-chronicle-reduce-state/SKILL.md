@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-reduce-state
-description: Use when a Chronicle read model needs a previous-state-dependent fold that a declarative projection cannot express. Not for plain mappings, counts, joins or children (use cratis-chronicle-project-view), or for effects after an event (use cratis-chronicle-react-to-fact).
+description: Use when a Chronicle read model needs an imperative fold over previous state, or when operating or recovering a reducer (failed partitions, replay or fast-forward). Not for plain mappings, counts, joins or children (use cratis-chronicle-project-view), or for effects after an event (use cratis-chronicle-react-to-fact).
 compatibility: A supported application client connected to Chronicle and registered event types.
 ---
 

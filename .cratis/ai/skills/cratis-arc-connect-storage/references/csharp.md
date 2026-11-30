@@ -7,7 +7,14 @@ Names in the examples are illustrative. Use the database the **writer** uses. Fo
 Reference `Cratis.Arc.MongoDB` in the backend. During normal Arc host registration:
 
 ```csharp
+using Cratis.Arc;
+using Microsoft.AspNetCore.Builder;
+
+var builder = WebApplication.CreateBuilder(args);
 builder.AddCratisArc(configureBuilder: arc => arc.WithMongoDB());
+var app = builder.Build();
+app.UseCratisArc();
+app.Run();
 ```
 
 In a host without the Arc builder, `services.AddCratisMongoDB()` or `hostBuilder.AddCratisMongoDB()` takes the same `configureOptions` and `configureMongoDB` callbacks. Set `Cratis:MongoDB:Server` (e.g. `mongodb://localhost:27017`) and `Database` (e.g. `dispatch`); both are required. In the admitted tenant scope inject `IMongoCollection<Shipment> shipments` into the query. The default database resolver selects `dispatch` for the default tenant and `dispatch+A` for tenant A. A new empty database looks exactly like an empty result: test the same known ID with different values in two admitted scopes. Never derive a tenant from a query parameter.
@@ -77,3 +84,8 @@ Maps, pack providers and filters are discovered. For explicit builder registrati
 - No Arc MongoDB `PoolSize` option: size native driver pools through the connection string, accounting for distinct destinations and identities.
 - No Arc document-renderer row-filter/release hooks: compose the admitted filter before reads, counts and pages. For Chronicle-controlled encrypted data use the owning service's authorized release path, not a direct BSON read.
 - No renderer byte budget or configurable watcher quotas for databases, subscribers and queues. Bound selection, duration, page size and subscription admission in the application; reject unbounded live joins.
+
+## Common mistakes
+
+- Choosing the database from a caller argument instead of the admitted tenant.
+- Changing the naming policy without checking the writer’s existing collection and field names.

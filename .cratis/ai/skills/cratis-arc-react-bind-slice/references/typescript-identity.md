@@ -27,20 +27,19 @@ The identity exposes `id`, `name`, `roles`, `details`, `isSet`, `isLoading`, `is
 
 ## Typed identity details
 
-Details are application-specific values the backend's identity details provider returns. Declare a module-level class with `@field` on every property and register it once on `<Arc>`:
+Import the generated details class when the backend exposes one; it already carries the field metadata. Only define a local class with `@field` from `@cratis/fundamentals` on each property when no generated class exists. Register the constructor on the host; the generic argument alone does not configure deserialization.
 
 ```tsx
-import { Guid, field } from '@cratis/fundamentals';
+import { Arc } from '@cratis/arc.react';
+import { useIdentity } from '@cratis/arc.react/identity';
+import { StaffDetails } from './proxies';
 
-export class StaffDetails {
-    @field(Guid) staffId!: Guid;
-    @field(String) region!: string;
+function Region() {
+    const identity = useIdentity<StaffDetails>();
+    return <span>{identity.isSet && identity.details?.region}</span>;
 }
 
-<Arc detailsType={StaffDetails}>…</Arc>
-
-const identity = useIdentity<StaffDetails>();
-identity.details.region;
+export const App = () => <Arc detailsType={StaffDetails}><Region /></Arc>;
 ```
 
 `useIdentity(StaffDetails)` deserializes for one consumer instead; `useIdentity(StaffDetails, defaults)` supplies details to use while no identity is set. Only `@field`-decorated properties are populated.

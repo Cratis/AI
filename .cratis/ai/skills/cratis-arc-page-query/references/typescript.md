@@ -77,7 +77,7 @@ class TicketRenderer implements QueryRenderer {
 }
 ```
 
-- **Generated React collection proxies:** in a component, `const [result, perform, setSorting, setPage, setPageSize] = OpenTickets.useWithPaging(20)` starts an argument-free ordinary query at page zero. Use `setPage(1)` for the second window. An observable collection omits `perform` from the tuple. Use `useSuspenseWithPaging` instead in a Suspense view. These are client hooks, not server operations; see `cratis-arc-generate-proxies`.
+- **Generated React collection proxies:** in a component, `const [result, perform, setSorting, setPage, setPageSize] = OpenTickets.useWithPaging(20)` starts an argument-free ordinary query at page zero. Import `{ Sorting, SortDirection }` from `@cratis/arc/queries`. Pass one object: `await setSorting(new Sorting("priority", SortDirection.descending))`; `await setSorting(Sorting.none)` clears the requested sort. Use `setPage(1)` for the second window. An observable collection omits `perform` from the tuple. Use `useSuspenseWithPaging` instead in a Suspense view. These are client hooks, not server operations; see `cratis-arc-generate-proxies`.
 
 ## Not supported in this SDK
 

@@ -7,6 +7,9 @@ Use the kernel's own Workbench by default; no application package is needed to o
 In an ASP.NET Core web project, reference `Cratis.Chronicle.Workbench`. For a standalone host, also reference `Cratis.Chronicle.Connections` and supply `Cratis:Chronicle:ConnectionString` through trusted configuration. Names in examples are illustrative.
 
 ```csharp
+using System;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Cratis.Chronicle.Connections;
 using Cratis.Chronicle.Workbench;
 

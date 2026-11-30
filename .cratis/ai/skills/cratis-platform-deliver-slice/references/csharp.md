@@ -11,6 +11,7 @@
 - Specifications
 - Gates
 - Inspecting
+- Common mistakes
 - Not supported in this SDK
 
 Names are illustrative (a parking office issuing permits); use the application's own domain language.
@@ -50,6 +51,9 @@ is a merge target: the generator adds exports for generated files and keeps your
 ## Event source
 
 ```csharp
+using System;
+using Cratis.Chronicle.Events;
+
 public record PermitId(Guid Value) : EventSourceId<Guid>(Value)
 {
     public static PermitId New() => new(Guid.NewGuid());
@@ -233,6 +237,11 @@ public class when_issuing_a_permit_without_a_plate : Specification
 - To publish a command or query as an MCP tool, use a stable snake_case name and a nonblank description:
   `[ExposeOverMcp("issue_permit", Description = "Issue a parking permit for a registration plate.")]`
   (`cratis-arc-expose-mcp-operation`).
+
+## Common mistakes
+
+- A plain concept property does not identify an event stream by convention.
+- Do not select several competing identities; resolve the append target explicitly.
 
 ## Not supported in this SDK
 

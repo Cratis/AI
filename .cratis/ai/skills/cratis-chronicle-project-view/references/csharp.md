@@ -3,6 +3,7 @@
 ## Contents
 
 - Default path
+- Common mistakes
 - Projection-level options
 - Registration and identity
 - Indexes
@@ -19,6 +20,7 @@ Reference `Cratis.Chronicle` in the server project and connect the host to the i
 Declare the mapping on the read model with model-bound attributes. The client discovers any type that carries a projection attribute; no marker attribute and no registration call is needed.
 
 ```csharp
+using System;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.Keys;
 using Cratis.Chronicle.Projections.ModelBound;
@@ -38,6 +40,11 @@ public record Order([Key] Guid Id, Guid CustomerId, string Reference, string? Ca
 - `[RemovedWith<OrderCancelled>]` deletes the instance whose key is the event source id.
 
 Read it with `IReadModels` (`eventStore.ReadModels`): `GetInstanceById<Order>(orderId)` returns the instance or null. See [reading and operating](csharp-reading.md).
+
+## Common mistakes
+
+- Put model-bound mappings on the read model; do not also register a separate builder for it.
+- Use a materialized projection for joins across sources, not a passive projection.
 
 ## Projection-level options
 
@@ -125,6 +132,6 @@ Read the notices from the outbox. For a different destination put `[Cratis.Chron
 - [Reading and operating](csharp-reading.md): `IReadModels`, watching, snapshots, replay, state, ad-hoc queries, waiting.
 - [Graph projections](csharp-graphs.md): nodes, edges, views.
 
-Choose the fluent builder only when the read model cannot carry the mapping: the type is shared or owned elsewhere, or the mapping needs a dictionary entry, a composite root key, `FromEventProperty`, `AddChild`, initial values or a container name. A read model has one builder, a projection or a reducer: do not declare both styles for the same type.
+A request for a **declarative projection** means the fluent `IProjectionFor<T>` form, not model-bound attributes. Otherwise choose the fluent builder when the read model cannot carry the mapping: the type is shared or owned elsewhere, or the mapping needs a dictionary entry, a composite root key, `FromEventProperty`, `AddChild`, initial values or a container name. A read model has one builder, a projection or a reducer: do not declare both styles for the same type.
 
 Specify a projection with `ReadModelScenario<T>` from the testing package; `cratis-specifications-exercise-backend` teaches it.

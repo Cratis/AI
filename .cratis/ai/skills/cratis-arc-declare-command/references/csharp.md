@@ -12,6 +12,7 @@
 - Command context
 - Consume a returned value on the server
 - Policy gates and pipeline extensions
+- Common mistakes
 - Analyzers
 - Not supported in this SDK
 
@@ -22,6 +23,8 @@ Prerequisite: the `Cratis.Arc` package (or `Cratis`, which adds the Chronicle in
 A command is a record marked `[Command]` with one public instance `Handle()` method. Arc discovers it, exposes it over HTTP POST, and runs it through the command pipeline. Put it in the slice that owns the change.
 
 ```csharp
+using System;
+using Cratis.Concepts;
 using Cratis.Arc.Commands.ModelBound;
 
 namespace Shop.Carts.AddingItems;
@@ -31,6 +34,12 @@ public record AddItemToCart([property: System.ComponentModel.DataAnnotations.Key
 {
     public CartLineId Handle(ICartService carts) => carts.AddItem(CartId, Sku, Quantity);
 }
+
+public record CartId(Guid Value) : ConceptAs<Guid>(Value);
+public record CartLineId(Guid Value) : ConceptAs<Guid>(Value);
+public record Sku(string Value) : ConceptAs<string>(Value);
+public record Quantity(int Value) : ConceptAs<int>(Value);
+public interface ICartService { CartLineId AddItem(CartId cart, Sku sku, Quantity quantity); }
 ```
 
 - The record's properties are the request body; use concepts (`ConceptAs<T>`) rather than primitives. Arc serializes a concept as its underlying value.
@@ -302,6 +311,11 @@ public class StockAdjustmentHandler(IStock stock) :
 - For infrastructure-supplied parameters implement `ICanResolveParameterDependency.TryResolve(IServiceProvider services, ParameterInfo parameter, out object? dependency)`; return `false` for parameters you do not own. For asynchronous lookup implement the derived `IAsyncParameterDependencyResolver` and its `Resolve` method, returning `ParameterDependencyResolution.Resolved(value)` (even for an owned null) or `NotResolved`.
 - Use `IAvailabilityCommandFilter` for availability, `IAuthorizationCommandFilter` for access, `ICommandFilter` for ordinary pre-execution checks. For example, an access filter's `Task<CommandResult> OnExecution(CommandContext context)` can return `Task.FromResult(allowed ? CommandResult.Success(context.CorrelationId) : CommandResult.Unauthorized(context.CorrelationId))` using its computed verdict. An exception result isn't an authorization denial.
 - To bracket execution implement `ICommandExecutionScope.Begin(CommandContext)` and `Task Complete(CommandContext, CommandResult)`; inspect `result.IsSuccess` before committing infrastructure work. Implement `IAsyncCommandExecutionScope.BeginAsync(CommandContext)` as well when opening the scope requires I/O.
+
+## Common mistakes
+
+- Putting a service in the command payload instead of injecting it into `Handle`.
+- Adding a second `Handle` overload instead of choosing one handler.
 
 ## Analyzers
 

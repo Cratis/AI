@@ -132,27 +132,48 @@ Both return a command result; neither performs the command. Server validation is
 import { useState } from 'react';
 import { CommandScope, useCommandScope } from '@cratis/arc.react/commands';
 
-const SaveBar = () => {
-    const scope = useCommandScope();
-    return <>
-        <button disabled={!scope.hasChanges || scope.isPerforming} onClick={() => scope.execute()}>Save all</button>
-        <button disabled={!scope.hasChanges} onClick={() => scope.revertChanges()}>Discard</button>
-    </>;
-};
+import { RenameVisit } from './proxies';
 
-export function VisitEditor() {
-    const [dirty, setDirty] = useState(false);
-    return (
-        <CommandScope setHasChanges={setDirty} onSuccess={() => setDirty(false)}>
-            <SaveBar />
-            <VisitTitleEditor />
-            <VisitNotesEditor />
-        </CommandScope>
-    );
+type Draft = NonNullable<Parameters<typeof RenameVisit.use>[0]>;
+
+function Editors({ initial }: { initial: Draft }) {
+    const scope = useCommandScope();
+    const [command, setDraft] = RenameVisit.use(initial);
+    const [status, setStatus] = useState('');
+    const disabled = !scope.hasChanges || scope.isPerforming;
+
+    async function save() {
+        try {
+            const result = await scope.execute();
+            setStatus(result.isSuccess ? 'Saved.' : 'Not all changes were saved.');
+        } catch {
+            setStatus('Save interrupted. Check which changes were saved before retrying.');
+        }
+    }
+
+    function discard() {
+        scope.revertChanges();
+        setDraft({ visitId: command.visitId, title: command.title });
+        setStatus('');
+    }
+
+    return <>
+        <input aria-label="Title" value={command.title ?? ''}
+            onChange={event => setDraft({ visitId: command.visitId, title: event.target.value })} />
+        <button disabled={disabled} onClick={save}>Save all</button>
+        <button disabled={disabled} onClick={discard}>Discard</button>
+        <p role="status">{status}</p>
+    </>;
+}
+
+export function VisitEditor({ initial }: { initial: Draft }) {
+    return <CommandScope><Editors key={String(initial.visitId)} initial={initial} /></CommandScope>;
 }
 ```
 
-Commands created with `use()` register with the nearest scope; nested scopes report to their parent. `scope.execute()` runs every command with changes and returns their combined results: `isSuccess`, `isValid` and `isAuthorized` are true only when they hold for every command, `hasExceptions` when any command had one, and `validationResults` and `exceptionMessages` are the union.
+For one Save/Discard bar, register all editors in the same nearest scope. Dirty tracking, sequential execution and discard cover only its directly registered commands. Only aggregated failures and exceptions include child scopes; coordinate separate scopes explicitly if they must save together. After reverting, pass each editor’s restored values through its setter to refresh its inputs.
+
+Use `setHasChanges` and `setIsPerforming` on the scope if its parent needs dirty and busy indicators. `onSuccess` signals one command’s success, not a successful batch. A later failure does not undo earlier saves.
 
 ## Outside React
 

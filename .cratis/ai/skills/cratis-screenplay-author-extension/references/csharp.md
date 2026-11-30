@@ -5,6 +5,7 @@
 - Setup
 - Backend API
 - Example
+- Common mistakes
 - Testing
 - Not supported in this SDK
 
@@ -36,34 +37,25 @@
 Names are illustrative.
 
 ```csharp
+using System;
 using System.Net;
+using System.Threading.Tasks;
 using Cratis.Stage.Extensions;
 
-var listen = Environment.GetEnvironmentVariable("STAGE_EXTENSION_LISTEN") ?? "0.0.0.0:50051";
-
-var extension = Extension.Create("ParcelCarrier", "1.0.0")
-    .Setting("region", required: true)
-    .Secret("apiKey", required: true)
-    .Ability("BookPickup", EffectClass.Idempotent, Pickups.Book, outcomes: ["NoCapacity"])
+const string packageVersion = "1.0.0"; // Match the extension package.
+var listen = Environment.GetEnvironmentVariable("STAGE_EXTENSION_LISTEN");
+if (string.IsNullOrWhiteSpace(listen)) return 2;
+var extension = Extension.Create("Echo", packageVersion)
+    .Ability("Echo", EffectClass.Safe, call => Task.FromResult(AbilityOutcome.Returned(call.Input)))
     .Build();
-
 await ExtensionRunner.Run(extension, IPEndPoint.Parse(listen));
-
-static class Pickups
-{
-    public static async Task<AbilityOutcome> Book(AbilityContext call)
-    {
-        var apiKey = await call.Host.Secret("apiKey", call.CancellationToken);
-        if (apiKey is null) return AbilityOutcome.NotSent("No carrier API key is set.");
-
-        // Carrier stands for your client of the outside system. Pass the idempotency key so a retry cannot book twice.
-        var booked = await Carrier.TryBook(apiKey, call.Input, call.IdempotencyKey, call.CancellationToken);
-        return booked
-            ? AbilityOutcome.Returned("""{"trackingNumber":"TN-1"}""")
-            : AbilityOutcome.Returned(outcome: "NoCapacity");
-    }
-}
+return 0;
 ```
+
+## Common mistakes
+
+- Return a named outcome only if the ability declares it.
+- Do not report an uncertain external effect as `NotSent`; a failed call does not prove nothing happened.
 
 ## Testing
 

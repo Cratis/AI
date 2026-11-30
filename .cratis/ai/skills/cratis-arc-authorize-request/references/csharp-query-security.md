@@ -2,15 +2,19 @@
 
 ## Gate a family of operations
 
-Arc discovers `IAuthorizationCommandFilter` and `IAuthorizationQueryFilter`. For example, in a staff-only service use `ICurrentPrincipalAccessor.Current` in a filter to check a host-issued clearance. Limit a feature-specific filter to the intended `context.Type` or `context.Name`, returning success elsewhere.
+Arc discovers `IAuthorizationCommandFilter` and `IAuthorizationQueryFilter` implementations; do not register them. They run before ordinary filters, and a denial stops the operation. A paged query can fail paging validation before its authorization filter runs. For example, in a staff-only service use `ICurrentPrincipalAccessor.Current` in a filter to check a host-issued clearance. Limit a feature-specific filter to the intended `context.Type` (command) or `context.Name` (query), returning success elsewhere. The optional reason becomes the result's `AuthorizationFailureReason`.
 
 ```csharp
+using Cratis.Arc.Authorization;
+using Cratis.Arc.Commands;
+using Cratis.Arc.Queries;
+
 public sealed class StaffQueries(ICurrentPrincipalAccessor callers) : IAuthorizationQueryFilter
 {
     public Task<QueryResult> OnPerform(QueryContext context) => Task.FromResult(
         callers.Current?.HasClaim("clearance", "staff") == true
             ? QueryResult.Success(context.CorrelationId)
-            : QueryResult.Unauthorized(context.CorrelationId));
+            : QueryResult.Unauthorized(context.CorrelationId, "Staff clearance required"));
 }
 
 public sealed class StaffCommands(ICurrentPrincipalAccessor callers) : IAuthorizationCommandFilter

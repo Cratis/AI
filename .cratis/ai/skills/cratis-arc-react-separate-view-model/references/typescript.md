@@ -15,6 +15,7 @@
 - Local storage and navigation
 - Application services
 - Lint and specs
+- Common mistakes
 
 The examples use an illustrative meeting-room slice (`AllRooms`, `ReserveRoom`, `Room`). Replace the names with the application's own and import proxies from the module the generator emitted (`./proxies` below).
 
@@ -273,7 +274,7 @@ export class OccupancyViewModel implements IViewModelDetached {
 }
 ```
 
-Do not subscribe to an observable **collection** this way. On the default hub connection in delta transfer mode, the first result is the full list; each later one is either a change set (`changeSet` with `added`, `replaced`, `removed`) with empty `data`, or a full snapshot when the items have no identity or a delta cannot keep an ordered query's order. Only the generated hook merges both forms; a raw subscriber that assigns `result.data` empties its list on the first delta. Subscribing directly is correct for a collection only when every result is a full list: the host's `observableQueryTransferMode` set to full, direct mode, or HTTP polling.
+Prefer the ordinary `.use()` hook for displaying a collection. A raw subscriber receives the initial snapshot but can then receive `changeSet` with empty `data`; assigning `result.data` loses the list. If presentation logic needs its own ongoing subscription, inject the proxy, subscribe in the constructor for fixed arguments as above, and unsubscribe in `detached()` (there is no `attached()` callback). For changing arguments, unsubscribe before replacing the subscription. For a collection, either maintain a snapshot by applying `added`, `replaced` and `removed` and accepting full snapshots when sent, or require full snapshots (`observableQueryTransferMode={ObservableQueryTransferMode.Full}` on `Arc`, enum from `@cratis/arc`, configured application-wide before subscribing).
 
 ## Props
 
@@ -619,3 +620,9 @@ The recommended config skips generated proxy files and enables both rules as err
 Only bare calls such as `useState(...)` are flagged; a member call such as `AllRooms.use()` inside a view model is not, so keep generated query hooks in the view by review.
 
 Specify a view model as a plain class: construct it with fakes for its constructor parameters, call its methods and assert its fields and getters. No React, container or MobX setup is needed; see `cratis-specifications-test-typescript-behavior` for the spec style.
+
+## Common mistakes
+
+- Calling a React hook in the view model: inject a proxy or call the hook in the bound view.
+- Forgetting subscription cleanup: retain the handle and unsubscribe in `detached()`.
+- Returning a fresh view model on render: let `withViewModel` create and observe it.

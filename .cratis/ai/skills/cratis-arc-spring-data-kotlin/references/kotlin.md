@@ -18,6 +18,7 @@
 - Command transactions
 - Replaceable beans
 - Not supported in this SDK
+- Common mistakes
 
 All type, property and bean names in the examples (`ParcelView`, `ParcelViewRepository`, `tenantStores` …) are illustrative.
 
@@ -51,6 +52,12 @@ Packages used below:
 Queries live on the read model's companion object. `@FromServices` marks the repository as a dependency; unannotated parameters are caller arguments.
 
 ```kotlin
+import io.cratis.arc.artifacts.FromServices
+import io.cratis.arc.artifacts.ReadModel
+import jakarta.persistence.Entity
+import jakarta.persistence.Id
+import org.springframework.data.jpa.repository.JpaRepository
+
 @Entity
 @ReadModel
 data class ParcelView(
@@ -136,7 +143,7 @@ fun one(
 
 | Extension | Returns | Use |
 | --- | --- | --- |
-| `observe<T>(query, tenantId)` / `observe<T>(criteria, tenantId)` | `Flow<List<T>>` | Complete list after every relevant change. |
+| `observe<T>(criteria: Criteria, tenantId: String? = null)` for a simple filter; `observe<T>(query: Query = Query(), tenantId: String? = null)` for a sort or limit | `Flow<List<T>>` | Complete list after every relevant change. |
 | `observeList<T>(…)` | `Flow<List<T>>` | Same as `observe`; pick the name that reads best. |
 | `observeSingle<T>(…)` | `Flow<T>` | First match; emits nothing while there is none. |
 | `observeById<T>(id, tenantId)` | `Flow<T>` | One document; unrelated document changes are ignored. |
@@ -251,7 +258,7 @@ fun persistenceUnits(tenantStores: TenantStores): JpaPersistenceUnitResolver =
 
 ## Route MongoDB by tenant
 
-Declare exactly one `TenantAwareMongoOperationsResolver`. It then backs current state, observations and change streams.
+Declare exactly one `TenantAwareMongoOperationsResolver`. Its lambda receives a non-null `String`, so use it directly as a string-keyed directory key. It then backs current state, observations and change streams.
 
 ```kotlin
 @Bean
@@ -273,13 +280,24 @@ fun tenantMongo(tenantStores: TenantStores) = TenantAwareMongoOperationsResolver
 With a tenant-aware resolver configured, inject the auto-configured `TenantContextMongoAccess`. It resolves the tenant on every call, never at construction.
 
 ```kotlin
-suspend fun archive(tenantId: TenantId, id: String, access: TenantContextMongoAccess) {
-    withTenant(tenantId) {
+@Command
+data class ArchiveParcel(val id: String) {
+    suspend fun handle(@FromServices access: TenantContextMongoAccess) {
         access.operations().remove(Query.query(Criteria.where("_id").`is`(id)), ParcelView::class.java)
     }
 }
+```
 
-val explicit = access.operations(TenantId.of("north"))
+In the trusted caller, use the tenant already admitted into the host’s execution options, not an identifier supplied by the command:
+
+```kotlin
+import io.cratis.arc.commands.CommandExecutionOptions
+import io.cratis.arc.commands.CommandPipeline
+import io.cratis.arc.tenancy.TenantId
+import io.cratis.arc.tenancy.withTenant
+
+suspend fun dispatch(pipeline: CommandPipeline, command: ArchiveParcel, options: CommandExecutionOptions) =
+    withTenant(TenantId(requireNotNull(options.tenantId))) { pipeline.execute(command, options) }
 ```
 
 | Call | Tenant comes from |
@@ -415,3 +433,8 @@ Declaring a bean of one of these types replaces the auto-configured one.
 - Automatic JPA change detection — publish through `DatabaseChangePublisher` or replace the notifier.
 - Coroutine-safe command transactions — keep transactional handler work on one thread, or manage transactions in your own service.
 - Automatic concept converters — define them per concept as above.
+
+## Common mistakes
+
+- Converting the resolver’s string key as if it were a `TenantId`.
+- Capturing tenant-specific operations at construction instead of resolving them in the command.

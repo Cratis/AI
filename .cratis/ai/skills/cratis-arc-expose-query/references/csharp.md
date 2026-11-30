@@ -4,6 +4,7 @@
 
 - Declare a read model and its queries
 - Method requirements
+- Common mistakes
 - Return shapes
 - Arguments and injected services
 - Route and HTTP method
@@ -28,11 +29,19 @@ In an ASP.NET Core Arc host, reference `Cratis.Arc.MongoDB` for this example and
 A read model is a type marked `[ReadModel]`. Each public static method that returns the read model, a collection of it, or a supported wrapper becomes a query. The data source and any other service arrive as method parameters.
 
 ```csharp
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Cratis.Concepts;
 using System.Reactive.Subjects;
 using Cratis.Arc.Queries.ModelBound;
 using MongoDB.Driver;
 
 namespace Parking.Permits.Listing;
+
+public record PermitId(Guid Value) : ConceptAs<Guid>(Value);
+public record ZoneName(string Value) : ConceptAs<string>(Value);
 
 [ReadModel]
 public record ParkingPermit(PermitId Id, ZoneName Zone, DateOnly ValidUntil)
@@ -67,11 +76,16 @@ public record ParkingPermit(PermitId Id, ZoneName Zone, DateOnly ValidUntil)
     public static IQueryable<ParkingPermit> AllPermits(IMongoCollection<ParkingPermit> collection) =>
         collection.AsQueryable();
 
-    public static ParkingPermit Blank() => new(PermitId.NotSet, ZoneName.NotSet, default);
+    public static ParkingPermit Blank() => new(new PermitId(Guid.Empty), new ZoneName(string.Empty), default);
 }
 ```
 
 A marked method must be an ordinary method with value parameters (no `ref` or `out`); an invalid marker is an invalid declaration, not a way to expose an unsupported result. Adding `[Query]` to one method without `RequireQueryAttribute = true` does not hide its siblings.
+
+## Common mistakes
+
+- Making the query an instance method instead of `public static`.
+- Placing a C# optional (default-valued) parameter before a required service parameter. Nullable alone does not make a parameter optional in C#.
 
 ## Return shapes
 

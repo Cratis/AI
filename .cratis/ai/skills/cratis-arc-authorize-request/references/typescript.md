@@ -1,10 +1,21 @@
 # Authorize an Arc operation on a Node server
 
+## Contents
+
+- Authenticate, then declare admission
+- Decide against the requested resource
+- Enforce a shared gate
+- Guard ongoing delivery
+- Trusted server execution
+- Not supported in this SDK
+
 ## Authenticate, then declare admission
 
 Use `@cratis/arc.core` on the server. Names are illustrative. Configure one trusted identity boundary; for example, with deployment-owned issuer, audience and HTTPS key-set URL:
 
 ```ts
+import { ArcApplication, authorize, command, jwtBearer } from '@cratis/arc.core';
+
 const bearer = jwtBearer({ issuer, audience, jwksUrl: new URL(keysUrl), algorithms: ['RS256'] });
 const builder = ArcApplication.createBuilder({ authentication: [bearer] });
 
@@ -21,7 +32,7 @@ const app = await builder.build();
 If the application uses generated bindings, call `builder.useGeneratedMetadata(metadata)` before adding or discovering artifacts. If the host already authenticates requests, configure `nativePrincipal: true` instead of Arc authentication handlers and supply the verified principal through the adapter's native context. Never trust a raw identity header or display cookie. Exercise the actual route with valid and absent credentials; only the former should reach the handler.
 
 - `@authorize()` requires sign-in. Put it on the command **class**, not `handle`. No declaration alone imposes no sign-in requirement.
-- `@roles('Dispatcher', 'Supervisor')` accepts either exact role; `@authorize({ roles: ['Dispatcher', 'Supervisor'] })` is equivalent. Stack `@roles('OnDuty')` to require that role **as well**. A signed-in caller failing either group must be refused.
+- `@roles('Dispatcher', 'Supervisor')` is the role gate and accepts either exact role; `@authorize({ roles: ['Dispatcher', 'Supervisor'] })` is equivalent and is the form to use when combining roles with a policy or scheme. Stack `@roles('OnDuty')` to require that role **as well**. A signed-in caller failing either group must be refused.
 - `@authorize('ShiftAccess')` and `@authorize({ policy: 'ShiftAccess' })` require sign-in plus the named policy. For a principal-only test register, for example, `builder.addAuthorizationPolicy('ShiftAccess', (p, execution) => execution.tenantId !== undefined && p.roles.includes('Dispatcher'))` before build. Tenant selection alone is not authorization.
 - For a route restricted to a credential source, configure `authenticationSchemes: { Workforce: bearer }` and apply `@authorize({ schemes: ['Workforce'], roles: ['Dispatcher'] })`. Schemes in one list are alternatives; roles and policy in the same declaration are additional checks. Unknown policies/schemes and multiple scheme declarations on one effective requirement are configuration errors: an unknown policy or scheme name fails `build()` with `InvalidAuthorizationConfiguration`.
 - On a `@readModel()` class, use e.g. `@roles('Dispatcher')` as the baseline. On a `@query()` method, `@authorize()` **replaces** that baseline with any signed-in caller; `@allowAnonymous()` deliberately opens the method. Never stack anonymous and restricted declarations on the same target. Independent filters and definition callbacks still apply.

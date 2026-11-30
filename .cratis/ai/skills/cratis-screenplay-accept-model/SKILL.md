@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-accept-model
-description: Use when a reviewer must decide whether a Screenplay model revision is accepted for implementation, including gathering the evidence (source gate, specification run, diff against the last accepted revision, released event contracts, open questions, agent allowlist) and recording the owner's decision. Not for changing the model (use cratis-screenplay-edit-workspace), writing specifications (cratis-screenplay-specify-outcome) or handing an accepted slice to a builder (cratis-screenplay-handoff-slice).
+description: Use when building a CI gate for whole-model or scoped Screenplay diagnostics, or when a reviewer must decide whether a Screenplay model revision is accepted for implementation, including gathering the evidence (source gate, specification run, diff against the last accepted revision, released event contracts, open questions, agent allowlist) and recording the owner's decision. Not for changing the model (use cratis-screenplay-edit-workspace), writing specifications (cratis-screenplay-specify-outcome) or handing an accepted slice to a builder (cratis-screenplay-handoff-slice).
 compatibility: Requires the Screenplay CLI. The Cratis CLI and the Screenplay MCP server are optional.
 ---
 
@@ -138,7 +138,7 @@ Use these when the review happens inside an MCP session. Page with `offset` and 
 
 ### Library hosts
 
-Computing this evidence in process (comparison, release-baseline check, allowlist projection, single-specification runs) is C#-only; every other stack uses the CLI or MCP. Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+For in-process checks in a .NET host, read `references/<language>.md` for the project's SDK (`.csproj` → csharp), the in-process acceptance checks; only the project's languages are installed. Other hosts use the CLI or MCP.
 
 ## Judgement rules
 

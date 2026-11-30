@@ -11,10 +11,13 @@
 - Schema-purpose connections
 - Change notifications
 - Not supported in this SDK
+- Common mistakes
 
 ## Prerequisites
 
 Reference `Cratis.Arc.EntityFrameworkCore`, the EF Core design package and the `dotnet-ef` tool in the project that owns the context. Migrations are ordinary EF Core migrations; Arc adds provider-aware column helpers and JSON-aware SQL generation. Names below are illustrative.
+
+For portable columns use the matching Arc column helper rather than hard-coding a provider type in `AddColumn<T>`. For a `[Json]` property use `AddJsonColumn<T>` on an existing table or `JsonColumn<T>` when creating one.
 
 Design-time context creation must supply the same entity maps, concept conversions and GUID storage options as runtime registration. A context constructed directly, without the application's service provider, does not discover maps, so a migration generated from it does not represent the runtime model. Confirm with `dotnet ef dbcontext info` that the intended context and provider are selected.
 
@@ -207,3 +210,8 @@ SQLite has no cross-process notification: observed queries see only changes save
 - Adding an auto-increment column to an existing SQLite table — rebuild the table in a reviewed migration.
 - Nullable or defaulted JSON columns through the helpers — stage the change as described under JSON columns.
 - Providers other than PostgreSQL, SQL Server and SQLite — use EF's own column operations with explicit types.
+
+## Common mistakes
+
+- Rehearsing with `EnsureCreated()` instead of applying the migration.
+- Editing a shared, applied migration rather than adding a corrective one.

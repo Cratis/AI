@@ -18,6 +18,50 @@ Change the command class and its settings, not generated registration or complet
 | `CliExample(args)` | Adds a usage example to help; repeat for multiple examples. |
 | `CliExample.CommandName` | Limits an example to the named registration when a class has more than one. |
 
+## Command body
+
+For a local CLI command, derive the settings from `GlobalSettings` to inherit the global options. This read-only example uses a root registration; add `Branch = typeof(...)` for a grouped command.
+
+```csharp
+using System.ComponentModel;
+using System.Threading;
+using System.Threading.Tasks;
+using Cratis.Cli.Registration;
+using Spectre.Console.Cli;
+
+namespace Cratis.Cli.Commands;
+
+public class EchoSettings : GlobalSettings
+{
+    [CommandArgument(0, "<TEXT>")]
+    [Description("Text to display")]
+    public string Text { get; set; } = string.Empty;
+}
+
+[CommandEffect(CommandEffect.ReadOnly)]
+[CliCommand("echo", "Display a message")]
+[CliExample("echo", "hello")]
+[LlmDescription("Displays the supplied message without changing state.")]
+[LlmOption("<TEXT>", "string", "Message to display (positional)")]
+public class EchoCommand : AsyncCommand<EchoSettings>
+{
+    public override Task<int> ExecuteAsync(CommandContext context, EchoSettings settings, CancellationToken cancellationToken)
+    {
+        var format = settings.ResolveOutputFormat();
+        OutputFormatter.WriteMessage(format, settings.Text);
+        return Task.FromResult(ExitCodes.Success);
+    }
+}
+```
+
+For a local configuration change, declare `CommandEffect.Local` and return `CliConfiguration.Update((config, save) => { ... }, cancellationToken)` from `ExecuteAsync`. Validate against `config` inside the callback. On failure, use `OutputFormatter.WriteError(format, message, errorCode: ExitCodes.ValidationErrorCode)` and return `ExitCodes.ValidationError` without saving (`NotFoundCode` and `NotFound` for a missing resource). On success, mutate `config`, call `save()`, report success and return `ExitCodes.Success`. Put command specs in `Cli.Specs` under `for_<CommandClass>`.
+
+**Common mistakes**
+
+- `LlmOption` describes an argument but does not parse it; declare `CommandArgument` or `CommandOption` on the settings property.
+- Direct console output bypasses format and quiet handling. Use the resolved format for failures as well as success.
+- A machine-readable error code is a string, not the integer exit status. Return the matching status explicitly.
+
 ## Effects and confirmation
 
 - `CommandEffect(effect)` is required on every command class. Missing effects fail the build. Declare the strongest possible effect, even if only some invocations produce it.

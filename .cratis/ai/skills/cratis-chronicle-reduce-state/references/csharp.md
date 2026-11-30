@@ -3,6 +3,7 @@
 ## Contents
 
 - Default form: self-reducing read model
+- Common mistakes
 - Method rules
 - Separate reducer class
 - Id, event sequence and active flag
@@ -50,6 +51,11 @@ public record AccountBalance(decimal Balance, int RejectedWithdrawals)
 ```
 
 Read the result through the read-model API (`cratis-chronicle-project-view` and, with Arc, `cratis-arc-expose-query`). With Arc the same record may carry `[ReadModel]`; `Reduce` methods are never exposed as queries.
+
+## Common mistakes
+
+- On the self-reducing model, use static `Reduce` methods, not instance handlers.
+- Return `current` to ignore an event; `null` removes the state.
 
 ## Method rules
 
@@ -107,6 +113,8 @@ Put `[Passive]` (`Cratis.Chronicle.ReadModels`) on the read model, not on a redu
 [Passive]
 public record AccountBalance(decimal Balance, int RejectedWithdrawals) { /* Reduce methods */ }
 ```
+
+For an ordinary typed read use `var balance = await eventStore.ReadModels.GetInstanceById<AccountBalance>("account-1");`. The same call reads a materialized reducer or folds a passive reducer on demand. Handle missing state.
 
 Use it for state read to make a decision (`cratis-chronicle-protect-decision`) or read rarely. It costs an event read per call and does not create a queryable collection. For explicit reconstruction:
 

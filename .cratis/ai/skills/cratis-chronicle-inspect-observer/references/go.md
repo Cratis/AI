@@ -1,5 +1,14 @@
 # Inspect a Go observer
 
+## Contents
+
+- Registration and progress
+- Partition evidence
+- Append-completion wait
+- Jobs
+- Not supported in this SDK
+- Recover a failed partition
+
 Use the writer's scoped `*chronicle.EventStore` from `github.com/cratis/chronicle.go`. With an existing client, `client.EventStore(ctx, storeName, chronicle.WithNamespace(namespace))` selects that scope; check the error. Omitting the namespace selects `chronicle.DefaultNamespace`, not necessarily the writer's namespace. Names below are illustrative.
 
 ## Registration and progress
@@ -91,3 +100,9 @@ To wait for a job outcome, stop, resume or delete a job, or read the kernel's op
 ## Not supported in this SDK
 
 - Observer running-state transition timestamp: `RunningState()` is a snapshot. Use timestamped operational logs for the transition; an attempt time or job status-change time dates a different event.
+
+## Recover a failed partition
+
+Use the CLI or Workbench for authorized partition retry and partition quarantine clearance. The kernel queues both mutations and returns `Accepted`. The Go client rejects that outcome for `RetryPartition` and `ClearPartitionQuarantine` and returns `*observation.OutcomeUnknownError`. If you already called either method, do not resubmit the command, even through another tool: it may already be queued. Inspect the same observer, sequence and partition for progress instead.
+
+**Common mistakes:** Don't automatically repeat a mutation after `*observation.OutcomeUnknownError`. `Replay(ctx, id, sequence)` returns a `jobs.Handle` on acceptance, not completion; use `handle.WaitForCompletion(ctx, timeout)`.

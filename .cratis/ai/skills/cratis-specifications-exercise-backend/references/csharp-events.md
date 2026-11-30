@@ -12,10 +12,10 @@ await scenario.Given.ForEventSource(existing).Events(new CarrierRegistered("Aste
 
 var result = await scenario.When.ForEventSource(other).Events(new CarrierRegistered("Aster"));
 
-result.ShouldHaveConstraintViolationFor("UniqueCarrierName");
+result.ShouldHaveConstraintViolation("UniqueCarrierName");
 ```
 
-- Assert the specific channel: `ShouldHaveConstraintViolationFor(name)`, `ShouldHaveConcurrencyViolations()` or `ShouldHaveErrors()`. `ShouldBeFailed()` alone accepts any of them.
+- Assert the specific channel: `ShouldHaveConstraintViolation(name)`, `ShouldHaveConcurrencyViolations()` or `ShouldHaveErrors()`. `ShouldBeFailed()` alone accepts any of them.
 - `When...Events(a, b)` appends one event at a time and stops at the first rejection. It **does not roll back the events already accepted**. To prove an atomic batch, call `AppendMany` on `scenario.EventLog` and assert its result.
 - Assertions on `scenario.EventLog`, such as `ShouldHaveTailSequenceNumber(...)` and `ShouldHaveAppendedEvent<T>(...)`, return `Task`. Await them.
 

@@ -8,6 +8,7 @@
 - Block while long work runs
 - Overlapping busy work
 - Topic references
+- Common mistakes
 
 Cratis Components and the Arc dialog hooks are React-only, so this reference applies whatever SDK the backend uses. Names such as `ArchiveProject`, `ExportProjects` and `Projects` are illustrative.
 
@@ -159,5 +160,11 @@ Callers then wrap their work, for example `await runBlocking(() => exportCommand
 
 ## Topic references
 
+- [Dialog prop mapping](dialog-props.md): migrate a PrimeReact dialog’s width, buttons and close handlers.
 - [Custom dialogs](typescript-dialogs.md): dialogs that return a value, async confirm with `isBusy` and `refusalFeedback`, side sheets, irreversible confirmation, app-wide header actions and labels.
 - [Notifications](typescript-notifications.md): toast calls, updating and promise tracking, `toastCommandResult` options, the toaster and routing toasts in tests.
+
+## Common mistakes
+
+- Confusing body layout with frame size: use the frame’s `width` for sizing; see [Dialog props](dialog-props.md).
+- Leaving a busy indicator open after a rejected operation: close it in `finally`.

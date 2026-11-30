@@ -4,6 +4,7 @@
 
 - Where the setup and run sections are
 - A specification
+- Common mistakes
 - Lifecycle methods
 - Given contexts
 - Substitutes
@@ -26,19 +27,30 @@ Choose the package, Default project, Run and select, Skip a fact, Native runner,
 `for_Tariff/when_pricing_a_parcel/and_it_is_oversized.cs`:
 
 ```csharp
+using Cratis.Specifications;
+using Xunit;
+
 namespace Shipping.for_Tariff.when_pricing_a_parcel;
+
+public record Parcel(int Weight, int LongestSide);
+public record Price(decimal Amount, string Currency);
+public record Tariff(decimal basePrice, decimal oversizeSurcharge)
+{
+    public string Currency => "USD";
+    public Price PriceFor(Parcel parcel) => new(basePrice + (parcel.LongestSide > 150 ? oversizeSurcharge : 0m), Currency);
+}
 
 public class and_it_is_oversized : Specification
 {
-    Tariff _tariff;
-    Price _price;
+    Tariff _tariff = null!;
+    Price _price = null!;
 
     void Establish() => _tariff = new Tariff(basePrice: 40m, oversizeSurcharge: 15m);
 
     void Because() => _price = _tariff.PriceFor(new Parcel(Weight: 3, LongestSide: 180));
 
     [Fact] void should_add_the_surcharge() => _price.Amount.ShouldEqual(55m);
-    [Fact] void should_keep_the_currency() => _price.Currency.ShouldEqual(_tariff.Currency);
+    [Fact] void should_keep_the_currency() => _price.Currency.ShouldEqual("USD");
 }
 ```
 
@@ -46,6 +58,12 @@ public class and_it_is_oversized : Specification
 - Facts use the framework's own attribute: `[Fact]` (may stay private) with xUnit; `[Test]` on a **public** method with NUnit and TUnit. With the native runner a method named `should_*` is a fact without an attribute; `Cratis.Specifications.FactAttribute` (`[Fact]`) is also accepted.
 - Facts are parameterless instance methods returning `void`, `Task` or `ValueTask`.
 - Readable names display this fact as `Tariff › when pricing a parcel › and it is oversized › should add the surcharge`; filters still match the code names.
+
+## Common mistakes
+
+- Keep alternatives under one `when_` folder. `with_<condition>` and `without_<condition>` make a useful presence/absence pair; `and_<condition>` is also valid.
+- Do not call a base `Establish` or put `Because` in shared givens; base setup already runs.
+- Do not act again in a fact: assert the result saved by the concrete action.
 
 ## Lifecycle methods
 

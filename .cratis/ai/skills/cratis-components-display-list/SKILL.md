@@ -1,6 +1,6 @@
 ---
 name: cratis-components-display-list
-description: Use when showing the rows of a generated Arc query as a list screen or table with Cratis Components — DataPage (toolbar actions, table, details pane), query-bound DataTables, DataTableCore over rows the host already holds, columns, selection, column filters, search, paging and server-side sort, filter and search. Not for declaring or paging the backend query (use cratis-arc-expose-query and cratis-arc-page-query), hand-written query markup or hooks (use cratis-arc-react-bind-slice), grouped cards or dated snapshots (use cratis-components-explore-data), or forms that collect command input (use cratis-components-submit-form).
+description: Use when building a list or table from a generated live or snapshot Arc collection query, or from rows the host already holds, with Cratis Components — DataPage (toolbar actions, table, details pane), query-bound DataTables, DataTableCore over rows the host already holds, columns, selection, column filters, search, paging and server-side sort, filter and search. Not for declaring or paging the backend query (use cratis-arc-expose-query and cratis-arc-page-query), hand-written query markup or hooks (use cratis-arc-react-bind-slice), grouped cards or dated snapshots (use cratis-components-explore-data), or forms that collect command input (use cratis-components-submit-form).
 compatibility: Requires react, @cratis/components and @cratis/arc.react.
 ---
 

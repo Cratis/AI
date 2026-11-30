@@ -97,24 +97,28 @@ A rejected forwarded credential leaves the request anonymous; it does not veto a
 
 ## Identity details
 
-Implement `IProvideIdentityDetails` when the frontend needs more than the principal carries. Arc discovers it; when several exist, select one with `options.IdentityDetailsProvider`.
+Implement `IProvideIdentityDetails<TDetails>` when the frontend needs more than the principal carries. Arc discovers it; when several exist, select one with `options.IdentityDetailsProvider`.
 
 ```csharp
 using Cratis.Arc.Identity;
 
-public class StaffDetailsProvider(IStaffDirectory directory) : IProvideIdentityDetails
+public record StaffDetails(string DisplayName, string? Depot, string Department);
+
+public class StaffDetailsProvider(IStaffDirectory directory) : IProvideIdentityDetails<StaffDetails>
 {
     public async Task<IdentityDetails> Provide(IdentityProviderContext context)
     {
         var member = await directory.Find(context.Id);
-        return new IdentityDetails(member is not null, new { DisplayName = context.Name, Depot = member?.Depot });
+        var department = context.Claims.FirstOrDefault(claim => claim.Key == "department").Value ?? string.Empty;
+        return new IdentityDetails(member is not null, new StaffDetails(context.Name.Value, member?.Depot, department));
     }
 }
 ```
 
 - `IdentityProviderContext` carries `Id` (the `sub` claim, `unknown` when absent), `Name` and `Claims`.
+- `Claims` is an `IEnumerable<KeyValuePair<string, string>>`: the key is the claim type and the value the claim value. Read `.Key` and `.Value`; these are not `System.Security.Claims.Claim` objects, so there is no `.Type`. `KeyValuePair` is a struct: `FirstOrDefault(...)` never returns null, so write `.Value`, not `?.Value`, and treat a null `Value` as "claim absent".
+- The type argument declares the shape of the details. When discovery exposes `/.cratis/identity-details/schema`, that endpoint describes the shape. Import the generated TypeScript type instead of declaring a frontend copy. The non-generic `IProvideIdentityDetails` has the same `Provide` method but gives the frontend no generated type.
 - `IdentityDetails(IsUserAuthorized, Details)`: `false` makes `/.cratis/me` answer 403. That gates application entry in the frontend only; it adds no claims and protects no command or query.
-- Implement `IProvideIdentityDetails<TDetails>` to give the details a declared type, which also describes them at `/.cratis/identity-details/schema`.
 - `/.cratis/me` returns 401 without an authenticated principal. Responses are per user and sent with `Cache-Control: no-store, private`; do not let a shared cache override that.
 - Without a custom provider, authenticated callers pass with empty details.
 

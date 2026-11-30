@@ -4,7 +4,24 @@ Start with a mapped Arc operation and a host that validates credentials and supp
 
 ## Protect the operation
 
-Add `[Cratis.Arc.Authorization.Authorize]` to the command type for sign-in. Put it on a read-model type for a shared query rule. An operation with no declaration and no fallback is open. With `using Cratis.Arc.Authorization;`, choose a different declaration only when needed:
+Add `[Authorize]` from `Cratis.Arc.Authorization` to the command type for sign-in. Put it on a read-model type for a shared query rule. An operation with no declaration and no fallback is open.
+
+```csharp
+using System;
+using Cratis.Arc.Authorization;
+using Cratis.Arc.Commands.ModelBound;
+
+[Command]
+[Authorize]
+public record ChangeShift(Guid ShiftId, DateTimeOffset Start)
+{
+    public void Handle(IShiftStore shifts) => shifts.Reschedule(ShiftId, Start);
+}
+
+public interface IShiftStore { void Reschedule(Guid id, DateTimeOffset start); }
+```
+
+Choose a different declaration only when needed:
 
 - `[Roles("dispatcher", "supervisor")]` or `[Authorize(Roles = "dispatcher,supervisor")]`: either role suffices. Stacked attributes must **all** pass.
 - `[Authorize(Policy = "owns-shift")]`: evaluate the registered decision below. `[Authorize(AuthenticationSchemes = "StaffBearer")]` selects a registered ASP.NET Core scheme instead of trusting the default identity; comma-separate multiple schemes.
@@ -13,7 +30,7 @@ Add `[Cratis.Arc.Authorization.Authorize]` to the command type for sign-in. Put 
 - `[Cratis.Arc.Identity.Approvals.RequiresApproval]` marks a command (inherited by derived types) as needing approval after authorization and validation. Without an installed approval package, execute and validate are refused as unauthorized (403) and neither `Provide` nor `Handle` runs; custom pipelines and controller actions always refuse marked commands. An application cannot supply the approval flow itself.
 - On ASP.NET Core, `Microsoft.AspNetCore.Authorization.AuthorizeAttribute` and `AllowAnonymousAttribute` on a model-bound operation are honoured too: authentication, roles, policies and schemes. Prefer Arc's attributes; the standalone Core host ignores the Microsoft ones.
 
-Exercise the actual pipeline with no credential, a wrong role and the required role. An Arc refusal sets `IsAuthorized` false (HTTP 403 for an unauthorized command result); host middleware may challenge earlier. Verify no protected rows or effects on refusal.
+Exercise the actual pipeline with no credential, a wrong role and the required role. An Arc refusal returns a `CommandResult` or `QueryResult` with `IsAuthorized` false (HTTP 403 for an unauthorized command result) and `AuthorizationFailureReason`, a `string` that is empty unless the refusal supplied a reason; report that reason rather than inventing one. Host middleware may challenge earlier. Verify no protected rows or effects on refusal.
 
 ## Register a policy or fallback
 
@@ -54,9 +71,22 @@ public sealed class StaffBaseline : IFallbackAuthorizationEvaluator
 
 The type overload covers commands; query methods combine type and method fallbacks from all evaluators only when neither member declares access. For custom declaration attributes use `IAuthorizationAttributeEvaluator`, not a fallback. Protect direct MVC routes separately, e.g. `builder.Services.AddAuthorization(o => o.FallbackPolicy = o.DefaultPolicy);` for sign-in on endpoints without a declaration.
 
-## Shared and live decisions
+## Custom authorization filter
 
-See [Filter, row and delivery examples](csharp-query-security.md) when a declaration does not capture the whole decision.
+For a rule that attributes and policies cannot declare, or one shared by many operations, write a filter class. Arc discovers it; there is no registration call.
+
+- Commands: implement `IAuthorizationCommandFilter` (an `ICommandFilter` that runs before validation and ordinary filters). `Task<CommandResult> OnExecution(CommandContext context)` returns `CommandResult.Unauthorized(context.CorrelationId, "reason")` to deny and `CommandResult.Success(context.CorrelationId)` to pass.
+- Queries: implement `IAuthorizationQueryFilter`. `Task<QueryResult> OnPerform(QueryContext context)` returns `QueryResult.Unauthorized(context.CorrelationId, "reason")` or `QueryResult.Success(context.CorrelationId)`.
+
+A filter returns Arc's `CommandResult` or `QueryResult`, not an `AuthorizationResult`; that type is what a command's `Handle` returns for a refusal it decides itself. See [Filter, row and delivery examples](csharp-query-security.md) for complete filters, row narrowing and live-delivery guards.
+
+## Common mistakes
+
+- Importing both `Cratis.Arc.Authorization` and `Microsoft.AspNetCore.Authorization` in one file makes `[Authorize]` and `[AllowAnonymous]` ambiguous. Import only Arc's namespace in command and query files.
+- Expecting stacked attributes to mean "any of": roles inside one attribute are alternatives, separate attributes must all pass.
+- Assuming a query method's own declaration adds to the read model's: it replaces it.
+- Reporting a denial as a validation error or an exception. Return an unauthorized result from a filter, or `AuthorizationResult.Failure(...)` from the command.
+- Testing the handler directly. Neither attributes nor filters run outside the pipeline.
 
 ## Trusted background work
 

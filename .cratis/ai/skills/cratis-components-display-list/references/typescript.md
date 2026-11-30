@@ -30,6 +30,7 @@ import { CratisComponentsProvider } from '@cratis/components';
 Pass the generated query **class**, a stable `dataKey`, and one `Column` per value. Give `DataPage` its type arguments (query, row, arguments; `object` for a query without parameters) so `item`, `event.value` and `body` rows are typed; otherwise rows are typed as `object`.
 
 ```tsx
+import { DataPage, Column } from '@cratis/components/DataPage';
 import { AllShipments } from './generated/Shipping/Tracking/AllShipments';
 import type { Shipment } from './generated/Shipping/Tracking/Shipment';
 

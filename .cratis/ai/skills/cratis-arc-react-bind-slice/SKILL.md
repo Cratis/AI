@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-react-bind-slice
-description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, or reads identity, availability or slice context in React. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
+description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, coordinates several command editors with one Save/Discard (CommandScope), or reads identity, availability or slice context in React. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
 compatibility: Requires react, react-dom, reflect-metadata, @cratis/arc, @cratis/arc.react and @cratis/fundamentals, plus proxies generated for React.
 ---
 
@@ -59,7 +59,7 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 | `origin` | Backend on another origin. |
 | `httpHeadersCallback` | Extra headers (tenant, locale, bearer), read per request by snapshot queries, commands, identity, Polling and the server-sent-events hub's subscribe calls. Event streams and WebSockets carry none: authenticate live queries with cookies, an `eventSourceFactory`, or Polling. Keep the function stable. |
 | `development` | Defers view-model disposal so StrictMode remounts keep their instance. |
-| `detailsType` | Class whose decorated fields type the identity's application details. |
+| `detailsType` | Prefer the generated class whose decorated fields type the identity's application details. |
 | `queryTransportMethod` | Server-sent events through a shared hub (default), WebSocket, or Polling. Polling only when long-lived connections are cut or the backend scales to zero; updates lag by the interval. |
 | `queryConnectionCount` | Pooled hub connections (server-sent events cap at four). Raise only for a proven bottleneck. |
 | `queryDirectMode` | Each observable query on its own route instead of the hub, over server-sent events or WebSocket per the transport. Polling is always per query. |
@@ -167,7 +167,7 @@ A part is a generated proxy (class or instance) carrying its part, or a full ser
 - Closing a dialog by waiting for a list to grow, or inserting the new row by hand.
 - Sending a caller identifier from a form. The server takes the caller from the real identity.
 - Setting the host's `basePath`: it configures nothing. Use `apiBasePath` for requests and the router's basename for routes.
-- Editing generated proxies; they are regenerated, so change the backend type.
+- Editing generated proxies: change the backend contract, regenerate, then type-check the client.
 
 ## Related skills
 

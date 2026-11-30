@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-author-extension
-description: Use when creating, changing, verifying, signing or publishing a reusable Screenplay extension package (contract.play, a backend that realizes abilities, triggers and webhooks, frontend components), or when pointing a model's system at a package and locking, restoring or updating it. Not for an integration only one application needs (declare the system's abilities in the model), nor for modeling the workflows or translations that use an ability (use cratis-screenplay-model-automation or cratis-screenplay-model-translation).
+description: Use when implementing the backend handler for a Screenplay system ability (effect class, outcomes and reconciliation), creating or publishing a reusable extension package, or when pointing a model's system at a package and locking, restoring or updating it. Not for an integration only one application needs (declare the system's abilities in the model), nor for modeling the workflows or translations that use an ability (use cratis-screenplay-model-automation or cratis-screenplay-model-translation).
 compatibility: Requires the Cratis CLI and Bash; a backend needs the toolchain of its language (.NET, Node.js, a JVM or Go).
 ---
 

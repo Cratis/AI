@@ -76,3 +76,20 @@ Only the `AppendResult` of the original write can wait, through `result.waitForC
 - Single-observer subscription lookup on `store.observers` itself: use the reactor, reducer or projection state facade; otherwise inspect the observer in Workbench.
 - Observer owner, installed event types/generations, replayability and running-state transition time on inspection records: check the deployed definition and scoped operator diagnostics; don't infer policy or timing from `runningState`.
 - Failure resolution, partition quarantine flags and attempt kind on failure records: use scoped operator diagnostics, or report unknown. Don't infer an unresolved failure from history, classify raw message text, or supply a made-up kind to the local summary script.
+
+## Recover a failed partition
+
+After repair and authorization, use the decorated reactor class and the partition from `getFailedPartitionsFor`. Use a bare ID only for a locally known registration on the intended sequence: an unknown ID falls back to the event log. If neither is available, use the CLI or Workbench.
+
+```ts
+import type { IEventStore } from '@cratis/chronicle';
+import type { Constructor } from '@cratis/fundamentals';
+
+export async function retry(store: IEventStore, reactor: Constructor, partition: string) {
+    return await store.reactors.retryFailedPartition(reactor, partition);
+}
+```
+
+`PartitionRetryOutcome.Started` and `.Accepted` are not completion. `PartitionNotFound` means no matching failure; `ObserverQuarantined` and `PartitionQuarantined` require operator attention to the indicated fence; `Unknown` is inconclusive. Re-read `await store.reactors.getFailedPartitionsFor(reactor)`. Reducers also expose `retryFailedPartition`.
+
+**Common mistakes:** Don't substitute fast-forward for retry. Don't discard a replay job ID: `await store.reactors.replay(id)` returns `{ started, jobId? }`, while `await store.projections.replayForModel(Model)` returns a `JobId`; follow an actual ID with `await store.jobs.getJob(jobId)`.

@@ -1,6 +1,6 @@
 ---
 name: cratis-technical-examples
-description: Use when writing, changing or reviewing a Cratis code example, client snippet, sample, tutorial step or command-and-output pair that must compile, run and match the latest released API. Not for a page's structure, frontmatter, links or tab-macro placement (use cratis-engineering-docs-authoring) or for planning a reader journey or series (use cratis-documentation-writing).
+description: Use when writing, changing or reviewing a Cratis code example, client snippet, sample, tutorial step or command-and-output pair that must compile, run and match the latest released API. For application or operations code, use the owning feature skill instead. Not for a page's structure, frontmatter, links or tab-macro placement (use cratis-engineering-docs-authoring) or for planning a reader journey or series (use cratis-documentation-writing).
 license: MIT
 metadata:
   cratis-hint-paths: "**/Samples/**/*.{cs,ts,tsx}"

@@ -1,6 +1,59 @@
 # Acceptance evidence in a .NET host
 
-Use these in-process APIs only when a .NET tool or test must compute acceptance evidence itself. The Screenplay CLI remains the default; it runs the same comparison, baseline check and manifest export. Everything here is in the `Cratis.Screenplay` package. Names in the examples are illustrative.
+## Contents
+
+- Check folder source diagnostics
+- Open a model root
+- Compare two revisions
+- Check released event revisions
+- Project the agent allowlist
+- Check generated values against their rules
+- Run one specification
+
+Use these in-process APIs only when a .NET tool or test must compute acceptance evidence itself. The Screenplay CLI remains the default; it runs the same comparison, baseline check and manifest export. Use `Cratis.Screenplay`; scoped validation also requires `Cratis.Screenplay.Mcp`. Names in the examples are illustrative.
+
+## Check folder source diagnostics
+
+This source-diagnostics gate compiles the folder as one application. It does not replace the CLI acceptance gate. This console entry point accepts a folder and an optional case-sensitive dotted scope:
+
+```csharp
+using System;
+using System.Linq;
+using Cratis.Screenplay.Completeness;
+using Cratis.Screenplay.Files;
+using Cratis.Screenplay.Mcp;
+
+if (args.Length is < 1 or > 2) return 2;
+var checks = CompletenessChecks.All;
+if (args.Length == 2)
+{
+    if (!ScopedDiagnostics.TryValidate(args[0], args[1], checks, out var report, out var error))
+    {
+        Console.Error.WriteLine($"{error.Kind}: {error.Message}");
+        return 1;
+    }
+    foreach (var d in report.Diagnostics) Console.WriteLine($"{d.Severity} {d.Code}: {d.Message}");
+    return report.WholeApplicationErrorCount == 0 ? 0 : 1;
+}
+
+var compilation = new PlayFileCompiler().CompileFolder(args[0]);
+if (!compilation.Sources.Any())
+{
+    Console.Error.WriteLine("No model sources found.");
+    return 1;
+}
+var result = compilation.Result;
+foreach (var d in result.Diagnostics) Console.WriteLine($"{d.Severity} {d.Code}: {d.Message}");
+if (!result.Success) return 1;
+foreach (var d in ModelCompleteness.Check(result, checks)) Console.WriteLine($"{d.Severity} {d.Code}: {d.Message}");
+return 0;
+```
+
+**Common mistakes**
+
+- `CompileFolder` is synchronous; `.Result` is the merged compilation, not a task.
+- Empty completeness findings do not prove successful compilation: the check skips invalid source. `All` enables opt-in structural checks; their warnings and information do not prove runtime behavior.
+- `TryValidate` returning true means the scope resolved, not that it passed. Scoped diagnostics include direct dependents, not all transitive dependents; use whole-application counts for a whole-model gate. Apply any warnings-as-errors policy separately.
 
 ## Open a model root
 

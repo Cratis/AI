@@ -3,7 +3,18 @@
 Reference `Cratis.Chronicle` in the connected backend. Use a registered event type as the first parameter of a public method on a concrete `IReactor` in a discovered assembly. Names below are illustrative. Register application dependencies such as `services.AddScoped<ICarrier, Carrier>();` in the host; Chronicle discovers the reactor, not the carrier's receipt protocol.
 
 ```csharp
+using System.Threading.Tasks;
+using Cratis.Chronicle.Events;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Chronicle.Reactors;
+
+[EventType]
+public record ParcelDispatched(string TrackingNumber, string DepotId);
+
+public interface ICarrier
+{
+    Task Notify(string trackingNumber, IdempotencyKey key);
+}
 
 [Reactor("carrier-notice")]
 [StartAtTail]
@@ -52,3 +63,8 @@ For runtime schemas use `await reactors.Register(id, b => b.WithEventType(eventT
 `[OnceOnly]` on the reactor excludes the whole observer from replay; on a method it skips that method during replay. Neither prevents retry. To substitute replay behavior, add e.g. `[Replay] public Task Rebuild(ParcelDispatched fact) => cache.Restore(fact);`. A replay method may also bind a type without a live handler. Otherwise ordinary replayable handlers run. For lifecycle callbacks implement `ICanBeNotifiedWhenReplay` (`Task BeginReplay()`, `Task EndReplay()`) or `ICanBeNotifiedWhenPartitionReplayed` (`Task BeginReplayPartition(Partition partition)`, `Task EndReplayPartition(Partition partition)`).
 
 See [Returned events and command outcomes](csharp-outputs.md) for derived facts, routing, guarded appends and custom return values. If the activation is not domain history, [record an occurrence](csharp-occurrences.md) instead. See [Pages and recovery](csharp-pages.md) for batch processing, capacity, waits, repair and view-change reactions.
+
+## Common mistakes
+
+- Return or await the receiver’s task; starting it and returning acknowledges too soon.
+- Do not rely on `[OnceOnly]` for deduplication: a failed delivery can retry outside replay.

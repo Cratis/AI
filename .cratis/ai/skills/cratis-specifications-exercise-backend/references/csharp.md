@@ -4,6 +4,7 @@
 
 - Setup
 - Default path: refuse an invalid command
+- Common mistakes
 - Command scenario
 - Command result assertions
 - Appended events
@@ -38,7 +39,7 @@ Write specs with `Cratis.Specifications` and the runner package the repository a
 
 ## Default path: refuse an invalid command
 
-This example assumes `RegisterCarrier` takes the source ID and name, and its required-name rule sets `WithState(_ => "name-required")` on the rule for `name`. Another registration is seeded so earlier history is distinguishable from this command's work.
+Seed another registration so earlier history is distinguishable from this command’s work.
 
 ```csharp
 using System.Linq;
@@ -48,19 +49,34 @@ using Cratis.Arc.Commands;
 using Cratis.Arc.Testing.Commands;
 using Cratis.Arc.Validation;
 using Cratis.Specifications;
-using Shipping.Features.Carriers;
-using Shipping.Features.Carriers.Registration;
+using Cratis.Arc.Commands.ModelBound;
+using Cratis.Chronicle.Events;
+using FluentValidation;
 using Xunit;
 
 namespace Shipping.Specs.for_RegisterCarrier;
+
+[EventType]
+public record CarrierRegistered(string Name);
+
+[Command]
+public record RegisterCarrier(EventSourceId Id, string Name)
+{
+    public CarrierRegistered Handle() => new(Name);
+}
+
+public class RegisterCarrierValidator : CommandValidator<RegisterCarrier>
+{
+    public RegisterCarrierValidator() => RuleFor(c => c.Name).NotEmpty().WithState(_ => "name-required");
+}
 
 public class when_submitting_an_empty_name : Specification
 {
     readonly CommandScenario<RegisterCarrier> _scenario = new();
     CommandResult _result = null!;
 
-    void Establish() => _scenario.Given.ForEventSource(CarrierId.New()).Events(new CarrierRegistered("Aster"));
-    async Task Because() => _result = await _scenario.Execute(new RegisterCarrier(CarrierId.New(), ""));
+    void Establish() => _scenario.Given.ForEventSource(EventSourceId.New()).Events(new CarrierRegistered("Aster"));
+    async Task Because() => _result = await _scenario.Execute(new RegisterCarrier(EventSourceId.New(), ""));
     void Destroy() => _scenario.Dispose();
 
     [Fact] void should_be_authorized() => _result.ShouldBeAuthorized();
@@ -76,6 +92,12 @@ The stable `State` distinguishes the required-name rule from other rules on the 
 For the accepted case, when the handler decides something, assert `_result.ShouldBeSuccessful()` and `await _scenario.ShouldHaveAppendedEvent<RegisterCarrier, CarrierRegistered>(id, e => e.Name == "Aster")`.
 
 Await every assertion that returns `Task`. Chronicle's analyzer reports a Cratis `Should...` assertion whose returned task is discarded as error `CHR0039`: its failure may be carried on a task nobody observes, so the spec could pass regardless of behaviour. Some of these assertions happen to throw before returning; await them all the same. A failed assertion throws its own exception type whose message states what was expected: `CommandResultAssertionException`, `CommandAuthorizationAssertionFailed`, `AppendResultAssertionException`, `EventSequenceAssertionException`, `ReadModelAssertionFailed`, `ReactorSideEffectAssertionException`, `BatchPartitionOutcomeAssertionException` or `OccurrenceScenarioAssertionFailed`. Let it fail the spec, never catch it.
+
+## Common mistakes
+
+- Preserve existing placement and any `#if DEBUG` guards when extending co-located specs; a new case does not need a new project.
+- An unauthorized caller never proves a validation rule. Give that case the required role; exercise denial separately.
+- Command and query Chronicle givens are synchronous; read-model scenario event givens return a task.
 
 ## Command scenario
 

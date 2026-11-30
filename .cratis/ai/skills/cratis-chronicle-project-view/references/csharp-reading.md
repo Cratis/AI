@@ -94,6 +94,8 @@ Check `result.IsSuccess` before waiting and `completion.IsSuccess` before queryi
 | `GetFailedPartitionsFor<TProjection>()`, `GetFailedPartitionsForModel<TReadModel>()` | Partitions that stopped on a failing event. |
 | `GetProjectionIdFor<TProjection>()`, `GetProjectionIdForModel<TReadModel>()` | The deployed projection id. |
 
+After an authorized replay, reject `JobId.NotSet`: there is no accepted job to wait for. With `using Cratis.Chronicle.Jobs;`, call `var job = await eventStore.Jobs.WaitTillJobCompletesOrIsDeleted(jobId, timeout);`. A timeout is inconclusive. If a job is returned, require `job.Status == JobStatus.CompletedSuccessfully`. The command job can disappear and its completion means the replay started, not that the rebuild finished. In either case, wait with a deadline for the target projection to leave replay and handle the expected position, check its failed partitions, and read back the expected rebuilt result.
+
 Diagnosis of a stuck or failed projection is taught by `cratis-chronicle-inspect-observer`.
 
 ## Ad-hoc declaration query

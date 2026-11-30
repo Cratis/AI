@@ -80,7 +80,7 @@ could not verify instead of assuming it is ready.
 
 1. **Collect the inputs.** The destination's rules, the facts from their owning source (release
    notes, documentation, a tested example), the account, the named author, and the one point
-   the post makes. Done when the rules are known, every claim maps to a source, and the author
+   the post makes. For a feature claim, open the owning feature skill or release notes first. Carry over the default, whether it requires opt-in, and any limit that qualifies the claim. The request alone is not evidence. Done when the rules are known, every claim maps to a source, and the author
    is named; otherwise stop (see Stop conditions).
 2. **Write the opening.** Draft directly unless the owner chose Direct Content Studio (see
    Direct Content Studio in the capability catalog). Lead with a complete, specific, true

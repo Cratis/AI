@@ -14,7 +14,7 @@ For Chronicle or Arc shared pages, validate the client snippets with `validate-c
 
 ## CLI registration
 
-Read [CLI registration](csharp-cli-registration.md) when changing the `cratis` command tree, options, help, completion or `llm-context`.
+Read [CLI registration](csharp-cli-registration.md) when adding or changing a `cratis` command: its settings, body, output, exit codes, saved configuration, help, completion or `llm-context`.
 
 ## Arc MCP
 

@@ -147,6 +147,7 @@ export class ActivePermit {
 
 - Use `@readModel()` from `@cratis/arc.core`. `@fromEvent` copies matching properties; richer
   projections are in `cratis-chronicle-project-view`.
+- For a hand-written live list, return an RxJS `BehaviorSubject<T[]>` seeded with the current list; see `cratis-arc-expose-query`. For React, use `cratis-components-display-list` for `DataPage` or `DataTableForQuery`, and `cratis-components-submit-form` for `CommandDialog`.
 - Reducer: `@reducer('', undefined, Model)` class with methods named the camelCase event name returning
   the next state (or `@handles(EventType)`).
 - `ChronicleReadModels`: `getById`/`findInstanceById` (or `null`), `getAll`, `observeAll(type, key?)`,

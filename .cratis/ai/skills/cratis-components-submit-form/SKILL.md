@@ -1,6 +1,6 @@
 ---
 name: cratis-components-submit-form
-description: Use when a screen collects input for a generated Arc command and submits it with Cratis Components — a create or edit dialog, an inline form, a multi-step wizard, generated fields, typed field controls, seeding values, validation timing, confirming before execution or controlling what closes the dialog. Not for a plain yes/no, busy or non-command dialog (use cratis-components-coordinate-feedback).
+description: Use when a screen collects input for a generated Arc command and submits it with Cratis Components — a create or edit dialog, an inline form, a multi-step wizard, generated fields, typed field controls, seeding values, validation timing, confirming before execution or controlling what closes the dialog. For one Save/Discard across independent command editors use cratis-arc-react-bind-slice (CommandScope). Not for a plain yes/no, busy or non-command dialog (use cratis-components-coordinate-feedback).
 compatibility: Requires react, @cratis/components, @cratis/arc.react and @cratis/fundamentals.
 ---
 

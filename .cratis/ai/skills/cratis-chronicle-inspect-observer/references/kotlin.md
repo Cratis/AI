@@ -89,3 +89,9 @@ These change kernel state. Run one only after the operator has chosen it from th
 - Namespace-wide failed-partition listing — inspect Failed partitions in Workbench or query each relevant registered ID.
 - Resolution and partition-quarantine flags, and structured attempt kind — consult operator diagnostics; report unavailable fields as unknown. Observer quarantine is not a partition status, and message text is not a reliable classifier.
 - Append-completion wait — compare the observer's last handled position with the accepted position and read its failed partitions as above; never append again to obtain a result.
+
+## Recover a failed partition
+
+After repair and authorization, `store.failedPartitions.retry(observerClass, partition)` targets the sequence declared by the reactor or reducer class. The ID overload defaults to the event log; pass the declared `EventSequenceId` for another sequence. Both return `Unit`, not a retry outcome. Re-read `store.failedPartitions.getFor(observerClass)` and check progress for the same partition.
+
+**Common mistakes:** Don't infer acceptance or delivery from normal return. These client services expose neither replay initiation nor quarantine clearance; use authorized CLI or Workbench operations, not `fastForward`, which skips pending work.
