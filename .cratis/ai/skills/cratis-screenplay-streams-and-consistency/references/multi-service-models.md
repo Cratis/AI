@@ -161,7 +161,7 @@ origins into one capture per origin (`PLAY0687`). Chronicle realizes one capture
   then the same for `Billing`. `--name` is the application identity and becomes the
   Chronicle event-store name and the MongoDB database name, so it must equal every
   consumer's `from "…"` origin.
-- Stage now renders bounded inbound source-event captures and outbound
+- Stage renders bounded inbound source-event captures and outbound
   public-event projections; unsupported foreign/public/Translate uses retain
   STAGE-ESM-032/033/024. Use the `cratis-stage-render-slice` skill (in `cratis/stage`) to render admitted modules with `--scope` and identify refused scope. For a refused integration, gap-fill against the model using the `cratis-chronicle-publish-contract` skill (in `cratis/chronicle`).
   A semantic Host's seeded foreign facts/local public appends are not proof of

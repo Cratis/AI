@@ -12,4 +12,4 @@ List the qualified declaration, expected decision or state change, and the witne
 | Projection | Changed values and consequential preserved values. |
 | `remove with` | Removed row and a row that survives. |
 
-For each obligation record one status: **named spec** (exact address), **domain-based exemption** (owner-approved reason), **open**, **question** (owner decision needed), or **gap** (including an unsupported engine). A declaration alone never counts as a witness.
+For each obligation record one status: **named spec** (exact address), **domain-based exemption** (owner-approved reason), **open**, **question** (owner decision needed), or **gap** (including an unsupported engine). Availability and suspension are host checks, not reference-evaluator gate witnesses. A declaration alone never counts as a witness.

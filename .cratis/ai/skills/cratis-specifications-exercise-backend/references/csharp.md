@@ -12,17 +12,19 @@
 | The effect a reactor returns | `ReactorScenario<TReactor>` | `Cratis.Chronicle.Testing` |
 | Discovery, persistence or observer delivery | A running store | `Cratis.Chronicle.XUnit.Integration.v3` |
 
-`Cratis.Testing` is a meta package that brings the Arc and Chronicle testing packages together. Use the versions that match the application's Arc and Chronicle packages.
+`Cratis.Testing` is a meta package that brings the Arc and Chronicle testing packages together.
 
 ## Reject an empty author name
 
-Reference the application, `Cratis.Arc.Chronicle.Testing`, `Cratis.Specifications.XUnit.v3` and the repository's xUnit v3 test setup in the spec project. This example assumes `RegisterAuthor` takes the source ID and name, and its validator rejects an empty name with `Name is required`. Another registration is seeded to tell earlier history from this command's work.
+Reference the application, `Cratis.Arc.Chronicle.Testing`, `Cratis.Specifications.XUnit.v3` and the repository's xUnit v3 test setup in the spec project. This example assumes `RegisterAuthor` takes the source ID and name, and its validator reports a rule violation on `name` for empty input. Another registration is seeded to tell earlier history from this command's work.
 
 ```csharp
+using System.Linq;
 using System.Threading.Tasks;
 using Cratis.Arc.Chronicle.Testing.Commands;
 using Cratis.Arc.Commands;
 using Cratis.Arc.Testing.Commands;
+using Cratis.Arc.Validation;
 using Cratis.Specifications;
 using Library.Features.Authors;
 using Library.Features.Authors.Registration;
@@ -40,12 +42,13 @@ public class when_submitting_an_empty_name : Specification
     void Destroy() => _scenario.Dispose();
 
     [Fact] public void should_refuse_registration() => _result.ShouldNotBeSuccessful();
-    [Fact] public void should_explain_the_refusal() => _result.ShouldHaveValidationErrorFor("Name is required");
+    [Fact] public void should_report_the_name_rule() => Assert.Contains(
+        _result.ValidationResults, _ => _.Reason == ValidationResultReason.Rule && _.Members.Contains("name"));
     [Fact] public async Task should_not_append_an_event() => await _scenario.ShouldNotHaveAppendedEvents();
 }
 ```
 
-Run the spec project; all three facts pass. If `should_explain_the_refusal` fails while `should_refuse_registration` passes, something other than the name rule refused the command: read [csharp-command-results.md](csharp-command-results.md) for the reason assertions.
+Run the spec project; all three facts pass. If `should_report_the_name_rule` fails while `should_refuse_registration` passes, something other than the name rule refused the command: read [csharp-command-results.md](csharp-command-results.md) for the reason assertions.
 
 If the handler decides which author receives the event, exercise that accepted case once with the requested `id` and `"Aster"`. Check `result.ShouldBeSuccessful()` and await `scenario.ShouldHaveAppendedEvent<RegisterAuthor, AuthorRegistered>(id, e => e.Name == "Aster")`.
 

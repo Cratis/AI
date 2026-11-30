@@ -1,3 +1,11 @@
 # Switch collections without stranding existing projections
 
-Check the writer's naming policy and the collection selected by the Spring Data `@Document` mapping. After a rename, replay into the new collection and compare a known tenant's reads before switching the repository and retiring the old collection. Do not test only a fresh empty database: a mapping change does not rename persisted collections.
+Check the writer’s naming policy and compare it with the collection selected by
+Spring Data `@Document`. A native tenant-bound collection uses the kernel-aligned
+naming policy; the mapped Spring Data access uses the document mapping. For
+example, the native policy pluralizes `Person` as `People`.
+
+When renaming a live projection collection, rebuild or replay into the new
+collection. Compare a known tenant’s existing reads before switching the reader
+or retiring the old collection. A mapping change does not move stored data; an
+empty test database cannot prove continuity for an existing projection.

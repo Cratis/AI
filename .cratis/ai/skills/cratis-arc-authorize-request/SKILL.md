@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-authorize-request
-description: Use when a developer needs to require sign-in or restrict an Arc command or query by role or policy. Not for selecting a tenant.
+description: Use when a developer needs to require sign-in or restrict an Arc command or query by role or policy. Not for selecting a tenant (use cratis-arc-isolate-tenant).
 compatibility: Requires an Arc backend whose host already authenticates callers.
 ---
 
@@ -16,7 +16,7 @@ The artifact being changed selects the one reference to read: `*.csproj` → [C#
 
 ## Expected outcome
 
-Execute through the pipeline as an anonymous caller, a signed-in caller without the requirement and one with it. The first two are refused and write nothing; the third succeeds. Check the server verdict rather than whether the UI shows a control.
+Execute through the pipeline. For a sign-in requirement, the anonymous caller is refused and an authenticated caller succeeds. For a role or policy that also restricts authenticated callers, prove a signed-in nonmember is refused and an eligible caller succeeds. Refused calls write nothing or return no protected rows. Check the server verdict rather than whether the UI shows a control.
 
 Invocation authorization does not continually recheck a live subscription. The reference says whether the SDK can recheck each emission; otherwise reopen the subscription after access changes.
 

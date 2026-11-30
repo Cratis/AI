@@ -4,7 +4,7 @@
 
 - Read back the accepted registration
 - Read when an existing author registered
-- When it goes off the usual path
+- Choose a create-only append for an unused source
 - Related skills
 - Decide whether another append is safe
 - Observation commands
@@ -21,7 +21,7 @@ namespace Library.Features.Authors.Registration;
 
 1. For a writer, import `AuthorId` and `AuthorName` from Name a domain value (`cratis-fundamentals-name-value` skill in `cratis/fundamentals`). Reference `Cratis.Chronicle` in the backend. Keep the registration code in `Features/Authors/Registration/`.
 2. Mark the event `[EventType]`. The event-type ID is a plain string naming the schema, not the author. It defaults to the type name; if you rename the type later, retain its old ID with `[EventType("AuthorRegistered")]`.
-3. Inside Arc, return the fact from the handler (`cratis-arc-declare-command` skill in `cratis/arc/csharp`). Choose a guarded `IEventLog` append when the writer is standalone. Use the caller's `AuthorId` as the event source ID and return the append result.
+3. Inside Arc, return the fact from the handler (`cratis-arc-declare-command` skill in `cratis/arc/csharp`). For a standalone writer, append to `IEventLog`. Use the caller's `AuthorId` as the event source ID and return the append result.
 
 **Standalone writer only:**
 
@@ -29,25 +29,16 @@ namespace Library.Features.Authors.Registration;
 // Features/Authors/Registration/AuthorRegistry.cs
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.EventSequences;
-using Cratis.Chronicle.EventSequences.Concurrency;
 using Library.Features.Authors;
 
 namespace Library.Features.Authors.Registration;
 
 public class AuthorRegistry(IEventLog eventLog)
 {
-    public Task<AppendResult> Register(AuthorId authorId, AuthorName name)
-    {
-        var unused = new ConcurrencyScopeBuilder()
-            .ExpectingNoMatchingEvent()
-            .WithEventSourceId(authorId)
-            .Build();
-        return eventLog.Append(authorId, new AuthorRegistered(name.Value), concurrencyScope: unused);
-    }
+    public Task<AppendResult> Register(AuthorId authorId, AuthorName name) =>
+        eventLog.Append(authorId, new AuthorRegistered(name.Value));
 }
 ```
-
-The standalone writer is create-only: a freshly generated ID is not proof this history is unused. Its append condition checks for any prior event at that ID. If names must also be unique across authors, [add that constraint separately](../../cratis-chronicle-constrain-append/SKILL.md).
 
 ## Read back the accepted registration
 
@@ -79,12 +70,23 @@ public async Task<DateTimeOffset?> GetRegistrationTime(AuthorId authorId)
 
 Use the stored occurrence time, not the lookup time. If another writer permits multiple registrations per source, select the intended registration by sequence number instead of taking the single result.
 
-## When it goes off the usual path
+## Choose a create-only append for an unused source
 
-- **The create-only append was refused:** inspect `result.ConcurrencyViolation` and read `await eventLog.GetFromSequenceNumber(EventSequenceNumber.First, authorId)` before deciding whether to report an existing author or try again.
-- **The original outcome needs correcting:** append a correcting fact for that event source and preserve the original. Don't edit it in the event log.
+Choose this when the rule is that the author's entire history in this sequence must be empty at the instant of append. A freshly generated ID is not proof. Import `Cratis.Chronicle.EventSequences.Concurrency` and replace the plain append with:
+
+```csharp
+var unused = new ConcurrencyScopeBuilder()
+    .ExpectingNoMatchingEvent()
+    .WithEventSourceId(authorId)
+    .Build();
+return eventLog.Append(authorId, new AuthorRegistered(name.Value), concurrencyScope: unused);
+```
+
+This scope checks any prior event for that source, regardless of type. Do not use it if prior unrelated events are legal. If names must be unique across authors, [add that constraint separately](../../cratis-chronicle-constrain-append/SKILL.md). On `result.ConcurrencyViolation`, read `await eventLog.GetFromSequenceNumber(EventSequenceNumber.First, authorId)` before deciding how to report the conflict.
 
 ## Related skills
+
+To correct a stored fact, append a correcting fact for the same source instead of editing the original.
 
 - [Evolve an event](../../cratis-chronicle-evolve-event/SKILL.md) before changing a stored payload's shape.
 - [Protect personal data](../../cratis-chronicle-protect-personal-data/SKILL.md) before recording identifying member details.
@@ -94,9 +96,9 @@ Use the stored occurrence time, not the lookup time. If another writer permits m
 
 ## Decide whether another append is safe
 
-Distinguish a confirmed refusal from `AppendOutcomeUnknown`: the latter may already have committed. If using keyed retry, preserve the key, route and prepared content. Never retry unkeyed because the key was refused. `ConstraintIndexUnavailable` wrote nothing; wait for repair and retry that attempt unchanged. `Prepare` and `VerifyContent` compare content at a known position, not whether a logical request executed exactly once. `Unavailable` is inconclusive. Named tags are metadata, not payload fields; authorize metadata reads even if they exclude content.
+Distinguish a confirmed refusal from `AppendOutcomeUnknown`: the latter may already have committed. If using keyed retry, preserve the key, route and prepared content. Never retry unkeyed because the key was refused. `ConstraintIndexUnavailable` wrote nothing; wait for repair and retry that attempt unchanged. `Prepare` and `VerifyContent` compare content at a known position, not whether a logical request executed exactly once. `Equal` confirms matching content, `Different` means investigate the occupying event, and `Unavailable` (for example after erasure, after revision, or on SQL storage) establishes neither a duplicate nor a missing append. Do not retry or revise based on an inconclusive comparison. Named tags are metadata, not payload fields; authorize metadata reads even if they exclude content.
 
-For a lost batch reply (client 19.92.0+, kernel 19.91.0+), retain the prepared route, metadata, ordered payloads and stable operation key. Reissue the same call only to reconcile the uncertain attempt:
+For a lost batch reply, retain the prepared route, metadata, ordered payloads and stable operation key. Reissue the same call only to reconcile the uncertain attempt:
 
 ```csharp
 if (!log.SupportsIdempotentAppends) throw new NotSupportedException();
@@ -105,7 +107,7 @@ Task<AppendManyResult> Send() => log.AppendManyOnce(source, orderedEvents, opera
 
 `AppendManyOnce` derives each entry key with `IdempotencyKey.ForIndex(index)`; reordering or rebuilding changes the index-to-event binding. For a mixed-source batch, `EventForEventSourceId.IdempotencyKey` can be set per entry; any unkeyed entry has no duplicate protection. Inspect `AppendManyResult.Outcomes` in order. `Appended` and `AlreadyAppended` are accepted; `AlreadyAppendedAfterErasure` means do not recreate the event. `IdempotencyConflicts` are failures, not duplicate successes. `IdempotentAppendsNotSupported` refuses before sending, including for keyed appends staged in a unit of work or combined with effect receipts. Never fall back to an unkeyed retry.
 
-To preserve distinct guards for one source (Chronicle 19.84.0+), pass ordered pairs instead of a dictionary:
+To preserve distinct guards for one source, pass ordered pairs instead of a dictionary:
 
 ```csharp
 IEnumerable<KeyValuePair<EventSourceId, ConcurrencyScope>> guards =

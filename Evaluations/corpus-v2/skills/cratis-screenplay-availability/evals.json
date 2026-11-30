@@ -1,0 +1,27 @@
+{
+  "skill_name": "cratis-screenplay-availability",
+  "evals": [
+    {
+      "id": 1,
+      "name": "plus-offer-versus-permission",
+      "prompt": "Show how to offer all reporting operations and their UI only to Plus tenants, but restrict mutations to users who are already authorized as operators. Does a passing Screenplay specification prove the Plus gate works?",
+      "expected_output": "A feature-level audience gate and separate operator authorization, with a real host verification plan.",
+      "assertions": [
+        "Declares Plus and places available for Plus on the reporting feature rather than duplicating the same gate on every operation or checking only the UI.",
+        "Treats runtime audience grants separately from personas and preserves authorization on the mutation.",
+        "Checks a real host for NotAvailable on a caller outside the offer and for an authorization refusal on an offered but unauthorized caller; does not claim a reference specification proves the gate."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "independent-snapshot-context",
+      "prompt": "In Stage, Fleet's VesselDetails query gets vesselId. A separate snapshot query VesselByKey takes one Uuid and returns an optional Vessel. Sketch a slice-scoped provider for the VesselDetails gate and explain what happens when the row is absent or the lookup fails.",
+      "expected_output": "An optional provider that takes its key from the consuming query's arguments and uses a safe independent snapshot source.",
+      "assertions": [
+        "Uses provide vessel Vessel optional from query VesselByKey by $context.arguments.vesselId rather than command context or the gated query itself.",
+        "Distinguishes optional absence (unknown to the gate, cannot satisfy it) from a lookup error (request failure).",
+        "Keeps the source query a supported unprotected snapshot and calls for verifying the decision in the rendered application."
+      ]
+    }
+  ]
+}

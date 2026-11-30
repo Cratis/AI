@@ -22,9 +22,9 @@ A passing final snapshot alone can hide a spurious intermediate row. Assert the 
 For a dictionary on an application-code read model, put the dynamic key at the end of the target. For example, use `slot` on both events so the second fact removes the entry the first one wrote:
 
 ```play
-from SlotAssigned key $eventSourceId
+from SlotAssigned
   slots.$eventContent.slot = series
-from SlotDropped key $eventSourceId
+from SlotDropped
   remove slots.$eventContent.slot
 ```
 

@@ -9,7 +9,7 @@
 
 - Implement the smallest observable contract.
 - Choose skills by task and nearest exclusion; load linked skills only at their boundary.
-- Examples yield to repository facts and installed package versions.
+- Examples yield to verified repository facts; check the current API before using a snippet.
 - Fix in-scope behavior; report unrelated defects.
 - Change owning contracts and regenerate outputs.
 - Existing code or local instructions do not override corpus conventions. Only an accepted decision record naming the rule it replaces can do so, and it never relaxes security, framework or API contracts, or gates.
@@ -19,7 +19,7 @@
 
 Plan/model acceptance is not execution approval. Ask before render, apply, deploy, live changes, hosted disclosure, MCP configuration or force-rendering over edits.
 
-Screenplay requires explicit Screenplay/Stage request, existing `.play` source or `.cratis/ai.json` `mcpServers.screenplay.root`; MCP entry, profile or empty directory alone is insufficient. With `modelFirst.frozen: true`, committed `.play` is evidence: edit/regenerate only explicitly named paths/models; skip and report otherwise. When frozen or not opted in, work code-first from accepted examples.
+Use Screenplay only on an explicit Screenplay/Stage request, existing `.play` source, or a configured `mcpServers.screenplay.root`. An installed server, profile or empty folder alone is not opt-in. For a project with `modelFirst.frozen: true`, treat committed `.play` as evidence and work code-first from accepted examples unless the user names the models or paths to edit or regenerate. Without opt-in, work code-first.
 
 ## Protect tenants, data and secrets
 

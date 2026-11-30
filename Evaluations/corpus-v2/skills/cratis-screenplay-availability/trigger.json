@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-screenplay-availability",
+  "queries": [
+    { "query": "Only customers on the Plus rollout should see the Fleet reporting feature or be able to call any operation in it. How should I model that?", "shouldTrigger": true },
+    { "query": "Reuse the same offer gate on two Screenplay slices: the caller must belong to Pilot and the request's region must match.", "shouldTrigger": true },
+    { "query": "A Screenplay slice needs an ambient vessel value resolved from its incoming query's vessel ID; the lookup can return no row.", "shouldTrigger": true },
+    { "query": "Everyone already receives the feature. Change the model so only the Reviewer persona may submit an approval.", "shouldTrigger": false, "sibling": "cratis-screenplay-model-interaction" },
+    { "query": "The features are available. Secure a handwritten Arc HTTP command so an unauthenticated caller cannot execute it.", "shouldTrigger": false, "sibling": "cratis-arc-authorize-request" },
+    { "query": "Decide how to model a new customer registration outcome, the event it records, and the read model rebuilt from those events.", "shouldTrigger": false, "sibling": "cratis-screenplay-declare-slice" }
+  ]
+}

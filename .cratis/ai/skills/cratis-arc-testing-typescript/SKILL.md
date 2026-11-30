@@ -1,13 +1,13 @@
 ---
 name: cratis-arc-testing-typescript
-description: Use when writing specs for an Arc Node.js server with @cratis/arc.testing, choosing between a direct handle() call and a pipeline scenario or testing routes and authentication. Not for React specs or framework-package tests.
+description: Use when writing specs for an Arc Node.js server with @cratis/arc.testing, choosing between a direct handle() call and a pipeline scenario or testing routes and authentication. Not for choosing where to put validation rules (use cratis-arc-validation-typescript).
 license: MIT
 ---
 
 # Specify an Arc Node.js server with `@cratis/arc.testing`
 
-A spec that calls `handle()` directly skips binding, authorization, validators,
-services and the result envelope. The scenarios run the real Arc pipeline
+Start with a direct `handle()` call for a pure decision. It skips binding,
+authorization, validators, services and the result envelope. The scenarios run the real Arc pipeline
 in-process, with no network listener, so a spec can prove what Arc enforces.
 `@cratis/arc.testing` is runner-neutral; the samples use Vitest (describe/it
 with `given`), and `node:test` works too.
@@ -30,14 +30,18 @@ rules Arc enforces. Use the `cratis-chronicle-select-client` skill (in `cratis/c
 
 ## CommandScenario
 
+This excerpt assumes the slice’s `ArchiveTask` command.
+
 ```typescript
 import { CommandScenario } from '@cratis/arc.testing';
 
-const scenario = CommandScenario.for(ArchiveTask);      // plus validators, other artifacts
-// scenario.services.addSingleton(Token, fake);          // before the first call
-const result = await scenario.execute({ id: 't-1' });
-result.shouldBeSuccessful();
-await scenario.dispose();
+const scenario = CommandScenario.for(ArchiveTask);
+try {
+    const result = await scenario.execute({ id: 't-1' });
+    result.shouldBeSuccessful();
+} finally {
+    await scenario.dispose();
+}
 ```
 
 - `CommandScenario.for(Command, ...artifacts)` takes the command and every
@@ -72,6 +76,7 @@ other spec notices. Cover nobody, somebody without the role, and somebody with
 it:
 
 ```typescript
+const viewer = { id: 'bea', roles: ['Viewer'], isAuthenticated: true };
 const planner = { id: 'ada', roles: ['Planner'], isAuthenticated: true };
 (await scenario.execute({ id: 't-1' })).shouldNotBeAuthorized();               // anonymous
 (await scenario.withContext({ principal: viewer }).execute({ id: 't-1' })).shouldNotBeAuthorized();
@@ -80,71 +85,28 @@ const planner = { id: 'ada', roles: ['Planner'], isAuthenticated: true };
 
 ## QueryScenario and ObservableQueryScenario
 
-`QueryScenario(Model, 'method', ...artifacts)` then `perform(args, options)`
+`QueryScenario.for(Model, 'method', ...artifacts)` then `perform(args, options)`
 returns the `QueryResult` (paging and sorting included); `withContext` sets the
 caller. `ObservableQueryScenario` opens the query through the real observable
-pipeline: `collect(count, timeoutMs = 5000, args = {}, options?)` waits for up to
+pipeline: `collect(count)` waits for up to
 `count` emissions or fails at the deadline, and closes the subscription either
-way. Dispose each scenario. A streaming query a scenario cannot drive throws
-`StreamingQueryNotSupportedError`.
+way. Pass a timeout in milliseconds, argument object and query options only
+when needed. Dispose each scenario. `QueryScenario` rejects a streaming query
+with `StreamingQueryNotSupportedError`; use `ObservableQueryScenario` instead.
 
-## ArcScenario: routes, hosts and authentication
+Read [hosts and runners](references/hosts-and-runners.md) when testing HTTP authentication or routing with `ArcScenario`, sharing Vitest fixtures, or using `node:test`.
 
-`new ArcScenario({ commands: [...], queries: [...], ... })` accepts the same
-registrations as `ArcServer`, plus default context fields and per-call
-overrides. It delegates to a real server:
-
-| Method | Runs |
-| --- | --- |
-| `executeCommand(name, input, context?)` | the direct command pipeline |
-| `validateCommand(name, input, context?)` | authorization and validation only |
-| `performQuery(name, input, context?, options?)` | the direct query pipeline |
-| `handle(request)` | the full HTTP pipeline, authenticating with the configured handlers |
-
-Direct calls use the context you supply; `handle` authenticates from its
-handlers. `shouldHaveRuleFailure(result, { reason, member?, severity?,
-correlationId? })` checks a rule failure and throws when the only failure is
-`dependencyUnavailable`.
-
-## Share a context with `given`
-
-```typescript
-export class a_task_registration {
-    tasks = new Tasks();
-    scenario = CommandScenario.for(RegisterTask, RegisterTaskValidator);
-    constructor() { this.scenario.services.addSingleton(Tasks, this.tasks); }
-}
-describe('when registering a task', given(a_task_registration, context => { /* ... */ }));
-```
-
-Layout: `for_<Subject>/when_<action>/<case>.ts`, with shared setup in a `given/`
-folder next to it; `discover()` skips both. With Vitest or Vite, the transform must
-lower standard decorators with `useDefineForClassFields: true`, or decorators
-silently do nothing in specs.
-
-## With `node:test`
-
-```typescript
-import { test, after } from 'node:test';
-const scenario = CommandScenario.for(ArchiveTask);
-after(async () => { await scenario.dispose(); });
-test('archiving executes the handler', async () => {
-    (await scenario.execute({ id: 't-1' })).shouldBeSuccessful();
-});
-```
-
-Compile with the standard decorator configuration first; Node's type stripping
-does not transform decorators.
-
-## Pitfalls
+## Verify
 
 - A scenario with fakes proves your code against the fake, not a real provider
   or database; keep integration specs for storage.
 - `withContext({ tenantId })` proves the code uses the tenant it is given, not
-  your resolver or storage mapping (`cratis-arc-tenancy-typescript`).
+  your resolver or storage mapping (`cratis-arc-tenancy-typescript`). Run HTTP
+  tests for authentication and tenant selection, not direct calls.
 - Forgetting a validator in `for(...)` means its rules never run.
 
 ## Route near misses
 
-- Writing the command or query itself: [declare the command](../cratis-arc-declare-command/references/typescript.md) and [cratis-arc-expose-query](../cratis-arc-expose-query/references/typescript.md). The rule vocabulary is in [cratis-arc-validation-typescript](../cratis-arc-validation-typescript/SKILL.md).
+- Command and query definitions: `cratis-arc-declare-command` and
+  `cratis-arc-expose-query`. Rule vocabulary: `cratis-arc-validation-typescript`.
 - Specification naming and fixtures in general: `cratis-specifications-isolate-behavior` in `cratis/specifications/dotnet`.

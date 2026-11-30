@@ -1,6 +1,6 @@
 # Publish and subscribe in Elixir
 
-In the source store (`library` here), register `AuthorListed` with `use Cratis.Chronicle.Events.EventType, id: "author-listed", public: true` and `defstruct [:name]`. Public visibility does not route the append: the default `event-log` rejects public events. For a standalone append in the producer, pass the source client and namespace in `opts` and select `outbox` explicitly:
+In the source store (`library` here), register `AuthorListed` with `use Cratis.Chronicle.Events.EventType, id: "author-listed", public: true` and `defstruct name: ""`. Public visibility does not route the append: the default `event-log` rejects public events. For a standalone append in the producer, pass the source client and namespace in `opts` and select `outbox` explicitly:
 
 ```elixir
 alias Cratis.Chronicle.EventSequences.EventLog

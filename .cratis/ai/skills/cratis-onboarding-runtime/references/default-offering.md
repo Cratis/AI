@@ -1,8 +1,5 @@
 # Default offering
 
-Requires Showrunner 1.13.0 or later (`Cratis.Showrunner.BoxOffice`) for `DefaultOffering`,
-`IDefaultOffering` and an event store taken from the host. Older releases have neither.
-
 A product that sells itself starts a new tenant on its default offering without waiting for the
 operator. The product decides, the operator is told, and a later operator decision replaces it.
 

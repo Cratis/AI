@@ -1,14 +1,27 @@
-# Reject invalid input before the write
+# Java: reject invalid input before the write
 
-For synchronous Java validation implement `BlockingCommandValidator<CreateTask>`. Return `CreateTask.class` from `getCommandType()` and implement `List<ValidationResult> validate(CreateTask command, CommandContext context)`. Return `List.of(ValidationResult.error("Title is required", List.of("title")))` for a null or blank title and `List.of()` for valid input. Spring collects `CommandValidator<?>`, not bare blocking validators. Expose the adapter from a Spring configuration class:
+For a literal field check, add a top-level class beside the existing command.
+The Arc compiler discovers it through the generated module:
 
 ```java
-@Bean
-CommandValidator<CreateTask> createTaskValidator() {
-    return new BlockingCommandValidatorAdapter<>(new CreateTaskValidator());
+import io.cratis.arc.validation.FluentModelValidator;
+
+public final class CreateTaskRules extends FluentModelValidator<CreateTask> {
+    public CreateTaskRules() {
+        super(CreateTask.class);
+        ruleFor("title").notEmpty();
+    }
 }
 ```
 
-Import `CommandValidator` from `io.cratis.arc.commands` and `BlockingCommandValidatorAdapter` from `io.cratis.arc.java`. Submit a blank title through the Spring-hosted pipeline; assert the `title` finding and zero handler calls. Submit a valid title and assert one call.
+Choose `BlockingCommandValidator<CreateTask>` for a synchronous server-only
+rule. Implement `getCommandType()` and `validate(CreateTask, CommandContext)`;
+return a `List<ValidationResult>` with a member path on refusal. Spring collects
+`CommandValidator<?>`, so expose it with `new BlockingCommandValidatorAdapter<>(validator)`
+from an `@Bean`. Import the blocking interface and adapter from
+`io.cratis.arc.java`, the command SPI from `io.cratis.arc.commands`, and
+`ValidationResult` from `io.cratis.arc.results`.
 
-For fluent model rules extend `FluentModelValidator<CreateTask>` and call `super(CreateTask.class)` followed by `ruleFor("title").notEmpty().maxLength(80)` in the Java constructor. Run the registered rule on a real input to catch a misspelled field name.
+Run the pipeline with a blank title. Expect a `title` finding and no handler
+effect. If absent, check the generated module for a fluent rule or the adapter
+bean for an imperative rule. A valid title should reach the handler once.

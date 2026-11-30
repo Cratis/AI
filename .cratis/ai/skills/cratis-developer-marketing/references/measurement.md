@@ -8,11 +8,10 @@
 - A UTM convention
 - Scorecard template
 - Small-sample experiments
-- Sources
 
 How to tell whether developer content helped, without claiming more than the data shows.
-Sources were checked on 2026-09-25. Analytics products change their definitions, so
-re-read the linked documentation before relying on a specific report.
+Check the analytics tool’s current documentation before relying on a report;
+definitions and attribution scopes can change.
 
 The unit worth measuring is a progression. A relevant engineer meets one specific idea,
 reaches the right page, reads or runs something, and comes back with a real question or a
@@ -48,7 +47,7 @@ often of the same person.
 | GA4 channel groups | Event-scoped groups use the property's attribution model; session-scoped groups use last click. The two can credit the same visit differently | Interchangeable numbers. Say which scope a figure uses |
 | Direct traffic | Google defines it as arrival through a saved link or a typed URL | Proof that no earlier content played a part |
 | Search Console data | Google Search impressions and clicks by query, page and country | Task success on the page |
-| AI assistant referrals | Visits whose referrer identifies an AI tool. One 3,000-site vendor sample put them at 0.17% of the average site's visitors, and the vendor warns some arrive as Direct | A complete count of AI-driven discovery |
+| AI assistant referrals | Visits whose referrer identifies an AI tool; some visits arrive as Direct | A complete count of AI-driven discovery |
 | Last click | The final tagged or referred step before a visit | The reason anyone chose to try the product |
 
 ## Self-reported attribution
@@ -129,18 +128,3 @@ that as a pilot you run and measure, not a result you can borrow.
 
 Call the result a local observational pilot unless you had a real holdout, and never promise
 a causal growth effect from it.
-
-## Sources
-
-- Google Analytics, campaign URL parameters: https://support.google.com/analytics/answer/10917952
-- Google Analytics, default channel groups and attribution scopes: https://support.google.com/analytics/answer/9756891
-- Google Search Console overview: https://developers.google.com/search/docs/monitor-debug/search-console-start
-- GitHub Docs, saving repositories with stars: https://docs.github.com/en/get-started/exploring-projects-on-github/saving-repositories-with-stars
-- GitHub Docs, about Discussions: https://docs.github.com/en/discussions/collaborating-with-your-community-using-discussions/about-discussions
-- LinkedIn Help, Page analytics: https://www.linkedin.com/help/linkedin/answer/a547077
-- Ahrefs, AI traffic study (2025-02-06), vendor sample of 3,000 sites: https://ahrefs.com/blog/ai-traffic-study/
-- Buffer, how often to post on LinkedIn (2025-08-28), observational: https://buffer.com/resources/how-often-to-post-on-linkedin/
-- Buffer, state of social media engagement (2026-03-05), observational: https://buffer.com/resources/state-of-social-media-engagement-2026/
-- PostHog handbook, social media: https://posthog.com/handbook/content/social-media
-- PostHog handbook, blogs (social versus search discovery): https://posthog.com/handbook/content/blogs
-- The SEO Works, LinkedIn video and carousel analysis (2025, one agency's sample; slide clicks counted as engagement): https://www.seoworks.co.uk/downloads/data-led-analysis-of-linkedin-video-vs-carousels/

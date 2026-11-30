@@ -1,6 +1,6 @@
 ---
 name: cratis-llm-friendly-documentation
-description: Use when designing or reviewing llms.txt, Markdown mirrors, bounded documentation exports or retrieval quality. Not for general SEO metadata or a page's human-facing narrative.
+description: Use when designing or reviewing llms.txt, Markdown mirrors, bounded documentation exports or retrieval quality. Not for general search metadata and indexing (use cratis-discoverability).
 license: MIT
 ---
 
@@ -62,10 +62,9 @@ behavior or general model quality.
    counts as estimates for a named tokenizer or approximation, not universal
    limits. Split oversized sets instead of silently truncating them.
 6. Let an assistant that landed on a rendered page find that page's own
-   Markdown without going back through the index, at a stable URL. Inspect
-   whether that URL carries rendered prose or raw synchronized MDX, label a
-   raw mirror honestly, and propose a rendered export as a separate site
-   change rather than claiming the current mirror provides one.
+   Markdown at a stable URL. The Cratis site emits `.md` mirrors from its
+   source and strips MDX syntax; that is not proof of parity with rendered
+   HTML. Check component content and language choices in the built mirror.
 
 Cratis's own consumers are Prompter (the Discord documentation assistant),
 Chronicle MCP, and developers' coding agents. A page that shows every client
@@ -101,6 +100,9 @@ to make the export smaller.
 - Generate and verify exports in the same deployment as the website. Check
   discovery through the site/root index and robots/sitemap policy without
   claiming that public accessibility guarantees indexing by any AI vendor.
+
+Use `cratis-discoverability` for general search metadata and
+`cratis-documentation-writing` for the human-facing page structure.
 
 Report the output URLs, what representation they carry, measured scope, and
 checks actually run. Never count a static file-presence check as proof that an

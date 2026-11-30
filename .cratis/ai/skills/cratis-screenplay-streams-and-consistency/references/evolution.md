@@ -41,7 +41,7 @@ compatibility scenarios below first; the identity owner then applies the change 
 | add a property with no sensible old value | the old fact lacks information | usually a **new event** for the new situation, or a separate fact recording the extra information | review with the expert |
 | remove a property | yes, if no reader needs it | new generation without it; every reference fails with PLAY0273 until removed | contract evolution, check readers |
 | change meaning (same name, different business fact) | **no** | **new event** with its own name; old event stays for history | identity: add, not rename |
-| rename (same meaning) | yes | identity-aware rename by the identity owner; `id "OldName"` carries the old stored name in ESM v16; the target must admit it explicitly | identity-affecting |
+| rename (same meaning) | yes | identity-aware rename by the identity owner; `id "OldName"` carries the old stored name; the target must admit it explicitly | identity-affecting |
 | split one event into two / merge two | depends | new events from now on; never rewrite history; projections read both old and new | identity-affecting |
 | rename a constraint | n/a | starts an empty index: values claimed before are unprotected. Ask first | identity-affecting |
 
@@ -49,26 +49,23 @@ compatibility scenarios below first; the identity owner then applies the change 
 
 A rename that keeps the same business fact and must read old stored events pins
 its old stored name: `event NewName` with `id "OldName"`. Screenplay
-carries a differing pin as `storedName` on the current event contract and selects
-ESM v16. All generations share that effective stored name (pin, otherwise name);
+carries a differing pin as `storedName` on the current event contract. All generations share that effective stored name (pin, otherwise name);
 it does not replace or rehash the catalog's portable `EventContractId`.
 
 Pins must be event-name identifiers: ASCII letter or underscore first, then word
 characters, nonempty and without surrounding whitespace. Invalid pins, different
 effective names across generations and duplicate stored names across the application
 refuse binding with **PLAY0472**. An equal-name pin is a no-op: no `storedName`, no
-v16 selection; PLAY0471 removal preserves ESM bytes. Models without differing pins
-retain earlier versions, bytes and revisions. MCP's
-compatibility `eventPinWarnings` array is empty.
+change to the executable model. Remove equal-name pins (PLAY0471).
 
-Consumers must explicitly admit v16 and preserve `storedName`, or refuse it.
+Consumers must preserve `storedName` or refuse the model.
 Check the rendered event type against the stored name. Do not promise storage compatibility or remove the pin to make rendering pass.
 A passing reference specification is not a stored-history test: reference facts
-still use contract/display names. If an older renderer already stored events under
+still use contract/display names. If a previous deployment stored events under
 the new name, switching the stored type needs a reviewed baseline correction or
 data migration, not a silent re-render.
 
-Source and stream stored names already travel in ESM v8; stream `All` remains reserved regardless of a pin.
+Sources and streams can also pin their stored names. Stream `All` remains reserved.
 
 A test for "generation or new event": a new version must be convertible from the old one
 without inventing facts. If it is not, it is a different event.
@@ -83,9 +80,7 @@ when those positions match storage. Never renumber or reuse a published member's
 number. Removing a member still needs replay and mixed-reader compatibility decisions.
 
 Numbered members may have sparse or negative unique int32 values, all or none per
-enum. Source authoring shipped; non-positional numbers bind as ESM v12.
-Positional pins retain older executable bytes/version. A renderer that admits v12 renders
-explicit member numbers; keep the pins.
+enum. Keep the pins and check that the rendered enum preserves them.
 Short-lived input/view-only enums may remain positional. Use opt-in
 `--check enum-pinning` (PLAY0671) to find unnumbered enums used by event properties.
 
@@ -106,13 +101,13 @@ For each changed event, answer in the slice `documentation` or `STATE.md`:
    writes the migration and test replay of old-generation facts; disposable greenfield data
    needs none.
 6. **Specifications**: `given` facts use the current shape only (a historical shape is
-   PLAY0449). Old-shape behaviour is checked in the target, not in `.play` specs.
+   PLAY0449). Old-shape behavior is checked in the target, not in `.play` specs.
 
 ## Identity rules
 - Generations of one event live in one slice; a same-named event in another slice is a
   different contract, not a generation (and ambiguous to the binder).
 - Leave `id` absent on new events; a pin equal to the event's current name is information
-  PLAY0471 (Screenplay `events.md`). Without a release baseline, renames pin by default;
+  PLAY0471. Without a release baseline, renames pin by default;
   "never persisted" requires storage evidence. With a baseline, an unadmitted event gets
   no new pin; any admitted revision requires retaining its stored name and refuses
   `eventNeverPersisted`. Inspect `eventRename.mutability` / `pinAdded` before apply.
@@ -121,7 +116,7 @@ For each changed event, answer in the slice `documentation` or `STATE.md`:
 
 ## Identity owner
 The owning session, or an agent explicitly assigned the rename, applies identity changes with [cratis-screenplay-edit-workspace](../../cratis-screenplay-edit-workspace/SKILL.md). A subagent without MCP returns the catalog-changing request to the owner; never leave a requested change silently unapplied.
-- Several generations select ESM v4. Stage admits v4 but refuses evolved events and their dependent scope with `STAGE-ESM-026`; its runtime also refuses evolved events. Those events are gap-fill. Use the `cratis-chronicle-evolve-event` skill (in `cratis/chronicle`) for hand-written migrations.
+- Stage refuses evolved events and their dependent scope with `STAGE-ESM-026`; its runtime also refuses evolved events. Those events are gap-fill. Use the `cratis-chronicle-evolve-event` skill (in `cratis/chronicle`) for hand-written migrations.
 
 Complete compiled example: `evolution-example.md` (generation, rename pin, meaning change).
 
@@ -132,13 +127,11 @@ An event property cannot declare `identifier` (PLAY0019). If PLAY0469 flags a du
 - Generations are declared in full, numbered 1..N without gaps, in the same slice
   (PLAY0446-0448). Referencing a removed property is PLAY0273; a `given` needing a previous-generation
   shape is PLAY0449. An `id` pin equal to the event's current name is PLAY0471 (information).
-  Differing pins carry `storedName` in ESM v16;
+  Differing pins carry `storedName`;
   equal-name pins are no-ops. Pins are event-name identifiers, shared by all
-  generations and unique application-wide (PLAY0472). Consumers must admit v16;
-  a renderer that stops before v16 does not. See [stored event names](#stored-event-names).
+  generations and unique application-wide (PLAY0472). Consumers must preserve `storedName`. See [stored event names](#stored-event-names).
 
 ## Enum member numbers
 
    Pin persisted/public enum member numbers before reordering or removing
-   members; never renumber or reuse a published number. Positional pins preserve
-   executable bytes; non-positional pins need ESM v12 consumer admission.
+   members; never renumber or reuse a published number. Verify the rendered numbers before deployment.

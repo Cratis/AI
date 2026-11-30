@@ -1,6 +1,6 @@
 # Inspect the detailed Elixir result
 
-In the event module declare `use Cratis.Chronicle.Events.EventType, id: "author-registered"` and `defstruct [:name]`. Register the event in the intended store. For a standalone write, pass the client and namespace in `opts` and use `Cratis.Chronicle.EventSequences.EventLog.append_with_result(author_id, %AuthorRegistered{name: name}, opts)`. On `{:ok, result}` retain `result.sequence_number`. For `{:error, result}` inspect structured constraint or concurrency violations when present; a transport error is not a confirmed refusal.
+In the event module declare `use Cratis.Chronicle.Events.EventType, id: "author-registered"` and `defstruct name: ""`. Register the event in the intended store. For a standalone write, pass the client and namespace in `opts` and use `Cratis.Chronicle.EventSequences.EventLog.append_with_result(author_id, %AuthorRegistered{name: name}, opts)`. On `{:ok, result}` retain `result.sequence_number`. For `{:error, result}` inspect structured constraint or concurrency violations when present; a transport error is not a confirmed refusal.
 
 When a standalone write really depends on observer progress, use `EventLog.append_and_wait_for_completion/3`. On `{:ok, completion}`, check `completion.success` separately from append acceptance. Do not repeat an append just because the wait failed.
 
@@ -10,11 +10,11 @@ Both helpers send directly and bypass any active unit of work. Inside `Cratis.Ch
 
 ## Append through a declared event source
 
-With `cratis_chronicle` 3.10.0 and kernel 19.30.0 or later, declare and include this module in `event_sources: [AccountEventSource]`:
+Choose this when the account declares named streams or default concurrency dimensions. Declare and include this module in `event_sources: [AccountEventSource]`:
 
 ```elixir
 defmodule AccountEventSource do
-  use Cratis.Chronicle.EventSources.EventSource, name: "Account"
+  use Cratis.Chronicle.EventSources.EventSource
   stream "Transactions", concurrency: [:event_source_id, :event_stream_id]
 end
 ```

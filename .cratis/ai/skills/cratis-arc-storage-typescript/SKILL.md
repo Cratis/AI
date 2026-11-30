@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-storage-typescript
-description: Use when an Arc Node.js server must read or observe read models in MongoDB or a SQL database through Drizzle. Not for Chronicle projections, query method design or the C# EF Core and MongoDB integrations.
+description: Use when an Arc Node.js server must read or observe read models in MongoDB or a SQL database through Drizzle. Not for defining a query (use cratis-arc-expose-query).
 license: MIT
 ---
 
@@ -16,17 +16,22 @@ need the model's `@field` declarations.
 | `@cratis/arc.mongodb` | `withMongoDB` | `mongodb@^6.21.0` | documents, change-stream observation |
 | `@cratis/arc.drizzle` | `withDrizzle` | `drizzle-orm` `^0.45.0`, `rxjs` | PostgreSQL, MySQL, SQLite tables |
 
-For query methods and argument binding, use [cratis-arc-expose-query](../cratis-arc-expose-query/references/typescript.md); this skill covers storage.
+For query methods and argument binding, use `cratis-arc-expose-query`.
 
-## MongoDB
+## Query the existing store
+
+Use MongoDB for a document read model. Choose [SQL with Drizzle](references/drizzle.md) when the model lives in a SQL table.
+
+This excerpt assumes an Arc application `builder`, a MongoDB `client`, and
+a tenancy setup that supplies a tenant. Use `default` for the base database.
 
 ```typescript
 import { field, Guid } from '@cratis/fundamentals';
-import { key, query, queryOptions, readModel, service, type QueryOptions } from '@cratis/arc.core';
+import { query, queryOptions, readModel, service, type QueryOptions } from '@cratis/arc.core';
 import { mongoCollection, type MongoCollection } from '@cratis/arc.mongodb';
 
 export class TaskRecord {
-    @field(Guid) @key() id!: Guid;
+    @field(Guid) id!: Guid;
     @field(String) title!: string;
 }
 const tasks = mongoCollection(TaskRecord);
@@ -38,12 +43,13 @@ export class TaskQueries {
         return items.queryPage({}, options);
     }
 }
-// builder.add(TaskQueries).withMongoDB({ client, database: 'tasks', readModels: [TaskRecord] });
+builder.add(TaskQueries).withMongoDB({ client, database: 'tasks', readModels: [TaskRecord] });
 ```
 
 - `@key()` marks the field stored as `_id`; without it a field named `id` is
-  used; a model with neither, or with several keys, is rejected. Only `@field`
-  properties are read and written.
+  used (or `_id`). Multiple explicit keys are rejected. With conventions
+  enabled a key is required and only `@field` properties are mapped.
+  Use `ignoreConventions` only when deliberately opting out of BSON mapping.
 - List every injected model in `readModels`. `mongoCollection(Type)` resolves to
   the collection in the current tenant's database.
 - Options: `client` or `server` (URI), `database` (default; other tenants use
@@ -80,59 +86,6 @@ export class TaskQueries {
   because the watcher never silently skips an interval. It is not a durable
   event consumer.
 
-## SQL with Drizzle
-
-```typescript
-import { sqliteTable, text } from 'drizzle-orm/sqlite-core';
-import { DrizzleDialect, drizzleReadModel, guidCodec, sqliteColumn, type DrizzleReadModels } from '@cratis/arc.drizzle';
-
-export const tasks = sqliteTable('tasks', {
-    id: sqliteColumn(guidCodec(DrizzleDialect.SQLite))('id').primaryKey(),
-    title: text('title').notNull()
-});
-export class TaskRecord {
-    @field(Guid) @key() id!: Guid;
-    @field(String) title!: string;
-}
-@readModel()
-export class TaskQueries {
-    @query(service(drizzleReadModel(TaskRecord)), queryOptions())
-    static page(rows: DrizzleReadModels<TaskRecord>, options: QueryOptions) {
-        return rows.queryPage(undefined, options);
-    }
-}
-// builder.add(TaskQueries).withDrizzle({ dialect: DrizzleDialect.SQLite, database,
-//     readModels: [{ type: TaskRecord, table: tasks }] });
-```
-
-- Each `@field` needs a column under the **same property key** of the Drizzle
-  table object (the SQL column name is yours); the table needs a primary key.
-  Registration fails otherwise. Columns not on the model are never selected.
-- Options: `dialect` (`DrizzleDialect.PostgreSQL | MySQL | SQLite`), `database`
-  (default tenant only), `databaseFactory(tenant, context)` (sync or async; the
-  application caches and disposes), `readModels`, `maxPageSize`, `observation`.
-  With neither a factory nor a matching `database`, access fails with
-  `A tenant is required for Drizzle access`.
-- **Codecs** map Arc types to columns: `guidCodec(dialect)` (`uuid`, `char(36)`,
-  `text`), `conceptCodec(Concept, ConceptCodecKind.String | Number, dialect)`,
-  `dateOnlyCodec`, `timeOnlyCodec`, `timeSpanCodec`, `jsonCodec(dialect,
-  validate)`, wrapped by `pgColumn`, `mysqlColumn` or `sqliteColumn`. A concept
-  class declares `static readonly valueType` because generics are erased.
-- **Schema.** Arc checks table against model at startup and never creates,
-  alters or migrates the database. Add the column to the table, the model and a
-  migration together (for example a drizzle-kit migration you own).
-- **Writes** go through `drizzleDatabase<TDatabase>()` injected into `handle()`;
-  `database.native` is the Drizzle database. `queryPage` pushes count, sort,
-  limit and offset into SQL.
-- **Observation is opt-in.** `DrizzleObservation.InProcess` sees only writes
-  announced with `database.notifyChanged(table)` in this process.
-  `DrizzleObservation.PostgreSQLNotify` sees committed changes from any process:
-  install the trigger SQL from `postgresqlChangeTrigger(table, { schema })` in an
-  application migration and pass a listener factory returning a **new, dedicated**
-  `pg.Client` through `nodePostgresListener` (`pg` `^8`). Arc does not create
-  database objects at runtime. NOTIFY is not a durable log: states during a
-  disconnect are not replayed.
-
 ## Pitfalls
 
 - A singleton holding a collection or connection keeps the first tenant; keep
@@ -143,6 +96,8 @@ export class TaskQueries {
 
 ## Verify
 
-Run the package's specs against the real engine where you can (MongoDB needs a
-replica set for `observe`). `cratis-arc-testing-typescript` covers
-`QueryScenario` for query shape; it does not prove database behavior.
+Run a query against the real store with records in two tenants. Verify the
+result contains only the selected tenant’s rows and reports the total before
+paging. For an observation, write a matching row and check the replacement
+snapshot; MongoDB needs a replica set or sharded cluster. Use
+`cratis-arc-testing-typescript` for query shape, not as proof of isolation.

@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-tenancy-typescript
-description: Use when an Arc Node.js server must pick the tenant for each request, prove the caller belongs to it or send data to per-tenant storage. Not for caller authentication, Chronicle namespaces alone or the C# Arc resolver.
+description: Use when tuning tenant selection or storage routing for an Arc Node.js server, including claim-based or custom resolution and long-lived execution. Not for the basic tenant membership check (use cratis-arc-isolate-tenant).
 license: MIT
 ---
 
@@ -20,67 +20,37 @@ None replaces another. A database per tenant does not stop a caller from naming
 someone else's tenant in a header. The package is `@cratis/arc.core`
 (`ArcApplication`, `TenantResolverType`).
 
-## Choose how the tenant is selected
+## Resolve a verified tenant
 
-| Configure | Behavior |
-| --- | --- |
-| nothing | Reads the `x-cratis-tenant-id` header unchanged; missing means `tenantId` is `undefined` |
-| `tenancy: { resolve(request, principal) }` | Your resolver alone decides (may be `async`); `undefined` means no tenant; no fallback; Arc does not apply `sources`, `required`, `membershipClaim` or lowercasing to it |
-| `tenancy: { sources: [...] }` | Ordered built-in sources, first nonempty answer wins |
-| `tenancy: { resolverType }` | One .NET-compatible source (defaults to `header` once `tenancy` is present); never combine with `sources` |
-
-Built-in sources (`TenantResolverType`):
-
-| Source | Option (default) | Reads |
-| --- | --- | --- |
-| `header` | `httpHeader` (`x-cratis-tenant-id`) | request header |
-| `query` | `queryParameter` (`tenantId`) | query string |
-| `claim` | `claimType` (`tenant_id`) | own string claim of an authenticated principal |
-| `fixed` | `fixedTenantId` (`development`) | configured deployment value |
-| `development` | `fixedTenantId` (`development`) | same fixed source; does **not** check the environment |
-| `subdomain` | `baseDomain` (required) | the adapter's verified `native.authority`, never raw `Host`/`X-Forwarded-Host` |
-
-Shared options: `required` (unresolved tenant answers 400) and
-`membershipClaim` (a comma-separated own claim of an authenticated principal
-must include the selected tenant, else 403). Tenant IDs are lowercased and must
-be DNS labels (letters, digits, hyphens, at most 63 characters); an invalid
-selected ID answers 400. A single-tenant app uses
-`{ resolverType: TenantResolverType.Fixed, fixedTenantId: 'default' }`.
+When the identity provider assigns one active tenant and callers cannot switch
+it, select a tenant claim from verified authentication. If callers switch
+tenants, keep Arc’s default header selector and use the membership check in
+the `cratis-arc-isolate-tenant` skill (installed with `cratis/arc/server-typescript`).
+In either tenant-only host, require a selection and verify membership. In this excerpt, `verifiedHandlers` holds the app’s authentication handlers:
 
 ```typescript
+import { ArcApplication, TenantResolverType } from '@cratis/arc.core';
+
 const builder = ArcApplication.createBuilder({
-    authentication: [/* verified handlers */],
-    tenancy: {
-        sources: [TenantResolverType.Claim, TenantResolverType.Header],
-        claimType: 'tenant', membershipClaim: 'tenants', required: true
-    }
+    authentication: verifiedHandlers,
+    tenancy: { resolverType: TenantResolverType.Claim, membershipClaim: 'tenants', required: true }
 });
 ```
 
-This tries an own `tenant` claim first, then the header; a missing tenant is
-400 and a tenant absent from the `tenants` claim is 403. `resolverType`,
-`httpHeader`, `baseDomain`, `queryParameter`, `claimType`, `fixedTenantId`,
-`required` and `membershipClaim` also bind from `Cratis:Arc:Tenancy` in
-`appsettings.json`; `sources` and `resolve` are code-only.
+With `tenant_id: 'acme'` and `tenants: 'acme, other'`, the execution receives
+`acme`. No tenant is 400; a selected tenant absent from `tenants` is 403. The
+built-in resolver normalizes case and rejects malformed IDs. Without tenancy
+options, Arc only reads the header; that is not membership enforcement.
 
-## Prove membership
-
-- A header, query string or subdomain value is a request, not proof. When
-  tenants separate customers, use the `claim` source with `membershipClaim`, or
-  derive the tenant from the principal in `tenancy.resolve` and check
-  membership there; return lowercase IDs.
-- Enforce membership in tenancy options or authorization, never in validators:
-  a trusted direct caller can lower the blocking severity.
-- Never use `development` or `fixed` to accept a browser-supplied tenant.
-- Treat tenant IDs as internal metadata; keep them out of public URLs and
-  error text when a customer name would reveal who else uses the system.
+Read [tenant selection](references/tenant-selection.md) when selecting a tenant
+through deployment configuration, ordered built-in sources, or a custom resolver.
 
 ## Storage follows the tenant
 
 | Integration | Tenant `acme` | Tenant `default` | No tenant |
 | --- | --- | --- | --- |
 | MongoDB, `database: 'tasks'` | database `tasks+acme` (or `databaseNameResolver`) | `tasks` | request fails |
-| Drizzle | the connection `databaseFactory('acme', context)` returns | `databaseFactory('default', context)` or the `database` option | request fails |
+| Drizzle | the connection `databaseFactory('acme', context)` returns | `databaseFactory('default', context)` or, when configured instead, `database` | request fails |
 | Chronicle | namespace `acme` | namespace `default` | namespace `Default` |
 
 MongoDB and Drizzle lowercase the tenant; Chronicle passes it unchanged, so
@@ -103,15 +73,15 @@ Callbacks receive the execution context (`tenantId`, `principal`,
 | Direct call (job) | `tenantId` in the context you pass | that call |
 
 Keep tenant-scoped handles (collections, connections, caches) in scoped
-services: a singleton keeps the first tenant that created it. Background work
-that calls the server directly must pass a tenant on purpose. Put the tenant in
-cache keys and logs.
+services: a singleton can retain another request’s tenant. Background calls must supply
+a tenant explicitly. Include it in cache keys; never log membership claims or
+credentials.
 
 ## Specify and verify
 
 `CommandScenario.for(...).withContext({ tenantId: 'acme', principal })` proves
 your code uses the tenant it is given; it does not prove the resolver or storage
-configuration. Cover four tenant states (none, `default`, two named tenants),
+configuration. Cover a missing tenant, `default`, two named tenants,
 a denied selection (403, nothing read or written), concurrent requests for two
 tenants, long-lived work (observable queries, reactors) and direct calls.
 `cratis-arc-testing-typescript` has the scenario setup; use `ArcScenario` with
@@ -119,7 +89,6 @@ HTTP requests to test the resolver itself.
 
 ## Route near misses
 
-- Node host setup: [cratis-arc-select-backend-sdk](../cratis-arc-select-backend-sdk/SKILL.md).
+- Node host setup: `cratis-arc-select-backend-sdk`.
 - Chronicle namespaces in .NET: the `cratis-chronicle-connect-application` skill (in `cratis/chronicle/client-dotnet`).
-- Request authorization: [cratis-arc-authorize-request](../cratis-arc-authorize-request/references/typescript.md).
-- C# Arc tenant resolution: the C# Arc skills.
+- Request authorization: `cratis-arc-authorize-request`.

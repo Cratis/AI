@@ -1,6 +1,6 @@
 ---
 name: cratis-showrunner-herald
-description: Use when a Cratis .NET application sends email such as invitations or welcome messages with Herald (`Cratis.Showrunner.Herald`), including `AddHerald`, `IEmails`, email templates and images, SMTP or the development folder transport. Not for a custom SMTP client or for Ante's token issuance.
+description: Use when a Cratis .NET application sends application email with Herald. Not for designing onboarding and invitation flows (use cratis-onboarding-runtime).
 license: MIT
 ---
 
@@ -10,12 +10,7 @@ Herald sends the email an application needs from template and image files, and r
 email as a fact. It is a **library** that runs in the application's process and keeps its state
 as events in the application's own Chronicle event store. It is not a service.
 
-**Requires** `Cratis.Showrunner.Herald` 1.10.0 or later and an application that is a Chronicle
-client (`AddCratis` or `AddCratisChronicle`); check the package reference in the `.csproj`.
-Herald records in the host application's own event store, without naming it again; set
-`HeraldOptions.EventStore` only to use another store. Showrunner 1.13.0 or later takes the host's
-store; an older release takes the name from the Chronicle client options, which an ASP.NET Core
-host leaves empty, so set `EventStore` explicitly there.
+Use `Cratis.Showrunner.Herald` in a Chronicle client application. Herald records facts in the host event store. Set `HeraldOptions.EventStore` only to override that store.
 
 ## Add it
 
@@ -24,13 +19,10 @@ builder.AddCratis();
 builder.AddHerald(herald =>
 {
     herald.TemplatesFolder = Path.Combine(builder.Environment.ContentRootPath, "Emails");
-    herald.ImagesFolder = Path.Combine(builder.Environment.ContentRootPath, "Emails", "images");
     herald.Sender = new() { Address = builder.Configuration["Herald:Sender"]!, Name = "Ledger" };
     herald.Smtp = new()
     {
         Host = builder.Configuration["Herald:SmtpHost"]!,
-        Port = 587,
-        Security = SmtpSecurity.StartTls,
         UserName = builder.Configuration["Herald:SmtpUserName"]!,
         Password = builder.Configuration["Herald:SmtpPassword"]!
     };
@@ -65,8 +57,9 @@ await emails.Send(new EmailRequest(
 Send from where the decision is made: a reactor on the fact that an invitation was issued, or an
 Arc command. `Send` renders first and throws `EmailCannotBeRendered` without queuing anything when
 a template, value or image is wrong; otherwise it appends `EmailQueued` against `About`, returns
-the `EmailId` and does not wait for the server. Pass the compliance `Subject` so erasing the
-person erases the recipient and any link that works as a credential. Report a bounce with
+the `EmailId` and does not wait for the server. The recipient and `Values` are durable personal data; even a link can be a credential.
+Erasure is associated with `About` unless `Subject` names a different subject.
+Choose that subject before using real invitation tokens. Report a bounce with
 `emails.Bounced(about, emailId, kind, reason)` and leave the address out of the reason.
 
 ## Templates and images
@@ -76,8 +69,8 @@ accepted values) and `{kind}.{language}.html` per language. Read
 [templates and images](references/templates-and-images.md) before writing either.
 
 - Templates are strict Handlebars with only `{{value}}`, `{{#if value}}…{{else}}…{{/if}}` and `{{date value "format"}}`. Triple braces, partials and other helpers are refused.
-- A value the manifest does not declare is an error, never an empty space. Every value is HTML-encoded.
-- Images are PNG, JPEG or GIF referenced as `cid:name.png`. **SVG is refused**; export a PNG.
+- A value the manifest does not declare is an error. Body substitutions are HTML-encoded; the subject is plain text.
+- Leave the default template image-free. For inline images, configure `ImagesFolder` and use `cid:` references.
 
 ## Facts and delivery
 
@@ -86,8 +79,7 @@ the `EmailId`, and never the recipient or a value; project and react to them. Th
 `[Public]`: they live in the event log so the application's own projections can follow them.
 `EmailQueued` and `EmailAttemptFailed` are Herald's own. A change to a released event is a new generation, not an edit.
 
-For development set `Transport = EmailTransportKind.Folder` and `PickupFolder`; each email is
-written as an `.eml` file and nothing leaves the machine. To send through a provider API, register
+Choose the folder transport for local development or specs that must not send mail: set `Transport = EmailTransportKind.Folder` and `PickupFolder`. Delivery writes an `.eml` file instead of sending mail; the host still writes to its configured event store. Choose a custom transport only for a provider API: register
 a custom `IEmailTransport` before `AddHerald`.
 
 ## Pitfalls
@@ -100,7 +92,7 @@ a custom `IEmailTransport` before `AddHerald`.
 ## Verify
 
 1. `dotnet build` is clean and the host starts: option errors surface at startup naming the option.
-2. With the `Folder` transport, send one email in a spec or locally and open the `.eml`: the subject, plain-text alternative and embedded image are present.
+2. With the `Folder` transport, send one email locally or in a spec and open the `.eml`: confirm the subject and plain-text alternative, and verify any inline image configured for that template.
 3. The event log has `EmailQueued` then `EmailSent` against the `About` id.
 
 ## Route near misses

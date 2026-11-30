@@ -1,6 +1,6 @@
 # Enforce admission at the server in Kotlin
 
-Once the JVM host authenticates callers, declare the named policy on the command. This example assumes the Chronicle integration is installed and `BookRetired` is registered as an event type:
+Once the JVM host authenticates callers, declare the named policy on the command. This example assumes the Chronicle integration is installed and `BookRetired` is registered as an event type. Reuse an existing declaration unchanged so its serialized event type ID still matches the history:
 
 ```kotlin
 import io.cratis.arc.artifacts.Command
@@ -8,7 +8,7 @@ import io.cratis.arc.authorization.Authorize
 import io.cratis.chronicle.eventSequences.EventForEventSourceId
 import io.cratis.chronicle.events.EventType
 
-@EventType(id = "book-retired")
+@EventType
 data class BookRetired(val reason: String)
 
 @Command

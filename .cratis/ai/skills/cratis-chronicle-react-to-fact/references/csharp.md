@@ -19,7 +19,6 @@ public interface IAuthorDirectory
     Task Announce(IdempotencyKey key, string name);
 }
 
-[Reactor("Library.Features.Authors.Directory.RegistrationNotice")]
 [StartAtTail]
 public class RegistrationNotice(IAuthorDirectory directory) : IReactor
 {
@@ -33,7 +32,7 @@ public class RegistrationNotice(IAuthorDirectory directory) : IReactor
 
 One-off wiring check with a disposable receiver. If the application owns deduplication, commit a spec of that decision at the receiver; don't add a hosted spec of Chronicle retry. See the `cratis-specifications-exercise-backend` skill (in `cratis/application`).
 
-With client and kernel 19.70.0 or later, seed pre-registration history and confirm the new reactor sends no notice for it. Append a new occurrence while stopped; restarting the same observer must resume its saved position and send that notice. Replaying with `[OnceOnly]` must not invoke the notice handler.
+Seed pre-registration history and confirm the new reactor sends no notice for it. Append a new occurrence while stopped; restarting the same observer must resume its saved position and send that notice. Replaying with `[OnceOnly]` must not invoke the notice handler.
 
 Have the directory save the first notice, then fail before acknowledging it. Deliver the same occurrence again; assert one notice with the expected name. Keep the effect name unchanged on retry so the receiver sees the same key. An author ID would collapse distinct occurrences.
 
@@ -44,7 +43,7 @@ If the same delivery also sends email, pass `delivery.IdempotencyKeyFor("email")
 - **Historical events must not resend the notice:** `[StartAtTail]` skips initial history only on first registration, while `[OnceOnly]` excludes replay, including observer rewind, redaction and revision. Neither suppresses ordinary redelivery or deduplicates external effects. A `[Replay]` handler can replace the ordinary handler during replay when historical events need different work.
 
 - **The follow-up makes its own local business decision:** return a command invocation as shown below. For a leased occurrence rather than a reactor delivery, see "Execute a command once per occurrence effect" in `cratis-arc-invoke-command`.
-- **An existing reactor moves or is renamed:** preserve its observer ID to keep its position. Keep the explicit `[Reactor]` ID shown in the example, even after moving or renaming the class.
+- **An existing reactor moves or is renamed:** preserve its observer ID to keep its position. For this example the default ID is the full type name; after a move or rename set `[Reactor("Library.Features.Authors.Directory.RegistrationNotice")]` to preserve that ID.
 
 ## Related skills
 
@@ -59,11 +58,11 @@ When a returned fact belongs to a different history, return `EventForEventSource
 
 For an explicit batch, receive `EventBatch` and handle each entry's own context. Report a failed partition with `batch.Fail(context, exception)` or defer the partition with `batch.Defer(context, retryAfter)` if supported. Do not represent an unperformed effect as success. A failed partition is operational, not a recorded domain failure. Give a visible failure transition to the existing workflow owner. Handle redelivery idempotently and correlate by attempt ID so an earlier failure cannot overturn the current attempt. Preserve the actor for consequential Arc commands; system execution needs an explicit identity and roles. For local command outcomes use the refusal handling below; for leased occurrence work use the executor in `cratis-arc-invoke-command`.
 
-If the work is durable but not a domain fact, [record an occurrence](occurrences.md) with a stable ID. A lease can redeliver. Transactional `UseEffectReceipt` is not a receipt from an external service. Do not put personal information in a trigger payload or a secret in a stored receipt.
+If the work is durable but not a domain fact, [record an occurrence](csharp-occurrences.md) with a stable ID. A lease can redeliver. Transactional `UseEffectReceipt` is not a receipt from an external service. Do not put personal information in a trigger payload or a secret in a stored receipt.
 
 ## Handle a refused follow-up command
 
-With Arc 22.88.0 or later, return a `CommandInvocation` (`Cratis.Arc.Chronicle.Reactors`) to attach refusal handling to one command. For an application with a `UniqueDirectoryName` constraint, an `AuthorRegistered` handler can return:
+Return a `CommandInvocation` (`Cratis.Arc.Chronicle.Reactors`) to attach refusal handling to one command. For an application with a `UniqueDirectoryName` constraint, an `AuthorRegistered` handler can return:
 
 ```csharp
 public CommandInvocation Registered(AuthorRegistered fact) =>
@@ -72,4 +71,4 @@ public CommandInvocation Registered(AuthorRegistered fact) =>
         .Acknowledge(Refused.ByAuthorization);
 ```
 
-Use the actual case-sensitive constraint name. Return a fact only for a modeled outcome, and acknowledge only when no fact is needed. Select with `ByValidation`, `ByConstraint(name)`, `ByAnyConstraint`, `ByAuthorization` or `Any`; `Any` matches validation and constraints, not authorization. The first matching branch wins. A handled refusal stops later commands in that delivery; earlier appends remain committed. Concurrency, temporary and framework failures are not refusals and still fail the delivery. In a reactor pipeline spec, return a successful invocation, a handled refusal and a third invocation; assert the earlier append remains and the third command never runs. Refusal analysis requires Arc 22.97.0 and Chronicle 19.63.0 or later.
+Use the actual case-sensitive constraint name. Return a fact only for a modeled outcome, and acknowledge only when no fact is needed. Select with `ByValidation`, `ByConstraint(name)`, `ByAnyConstraint`, `ByAuthorization` or `Any`; `Any` matches validation and constraints, not authorization. The first matching branch wins. A handled refusal stops later commands in that delivery; earlier appends remain committed. Concurrency, temporary and framework failures are not refusals and still fail the delivery. In a reactor pipeline spec, return a successful invocation, a handled refusal and a third invocation; assert the earlier append remains and the third command never runs.

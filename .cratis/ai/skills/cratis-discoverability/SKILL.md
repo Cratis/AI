@@ -1,6 +1,6 @@
 ---
 name: cratis-discoverability
-description: Use when checking Cratis search discoverability, metadata, adoption claims, structured data or indexing before publication. Not for page voice, export architecture, distribution strategy or content length.
+description: Use when checking Cratis search discoverability, metadata, adoption claims, structured data or indexing before publication. Not for designing documentation exports for assistants (use cratis-llm-friendly-documentation).
 license: MIT
 ---
 
@@ -39,8 +39,8 @@ Read [references/page-checklist.md](references/page-checklist.md) when checking 
 - **Landing page.** One primary term in the title, the `<h1>` or the first paragraph, and a
   one-sentence definition above the fold. Brand lines stay; pair them with a category term in the
   title and description. Respect the claim gate in `BRAND.md`, `MESSAGING.md` and `SITE.md`.
-- **README.** The H1 may be the product name ("Cratis <Product>"). The first sentence defines the product in 15-35 plain
-  nouns, with no logo-only or metaphor opener. Links are absolute; link the docs page.
+- **README.** The H1 may be the product name ("Cratis <Product>"). The first sentence defines the product in 15–35 plain
+  words, with no logo-only or metaphor opener. Links are absolute; link the docs page.
 - **Package metadata.** One sentence naming what the package is and which Cratis product it belongs
   to, identical to the README opener. `PackageProjectUrl` and `homepage` point at the docs page, not
   only at GitHub. Read [references/package-metadata.md](references/package-metadata.md) when editing package fields, GitHub About,
@@ -75,11 +75,18 @@ Without approved public founder facts, reference the organization by `@id` inste
 ## Checking a built site
 
 For a built static site (Astro `dist/` or a plain-HTML repository root), run with Node.js:
-`node <skill-directory>/scripts/verify-discoverability.mjs --root <dir> --site <https://host>`.
+`node <skill-directory>/scripts/verify-discoverability.mjs --site <https://host>`.
+Use `--root <dir>` when the built site is not in `dist`.
 It reports `<html lang>`, title, description, canonical host, `<h1>` count, JSON-LD parse errors,
 `robots.txt`, the sitemap and `llms.txt` structure. Errors exit 1; warnings do not. Pass
 `--warn-only` to downgrade errors and `--require-llms` where the site ships `llms.txt`.
 Read `scripts/verify-discoverability.mjs` only when changing the checker.
+
+## Route near misses
+
+- Voice: use `cratis-writing-voice-and-cadence`.
+- Distribution: use `cratis-developer-marketing`.
+- Length: use `cratis-content-length`.
 
 ## Pitfalls
 

@@ -22,8 +22,6 @@ exact commands.
   preference does not replace minimum-version testing. Do not raise it incidentally
   or rewrite unrelated code to modernize syntax. Verify unfamiliar APIs against the
   documentation for that minimum, and keep experimental features opt-in.
-- Iterators require Go 1.23; `T.Context` and `B.Loop` require 1.24;
-  stable `testing/synctest` and `WaitGroup.Go` require 1.25.
 - Prefer the standard library when it meets the contract. Review dependency
   capability, license and compatibility before adding one.
 - Change module files only for authorized dependency work. Review tidy changes,
@@ -139,11 +137,8 @@ exact commands.
 
 ## Adaptation and attribution
 
-This condensed rule adapts the repository-owned Go baseline at
-[Chronicle.Go v0.28.2](https://github.com/Cratis/Chronicle.Go/blob/v0.28.2/.cratis/ai/rules/go.md)
-and [Arc.Go v0.1.1](https://github.com/Cratis/Arc.Go/blob/v0.1.1/.cratis/ai/rules/go.md),
-not their project paths or commands. The baseline's adapted readability,
-error-boundary, public-option and goroutine recommendations retain attribution:
+Adapted from the repository-owned Go rules in Chronicle.Go and Arc.Go.
+The readability, error-boundary, public-option and goroutine recommendations retain attribution:
 [Google Go style](https://google.github.io/styleguide/go/guide.html), Google,
 [CC-BY-3.0](https://creativecommons.org/licenses/by/3.0/); and
 [Uber Go style](https://github.com/uber-go/guide/blob/master/style.md), Uber

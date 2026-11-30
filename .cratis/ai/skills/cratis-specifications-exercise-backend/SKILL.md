@@ -1,7 +1,7 @@
 ---
 name: cratis-specifications-exercise-backend
-description: Use when a backend author needs to check which event an Arc command appends, why it refuses input, or which row Chronicle projects. Not for a decision invoked without the pipeline.
-compatibility: Requires the test runner the application already uses and the Arc or Chronicle testing package released for its SDK, at the versions the application references.
+description: Use when a backend author needs to check which event an Arc command appends, why it refuses input, or which row Chronicle projects. Not for a decision invoked without the pipeline (use cratis-specifications-isolate-behavior).
+compatibility: Requires the test runner the application already uses and the Arc or Chronicle testing package released for its SDK.
 ---
 
 # Test the backend promise at its owner
@@ -14,7 +14,7 @@ Pick the harness by the guarantee the spec has to prove, not by the artifact's n
 
 If the decision can be invoked without the pipeline, call it directly. For .NET examples, see `cratis-specifications-isolate-behavior` (in `cratis/specifications/dotnet`).
 
-Commit one spec per uncovered consequential rule, and add the accepted case only when the handler decides something. See the case defaults under "Verify what can go wrong" in the `general` rule; do not repeat a decision that a direct spec already covers. Use the `specs` rule to distinguish contract coverage from proposed cases.
+Commit one spec per uncovered consequential rule, and add the accepted case only when the handler decides something. See the case defaults under **Verify** in the `general` rule; do not repeat a decision that a direct spec already covers. Use the `specs` rule to distinguish contract coverage from proposed cases. Both rules are installed with every Cratis profile.
 
 ## Write the spec
 
@@ -25,7 +25,7 @@ Commit one spec per uncovered consequential rule, and add the accepted case only
 5. Await every assertion that returns a task, future or promise. Otherwise the runner can finish before a failing assertion completes.
 6. For delivery, wait on the completion signal the SDK returns, never on a fixed sleep: a sleep cannot tell a slow observer from a failed one.
 
-The spec is done when it fails after the rule is removed and passes when the rule is restored.
+For a decision or validation rule, the spec should fail if the rule is removed and pass when it is restored. For delivery, require the exact promised observation after the completion signal.
 
 ## Read the reference for the application's SDK
 
@@ -33,7 +33,7 @@ Each reference names the packages, one worked example and the limits of that SDK
 
 | Artifact | Read |
 | --- | --- |
-| `*.csproj`, `*.cs` | [references/csharp.md](references/csharp.md) |
+| `*.csproj`, `*.cs` | [references/csharp.md](references/csharp.md). For a query scenario that seeds Chronicle state, reference `Cratis.Arc.Chronicle.Testing`. |
 | Node server `package.json`, `*.ts` | [references/typescript.md](references/typescript.md) |
 | `*.kt` | [references/kotlin.md](references/kotlin.md) |
 | `*.java` | [references/java.md](references/java.md) |

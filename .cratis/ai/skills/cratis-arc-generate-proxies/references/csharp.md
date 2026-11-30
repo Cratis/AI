@@ -18,7 +18,7 @@ Add these properties to `Library.csproj`:
 Merge this section into the host project's `appsettings.json`, preserving other settings:
 
 ```json
-{ "Cratis": { "Arc": { "GeneratedApis": { "RoutePrefix": "api", "SegmentsToSkipForRoute": 1, "IncludeCommandNameInRoute": false } } } }
+{ "Cratis": { "Arc": { "GeneratedApis": { "SegmentsToSkipForRoute": 1, "IncludeCommandNameInRoute": false } } } }
 ```
 
 1. Run `dotnet build Library.csproj -c Debug` from the project directory. Skipping the `Library` segment keeps `Features/Authors/Listing` and `Features/Authors/Registration` distinct.

@@ -1,41 +1,44 @@
 ---
 name: cratis-platform-configure-environment
 description: Use when an operator needs to verify a deployed host reached the intended Chronicle store and namespace, or map a named Screenplay secret. Not for registering the client (use cratis-chronicle-connect-application).
-compatibility: Requires ASP.NET Core configuration and the Screenplay CLI for model inventory.
+compatibility: The host example uses ASP.NET Core. The secret inventory uses the Screenplay CLI.
 ---
 
-# Bind the Library preview environment
+# Verify an existing Chronicle environment
 
-Start with an existing Library host, its expected preview store and namespace, and a deployment-managed secret provider. Use a fixture author already seeded only in preview to distinguish it from other reachable stores.
+Start with an existing host, its expected store and namespace, and an authorized read-only smoke check. Use a fixture seeded only in that environment; for Library preview, use a known author registration.
 
 1. In the preview host's deployment configuration, supply `Cratis__Chronicle__ConnectionString` through its secret provider. Do not place shared endpoints or credentials in the model or in the preview host's checked-in settings.
-2. In the preview host's `Program.cs`, immediately after creating `WebApplicationBuilder builder` and before Chronicle registration, reject a missing effective value:
+2. If preview requires an explicit environment binding, reject a missing deployment input before Chronicle registration. This example assumes the deployment uses only the section key, not the named fallback or a client override:
 
    ```csharp
    if (string.IsNullOrWhiteSpace(builder.Configuration["Cratis:Chronicle:ConnectionString"]))
        throw new System.InvalidOperationException("Missing Chronicle connection string");
    ```
 
-   This guard checks presence only. For a single-host preview binding with no client override, parse the value with `new ChronicleConnectionString(builder.Configuration["Cratis:Chronicle:ConnectionString"]!).ServerAddress` (`using Cratis.Chronicle.Connections;`). Compare its `Host` and `Port` with the deployment's allowed pair; reject a mismatch without logging the value.
-3. If Library reminder mail uses a restored mail extension contract with the `apiKey` setting, put this declaration in `model/environment.play`:
+   Without an explicit binding Chronicle can fall back to its development connection. This guard checks the input, not where the client connected. For a single-host binding, parse the input with `ChronicleConnectionString` (namespace `Cratis.Chronicle.Connections`) and compare `ServerAddress.Host` and `.Port` with the allowed pair. Report only a sanitized missing-value, invalid-value, or mismatch outcome; don't log the original value or parser exception.
 
-   ```play
-   secret MailerApiKey
+## Map a named Screenplay secret
 
-   system Mailer
-     extension "ghcr.io/cratis/extension-mail" version 2
-     setting apiKey from secret MailerApiKey
-   ```
+Choose this when a Screenplay system setting needs a deployment secret. For example, given a restored mail extension contract with the `apiKey` setting, declare and map the name in the model. Use the extension reference approved by the deployment and commit its restored lock file:
 
-4. Run `screenplay environment model --format json`. Look for `secrets.MailerApiKey` marked secret. The output lists paths and secret flags, not values. Bind the named secret in the deployment's secret store.
+```play
+secret MailerApiKey
+
+system Mailer
+  extension "ghcr.io/example/library-mail"
+  setting apiKey from secret MailerApiKey
+```
+
+Run `screenplay environment model --format json`. Look for `secrets.MailerApiKey` marked secret. The output lists paths and secret flags, not values. Bind the named secret in the deployment's secret store.
 
 ## Bind an already-running local service
 
-When an existing Aspire AppHost supplies the `chronicle` reference, check `builder.Configuration["ConnectionStrings:chronicle"]` rather than requiring the preview key.
+Choose this when an existing Aspire AppHost supplies the `chronicle` reference. Check `builder.Configuration.GetConnectionString("chronicle")` rather than requiring the preview key. The named connection is a fallback: a section binding or explicit client configuration can override it.
 
 ## Prove the app reached the intended store and namespace
 
-In a smoke check running in the app, resolve `var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();` from the app's service scope (`using Cratis.Chronicle;`). Check `eventStore.Name.Value` and `eventStore.Namespace.Value` against the expected values. Read that fixture's registration with `await eventStore.EventLog.GetFromSequenceNumber(EventSequenceNumber.First, fixtureAuthorId)` (`using Cratis.Chronicle.Events;`). Require the known registration, not merely a successful connection. Use the same check for Aspire and preview.
+In a smoke check running in the app with the intended caller or tenant context, resolve `var eventStore = scope.ServiceProvider.GetRequiredService<IEventStore>();` from the app's service scope (`using Cratis.Chronicle;`). Check `eventStore.Name.Value` and `eventStore.Namespace.Value` against the expected values. Read that fixture's registration with `await eventStore.EventLog.GetFromSequenceNumber(EventSequenceNumber.First, fixtureAuthorId)` (`using Cratis.Chronicle.Events;`). Require the known registration, not merely a successful connection. Use the same check for Aspire and preview.
 
 ## When it goes off the usual path
 
@@ -48,4 +51,4 @@ In a smoke check running in the app, resolve `var eventStore = scope.ServiceProv
 
 ## Related skills
 
-- [Deploy the kernel](../cratis-chronicle-deploy-kernel/SKILL.md) when the target service itself must be provisioned. A successful configuration check does not deploy or authorize changes to that service.
+- Use `cratis-chronicle-deploy-kernel` (in `cratis/chronicle/core`) when the target service itself must be provisioned. A successful configuration check does not deploy or authorize changes to that service.

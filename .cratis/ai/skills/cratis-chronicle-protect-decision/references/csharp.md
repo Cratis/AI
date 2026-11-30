@@ -69,10 +69,10 @@ Return both events in one `IEnumerable<EventForEventSourceId>` batch: `BookBorro
 ### Where does the lookup key come from?
 
 - Prefer an injected model: use the command's source key, `[LookUpBy(nameof(Property))]` for another command property, or `[LookUpBy<CallerSubject>]` in `Handle` for the authenticated subject.
-- For a key on another protected model in the same member, Arc 25.2.0+ supports `[LookUpBy("order", nameof(OrderSummary.CustomerId))]`. The property must match the target key type; both reads are guarded under `On`.
+- For a key on another protected model in the same member, use `[LookUpBy("order", nameof(OrderSummary.CustomerId))]`. The property must match the target key type; both reads are guarded under `On`.
 - For keys injection can't express (such as a service-computed hash), compute the key in `Handle` under `On` and await the injected `IDecisionReads.Get<T>(key)`. Justify any `ARCCHR0040` suppression.
 
-From Arc 25.1.0, a null or blank secondary scalar key gives a nullable model parameter `null` without a read or guard. A valid key with no instance still keeps its guard: if no matching event exists yet, the first matching append by someone else refuses this one. For required keys, reject blanks before invocation if you need a field message: acquisition can fail before validator rules run.
+A null or blank secondary scalar key gives a nullable model parameter `null` without a read or guard. A valid key with no instance still keeps its guard: if no matching event exists yet, the first matching append by someone else refuses this one. For required keys, reject blanks before invocation if you need a field message: acquisition can fail before validator rules run.
 
 ### Which scope guards the append?
 
@@ -82,7 +82,7 @@ Mark advisory reads `[Unprotected("display only")]` (`Cratis.Arc.Chronicle.ReadM
 
 `Cratis:Arc:ReadProtection:<name>` takes precedence over `ReadProtection:<name>`. `Off` does not guard, `Measure` does not enforce, and a runtime ceiling can lower but never raise the declared mode. Generated metadata is required by default even on JIT. Explicitly setting `RequireGeneratedMetadata` to `false` permits compatibility only where dynamic code is supported.
 
-Outside Arc's command pipeline, [guard the standalone append explicitly](standalone.md). Check `Admit<T>()` before depending on a finite event-log projection or unfiltered reducer. A join, incompatible key, reducer filter or injected fold dependency can prevent admission. A stream read must cover that stream: use the declared stream type and ID where required, not a key-only read; reducers are not admitted for that path. Enroll a detached token in the unit that commits. Nested helpers must not complete the owner's unit. On refusal, do not degrade to a materialized read.
+Outside Arc's command pipeline, [guard the standalone append explicitly](csharp-standalone.md). Check `Admit<T>()` before depending on a finite event-log projection or unfiltered reducer. A join, incompatible key, reducer filter or injected fold dependency can prevent admission. A stream read must cover that stream: use the declared stream type and ID where required, not a key-only read; reducers are not admitted for that path. Enroll a detached token in the unit that commits. Nested helpers must not complete the owner's unit. On refusal, do not degrade to a materialized read.
 
 ## Related skills
 
@@ -91,6 +91,6 @@ Outside Arc's command pipeline, [guard the standalone append explicitly](standal
 
 ## Validators outside On
 
-Prefer `On` with convention-discovered transient validators. For explicit `[ProtectedDecision]` commands outside `On`, take `DecisionRead<T>` or `IDecisionReads` rather than plain models or raw store readers. This opt-in path requires Arc 22.126.0 and untrimmed JIT, not trimmed JIT or NativeAOT. After `AddCratisArc`, install `Cratis.Arc.DependencyInjection.ProtectedDecisionServiceProviderFactory` as the host's actual DI factory with explicit `ServiceProviderOptions`; execute in a native child scope or let the pipeline open one. An opaque or forwarding provider cannot prove ownership.
+Prefer `On` with convention-discovered transient validators. For explicit `[ProtectedDecision]` commands outside `On`, take `DecisionRead<T>` or `IDecisionReads` rather than plain models or raw store readers. This opt-in path requires untrimmed JIT; it does not support trimmed JIT or NativeAOT. After `AddCratisArc`, install `Cratis.Arc.DependencyInjection.ProtectedDecisionServiceProviderFactory` as the host's actual DI factory; pass `ServiceProviderOptions` if you want provider validation because host defaults do not carry over. Execute in a native child scope or let the pipeline open one. An opaque or forwarding provider cannot prove ownership.
 
 Arc constructs a fresh transient graph with one public constructor per type. Scoped or singleton collaborators, factory/instance registrations, keyed, optional and collection dependencies are refused. To configure rules, call `services.AddProtectedDecisionValidator<TValidator>(configure)` instead of supplying an application DI factory; Arc configures the actual fresh instance before it validates. Check the real host's Execute path: a passing advisory validation call alone does not prove acceptance or commitment.

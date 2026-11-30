@@ -8,5 +8,3 @@ Standalone `screenplay` supplies no body provider. A reached opaque rule, `valid
 - An admitted handler fault raises `SemanticCommandBodyFaultException` with a typed kind. Cancellation requested through the run token propagates `OperationCanceledException`; an unrequested cancellation is a typed handler fault. Neither is a domain rejection or denial.
 
 Screenplay ships no C# executor. The host owns API admission, process isolation and resource limits; `pure` is not a sandbox. Use the supplied body context, not invented reads or host services.
-
-Version floors: Screenplay 4.256.0 for policy and v1 handler bodies; 4.257.0 for the v2 provider seam; 5.4.0 for authoring `may produce` in Screenplay (ESM v35).

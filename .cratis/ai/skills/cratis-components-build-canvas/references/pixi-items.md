@@ -12,4 +12,4 @@ import { Canvas } from '@cratis/components/Canvas';
     onItemPointerDown={book => openBook(book.id)} />
 ```
 
-Pixi markers are not keyboard-focusable. Keep a keyboard-operable DOM action for anything a marker opens. Verify in a real browser: pan, zoom, click a marker at its new screen position and confirm the handler receives its stable ID.
+Pixi markers are not keyboard-focusable. Keep a keyboard-operable DOM action for anything a marker opens. Verify in a browser: pan, zoom, click a marker at its new screen position and confirm the handler receives its stable ID.

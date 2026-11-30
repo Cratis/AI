@@ -7,24 +7,13 @@ The kernel is configured separately from the application: application telemetry 
 
 ## Export
 
-The kernel's own setup (`AddChronicleTelemetry`) adds an OTLP exporter per signal only when a common OTLP endpoint (`OTEL_EXPORTER_OTLP_ENDPOINT` or `OTEL_EXPORTER_OTLP:Endpoint`) or the per-signal endpoint is set. The kernel host calls it without a service name, so the resource `service.name` defaults to `Chronicle`. The setup applies that name after the SDK defaults, so `OTEL_SERVICE_NAME` does not change it. Tell kernel telemetry apart from the application's by that name, and confirm in your backend. The kernel subscribes to the `Cratis.Chronicle` activity source and to the `Cratis.Chronicle`, `Cratis.Chronicle.Federation`, `Microsoft.Orleans` and `Grpc.AspNetCore.Server` meters.
+Configure `OTEL_EXPORTER_OTLP_ENDPOINT` on the kernel for the chosen collector, then confirm `service.name=Chronicle` in the backend. The kernel subscribes to `Cratis.Chronicle`, `Microsoft.Orleans`, and `Grpc.AspNetCore.Server` meters and to the `Cratis.Chronicle` activity source. Outbound gRPC tracing is opt-in (`Cratis__Chronicle__Telemetry__GrpcClientTracing=true`). The kernel's per-instrument cardinality limit is 500; look for overflow before assuming that a missing scope has no data.
 
-## Options under `Telemetry`
-
-Set through configuration or the environment form `Cratis__Chronicle__Telemetry__<Option>`.
-
-| Option | Default | Effect |
-| --- | --- | --- |
-| `MetricNames` | `Legacy` | `Convention` publishes `cratis.chronicle.*` names; `Both` publishes both sets temporarily and raises volume |
-| `OrleansTracing` | `false` | Orleans runtime and grain-call spans; very high volume |
-| `GrpcClientTracing` | `false` | Outbound gRPC client spans; opt in only when needed |
-| `MetricSeriesLimit` | `500` | Series per instrument before folding to `otel.metric.overflow=true` |
-| `EventSourceIdTracing` | `Hashed` | `Raw`, `Hashed` or `Omitted` for `cratis.eventsource.id` |
-| `EventSourceIdHashKey` | generated per process | At least 32 characters when `Hashed` is chosen explicitly; share with clients to correlate |
+Event source ids are sent as `cratis.eventsource.id` by default (`Raw`). If the backend does not need those ids, set `Cratis__Chronicle__Telemetry__EventSourceIdTracing=Omitted`. Choose `Hashed` when the same id must remain searchable without exposing its raw value. Supply `Cratis__Chronicle__Telemetry__EventSourceIdHashKey` from a secret store (at least 32 characters); use the same key in each client and kernel that must agree. These options do not redact logs.
 
 ## Observer failure metrics
 
-Counters on the `Cratis.Chronicle` meter (legacy names): `chronicle-observer-partitions-failed`, `chronicle-observer-partition-retry-attempts`, `chronicle-observer-partitions-quarantined`, `chronicle-observer-quarantined`. Each carries only `EventStore`, `Namespace`, `ObserverId` and `EventSequenceId`, never a partition or event source id. A healthy observer has no series until its first failure, so alert on increase and never depend on seeing a `0` first. Prometheus names depend on backend translation: check the exposed name before writing a query.
+Counters on the `Cratis.Chronicle` meter: `chronicle-observer-partitions-failed`, `chronicle-observer-partition-retry-attempts`, `chronicle-observer-partitions-quarantined`, `chronicle-observer-quarantined`. Each carries only `EventStore`, `Namespace`, `ObserverId` and `EventSequenceId`, never a partition or event source id. A healthy observer has no series until its first failure, so alert on increase and never depend on seeing a `0` first. Prometheus names depend on backend translation: check the exposed name before writing a query.
 
 ## Local viewer
 

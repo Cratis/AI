@@ -1,6 +1,6 @@
 ---
 name: cratis-documentation-writing
-description: Use when planning a Cratis documentation reader journey, choosing a page's purpose or reviewing its structure. Not for example execution, release notes or publication; use the corresponding specialist.
+description: Use when planning a Cratis documentation reader journey, choosing a page's purpose or reviewing its structure. Not for verifying runnable examples (use cratis-technical-examples).
 license: MIT
 ---
 
@@ -8,12 +8,13 @@ license: MIT
 
 A developer arrives with a job to do, not with an interest in our repository
 structure. Start from that job: what did they try, what stopped them, and what
-would let them know they succeeded? Use [Diátaxis](https://diataxis.fr/)
-as a compass for each page's primary purpose, not a purity test. This skill
+would let them know they succeeded? Use [Diátaxis](https://diataxis.fr/) to choose the page's primary purpose. This skill
 governs content and reader journeys; the owning repository governs page
 placement, navigation, and rendering.
 
 ## Use the specialists at their boundary
+
+For release notes, use `cratis-release-notes`.
 
 Read this skill to plan the reader journey, then read
 **cratis-engineering-docs-authoring** to draft from product evidence,

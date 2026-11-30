@@ -8,4 +8,4 @@ defmodule Library.Authors.AuthorId do
 end
 ```
 
-Use the module as the type of the command schema's key field. Keep changeable names on the event, never in the immutable event source ID.
+Use the module as the type of the Arc command schema's key field. In a command spec, submit a scalar UUID and verify that the append addresses that ID. If it does not, check the schema field type and the command's event-source lookup instead of placing the key in the payload. Keep changeable names on the event, never in the immutable event source ID.

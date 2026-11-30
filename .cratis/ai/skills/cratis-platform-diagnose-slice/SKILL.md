@@ -1,7 +1,6 @@
 ---
 name: cratis-platform-diagnose-slice
-description: Use when a slice outcome is missing or stale and the failing boundary is unknown. Not for a confirmed correct stored row and stale live view (use cratis-arc-diagnose-live-query) or a confirmed observer failure.
-compatibility: Chronicle diagnostics below use the Cratis CLI 3.154.2.
+description: Use when a slice outcome is missing or stale and the failing boundary is unknown. Not for a confirmed correct fresh query and stale live view (use cratis-arc-diagnose-live-query).
 ---
 
 # Find the first boundary that lost the update
@@ -10,7 +9,7 @@ Start with an existing request, not another write. Record the caller, command ou
 
 ## Inspect the running Chronicle, read-only
 
-Use read access to the intended server. Confirm the endpoint in the active CLI context or have the secret provider supply `CHRONICLE_CONNECTION_STRING`. An environment value overrides the context; without either, the CLI falls back to localhost. Never put credentials in shell history or diagnostic output. Use the application's tenant-to-namespace mapping; a tenant name need not be its Chronicle namespace.
+If observer failure is already confirmed, skip this trace and use `cratis-chronicle-inspect-observer`. Otherwise, use read access to the intended server. Confirm the endpoint in the active CLI context or have the secret provider supply `CHRONICLE_CONNECTION_STRING`. An environment value overrides the context; without either, the CLI falls back to localhost. Never put credentials in shell history or diagnostic output. Use the application's tenant-to-namespace mapping; a tenant name need not be its Chronicle namespace.
 
 ```sh
 cratis chronicle event-stores list

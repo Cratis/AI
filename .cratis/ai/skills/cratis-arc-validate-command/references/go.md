@@ -1,3 +1,20 @@
-# Reject invalid input before the write
+# Go: reject invalid input before the write
 
-Attach custom rules with `commands.WithValidator` in the command's registration; model tags supply declarative field rules. For a string, `validate:"required"` rejects both the empty string and whitespace-only input without a custom validator. Do not assume a validator function is discovered just because its parameter has the command type. Return findings that identify the input member. Call the pipeline with a bad value and inspect both the Go error and the result: ordinary validation can refuse with no Go error. Assert the field and zero writes; let a valid value reach the handler.
+Start with a top-level required tag on the existing field:
+
+```go
+Name string `json:"name" validate:"required"`
+```
+
+For strings this rejects empty and whitespace-only input. A supplied `0` or
+`false` is not empty. Use a command’s `Validate(context.Context)
+([]validation.Result, error)` method for rules that need more than a tag. The
+registered type must have that method in its method set; a value registration
+will not pick up a pointer receiver. Use `commands.WithValidator` when a rule
+belongs to the registration rather than the model.
+
+Execute a blank name through the pipeline. Assert a finding for wire member
+`name` and no write, not just a nil Go error: ordinary validation can refuse
+without a Go error. If there is no finding, check the registered method set and
+whether the command opted out of model validation. Execute a valid name and
+verify one write.

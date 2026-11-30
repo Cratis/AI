@@ -8,7 +8,7 @@ If `cratis/release-action` closes issues from the notes, end the delivering bull
 
 ## Keep the release note true to the diff
 
-After integrating the base and before every body edit, run `git diff --stat origin/main...HEAD`, substituting the current target ref for `origin/main` when it differs. Inspect the affected hunks and drop bullets for work already on the base through another PR or dropped during conflict resolution. Confirm each named version, package and registry against the diff and the current publishing workflow; do not name a registry it does not publish to.
+Before drafting or updating the body, compare the branch to the actual PR base. For a PR targeting `main`, use `git diff --stat origin/main...HEAD` with a current `origin/main`; substitute the actual target ref if it differs. Inspect the affected hunks and drop bullets for work already on the base through another PR or dropped during conflict resolution. Confirm each named version, package and registry against the diff and the current publishing workflow; do not name a registry it does not publish to.
 
 Run the repository’s PR policy check if supplied. In repositories that opt into the Cratis PR policy, save the draft as `pr-body.md` in the ignored scratch directory. From the repository root, run:
 

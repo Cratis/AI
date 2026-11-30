@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-specify-outcome
-description: Use when a modeler needs Given/When/Then examples for success or refusal in a Screenplay .play slice. Not for exercising a running backend.
+description: Use when a modeler needs Given/When/Then examples for success or refusal in a Screenplay .play slice. Not for exercising a running backend (use cratis-specifications-exercise-backend).
 compatibility: Requires the Screenplay CLI.
 ---
 
@@ -38,80 +38,9 @@ Start with a concrete case. In `model/Authors/registration.play`, use the same f
 
 If a fixture passes but the reported outcome is wrong, [choose the observable result](references/observable-result.md) before adding more givens.
 
-## Arrange a stateful or authorized command
+## Choose a state fixture when the command depends on prior state
 
-Seed decision history with `given <EventOrEventExample>` and `for` the owning source. Choose `given readmodel <ReadModelOrTypedExample>` to seed a view instead of replaying history. Supply its key and required fields. For an authorized command, default to `given caller` with nested `authenticated` and the required roles or claims, as shown. Use `given caller as <Persona>` only when a top-level persona declaration already satisfies the command's policy; an undeclared persona fails. If any command declares `reads`, declare `command reads protected` once in the application root document; without it the model does not bind and its specifications cannot run. This Lending example seeds stock directly. In a working app, acquisition supplies `LoanStockSet` and withdrawal supplies `BookWithdrawn`; those producers are omitted here. When composing it into Library, don't duplicate the root directive.
-
-```play
-command reads protected
-concept BookId : Uuid
-
-policy CanLend
-  require role "Librarian"
-
-module Library
-  feature Lending
-    slice StateChange LendCopies
-      command LendCopies
-        bookId BookId identifier
-        copies Int
-        reads LoanStock as stock by bookId
-        authorize CanLend
-        validate
-          require copies > 0
-            message "Enter a positive quantity"
-          require copies <= stock.available
-            message "Not enough copies"
-        produces CopiesLent
-          for bookId
-          copies = copies
-
-      event CopiesLent
-        copies Int
-
-      example LendOne : LendCopies
-        bookId = "22222222-2222-4222-8222-222222222222"
-        copies = 1
-
-      specification LendingTheLastCopy
-        given readmodel OneCopy
-        given caller
-          authenticated
-          role "Librarian"
-        when LendOne
-        then CopiesLent
-          for "22222222-2222-4222-8222-222222222222"
-          copies = 1
-
-      specification RefusingTwoCopies
-        given readmodel OneCopy
-        given caller
-          authenticated
-          role "Librarian"
-        when LendOne copies = 2
-        then error "Not enough copies"
-
-    slice StateView ShowLoanStock
-      event LoanStockSet
-        available Int
-      event BookWithdrawn
-
-      readmodel LoanStock
-        bookId BookId key
-        available Int
-
-      projection ProjectLoanStock => LoanStock
-        from LoanStockSet
-          bookId = $eventSourceId
-          available = available
-        from CopiesLent
-          subtract available by copies
-        remove with BookWithdrawn
-
-      example OneCopy : LoanStock
-        bookId = "22222222-2222-4222-8222-222222222222"
-        available = 1
-```
+For a protected command, replay seed facts at the source the command reads. The [Lending example](references/observable-result.md#stateful-or-authorized-command) shows how to set the caller and when the reference runner can seed the view directly instead.
 
 Resolve the fixture, input names, ID and refusal from the existing model. Use one `when`, overriding an actual input when needed. Expect the same concrete ID in `for`. Use `then denied` for an authorization refusal.
 

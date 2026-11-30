@@ -1,5 +1,7 @@
 # Stream-id literals, composite ids and the reserved `All` name
 
+When a caller needs to find the same stream after a lost reply, choose an explicit identifier before the first attempt. Choose a `generated identifier` only when a new identity per accepted operation is intended. For Stage, use its supported UUID or String strategies and check admission; unsupported generated types or result shapes remain gaps, not retry guarantees.
+
 Rules for stream-id literals, composite ids and the reserved `All` stream name.
 
 - Stream-id literals must be nonempty, well-formed NFC text (refused,

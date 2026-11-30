@@ -15,25 +15,29 @@ Start with a running kernel, its trusted endpoint and credentials for the applic
 ```
 
 2. Register Chronicle once in `Program.cs` and set the logical store name. In a web project with implicit usings the builder extensions need no additional import.
-3. Build the app, add the Chronicle middleware, then run it:
+3. Build and run the app with explicit middleware placement. If the app uses authentication and authorization, place both after routing and before `UseCratisChronicle()`, so a namespace resolver can use the authenticated user.
 
 ```csharp
 // Program.cs
-var builder = WebApplication.CreateBuilder(args)
-    .AddCratisChronicle(options => options.EventStore = "library");
+var builder = WebApplication.CreateBuilder(args);
+builder.AddCratisChronicle(options => options.EventStore = "library");
+builder.Services.Configure<ChronicleAspNetCoreOptions>(options => options.UseAutomaticMiddleware = false);
 
 var app = builder.Build();
+app.UseRouting();
 app.UseCratisChronicle();
 await app.RunAsync();
 ```
 
-Choose the combined host when the app already uses Arc and Chronicle through `Cratis`: call `builder.AddCratis(configureChronicleOptions: options => options.EventStore = "library");` and `app.UseCratis();` instead of the two standalone calls. For namespace selection per tenant, see Isolate tenant access (`cratis-arc-isolate-tenant` skill in `cratis/arc/csharp`).
+Leave `UseAutomaticMiddleware` enabled only when the default middleware order is sufficient. Still call `app.UseCratisChronicle()` for host setup; it does not add duplicate middleware in that mode and startup diagnostics warn when it is omitted.
+
+If the app already uses the combined Arc and Chronicle host, use `builder.AddCratis(configureChronicleOptions: options => options.EventStore = "library");` and `app.UseCratis();` instead of the standalone setup. For namespace selection per tenant, see Isolate tenant access (`cratis-arc-isolate-tenant` skill in `cratis/arc/csharp`).
 
 ## Check the connection
 
 One-off wiring check, not a committed spec of namespace isolation. For a change to an application's tenant boundary, use its existing backend fixture (`cratis-specifications-exercise-backend` skill in `cratis/application`).
 
-In a disposable namespace, resolve the scoped `IEventStore` and use [the registration event and source ID](../../cratis-chronicle-record-event/SKILL.md): `var result = await eventStore.EventLog.Append(authorId, new AuthorRegistered("Aster"));` with a fresh `AuthorId`. Check `result.IsSuccess`, then read `await eventStore.EventLog.GetFromSequenceNumber(EventSequenceNumber.First, authorId)` (`using Cratis.Chronicle.Events;`). With the same store name but a different namespace, the read must not return the registration. When logging a `Cratis.Chronicle.Connections.ChronicleConnectionString` use `connectionString.Redacted` rather than the raw value.
+In a disposable namespace, resolve the scoped `IEventStore` and prepare a registered fact and a fresh source ID (see `cratis-chronicle-record-event`). Run `var registration = await eventStore.WaitForRegistration();` (import `Cratis.Chronicle.Registrations`) and check `registration.IsSuccess`. Treat timeout and non-success as separate failures; neither proves registration. Append with `var result = await eventStore.EventLog.Append(authorId, new AuthorRegistered("Aster"));`, check `result.IsSuccess`, then read `await eventStore.EventLog.GetFromSequenceNumber(EventSequenceNumber.First, authorId)` (`using Cratis.Chronicle.Events;`). With the same store name but a different namespace, the read must not return the registration. When logging a `Cratis.Chronicle.Connections.ChronicleConnectionString` use `connectionString.Redacted` rather than the raw value.
 
 ## Avoid
 
@@ -55,4 +59,4 @@ In a disposable namespace, resolve the scoped `IEventStore` and use [the registr
 
 `GetEventStore(name, namespace)` selects explicitly. Omit the namespace and one configured `IEventStoreNamespaceResolver` decides it: the plain default returns Default; ASP.NET Core supplies a header resolver. Do not treat an untrusted header as tenant authorization. Normalize the authorized namespace, pass it explicitly in a background worker, and include it in cache keys. Never retain a scoped tenant store on a singleton. Events, positions, claims, materialized state and erasure effects are namespace-scoped even when definitions are shared per store. Listing is not ensuring or removing a namespace.
 
-Use hosted DI for a long-lived worker. In a short-lived tool own and dispose the client after the registered work finishes. A transport connection, store selection, artifact registration and observer subscription are separate milestones. Await registration and inspect its outcome rather than adding a sleep; a compiled CLR type is not a store-local artifact registration. When using explicit aliases, resolve through that store's own registry. Additional event information is produced by client serialization. For synthetic data, implement `ICanSeedEvents` with explicit source IDs and scope it with `ForNamespace` unless it really belongs in every tenant. A program's complete discovered global declaration replaces its previous one for future namespaces; it never retracts appended events. Explicitly queued additions remain append-only. Seeding is not a synchronous readiness gate. Enable certificate validation explicitly for shared deployments; mTLS client certificates do not replace validation of the server. Load PKCS#12 credentials from a protected mount and never log passwords. `Unimplemented` on the compatibility handshake uses the older exchange; `Unavailable` logs that the check was unreachable, not that the versions agree.
+Use hosted DI for a long-lived worker. In a short-lived tool own and dispose the client after the registered work finishes. A transport connection, store selection, artifact registration and observer subscription are separate milestones. Await registration and inspect its outcome rather than adding a sleep; a compiled CLR type is not a store-local artifact registration. When using explicit aliases, resolve through that store's own registry. Additional event information is produced by client serialization. For synthetic data, implement `ICanSeedEvents` with explicit source IDs and scope it with `ForNamespace` unless it really belongs in every tenant. A program's complete discovered global declaration replaces its previous one for future namespaces; it never retracts appended events. Explicitly queued additions remain append-only. Seeding is not a synchronous readiness gate. Enable certificate validation explicitly for shared deployments; mTLS client certificates do not replace validation of the server. Load PKCS#12 credentials from a protected mount and never log passwords. A compatibility check logged as unreachable does not establish compatibility.

@@ -34,8 +34,8 @@ Start from the business instance, then choose its representation. A generated id
 real instance; a readable constant can hide a collection. Write one sentence per identity
 concept:
 
-> `EnrolmentId`: one stream per enrolment of one member in one course; it answers "what is
-> the state of this enrolment?"
+> `EnrollmentId`: one stream per enrollment of one member in one course; it answers "what is
+> the state of this enrollment?"
 
 For every affected identifier:
 1. Name the instance and its lifecycle.
@@ -59,8 +59,8 @@ capture that writes to the identifier and fill one row each:
 
 | Event | Written by (command, reaction, capture) | How it changes or records this instance's history | Belongs? |
 |---|---|---|---|
-| `MemberEnrolled` | `EnrolMember` | records the enrolment decision | yes |
-| `CourseSeatsAdjusted` | `AdjustSeats` (same identifier) | changes the course, not the enrolment | no: move to the course stream |
+| `MemberEnrolled` | `EnrollMember` | records the enrollment decision | yes |
+| `CourseSeatsAdjusted` | `AdjustSeats` (same identifier) | changes the course, not the enrollment | no: move to the course stream |
 
 Then decide per identity, with a reason and the invariant a split would affect:
 - **retain**: every event is a fact about this instance, however long the history;
@@ -142,7 +142,7 @@ test; they vary by business.
 | Marina | berth (as a managed resource) | Does the berth itself make decisions (closed for repair, re-priced) or must occupancy be decided atomically (one vessel at a time)? | none for reserve and release facts: they may belong on the berth when it is the authoritative decision point (`consistency-and-concurrency.md` section 3); carry the booking id as a reference and keep the booking's own history on the booking |
 | Memberships | membership | Is it one lifecycle (joined, renewed, lapsed, ended)? A thirty-year membership is still one stream | profile, preferences and login history bundled: three concerns with different decisions; split when they have independent lifecycles |
 | Memberships | "all members" | none: it is a collection | model as a view |
-| Course enrolment | enrolment | One member in one course, from enrolment to completion or withdrawal | a "course" stream that also carries every member's progress |
+| Course enrollment | enrollment | One member in one course, from enrollment to completion or withdrawal | a "course" stream that also carries every member's progress |
 | Hire | hire agreement | From reservation to return, one customer and one item | an "active hires" stream beside a "completed hires" stream: lifecycle stages of one instance, not two identities |
 
 A composite can be one stream when parent and children are decided together under shared

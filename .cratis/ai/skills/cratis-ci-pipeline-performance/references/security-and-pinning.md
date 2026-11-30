@@ -22,7 +22,7 @@ third-party action by its 40-character commit SHA and keep the version in a
 comment so updates remain reviewable:
 
 ```yaml
-- uses: actions/checkout@<40-character-sha> # v7
+- uses: actions/checkout@<40-character-sha>
 ```
 
 - Resolve a tag to its commit with `gh api repos/OWNER/REPO/commits/TAG --jq .sha`

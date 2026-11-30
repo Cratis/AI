@@ -1,6 +1,6 @@
 # Go: check a typed command reply
 
-In an empty directory with Go 1.26 or later run `go mod init example.org/library` and `go get github.com/cratis/arc.go@v0.1.4`. Save this as `register_author_test.go`:
+In an empty directory with Go 1.26 or later run `go mod init example.org/library` and `go get github.com/cratis/arc.go`. Save this as `register_author_test.go`:
 
 ```go
 package library_test
@@ -35,4 +35,4 @@ func TestNativeReply(t *testing.T) {
 
 Run `go mod tidy` and `go test -run TestNativeReply .`. Expect `PASS`. The returned `AuthorRegistered` is a typed response; this handler does not append a Chronicle event.
 
-The root version does not version nested modules. The Chronicle integration in this checkout requires Chronicle.Go v0.9.1. No independent release tags for the integration or tools were verified: do not append `@v0.1.4` to their module paths. Use the tagged checkout for the sample or stay on the standalone pipeline.
+The Chronicle integration and tools are separate Go modules. Do not assume they are published with the root module. To try the integration, download the source archive from the [Arc.Go Releases page](https://github.com/Cratis/Arc.Go/releases/latest) and follow **Run the task-board example** in the release's Go Chronicle integration guide. The recipe starts a development kernel and runs the example from `integrations/chronicle` with `GOWORK=off`; no workspace file is needed. The standalone pipeline above does not need either nested module.

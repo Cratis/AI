@@ -2,24 +2,25 @@
 
 Use a projection, the observer that maps events to the `Author` read model. That read model is the data the state view queries.
 
-1. In the backend project that references `Cratis.Arc` and `Cratis.Chronicle`, put `Author` beside the query that lists authors. Import `AuthorId` from Name a domain value (`cratis-fundamentals-name-value` skill in `cratis/fundamentals`) and `AuthorRegistered` from [Record an event](../../cratis-chronicle-record-event/SKILL.md).
+1. In the backend project that references `Cratis.Chronicle`, put `Author` beside the query that lists authors. Import `AuthorId` from Name a domain value (`cratis-fundamentals-name-value` skill in `cratis/fundamentals`) and `AuthorRegistered` from Record an event (`cratis-chronicle-record-event`).
 2. Put `[FromEvent<AuthorRegistered>]` on the record. Chronicle uses the event source ID as `Id`. Chronicle copies event properties to read-model properties with the same name, without an explicit mapping. Both `AuthorRegistered.Name` and `Author.Name` are `string`, so the value copies unchanged.
-3. Import `AuthorRemoved` from `Features/Authors/Removal/AuthorRemoved.cs` in [Reserve a name](../../cratis-chronicle-constrain-append/SKILL.md). Put `[RemovedWith<AuthorRemoved>]` on the record. When this event is appended, Chronicle removes the instance with that author ID.
+3. Import `AuthorRemoved` from `Features/Authors/Removal/AuthorRemoved.cs` in Reserve a name (`cratis-chronicle-constrain-append`). Put `[RemovedWith<AuthorRemoved>]` on the record. When this event is appended, Chronicle removes the instance with that author ID.
 
 ```csharp
 // Features/Authors/Listing/Author.cs
 using Cratis.Chronicle.Projections.ModelBound;
-using Cratis.Arc.Queries.ModelBound;
 using Library.Features.Authors;
 using Library.Features.Authors.Registration;
 using Library.Features.Authors.Removal;
 
 namespace Library.Features.Authors.Listing;
 
-[ReadModel, FromEvent<AuthorRegistered>]
+[FromEvent<AuthorRegistered>]
 [RemovedWith<AuthorRemoved>]
 public record Author(AuthorId Id, string Name);
 ```
+
+Add `Cratis.Arc.Queries.ModelBound.ReadModelAttribute` (`[ReadModel]`) only when Arc should discover model-bound queries on this type. It is not needed for Chronicle projection discovery.
 
 Leave the listing active: `[Passive]` would compute by ID on demand instead of storing rows. For counts, use projection operators such as `[Increment<CopyAdded>, Decrement<BookBorrowed>] int Available`. A simple counter does not need a reducer. These operators see events, not transitions: a duplicate add or close drifts the value, and replay reproduces the drift. Refuse non-transitions in the producing command. Before shipping, fold the authoritative membership or open-state history for the same key and assert that its count equals the projection counter after replay.
 
@@ -35,7 +36,7 @@ One-off wiring check in a disposable namespace, not a committed spec of Chronicl
 
 With default discovery, keep `Author` in the backend assembly; Chronicle discovers records with model-bound projection attributes. With an `IEventStore eventStore` for that namespace, register Aster with `var result = await eventStore.EventLog.Append(authorId, new AuthorRegistered("Aster"));`. Check `result.IsSuccess`, then check `(await result.WaitForCompletion()).IsSuccess` (import `Cratis.Chronicle.Observation`). Repeat for Birch with a different ID. List `await eventStore.ReadModels.GetInstances<Author>()` and check both names and IDs. Append `new AuthorRemoved()` for Aster; check acceptance and completion the same way. List again and expect only Birch.
 
-When the next value requires a computation over prior state that projection operators cannot express, switch to [a self-reducing model](../../cratis-chronicle-reduce-state/SKILL.md). Keep side effects out of both.
+When the next value requires a computation over prior state that projection operators cannot express, switch to a self-reducing model (`cratis-chronicle-reduce-state`). Keep side effects out of both.
 
 ## Related skills
 
@@ -51,7 +52,7 @@ Set the sequence explicitly for inputs outside the log. An artifact tag is not a
 
 ## Keep first values, per-key totals and ordered children
 
-Requires Chronicle 19.150.0 or later. Use `SetOnce = true` on `[SetFrom<TEvent>]` or `[SetFromContext<TEvent>]`; clearing the property to null lets a subsequent event assign it again. For a dictionary of 64-bit totals, use fluent `Increment`, `Decrement`, `Count`, `Add`, `Subtract` or `RemoveKey` with a key selector, for example `.Increment(m => m.SalesByCategory, e => e.Category)` in `From<ItemSold>`. Use `CausedBy.Subject` rather than an email for context-derived keys. Event-content keys must not be empty, contain `.`, `[`, `]` or NUL, or begin with `$`. A null or missing key skips the mapping; a malformed value fails the event, and an unknown declared path fails registration.
+Use `SetOnce = true` on `[SetFrom<TEvent>]` or `[SetFromContext<TEvent>]`; clearing the property to null lets a subsequent event assign it again. For a dictionary of 64-bit totals, use fluent `Increment`, `Decrement`, `Count`, `Add`, `Subtract` or `RemoveKey` with a key selector, for example `.Increment(m => m.SalesByCategory, e => e.Category)` in `From<ItemSold>`. Use `CausedBy.Subject` rather than an email for context-derived keys. Event-content keys must not be empty, contain `.`, `[`, `]` or NUL, or begin with `$`. A null or missing key skips the mapping; a malformed value fails the event, and an unknown declared path fails registration.
 
 Use `[ChildrenFrom<TEvent>(key: ..., Prepend = true)]` for newest first or `OrderBy = nameof(Child.Priority)` / `OrderByDescending = nameof(Child.Priority)` for sorted children. Choose one ordering for the collection; equal sort values break ties by child ID ascending. Specify a malformed key leaving the view unchanged and reporting a failure, and equal priorities inserted in reverse ID order ending in ascending ID order after replay.
 

@@ -1,6 +1,6 @@
 ---
 name: cratis-engineering-regression-cluster
-description: Use when a third regression hits the same surface, a fix keeps being reapplied or recurring failures need a shared cause. Not for isolated bugs, consolidation loss checks or false-success effect boundaries.
+description: Use when three or more failures on the same surface may share a cause. Not for diagnosing silent partial success (use cratis-engineering-effect-boundaries).
 license: LICENSE
 ---
 
@@ -10,14 +10,14 @@ Name the observed failure, the promised outcome and the first boundary where the
 
 ## Count first
 
-Before fixing an issue, count the earlier ones on its surface:
+Before fixing an issue, set `surface_path` to the relevant repository path and search for earlier occurrences:
 
 ```bash
 gh issue list --state all --search "<surface> in:title,body" --limit 50
-git log --oneline -- <paths of the surface>
+git log --oneline -- "$surface_path"
 ```
 
-Count bugs, regressions, reverts and review findings, open or closed. Fewer
+Count distinct occurrences across bugs, regressions, reverts and review findings, open or closed. The example limits issue results to 50; narrow broad queries before treating the returned set as complete. Fewer
 than three: fix the instance with a regression specification. Three or more: compare their failure signatures. Follow the steps below only for a shared signature; if the evidence points to one path, fix and prove that path alone.
 
 ## Steps

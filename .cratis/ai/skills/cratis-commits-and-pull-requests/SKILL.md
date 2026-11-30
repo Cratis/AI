@@ -1,6 +1,6 @@
 ---
 name: cratis-commits-and-pull-requests
-description: Use before staging changes, writing a commit message or checking a pull request against repository policy. Not for preparing a platform release.
+description: Use before staging changes, writing a commit message or checking a pull request against repository policy. Not for preparing a platform release PR (use cratis-platform-prepare-release-pr).
 license: LICENSE
 compatibility: Requires Git.
 ---

@@ -13,7 +13,7 @@ specification FindingNoInvoiceForAValidNumber
   then no result
 ```
 
-A query validation case (ESM v18+) has one query and one `then error`, no other action or expectation. Do not combine it with `then no result`, result rows or denial. An empty but accepted lookup must not satisfy a validation case.
+A query validation case has one query and one `then error`, no other action or expectation. Do not combine it with `then no result`, result rows or denial. An empty but accepted lookup must not satisfy a validation case.
 
 For a policy-protected query, use a valid argument and an explicit caller lacking the required authority. Assert `then denied`, which matches authorization, not validation. For example, when the policy requires `Reviewer`:
 

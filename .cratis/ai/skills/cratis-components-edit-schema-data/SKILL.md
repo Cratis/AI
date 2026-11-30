@@ -1,14 +1,12 @@
 ---
 name: cratis-components-edit-schema-data
-description: Use when a developer lets users edit a runtime JSON schema with SchemaEditor or change one document's values with ObjectContentEditor. Not for known command fields (use cratis-components-submit-form).
+description: Use when letting users edit a runtime JSON schema with SchemaEditor or changing one document's values with ObjectContentEditor. Not for known command fields (use cratis-components-submit-form).
 compatibility: Requires react and @cratis/components.
 ---
 
 # Edit a schema or a document
 
-These paths are for the Library example; in other apps, put the components in the owning slices.
-
-1. Use `SchemaEditor` to change which properties exist. Put `SchemaDraft.tsx` in `Features/Schemas`, inside `CratisComponentsProvider` from `@cratis/components`. Pass the existing schema and the application's save operation.
+1. Use `SchemaEditor` to change which properties exist. Render it under `CratisComponentsProvider` from `@cratis/components`. Pass the existing schema and the application's save operation.
 
 ```tsx
 import { useState } from 'react';
@@ -28,13 +26,17 @@ export function SchemaDraft({ initial, save }: { initial: JsonSchema; save: (sch
         } catch { setFailed(true); }
         finally { setSaving(false); }
     }
-    return <><SchemaEditor canEdit={!saving} schema={draft} onChange={setDraft}
+    return <><SchemaEditor canEdit={!saving && !failed} schema={saved} onChange={setDraft}
         onSave={persist} onCancel={() => { setDraft(saved); setFailed(false); }} />
-        {failed && <p role="alert">Save failed. Choose Edit to retry or cancel.</p>}</>;
+        {failed && <div>
+            <p role="alert">Save failed.</p>
+            <button type="button" onClick={persist}>Retry save</button>
+            <button type="button" onClick={() => { setSaved({ ...saved }); setDraft(saved); setFailed(false); }}>Discard</button>
+        </div>}</>;
 }
 ```
 
-2. Choose `ObjectContentEditor` instead when the user edits one document's values without changing its shape. Put `AuthorDocument.tsx` in `Features/Authors`. Keep the authoritative schema fixed. `ObjectContentEditor` reports a missing top-level optional field as an error if that field is included in its editor schema. For a surface that edits only existing optional values, omit absent optional fields from the editor schema, not from the authoritative validator. Here `penName` is optional and a document without it can still be saved.
+2. Choose this when editing one document's values without changing its shape: use `ObjectContentEditor`. Keep the authoritative schema fixed. `ObjectContentEditor` reports a missing top-level optional field as an error if that field is included in its editor schema. For a surface that edits only existing optional values, omit absent optional fields from the editor schema, not from the authoritative validator. Here `penName` is optional and a document without it can still be saved.
 
 ```tsx
 import { useState } from 'react';
@@ -46,12 +48,13 @@ const authorSchema: JsonSchema = {
     properties: { name: { type: 'string' }, penName: { type: 'string' } },
 };
 
+const editorSchema: JsonSchema = {
+    type: 'object', properties: { name: { type: 'string' } },
+};
+
 export function AuthorDocument({ validate, save }: { validate: (doc: Json, schema: JsonSchema) => boolean; save: (doc: Json) => void }) {
     const [author, setAuthor] = useState<Json>({ name: 'Aster' });
     const [hasErrors, setHasErrors] = useState(false);
-    const editorSchema: JsonSchema = {
-        type: 'object', properties: { name: { type: 'string' } },
-    };
     const canSave = !hasErrors && validate(author, authorSchema);
     return <><ObjectContentEditor object={author} schema={editorSchema} editMode
         onChange={setAuthor} onValidationChange={setHasErrors} />
@@ -66,8 +69,8 @@ export function AuthorDocument({ validate, save }: { validate: (doc: Json, schem
 
 ## When it goes off the usual path
 
-- **Save stays disabled after editing a property:** check that its name matches `^[a-zA-Z_][a-zA-Z0-9_]*$`, is not `__proto__`, `constructor` or `prototype`, and is unique among siblings.
-- **Cancel leaves draft fields behind:** the default table editor tracks the `schema` prop, which may already include unsaved changes. Keep the last saved schema separate from the draft. The host's `save` must reject on failure. As a one-off check, save a change, edit again, then cancel: the first change should remain without another save.
+- **The editor rejects a property name:** check that its name matches `^[a-zA-Z_][a-zA-Z0-9_]*$`, is not `__proto__`, `constructor` or `prototype`, and is unique among siblings.
+- **Save fails:** the table exits edit mode without awaiting `onSave`. Keep the draft for retry and advance `schema` only after persistence succeeds. Verify by saving, editing again, and canceling: the first saved change remains without another write.
 - **An external schema uses richer keywords or shapes:** check that they fit the editor's JSON Schema subset before editing. For example, the editor cannot author tuple-valued `items`. Validate the saved result with the application's authoritative validator when external constraints matter.
 
 ## Related skills

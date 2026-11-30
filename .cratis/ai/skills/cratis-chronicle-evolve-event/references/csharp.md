@@ -37,8 +37,8 @@ In the repository's existing migration specs, cover both directions of the renam
 
 ## Related skills
 
-- [Declare a registration](../../cratis-chronicle-record-event/SKILL.md)
-- [Project registrations](../../cratis-chronicle-project-view/SKILL.md)
+- Declare a registration (`cratis-chronicle-record-event`)
+- Project registrations (`cratis-chronicle-project-view`)
 
 ## Roll out against old history
 

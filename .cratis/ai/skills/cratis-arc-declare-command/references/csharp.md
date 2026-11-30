@@ -40,7 +40,7 @@ public record LendBook(BookId BookId, BorrowerId BorrowerId) : ICanProvideEventS
 
 In the command scenario, use different IDs and assert the single append is to the book, not the borrower. This tests ownership, not the handler's field copy.
 
-Before Arc 25.3.3, command-level `[EventSource<T>]` can fail before `Handle` when the host validates dependency injection scopes and the caller is unchanged. Upgrade to Arc 25.3.3 or later. If you can't upgrade, omit the attribute and wrap each event: `new EventForEventSourceId(id, fact) { EventSource = typeof(T), EventStream = "StreamName" }`. Use the stream name declared by `T`. This routes the append only; an injected per-stream read model still needs a matching command route.
+When the command uses an event source definition, declare `[EventSource<T>]` on the command so Arc resolves the route before `Handle`. Choose per-event routing only when an individual append targets a different source or stream. Return `new EventForEventSourceId(id, fact) { EventSource = typeof(OtherDefinition), EventStream = "Archive" }` for an event that targets the declared `Archive` stream on a different definition. Set only `EventStream` to select a different stream on the command’s definition. Neither override changes the route used to load command dependencies.
 
 ## Read state to make a decision
 
@@ -63,12 +63,12 @@ namespace Library.Features.Authors.Registration;
 [Command]
 public record RegisterAuthor(string Name)
 {
-    public (AuthorId, EventForEventSourceId) Handle([GeneratedValue("authorId")] AuthorId authorId) =>
+    public (AuthorId, EventForEventSourceId) Handle([GeneratedValue] AuthorId authorId) =>
         (authorId, new EventForEventSourceId(authorId, new AuthorRegistered(Name)));
 }
 ```
 
-Arc calls `AuthorId.New()` for the generated parameter. The wrapper addresses the event to that ID; the first tuple item returns it to the caller. If the caller does not need the ID, return only the wrapper. Check `IsSuccess` before using the response. In the backend spec, import `Cratis.Arc.Testing.Commands` and insert `scenario.PinGeneratedValue("authorId", id);` before execution. Supply the fixed `AuthorId id` used by the append assertion.
+Arc calls `AuthorId.New()` for the generated parameter and uses the parameter name as the capture name. Specify an explicit name only when the capture name must stay stable independently of the parameter name. The wrapper addresses the event to that ID; the first tuple item returns it to the caller. If the caller does not need the ID, return only the wrapper. Check `IsSuccess` before using the response. In the backend spec, import `Cratis.Arc.Testing.Commands` and insert `scenario.PinGeneratedValue("authorId", id);` before execution. Supply the fixed `AuthorId id` used by the append assertion.
 
 ## What `Handle` may return
 
@@ -97,7 +97,7 @@ Source identity, stream selection and concurrency are separate decisions. Use `[
 
 For an application-defined `AuthorHistory` event source with an `Edition` stream, derive the route with `var route = routes.For<AuthorHistory>("Edition").WithStreamId("first");`, where `routes` is `IEventRoutes` from `Cratis.Arc.Chronicle.Streams`. Use `IStreamReads.Stream(authorId, route)` to guard that exact stream, or `StreamType(authorId, route)` to guard every stream of that type for that source. Only one exact stream scope is available per source ID. Return `route.Route(authorId, fact)` to create an `EventForEventSourceId` with explicit routing that overrides the command context.
 
-With Arc 22.81.0 and kernel 19.39.0 or later, return `CompleteStream` (for example `route.Complete()`) to close a non-default stream. Arc commits events first and completes separately. A declared source key, source provider or returned source ID scopes completion to that source; without one, completion applies across sources. For two authors with stream `Edition/first`, let a close command declare the first author's ID and return `route.Complete()`; verify a later append there is refused and the second author's stream still accepts writes. If completion fails after commit, retry completion alone; do not append the events again.
+Return `CompleteStream` (for example `route.Complete()`) to close a non-default stream. Arc commits events first and completes separately. A declared source key, source provider or returned source ID scopes completion to that source; without one, completion applies across sources. For two authors with stream `Edition/first`, let a close command declare the first author's ID and return `route.Complete()`; verify a later append there is refused and the second author's stream still accepts writes. If completion fails after commit, retry completion alone; do not append the events again.
 
 ## `Provide`, generated values and context
 

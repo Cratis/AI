@@ -1,6 +1,6 @@
 ---
 name: cratis-developer-marketing
-description: Use when planning developer-content distribution, a launch, channel selection, repurposing or adoption measurement. Not for drafting individual posts, voice edits, content length, release notes or code examples.
+description: Use when planning developer-content distribution, a launch, channel selection, repurposing or adoption measurement. Not for drafting a short social post (use cratis-social-feed-post).
 license: MIT
 ---
 
@@ -11,10 +11,13 @@ which channels get a native version of it, who answers the replies, and how anyo
 whether it helped. It does not write the post, the article or the sample. Other skills own
 those, and this one names them when the plan reaches that point.
 
-Read `references/playbook-evidence.md` when checking the source or strength of a survey figure, platform rule, company practice or marketing claim. The evidence behind this skill is summarized in
-[playbook evidence](references/playbook-evidence.md), dated and graded. Most of it is
-survey data, vendor observation and company practice. None of it tells you what will work
-for a specific product, so the plan should say what it expects and how it will check.
+Read [how to judge marketing claims](references/playbook-evidence.md) when a
+plan depends on a channel rule, a survey result, or a growth claim. State what
+the plan expects and how the team will check it.
+
+For content length, use `cratis-content-length`; for voice, use
+`cratis-writing-voice-and-cadence`; for release notes, use
+`cratis-release-notes`; for runnable code examples, use `cratis-technical-examples`.
 
 Nothing in a plan is published, scheduled or replied to by an agent. A person does all
 three.
@@ -38,17 +41,8 @@ publish, schedule, reply, tag or upload.
 
 ## How developers find and judge a tool
 
-Survey answers point the same way, though they come from different questions in different
-years and don't describe one funnel. Respondents learn from documentation more than from
-any other resource. When asked how they discover and research a tool to buy, most
-picked starting a free trial and asking developers they know. When asked what attracts them
-to a technology for work, APIs ranked first and quality second. When asked what makes them
-reject one, security or privacy concerns ranked first, then price, then a better
-alternative. AI integration ranked near the bottom of the attraction list, and more
-respondents distrusted the accuracy of AI tools than trusted it.
-
-These are stated preferences from self-selected samples, not measured purchases. They still
-say something useful about what a first encounter should offer:
+Readers may arrive through documentation, self-serve trials, search, or peers.
+Plan for a specific reader and give that reader what they need to evaluate the tool:
 
 - the interface a developer would call, shown with real identifiers at a stated version;
 - what it does when things go wrong, not only on the happy path;
@@ -210,16 +204,12 @@ Count the whole cost of a piece: verifying product claims, making and checking a
 text, answering replies, and updating the canonical page when the product changes. Then set
 a pace that covers all of it.
 
-There is no required frequency. One large vendor study associates two to five LinkedIn posts
-a week with more impressions per post than one, and it is observational. One
-developer-tools company says outright that it doesn't set arbitrary volume goals. Start
-with what the team can sustain, keep it steady for long enough to compare against itself,
-and change one thing at a time. A burst followed by weeks of silence is hard to measure and
-leaves replies unanswered.
+Start with a frequency the team can sustain, keep it steady for long enough to
+compare against itself, and change one thing at a time. A burst followed by weeks
+of silence is hard to measure and leaves replies unanswered.
 
-Replies are part of the work. The same vendor data associates author replies with higher
-engagement within an account and does not claim cause. Plan the time anyway. A technical
-question left unanswered under a post is also a reader who got stuck.
+Plan time to answer replies. A technical question left unanswered under a post
+is also a reader who got stuck.
 
 ## Measurement
 
@@ -245,5 +235,3 @@ not what convinced anyone. Report the actual event and its denominator.
 | Documentation only matters after the sale | Developers report using docs to learn and onboard |
 | Stars, impressions, followers or last clicks equal adoption | Different events; report the real one |
 | Hacker News is a channel for polished promotional replies | Its rules prohibit generated comments and primarily promotional use |
-
-Sources are in [playbook evidence](references/playbook-evidence.md).

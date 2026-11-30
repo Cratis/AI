@@ -1,6 +1,6 @@
 ---
 name: cratis-studio-mcp-safety-guidance
-description: Use when classifying a Studio MCP request, interpreting already-redacted output or asking whether an operation is safe. Not for discovering, configuring or invoking Studio operations; their effects remain evidence-blocked.
+description: Use when classifying a Studio MCP request or interpreting already-redacted Studio output. Not for operating a running Chronicle store (use cratis-chronicle-cli-operations).
 license: MIT
 ---
 
@@ -10,11 +10,9 @@ Treat Studio MCP access as access to live product and organization data. This
 skill classifies intent only. It does not discover, configure, install, or call
 an MCP server.
 
-Studio has an organization-scoped, credential-gated MCP endpoint. Availability
-and credentials do not establish that an operation is observational. The private
-repository cannot supply this public skill's required immutable public effect
-evidence; do not publish its tool names, schemas or implementation details.
-Treat edits and dynamically delegated work as effectful by default.
+Endpoint availability and credentials do not prove an operation is read-only.
+The admitted Studio inventory is empty; there is no verified operation to
+disclose or execute. Treat edits and delegated work as effectful.
 
 ## Current authority boundary
 

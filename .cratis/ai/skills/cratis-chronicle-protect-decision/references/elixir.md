@@ -19,11 +19,11 @@ Use the result of `decide`, not the buffered append, to decide whether the booki
 
 ## Admit the model before using it
 
-Decision reads require `cratis_chronicle` 3.13.0 or later. `DecisionReads.admit/2` and `admit_for_stream/2` check the shape without I/O and return `{:ok, event_types}` or `{:error, reason}`. A passive reducer (`active: false`) can be admitted; an active one cannot. `get` and `get_detached` raise `DecisionReadRefused` for a refused shape: fix the declaration instead of treating it as a race. Diagnose `:reducer`, `:join`, `:hierarchy`, `:not_event_log`, `:open_ended_event_types`, `:no_event_types`, `:not_event_source_keyed` and `:unsupported_event_type_id` from the shape. A read can also refuse with `:all_streams_not_supported`, `:stream_scope_not_supported` or `:fold_incomplete`. A racing commit instead returns `{:error, %DecisionConflict{}}` from `decide/2`; re-read and decide again.
+`DecisionReads.admit/2` and `admit_for_stream/2` check the shape without I/O and return `{:ok, event_types}` or `{:error, reason}`. A passive reducer (`active: false`) can be admitted; an active one cannot. `get` and `get_detached` raise `DecisionReadRefused` for a refused shape: fix the declaration instead of treating it as a race. Diagnose `:reducer`, `:join`, `:hierarchy`, `:not_event_log`, `:open_ended_event_types`, `:no_event_types`, `:not_event_source_keyed` and `:unsupported_event_type_id` from the shape. A read can also refuse with `:all_streams_not_supported`, `:stream_scope_not_supported` or `:fold_incomplete`. A racing commit instead returns `{:error, %DecisionConflict{}}` from `decide/2`; re-read and decide again.
 
 ## Protect an explicit tail
 
-Use `ConcurrencyScope.at_tail/2` for a named scope, or `ConcurrencyScope.expecting_no_matching_event(event_source_id: true, event_types: [SeatBooked])` for a known-first write (`cratis_chronicle` 3.11.0+). Leaving the sequence number unset turns the check off; it does not assert absence.
+Use `ConcurrencyScope.at_tail/2` for a named scope, or `ConcurrencyScope.expecting_no_matching_event(event_source_id: true, event_types: [SeatBooked])` for a known-first write. Leaving the sequence number unset turns the check off; it does not assert absence.
 
 ## Choose the default optimistic strategy
 

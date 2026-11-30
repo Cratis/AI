@@ -1,6 +1,6 @@
 # Select the JVM client from Java
 
-Use the `io.cratis:chronicle` application artifact, for example `implementation 'io.cratis:chronicle:7.13.0'` in a Gradle Groovy build. In a Java worker with development options, select the blocking facade:
+Use the `io.cratis:chronicle` application artifact, with Java 17 or later. Specify `io.cratis:chronicle` in the build's dependency catalog and select the latest published artifact. In a Java worker with development options, select the blocking facade:
 
 ```java
 import io.cratis.chronicle.ChronicleOptions;

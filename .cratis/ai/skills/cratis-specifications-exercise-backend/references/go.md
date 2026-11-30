@@ -2,12 +2,28 @@
 
 ## Contents
 
-- RegisterBook pipeline spec
+- Run a normal Arc pipeline spec
+- Capture the events an event-writing command stages
 - Other guarantees
 
-## RegisterBook pipeline spec
+## Run a normal Arc pipeline spec
 
-Use `arctest.New` with the configured Arc builder. This spec goes beside the `RegisterBook` handler from `cratis-arc-declare-command`, in the same Go package, and uses its `RegisterBookCommand` registration. It requires a verified checkout or version of the nested Chronicle integration; the root Arc version alone does not supply it.
+Use `arctest` with the application's command or query registered on a normal Arc builder. `arctest.New(t, builder)` starts it and registers test cleanup. For example, if the registered `Greeting` command returns `"Hello, " + Name`, use the `arctest` package to check its response:
+
+```go
+fixture := arctest.New(t, builder)
+scenario := arctest.NewCommand[Greeting, string](fixture)
+result, err := scenario.Execute(t.Context(), Greeting{Name: "Ada"})
+if got := arctest.RequireResponse(t, result, err); got != "Hello, Ada" {
+    t.Fatalf("response = %q", got)
+}
+```
+
+Run `go test` in the affected package. `RequireResponse` fails on an error, refusal, or missing response; the comparison checks the value the caller receives.
+
+## Capture the events an event-writing command stages
+
+Choose this when the promise includes staged Chronicle effects but does not require persistence. This example goes beside the `RegisterBook` handler from `cratis-arc-declare-command`, in the same Go package, and uses its `RegisterBookCommand` registration. It needs the nested Chronicle integration from a verified checkout; the root Arc release does not publish the nested module.
 
 Run the spec with `go test`. Each case uses its own scenario and recording participant; the recorder observes staging and commit attempts but does not connect to Chronicle.
 
@@ -121,4 +137,4 @@ func requireNoError(t *testing.T, err error) {
 
 ## Other guarantees
 
-For a response-producing command, use the declared client response type, not a returned effect, and assert the response. For an observable query use `NewObservableQuery` and close the subscription. The typed scenario does not exercise JSON binding; use a hosted request for that and a running kernel for persistence or delivery.
+For a response-producing command, use the declared client response type, not a returned effect, and assert the response. For an observable query, use `NewObservableQuery` and call `Capture` with a bounded emission count and timeout. It owns the subscription for that capture. The typed scenario does not exercise JSON binding; use a hosted request for that and a running kernel for persistence or delivery.

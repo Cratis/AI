@@ -1,16 +1,15 @@
 ---
 name: cratis-engineering-decision-record
-description: Use before a significant architectural, contract or cross-cutting change, or when recording or replacing a durable decision. Not for routine implementation approvals, product docs, session handovers or issue status.
+description: Use when recording or consulting a durable architecture or contract decision. Not for an issue-specific implementation design (use cratis-engineering-issue-design-note).
 license: LICENSE
 ---
 
 # Cratis decision records
 
 A decision is a durable choice with a **decider** and a **date**. It is
-documentation, not a work record: it lives in the repository's `decisions`
-folder (or the folder `.cratis/ai.json` sets as `process.decisions.path`) and
-is reviewed like any other documentation. A handover may summarize a
-decision; it never holds the only copy.
+documentation, not a work record: keep it in the repository’s `decisions` folder
+unless the repository documents a different location. A handoff can summarize
+a decision but must not hold the only copy.
 
 This skill owns the *procedure* — how to consult, author, accept, and supersede
 a record. It does not decide what to decide, and it never grants acceptance. Do
@@ -31,29 +30,12 @@ into an approval ceremony merely because this skill is available.
 - Your change would contradict an accepted record. Stop: supersession or a human
   verdict comes first, never a workaround.
 
-## When you do not
-
-- **Session notes, plans, handovers, status boards.** Those are work records.
-  They belong in the repository's ignored local working directory, never in
-  the decision folder.
-- **Product or API documentation.** A record says what was chosen and why; the
-  documentation says how the thing works. Use the documentation workflow.
-- **A work item's status.** "Blocked on X" is a work item field, not a decision.
-- **A reversible choice inside your own scope that nobody will re-litigate.**
-  Make it and move on; see the significance test in step 3.
-- **An implementation request or an issue's proposed plan.** A request to do the
-  work authorizes ordinary in-scope implementation; it is not automatically a
-  request to create or accept an architectural record. Apply the significance
-  test and ask only about a concrete unresolved choice with meaningfully
-  different consequences.
-- **A decision this repository does not own.** Company-level and portfolio
-  decisions live in the record set that owns them. Cite that id; do not copy the
-  record into a repository that cannot supersede it.
+Read [scope exclusions](references/decision-scope.md) when deciding whether a durable record is warranted.
 
 ## Steps
 
 1. **List the records in force for the paths you are changing.** Read
-   the decision folder, keep the records whose `applies-to` matches a path you are
+   the decision index, then read the records whose `applies-to` matches a path you are
    about to touch and whose `status` is `accepted`, and order them newest first.
    Report the count — "0 records matched" and "3 matched, none contradicted" are
    different verdicts and must read differently.
@@ -78,7 +60,7 @@ into an approval ceremony merely because this skill is available.
    observable signal that will say the decision was actually carried out, as
    `Done when` and `Verify by`. A decision whose success cannot be observed
    cannot reach `stage: verified`.
-6. **Open the record as `status: proposed`, `stage: none`, and regenerate the
+6. **Open a complete draft as `status: proposed`, `stage: none`, and update the
    index.** A record the index does not list is a record the consult step in
    step 1 will never find.
 7. **Accept only after a human makes the significant choice.** Set `status` to
@@ -112,33 +94,7 @@ into an approval ceremony merely because this skill is available.
 
 Read [record-format.md](references/record-format.md) when authoring or updating a record or regenerating its index; it defines the exact front-matter fields, closed value sets, and index shape.
 
-## What breaks
-
-- **Governance ceremony before user clarity.** Asking someone to choose between
-  unexplained policy labels, approve an issue plan they already asked to
-  implement, or name a decider before explaining the durable decision transfers
-  the agent's interpretation burden to the user.
-- **A role in the `decider` field.** "The architecture team decided" names
-  nobody who can be asked what they meant or who can supersede it. The record
-  reads as authority but resolves to no one.
-- **Decision text edited in place.** The next reader sees text nobody ever
-  agreed to, and the people who relied on the old wording have no way to tell
-  what changed. This is the failure that makes the decision folder
-  untrustworthy, because it is invisible.
-- **A one-way supersession.** The new record says it supersedes the old one, but
-  the old one still reads as accepted. Whoever arrives from a search, a
-  citation, or an old pull request follows a decision that was replaced.
-- **`stage: verified` set on a green build.** Compilation proves it builds, not
-  that the decision was carried out. The stage then lies about the only thing it
-  exists to say.
-- **A ruling that stayed in chat.** It binds the next change and nobody can find
-  it. The symptom is the same argument being had a second time, with a different
-  outcome.
-- **One record settling three questions.** It cannot be superseded for one of
-  them, so it survives past the point where a third of it is wrong.
-- **An `applies-to` that matches nothing.** Step 1 returns zero records and reads
-  as "nothing binds this change" instead of "the glob is wrong". Report the count
-  so an empty result is visible rather than reassuring.
+Read [decision pitfalls](references/decision-pitfalls.md) when checking a proposal or supersession for common gaps.
 
 ## How it is proven
 

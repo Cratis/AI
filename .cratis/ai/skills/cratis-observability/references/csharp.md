@@ -17,7 +17,7 @@ The single entry point is `AddCratisOpenTelemetry` from the `Cratis.OpenTelemetr
 ```csharp
 using Cratis.OpenTelemetry;
 
-builder.AddCratisOpenTelemetry(options => options.ServiceName = "orders-api");
+builder.AddCratisOpenTelemetry();
 ```
 
 `builder` is the host's `IHostApplicationBuilder` (a `WebApplicationBuilder` or a worker host builder). Call it once, before building the host.
@@ -51,21 +51,19 @@ Read `references/dotnet-setup-and-options.md` when you need the option table, en
 | `Cratis.Chronicle.Client` | Client spans for append, unit of work, reactor and reducer handling |
 | `Cratis.Chronicle` | Kernel spans and meters |
 
-Read `references/arc-and-chronicle-signals.md` when you need span, attribute and metric names or the legacy versus convention naming switches.
-
-Chronicle emits **legacy** names by default (client spans `client.event_sequence.append`, kernel metric names unchanged). `Telemetry:SpanNames=Convention` (client) and `Telemetry:MetricNames=Convention` or `Both` (kernel) opt into the `cratis.chronicle.*` names. Dashboards and alerts must use whichever mode is active; never sum a legacy and a convention series.
+Use the emitted span, attribute and metric names in [Arc and Chronicle signals](arc-and-chronicle-signals.md) when checking dashboards.
 
 ## Trace boundaries
 
 - A command reaching the Chronicle client and its append calls are one trace; the client propagates trace context over gRPC.
 - Observer, reactor and reducer processing is **not** guaranteed to sit under the command's trace. Do not expect observer spans inside the trace of the command that caused them.
-- Correlation is partial. Arc spans and the unit-of-work commit and rollback client spans carry the correlation id (`cratis.correlation_id`; the commit span uses `correlation_id` in Legacy mode). Append, reactor and reducer spans carry none in either mode, and observer spans cannot be joined to the command by id: find them by observer id, store, namespace and sequence. The only baggage key is `cratis.correlation_id`. Exact attributes per mode are in `references/arc-and-chronicle-signals.md`.
+- Correlation is partial. Arc spans and the unit-of-work commit and rollback client spans carry the correlation id (`cratis.correlation_id` on Arc, `correlation_id` on the unit of work). Append, reactor and reducer spans carry none, and observer spans cannot be joined to the command by id: find them by observer id, store, namespace and sequence. The only baggage key is `cratis.correlation_id`. Exact attributes are in `references/arc-and-chronicle-signals.md`.
 
 ## Never record
 
 The rule lists the contract. The practical traps:
 
-- Event source ids: the .NET client's `EventSourceIdTracing` defaults to `Raw`, so ids reach the backend unchanged. Choose `Hashed` (needs `Telemetry:EventSourceIdHashKey` of at least 32 characters from a secret store) or `Omitted` unless the id is known to be non-personal. The kernel defaults to `Hashed` with a per-process random key when none is set, so kernel hashes correlate only within one process. Set client and kernel separately, with the same key to correlate. These options do not redact logs.
+- Event source ids: the .NET client's `EventSourceIdTracing` defaults to `Raw`, so ids reach the backend unchanged. Choose `Hashed` (needs `Telemetry:EventSourceIdHashKey` of at least 32 characters from a secret store) or `Omitted` unless the id is known to be non-personal. The kernel also defaults to `Raw`. Set client and kernel separately, with the same key to correlate. These options do not redact logs.
 - Failed append and handle spans carry `error.type`, not exception messages. Do the same in your own spans; `IncludeExceptionDetails` is off by default, keep it off in production.
 - No command, event, query or read model payloads, tokens or identity values in span attributes, metric tags, baggage or resource attributes. Tenant is never a resource attribute or baggage.
 - Metric tags are bounded categories, never ids.

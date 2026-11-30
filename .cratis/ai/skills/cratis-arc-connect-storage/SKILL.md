@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-connect-storage
-description: Use when a developer needs to connect an Arc backend to the database that holds its read models. Not for changing an EF table schema.
+description: Use when a developer needs to connect an Arc backend to the database that holds its read models. Not for changing an EF table schema (use cratis-arc-migrate-relational-schema).
 compatibility: Requires an Arc backend and a reachable database.
 ---
 

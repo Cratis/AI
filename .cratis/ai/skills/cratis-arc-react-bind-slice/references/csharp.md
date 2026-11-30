@@ -1,6 +1,6 @@
 # Import the C#-generated React query
 
-With source-file grouping (`CratisProxiesUseSourceFileAsOutputFile=true`), the query from `Author.cs` is exported by the generated `Author` module. For `Library.Features.Authors.Listing`, with `CratisProxiesSegmentsToSkip=1`, the proxy suffix off and `generated/` at the frontend root, import from the component in `Features/Authors/Listing`:
+With source-file grouping (`CratisProxiesUseSourceFileAsOutputFile=true`), the query from `Author.cs` is exported by the generated `Author` module. For `Library.Features.Authors.Listing`, with `CratisProxiesSegmentsToSkip=1`, `generated/` at the frontend root, import from the component in `Features/Authors/Listing`:
 
 ```tsx
 import { AllAuthors } from '../../../generated/Features/Authors/Listing/Author';

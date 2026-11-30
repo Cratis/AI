@@ -1,3 +1,3 @@
 # Python caller
 
-Validate the scalar wire representation at the service boundary. Do not infer a Python ConceptAs implementation.
+Python is a contract consumer here, not a released Arc application SDK. For a UUID-backed concept, send the scalar UUID string described by the owning service, not an object with a `value` field. Round-trip through that service and verify it returns the same identity; if it rejects the value, inspect the actual contract rather than importing another SDK's concept class.

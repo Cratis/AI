@@ -10,6 +10,10 @@ A caller must hold every scope in the tool's required set or every scope in one 
 
 ## Find where a refusal occurred
 
+Start with startup and listener reachability, then test listing and invocation with the actual client’s credential. A public GET or a tool appearing under another profile does not verify either call.
+
+The default profile accepts PATs. Choose `OAuthOnly` when using only OAuth or `Combined` when both credential types are intended. For either OAuth profile, configure the public origin, resource and authorization servers from trusted deployment settings, never the incoming Host header. An absent `Origin` is not the same as a disallowed browser origin.
+
 - **Listener:** Assigning the capabilities port does not bind it. Confirm the host binds that port and accepts the MCP POST there. By default the capability gate also protects health and readiness routes on that port; a rejected anonymous probe is not proof MCP is down. Move anonymous probes off the capabilities port, then retest `/mcp` separately with the intended credential.
 - **HTTP admission:** A `401` and `WWW-Authenticate` point to credential admission; check the client profile, credential kind, validity and binding. For `403`, distinguish `origin_not_allowed` (compare the exact browser origin with `PublicOrigin` and `AllowedOrigins`) from `insufficient_scope` (compare the advertised required set with the caller's scopes) and `forbidden` (check the tool authorizers). Don't loosen either check to make a probe pass.
 - **Tool refusal:** An MCP result with `isError: true` is a tool-level error even if HTTP succeeded. Inspect the result content for scope or operation-policy refusal, bad input or execution failure. Do not treat HTTP success alone as proof the tool ran successfully.

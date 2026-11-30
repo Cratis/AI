@@ -10,7 +10,7 @@ Start with a finite read. Expose a write only if the verified caller is allowed 
 
 ## Prepare the host
 
-Add explicit package references to the host project for `Cratis.Arc.Mcp` and `Cratis.Arc.PersonalAccessTokens`, both at version `24.9.0`. Neither comes with `Cratis` or `Cratis.Arc`.
+Add explicit package references to the host project for `Cratis.Arc.Mcp` and `Cratis.Arc.PersonalAccessTokens`. Neither comes with `Cratis` or `Cratis.Arc`.
 
 **Existing verified host:** extend its PAT scopes and tool catalog on the same Arc builder. Do not install a second verifier. The example below shows the resulting configuration for an Arc-only receiver. It assumes a `LibraryPersonDirectory` implementing `Cratis.Arc.Identity.Callers.ICallerPersonDirectory` that resolves verified account keys to persisted person records.
 
@@ -37,13 +37,13 @@ await app.RunAsync();
 
 `direct` is the PAT format key. `ForResource` binds the receiver to its resource URI, credential audience and deployment environment. Match all three to the token issuer. Keep the application's durable `IPatAuthority`, `IPatRecoveryEpoch` and `IPatPolicy` registrations.
 
-**Fresh local host:** start with the [MCP quick start’s local development adapters](https://www.cratis.io/arc/backend/csharp/mcp/quick-start/#local-development-adapters). In Development only, `UseDevelopmentPersonalAccessTokenAdapters()` after `WithPersonalAccessTokens(...)` supplies those three adapters in memory, not a person directory or an issuance endpoint. Issuance still needs a verified browser caller. Without one, exercise that path in an isolated spec using the [verified-caller acceptance fixture](https://github.com/Cratis/Arc/tree/v24.9.0/Samples/VerifiedCallerAcceptance.Specs); never install its signer or key in the host.
+**Fresh local host:** start with the [MCP quick start’s local development adapters](https://www.cratis.io/arc/backend/csharp/mcp/quick-start/#local-development-adapters). In Development only, import `Cratis.Arc.PersonalAccessTokens.Development` and call `UseDevelopmentPersonalAccessTokenAdapters()` after `WithPersonalAccessTokens(...)` to supply those three adapters in memory, not a person directory or an issuance endpoint. Issuance still needs a verified browser caller. When issuance and PAT verification share a receiver, configure signed v2 forwarding and call `AllowPersonalAccessTokenCallers()` inside the same `WithPersonalAccessTokens` delegate. Without a verified browser caller, exercise issuance in an isolated spec with a test-only verified caller and signing key. Never install the test signer or key in the application host.
 
 For a combined Library host, merge `options.EndpointGroups.Assign("capabilities", 5002)` into the `configureArcOptions` lambda on `builder.AddCratis(...)`. Extend that call's existing `configureArcBuilder` lambda with the `.WithCapabilities().WithPersonalAccessTokens(...).WithMcp(...)` chain above. Keep the existing MongoDB and Chronicle registration. `catalog` gives queries the default `catalog:read` scope and commands `catalog:write`. The local client endpoint here is `http://127.0.0.1:5002/mcp`. Use HTTPS for remote clients.
 
 ## Add a tool
 
-For a list, annotate the **method** on the existing Author projection (`cratis-chronicle-project-view` skill in `cratis/chronicle`) in `Features/Authors/Listing/Author.cs` (`Library.Features.Authors.Listing`). Import `Cratis.Arc.Mcp` and `MongoDB.Driver`, then add this method to `Author`:
+Annotate the existing authorized finite query method on its read model. If the only existing query is live, declare a finite one first (`cratis-arc-expose-query`). Preserve the operation’s authorization, including any requirement inherited from the read model; MCP scopes do not protect the HTTP query. For example, on `Author` with an authorized `ListAuthors` query, import `Cratis.Arc.Mcp` and add the attribute:
 
 ```csharp
 [ExposeOverMcp("list_authors", Description = "Lists the library's authors.")]
@@ -57,11 +57,11 @@ Give the tool a name matching `^[a-z][a-z0-9_]{0,63}$` and a description. For an
 
 ## One-off scope check
 
-With both tools configured and a client PAT issued for `catalog:read` only, list tools on the capabilities listener. Supply `PAT` privately; do not log it.
+With both tools configured and a client PAT issued for `catalog:read` only, list tools on the capabilities listener. Load `PAT` privately into the shell with tracing disabled. Pass the header through stdin rather than putting the token in curl’s process arguments.
 
 ```sh
-curl -fsS http://127.0.0.1:5002/mcp \
-  -H "Authorization: Bearer $PAT" \
+printf 'Authorization: Bearer %s\n' "$PAT" |
+  curl -fsS http://127.0.0.1:5002/mcp -H @- \
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
 ```
@@ -83,9 +83,3 @@ In the result, expect `list_authors` and no `register_author`.
 
 - Declare the command (`cratis-arc-declare-command` skill in `cratis/arc`)
 - [Protect the operation](../cratis-arc-authorize-request/SKILL.md)
-
-## Diagnose admission with the client credential
-
-Check startup first, then reachability of the capability listener and the mapped POST, then authentication, origin, tool listing and invocation. A public GET or a tool appearing under another profile proves none of these. Use `PatOnly` for a PAT, `OAuthOnly` for OAuth or `Combined` only when both are intended. Configure the public origin, resource and authorization servers from trusted deployment settings, never the incoming Host header. An absent Origin is not the same as a disallowed browser Origin.
-
-Publication installs no caller credential. Check the verified caller installation, allowed scopes and the PAT authority, issuance policy and recovery epoch separately. Development adapters do not bypass issuance. Use the [admission and audit checks](references/custom-exposure-and-audit.md) to distinguish a credential challenge from a scope or operation-policy refusal. Retest listing and calling by name with the actual client's profile and credential.

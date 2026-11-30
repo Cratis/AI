@@ -10,7 +10,6 @@ using Microsoft.AspNetCore.Builder;
 var builder = WebApplication.CreateBuilder(args);
 builder.AddCratisArc(options =>
 {
-    options.GeneratedApis.RoutePrefix = "api";
     options.GeneratedApis.SegmentsToSkipForRoute = 1;
 });
 var app = builder.Build();
@@ -32,7 +31,7 @@ public record LibraryStatus(string State)
 }
 ```
 
-Run `dotnet run` from the host project directory. With the options above, request `GET /api/features/diagnostics/current-status` at the listening address printed at startup. Expect HTTP 200, `isSuccess: true` and `data.state` equal to `Open`. When testing an existing query, use its route and required credentials. For an observable query, append `?waitForFirstResult=true` to request one result.
+Run `dotnet run` from the host project directory. With the default `api` prefix and one namespace segment skipped, request `GET /api/features/diagnostics/current-status` at the listening address printed at startup. Expect HTTP 200, `isSuccess: true` and `data.state` equal to `Open`. When testing an existing query, use its route and required credentials. For an observable query, append `?waitForFirstResult=true` to request one result.
 
 ## When it goes off the usual path
 

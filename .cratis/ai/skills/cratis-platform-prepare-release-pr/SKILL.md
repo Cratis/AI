@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-prepare-release-pr
-description: Use when a platform maintainer needs a release-note PR body and intent label, or must explain why a merged change is still pending in a release batch. Not for implementing the product change.
+description: Use when a platform maintainer needs a release-note PR body and intent label, or must explain why a merged change is still pending in a release batch. Not for implementing the product change (use cratis-platform-contribute-change).
 ---
 
 # Prepare the note a consumer will read
@@ -19,7 +19,7 @@ Preparing a note or label does not authorize a push, merge, dispatch or release.
 
 ## A green Publish run did not publish the change
 
-First check whether the workflow actually enables batching. With release-action 1.5.2 and batching enabled:
+First check whether the workflow actually enables batching. When release-action batching is enabled:
 
 1. Read the main-step log or the step summary's **Explanation**. Inspect `reason` and `pull-requests`; `nothing-pending` is different from `batched`. The post-step log also records the skip reason.
 2. For an open window, match the intended PR to the pending list. Record the **oldest pending merge time** and the **window expiry**, both in UTC. For example, if the window expires at 16:00 UTC, check the next scheduled Publish after 16:00, not a presumed release at exactly 16:00. Verify a published release/tag and the relevant package or artifact before announcing availability.

@@ -1,6 +1,6 @@
 # Map the Elixir read model
 
-In a module using `Cratis.Chronicle.ReadModels.ReadModel`, declare a struct with the destination fields and add `from BookAdded, set: [id: :event_source_id, title: :title]`. In the selected namespace inspect the result of `Cratis.Chronicle.all(Book)`. Check absent and present keys separately. When extending the mapping to another event, make sure it targets the same book key rather than creating another instance.
+In a module using `Cratis.Chronicle.ReadModels.ReadModel`, declare a struct with the destination fields and add `from BookAdded, set: [id: :event_source_id, title: :title]`. In the selected namespace inspect the result of `Cratis.Chronicle.all(Book, client: :library, namespace: "test")` for a client named `:library` and namespace `test`. Check absent and present keys separately. When extending the mapping to another event, make sure it targets the same book key rather than creating another instance.
 
 A missing single-instance result can mean the event has not yet been projected. Compare the observer checkpoint before diagnosing missing history. Bound client-side scans; use the ISO week-year for week keys rather than assuming the occurrence calendar year matches.
 
@@ -35,7 +35,7 @@ In ExUnit, build the registration with `Cratis.Chronicle.Graphs.DefinitionBuilde
 
 ## Variants
 
-Use `cratis_chronicle` 3.4.0 or later. `WorkItem` is an identity module, not a separate registered view. Append the registered events below under one work item source ID. Verify the deployed kernel maps `$eventSourceId` correctly for a full variant transition; client registration alone does not prove it.
+`WorkItem` is an identity module, not a separate registered view. Append the registered events below under one work item source ID. Verify the deployed kernel maps `$eventSourceId` correctly for a full variant transition; client registration alone does not prove it.
 
 ```elixir
 defmodule WorkItem do

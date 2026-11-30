@@ -8,4 +8,4 @@ paths:
 
 # Frontend testing
 
-Exercise the interaction and assert what the user observes. Run the relevant spec project; building a story does not execute its play function. Follow adjacent Vitest assertions; use instrumented expect for Storybook play.
+Exercise the interaction and assert what the user observes. Run the relevant spec project; building a story does not execute its play function. Follow adjacent Vitest assertions; for a Storybook `play` interaction, use the instrumented assertions from the project’s Storybook test entry point.

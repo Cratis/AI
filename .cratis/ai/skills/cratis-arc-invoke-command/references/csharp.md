@@ -22,7 +22,7 @@ public class AuthorImporter(ICommandPipeline commandPipeline)
 }
 ```
 
-Inspect the final result: `!IsAuthorized` means access was denied, `!IsValid` points to `ValidationResults`, and `HasExceptions` means execution failed. `IsRetryable` identifies a retryable result. Use `var preflight = await commandPipeline.Validate(command);` only for early feedback: it does not run `Provide()` or `Handle()` and does not replace checking the final result.
+Classify a failure as described below. Use `var preflight = await commandPipeline.Validate(command);` only for early feedback: it does not run `Provide()` or `Handle()` and does not replace checking the final result.
 
 ## When the caller owns the scope or runs a batch
 
@@ -41,13 +41,13 @@ Inspect the final result: `!IsAuthorized` means access was denied, `!IsValid` po
 
 | Check | Meaning |
 | --- | --- |
-| `!IsAuthorized` | The caller was refused. Do not retry. |
+| `!IsAuthorized` | Authorization did not succeed. Use `GetRefusal()` to distinguish a recognized denial from an unclassified failure. |
 | `!IsValid` | The input or a rule was rejected; read `ValidationResults`. |
 | `IsRetryable` | A temporary refusal: the same command can succeed later. |
 | `IsMissingHandler` | No handler is registered. A deployment fault, not a domain refusal. |
 | `HasExceptions` | Execution faulted. |
 
-`result.GetRefusal()` returns a typed `CommandRefusal` for an authorization, constraint or rule refusal and `null` for success or a fault. Branch on it and on the typed validation data, not on rendered message text. For returned reactor commands, see "Handle a refused follow-up command" in `cratis-chronicle-react-to-fact` (in `cratis/chronicle`).
+`result.GetRefusal()` returns a typed `CommandRefusal` for an authorization, constraint or rule refusal and `null` for success or a failure it cannot classify, including configuration faults and malformed inputs. Branch on it and on the typed validation data, not on rendered message text. For returned reactor commands, see "Handle a refused follow-up command" in `cratis-chronicle-react-to-fact` (in `cratis/chronicle`).
 
 An ordinary nested Chronicle command joins the outer command's transaction even when it uses a different DI scope. A successful child result is not a commit; a later outer refusal or fault discards the child's pending events. Await the child and inspect and propagate failure. Use one outer command when the effects must be atomic; use separate top-level executions when they are independent. In a pipeline spec, let the child succeed, then refuse the outer command and assert that no child event persisted rather than checking only the child result. `Recovery` and `OperationOutcomes` are server-side observations and are not part of the HTTP response.
 
@@ -57,4 +57,4 @@ For a leased Chronicle occurrence, inject `IOccurrenceCommandExecutor` from `Cra
 
 ## Map a known integration refusal
 
-With Arc 22.100.0 or later, implement `Cratis.Arc.Commands.ICommandExceptionMapper`: `bool TryMap(CommandContext context, Exception exception, out CommandResult? result)` (`[NotNullWhen(true)]` on `result`). Arc discovers mappers via `IInstancesOf<ICommandExceptionMapper>` in the command scope; the first mapper returning `true` wins. Preserve `context.CorrelationId` and return a failed result so execution scopes roll back pending work. For exceptions the mapper does not own, return `false` and set the result to null; if none accept, Arc uses its default exception handling. Make only a user-correctable refusal a validation result. Decline transport and infrastructure faults so they remain exceptional. Verify mapped refusal and exceptional fallback through the pipeline, with no pending events committed in either case.
+Implement `Cratis.Arc.Commands.ICommandExceptionMapper`: `bool TryMap(CommandContext context, Exception exception, out CommandResult? result)` (`[NotNullWhen(true)]` on `result`). Arc discovers mappers via `IInstancesOf<ICommandExceptionMapper>` in the command scope; the first mapper returning `true` wins. Preserve `context.CorrelationId` and return a failed result so execution scopes roll back pending work. For exceptions the mapper does not own, return `false` and set the result to null; if none accept, Arc uses its default exception handling. Make only a user-correctable refusal a validation result. Decline transport and infrastructure faults so they remain exceptional. Verify mapped refusal and exceptional fallback through the pipeline, with no pending events committed in either case.

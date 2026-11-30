@@ -17,7 +17,7 @@
 Read when splitting, merging or connecting modules. For grammar use [cratis-screenplay-model-automation](../../cratis-screenplay-model-automation/SKILL.md) for reactions and [cratis-screenplay-model-translation](../../cratis-screenplay-model-translation/SKILL.md) for translations.
 
 ## Establish the boundary, not an organizational formula
-A `module` groups business behaviour; it does not automatically define a team, deployment, event
+A `module` groups business behavior; it does not automatically define a team, deployment, event
 source or transaction. Evidence: differences in language, decision authority, lifecycle, change
 cadence and consistency needs (tariffs change weekly, member records yearly). One team may own
 several modules; a module may be shared during a transition; record which of team and system the
@@ -79,7 +79,7 @@ For each affected boundary, identify:
 
 Use declaration addresses, not copies of payloads. Per slice, also record the events it consumes
 and which slice produces them, for orientation, not as a build order. A command or reaction may
-consult another slice's view (`reads`; eligible commands opt into v25 protection,
+consult another slice's view (`reads`; eligible commands opt into protected reads,
 trigger reads cannot; see `consistency-and-concurrency.md` section 3 for target gaps); a slice calls another slice's command only through `invokes`.
 
 ### Responsibility matrix and ownership timeline
@@ -118,7 +118,7 @@ Walk one real interaction across each affected boundary:
 1. the producer and the published fact or interface;
 2. the receiving boundary and any translation into its language;
 3. the receiver's decision, command or effect, and the destination identity;
-4. success, rejection or failure, correlation and retry behaviour;
+4. success, rejection or failure, correlation and retry behavior;
 5. what happens when the receiver is late, unavailable or sees the input again.
 
 A reaction may produce events directly without an invented command; an email or payment stays an
@@ -158,7 +158,7 @@ integration support.
   internal step.
 - Treat a public event like a published API: evolution follows `evolution.md` with the
   consumers named, and breaking changes become new events.
-- Events are private by default. Mark a public contract with `public event X` (ESM v9); declare a foreign public event's shape locally with `event X from "store"`.
+- Events are private by default. Mark a public contract with `public event X`; declare a foreign public event's shape locally with `event X from "store"`.
   A command never produces a public event (PLAY0607/0613); crossing the boundary is a `Translate`
   slice with an explicit direction. Use [cratis-screenplay-model-translation](../../cratis-screenplay-model-translation/SKILL.md) to declare it. Nothing checks
   that the foreign shape matches the other store, so name consumers in the event’s `documentation`
@@ -168,7 +168,7 @@ integration support.
 | Situation | Construct |
 |---|---|
 | another module in the same application | reference the event by name (cross-module resolution works within one application) |
-| another bounded context’s contract | `event X from "store"` (shape declared locally, ESM v9); an unquoted `import Context.Event` or `import Q.X from "store"` has no local shape and stays PLAY0268 |
+| another bounded context’s contract | `event X from "store"` (shape declared locally); an unquoted `import Context.Event` or `import Q.X from "store"` has no local shape and stays PLAY0268 |
 | my own files | quoted `import "glob"` |
 | outside data entering | `Translate` slice: `capture`, or a translator `reaction` over an imported event |
 | our fact another context needs | a public summary event; the other side translates it into its own language |

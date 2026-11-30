@@ -1,6 +1,6 @@
 ---
 name: cratis-environments-and-secrets
-description: Use when a Cratis project needs named environments, per-environment configuration values or secrets with `cratis env` and `cratis config`, or when a Screenplay model's environment keys must be filled. Not for Chronicle server contexts or for authoring the model.
+description: Use when a Cratis project needs named environments, per-environment configuration values or secrets, or when a Screenplay model's environment keys must be filled. Not for operating on a Chronicle server context (use cratis-chronicle-cli-operations).
 license: MIT
 ---
 
@@ -9,9 +9,6 @@ license: MIT
 A Screenplay model is the same in every environment. What it needs to run (a client id, an SMTP
 host, a signing key) is not. A project keeps that in **named environments**, one committed file
 per environment next to the model. The keys the model needs come from its declarations.
-
-**Requires** `cratis` 3.114.0 or later for `cratis env` and `cratis config` (`cratis --version`,
-and `which -a cratis` for a shadowing copy). The commands do not exist in older releases.
 
 This is not a Chronicle server context: `cratis context` and `-e/--event-store` on `chronicle`
 commands belong to `cratis-chronicle-cli-operations`.
@@ -107,7 +104,6 @@ vault when secrets must not travel with the repository or are shared with a clus
 before starting Docker, hands the provider and onboarding values to the AuthProxy and Ante
 containers, and stops with exit `5` listing the missing keys, never their values. A mail
 server is optional: without `onboarding.email.server.host`, emails are written as `.eml` files.
-Requires cratis CLI 3.116.0 (`cratis --version`); older CLIs run the Stage alone and play a persona.
 
 ## Pitfalls
 

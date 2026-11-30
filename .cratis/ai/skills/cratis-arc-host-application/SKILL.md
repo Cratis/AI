@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-host-application
-description: Use when configuring or starting an Arc application and verifying that its host serves a registered endpoint. Not for connecting a Chronicle kernel.
+description: Use when configuring or starting an Arc application and verifying that its host serves a registered endpoint. Not for connecting a Chronicle kernel (use cratis-chronicle-connect-application).
 ---
 
 # Start and verify the registered host

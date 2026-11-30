@@ -6,7 +6,7 @@ For a role requirement, add Arc's authorization attribute to the existing comman
 
 ```csharp
 // Add to the existing RegisterAuthor declaration, alongside [Command].
-[Cratis.Arc.Authorization.Authorize(Roles = "catalog-editor")]
+[Cratis.Arc.Authorization.Roles("catalog-editor")]
 ```
 
 Execute through the pipeline as an anonymous caller, a signed-in reader and a catalog editor. Both refused results have `IsAuthorized` false and append nothing; the editor succeeds. If the HTTP request reaches Arc and produces an unauthorized command result, Arc maps that result to HTTP 403. Check the server verdict rather than whether the UI shows the registration button.
@@ -41,7 +41,7 @@ public sealed class RequireActiveSession(ILibrarySessions sessions) : IGuardObse
 
 Revoke the session after the first result. Verify that no subsequent protected data arrives on each exposed transport.
 
-A valid session can outlast a role or organization assignment. In a discovered `IQueryFilter`, have `OnPerform(QueryContext context)` return `QueryResult.Success(context.CorrelationId)` for other fully qualified `context.Name` values. For the protected query, return `QueryResult.Unauthorized(context.CorrelationId)` if access is denied; otherwise set `context.SubscriptionScope` to the authorized organization ID and return success. The query itself must restrict rows to that organization.
+A valid session can outlast a role or organization assignment. In a discovered `IAuthorizationQueryFilter`, have `OnPerform(QueryContext context)` return `QueryResult.Success(context.CorrelationId)` for other fully qualified `context.Name` values. For the protected query, return `QueryResult.Unauthorized(context.CorrelationId)` if access is denied; otherwise set `context.SubscriptionScope` to the authorized organization ID and return success. The query itself must restrict rows to that organization.
 
 In an `IGuardObservableQueryEmission`, return `Allow` for other `context.QueryName` values. For this query, use the captured `context.Principal` only to identify the caller. Its WebSocket handshake claims do not refresh: calling `IsInRole` again is not a revocation check. On every emission fetch current membership, active organization and roles from the authoritative store. Return `DenyAndTerminate` unless access is confirmed for the captured `context.SubscriptionScope`, including when the lookup fails. Test without reconnecting: keep the session active, revoke the role after the first result, publish a matching change, and assert termination with no protected update.
 
@@ -66,4 +66,4 @@ Test a request without credentials and a token for the wrong audience against th
 
 Arc also ships personal access tokens (`IPersonalAccessTokens`) for non-interactive callers. Pick the mechanism the deployment needs; no single topology is required.
 
-A legacy client may fall back to presentation data if the identity route is absent (404), never if the server challenged or denied access (401/403). Clear cached presentation details when the account changes. Neither the cache nor a display cookie establishes a caller for a write.
+If a client falls back to cached presentation data when the identity route is absent (404), never use that fallback after a challenge or denial (401/403). Neither the cache nor a display cookie establishes a caller for a write.

@@ -1,4 +1,4 @@
-# Preserve the provider window in java
+# Preserve the provider window in Java
 
 Use this in an Arc JVM query backed by a repository that can count and window the same filtered rows. Read in deterministic order; pass the resulting items, zero-based page, requested size and full count to `io.cratis.arc.queries.QueryPage`. For example, given two rows of the fourth page and forty matches:
 

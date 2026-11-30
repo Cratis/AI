@@ -1,12 +1,12 @@
 ---
 name: cratis-specifications-observe-ui
-description: Use when a frontend author needs to check keyboard interaction, dialog focus or visible input in a Storybook play function. Not for proving backend validation.
-compatibility: Requires React Storybook with @storybook/react-vite, the Library UI packages and generated proxies. The running application check requires an authenticated browser session.
+description: Use when a frontend author needs to check keyboard interaction, dialog focus or visible input in a Storybook play function. Not for proving backend validation (use cratis-specifications-exercise-backend).
+compatibility: Requires React Storybook with @storybook/react-vite, the application’s UI packages and any generated proxies the component imports. The running application check requires an authenticated browser session.
 ---
 
 # Open the real Add author dialog in a story
 
-Start with a Storybook preview for the application and a working dialog. In this Library example the trigger and dialog are both named “Add author”, with a single name field. Put `AddAuthor.stories.tsx` beside the application's `AddAuthorButton` and `AddAuthor` components. Check that focus enters the dialog without configuring a different focus target for the test. Omit the decorator if the preview already supplies the Arc and Components providers.
+Start with a Storybook preview for the application and a working dialog. In this Library example the trigger and dialog are both named “Add author”, with a single name field. Put `AddAuthor.stories.tsx` beside the application's `AddAuthorButton` and `AddAuthor` components. Check that focus enters the dialog without configuring a different focus target for the test. Use the shared preview providers by default; add the illustrated decorator only if the story has no configured Arc and Components providers.
 
 ```tsx
 import '@cratis/fundamentals/reflection';
@@ -42,12 +42,12 @@ export const OpensAndEditsName: StoryObj<typeof meta> = {
 
 ## Check submission on the running Library application
 
-Use the project's existing authenticated browser harness for command-to-row delivery. Start on Authors in a fresh namespace, submit a unique name and wait for its row on the same open page without reloading. Any harness that can do this satisfies the live check. For example, with Playwright, put this helper in `Features/Authors/Registration/verifyKeyboardRegistration.mjs` and pass it that page and name. `locator.press()` targets the element; it does not test how Tab gets there.
+Use the project's existing authenticated browser harness for command-to-row delivery. Start on Authors in a fresh namespace, submit a unique name and wait for its row on the same open page without reloading. Any harness that can do this satisfies the live check. For example, with Playwright, pass the prepared page and the unique name to this helper. `locator.press()` targets the element; it does not test how Tab gets there.
 
 ```js
 export async function verifyKeyboardRegistration(page, name) {
     await page.getByRole('button', { name: 'Add author' }).press('Enter');
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', { name: 'Add author' });
     await dialog.getByRole('textbox').fill(name);
     await dialog.getByRole('button', { name: 'Add', exact: true }).press('Enter');
     await page.getByRole('row').filter({ hasText: name }).waitFor();
