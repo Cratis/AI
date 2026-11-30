@@ -686,6 +686,16 @@ public class KubernetesWorkerRuntime(
         await webSocket.CloseAsync(System.Net.WebSockets.WebSocketCloseStatus.NormalClosure, "done", cancellationToken);
     }
 
+    static Dictionary<string, string> BuildMountedFiles(WorkerJob job)
+    {
+        var files = WorkerFilePayload.Build(
+            job,
+            () => new ArgumentException("A worker configuration filename is invalid or reserved.", nameof(job)),
+            forKubernetesSecret: true);
+        files.Add(WorkerSecrets.ReadyFileName, string.Empty);
+        return files;
+    }
+
     static long DeadlineSeconds(TimeSpan? jobDeadline, TimeSpan? workerDeadline)
     {
         var deadline = jobDeadline is { TotalSeconds: > 0 } ? jobDeadline : workerDeadline;
@@ -995,22 +1005,6 @@ public class KubernetesWorkerRuntime(
         {
             logger.CouldNotReleaseWorkerJob(exception, name);
         }
-    }
-
-    Dictionary<string, string> BuildMountedFiles(WorkerJob job)
-    {
-        var files = new Dictionary<string, string>
-        {
-            [WorkerSecrets.FileName] = WorkerSecrets.Render(job.Secrets),
-            [WorkerPromptFile.FileName] = WorkerPromptFile.Clamp(
-                job.EnvironmentVariables.GetValueOrDefault(WorkerPromptFile.LegacyVariableName, string.Empty)),
-        };
-        foreach (var (name, content) in job.ConfigurationFiles ?? new Dictionary<string, string>())
-        {
-            files[name] = content;
-        }
-        files[WorkerSecrets.ReadyFileName] = string.Empty;
-        return files;
     }
 
     async Task AdoptSecret(IKubernetes client, V1Secret secret, V1Job job, CancellationToken cancellationToken)
