@@ -72,6 +72,7 @@ public static class ReverseProxyExtensions
         var listing = endpoints.MapGet(
             $"{options.NormalizedPrefix}/v1/models",
             (HttpContext context, IModelEndpoints models, IModelAccess access) => ModelListing.Respond(context, models, access));
+        listing.CacheOutput(policy => policy.NoCache(), excludeDefaultPolicy: true);
 
         var proxy = endpoints.MapReverseProxy(pipeline =>
         {

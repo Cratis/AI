@@ -23,6 +23,7 @@ public static class ModelListing
     /// <returns>A <see cref="Task"/> that completes when the response is written.</returns>
     public static async Task Respond(HttpContext context, IModelEndpoints endpoints, IModelAccess access)
     {
+        context.Response.Headers.CacheControl = "private, no-store";
         var protocol = AIProtocols.Detect("/v1/models", context.Request.Headers.ContainsKey(AIProtocols.AnthropicVersionHeader));
         if (!await access.IsCaller(context))
         {
