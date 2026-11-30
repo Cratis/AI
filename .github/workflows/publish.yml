@@ -72,7 +72,6 @@ jobs:
         run: |
           yarn workspace @cratis/harness-setup run check
           yarn workspace @cratis/pi run check
-          yarn workspace @cratis/pi-direct run check
           yarn workspace @cratis/ai-verification run check
 
       - name: Install the pinned standalone Screenplay tool
@@ -113,18 +112,13 @@ jobs:
             exit 1
           fi
 
-      - name: Lint Pi Direct package
-        run: yarn workspace @cratis/pi-direct run lint:ci
-
       - name: Test Pi package behavior
         run: |
           yarn workspace @cratis/ai-verification run test
-          yarn workspace @cratis/pi-direct run test
 
       - name: Verify Pi package contents
         run: |
           cd Source/Pi.Plugin && yarn pack --dry-run
-          yarn workspace @cratis/pi-direct run verify:pack
 
       # Builds the Screenplay session bundle, checks its forms and checksums, and compiles and runs the
       # example model with the pinned Screenplay tool installed above.
@@ -296,48 +290,6 @@ jobs:
 
       - name: Publish package
         working-directory: Source/Pi.Plugin
-        run: npm publish --provenance --access public
-
-  # Same single repository release and version as publish-pi: the release job emits one version and
-  # every package job stamps it with `npm pkg set version=`, so @cratis/pi-direct is versioned with
-  # the repository release. It is a dedicated job so a failure in either package never blocks the other.
-  publish-pi-direct:
-    timeout-minutes: 30
-    name: Publish Pi Direct package
-    if: needs.release.outputs.publish == 'true'
-    needs: [release, release-confirmed]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - name: Check out source
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Use Node.js 24
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-
-      - name: Cache Yarn dependency archives
-        uses: Cratis/Workflows/.github/actions/yarn-cache@56270801b4d685a32b95b20e30599a5f982d8de1
-        with:
-          path: .yarn/cache
-          key-prefix: yarn-v1-${{ runner.arch }}-node24-${{ hashFiles('package.json', 'Source/**/package.json', '.yarn/releases/**', '.yarn/plugins/**') }}
-          mode: ${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'save' || 'restore' }}
-
-      - name: Install workspace dependencies
-        env:
-          YARN_CHECKSUM_BEHAVIOR: throw
-        run: corepack enable && yarn install --immutable
-
-      - name: Set package version
-        working-directory: Source/Pi.Direct
-        run: npm pkg set version=${{ needs.release.outputs.version }}
-
-      - name: Publish package
-        working-directory: Source/Pi.Direct
         run: npm publish --provenance --access public
 
   publish-screenplay-session:
@@ -737,7 +689,7 @@ jobs:
     timeout-minutes: 15
     name: Verify a release actually shipped
     if: always() && needs.release.outputs.publish == 'true'
-    needs: [release, publish-pi, publish-pi-direct, publish-screenplay-session, publish-dotnet-packages, publish-npm-packages, publish-agent-harnesses, publish-decision-engine]
+    needs: [release, publish-pi, publish-screenplay-session, publish-dotnet-packages, publish-npm-packages, publish-agent-harnesses, publish-decision-engine]
     runs-on: ubuntu-latest
     steps:
       # Cratis.AI (NuGet) and @cratis/ai (npm) are one artifact split across two registries (plan
@@ -759,14 +711,6 @@ jobs:
         if: needs.publish-agent-harnesses.result != 'success'
         run: |
           echo "Release ${{ needs.release.outputs.version }} did not publish the agent-harness images (cratis/ai-agents*) - a product still pointed at these tags would be left on a stale image." >&2
-          exit 1
-
-      - name: Fail if the Pi Direct package did not publish
-        if: needs.publish-pi-direct.result != 'success'
-        env:
-          VERSION: ${{ needs.release.outputs.version }}
-        run: |
-          echo "::error::Release ${VERSION} did not publish the Pi Direct package (@cratis/pi-direct) - Pi users installing this version's Direct extension would not find it on npm." >&2
           exit 1
 
       - name: Fail if the Screenplay session bundle did not publish
