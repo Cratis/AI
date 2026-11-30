@@ -143,6 +143,23 @@ public class JevDecisionEngineClient(
     static ModelName ModelFor(DecisionEngineConnection connection) =>
         string.IsNullOrWhiteSpace(connection.Model.Value) ? JevDefaults.Model : connection.Model;
 
+    static bool IsProbabilityDistribution(IEnumerable<double> values) =>
+        values.All(value => double.IsFinite(value) && value is >= 0 and <= 1) &&
+        Math.Abs(values.Sum() - 1d) <= ProbabilitySumTolerance;
+
+    static async Task<JevResponse> Read(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await response.Content.ReadFromJsonAsync<JevResponse>(_responseJson, cancellationToken) ??
+                   throw new DecisionEngineRefusedTheRequest(DecisionEngineType.Jev, (int)response.StatusCode);
+        }
+        catch (JsonException)
+        {
+            throw new DecisionEngineRefusedTheRequest(DecisionEngineType.Jev, (int)response.StatusCode);
+        }
+    }
+
     IReadOnlyList<DecisionOutcome> DistributionFor(DecisionRequest request, JevResponse body, string questionId, int statusCode)
     {
         var probabilities = body.Answers?.GetValueOrDefault(questionId)?.Probabilities;
@@ -166,10 +183,6 @@ public class JevDecisionEngineClient(
 
         return [.. request.Choices.Select(choice => new DecisionOutcome(choice, probabilities[choice.Value]))];
     }
-
-    static bool IsProbabilityDistribution(IEnumerable<double> values) =>
-        values.All(value => double.IsFinite(value) && value is >= 0 and <= 1) &&
-        Math.Abs(values.Sum() - 1d) <= ProbabilitySumTolerance;
 
     HttpClient CreateClient(DecisionEngineConnection connection)
     {
@@ -208,18 +221,5 @@ public class JevDecisionEngineClient(
         }
 
         return response;
-    }
-
-    static async Task<JevResponse> Read(HttpResponseMessage response, CancellationToken cancellationToken)
-    {
-        try
-        {
-            return await response.Content.ReadFromJsonAsync<JevResponse>(_responseJson, cancellationToken) ??
-                   throw new DecisionEngineRefusedTheRequest(DecisionEngineType.Jev, (int)response.StatusCode);
-        }
-        catch (JsonException)
-        {
-            throw new DecisionEngineRefusedTheRequest(DecisionEngineType.Jev, (int)response.StatusCode);
-        }
     }
 }

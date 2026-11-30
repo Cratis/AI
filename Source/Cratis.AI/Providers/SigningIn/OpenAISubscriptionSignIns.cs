@@ -121,6 +121,13 @@ public class OpenAISubscriptionSignIns(
         }
     }
 
+    /// <summary>
+    /// Records the credential and marks the sign-in complete only after the credential is recorded.
+    /// </summary>
+    /// <param name="target">The destination captured before the sign-in task detached.</param>
+    /// <param name="provider">The provider being signed in.</param>
+    /// <param name="credential">The credential returned by OpenAI.</param>
+    /// <returns>A task that represents the recording attempt.</returns>
     internal async Task CompleteSignIn(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
     {
         try
@@ -148,7 +155,8 @@ public class OpenAISubscriptionSignIns(
             var appended = await store.EventLog.AppendMany((EventSourceId)provider, events);
             return Report(appended.ToCommandResult(), nameof(RecordRefreshedOpenAISubscription));
         }
-        else if (result.TryGetError(out var error))
+
+        if (result.TryGetError(out var error))
         {
             logger.CommandNotSuccessful(nameof(RecordRefreshedOpenAISubscription), nameof(WaitForAuthorization), error.Message);
         }

@@ -34,7 +34,7 @@ public class and_a_batch_distribution_is_malformed : given.a_jev_client
 
     [Fact]
     void should_return_rounded_probabilities_unchanged_in_caller_order() =>
-        _rounded.Distributions[1].ShouldEqual([new DecisionOutcome("yes", 0.33333), new DecisionOutcome("no", 0.66665)]);
+        _rounded.Distributions[1].ShouldEqual<DecisionOutcome>([new DecisionOutcome("yes", 0.33333), new DecisionOutcome("no", 0.66665)]);
 
     Task<DecisionEngineAnswers> Decide(string probabilities)
     {

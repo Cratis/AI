@@ -125,6 +125,13 @@ public class CopilotSignIns(
         }
     }
 
+    /// <summary>
+    /// Records the credential and marks the sign-in complete only after the credential is recorded.
+    /// </summary>
+    /// <param name="target">The destination captured before the sign-in task detached.</param>
+    /// <param name="provider">The provider being signed in.</param>
+    /// <param name="credential">The credential returned by GitHub.</param>
+    /// <returns>A task that represents the recording attempt.</returns>
     internal async Task CompleteSignIn(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
     {
         try
@@ -152,7 +159,8 @@ public class CopilotSignIns(
             var appended = await store.EventLog.Append((EventSourceId)provider, connected);
             return Report(appended.ToCommandResult(), nameof(ReconfigureCopilotProvider));
         }
-        else if (result.TryGetError(out var error))
+
+        if (result.TryGetError(out var error))
         {
             logger.CommandNotSuccessful(nameof(ReconfigureCopilotProvider), nameof(WaitForAuthorization), error.Message);
         }

@@ -8,7 +8,6 @@ using Cratis.Arc.Validation;
 using Cratis.Execution;
 using Cratis.Monads;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Cratis.AI.Configuration.Seeding.for_AISeeder;
 
@@ -37,13 +36,13 @@ public class when_running_startup_seeds : Specification
 
         var requests = new HttpRequestContextAccessor();
         var system = new SystemExecution(new CurrentPrincipalAccessor(requests));
-        using var services = new ServiceCollection()
+        await using var services = new ServiceCollection()
             .AddSingleton(pipeline)
             .AddSingleton<IHttpRequestContextAccessor>(requests)
             .AddSingleton<ISystemExecution>(system)
             .AddLogging()
             .BuildServiceProvider();
-        using var seeder = new AISeeder([seed], services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, NullLogger<AISeeder>.Instance);
+        using var seeder = new AISeeder([seed], services.GetRequiredService<IServiceScopeFactory>(), TimeProvider.System, Microsoft.Extensions.Logging.Abstractions.NullLogger<AISeeder>.Instance);
 
         using (AIInternalExecution.Begin(system, requests))
         {
@@ -58,7 +57,7 @@ public class when_running_startup_seeds : Specification
         _second = await seeder.RunOnce();
     }
 
-    [Fact] void should_refuse_every_command_outside_seeding_even_with_system_authority() => _outside.All(result => !result.IsSuccess).ShouldBeTrue();
+    [Fact] void should_refuse_every_command_outside_seeding_even_with_system_authority() => _outside.TrueForAll(result => !result.IsSuccess).ShouldBeTrue();
     [Fact] void should_write_nothing_outside_seeding() => _outsideWrites.ShouldEqual(0);
     [Fact] void should_succeed_on_start_and_restart() => (_first && _second).ShouldBeTrue();
     [Fact] void should_write_the_provider_models_and_agent_only_once() => _appended.Count.ShouldEqual(4);
