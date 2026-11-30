@@ -36,9 +36,13 @@ public class JevDecisionEngineClient(
     /// </summary>
     public const string HttpClientName = "Cratis.AI.Decisions.Jev";
 
+    const double ProbabilitySumTolerance = 0.0001;
     const string DecideRoute = "v1/systemone";
     const string ModelsRoute = "v1/models";
     const string DefaultInstructions = "Which of the options best applies?";
+
+    // A duplicate choice must not disappear when the probability map is deserialized.
+    static readonly JsonSerializerOptions _responseJson = new(JsonSerializerDefaults.Web) { AllowDuplicateProperties = false };
 
     /// <inheritdoc/>
     public DecisionEngineType Type => DecisionEngineType.Jev;
@@ -69,7 +73,7 @@ public class JevDecisionEngineClient(
 
             foreach (var (request, index) in members)
             {
-                distributions[index] = DistributionFor(request, body, QuestionId(index));
+                distributions[index] = DistributionFor(request, body, QuestionId(index), (int)response.StatusCode);
             }
 
             if (!string.IsNullOrWhiteSpace(body.Model))
@@ -139,16 +143,33 @@ public class JevDecisionEngineClient(
     static ModelName ModelFor(DecisionEngineConnection connection) =>
         string.IsNullOrWhiteSpace(connection.Model.Value) ? JevDefaults.Model : connection.Model;
 
-    IReadOnlyList<DecisionOutcome> DistributionFor(DecisionRequest request, JevResponse body, string questionId)
+    IReadOnlyList<DecisionOutcome> DistributionFor(DecisionRequest request, JevResponse body, string questionId, int statusCode)
     {
-        if (body.Answers is null || !body.Answers.TryGetValue(questionId, out var answer) || answer.Probabilities is null)
+        var probabilities = body.Answers?.GetValueOrDefault(questionId)?.Probabilities;
+        if (probabilities is null)
         {
             logger.ChoiceCountMismatch(Type, 0, request.Choices.Count);
             throw new DecisionChoicesNotCovered(request.Choices);
         }
 
-        return [.. answer.Probabilities.Select(entry => new DecisionOutcome(entry.Key, entry.Value))];
+        var missing = request.Choices.Where(choice => !probabilities.ContainsKey(choice.Value)).ToArray();
+        if (missing.Length > 0)
+        {
+            logger.ChoiceCountMismatch(Type, probabilities.Count, request.Choices.Count);
+            throw new DecisionChoicesNotCovered(missing);
+        }
+
+        if (probabilities.Count != request.Choices.Count || !IsProbabilityDistribution(probabilities.Values))
+        {
+            throw new DecisionEngineRefusedTheRequest(Type, statusCode);
+        }
+
+        return [.. request.Choices.Select(choice => new DecisionOutcome(choice, probabilities[choice.Value]))];
     }
+
+    static bool IsProbabilityDistribution(IEnumerable<double> values) =>
+        values.All(value => double.IsFinite(value) && value is >= 0 and <= 1) &&
+        Math.Abs(values.Sum() - 1d) <= ProbabilitySumTolerance;
 
     HttpClient CreateClient(DecisionEngineConnection connection)
     {
@@ -189,17 +210,16 @@ public class JevDecisionEngineClient(
         return response;
     }
 
-    async Task<JevResponse> Read(HttpResponseMessage response, CancellationToken cancellationToken)
+    static async Task<JevResponse> Read(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         try
         {
-            return await response.Content.ReadFromJsonAsync<JevResponse>(cancellationToken) ??
-                   throw new DecisionEngineRefusedTheRequest(Type, (int)response.StatusCode);
+            return await response.Content.ReadFromJsonAsync<JevResponse>(_responseJson, cancellationToken) ??
+                   throw new DecisionEngineRefusedTheRequest(DecisionEngineType.Jev, (int)response.StatusCode);
         }
-        catch (JsonException ex)
+        catch (JsonException)
         {
-            logger.UnreadableResponse(ex, Type);
-            throw;
+            throw new DecisionEngineRefusedTheRequest(DecisionEngineType.Jev, (int)response.StatusCode);
         }
     }
 }
