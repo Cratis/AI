@@ -34,7 +34,7 @@ class ContactNumber extends ConceptAs<string> {
 // @field(ContactNumber) phone!: ContactNumber | string;
 ```
 
-Details default to the empty string; supply purpose, not data. Keep the event source ID opaque and unclassified. For a retained operational secret **instead** of PII, mark the property or class with `@encrypted()` from `@cratis/chronicle` (subject scope). Choose `@encrypted(EncryptionScope.Namespace, 'Device credential')` for a shared namespace key, or `EncryptionScope.Global` only for an installation-wide key. Do not stack the two policies.
+Details default to the empty string; supply purpose, not data. Keep the event source ID opaque and unclassified. For a retained operational secret **instead** of PII, mark the property or class with `@encrypted()` from `@cratis/chronicle` (subject scope). Choose `@encrypted(EncryptionScope.Namespace, 'Device credential')` for a shared namespace key, or `EncryptionScope.Global` only for an installation-wide key. Do not stack the two policies: a field or type carrying both fails schema generation with `PIIAndEncryptedCombinedNotSupported`. Neither marker is allowed on an `eventSourceId` member (`PIINotSupportedOnEventSourceId`, `EncryptedNotSupportedOnEventSourceId`); the source ID is stored in clear.
 
 ```ts
 const event = Object.assign(new DispatchContactRecorded(), { technicianId, phone });

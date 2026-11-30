@@ -228,6 +228,7 @@ One line each; commands and options are in [the CLI map](references/cli-map.md),
 | One service must consume what another publishes | `cratis-chronicle-publish-contract`, then `cratis-platform-verify-service-handoff` |
 | Run several services against one local kernel | `cratis-multi-service-local-orchestration` |
 | The solution has outgrown its shape | `cratis-application-growth` |
+| Add narrated guided tours and remember who has taken one (Cue; C# backend, React player) | `references/csharp-guided-tours.md` and `references/typescript-guided-tours.md` |
 | Inspect or repair a running store | `cratis-chronicle-cli-operations`, `cratis-chronicle-inspect-observer` |
 
 The commands behind every step are listed by step in [the CLI map](references/cli-map.md).

@@ -90,4 +90,6 @@ class when_the_append_conflicts {
 ## Gotchas
 
 - Configure everything, including Chronicle givens, pins and tenant resolution, on the `CommandScenario` before constructing the bridge.
+- `ScenarioSetupException` means the scenario itself is misconfigured, not that the code under test failed: the command or query is not in the module (not annotated, wrong module, wrong query name), a handler could not be registered, or the Chronicle extension is not configured.
+- Commands and read models declared in test sources are only generated when the build adds `kspTest("io.cratis:arc-ksp")`.
 - A null scope or owner is not supported; an untyped `null` is also ambiguous between constructor overloads.

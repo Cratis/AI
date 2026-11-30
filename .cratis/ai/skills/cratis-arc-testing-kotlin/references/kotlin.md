@@ -102,4 +102,6 @@ Implement `CommandScenarioExtender.extend(context)`; the context offers `command
 - Declare `: Unit` on `runBlocking` tests; otherwise the method returns the last expression's value and JUnit does not run it.
 - `addService(instance)` uses the inferred type, not the type requested by the handler. Use `addService<Type>(instance)` or pass the exact requested class when registering a service under an interface.
 - Not supported in `ObservableQueryScenario`: reified `addService` — use its class form; exception-detail and round-trip switches — use a one-shot scenario for round-trip checks or HTTP for wire behavior.
+- `ScenarioSetupException` means the scenario itself is misconfigured, not that the code under test failed: the command or query is not in the module (not annotated, wrong module, wrong query name), a handler could not be registered, or an extension such as `chronicle()` is not configured.
+- Commands and read models declared in test sources are only generated when the build adds `kspTest("io.cratis:arc-ksp")`.
 - A pinned absence gives a Kotlin nullable parameter `null`; a non-null parameter fails validation as dependency-unavailable.

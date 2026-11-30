@@ -1,5 +1,15 @@
 # Bind an Elixir query to MongoDB
 
+## Contents
+
+- Match the writer's document
+- Resolve and query in scope
+- Change application-owned documents only
+- Observe changes
+- Override placement only when necessary
+- Test against a real server
+- Not supported in this SDK
+
 Add `:cratis_arc_mongodb` to the host's Mix dependencies. Chronicle is not required. Names below are illustrative. Configure the Arc application in `config/runtime.exs` and start the MongoDB child **after** the Arc application, before the endpoint:
 
 ```elixir
@@ -63,7 +73,7 @@ schema_collection = DB.collection(ctx, Parcel, purpose: :schema)
 DB.create_index(schema_collection, [depot_code: :asc], name: "depot_lookup", sparse: true)
 ```
 
-Insert/save return `{:ok, document}` (a list for bulk insert); update/delete return `{:ok, count}`, possibly zero. Handle `{:error, reason}`. `unique: true` enforces uniqueness; a duplicate write is refused, not an update. Do not repair projections with these calls.
+Insert/save return `{:ok, document}` (a list for bulk insert); update/delete return `{:ok, count}`, possibly zero. Handle `{:error, reason}`. `unique: true` enforces uniqueness; an insert or save that breaks it returns `{:error, :duplicate}`, not an update. Do not repair projections with these calls.
 
 ## Observe changes
 
@@ -88,6 +98,22 @@ connection_resolution: [
 ```
 
 Both slots default to `:default`; connection applies first, then identity. A resolved database replaces tenant suffixing. Templates accept `:database` and `:connection_string` with `{tenant}` (`Default` if unset), `{storage}` and `{purpose}`; missing substitutions fail. HTTP POST sends storage `MongoDB`, purpose `Runtime` or `Schema`, and `scope.tenant`; `timeout:` defaults to 10000 ms. Return 200 with the chosen `connectionString`, `database`, `identity` or `expiresAt` fields, or 204 for unchanged. Keep endpoint credentials separate from database credentials. Alternatively implement `Cratis.Arc.MongoDB.ConnectionResolver.resolve/1`, e.g. `def resolve(%{scope: %{"tenant" => t}}), do: {:ok, %Cratis.Arc.MongoDB.ResolvedConnection{database: "dispatch-" <> t}}`. Cache duration defaults to 300 seconds; answers are keyed by purpose and tenant, refreshed ahead of expiry and invalidated on authentication rejection. Schema purpose selects permissions, not a migration.
+
+## Test against a real server
+
+There is no in-memory MongoDB. Run the specs against a server you start (a single-node replica set when they observe changes) and give each run its own databases:
+
+```elixir
+setup do
+  database = Cratis.Arc.MongoDB.Test.unique_database("dispatch")
+  Application.put_env(:dispatch, Dispatch.Arc, mongodb: [server: url, database: database])
+  Cratis.Arc.Application.refresh(Dispatch.Arc)
+  start_supervised!({Cratis.Arc.MongoDB, application: Dispatch.Arc})
+  on_exit(fn -> Cratis.Arc.MongoDB.Test.drop_databases(Dispatch.Arc, database, ["north"]) end)
+end
+```
+
+`put_env` replaces the whole Arc entry of the test environment, so merge in any other keys the specs need; `refresh/1` makes Arc read the changed configuration. `drop_databases/3` drops the default database and those of the listed tenants. `Cratis.Arc.MongoDB.Test.available?(url)` tells whether a server answers, for skipping these specs when none runs; `Cratis.Arc.MongoDB.Test.connect(url)` returns a ready driver connection for checking what was stored.
 
 ## Not supported in this SDK
 

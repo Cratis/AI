@@ -1,6 +1,6 @@
 ---
 name: cratis-studio-mcp-safety-guidance
-description: Use when connecting an agent to Cratis Studio, inspecting or changing a shared Studio model or board, exporting context for implementation, or hosting an agent that answers board chat. Not for editing local .play files; use cratis-screenplay-edit-workspace instead.
+description: Use when connecting an agent to Cratis Studio, inspecting or changing a shared Studio model or board, exporting context for implementation, hosting an agent that answers board chat, or receiving Studio webhooks about board changes. Not for editing local .play files; use cratis-screenplay-edit-workspace instead.
 license: MIT
 ---
 
@@ -33,11 +33,10 @@ Example names are illustrative.
 - Use MCP by default for a model that lives in Studio; writes affect a shared board.
 - For a model in local `.play` files, use `cratis-screenplay-edit-workspace` instead.
 - Use `cratis studio fetch` only for a terminal export without an MCP client, subject to the handoff rules below.
+- To let another system react to board changes (signed `POST` deliveries with retries), read [receive Studio webhooks](references/webhooks.md).
 
 For discovery facilitation, use `cratis-modeling-discover-timeline`. Studio work here uses MCP or the CLI,
-not an application SDK. For application implementation, use the owning skill's SDK routing:
-
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+not an application SDK.
 
 ## How it behaves
 

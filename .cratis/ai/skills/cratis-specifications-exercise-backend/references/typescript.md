@@ -29,7 +29,7 @@ Use this reference for Chronicle append, fold, reactor and real-kernel proofs. F
 | `@cratis/arc.chronicle/testing` | `ChronicleCommandScenario`, `ChronicleQueryScenario`, `ChronicleKernelScenario` |
 | `@cratis/chronicle/testing` | `EventScenario`, `ReadModelScenario`, `ReactorScenario` |
 
-- Arc scenarios build their pipeline lazily on first use; register fakes before that call where supported. Dispose each Arc scenario with `await scenario.dispose()`. Chronicle-only `EventScenario`, `ReadModelScenario` and `ReactorScenario` have no `dispose` method.
+- Arc scenarios build their pipeline lazily on first use; register fakes before that call where supported. Dispose each Arc scenario with `await scenario.dispose()`. The scenarios are runner-neutral: under Vitest, `node:test` or another runner, create the scenario, act inside a test and dispose in the runner's after hook. Chronicle-only `EventScenario`, `ReadModelScenario` and `ReactorScenario` have no `dispose` method.
 - `for(...)` sees only the classes you pass to it. Pass the command, its validators, event types, read models and reducers. A class you never import cannot be discovered.
 - Scenario inputs are encoded to Arc's wire shape, as over HTTP. Results are wire-shaped too, so a concept in `data` or `response` arrives as its primitive value.
 - `given(Context, context => { ... })` creates one shared context object for a `describe`. The context class takes the suite in its constructor. Act once in `beforeAll` or `beforeEach`, and keep each `it` read-only.
@@ -158,7 +158,7 @@ emissions.should.have.lengthOf(1);
 - `QueryScenario.for<T>(ReadModelClass, 'method', ...artifacts)` creates the scenario. `T` is the **wire** shape.
 - `perform(arguments?, { paging?, sorting? })` returns the real `QueryResult`. Pages start at 0. Queries use `Warning` as the allowed severity.
 - Assert the plain fields: `isSuccess`, `isValid`, `isAuthorized`, `isReady`, `data`, `paging` (`page`, `size`, `totalItems`, `totalPages`), `changeSet`, `validationResults` and `hasExceptions`. There are no `should…` helpers on query results.
-- `QueryScenario.perform()` rejects a method declared `@query({ observable: true })`. Use `ObservableQueryScenario` for it.
+- `QueryScenario.perform()` throws `StreamingQueryNotSupportedError` for a method declared `@query({ observable: true })`. Use `ObservableQueryScenario` for it. A method name that is not registered on the read model throws before the pipeline runs: add the missing artifact or fix the name.
 - `collect(count, timeoutMs, arguments?, options?)` waits for up to `count` emissions. It fails at the deadline, which also covers opening the subscription. `timeoutMs` defaults to 5000. The subscription is always closed. `completed` is true only when a finite stream ended before `count`. A rejected open, such as a refused authorization or validation, is in `rejection`, not in `emissions`. Always assert the emission count.
 - Both have `services`, `context`, `withContext`, `withSerializationRoundTrip`, `extend` and `dispose`, as for commands.
 - For Chronicle state, use `ChronicleQueryScenario.for<T>(ReadModelClass, 'method', ...artifacts)` from `@cratis/arc.chronicle/testing`. It has the same `given`, `givenReadModel` and tenant rules as Seeding before the act, plus `services`, `withContext`, `withSerializationRoundTrip`, `extend`, `perform` and `dispose`. A keyed lookup with no pin and no history returns `null`. Its `perform()` rejects observable queries. To prove pushes from a Chronicle-backed query, subscribe through a live Arc host connected to a running kernel. Await the initial result, perform the change, then await the distinguishing emission with a deadline and close the subscription. `ChronicleKernelScenario` is a command harness; it does not observe queries.
@@ -185,7 +185,7 @@ emissions.should.have.lengthOf(1);
 - `scenario.given.forEventSource(id, appendOptions?).events(...events)` queues events and returns the scenario. `collectEventsFor(id, events, options?)` queues them without the builder. For non-default routes, use a kernel.
 - `await scenario.instance` returns the single folded instance or `null`, and rejects if more than one instance materialized. `await scenario.instanceForEventSourceId(id)` returns the instance for one key. `await scenario.wasDeletedForEventSourceId(id)` distinguishes removal from never created.
 - `scenario.observe(eventOrReactorScenario)` reads that scenario’s committed history afresh on each model read; reactor effects that were only recorded are not part of it. Select one observed scenario or seed events manually, never both.
-- Not supported in this SDK: listing all instances, seeding an instance directly, match helpers and strict modes. Assert the instance with Chai. A projection shape outside the in-process boundary throws. Test it with `ChronicleKernelScenario`.
+- Not supported in this SDK: listing all instances, seeding an instance directly, match helpers and strict modes. Assert the instance with Chai. A projection shape or non-default route outside the in-process boundary throws `UnsupportedProjectionOperation`; a reducer filtered by tag, event source type or event stream type throws `UnsupportedReducerOperation`. Both mean the harness cannot prove that shape: test it with `ChronicleKernelScenario`.
 
 ## Reactor scenario
 

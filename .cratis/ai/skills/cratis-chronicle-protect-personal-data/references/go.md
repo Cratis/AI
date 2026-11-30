@@ -30,7 +30,7 @@ if err != nil { return err }
 if err := result.Err(); err != nil { return err }
 ```
 
-Use one opaque subject per event. If it is the source, omit the tag. If known only by the caller, add `eventsequences.WithSubject(events.Subject(technicianID))` to `Append`; this overrides inference. For computed ownership instead of a tag, register `events.WithSubjectResolver(func(e ContactAssigned) (events.Subject, bool) { return events.Subject(e.Technician), e.Technician != "" })`: `false` selects the source, so use that fallback only if the source really owns the data. Never protect the source ID or use the reserved `$chronicle-encrypted-value$` subject prefix. An inner object's tag does not establish independent ownership.
+Use one opaque subject per event. If it is the source, omit the tag. If known only by the caller, add `eventsequences.WithSubject(events.Subject(technicianID))` to `Append`; this overrides inference. For computed ownership instead of a tag, register `events.WithSubjectResolver(func(e ContactAssigned) (events.Subject, bool) { return events.Subject(e.Technician), e.Technician != "" })`: `false` selects the source, so use that fallback only if the source really owns the data. Never protect the source ID or use the reserved `$chronicle-encrypted-value$` subject prefix. An inner object's tag does not establish independent ownership. An empty subject, or one starting with `$chronicle-encrypted-value$`, is refused with `*compliance.InvalidSubjectError` before anything is sent; `compliance.ValidateSubject(id)` runs the same check on input.
 
 ## Schema options
 
@@ -59,6 +59,31 @@ After verifying subject, namespace and authorization, call `if err := store.Comp
 Only under separate approval call `store.Compliance().AllowNewEncryptionKeyFor(ctx, technicianID)` and check its error. A replacement key permits future writes, not recovery of prior values. It is not an erasure retry.
 
 For irreversible **event redaction**, not subject erasure, use `store.EventLog().Redact(ctx, position, reason)` or `store.EventLog().RedactForEventSource(ctx, source, reason, eventTypeID)`. Omitting the type filter selects every type for the source; supplied IDs select all generations. Use a nonblank, nonpersonal reason. Nil error means accepted, not completed; verify the redaction separately.
+
+## Correct a stored actor name
+
+Chronicle stores the identity (subject, name, user name) of whoever caused each event. To change the stored display name of one subject without touching its subject or user name:
+
+```go
+result, err := store.Identities().Rename(ctx, "person-42", identities.Name("Alex Rivera"))
+switch {
+case errors.Is(err, identities.ErrNotFound):
+    // No stored identity has exactly this subject; nothing was sent.
+case errors.Is(err, chronicle.ErrIdentityRenameRefused):
+    // The kernel refused (authorization or validation); nothing changed.
+case errors.Is(err, chronicle.ErrIdentityRenameUnknown):
+    // Sent, but not confirmed. Do not retry blindly; result.Acknowledged says whether the kernel accepted it.
+case err != nil:
+    return err
+}
+```
+
+Import `github.com/cratis/chronicle.go/identities`. A nil error means the new name was read back (`result.Disposition == chronicle.IdentityRenameObserved`); the other dispositions are `IdentityRenameNotDispatched`, `IdentityRenameRefused` and `IdentityRenameUnknown`.
+
+- It renames only; identities are created by appends. Subject and name are matched exactly, with no trimming or case folding.
+- Pass a context with a deadline: there is no default timeout or retry.
+- Each call reads the namespace's whole identity list twice (before and after), so it is costly in a large namespace, and the caller's credentials must allow both listing and renaming.
+- It does not release, encrypt or erase anything, and it appends no event.
 
 ## Not supported in this SDK
 

@@ -67,6 +67,20 @@ Use `page.origin` or `page.isReplay` for instrumentation; `page.partitions`, `ev
 
 After `store.awaitRegistration()`, use `store.observers.getAll().find { it.id == "slot-occupancy" }` for running state and last handled/next sequence numbers. Registration is not a catch-up barrier. Inspect `store.failedPartitions.getFor(SlotReducer::class)` and, after fixing the cause, `store.failedPartitions.retry(SlotReducer::class, "S-12")`. Only to abandon pending work, use `store.observers.fastForward(SlotReducer::class)` and inspect its result; it does not rebuild state.
 
+## Definition errors
+
+Registration rejects a mis-shaped reducer; fix the class instead of catching.
+
+| Exception | Cause |
+| --- | --- |
+| `ObserverHasNoHandlers` | No handler found: usually a missing `@EventType` on the event or a non-public method |
+| `InvalidHandlerSignature` | First parameter is an event, but another parameter is one the client cannot supply |
+| `ObservesOnlyOnBatchMethods`, `BatchContextOnlyForBatchMethods` | `@Observes` or `BatchContext` on a per-event handler |
+| `BatchMethodObservesNothing`, `BatchMethodObservesUnknownEventType` | A batch method without `@Observes`, or naming a class without `@EventType` |
+| `InvalidBatchMethod` | A batch method with an unsupported parameter or return type |
+| `ReducerHasMoreThanOneBatchMethod`, `ReducerMixesBatchAndPerEventMethods` | More than one batch method, or a batch method next to per-event handlers |
+| `PartitionNotInBatch` | `fail`/`defer` called for a source the batch holds no events for (thrown while handling) |
+
 ## Not supported in this SDK
 
 - No self-reducing model declaration: put handlers on a separate `@Reducer`.

@@ -29,6 +29,12 @@ Only change the relevant conventions for your host. These examples are independe
 
 `writeArcEndpointOptionsResource` packages `META-INF/arc/endpoint-options.json` in main resources even if proxies are skipped. The Spring Boot starter checks the five values against runtime configuration at startup and rejects mismatches. Align both sides rather than editing a generated URL.
 
+## Wire types
+
+How scalars, dates, enums, polymorphic types and maps travel as JSON and appear in TypeScript, and how to keep the JSON mapper aligned, is in [kotlin-wire-types.md](kotlin-wire-types.md). Read it before putting an enum, an interface-typed property, a `Map` or a `long`/decimal value in a contract.
+
+A failed build reports `ARCKSP` codes; [kotlin-diagnostics.md](kotlin-diagnostics.md) lists every code with its cause and fix.
+
 ## Organize and reuse client types
 
 Inside `cratisArc { proxies { … } }`, select options as needed:

@@ -45,8 +45,13 @@ if (job != null) {
 }
 ```
 
+## Operator changes (not inspection)
+
+These change kernel state. Run one only after the operator has chosen it from the evidence above. `JobsServiceJavaBridge.stop(jobs, jobId)`, `resume(jobs, jobId)` and `delete(jobs, jobId)` stop, resume or delete one job in this store and namespace. The ID is a UUID string; anything else throws `IllegalArgumentException`. `getJob` returns null when the job is absent, which is not proof of completion.
+
 ## Not supported in this SDK
 
 - **Observer registrations and live state:** no blocking read for identity/type/sequence, running state or transition time, last handled/next expected, count, live subscription, owner, subscribed types or replay policy. Use the scoped Workbench view; confirm subscription definitions with the owner if not shown. Do not substitute the sequence's next append position for observer progress.
 - **Namespace-wide failures, resolution, partition quarantine and classified attempt kind:** the Java failure bridge reads one observer and does not supply these flags or a category. Use **Failed partitions** in Workbench; report unknown where unavailable rather than inferring a value from exception text. Leave retry, replay and job changes to the operator.
 - **Append-completion wait:** none. Compare the tail and the observer's failed partitions as above, and its checkpoint in Workbench; never append again to obtain a result.
+- **Removing an observer whose code is gone:** no blocking call. Use Workbench or an authorized operator tool; do not fast-forward as a substitute.

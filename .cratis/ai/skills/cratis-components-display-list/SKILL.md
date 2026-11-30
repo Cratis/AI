@@ -36,7 +36,7 @@ Give a query-bound surface the generated query **type**, never rows fetched else
 | Opening a record on its own screen | A DataPage action that navigates with the selected row's identity |
 | Grouping, row expansion, multi-column sort, grouped cards, dated snapshots | An application-owned table, or `cratis-components-explore-data` |
 
-DataPage picks the snapshot or live table from the query type; use an observable query when the list must follow changes, since DataPage cannot refetch a snapshot list.
+DataPage picks the snapshot or live table from the query type; use an observable query when the list must follow changes; DataPage cannot refetch a snapshot list. A new row shows once the query delivers it on the shown page, perhaps after its command succeeds.
 
 ## Default path
 
@@ -213,14 +213,14 @@ Set product-wide texts once on the provider (see `cratis-components-theme-applic
 
 ## Limits and alternatives
 
-- **Narrow screens:** use a query table with cards in your own layout, or move details to a dialog or route.
-- **Grouped actions:** the toolbar is flat; open a dialog from one action or give the task its own page.
+- **Narrow screens:** use a query table with cards, or move details to a dialog or route.
+- **Grouped actions:** the toolbar is flat; open a dialog from an action instead.
 - **Server-driven `DataTableCore`:** control `sort`, `filters` and `globalFilter`, send them with your own query, and set `rowProcessing` to None (see Server-driven DataTableCore in your language reference).
 - **Custom matchers** apply to loaded rows only; in server mode map the filter intent to query arguments.
 
 ## Verify
 
-- With many rows the paginator stays at the bottom, not at the 20rem fallback.
+- With many rows the paginator stays at the bottom.
 - Selecting a row enables row actions and shows details; after it changes or is removed on the server, the details show the fresh row or close.
 - In server mode, a search finds a row that starts beyond the first page; changing a filter returns to page one and shrinks the total.
 - Without server mode, the screen does not claim whole-collection search.

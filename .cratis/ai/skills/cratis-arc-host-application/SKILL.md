@@ -29,7 +29,8 @@ Python has no Arc application SDK and cannot host operations: host them in a ser
 - **Route prefix and leading segments:** set the base path for a gateway and strip redundant leading namespace segments for shorter paths.
 - **Operation names:** control command-name and query-name inclusion separately when reproducing a required route contract; avoid ambiguous routes.
 - **Query HTTP method:** disable the additional QUERY verb if the deployment cannot support it; do not remove the ordinary query endpoint.
-- **API description:** choose the OpenAPI dialect for downstream tooling; display-name formatting changes explorer labels, not operation identity.
+- **API description:** publish a machine-readable description of the generated endpoints when other teams or tools consume the API, and choose the OpenAPI dialect they need. It describes commands and queries and is metadata to protect like introspection; display-name formatting changes explorer labels, not operation identity.
+- **Plain endpoint:** map a hand-written route such as a health check beside the generated ones, where the SDK offers it; it bypasses the command and query pipelines, so state its authentication requirement explicitly.
 - **Endpoint groups:** bind groups to ports and optional prefixes when operators need separate listeners; decide explicitly whether ungrouped routes may share group ports.
 - **Controllers:** omit conventional controller registration on a host serving only Arc endpoints.
 - **Static assets and fallback:** serve the built frontend if it ships with the backend; use a fallback entry file for browser navigation, not as proof an API route exists.
@@ -41,24 +42,27 @@ Python has no Arc application SDK and cannot host operations: host them in a ser
 - **Authentication:** register a handler, a named scheme or a trusted native principal integration appropriate to the deployment. Verify credentials before constructing a caller.
 - **Forwarded principal:** accept translated identity headers only if an authenticating ingress strips and replaces them and clients cannot reach the backend directly.
 - **Signed forwarding:** verify the envelope with the configured audience and keys; configure certificate trust when the deployment also authenticates the ingress by certificate.
-- **Acting on behalf:** validate the delegated assertion against issuer, audience and signing keys; preserve the actor separately from the represented principal.
+- **Acting on behalf:** validate the delegated assertion against issuer, audience and signing keys; preserve the actor separately from the represented principal. Authorization always evaluates the represented principal; the actor is for attribution and audit and never authorizes.
 - **Verified callers:** install session, workload or personal-token verification only for credentials the product accepts. Development token adapters are not production storage or policy.
 - **Identity details:** select an application provider for caller presentation data and application entry; details are neither credentials nor operation authorization.
+- **Cross-site requests:** when browsers authenticate with an ambient credential such as a session cookie, protect command routes against cross-site requests, and supply the CORS policy for a cross-origin frontend. Whether the host framework's protection covers Arc routes is SDK-specific; read the language reference.
 - **Identity cookie transport:** configure the secure-cookie policy when TLS terminates outside the application; do not weaken production transport to make a local cookie work.
 - **Identity discovery:** hide identity catalog information separately when general operation discovery should remain available.
 - **Development rosters:** supply users and tenants for local tooling, never as proof of authentication or membership.
 - **Named policies and filters:** register shared policies or pipeline participants at composition; use `cratis-arc-authorize-request` for operation requirements.
 - **Tenant resolution and membership:** select a candidate tenant, then check the caller's access before opening tenant resources; use `cratis-arc-isolate-tenant`.
-- **Availability:** install audience and suspension sources when access to a product part depends on rollout or entitlement; availability does not replace authorization. Ask whether one part is offered for given input before showing it; the server still gates execution. Build the availability manifest file for review and contract tests and evaluate parts from it, never as the runtime decision. Declaration language: `cratis-screenplay-availability`.
+- **Availability:** install audience and suspension sources when access to a product part depends on rollout or entitlement; availability does not replace authorization. Those sources hold runtime data, not declarations: the audiences a caller holds (granted per tenant, user or system where the SDK records levels) and suspensions of a module, feature, slice or part; a suspension wins over every grant. Ask whether one part is offered for given input before showing it; the server still gates execution. Build the availability manifest file for review and contract tests and evaluate parts from it, never as the runtime decision. Declaration language: `cratis-screenplay-availability`.
 - **Capabilities:** gate a dedicated endpoint group on verified caller kinds; select specific routes only when other routes on the group port should remain outside the gate.
 
 ## Operational catalog
 
 - **Environment and exception exposure:** select the actual deployment environment; keep messages and stack traces out of production responses and diagnose via correlated logs.
+- **Exception response mapping:** where the SDK offers it, map a known application failure category to a failure status, a stable public error code and an optional retry delay. The code names a category, never exception text; a mapped failure stays a failure and is always redacted.
 - **Introspection:** decide whether to serve operation, structure, schema and roster catalogs. Require authentication and restrict roles where available; do not assume every host exposes them anonymously in development.
 - **Event model viewer:** expose embedded models only when operators or developers need the explorer.
 - **HTTP limits:** bound body, header, query and response sizes and read, write, idle and shutdown times to the deployment's request budget.
 - **Execution capacity:** bound request duration, worker concurrency, queue depth and overload retry delay to avoid unbounded queued work.
+- **Service lifetimes:** register each dependency for the application, for one execution (a request, direct call or live subscription) or per resolution. An application-lifetime service must not depend on a shorter-lived one. Where the SDK checks the dependency graph at build or startup, a missing registration, cycle or lifetime violation fails before a listener opens.
 - **Scope lifecycle:** compose request-scoped services, transaction participants and cleanup or compensation deadlines when an operation borrows resources.
 - **Validation severity:** cap the severity callers may allow, or ignore caller overrides entirely when the host owns validation policy.
 - **Read protection:** configure rollout ceiling, generated-metadata requirement, startup admission and measurement sampling, scan and timeout budgets for protected decisions.

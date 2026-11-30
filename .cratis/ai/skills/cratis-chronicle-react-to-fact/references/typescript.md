@@ -33,7 +33,7 @@ class CarrierNotices {
 
 With a configured `ChronicleClient`, `const store = await client.getEventStore('shipping', 'operations')`; then `await store.reactors.waitTillSubscribed('carrier-notices')` before appending a live test event. Verify one notice, including after failure between gateway success and acknowledgement. `delivery.id` includes reactor, store, namespace, sequence, partition and sequence number. Don't use a fresh request ID on retry. Services also expose `eventStore` and `readModels`; for example `await services.readModels.findInstanceById(ParcelStatus, context.eventSourceId)` returns null if absent. Choose the key explicitly if it differs; stored state may lag.
 
-Without an explicit ID the class name becomes the ID. Without `@handles`, the method name must match the event class name with only the first character lowercased. Type annotations alone do not bind a method. Without an `artifactActivator` the SDK constructs the reactor with no arguments and reuses it on the observation. For scoped dependencies configure the client's `artifactActivator`, e.g. `type => ({ instance: container.resolve(type) })`; activation for event processing covers the page, not each entry.
+Without an explicit ID the class name becomes the ID. Without `@handles`, the method name must match the event class name with only the first character lowercased. Type annotations alone do not bind a method. The event argument is parsed JSON typed as the class, not an instance: read fields only; methods, getters and `instanceof` do not work, and a date field arrives as its serialized string. Without an `artifactActivator` the SDK constructs the reactor with no arguments and reuses it on the observation. For scoped dependencies configure the client's `artifactActivator`, e.g. `type => ({ instance: container.resolve(type) })`; activation for event processing covers the page, not each entry.
 
 ## Select input and control replay
 
@@ -93,7 +93,33 @@ Stack `@observes` for more types on one method; never bind a type to two methods
 
 For readiness `waitTillSubscribed(id, { timeout: 10000, signal })` times out in milliseconds (default 5000); subscription does not prove catch-up. Inspect `await r.getStateFor(CarrierNotices)` and `await r.getFailedPartitionsFor(CarrierNotices)`. Fix the cause, then inspect the outcome of `await r.retryFailedPartition(CarrierNotices, partition)`. `await r.replay(CarrierNotices)` requests replay; these operations also accept an ID. Only to intentionally abandon work use `await store.observers.fastForward('carrier-notices')`, not retry.
 
+These are authorized operator actions, never automatic recovery. Read each outcome; an accepted request finishes in the background, so re-read the state afterwards.
+
+| Call | Result |
+| --- | --- |
+| `retryFailedPartition(...)` | `PartitionRetryOutcome`: `Started` or `Accepted` proceed; `PartitionNotFound` means nothing is failed for that key; `ObserverQuarantined` and `PartitionQuarantined` need the quarantine cleared by an operator first; `Unknown` is inconclusive |
+| `replay(...)` | `{ started, jobId? }`; follow the job with `store.jobs.getJob(jobId)` |
+| `store.observers.fastForward(id)` | `outcome` (`FastForwarded`, `AlreadyAtTail`, `Accepted`, or the refusals `Replaying` and `NotAvailable`; `Unknown` is inconclusive) with `previousNextEventSequenceNumber` and `nextEventSequenceNumber`. Skipped events are never delivered |
+| `store.observers.remove(id)` | `isRemoved`, `outcome` (`Removed`, `ObserverNotFound`, or the refusals `ObserverActive` and `ObserverSubscribed`) and `blockingNamespace`. Removes an observer whose code is gone from **every** namespace of the store; read-model data stays. There is no override: stop the declaring application first |
+| `store.jobs.stop(jobId)`, `resume(jobId)`, `delete(jobId)` | Pause, continue or remove a kernel job such as a replay; the ID is a `JobId`, `Guid` or GUID string. A refusal rejects the promise |
+
 For best-effort view changes instead, `@readModelReactor(ParcelStatus, 'parcel-view-watch')` on a class with `async modified(model: ParcelStatus) { await refreshDisplay(model); }` watches modifications. Implement `added` and/or `removed` when needed; each accepts the model and optional second changeset argument. On removal the model may be empty; identify the instance by the changeset's `key`. Use a fact reactor for durable work.
+
+- **Changeset:** `namespace`, `key`, `readModel`, `removed`, `changeType` (`ReadModelChangeType.Added`, `Modified` or `Removed`) and optional `changeContext` (`eventStore`, `namespace`, `sequenceNumber`, `correlationId`, `occurred`); the change context is not an `EventContext`.
+- **Registration:** import the class before obtaining the store. The watched model must be a registered root read model with its own projection or reducer. The ID defaults to the class name. Keepalive is required.
+- **Results:** return nothing, or `EventForEventSourceId` wrappers (appended as one batch to the event log of the changeset's namespace). A bare event fails that change before any append, because a read-model key is not necessarily an event source ID.
+- **Delivery:** one serial consumer per class. There is no initial snapshot, checkpoint, replay or retry; changes during an outage are missed and a change can arrive twice. A failing change is logged, passed to `readModelReactorOnError` and skipped.
+- **Shutdown:** `store.readModelReactors.stop()` or disposing the client stops dispatch; then `await store.readModelReactors.completion` to drain in-flight handlers. `completion` rejects when a watcher fails terminally, so supervise it in a long-running service.
+
+Batch declaration mistakes fail registration; outcome mistakes fail the page:
+
+| Error | Cause |
+| --- | --- |
+| `EventTypeObservedByMoreThanOneMethod` | One event type is bound to two methods of the class |
+| `InvalidBatchMethod` | A batch method also carries `@handles`, `@replay` or `@onceOnly`, or observes an unregistered event class |
+| `BatchMethodReturnedAValue` | A reactor batch method returned something; append explicitly instead |
+| `PartitionNotInBatch` | `fail`/`defer` named a source the page holds no events for |
+| `ReducerMixesBatchAndPerEventMethods` | A reducer declares both per-event methods and a batch method |
 
 ## Not supported in this SDK
 

@@ -1,5 +1,16 @@
 # React to a committed fact in Kotlin
 
+## Contents
+
+- Register and deliver one notice
+- Select inputs and replay behavior
+- Resolve arguments and wrap invocations
+- Return derived facts
+- Process a page instead
+- Inspect progress or react to view changes
+- Definition errors
+- Not supported in this SDK
+
 ## Register and deliver one notice
 
 Use the connected `IEventStore` for the owning store and namespace. Names are illustrative. Here `Carrier` is an application dependency whose `notifyOnce` records a structured key atomically with issuing the notice.
@@ -82,6 +93,20 @@ Bind each batched type to exactly one method, not also a per-event handler. Retu
 Use `store.observers.getAll()` to inspect IDs, running state and last/next positions. Inspect `store.failedPartitions.getFor(CarrierNotices::class)` before `store.failedPartitions.retry(CarrierNotices::class, partition)` after repair. `store.observers.fastForward(CarrierNotices::class)` deliberately abandons pending work. ID-based retry and fast-forward take an optional sequence ID; supply it outside the event log.
 
 If the trigger is a view change, implement `IReadModelReactor`, for example `fun removed(parcel: ParcelView?, change: ReadModelChangeset<ParcelView>) { cache.remove(change.modelKey) }`. Register via `ReadModelReactors(store.readModels, store.eventLog).register(reactor)`. Methods named `added`, `modified` or `removed` take the model or list and optionally the changeset. Removal carries no instance. Returned events target the changed key. This watch is not durable event delivery.
+
+## Definition errors
+
+Registration rejects a mis-shaped reactor; fix the class instead of catching.
+
+| Exception | Cause |
+| --- | --- |
+| `ObserverHasNoHandlers` | No handler found: usually a missing `@EventType` on the event or a non-public method |
+| `InvalidHandlerSignature` | First parameter is an event, but another parameter is one the client cannot supply |
+| `EventTypeObservedByMoreThanOneMethod` | An event type reaches two methods (two batch methods, or batch plus per-event) |
+| `ObservesOnlyOnBatchMethods`, `BatchContextOnlyForBatchMethods` | `@Observes` or `BatchContext` on a per-event handler |
+| `BatchMethodObservesNothing`, `BatchMethodObservesUnknownEventType` | A batch method without `@Observes`, or naming a class without `@EventType` |
+| `InvalidBatchMethod` | A batch method with an unsupported parameter or return type |
+| `PartitionNotInBatch` | `fail`/`defer` called for a source the batch holds no events for (thrown while handling) |
 
 ## Not supported in this SDK
 

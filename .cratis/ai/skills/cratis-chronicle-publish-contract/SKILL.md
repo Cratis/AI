@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-publish-contract
-description: Use when publishing a public contract from one Chronicle event store to another and verifying receipt. Not for reacting to a fact within its owning service (use cratis-chronicle-react-to-fact).
+description: Use when publishing a public contract from one Chronicle event store to another and verifying receipt, or when the kernel must deliver events to an HTTP receiver (webhook), call a named external service, or capture external data as events. Not for reacting to a fact within its owning service (use cratis-chronicle-react-to-fact).
 compatibility: A supported application client and access to the intended kernel.
 ---
 
@@ -39,3 +39,39 @@ C#-only: derived publication, the output sequence override, keyed append-once, n
 - **Namespace and history:** Matching namespace names are case-insensitive; forwarding does not create a missing source namespace. A fresh subscription reads retained history from the beginning; an existing checkpoint resumes even after a disconnect.
 - **Metadata and protection:** Forwarding preserves event-source identity, stream route, tags and subject. A missing target subject key may be copied if permitted; an erased subject's blocked key is not restored. Handle downstream copies separately from namespace-wide key erasure.
 - **Recovery:** Replay the inbox observer to reprocess existing rows. Replay the source forwarding observer only to deliver retained publications again: this can append additional inbox rows. Make downstream effects tolerate repeats.
+- **Across separate kernels (federation):** an operator binds the logical source name to the producing kernel and the producer grants the stores, namespaces and event types that may be read. Application code does not change: the same origin declarations and subscriptions decide what arrives. Setup is in `cratis-chronicle-deploy-kernel`.
+
+## Kernel-run integrations with systems outside Chronicle
+
+Use these only when the other side is not a Chronicle store. They are edge cases next to the outbox and inbox above. The kernel, not the application, makes the calls, so the target must be reachable from the kernel and allowed by the kernel's destination policy (`cratis-chronicle-deploy-kernel`, webhooks reference). The application only registers the definition; a completed registration proves neither delivery nor that the definition changed. Read the stored definition back, then verify an actual delivery. What each SDK can register is in its integrations reference, linked from `references/<language>.md`.
+
+| Integration | What it is | What to know |
+|---|---|---|
+| Webhook | The kernel posts selected event types to an HTTP receiver that cannot hold a Chronicle connection. | Outbound. A webhook is an observer with its own ID, defined for the whole event store. Name the event types explicitly (an SDK that fills in every type it knows when none is named fixes that list at registration) and choose authorization, optional signing, replayability and generation delivery. |
+| External service | A named HTTP endpoint or database connection that the event store owns and the kernel itself calls, for example as a capture source. | Registration stores the connection only; nothing is called. The name is the identity, so keep it stable. |
+| Capture | A kernel-run job that turns changes in external data into local events. | Inbound. SDK support differs most here: some SDKs can describe a capture but not save or start it. |
+
+**Webhook delivery**
+
+- At-least-once. One request carries a batch from a single partition (the event source ID) in sequence order. A 2xx response acknowledges the whole batch; any other outcome acknowledges none of it and the batch is sent again from its first event. There is no ordering between partitions.
+- The receiver must be repeat-safe: key the effect on store, namespace, webhook ID, sequence and sequence number, not on the request. A timeout does not stop the receiver, so two executions can overlap.
+- The status code selects the recovery: 5xx, 408, 429 and connection failures are retried with backoff; 429 or 503 with `Retry-After` defers the partition without spending a retry; 410 parks the partition until an operator acts; any other 4xx pauses the whole webhook as a configuration problem. A receiver that is warming up answers 503 with `Retry-After`, never 400 or 404.
+- One observer ID is served either by a webhook or by connected clients, never both. Registration is refused while a client serves that ID in any namespace; some SDKs report the refusal only as a warning.
+- Registration replaces the whole definition. Header values and credentials are never returned on read, so never register a definition that was read back.
+- Signing is off by default. With signing on, the receiver verifies each request against the event store's public signing keys, on the raw body, and accepts every key the store currently lists so that a key rotation does not reject deliveries. Signing does not replace authorization.
+- A webhook is replayable unless registered otherwise; a replay sends stored events again under the same sequence numbers.
+- Events are released from personal-data protection before delivery: the receiver gets plaintext, and erasing a subject later does not reach what the receiver stored.
+
+**External service**
+
+- Endpoint types: HTTP (base URL, headers, and no, basic, bearer or OAuth client-credentials authorization) and database (Microsoft SQL Server or PostgreSQL: host, optional port, database, user, password, options).
+- Credentials and header values are write-only and registration is a full replacement, as for webhooks.
+- The kernel checks these destinations against its external-service policy, which is separate from the webhook policy: approving a webhook host does not approve a capture source or its token endpoint.
+
+**Capture**
+
+- Two sources run: polling an HTTP external service on an interval, and reading another store's public events from the inbox to produce this store's own private events.
+- A capture names a key that identifies an item, and append rules that choose the event to append when an item is added, changed or removed, with the values to copy into it. Register the external service and the appended event types first.
+- The kernel parses a textual capture declaration; SDK builders produce that declaration. Validate before starting: a declaration can be well formed and still not runnable. The engine does not run webhook or message-topic sources, value mapping, nested or child scopes, or expression conditions.
+- Saving does not start a capture, and a capture with any validation message is not started. A started capture cannot be changed: saving over it is refused, so stop it, save, then start it again, on redeploy too.
+- The two sources run differently. A public-events capture subscribes to the inbox in every namespace, including ones added later, and appends in the namespace the event arrived in. An HTTP capture runs one poller for the whole event store and appends to the default namespace only. Stopping ends the subscription or the poller. Deleting also removes its progress and the state it remembered; events it appended remain.

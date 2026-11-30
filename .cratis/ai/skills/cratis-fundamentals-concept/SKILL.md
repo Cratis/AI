@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-concept
-description: Use when declaring, reviewing or debugging a concept (a domain value type wrapping one primitive) in a command, event, read model, query or store, or when a concept serializes, binds, validates, routes or persists wrongly. Not for generating identity values or deciding where a shared value lives (use cratis-fundamentals-name-value), and not for multi-field values or closed sets of values.
+description: Use when declaring, reviewing or debugging a concept (a domain value type wrapping one primitive) in a command, event, read model, query or store, or when a concept serializes, binds, validates, routes or persists wrongly. Also use it for the other small Fundamentals value types and their JSON, namely polymorphic members (derived types, `_derivedTypeId`), maps keyed by an object, date-only, time-only and duration values, GeoJSON point, line and polygon values, serializing with your own JSON serializer outside Arc and Chronicle, result types, name casing and storage naming policies. Not for generating identity values or deciding where a shared value lives (use cratis-fundamentals-name-value), and not for multi-field values or closed sets of values.
 license: MIT
 ---
 
@@ -13,6 +13,7 @@ license: MIT
 - Default path
 - How Cratis handles a concept
 - Capability catalog
+- Other Fundamentals value types
 - Changing a concept
 - Done when
 
@@ -79,7 +80,7 @@ Declaring and using:
 Wire and binding:
 
 - **JSON**: the bare primitive in both directions, automatic in Arc and Chronicle. Custom serializer settings must keep the Cratis concept converters.
-- **Standalone serialization**: the Fundamentals serializer, where the SDK ships one, for code outside Arc and Chronicle.
+- **Standalone serialization**: the Fundamentals serializer support, where the SDK ships it, for code outside Arc and Chronicle. Never add it to the serializer Arc or Chronicle configures.
 - **Route and query binding**: raw text into the concept; malformed text fails binding before the handler runs, so never parse it in the handler.
 - **Collections and maps**: a list of concepts travels as a list of primitives; whether a concept may be a map key differs by SDK.
 
@@ -108,6 +109,22 @@ Storage and client:
 - **Relational**: a converter or codec per concept or per column, automatic where the SDK's database integration provides it.
 - **Proxies and OpenAPI**: the primitive's client type; some generators have options for concepts that derive from other concepts.
 - **Analyzers**: compile-time checks for concept declaration and usage mistakes, where the SDK ships them.
+
+## Other Fundamentals value types
+
+Fundamentals ships a few more small building blocks next to concepts. Availability differs by SDK: your language reference links to the detail for what its SDK ships. An item that neither the reference nor a skill named in this table covers is not available in that SDK; use the platform's own means. Reach for one only when the need in the table arises.
+
+| Building block | Use it when | Behavior to rely on |
+| --- | --- | --- |
+| **Polymorphic member** | A member is declared as an interface or base type and must round-trip as its concrete type. | Each concrete type carries a stable identifier you assign, written to JSON as `_derivedTypeId`. Server and client must use the same identifier; renaming the type changes nothing, changing the identifier breaks stored and in-flight data. Where Arc and Chronicle support polymorphic members they apply this themselves; register it by hand only on a serializer you own. |
+| **Map keyed by an object** | A map's key is a multi-field value rather than a primitive or a concept. | It travels as a JSON object whose property names are each key serialized as compact JSON text, never as a nested key object. Both sides must serialize keys with the same settings; the client reads it with a map type that compares keys by value. |
+| **Date-only, time-only and duration values** | A value is a calendar date, a time of day or a length of time, not an instant. | They travel as text. Where the platform has no such type, the SDK ships a matching value type. |
+| **Geospatial values** | A model holds a location, a path or an area. | Point, line and polygon (an outer ring plus optional holes) travel as GeoJSON geometry. Longitude comes first, then latitude. A line needs at least two points; a ring needs at least four and must end on its first point. |
+| **Result types** | Failure is an expected outcome the caller must handle. | Return an explicit success-or-failure value; throw for everything else. In C# they are taught in `cratis-engineering-csharp-conventions`. |
+| **Name casing** | Code must spell a property or model name exactly as another Cratis service does. | One camel-case and Pascal-case rule shared by the SDKs: a name that starts with two capitals is left unchanged by camel casing. |
+| **Storage naming policy** | A read model's storage name or member names must follow a convention. | The policy derives the storage name from the type and can rename members. Defaults differ by SDK, including whether the type name is pluralized: take them from your language reference or the host skill, never assume. The name must match where the read model is really stored; in a document store a mismatch reads an empty collection without an error. Hosts choose the policy on the Arc or Chronicle setup (`cratis-application-growth`, `cratis-arc-connect-storage`). |
+
+A **correlation id** (one id per unit of work, bound when the work starts) is taught in `cratis-observability`; where an SDK's Fundamentals package has its own correlation type, the language reference of this skill or of `cratis-fundamentals-telemetry` shows it. How far the id propagates (thread, async flow, context value) differs by SDK.
 
 ## Changing a concept
 

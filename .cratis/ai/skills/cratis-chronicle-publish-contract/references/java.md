@@ -51,6 +51,10 @@ if (!result.isSuccess()) throw new IllegalStateException("Publication rejected")
 
 Here `source` is the `BlockingEventStore` for `dispatch` in `pilot`. Use `source.getEventLog()` for private facts. An ordinary append is not an idempotent retry; after an uncertain outcome reconcile before republishing. A successful write does not prove public registration or receipt.
 
+## Other outward integrations
+
+To have the kernel deliver events to an HTTP receiver (webhook), register an external service it may call, or declare a capture that turns external data into events, read [webhooks, external services and captures](java-integrations.md).
+
 ## Not supported in this SDK
 
 - Declaring public/private eligibility or external origin: have a capable producer register the public type; never rely on unspecified visibility.

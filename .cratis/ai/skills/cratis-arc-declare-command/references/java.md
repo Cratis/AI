@@ -9,6 +9,7 @@
 - Command key and current state
 - Consume a returned value on the server
 - Return Chronicle events
+- Failures to recognise
 - Policy and pipeline extensions
 - Not supported in this SDK
 
@@ -30,7 +31,7 @@ public record OpenTicket(TicketSubject subject) {
 
 `handle` is a public instance method returning `void`, a value, or a `CompletionStage`. Record components are the request body. The command accepts `POST` with a JSON body on a conventional route (configured prefix, package segments, kebab-cased name); `POST <route>/validate` is the validate-only sibling.
 
-Document record components with Javadoc `@param`; declare constraints on the component (e.g. `@NotBlank String subject`) for preflight, and mark nullable inputs explicitly. A record has no Kotlin-style constructor defaults. Keep sequence elements non-null. Do not expose dependencies as components.
+Document record components with Javadoc `@param`; declare constraints on the component (e.g. `@NotBlank String subject`) for preflight, and mark nullable inputs explicitly. A record has no Kotlin-style constructor defaults. Keep sequence elements non-null. Do not expose dependencies as components. Enums travel as integers (the ordinal, unless the enum implements `ArcEnum`), an interface-typed component needs `@DerivedType` on every implementation, and a `Map` needs `String` keys; the wire-types reference of the proxy generation skill has the full rules.
 
 By default the route starts with `/api`, skips no package segments and includes the command name. To drop a package prefix, for example, set `cratisArc.endpoints.segmentsToSkip.set(2)` in Gradle and `cratis.arc.endpoints.segments-to-skip-for-route=2` on the host. Keep `routePrefix` and `includeCommandNames` aligned with the host's `route-prefix` and `include-command-name-in-route` under the same prefix too.
 
@@ -120,6 +121,19 @@ With the `io.cratis:cratis` dependency, return the `@EventType` event (or a non-
 For example, `return new EventForEventSourceId(destination, fact);` targets another source. A collection or array can mix plain and explicitly routed events in order. For per-event metadata use the Chronicle wrapper, e.g. `new EventForEventSourceId(destination, fact, streamType, streamId, sourceType, List.of("dispatch"), occurred, subject)`. For instance-derived command defaults implement `CommandEventStreamIdProvider.eventStreamId()` or `CommandEventSubjectProvider.eventSubject()` returning `String`; don't also annotate the same slot.
 
 For a decision based on an observed position, return `EventsWithConcurrencyScopes.builder().event(destination, fact).expectedSequenceNumber(destination, observedPosition).build()`. Use `concurrencyScope(destination, scope)` for an exact scope. The Spring integration stages events until the outermost command succeeds and makes one atomic batch append within one store and namespace; conflicting scopes or heterogeneous causation chains are not split into smaller writes. This does not make unrelated database writes atomic.
+
+## Failures to recognise
+
+These are thrown during registration or execution. During execution the pipeline turns them into a failed result (`hasExceptions()`, HTTP 500, details redacted for callers); fix the cause instead of catching them.
+
+| Exception | Cause | Fix |
+| --- | --- | --- |
+| `CannotResolveCommandDependency` | A `handle` or `provide` parameter could not be resolved or resolved to null. Carries `commandType`, `methodName`, `parameterName`, `dependencyType`. | Register the bean, or correct the parameter type. |
+| `MissingServiceException` | `ServiceResolvers.require(resolver, Type.class)` found no service. | Register it, or use `resolver.resolve(Type.class)` and handle null. |
+| `UnableToResolveReadModelFromCommandContext` | A read-model parameter was requested but the command has no key. | Annotate a component with `@CommandKey` or implement `CommandKeyProvider`. |
+| `MultipleReadModelResolversForCommandException` | Two integrations claim the same read model with equal ownership. | Keep the read model in one store integration. |
+| `MultipleUnhandledCommandResponseValuesException` | A returned `Pair` or `Triple` left more than one value that no server-side consumer took. | Return one client response, or add a consumer for the others. |
+| `DuplicateCommandHandlerException` | Two handlers were registered for one command type (startup). | Remove the duplicate manual registration or duplicate module. |
 
 ## Policy and pipeline extensions
 

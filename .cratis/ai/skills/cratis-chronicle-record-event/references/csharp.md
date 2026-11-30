@@ -37,6 +37,14 @@ In a configured host inject `IEventLog` for the intended store/namespace; select
 
 A refused append records nothing; use `SequenceNumber` only after success. `WasAlreadyAppended` on a successful result means the same idempotency key was already recorded: nothing new was written.
 
+## Property types in events
+
+Chronicle describes each event type with a schema derived from the record, and uses it to read stored content back. Read models follow the same rules.
+
+- **Default:** primitives, enums, nested records, collections, and `ConceptAs<T>` value types (stored as their underlying primitive).
+- **Location, route or area:** `Point` (longitude first, then latitude), `LineString` and `Polygon` from `Cratis.Geospatial`, e.g. `new Point(10.456, 42.123)` or `new Polygon(Shell: new LinearRing(points), Holes: [])`. A ring's first and last point are the same. Projections copy them with auto-mapping; never split a geometry into coordinate properties.
+- **A type with its own JSON converter (edge case):** when the converter writes a different shape than the type's members, declare that shape with `[JsonSchemaType(typeof(string))]` (`Cratis.Chronicle.Schemas`) beside `[JsonConverter]`. It changes only the schema, not serialization, and keeps `[PII]` and nullability.
+
 ## Route one decision
 
 Use `Cratis.Chronicle.EventSources` to declare a route shared by writers:

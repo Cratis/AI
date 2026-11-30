@@ -30,9 +30,7 @@ A model root holds `.play` documents and a `.screenplay/` folder of sidecars:
 
 Semantic identities track modules, features, slices and declarations; event identities track stored event contracts. A planned rename or move preserves those identities so stored events, notes, diffs and exports follow the element.
 
-Workspace editing uses MCP and the CLI, not an application SDK. For SDK tasks:
-
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Workspace editing uses MCP and the CLI, not an application SDK.
 
 The MCP server edits in three steps:
 

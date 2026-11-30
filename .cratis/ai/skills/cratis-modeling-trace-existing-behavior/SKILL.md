@@ -84,7 +84,8 @@ Commands are in the Cratis CLI unless marked as the standalone Screenplay tool (
 - `--feature-root <PATH>`: Marten and Critter Stack only. Derive placement beneath a project-relative folder.
 - `--authoring-only-constructs`: Arc only. Also recover operations with their external systems, event-source and stream routes, and reads and requirements, for review. The draft then has no executable model.
 - `-o json` or `-o json-compact`: standard error becomes one JSON object with source provenance and diagnostics.
-- `CLI` refusals and warnings, and what to do about each, are listed under Recover from source in [recovery inputs](references/recovery-inputs.md).
+- `CLI` refusals and warnings: see Recover from source in [recovery inputs](references/recovery-inputs.md).
+- A framework no provider reads: write a source adapter (SDK-specific; see the language reference).
 
 ### Check source against an accepted model: `cratis screenplay conform <MODEL_ROOT>`
 

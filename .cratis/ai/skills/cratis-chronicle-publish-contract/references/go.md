@@ -68,6 +68,10 @@ if err != nil { return err }
 
 Inspect each row's `Context.EventType.ID`, `Context.SourceID` and `Content` (JSON); require the expected depot and no private inspection in the test history. Check the handler's effect separately. For handling recovery, `job, err := target.Observers().Replay(ctx, "track-clearance", "inbox-dispatch")` requests replay; job acceptance is not completion. Replaying forwarding on the source instead may add duplicate inbox rows.
 
+## Other outward integrations
+
+To have the kernel deliver events to an HTTP receiver (webhook), register an external service it may call, or declare a capture that turns external data into events, read [webhooks, external services and captures](go-integrations.md).
+
 ## Not supported in this SDK
 
 - Public/private visibility declarations and assembly-wide origins: let a visibility-capable producer own registration/publication; specify Go consumer origin per type or observer.

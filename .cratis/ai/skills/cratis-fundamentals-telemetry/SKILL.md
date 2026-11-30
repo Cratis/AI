@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-telemetry
-description: Use when a .NET service declares its own counters, gauges, histograms or trace spans with Cratis Fundamentals, registers and subscribes them for export, or a declared instrument never reaches the collector. Not for Arc or Chronicle built-in signals, cross-service tracing, sampling strategy or alerting (use cratis-observability).
+description: Use when a .NET service declares its own counters, gauges, histograms or trace spans with Cratis Fundamentals, registers and subscribes them for export, or a declared instrument never reaches the collector. Not for Arc or Chronicle built-in signals, cross-service tracing, sampling strategy or alerting (use cratis-observability). In Go, also use it to carry a correlation ID through `context.Context` outside an Arc request.
 license: MIT
 ---
 
@@ -25,7 +25,7 @@ Cratis Fundamentals turns instrumentation into declarations. Declare one method 
 
 The signals are standard OpenTelemetry-compatible meters and activity sources, so ordinary listeners, exporters and collectors see them. Nothing leaves the process until a telemetry provider subscribes the instrument's scope name and an exporter is configured. A separate Cratis host setup does both in one call.
 
-This capability is C#-only. Other SDKs create application instruments with the language's OpenTelemetry API; their references say what to use. Python has no Cratis application SDK: use OpenTelemetry's Python API directly in that process.
+This capability is C#-only. Other SDKs create application instruments with the language's OpenTelemetry API; their references say what to use. The Go reference also covers the Fundamentals correlation ID carried on the request context; correlation in general belongs to `cratis-observability`. Python has no Cratis application SDK: use OpenTelemetry's Python API directly in that process.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 

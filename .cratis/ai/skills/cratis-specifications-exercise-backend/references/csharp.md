@@ -75,7 +75,7 @@ The stable `State` distinguishes the required-name rule from other rules on the 
 
 For the accepted case, when the handler decides something, assert `_result.ShouldBeSuccessful()` and `await _scenario.ShouldHaveAppendedEvent<RegisterCarrier, CarrierRegistered>(id, e => e.Name == "Aster")`.
 
-Await every assertion that returns `Task`. Chronicle's analyzer reports a Cratis `Should...` assertion whose returned task is discarded as error `CHR0039`: its failure may be carried on a task nobody observes, so the spec could pass regardless of behaviour. Some of these assertions happen to throw before returning; await them all the same. A failed assertion throws its own exception type (`CommandResultAssertionException`, `AppendResultAssertionException`, `EventSequenceAssertionException`) whose message states what was expected; let it fail the spec, never catch it.
+Await every assertion that returns `Task`. Chronicle's analyzer reports a Cratis `Should...` assertion whose returned task is discarded as error `CHR0039`: its failure may be carried on a task nobody observes, so the spec could pass regardless of behaviour. Some of these assertions happen to throw before returning; await them all the same. A failed assertion throws its own exception type whose message states what was expected: `CommandResultAssertionException`, `CommandAuthorizationAssertionFailed`, `AppendResultAssertionException`, `EventSequenceAssertionException`, `ReadModelAssertionFailed`, `ReactorSideEffectAssertionException`, `BatchPartitionOutcomeAssertionException` or `OccurrenceScenarioAssertionFailed`. Let it fail the spec, never catch it.
 
 ## Command scenario
 

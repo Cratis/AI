@@ -20,9 +20,26 @@ Trust, signing and delegation default off. Supply one to eight distinct IDs and 
 
 If the ingress delegates, add `on_behalf_of: [enabled: true, issuer: "https://ingress.example", audience: "dispatch", service: "dispatch", signing_keys: [[key_id: "support", public_key_pem: System.fetch_env!("SUPPORT_PUBLIC_PEM")]]]` alongside handler and trust settings. Arc validates the RS256 assertion with RSA public keys (at least 2048 bits); optional `service` binds it to this service, `clock_skew` defaults to 30 seconds. Authorize the represented principal; preserve `principal.actor` for attribution.
 
+### Cookie sessions
+
+Arc verifies no CSRF token, and because the Arc plug runs before the router, Phoenix's `:protect_from_forgery` does not cover Arc routes. When browsers authenticate with a session cookie, put a plug before the Arc plug that rejects state-changing requests lacking a header a cross-site form cannot set:
+
+```elixir
+def call(%{method: m} = conn, _opts) when m in ["POST", "PUT", "PATCH", "DELETE"] do
+  case Plug.Conn.get_req_header(conn, "x-requested-with") do
+    ["dispatch"] -> conn
+    _ -> conn |> Plug.Conn.send_resp(403, "Missing client header") |> Plug.Conn.halt()
+  end
+end
+
+def call(conn, _opts), do: conn
+```
+
+Have the web client send that header on every request. Bearer tokens in `Authorization` need no such guard, and LiveView calls are covered by Phoenix's socket origin and token checks.
+
 ## Identity, policies and tenant
 
-- **Application entry:** `identity_details: Depot.IdentityDetails` selects the provider for `/.cratis/me`; without one Arc passes the route through. Otherwise it discovers a single `Cratis.Arc.Identity.Provider`. In that module `use Cratis.Arc.Identity.Provider, details: Depot.Profile` and implement `details(context)` returning `{:ok, details}` for admission or `{:unauthorized, details}` for 403. This is not operation authorization.
+- **Application entry:** `identity_details: Depot.IdentityDetails` selects the provider for `/.cratis/me`; without one Arc passes the route through. Otherwise it discovers a single `Cratis.Arc.Identity.Provider`. In that module `use Cratis.Arc.Identity.Provider, details: Depot.Profile` and implement `details(context)` returning `{:ok, details}` for admission or `{:unauthorized, details}` for 403. `context` is a `Cratis.Arc.Identity.Context` with `id` (`"unknown"` when absent), `name`, `claims` (`{type, value}` string pairs, one `{"role", role}` per role), `principal` and `tenant`; `Cratis.Arc.Identity.Context.context(context)` gives the operation context for tenant-scoped reads. It runs on every identity request, so cache expensive lookups. Unauthenticated callers get 401 without the provider running. This is not operation authorization.
 - **Development rosters:** in development-only candidate modules declare `@behaviour Cratis.Arc.Identity.UsersProvider` with `def users, do: [%Cratis.Arc.Identity.User{user_id: "dispatcher", user_details: "Dispatch"}]`; analogously implement `Cratis.Arc.Identity.TenantsProvider` with `def tenants, do: [%Cratis.Arc.Identity.Tenant{id: "north", name: "North"}]`. Neither list grants access.
 - **Shared rules:** `policies: [release: Depot.ReleasePolicy], filters: [Depot.MembershipFilter]` installs named `Cratis.Arc.Policy` modules and cross-cutting `Cratis.Arc.Filter` modules; both lists start empty. See `cratis-arc-authorize-request`.
 - **Selection:** `tenancy: [resolver: :claim, claim_type: "dispatch_tenant"]` selects from the authenticated principal (claim default `tenant_id`). Default `:header` uses `tenant_header` (`x-cratis-tenant-id`) unless overridden by `tenancy[:header]`. Alternatives: `:query` with `query_parameter` (default `tenantId`); `:subdomain` with required owned `base_domain` (one label, otherwise header fallback); `:fixed` or `:development` with `tenant_id` (default `development`); or a `Cratis.Arc.Tenancy` module implementing `resolve(conn, principal, options)`. Strip untrusted fallback headers. Enforce membership separately before tenant data access. A named tenant scopes Chronicle calls unless `:namespace` was explicitly set.

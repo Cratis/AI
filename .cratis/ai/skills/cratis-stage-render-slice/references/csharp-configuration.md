@@ -5,6 +5,9 @@
 - Settings and secrets
 - Application-wide sign-in
 - Identity from an authenticating proxy
+- Runtime files for modeled sign-in and onboarding
+- Named sinks
+- Modeled features that need deployment settings
 - Values the host provides
 - Event source ids in traces
 - Diagnostics in model bodies
@@ -84,6 +87,71 @@ signed forwarding, configure Arc's `Cratis:Arc:ForwardedIdentity` settings (`Ena
 Outside the Development environment, Arc's discovery endpoints (`/.cratis/commands`,
 `/.cratis/queries`, `/.cratis/users`, `/.cratis/tenants`, `/.cratis/identity-details/schema`) also
 require an authenticated caller. The generated frontend does not use them.
+
+## Runtime files for modeled sign-in and onboarding
+
+A model with `authentication` renders these beside the application. They are generated; never edit
+them. Whatever runs the application (`cratis run`, or your deployment) reads them and supplies the
+values.
+
+| File | Holds |
+| --- | --- |
+| `.runtime/authproxy.application.json` | The modeled providers in AuthProxy's `Cratis:AuthProxy:Application` shape, and `Onboarding: true` when the model declares onboarding |
+| `.runtime/environment.json` | Every environment key the model needs: `key`, `secret`, and, where known, `target` (`application` or `authProxy`) and the `configuration` path the value must be supplied as |
+| `.runtime/ante.onboarding.json` | Ante's `Ante:Onboarding` settings, only with modeled onboarding |
+
+- Give AuthProxy each provider value as
+  `Cratis:AuthProxy:Application:Environment:authentication.providers.<Identity>.<key>`. `<Identity>` is
+  spelled exactly as in the model, and the dotted last segment is one key: as an environment variable
+  only `:` becomes `__`. The keys are `clientId` and `clientSecret` for every provider, plus `tenantId`
+  for `EntraId` and `authority` for `OpenId`.
+- The rendered host reads `CRATIS_CHRONICLE_CONNECTION_STRING_FILE` when it names an existing file:
+  the file's content replaces `Cratis:Chronicle:ConnectionString`, so the secret need not be in the
+  environment.
+- The plan warns `STAGE-AUTH-003` while forwarded identity is unsigned: the application then trusts
+  whatever reaches it, so only AuthProxy may reach it. `STAGE-AUTH-001` reports a provider kind
+  AuthProxy does not know; that provider is left out.
+- With `SignedForwardedIdentity` on in the plan options, `appsettings.json` gets
+  `Cratis:Arc:ForwardedIdentity` with `Enabled`, the audience `<application>-api` and one key id
+  `<application>-v1` (the application name lower-cased, other characters collapsed to `-`), and
+  `STAGE-AUTH-003` is gone. The renderer writes no secret. Supply the same value, the base64 of 32
+  random bytes, to both sides: the application as `Cratis:Arc:ForwardedIdentity:Keys:0:SecretBase64`,
+  and AuthProxy as `Cratis:AuthProxy:Services:<name>:ForwardedIdentity:SecretBase64` together with
+  that audience and key id, where `<name>` is the AuthProxy service routing to the application.
+- Modeled onboarding also needs `Cratis:Application:PublicBaseUrl` (AuthProxy's public origin, used
+  in invitation links) and the keys `onboarding.email.sender` and `onboarding.email.server.host`,
+  `.port`, `.username` and `.password`. The application reads each key from the file of that name in
+  the folder `CRATIS_SECRETS_DIRECTORY` names, otherwise from configuration as
+  `Cratis:Environment:<key>`; `CRATIS_ENVIRONMENT` names the environment (`development` when unset).
+  A non-empty `CRATIS_MAIL_PICKUP_FOLDER` makes it write `.eml` files there instead of sending.
+
+## Named sinks
+
+A read model or graph that names a `sink` in the model renders with `[Sink("<Name>")]`, and the
+development files map every declared sink so the application runs as rendered:
+
+| Sink kind | Rendered development mapping |
+| --- | --- |
+| `readmodels` | `docker-compose.yml` sets `Cratis__Chronicle__Sinks__Configurations__<Name>__Type=MongoDB` and `__ConnectionDetails` on the `chronicle` service; `appsettings.json` sets `Cratis:MongoDB:Sinks:<Name>:Server` |
+| `graphs` | `docker-compose.yml` sets `__Type=Neo4j`, `__Server`, `__UserName`, `__PasswordSecret` (the `NEO4J_PASSWORD` variable) and `__DatabaseMode=Single`; nothing in `appsettings.json` |
+
+In a deployment, map each sink name in two places, or the kernel refuses the registration or the
+query reads the wrong server:
+
+- the kernel: `Cratis__Chronicle__Sinks__Configurations__<Name>__*`;
+- the application, for `readmodels` sinks only: `Cratis__MongoDB__Sinks__<Name>__Server`, or
+  `__ServerFile` naming a file that holds the connection string. Set one of the two, never both.
+
+Sink names are matched ignoring case. The application reads a named sink from the database name of
+its default MongoDB connection, on the sink's server. A query over a graph is refused
+(`STAGE-ESM-068`), whatever sink the graph names.
+
+## Modeled features that need deployment settings
+
+| Modeled feature | What the rendered application needs |
+| --- | --- |
+| Availability audiences | Grants and suspensions come from Showrunner GuestList; the development switch and the results a closed gate returns are in `cratis-screenplay-availability` |
+| State machines and workflows | The host runs its own Orleans silo with in-memory grain storage. Workflow history is journaled in Chronicle and survives a restart; the index of active runs does not, so do not treat the default as a recovery configuration |
 
 ## Values the host provides
 

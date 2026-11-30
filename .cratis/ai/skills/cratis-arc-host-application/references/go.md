@@ -35,7 +35,7 @@ POST `{"name":"Ari"}` as `application/json` to `/api/greet`; check `response` is
 
 ## Configure the service
 
-Read [Go composition and transport options](go-options.md) before changing routes, trust, discovery exposure, resource ownership or budgets. Options are set before NewBuilder; slices/configuration values are copied, collaborators are borrowed and must be concurrency-safe. The application loads its own environment/files.
+Read [Go composition and transport options](go-options.md) before changing routes, trust, discovery exposure, resource ownership or budgets. Read [Go: mount Arc in an existing HTTP host](go-embed.md) before mounting on Chi, Gin or Echo, serving a browser frontend from another origin or joining a caller's trace. Read [Go: operation resources, dependencies and lifetime](go-execution.md) for per-operation resources, dependency injection, background work under an explicit identity, lifecycle states and the host's error types. Options are set before NewBuilder; slices/configuration values are copied, collaborators are borrowed and must be concurrency-safe. The application loads its own environment/files.
 
 ## Not supported in this SDK
 

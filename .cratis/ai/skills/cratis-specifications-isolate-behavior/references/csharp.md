@@ -8,6 +8,7 @@
 - Given contexts
 - Substitutes
 - Capture an expected exception
+- Wait for a signal
 - Assertions
 - Decisions and validators without a pipeline
 - Usings and values
@@ -151,6 +152,25 @@ public class and_the_weight_is_negative : Specification
 - A lambda returning a `Task` binds to the awaitable form: always `await` it, or `_error` holds a task, not an exception.
 - Never pass an `async` lambda to `Catch.Exception<T>`: it becomes `async void` and the exception escapes. Use `await Catch.Exception(...)` and assert the type.
 - Never use `try`/`catch` in `Because`, and never assert inside it.
+
+## Wait for a signal
+
+When the outcome arrives on another thread, await a signal the collaborator completes, under a deadline. The deadline turns a hang into a named failure; `Thread.Sleep` and a bare `Task.Delay` never belong in a spec.
+
+```csharp
+readonly TaskCompletionSource<Parcel> _booked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+void Establish() =>
+    _carriers.When(_ => _.Book(Arg.Any<Parcel>())).Do(call => _booked.TrySetResult(call.Arg<Parcel>()));
+
+async Task Because()
+{
+    _dispatcher.Start();
+    _result = await _booked.Task.WaitAsync(TimeSpan.FromSeconds(5));
+}
+```
+
+For time-dependent logic, inject `TimeProvider` and advance a fake one instead of waiting.
 
 ## Assertions
 

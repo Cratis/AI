@@ -25,6 +25,8 @@ Names such as `CustomerID`, `ProjectName` and `Quantity` are illustrative.
 
 No dependency-injection container is involved, and there is no base type, tagged-ID generic or generator for concepts: the forwarding is written by hand.
 
+Edge case: to spell property or stored model names the way a Cratis .NET service does, read [go-naming.md](go-naming.md).
+
 ## Choose the shape
 
 - **Concept (default for an identity or any value with custom codecs):** a defined type with the marker and four codecs. Arc and Chronicle then know its scalar for schemas, codec checks and validation.
@@ -187,6 +189,7 @@ func (id *CustomerID) UnmarshalText(data []byte) error {
 - Time values count 100-nanosecond ticks, not nanoseconds. `TimeSpan` keeps the full signed 64-bit tick range, so converting to `time.Duration` can overflow, and it is not ISO-8601.
 - `UUID` bytes are in RFC network order, not .NET's mixed-endian byte-array order: exchange UUIDs as text.
 - `NewUUID` returns a random version 4 UUID and an error to handle; `IsZero` tests for the empty UUID.
+- Parse canonical text with `ParseUUID`, `ParseDateOnly`, `ParseTimeOnly` and `ParseTimeSpan`; each returns the value and an error. `String()` returns the canonical text.
 - `NewDateOnly(year, month, day)` validates; `Date()` returns the parts. `NewTimeOnly(ticks)` takes ticks since midnight within one day. A `TimeSpan` is a tick count converted directly. `Ticks()` reads either.
 
 ## SQL, UUID libraries and legacy GUID text

@@ -67,6 +67,15 @@ An ordinary nested Chronicle command joins the outer command's transaction even 
 
 For a leased Chronicle occurrence, inject `IOccurrenceCommandExecutor` from `Cratis.Arc.Chronicle.Occurrences` instead of calling `ICommandPipeline`. Call `var receipt = await executor.Execute(command, occurrence, effectName, systemRoles, token);` outside any running command. Keep a stable, distinct name for each effect. The executor establishes system identity with only the roles supplied (none by default), selects the occurrence's tenant and checks that the event-store namespace matches. The kernel must support effect receipts: the receipt and returned events commit together. A recorded business refusal is terminal; authorization, concurrency and execution faults leave no receipt and can be retried after addressing the failure. Inspect `receipt.Disposition` (Recorded, AlreadyRecorded or Failed), not just its optional `CommandResult`. Redeliver the occurrence to verify that a committed command does not append again. An external effect still needs a receiver-owned idempotency key because it is outside the transaction.
 
+| Exception | Cause | Do |
+| --- | --- | --- |
+| `OccurrenceCommandCannotRunInsideCommand` | The executor was called while a command was running | Call it from the occurrence handler. |
+| `OccurrenceCommandCannotCommitEarly` | The command called an aggregate root's `Commit()` | Let the executor commit; do not commit in the handler. |
+| `OccurrenceCommandCannotCompleteStreams` | The command returned a stream completion | Complete the stream in a separate step. |
+| `OccurrenceCommandNamespaceMismatch` | The event store resolved a different namespace than the occurrence's | Fix the tenant-to-namespace mapping. |
+| `OccurrenceCommandAppendedImmediately` | The command appended directly to an event sequence | Events exist without a receipt, so redelivery would repeat them: return the events from the command instead. |
+| `OccurrenceCommandReceiptNotCommitted` | The commit reported no effect receipt | Treat it as failed and investigate before redelivery; any events were committed without a receipt. |
+
 ## Map a known integration refusal
 
 Implement `Cratis.Arc.Commands.ICommandExceptionMapper`: `bool TryMap(CommandContext context, Exception exception, out CommandResult? result)` (`[NotNullWhen(true)]` on `result`). Arc discovers mappers via `IInstancesOf<ICommandExceptionMapper>` in the command scope; the first mapper returning `true` wins. Preserve `context.CorrelationId` and return a failed result so execution scopes roll back pending work. For exceptions the mapper does not own, return `false` and set the result to null; if none accept, Arc uses its default exception handling. Make only a user-correctable refusal a validation result. Decline transport and infrastructure faults so they remain exceptional. Verify mapped refusal and exceptional fallback through the pipeline, with no pending events committed in either case.

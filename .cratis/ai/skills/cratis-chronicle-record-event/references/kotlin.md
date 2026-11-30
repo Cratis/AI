@@ -48,7 +48,7 @@ val recorded = log.appendThroughEventSource(ParcelEventSource::class, parcel.raw
 
 Import declarations from `eventSources` and the extensions and options from `eventSequences`. `store.eventSources` (root package extension) exposes `all`, `getFor(ParcelEventSource::class)` and `getFor("Parcel")`. Name defaults to class name minus `EventSource`. Use `appendManyThroughEventSource` for a declared same-source batch. A route is checked before anything is sent and throws: `UnknownEventSource` (definition not registered), `EventStreamDoesNotBelongToEventSource` (stream not declared on it) or `EventRoutingContradictsEventSource` (an explicit `eventSourceType` or `eventStreamType` differs from the definition). Fix the route rather than dropping the definition. Alternatively pass `eventSource` and `eventStream` in options, or use free-form `AppendOptions(eventSourceType = "Parcel", eventStreamType = "Inspection", eventStreamId = visitId)` for an externally owned route.
 
-Occurrence is an `Instant`, not a sequence position. Append subject defaults to source ID. Ordinary writes take the actor from `identity.identityProvider.currentIdentity` (system by default); prefer the host's authenticated identity scope. Nonempty causation overrides ambient causation. Use one correlation ID and one causation chain per batch.
+Occurrence is an `Instant`, not a sequence position. Append subject defaults to source ID. Ordinary writes take the actor from `identity.identityProvider.currentIdentity` (system by default); prefer the host's authenticated identity scope. Nonempty causation overrides ambient causation. Use one correlation ID and one causation chain per batch. Entries of one `appendMany` that declare different causation chains throw `CausationDiffersAcrossBatch`: split the batch or leave causation unset.
 
 ```kotlin
 val scope = ConcurrencyScope(previousTail, eventSourceId = true)
@@ -70,11 +70,23 @@ val entriesToReview = ops.getEventsToAppend() // getAppendedEvents() gives just 
 val results = ops.perform() // or ops.clear() to discard pending entries
 ```
 
-Import `eventSequences.operations.operations`. For deferred writes use `val unit = store.unitOfWorkManager.begin()`, stage via `log.transactional.append(parcel.raw, weighed)` or `appendMany`, then `unit.commit()` and check `unit.isSuccess`, `getConstraintViolations()`, `getConcurrencyViolations()` and `getAppendErrors()`. Alternatively `unit.rollback()` before completion. Staged success has no assigned position; without a current unit the transactional facade writes immediately. The ordinary log is always immediate.
+Import `eventSequences.operations.operations`. For deferred writes use `val unit = store.unitOfWorkManager.begin()`, stage via `log.transactional.append(parcel.raw, weighed)` or `appendMany`, then `unit.commit()` and check `unit.isSuccess`, `getConstraintViolations()`, `getConcurrencyViolations()` and `getAppendErrors()`. Alternatively `unit.rollback()` before completion. Staged success has no assigned position; without a current unit the transactional facade writes immediately. `unitOfWorkManager.current` throws `NoUnitOfWorkHasBeenStarted` when none is active; test `hasCurrent` first. The ordinary log is always immediate.
 
 The Spring request filter commits after the chain returns unless already completed. If the HTTP result promises persistence, commit the existing `store.unitOfWorkManager.current` and inspect it **before** sending the response; do not begin a second unit. Collect `log.appendOperations.collect { batch -> batch.forEach { inspect(it.context, it.event, it.result) } }` in a separate coroutine for client instrumentation, not durable delivery.
 
 For corrections, imports, reads and seeding see [History and bootstrap](kotlin-history.md).
+
+## Payload value types
+
+| Value | Stored as | Rule |
+| --- | --- | --- |
+| Enum | Its zero-based ordinal (a number) | Only add constants **at the end**; reordering or inserting changes the meaning of stored events. Names stored earlier are still read |
+| `UUID`, `Instant`, `OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `Duration`, `BigDecimal` | Typed values | Use these types, not strings, so sinks store typed values |
+| `Point(longitude, latitude)`, `LineString(points)`, `Polygon(LinearRing(points), holes)` from `io.cratis.fundamentals.geospatial` | GeoJSON | Longitude comes first. A hand-written coordinate class is stored as a plain object and is not indexed geospatially |
+| A concept (`ConceptAs<T>`) | The wrapped value | Safe to adopt on an existing property; the stored shape does not change |
+| A class with its own serializer that writes another shape | Whatever it writes | Declare `@JsonSchemaType(String::class)` (`io.cratis.chronicle.schemas`) with the written type, or values will not round-trip. Pointing it at the class itself throws `SelfReferencingJsonSchemaType` |
+
+The same rules apply to read models and reducer state.
 
 ## Not supported in this SDK
 

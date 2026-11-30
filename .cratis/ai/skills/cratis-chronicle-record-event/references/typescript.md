@@ -47,6 +47,13 @@ class OrderDiscounted { @field(Number) amount!: number; }
 class OrderDiscountWithdrawn { @field(String) reason!: string; }
 ```
 
+Schema rules (they also apply to read models):
+
+- Use one decorator mode per project. With standard decorators, declare every serialized member as a public instance field with `@field(Type)` or a default value the type can be inferred from; getters and constructor parameter properties are not serialized. Legacy decorators (`experimentalDecorators` with `emitDecoratorMetadata`) also infer types and accept parameter properties.
+- Arrays need the element type: `@field(Array, { genericArguments: [OrderLine] })`. A concept class declares `static readonly valueType = Number` (or `String`, `Boolean`, `Guid`, `Date`).
+- The class must be constructible without arguments: no validation, freezing or side effects in the constructor. Name constructor parameters after the fields they assign.
+- An unresolvable member type rejects `getEventStore(...)` with one `AggregateError` listing every such type, before anything is registered.
+
 Supply the route on the write; do not rely on class metadata to route a direct append. `@subject()` on a property names the person; it is resolved at append, with the option `subject` taking precedence and the source ID as the fallback.
 
 ## Append
@@ -82,7 +89,7 @@ Check every result in the `AppendResult[]` returned by either batch overload. Pl
 
 For a decision based on an earlier read, pass `concurrencyScope: { sequenceNumber: observedTail.value, eventSourceId: true }`, or `concurrencyScopes: { [orderId]: scope }` for a batch. Match the read predicate (source ID flag, `eventSourceType`, `eventStreamType`, `eventStreamId`, `eventTypes`); on conflict read and decide again. A plain append uses `ChronicleOptions.concurrencyScopeStrategy`, which is optimistic by default.
 
-For provenance, wrap the write in `identityProvider.run(actor, () => causationManager.run(new CausationType('Dispatch'), { requestId }, () => log.append(orderId, shipped, { correlationId })))`. Use the responsible identity, not the compliance subject. Correlation is not a retry key.
+For provenance, wrap the write in `identityProvider.run(actor, () => causationManager.run(new CausationType('Dispatch'), { requestId }, () => log.append(orderId, shipped, { correlationId })))`. Use the responsible identity, not the compliance subject. Correlation is not a retry key. Normally scope all three once where the request starts; see [Identity, causation and correlation](typescript-provenance.md), which also covers renaming an identity.
 
 For shared payload fields, configure `ChronicleOptions.fromConnectionString(connectionString, { eventEnrichmentProviders: [(content, ctx) => { if (ctx.event instanceof OrderPlaced) content.origin = 'checkout'; }] })`. Declare the field in the intended schema. Providers run in order on the serialized object, not the event instance; tags and envelope are separate.
 
@@ -96,7 +103,7 @@ const definition = store.eventSources?.getFor(OrderEventSource);
 const routed = await log.append(orderId, shipped, { eventSource: OrderEventSource, eventStream: 'Fulfilment', streamId: shipmentId });
 ```
 
-`eventSource` accepts the class or registered name (by default the class name without a trailing `EventSource`). Inspect `all` or `getFor(name)` for streams. Both decorators accept description and concurrency flags (`none`, or bitwise combinations of `eventSourceId`, `eventSourceType`, `eventStreamType`, `eventStreamId`); override the source name with `name`. The route is checked before anything is sent and throws: `UnknownEventSource` (not registered), `EventStreamRequiresEventSource` (`eventStream` without `eventSource`), `EventStreamDoesNotBelongToEventSource` (stream not declared on the definition) or `EventRoutingContradictsEventSource` (explicit `sourceType` or `streamType` differs from the definition). Derived guards use the declared dimensions unless explicitly scoped. Named-tag batches with definition routing require the kernel to advertise support; do not strip tags on refusal.
+`eventSource` accepts the class or registered name (by default the class name without a trailing `EventSource`). Inspect `all` or `getFor(name)` for streams. Both decorators accept description and concurrency flags (`none`, or bitwise combinations of `eventSourceId`, `eventSourceType`, `eventStreamType`, `eventStreamId`); override the source name with `name`. The route is checked before anything is sent and throws: `UnknownEventSource` (not registered), `EventStreamRequiresEventSource` (`eventStream` without `eventSource`), `EventStreamDoesNotBelongToEventSource` (stream not declared on the definition) or `EventRoutingContradictsEventSource` (explicit `sourceType` or `streamType` differs from the definition). Derived guards use the declared dimensions unless explicitly scoped. Two definitions with one name fail registration with `DuplicateEventSourceName`, a repeated stream with `DuplicateEventStreamName`. Named-tag batches with definition routing require the kernel to advertise support; otherwise `NamedTagsWithRegisteredEventSourceNotSupported` is thrown before anything is written. Use single appends then; do not strip tags.
 
 ## Unit of work
 
@@ -109,7 +116,22 @@ if (!unitOfWork.isSuccess) throw new Error('Order write refused');
 // unitOfWork.getAppendResults(), getConstraintViolations(), getConcurrencyViolations(), getAppendErrors()
 ```
 
-`transactional.append` and `transactional.appendMany(orderId, events)` only stage; commit and inspect the result before sending a successful HTTP response; `rollback()` discards. Do not give two participants conflicting concurrency scopes for the same source.
+`transactional.append` and `transactional.appendMany(orderId, events)` only stage; commit and inspect the result before sending a successful HTTP response; `rollback()` discards. The unit is bound to the async call that began it.
+
+- **Options when staging:** `eventSource`, `eventStream`, `streamType`/`eventStreamType`, `streamId`/`eventStreamId`, `sourceType`/`eventSourceType`, `subject`, `occurred`, `tags`, `namedTags`, `concurrencyScope`. Use one name of each pair.
+- **Correlation:** the unit owns it; pass one with `begin(correlationId)`. `unitOfWorkManager.current` returns the active unit, `hasCurrent` tests for one and `tryGetFor(correlationId)` finds one by ID.
+- **Atomicity:** a commit sends one batch per event sequence. Units spanning several sequences are separate appends; a later failure does not undo an earlier sequence.
+- **Completion:** a committed or rolled-back unit cannot be reused (`isCompleted`); begin a new one to retry.
+
+| Thrown when staging | Cause |
+| --- | --- |
+| `NoUnitOfWorkHasBeenStarted` | `transactional` used without `begin()` in this async call |
+| `ConflictingConcurrencyScopesInUnitOfWork` | Two events for one source in one sequence carry different scopes; give them the same scope or none |
+| `ConflictingAppendOptionNamesInUnitOfWork` | Both names of an option pair given with different values |
+| `AppendOptionNotSupportedInUnitOfWork` | `correlationId`, `concurrencyScopes` or `eventSourceId` passed |
+| `InvalidNamedTag` | A named tag has a blank name or null value |
+
+The unit keeps the events it already held after any of these. A stale scope is not thrown: it appears in `getConcurrencyViolations()` after commit.
 
 ## Wait for observers
 
@@ -125,7 +147,7 @@ await store.eventLog.redactForEventSource(orderId, 'Erasure request', [OrderPlac
 await store.eventLog.copy(orderId, newOrderId, OrderPlaced);
 ```
 
-Compensation appends a new linked fact; check its `AppendResult`. Use an ordinary corrective event for a new decision. Check `completed.isSuccess` before treating the stream as closed. Redaction removes content; copy returns a job ID, not proof of completion. For historical loading see [Import](typescript-import.md).
+Compensation appends a new linked fact; check its `AppendResult`. Use an ordinary corrective event for a new decision. Check `completed.isSuccess` before treating the stream as closed; `error` is `CompleteStreamError.AlreadyCompleted` or `DefaultStreamCannotBeCompleted` (only a named stream can be completed). Redaction removes content; copy returns a job ID, not proof of completion. For historical loading see [Import](typescript-import.md).
 
 ## Read back
 
@@ -153,7 +175,7 @@ class ProductCatalogSeeding implements ICanSeedEvents {
 }
 ```
 
-Global seeds apply across namespaces unless scoped. Use stable source, content and multiplicity; removing a declaration does not remove history. Seeders run through `store.seeding` (`discover()` then `register()`).
+Global seeds apply across namespaces unless scoped. Use stable source, content and multiplicity; removing a declaration does not remove history. Nothing needs calling: obtaining the store sends the seeds of every imported `@seeder` class with the store's other artifacts, and again after a reconnect. The kernel applies each seed once per namespace, so repeated startups add no duplicates. To keep seeds out of an environment, do not import the seeder module there (or exclude it with a `!` entry in `discoveryPatterns`). `store.seeding` offers the same builder for seeds added in code; follow it with `await store.seeding.register()`.
 
 ## Not supported in this SDK
 

@@ -15,8 +15,6 @@ description: Use when a finished change to a Cratis library, tool or AI corpus n
 - Capability catalog
 - Authority and hand-off
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
 Release preparation is a repository workflow, not an SDK operation; use the same procedure for every language. Python has no Cratis application SDK; call the owning service through its HTTP API instead of adapting an SDK example.
 
 ## How a merge becomes a release

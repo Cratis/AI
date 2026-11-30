@@ -103,7 +103,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - Trigger `description` and `file <path>`: document the signal and navigate to its producer; neither arranges delivery.
 - Authoring resolves events before declared triggers, then registry names. Binding resolves events, declared triggers and the supported built-ins. Do not name a trigger like a screen interaction kind.
 - The host raises the trigger at runtime; a screen interaction can fire it with `raise <Trigger>` or observe it with `on <Trigger>` (see `cratis-screenplay-model-interaction`); a specification supplies it with `when trigger <Name>`.
-- The C# compiler host can register trigger shapes for authoring; prefer a typed model declaration to bind executable custom signals.
+- A tool that embeds the compiler can register a trigger name, with an optional value shape, instead of declaring it in the model. Registration is authoring-only: it names no runtime producer. Prefer a typed `trigger` declaration to bind executable custom signals. The registration API is SDK-specific: see the language reference of `cratis-screenplay-onboard-workspace`.
 
 ### Systems and abilities
 

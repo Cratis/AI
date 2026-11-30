@@ -78,6 +78,20 @@ public SlotState fold(EventBatch batch, SlotState state, BatchContext page) {
 
 Use `FailedPartitionsJavaBridge.getFor(store.unwrap().getFailedPartitions(), SlotOccupancy.class)` to inspect failures. After correcting the cause call `FailedPartitionsJavaBridge.retry(store.unwrap().getFailedPartitions(), SlotOccupancy.class, "slot-7")`. Only when deliberately abandoning pending history, use `ObserversJavaBridge.fastForward(store.unwrap().getObservers(), SlotOccupancy.class)` and inspect its outcome. The class overload resolves the declared observer and sequence.
 
+## Definition errors
+
+Registration rejects a mis-shaped reducer; fix the class instead of catching.
+
+| Exception | Cause |
+| --- | --- |
+| `ObserverHasNoHandlers` | No handler found: usually a missing `@EventType` on the event or a non-public method |
+| `InvalidHandlerSignature` | First parameter is an event, but another parameter is one the client cannot supply |
+| `ObservesOnlyOnBatchMethods`, `BatchContextOnlyForBatchMethods` | `@Observes` or `BatchContext` on a per-event handler |
+| `BatchMethodObservesNothing`, `BatchMethodObservesUnknownEventType` | A batch method without `@Observes`, or naming a class without `@EventType` |
+| `InvalidBatchMethod` | A batch method with an unsupported parameter or return type |
+| `ReducerHasMoreThanOneBatchMethod`, `ReducerMixesBatchAndPerEventMethods` | More than one batch method, or a batch method next to per-event handlers |
+| `PartitionNotInBatch` | `fail`/`defer` called for a source the batch holds no events for (thrown while handling) |
+
 **Not supported in this SDK:**
 
 - Model-owned static reducers — use a separate `@Reducer` instance. Reducer middleware and per-delivery activation are not available: a discovered reducer is created once, at registration, by the client's artifact activator (parameterless construction unless the application supplies a container-backed activator), so give that single instance its dependencies up front or register an instance yourself.

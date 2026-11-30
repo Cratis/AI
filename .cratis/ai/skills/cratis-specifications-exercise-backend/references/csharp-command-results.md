@@ -9,6 +9,7 @@
 - Order the proof for a command with an external effect
 - Check authorization without executing
 - Check wiring across all commands
+- Setup errors and their fixes
 
 Names are illustrative; the application's own domain language replaces them.
 
@@ -112,7 +113,7 @@ result.ShouldBeAuthorized();
 | `ShouldBeAuthorized()` / `ShouldBeDenied()` | The caller satisfies / fails the declaration |
 | `ShouldBeUnsupported()` | The boundary cannot be evaluated standalone, such as a named authentication scheme; prove it through the HTTP host. Unsupported is not a denial |
 
-Use it for a matrix of roles and policies across commands; keep one pipeline scenario per command to prove authorization actually gates execution.
+The result also exposes `Outcome` (`Authorized`, `Denied`, `Unsupported`), `ReasonCode` (set when unsupported) and a `Message` safe to print. Use it for a matrix of roles and policies across commands; keep one pipeline scenario per command to prove authorization actually gates execution.
 
 ## Check wiring across all commands
 
@@ -130,6 +131,27 @@ CommandWiring.ShouldBeExecutableIn(scope.ServiceProvider, typeof(HoldParcel).Ass
 | `ChronicleCommandWiring.` same three | Use instead when commands take Chronicle read models, event sources or decision reads as `Handle()` parameters |
 | `CommandWiring` overloads taking `CommandWiringOptions` | Pass `new CommandWiringOptions { Rules = [...] }` with an `ICommandWiringRule` for a custom parameter resolver the check would otherwise report; the first applicable rule owns a parameter |
 
+- A failed check throws `CommandsAreNotExecutable`; its `Problems` (also what `FindWiringProblems` returns) each carry `CommandType`, `Member`, `Parameter`, `Category`, `Guidance` and `Cause`. Follow the guidance; an empty selection or an assembly without commands is reported, never passed silently.
+- An `ICommandWiringRule` declares `CoveredResolverTypes` and implements `Inspect(CommandWiringParameter)`, returning `CommandWiringVerdict.NotApplicable`, `CommandWiringVerdict.Supported`, or `new CommandWiringVerdict(true, category, guidance)` for a failure. It inspects metadata only; it never calls the resolver.
 - It does not construct commands or run `Handle()`, `Provide()`, authorization or validation rules. Dependency factories and validator constructors do run: register test doubles for services whose activation has external effects.
 - The spec owns and disposes the provider and scope.
 - A value only known per invocation, such as a `Provide()` result or a context-dependent generated value, is reported as needing context, not as proven.
+
+## Setup errors and their fixes
+
+Each of these means the arrangement is wrong; fix the spec, never catch or assert them. The table lists the ones thrown to the spec from the named call. A wrong pin surfaces differently: it is found while the command runs, so `Execute` returns an unsuccessful `CommandResult` carrying the message in `ExceptionMessages` instead of throwing, as for `GeneratedValueNotPinned`.
+
+| Thrown | Cause | Fix |
+| --- | --- | --- |
+| `ScenarioPrincipalMustBeConfiguredBeforeInitialization` | `WithPrincipal`, `WithClaims` or `Unauthenticated` after the first `Execute` or `Validate` | Set the caller in `Establish`; use a new scenario for another caller |
+| `ScenarioClockMustBeConfiguredBeforeInitialization` | `Clock(...)` after the first `Execute` or `Validate` | Set the clock in `Establish` |
+| `GeneratedValuesMustBePinnedBeforeExecution` | `PinGeneratedValue` or `AllowGeneration` after the first command executed | Pin in `Establish` |
+| `GeneratedIdentifierCollisionRequiresDecisionReads` | A pinned guarded generated identifier also has seeded events, in a scenario that is not in decision mode | Call `EnableDecisionReads()` on the new scenario before seeding and pinning (see [csharp-decision-reads.md](csharp-decision-reads.md)) |
+| `PinnedPerStreamReadModelIsNotSupported` | `.ReadModel(instance)` for a per-stream model | Seed `.OnRoute(route).Events(...)` instead |
+| `RoutedEventSeedingRequiresDecisionReads` | `.OnRoute(route).Events(...)` in a scenario that is not in decision mode | Seed the event without a route on its own event source, or declare the guarded read on the command |
+| `EventsMustBeSeededBeforeExecution` | In decision mode, `Given...Events(...)` was called while the command was executing | Seed in `Establish` |
+| `PriorEventCouldNotBeSeeded` | In decision mode, the store refused a seeded event, for example on a constraint | Seed history the application could really have produced |
+
+| On the failed result | Cause | Fix |
+| --- | --- | --- |
+| `PinnedGeneratedValueHasWrongType` | The pinned value is not an instance of the generated parameter's type | Pin a non-null value of the declared type, such as the concept rather than its primitive |

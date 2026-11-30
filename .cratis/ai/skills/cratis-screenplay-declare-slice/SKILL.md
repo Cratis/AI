@@ -25,8 +25,6 @@ A Screenplay model is a set of `.play` files stating who may ask for what, which
 
 Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-onboard-workspace`). For opaque bodies, use the execution target’s skill (for Stage, `cratis-stage-render-slice`); the DSL itself is not an application SDK.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
 ## Default path
 
 Declare identities and meaningful values as concepts at the application root, then one `StateChange` slice per decision and one `StateView` slice per question. Names are illustrative; use the application's own domain language.

@@ -4,6 +4,7 @@
 
 - Register the engine
 - Declare gates
+- Grant audiences and suspend parts
 - Ask about one part
 - Availability manifest file
 
@@ -44,6 +45,32 @@ public record ResetScore(VesselId Vessel);
 - `[ProvideContext<T>(query, key)]` provides read model `T` as context value `t` (the type name in camelCase) for the namespace, from the named query keyed by an argument of the command or query. Register an `IReadModelQuery` (`Cratis.Arc.Availability.Context.Providers`) that runs the query; the engine refuses a provided value without one. A required value that is absent fails the decision as retryable. Set `Required = false` to treat it as unknown, which keeps the gate closed.
 
 A refusal returns `IsAuthorized` false with `AuthorizationFailureReason` `NotAvailable` or `Suspended`, HTTP 403. Test that a missing audience, an unmet condition and a suspension each close the gate.
+
+## Grant audiences and suspend parts
+
+Grants and suspensions are runtime data, not declarations. The in-memory sources suit development, specs and a single process; register an instance to reach it:
+
+```csharp
+var audiences = new InMemoryAudienceSource();
+var suspensions = new InMemorySuspensionSource();
+builder.Services.AddSingleton<IAudienceSource>(audiences);
+builder.Services.AddSingleton<ISuspensionSource>(suspensions);
+
+await audiences.Grant(AudienceLevel.Tenant, "acme", new AudienceName("Plus"));   // Withdraw removes it
+await suspensions.Suspend(AudienceLevel.Tenant, "acme", PartPaths.For(typeof(ResetScore))); // Resume ends it
+```
+
+| Type | Shape |
+| --- | --- |
+| `AudienceLevel` | `Tenant` and `User` take the tenant or user as key; `System` applies to the system caller and takes no key. |
+| `AudienceSubject` | `Tenant`, `User`, `IsSystem`, `SystemClientId`: who a source is asked about. |
+| `AudienceGrant(Audience, Level)` | One granted audience. A caller's audiences are the union over the three levels. |
+| `PartSuspensionDecision(Path, Level, IsSuspended, DecidedAt)` | One suspend or resume decision. The newest decision per level and path wins; a suspension at any level refuses. |
+| `AudienceChange(Level, Key)`, `SuspensionChange(Level, Key)` | What a custom source passes to its `OnChanged` handlers. |
+
+- A suspension path is the module, feature and slice joined with `/`, optionally followed by the part's full type name. It covers everything beneath it. `PartPaths.For(type)` builds a part's path; `DiscoveredParts.Entries()` lists every path.
+- A grant for an audience no type declares never matches.
+- To see every gated part during development, pass `configureEngine: engine => { engine.EnvironmentName = builder.Environment.EnvironmentName; engine.GrantAllDeclaredAudiences = true; }` to `WithAvailability`. It is allowed only in the `Development`, `Local`, `Test` and `Testing` environments; anywhere else startup throws `EnvironmentSwitchRefusedException`. Suspensions still apply.
 
 ## Ask about one part
 

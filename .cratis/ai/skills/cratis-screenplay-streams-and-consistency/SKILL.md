@@ -24,8 +24,6 @@ license: MIT
 
 Names here are illustrative. Model authoring uses the Screenplay DSL, not an application SDK. For host code, use the owning Chronicle skill.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
 ## How it behaves at run time
 
 - **One command, one append.** A command's productions commit together. One constraint violation rejects the whole command and none of its facts commit. Facts from an earlier reaction cascade stay; nothing rolls them back.

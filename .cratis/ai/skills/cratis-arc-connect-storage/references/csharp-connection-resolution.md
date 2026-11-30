@@ -18,3 +18,41 @@ Example resolution block for deterministic placement plus rotating credentials:
 - `Resolver: Custom` with `CustomType` naming your `IConnectionResolver` is for placement or identity logic not expressible by template or HTTP.
 - Answers are cached by storage, purpose and scope; `CacheDuration` defaults to five minutes, bounded by returned `expiresAt`. Recognized credential rejection invalidates the cached resolution. Never log a resolved connection or reuse it across tenants.
 - For a schema operation wrap only that operation in `using var purpose = ConnectionPurposeScope.Begin(ConnectionPurpose.Schema);` (`Cratis.Arc.Connections`). Runtime operations otherwise ask for `Runtime`. Test both identities; do not grant schema rights to runtime readers.
+
+## Select a resolver in code
+
+Each slot (`Connection`, `Identity`) on a `ConnectionResolution` options object has `UseDefault()`, `UseTemplate(connectionString, database, schema)`, `UseHttp(endpoint, headers)` and `UseCustom<TResolver>()`; code wins over configuration.
+
+```csharp
+builder.AddCratisArc(configureOptions: arc =>
+    arc.ConnectionResolution.Identity.UseHttp(new Uri("https://platform.example/storage")));
+```
+
+## Custom resolver
+
+```csharp
+using Cratis.Arc.Connections;
+
+public class TenantPlacements(ITenantDirectory directory) : IConnectionResolver
+{
+    public async Task<ResolvedConnection> Resolve(ConnectionRequest request, CancellationToken cancellationToken = default)
+    {
+        var tenant = request.Scope[WellKnownConnectionScopeKeys.Tenant];
+        var placement = await directory.Find(tenant, cancellationToken);
+        return new(Database: placement.Database, ExpiresAt: placement.ValidUntil);
+    }
+}
+
+builder.AddCratisArc(configureBuilder: arc => arc.WithMongoDB(
+    configureOptions: mongo => mongo.ConnectionResolution.Connection.UseCustom<TenantPlacements>()));
+```
+
+`ITenantDirectory` stands for the application's own service; register it, and Arc creates the resolver through dependency injection.
+
+- `ConnectionRequest` carries `Storage`, `Purpose` and `Scope` (the tenant under `WellKnownConnectionScopeKeys.Tenant`).
+- `ResolvedConnection(ConnectionString, Database, Schema, Identity, ExpiresAt)`: set only what the resolver knows; `ResolvedConnection.Unchanged` keeps the configuration. `ConnectionIdentity(UserName, Password, AccessToken)` replaces the identity as a whole.
+- Throw for an unknown tenant; never answer with a shared default.
+
+## Azure credential for the HTTP resolver
+
+`Authentication.Type: AzureCredential` needs the `Cratis.Arc.Connections.Azure` package and `builder.Services.AddAzureConnectionResolverAuthentication();`. Without it the resolver fails when it is created. For another token source, register an `IConnectionResolverAccessTokenProvider`.

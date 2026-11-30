@@ -87,6 +87,8 @@ data class ParkingPermit(val id: String, val zone: String) {
 | `java.util.concurrent.Flow.Publisher<T>` / `Publisher<List<T>>` | A live query |
 | RxJava 3 `Observable<T>`, `ObservableSource<T>`, `Subject<T>` | A live query; needs the optional `arc-rxjava3` artifact |
 
+An RxJava `Observable` cannot be slowed down: Arc buffers 64 values, and a producer that outruns the subscriber beyond that fails the stream. Slow a fast source down before returning it (for example `throttleLatest`), or expose a `Flow`. To consume an RxJava source inside your own `Flow` code, `asKotlinFlow()` (`io.cratis.arc.rxjava3`) gives the same bridge.
+
 `reactor.core.publisher.Flux` and `org.reactivestreams.Publisher` are rejected at compile time. `suspend` functions are supported.
 
 ## Route and HTTP method

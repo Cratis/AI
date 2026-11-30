@@ -29,7 +29,7 @@ data class RepairContact(
 
 Reusing `CallbackNumber` classifies both occurrences. For a one-off field, use `@Pii(description = "Arrange site access") val siteContact: String` on each schema that stores it. Plain constructor parameters, properties and backing fields are supported; `description` defaults to an empty string. In a nested value object, mark just the sensitive property, or mark the class if all its leaves are personal. Do not mark an event source ID; use an opaque surrogate.
 
-For retained secrets **instead of** PII, use `io.cratis.chronicle.confidentiality.Encrypted`, e.g. `@Encrypted(description = "Site entry credential") val accessCode: String`. Its separate confidentiality key defaults to subject scope. Only for deliberately shared keys, set `scope = EncryptionScope.Namespace` or `EncryptionScope.Global` (same package); global spans stores and namespaces. Neither protection belongs on a routing ID, and the two must not reach the same leaf.
+For retained secrets **instead of** PII, use `io.cratis.chronicle.confidentiality.Encrypted`, e.g. `@Encrypted(description = "Site entry credential") val accessCode: String`. Its separate confidentiality key defaults to subject scope. Only for deliberately shared keys, set `scope = EncryptionScope.Namespace` or `EncryptionScope.Global` (same package); global spans stores and namespaces. Neither protection belongs on a routing ID, and the two must not reach the same leaf. Registration enforces this: `PiiNotSupportedOnEventSourceId`, `EncryptedNotSupportedOnEventSourceId` and `PiiAndEncryptedCombinedNotSupported`.
 
 ## Append and read under the correct subject
 

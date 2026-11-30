@@ -56,6 +56,41 @@ Inspect the following `query` options against the failed stage before increasing
 | `maxObservableTombstones` | 1024; bounds retained canceled revisions. |
 | `observableHandshakeTimeoutMs`, `observableShutdownTimeoutMs` | 10000 each; distinguish an upgrade deadline from the deadline for joining subscriptions during shutdown. |
 
+## Browser-side evidence
+
+In a React client, read the client's own view of its live queries before probing the server. The snapshot is tooling data; never render business state from it.
+
+```tsx
+import { useContext, useEffect, useState } from 'react';
+import { ArcContext } from '@cratis/arc.react';
+import { ObservableQueryDiagnosticsSnapshot } from '@cratis/arc/queries';
+
+export const useLiveQueryDiagnostics = () => {
+    const arc = useContext(ArcContext);
+    const [snapshot, setSnapshot] = useState<ObservableQueryDiagnosticsSnapshot>();
+    useEffect(() => {
+        const diagnostics = arc.observableQueryDiagnostics;
+        if (!diagnostics) return;
+        setSnapshot(diagnostics.getSnapshot());
+        const subscription = diagnostics.snapshots$.subscribe(setSnapshot);
+        return () => subscription.unsubscribe();
+    }, [arc.observableQueryDiagnostics]);
+    return snapshot;
+};
+```
+
+| Snapshot part | Read it for |
+| --- | --- |
+| `transport` | `queryTransportMethod` and `queryDirectMode` actually in effect. |
+| `multiplexer` | `isConnected`, configured, effective and active connection counts, and per connection `isConnected` and `queryCount`. |
+| `cache` | `healthy`, and per entry `key`, `queryName`, `subscriberCount`, `subscribed`, `hasResult`, `estimatedBytes`. |
+| `ownership` | Owner label per cache key: one label per key, the last hook to register wins. |
+| `health` | `allQueriesConnected` and `disconnectedQueryCount`, which counts disconnected shared connections, not queries. |
+
+- `snapshots$` does not replay and does not publish on every cache or connection change; call `getSnapshot()` for a fresh reading.
+- Direct connections and polling are not part of `multiplexer`; read `health` together with `transport` and the cache entries.
+- An entry with subscribers but `subscribed: false` or `hasResult: false` points at the subscribe or delivery stage above.
+
 ## Not supported in this SDK
 
 * Global or role-configurable cross-caller query health: use caller-scoped health and separately authorized host metrics. Ping/pong timestamps in health are null; inspect actual hub traffic.

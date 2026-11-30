@@ -107,6 +107,7 @@ These commands outside `cratis chronicle` set the target, set up the tool and co
 | `cratis context set-value <key> <value>` | local | Change one value of the active context |
 | `cratis context rename <old> <new>`, `context delete <name>` | local | Rename or remove a saved context |
 | `cratis version` | read | Inventory: the CLI, Screenplay and server versions, the server commit and newer releases. Its `compatible` field only means the server answered, and it exits 0 when the server is unreachable; gate a deployment with `check-release` |
+| `cratis get-started` | read | Show the active context, its authentication state, whether the server is reachable, and starter commands; `-o json` reports `canConnect` |
 | `cratis llm-context` | read | Print the command catalog with each command's flags, `effect` and `requiresConfirmation` (`--schema` prints its JSON Schema) |
 | `cratis init` | local | Write `CHRONICLE.md` and configure the project's AI tools. `--tool claude`, `copilot`, `cursor`, `windsurf` or `pi` targets one tool instead of detecting them; `--force` overwrites existing files; `--no-commands` skips slash commands and prompt files; `--no-context` leaves the tool's instruction file alone; `--refresh` only re-captures the catalog snapshot |
 | `cratis completions bash`, `zsh`, `fish`, `powershell` | read | Print that shell's completion script to stdout |

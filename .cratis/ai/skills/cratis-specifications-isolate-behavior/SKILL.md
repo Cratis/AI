@@ -37,7 +37,7 @@ Names such as parcel, tariff and dispatcher are illustrative; use the applicatio
 - **Lifecycle by name.** A setup phase (given) establishes the context, an action phase (when) performs the single behavior, and a teardown phase releases what setup acquired. Each is optional, takes no parameters, and may be synchronous or awaitable. The given and when phases each accept an alias name; declaring both names for one phase on the same type is a build error.
 - **Base first.** All three phases, including the action, discover separate declarations from the outermost base to the concrete specification. An override runs once through the declaring base's slot; a separate declaration adds another call. Keep the action on the concrete specification only, and never call a base phase yourself.
 - **One execution, many facts.** By default a class shares one instance: setup and the action run once, every fact asserts against that instance, then teardown runs after the last fact. Some xUnit classes use a fresh instance per fact; see the per-fact lifecycle below. Keep facts read-only because shared facts can run concurrently.
-- **Failure propagation.** When setup or the action throws, every fact of the class fails with that exception.
+- **Failure propagation.** When setup throws, the action does not run; when either throws, no fact body runs and every fact fails with that exception. Teardown and disposal are still attempted once. In the shared lifecycle a teardown failure is reported as a failure of the class, apart from its completed facts, so a run can fail although every fact passed.
 - **Disposal after teardown.** A disposable specification is disposed once after teardown, even when teardown failed.
 - **Expected exceptions are outcomes.** The action captures the exception as a value; facts assert on it. Nothing is asserted inside the action.
 - **Readable names.** By default a fact is displayed as a sentence built from folder, class and method names. Identities, and therefore filters, keep the code names.
@@ -53,7 +53,7 @@ Names such as parcel, tariff and dispatcher are illustrative; use the applicatio
 7. **Build and run.** Build with warnings visible and run the affected project's executable; use the existing adapter's test host if the project requires it. See Run and select in your language reference. Done when there are no specification diagnostics, the exit status is zero, every fact passes, and teardown reports no failure.
 8. **Prove it can fail.** Break or invert the rule once, watch the intended fact fail, then restore it.
 
-Never wait on the clock. Await the operation that produces the result, under a timeout, because a sleep cannot distinguish a slow system from a broken one.
+Never wait on the clock. Await the operation that produces the result, under a timeout, because a sleep cannot distinguish a slow system from a broken one. See Wait for a signal in your language reference.
 
 ## Structure
 

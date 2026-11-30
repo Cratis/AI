@@ -349,6 +349,25 @@ return collection.Observe(ignoreQueryContext: true).ReevaluateAtBoundaries(
 
 Use a bounded candidate set: the calendar predicate must see all candidates before any paging. The evaluation returns the answer and the next instant at which the clock alone could change it, or `null` when it cannot. That instant must be later than `reading.Instant`; use the zone-aware helper, because adding 24 hours is wrong across daylight-saving changes. The zone is resolved once per subscription. In a spec, advance the registered `FakeTimeProvider` past local midnight and assert a new emission without a database write. Use this only when the result depends on the current local date; otherwise return the provider subject directly.
 
+For a one-off business date in a query or command, inject `IApplicationCalendar` and pass the instant yourself; it never reads a clock:
+
+```csharp
+ClockReading reading = await calendar.Read(timeProvider.GetUtcNow(), tenant, null, token);
+DateOnly today = reading.Today;
+```
+
+`reading.DateOf(instant)` gives the local date of another instant; `Today.AddDays(-1)` steps calendar days. The zone is the operation's own when one is passed, else the tenant's, else `Calendar:TimeZone`. Arc never takes a zone from the request. When tenants have different zones, add a class implementing `ICanProvideTenantCalendar`; it is discovered automatically:
+
+```csharp
+public class TenantZones(ITenantSettings settings) : ICanProvideTenantCalendar
+{
+    public async ValueTask<string?> Provide(TenantId tenant, CancellationToken token) =>
+        (await settings.For(tenant, token))?.TimeZone; // an IANA id, or null for the application zone
+}
+```
+
+`ITenantSettings` stands for the application's own lookup. A zone that is not an IANA id throws `TimeZoneIsNotAnIanaZone`; nothing falls back to UTC. An evaluation whose next boundary is not later than `reading.Instant` ends the live subject with `ClockBoundaryIsNotInTheFuture`. The host needs time-zone data (`tzdata` in a container).
+
 ## Run a query in process
 
 `IQueryPipeline.Perform(queryName, arguments, paging, sorting, serviceProvider)` runs a query by its fully qualified name through the same filters, renderer and interceptors as HTTP and returns a `QueryResult`. Calling the static method directly skips all of them, so it proves the read logic but not discovery, binding or authorization.

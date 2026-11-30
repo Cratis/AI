@@ -16,7 +16,7 @@ Names are illustrative (a parking office issuing permits); use the application's
 
 ## Setup
 
-- Start from the Kotlin `cratis` template (`dotnet new cratis --language Kotlin`, or `cratis new`) or follow
+- Start from the Kotlin `cratis` template (`cratis new --language kotlin -n <Name>`) or follow
   `cratis-platform-start-application`. It is a Spring Boot application built with Gradle: plugins
   `com.google.devtools.ksp` and `io.cratis.arc`, the dependency `io.cratis:cratis` (Arc, its Chronicle
   integration and the Spring Boot starters) and `spring-boot-starter-webmvc`.

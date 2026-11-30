@@ -83,6 +83,10 @@ end
 
 Set `event_store_subscriptions: [Tracking.ClearedFeed]` on the destination client or let artifact discovery find it. The client registrar installs the definitions on registration. Removing an automatically registered feed permanently requires removing it from discovery as well. `source_event_store` is required; the ID defaults to the module name, so specify it to survive renames. Omitting `define/1` leaves the broad selection. `Feeds.discover(target)` builds definitions without sending them. For application-managed registration use `Feeds.register(Tracking.ClearedFeed, target)` or `Feeds.register_discovered(target)` for the group, not another imperative feed.
 
+## Other integrations
+
+To push events to an HTTP receiver, register an external service the kernel may call, or turn external data into events, read [webhooks, external services and captures](elixir-integrations.md) only when asked for one of those.
+
 ## Not supported in this SDK
 
 - Explicit private visibility: use a producer that can register private types when kernel rejection is required; `public: false` does not enforce it.

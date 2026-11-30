@@ -42,6 +42,10 @@ Supply a known module, not a module name derived from arbitrary input. A wire ma
 
 Across services POST the JSON object (here `{"parcelId":"P-7"}`) to the published command route, or POST the same body to `<route>/validate`. Plug's optional `x-allowed-severity` accepts integers 0–3 and caps them at 2. Handle transport/authentication failure separately. `CommandResult.status(result)` maps success/retryable/denial/findings/fault to 200/503/403/400/500. `CommandResult.to_wire(result)` emits the envelope including `isSuccess`, a non-nil successful `response` only, and `isRetryable` only when true. In-process `result.events` records successful append returns, not a client payload; it is absent from the envelope. Test accepted and refused calls; check recorded effects, not merely an HTTP status.
 
+## From a LiveView
+
+A Phoenix LiveView screen calls the same pipeline in process through `use Cratis.Arc.LiveView, application: Dispatch.Arc`: command forms, one-shot and live query assigns, identity and availability, with the caller read from the socket. Read [LiveView binding](elixir-liveview.md).
+
 ## Shared checks and result construction
 
 Register `config :dispatch, Dispatch.Arc, filters: [Dispatch.ReleaseAccess]`. Filters run in order after the command's own authorization; the first non-`:ok` stops the command. Inspect the descriptor and context, not payload fields:

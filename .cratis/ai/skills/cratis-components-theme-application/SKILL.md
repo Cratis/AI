@@ -1,6 +1,6 @@
 ---
 name: cratis-components-theme-application
-description: Use when wiring Cratis Components CSS (tokens, structural styles, baseline theme, per-area sheets, Designsystemet bridge), branding or replacing the palette through `--cratis-*` tokens, switching light/dark or theming a subtree, styling component parts, configuring `CratisComponentsProvider` (locale, messages, icons, router, dialog header actions, toaster, overlay container) or selecting a renderer adapter. Not for keyboard and ARIA semantics (`cratis-components-accessibility`), raising toasts or busy feedback (`cratis-components-coordinate-feedback`), or choosing which control to render (`cratis-components-choose-control`).
+description: Use when wiring Cratis Components CSS (tokens, structural styles, baseline theme, per-area sheets, Designsystemet bridge), branding or replacing the palette through `--cratis-*` tokens, switching light/dark or theming a subtree, styling component parts, configuring `CratisComponentsProvider` (locale, messages, icons, router, dialog header actions, toaster, overlay container) selecting a renderer adapter, or authoring one for another design system. Not for keyboard and ARIA semantics (`cratis-components-accessibility`), raising toasts or busy feedback (`cratis-components-coordinate-feedback`), or choosing which control to render (`cratis-components-choose-control`).
 compatibility: Requires @cratis/components and a CSS bundler that resolves package imports.
 ---
 
@@ -115,7 +115,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - `rendererSetup`: adapter-declared boolean attestations only, such as the PrimeReact adapter's `cratis-primereact.license-configured`. Non-boolean values are discarded. Nested providers inherit the map unless they replace it wholesale. Never put credentials, keys, caches or configuration objects in it.
 - `overlayEnvironment`: an object whose `getContainer()` returns the element Components portals mount into, or `null`. Some consumers call it during render, including on the server, so it must not assume a DOM. Returning `null` defers the overlay; nothing is silently retargeted. The default returns `document.body` in a browser and `null` without one. Adapter-rendered tooltips and the non-modal `ChatSidebar` and `FilterPanel` use it too. A `FilterPanel` opened inside a modal `Dialog` mounts within that modal.
 - Atomic slots (paginator, tooltip, select, date picker, dialog, number input) change only when an adapter declares them. [Renderer adapters](references/renderer-adapters.md) lists coverage, peers, setup and the `CRATIS-UI-1001` to `1009` diagnostics.
-- Custom adapters (public presentation ABI plus the conformance package) are for adapter authors only.
+- Authoring an adapter is an edge case, for a design system no published adapter covers: a manifest with all nine presentation slots, optional atomic slots, package metadata and a passing conformance run. Your language reference links it.
 
 ## Rules
 

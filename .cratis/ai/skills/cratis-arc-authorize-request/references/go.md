@@ -2,6 +2,8 @@
 
 Use packages under `github.com/cratis/arc.go`. Names are illustrative. Have trusted host middleware verify the credential and attach the resulting `identity.Principal` to the request context with `identity.WithPrincipal`. Set `arc.Options.Authentication` to `[]authentication.Handler{authentication.HostPrincipal()}` to consume that identity; the handler does not authenticate headers. `Principal.IsAuthenticated()` tests for a nonempty authentication type, not proof of a valid token. `MicrosoftIdentityPlatform` does not validate JWTs; enable `TrustForwardedIdentityHeaders` only behind an authenticating ingress that replaces untrusted headers and cannot be bypassed. Identity details providers enrich identity, not access decisions.
 
+To write an authentication handler, verify bearer tokens, read the caller or react to authentication and authorization errors, read [Go: establish who is calling](go-authentication.md).
+
 ## Declare access
 
 For an existing command registration add `commands.WithAuthorization[ClaimShift](metadata.Authorization{})` to require sign-in. With generated registrations, put `//arc:authorize` on the command declaration and regenerate; a comment alone does not enforce access. Run the server pipeline with an anonymous, forbidden and permitted caller; check `IsAuthorized()` and that only permitted calls execute.

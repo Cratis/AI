@@ -43,6 +43,7 @@ Use only the controls listed in the project reference. The following choices are
 - **Stale-file retention:** override cleanup only when removed operations' output must be retained.
 - **File header:** add the required project notice to generated modules.
 - **Import specifiers:** include runtime file extensions for native module resolution.
+- **Wire types:** check how a contract type travels before using it. Enum representation, the type identifier a polymorphic member needs on every implementation, date and time text formats and the precision a browser loses on large integers and decimals are fixed per SDK. The mapping is in the language reference of this skill or of `cratis-arc-declare-command`.
 - **Type mapping:** replace one generated type with a chosen client type, importing it when necessary.
 - **Package mapping:** reuse a published set of types rather than generating local copies.
 - **Type exclusions:** omit selected types from publication.
@@ -71,6 +72,7 @@ Use only the controls listed in the project reference. The following choices are
 
 ## Inspect the generated surface
 
+- **Build diagnostics:** a declaration the generator or its analyzer cannot describe is reported with a stable code. Look the code up in the language reference and fix the declaration; never suppress it or hand-edit the output.
 - **Commands:** inspect the payload, route, projected validation and typed response. Client checks improve feedback; server validation remains authoritative.
 - **Queries:** inspect the parameters, result model and snapshot or observable base. For React output, use the generated hook signature: snapshot hooks fetch or perform again; observable hooks subscribe. Conditional and suspense helpers control when a query runs and how loading is surfaced.
 - **Collection queries:** paging and sorting helpers describe client requests, not a promise of server-side paging. Observable collections may also expose a change stream for incremental updates.

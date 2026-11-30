@@ -1,5 +1,13 @@
 # Record a fact from Java
 
+## Contents
+
+- Declare and register
+- Choose the route and guard
+- Batches, staging and local notifications
+- Payload value types
+- Not supported in this SDK
+
 Use the `io.cratis:chronicle` JVM client. The blocking facade and bridges are in `io.cratis.chronicle.java`; import sessions return futures. Names below are illustrative.
 
 ## Declare and register
@@ -44,7 +52,7 @@ var result = log.append(parcelId, reading, write);
 
 `EventStoreEventSources.getEventSources(store.unwrap()).getFor("Parcel")` looks up the registered definition; `getAll()` lists them. The declared route validates the stream and rejects conflicting explicit routing. Omit the stream name for the declared source alone. For a convention-owned route instead use `.eventSourceType("Parcel").eventStreamType("Weighing").eventStreamId(scaleRunId)`.
 
-`occurred` takes a `java.time.Instant`; omit for normal recording time. `subject` defaults to the source ID, **not** a property of the event. Correlation is a UUID, not a deduplication key; identity comes from the current identity provider. `causation` accepts one cause or a list; `tag` and `tags(List<String>)` add plain strings.
+`occurred` takes a `java.time.Instant`; omit for normal recording time. `subject` defaults to the source ID, **not** a property of the event. Correlation is a UUID, not a deduplication key; identity comes from the current identity provider. `causation` accepts one cause or a list; `tag` and `tags(List<String>)` add plain strings. Entries of one batch that declare different causation chains throw `CausationDiffersAcrossBatch`: split the batch or leave causation unset.
 
 Plain writes do not protect an earlier decision. For example, `var scope = ConcurrencyScopeBuilderJavaBridge.withSequenceNumber(new ConcurrencyScopeBuilder().withEventSourceId(), observedTail).build();` then pass `.concurrencyScope(scope)` on the builder. An explicit scope overrides the declared source dimensions. Re-decide on conflict (`cratis-chronicle-protect-decision`).
 
@@ -85,6 +93,18 @@ try (var unit = store.beginUnitOfWork()) {
 Closing an unfinished unit rolls back; `rollback()` explicitly discards. Ordinary `log.append` is immediate. For local instrumentation `var job = EventLogJavaBridge.watchAppendOperations(store.unwrap().getEventLog(), this::recordMetrics);` receives lists of events with results; cancel with `job.cancel(null)`. Not a durable subscription.
 
 See [history, import and seeding](java-history.md) for inspection, administration and bootstrap.
+
+## Payload value types
+
+| Value | Stored as | Rule |
+| --- | --- | --- |
+| Enum | Its zero-based ordinal (a number) | Only add constants **at the end**; reordering or inserting changes the meaning of stored events. Names stored earlier are still read |
+| `UUID`, `Instant`, `OffsetDateTime`, `ZonedDateTime`, `LocalDateTime`, `LocalDate`, `LocalTime`, `Duration`, `BigDecimal` | Typed values | Use these types, not strings, so sinks store typed values |
+| `new Point(longitude, latitude)`, `new LineString(a, b, c)`, `new Polygon(new LinearRing(a, b, c, a))` from `io.cratis.fundamentals.geospatial` | GeoJSON | Longitude comes first. A hand-written coordinate class is stored as a plain object and is not indexed geospatially |
+| A concept (`ConceptAs<T>`) | The wrapped value | Safe to adopt on an existing property; the stored shape does not change |
+| A class with its own serializer that writes another shape | Whatever it writes | Declare `@JsonSchemaType(String.class)` (`io.cratis.chronicle.schemas`) with the written type, or values will not round-trip. Pointing it at the class itself throws `SelfReferencingJsonSchemaType` |
+
+The same rules apply to read models and reducer state.
 
 ## Not supported in this SDK
 

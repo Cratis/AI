@@ -1,5 +1,16 @@
 # Concepts in Kotlin
 
+## Contents
+
+- Declare
+- Build from a raw value
+- Event-source identity
+- How it travels
+- Validation
+- Protected values
+- More Fundamentals types
+- Gaps
+
 ## Declare
 
 A concept is a `data class` implementing `ConceptAs<T>` from `io.cratis.fundamentals.concepts`, with one constructor value and `value()` returning it. Validate the value in `init` so an invalid concept cannot exist.
@@ -17,6 +28,51 @@ data class CustomerName(private val name: String) : ConceptAs<String> {
 - Import `io.cratis.fundamentals.concepts.value` to read `concept.value` instead of `concept.value()`.
 - Prefer a `data class` to a `@JvmInline value class` when Java code touches the type; the value class's mangled signatures are awkward from Java.
 - `io.cratis.arc.concepts.ConceptAs` and `io.cratis.chronicle.concepts.ConceptAs` are deprecated aliases; implement the Fundamentals interface.
+- `value()` is the only member the interface requires. Equality, hashing, validation and text form are yours: a `data class` gives value equality, and you override `toString()` when logs and keys should show the bare value.
+- Arc already exposes the `io.cratis:fundamentals` artifact; declare it yourself only in a module without Arc.
+
+## Build from a raw value
+
+Call the constructor when the type is known at compile time. When only the `Class` is known (a generic mapper, a converter), use the factory: it converts the raw value and runs your constructor, so validation still applies.
+
+```kotlin
+import io.cratis.fundamentals.concepts.ConceptFactory
+
+val name = ConceptFactory.create(CustomerName::class.java, "Contoso")
+```
+
+| Call (`io.cratis.fundamentals.concepts`) | Gives |
+| --- | --- |
+| `ConceptAs.isConcept(type)` | `true` for a class implementing `ConceptAs`; `false` for `ConceptAs` itself. |
+| `ConceptAs.valueTypeOf(type)` | The wrapped `Class`, such as `String::class.java`. |
+| `ConceptFactory.create(type, value)` | A concept of `type` built from `value`. |
+| `ConceptDescriptor.of(type)` | A cached descriptor with `conceptType`, `valueType`, `create(value)` and `valueOf(concept)`. Use it on a hot path. |
+
+The factory builds the concept through the first shape it finds:
+
+1. the canonical constructor of a one-component Java record;
+2. a public static `of(value)` returning exactly the concept class (in Kotlin a `@JvmStatic` companion function);
+3. a public single-argument constructor.
+
+Arc's own mapper uses only a public single-value constructor, so keep that constructor public in an application.
+
+| Wrapped type | Raw values accepted besides the type itself |
+| --- | --- |
+| `String` | Anything, through `toString()`; a `BigDecimal` in plain notation. |
+| `UUID` | Canonical text, or 16 bytes in the .NET `Guid` byte order. |
+| `Int`, `Long`, `Short`, `Byte` | A number or numeric text. A fraction or an overflow is rejected, never rounded. |
+| `Double`, `Float`, `BigDecimal` | A number or numeric text. |
+| `Boolean` | The text `true` or `false`, in any casing. |
+| `LocalDate`, `LocalTime`, `OffsetDateTime` | ISO-8601 text. |
+| Any other type | Only a value already of that type. |
+
+Another concept passed as the raw value is unwrapped one level first.
+
+| Failure | Thrown |
+| --- | --- |
+| The raw value cannot be converted | `IllegalArgumentException` naming the value's class, the wrapped type and the concept, with the cause attached. |
+| The class is not a concept, or has none of the three shapes | `IllegalArgumentException` |
+| Your constructor or `of` rejects the value | Your own exception, unwrapped. |
 
 ## Event-source identity
 
@@ -41,6 +97,7 @@ data class CustomerId(private val id: String) : EventSourceId {
 | Generated TypeScript proxies and OpenAPI | The concept is erased to the mapped type of its value; no wrapper class is emitted. |
 | Spring Data JPA | Not automatic: write one `@Converter(autoApply = false)` `AttributeConverter<Concept, Scalar>` per concept and apply it with `@Convert`; map an identifier as a one-column `@Embeddable` with `@EmbeddedId`. |
 | Spring Data MongoDB | Not automatic: register one `@WritingConverter` and one `@ReadingConverter` per concept in the single `MongoCustomConversions.create` configuration. |
+| JSON with a mapper you own, outside Arc and Chronicle | The optional `io.cratis:fundamentals-jackson` artifact: see [Standalone JSON](kotlin-json.md). Never add its modules to Arc's mapper. |
 
 ```kotlin
 @Converter(autoApply = false)
@@ -69,6 +126,10 @@ To skip concept validators for one direct member of one exact owner type, regist
 ## Protected values
 
 Annotate the concept with `@Pii(description = "...")` from `io.cratis.chronicle.compliance`; every event property of that type is personal data. Never mark an `EventSourceId` concept as personal data. An operational secret takes `@Encrypted` (`io.cratis.chronicle.confidentiality`), optionally with `scope = EncryptionScope.Namespace` or `EncryptionScope.Global`; never combine it with `@Pii` or put it on an `EventSourceId`.
+
+## More Fundamentals types
+
+The same artifact holds correlation ids, result types, name casing, storage naming policies and geospatial values: see [Other Fundamentals types](kotlin-primitives.md).
 
 ## Gaps
 

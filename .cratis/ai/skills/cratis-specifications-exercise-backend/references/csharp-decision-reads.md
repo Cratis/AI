@@ -39,6 +39,19 @@ A command that declares read protection, `[ProtectedDecision]`, a `DecisionRead<
 - `EnableDecisionReads()` exists only for an untyped `CommandScenario<object>` that executes protected commands; call it before seeding. A typed scenario needs no switch.
 - `AppendConcurrently(source, events)` (or `(source, route, events)`) queues competing events to append after the handler reads and before the commit. It is hidden from editor completion and exists to verify the framework's concurrency handling; use it only when the task explicitly asks to prove a guard against an interleaved writer, then assert `ShouldHaveValidationErrorBecauseOf(ValidationResultReason.ConcurrencyViolation)` and that nothing was appended. Queue it before the first `Execute`.
 
+Setup errors in decision mode, all fixed in the spec:
+
+| Thrown | Cause | Fix |
+| --- | --- | --- |
+| `EventScenarioUnavailableInDecisionMode` | `_scenario.EventScenario` was read in decision mode | Seed with `_scenario.Given`, assert with `_scenario.EventLog` |
+| `DecisionReadsMustBeEnabledBeforeSeeding` | `EnableDecisionReads()` after events or a read model were seeded | Call it first |
+| `DecisionReadsMustBeEnabledBeforeExecution` | `EnableDecisionReads()` after the first `Execute` or `Validate` | Call it first |
+| `DecisionScenarioCannotOrderCustomExecutionScopes`, `ConcurrentAppendsCannotOrderCustomExecutionScopes` | A custom `ICommandExecutionScope` is registered in `_scenario.Services` | Remove it; prove that scope combination against a running host |
+| `CompetingEventsMustBeQueuedBeforeExecution` | `AppendConcurrently` after the first `Execute` or `Validate` | Queue it in `Establish` |
+| `DecisionScenarioRequiresTransactionalCommandScope`, `ConcurrentAppendsRequireTransactionalCommandScope` | The transactional command scope is missing from `_scenario.Services` | Keep the scenario's default registrations; do not remove or replace that scope |
+
+One setup error is not thrown. The queued events are appended while the command completes, so when the store refuses one, `Execute` returns an unsuccessful `CommandResult` with the `CompetingEventCouldNotBeAppended` message in `ExceptionMessages`. Queue an event the store accepts; a spec that only asserts an unsuccessful result would pass for this wrong reason, so assert the concurrency reason as above.
+
 To prove a concurrency rule on a direct append rather than a command, pass the real expected tail in the concurrency scope and assert `ShouldHaveConcurrencyViolations()` on the append result. `ConcurrencyScope.None` proves that no guard applies.
 
 ## Check that every guarded read is admitted

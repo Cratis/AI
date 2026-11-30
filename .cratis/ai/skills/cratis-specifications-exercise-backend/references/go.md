@@ -146,12 +146,14 @@ history, _ := scenario.EventLog().ReadSource(t.Context(), "parcel-1", eventseque
 ```
 
 - `Config`: `Registry` (required), `Engine` (`chronicletest.Substitute` is the zero value; `Kernel` uses a real server), `ConnectionString` (required for `Kernel`), `Store` (defaults to a unique `scenario-…` store), `Namespace` (defaults to Default), `Naming` (`chronicletest.CSharpScenarioNaming` for camelCase), `Services`, and `Development` (accepts the development certificate).
-- `New…Scenario(t, cfg)` registers cleanup automatically. `Open…Scenario(ctx, cfg)` returns an error, and you call `Close()` yourself.
+- `New…Scenario(t, cfg)` registers cleanup automatically. `Open…Scenario(ctx, cfg)` returns an error, and you call `Close()` yourself; for an event or projection scenario with `Engine: Kernel` and no connection string that error is `chronicletest.ErrKernelUnavailable`. `OpenReactorScenarioForID(ctx, cfg, id)` is the by-ID form.
+- A scenario is a serial fixture: create one per test and never call its methods from several goroutines.
 - `Given(ctx, source, values...)` appends in order through the production path. Events already appended stay if a later one fails.
 - `EventLog()` is the production sequence. Act and assert with `Append`, `AppendMany`, `ReadSource`, `ReadFrom`, `Tail`, `HasEvents`.
 - Domain rejections come back in the result with `err == nil`: `Disposition` is `Rejected`, and `ConstraintViolations` (`ConstraintName`, `Message`) or `ConcurrencyViolations` (`Expected`, `Actual`) are set. `result.Err()` promotes them to an error. `Unknown` disposition never means success.
 - Concurrency: `eventsequences.WithScope(eventsequences.Scope{Expectation: eventsequences.Exact(n)})` or `NoMatchingEvent()`.
-- The substitute **refuses registries that declare constraints**, so constraint and concurrency behaviour needs `Engine: Kernel`.
+- The substitute accepts an **events-only registry**. A registry that also declares constraints, read models, projections, reducers or reactors fails construction with `ErrFidelityUnavailable`: give the scenario a registry holding just the event types, or use `Engine: Kernel` for the full one. Constraint and concurrency behaviour always needs `Engine: Kernel`.
+- `scenario.Client` and `scenario.Store` are the production client and the isolated event store, for reads the helpers do not wrap. Do not replace them.
 
 ## Read-model scenario
 
@@ -189,7 +191,7 @@ chronicletest.ShouldHaveProduced(t, scenario.Produced(), func(n NotifyRecipient)
 ## Fidelity and the running kernel
 
 - `scenario.Fidelity().Substitutions()` lists the layers the scenario fakes. Layers are `Constraints`, `Concurrency`, `Encryption`, `ProjectionExecution`, `ObserverLifecycle`, `DurableStorage`, `DeliveryMetadata`, `ReadModelStorage`, `EffectAcceptance`, `MultiNode`, `SchemaValidation`, `EventHashing` and `Authorization`.
-- Before an assertion that depends on a layer, call `chronicletest.RequireFidelity(t, scenario.Fidelity(), chronicletest.Constraints)`. Name the layers: with no arguments it requires every layer, which always fails. Passing proves the layer is real, not that the behaviour happened, so assert the outcome too.
+- Before an assertion that depends on a layer, call `chronicletest.RequireFidelity(t, scenario.Fidelity(), chronicletest.Constraints)`. Name the layers: with no arguments it requires every layer, which always fails. Passing proves the layer is real, not that the behaviour happened, so assert the outcome too. Outside a test helper, `scenario.Fidelity().Require(layers...)` returns the same refusal as an error wrapping `ErrFidelityUnavailable`.
 - Substitute and reactor scenarios fake every layer. The kernel engine fakes only `Encryption`, `MultiNode` and `SchemaValidation`; projection scenarios add the observer, storage, delivery and effect layers.
 - Kernel fixtures: set `Engine: chronicletest.Kernel` and pass `ConnectionString` explicitly, for example from `os.Getenv("CHRONICLE_INTEGRATION_CONNECTION_STRING")` (the kit does not read it). An empty connection string makes `New…Scenario` skip the test. A configured but unreachable server fails it.
 - Every scenario gets a unique store unless you set `Store`, and `Close` never deletes remote data. Use an isolated store per test.

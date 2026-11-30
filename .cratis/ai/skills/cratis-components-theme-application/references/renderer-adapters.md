@@ -34,3 +34,5 @@ Renderer diagnostics:
 | `CRATIS-UI-1009` | Deprecated slot |
 
 Successful provider construction does not show that the intended renderer was used. Open an actual dialog and check focus return. If the workflow needs a vendor grid or editing model, render the vendor components yourself and connect them to the generated Arc contracts; adapters do not route Components tables to vendor grids.
+
+Write your own adapter only when no published adapter covers the design system. It must implement all nine presentation slots, may add atomic slots, and ships static package metadata and a passing conformance run. It changes how primitives look, never the forms, tables, dialog result flow or pages. Your language reference links the authoring contract.

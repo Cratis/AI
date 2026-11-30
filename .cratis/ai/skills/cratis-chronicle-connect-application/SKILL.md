@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-connect-application
-description: Use when connecting an application client to a named Chronicle store and namespace or verifying its readiness. Not for starting a kernel (use cratis-chronicle-deploy-kernel).
+description: Use when connecting an application client to a named Chronicle store and namespace or verifying its readiness; also when querying behavior patterns or reacting to connection errors. Not for starting a kernel (use cratis-chronicle-deploy-kernel).
 compatibility: A supported application client and access to the intended kernel.
 ---
 
@@ -45,6 +45,7 @@ Use the spelling and constraints in the project’s SDK reference. URI parsing a
 - **Artifact activation** — supply application-managed dependencies when handlers cannot be constructed conventionally.
 - **Registration policy** — register inline by default; choose event-types-only or deployment registration only if another process owns the remaining definitions.
 - **Retry and reconnect** — bound retries for transient registration or session failure rather than retrying invalid definitions indefinitely.
+- **Connection errors** — the client restores a lost session by itself, so do not write a reconnect loop. A call made while the kernel is unreachable waits or fails, depending on the SDK; it is not stored for later sending. React by kind: a configuration error is never retried; the client renews an expired or refused access token by itself (some SDKs repeat the refused call once with a fresh token), so a credential error that reaches your code means the credentials themselves are wrong and is not retried; a rejected definition is fixed in code, an incompatible release is fixed by aligning client and kernel, and a mutation whose outcome is unknown is checked by reading before it is repeated. The error names are in your language reference.
 - **Short-lived or serverless execution** — choose a workload preset rather than starting a permanent observer session for a job or function.
 - **Artifact identity checks** — detect identity drift, accidental default IDs or incompatible event generations before running handlers.
 - **Delivery policy** — select the event generation seen by handlers only when the workload requires a specific generation contract.
@@ -56,4 +57,6 @@ Use the spelling and constraints in the project’s SDK reference. URI parsing a
 - **Append context** — supply identity, causation, correlation, origin or enrichment from application context rather than reconstructing it at every write.
 - **Reactor outcomes** — override result or error handling only when the application's reaction pipeline requires it.
 - **Workload identity** — give deployments stable program and build identifiers for operations and occurrence attribution.
+- **Behavior patterns** — ask the kernel what a scope, normally a user, usually does. It mines recurring combinations of event context (the command, who initiated it, day and time of day), never payload, per event store and namespace, and it is on by default. An answer is a description of the past with a confidence and a support: a hint for a suggestion or a review, never a prediction or a permission. An empty answer means nothing is established yet, and a new event affects answers only after a delay. Events without an identity are not mined, and replay does not rebuild the counts. Edge case; see the patterns reference linked from your language reference where the SDK offers it.
+- **Identity display name** — events refer to the actor by a stable subject. When a person's name changes, rename the identity and keep the subject; never rewrite events.
 - **Diagnostics** — integrate application logging, traces or session notifications when diagnosing connection and processing failures.

@@ -74,6 +74,21 @@ if (job is not null)
 
 Use the correlated job ID. Missing detail does not establish completion. For definition changes apply the shared policy table, then verify the actual job and result. Stop before retrying, replaying, fast-forwarding or changing a job.
 
+## Change calls an operator may authorize
+
+These are not inspection. Run one only on an explicit, authorized request, after the evidence above, and read the state again afterwards.
+
+| Call | Result to check |
+| --- | --- |
+| `await eventStore.Jobs.Stop(jobId)` / `Resume(jobId)` | `JobCommandResult`: `Accepted`, otherwise `Refusal` is `NotFound`, `JobIsCompleted`, `JobIsNotRunning`, `CouldNotPersist` or `NotResumed`. Accepted is not finished |
+| `await eventStore.Jobs.Delete(jobId)` | Nothing; a later `GetJob` returning null does not tell success from cleanup |
+| `await eventStore.Observers.Remove(observerId)` | `ObserverRemovalResult`: `IsRemoved`, otherwise `Outcome` is `ObserverNotFound`, `ObserverActive` or `ObserverSubscribed`, and `BlockingNamespace` names where |
+
+- **Job status** is `PreparingJob`, `PreparingSteps`, `StartingSteps`, `Running`, `CompletedSuccessfully`, `CompletedWithFailures`, `Stopped`, `Failed` or `Removing`.
+- **Waiting for a job** (`Cratis.Chronicle.Jobs`): `await eventStore.Jobs.WaitTillJobProgressCompleted(jobId, timeout)` returns the job once its progress is complete, which can include failed steps: check `Status`. `WaitForJobsToDrainSuccessfully(timeout)` waits for no jobs to remain and throws `JobFailedWhileWaiting` (with the failed `Job`) as soon as one fails. The default timeout is the same as for the append-completion wait. An expired wait throws `TaskCanceledException`; a job that was cleaned up before the wait saw it also ends that way.
+- **Removing an observer** is for one whose declaring code is gone and that stays `Disconnected`. It covers every namespace of the store and is refused while the observer runs or has a subscribed client anywhere: stop the declaring application first. Read model data and sink storage are left untouched.
+- Retry, quarantine clearance, replay and fast-forward for a reactor are in `cratis-chronicle-react-to-fact`.
+
 ## Not supported in this SDK
 
 - **Generic single-observer detail by arbitrary ID and sequence** on `Observers`: filter `GetAll()` for the checkpoint; use the typed state reads above or scoped Workbench for further inspection.

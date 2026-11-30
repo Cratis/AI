@@ -17,6 +17,7 @@ Cratis Components and Arc React are React libraries, so this is the binding what
 | What | Import from |
 | --- | --- |
 | `CommandDialog`, `CommandStepper`, `StepperCommandDialog`, `StepperPanel`, `applyBeforeExecute`, callback types | `@cratis/components/CommandDialog` |
+| `CommandStepper` alone (same component), for a page that loads only the `CommandStepper` area stylesheet | `@cratis/components/CommandStepper` |
 | Fields, `AutoCommandForm`, `AutoCommandFields`, field-type registry, field markers | `@cratis/components/CommandForm` |
 | `CommandForm`, `CommandFormDefaults`, `ValidationMessage`, `ValidationSummary`, `asCommandFormField`, `withCommandFormFieldBinding`, form hooks | `@cratis/arc.react/commands` |
 | `useDialog`, `useDialogContext`, `DialogResult`, `DialogButtons`, `DialogComponents`, `useConfirmationDialog` | `@cratis/arc.react/dialogs` |

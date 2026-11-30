@@ -166,7 +166,27 @@ AsyncTenantsProvider tenants() {
 
 Arc's own layer serves `GET /.cratis/commands`, `/.cratis/queries`, `/.cratis/users`, `/.cratis/tenants` and `/.cratis/identity-details/schema` anonymously in every profile; restrict them with a Spring Security chain or at the ingress on deployed hosts. `/.cratis/me` requires an authenticated principal. `/.cratis/queries/health` requires authentication whenever authentication handlers are registered.
 
+To list the registered endpoints in code, inject `IntrospectionService` (`io.cratis.arc.introspection`): `getCommands()` and `getQueries()` return the same descriptors the two listing routes serve.
+
 `QueryHealthTracker.snapshot()` reports current connections and subscriptions; `observe()` streams changes. Protect both GET and QUERY on the health path: this is caller data, not a liveness probe. Use Actuator for readiness. The OpenAPI starter serves the generated OpenAPI 3.1 document at `/v3/api-docs` and `/.cratis/openapi.json`.
+
+The document is built once at startup from the generated modules and follows `cratis.arc.endpoints`:
+
+- It lists every command (`POST`), its `/validate` sibling, every query (`GET`), the identity-details schema and, with an identity provider, `/.cratis/me`. The optional `QUERY` method and conventional controllers are not included.
+- Enums are numeric with names in `x-enumNames`; concepts appear as their underlying scalar; secured operations reference a `Bearer` scheme and carry `x-roles`, `x-policy` and `x-authenticationSchemes`.
+- It describes Arc's default wire format. To replace it, declare your own `ArcOpenApiDocument` bean: Arc skips generation and serves yours on both routes. With your own `io.swagger.v3.oas.models.OpenAPI` bean alone, Arc neither generates nor serves a document, so serve yours yourself. A handler you map on one of the routes wins for that route only; the document is still generated and served on the other. Inject either type to read the generated document.
+
+The observability starter (`io.cratis:arc-observability-spring-boot-starter`) records these Micrometer observations, each tagged `arc.operation` and `arc.outcome`, plus `arc.artifact` (the command class) or `arc.query` (the query name):
+
+| Observation | Covers |
+| --- | --- |
+| `arc.command` | Command execution and validation |
+| `arc.query` | One-shot queries |
+| `arc.observable.query` | Live query subscriptions |
+| `arc.authentication` | Authentication handlers |
+| `arc.identity.details` | Identity detail providers |
+
+The correlation id is in the logging context (MDC) under `arc.correlation_id` for the whole request, including across coroutine resumes. Inside a servlet filter or controller read it with `ArcCorrelation.of(request)` (`io.cratis.arc.springboot`); it is null when correlation is disabled.
 
 ## Serve a frontend
 

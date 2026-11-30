@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-protect-decision
-description: Use when a write depends on event-derived state and must be refused if a competing write changes that state. Not for reserving a unique value across sources (use cratis-chronicle-constrain-append).
+description: Use when a write depends on event-derived state and must be refused if a competing write changes that state (a dynamic consistency boundary, optimistic concurrency). Not for reserving a unique value across sources (use cratis-chronicle-constrain-append).
 compatibility: An application client and kernel that support the required guarded append.
 ---
 

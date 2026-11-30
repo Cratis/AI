@@ -44,7 +44,7 @@ try (var watch = session.onProgress(this::reportProgress)) {
 }
 ```
 
-An unfinished closed session remains reattachable. `log.beginImport(savedId, options).join()` reconnects: skip the original input prefix counted by `session.getEventsAcknowledged()` before adding more. `add` accepts a list, stream or publisher. `abandon().join()` discards staged input before commit; it is not a reversal of a completed import.
+An unfinished closed session remains reattachable. `log.beginImport(savedId, options).join()` reconnects: skip the original input prefix counted by `session.getEventsAcknowledged()` before adding more. `add` accepts a list, stream or publisher. `abandon().join()` discards staged input before commit; it is not a reversal of a completed import. Session failures complete the future exceptionally with `ImportCouldNotBegin` (cannot start or reattach, for example an unknown ID or another sequence), `ImportChunkRefused` (the kernel refused a whole chunk), `ImportWasAbandoned` (use after `abandon()`) or `ImportsNotSupported` (the kernel has no import support).
 
 ## Seed startup facts
 

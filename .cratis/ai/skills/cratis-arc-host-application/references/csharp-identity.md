@@ -157,6 +157,17 @@ Both endpoints are anonymous in Development and need authentication elsewhere; `
 
 Inject `ICurrentPrincipalAccessor` (`Cratis.Arc.Authorization`) and read `Current`, a `ClaimsPrincipal?`. Use it, not identity details, for decisions about the caller.
 
+In an on-behalf session `Current` is the represented user, and `[Authorize]`, `[Roles]` and policies evaluate that user. The actor's roles never authorize. Read the actor with the `Cratis.Arc.Identity` extensions: `principal.GetActor()` returns the acting `ClaimsIdentity`, or null outside such a session; `principal.IsActedOnBehalfOf()` tests for one.
+
+```csharp
+if (principals.Current is { } principal && principal.GetActor() is { } actor)
+{
+    audit.Record(actedBy: actor.Name, onBehalfOf: principal.Identity?.Name);
+}
+```
+
+`audit` stands for an application service. A request carrying the on-behalf headers (`OnBehalfOfHeaders.ActorHeader`, `OnBehalfOfHeaders.AssertionHeader`) fails authentication unless `OnBehalfOf:Enabled` and `TrustForwardedIdentityHeaders` are both on and the assertion verifies.
+
 ## Avoid
 
 - Do not enable `TrustForwardedIdentityHeaders` without the ingress boundary; anyone who reaches the backend could then name themselves.

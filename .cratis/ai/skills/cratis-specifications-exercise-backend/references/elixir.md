@@ -45,7 +45,7 @@ Scenario `use` options, shared by every scenario module below:
 - `:given` — given contexts applied in order before your own `setup_all` (see Seeding before the act).
 - `:setup` — `{module, function}`, called with the client before the given contexts, in the setup process: start a stand-in with `start_supervised!/1`, return a map or keyword list that joins the test context, or `:ok`.
 - `:async` — default `true`; safe because each module (or test) has its own kernel. Set `false` if `:setup` touches global state such as application env.
-- Every option of `Cratis.Chronicle.Testing.start_supervised_client/1`: `:event_types`, `:event_sources`, `:constraints` (standalone constraint modules), `:reactors`, `:reducers`, `:projections`, `:event_store`, `:namespace`, `:name`. Register every event type the spec appends or matches.
+- Every option of `Cratis.Chronicle.Testing.start_supervised_client/1`: `:event_types`, `:event_sources`, `:constraints` (standalone constraint modules), `:reactors`, `:reducers`, `:event_store`, `:namespace`, `:name`. Register every event type the spec appends or matches. It returns `{:ok, client}`; when you start a client yourself outside a scenario or case template, stop it with `stop_supervised_client(client)` in `on_exit`.
 
 `use` puts the scenario in the context as `:scenario` and imports the scenario module (Arc scenarios also import `Cratis.Arc.Test.Should`). A scenario is an immutable value: given and act functions return the next scenario, `should_*` functions check it and return it, so they pipe.
 
@@ -192,7 +192,7 @@ end
 
 ## Read-model scenario
 
-`use Cratis.Chronicle.Testing.ReadModelScenario` — given events, then the read model they produce. Pass `reducers:` for reducer-built models; projection read models are evaluated in memory without an option.
+`use Cratis.Chronicle.Testing.ReadModelScenario` — given events, then the read model they produce. Pass `reducers:` for reducer-built models; projection read models need no option: there is no `:projections` option, and nothing is registered for them.
 
 ```elixir
 use Cratis.Chronicle.Testing.ReadModelScenario,
@@ -208,7 +208,8 @@ test "should count both bookings", %{scenario: scenario} do
 end
 ```
 
-- Pass the read model module for a projection and the reducer module for a reducer; the key is the event source id unless the model is keyed otherwise.
+- Pass the read model module for a projection and the reducer module for a reducer.
+- A projection read model is folded on demand: the events appended to the event source named by `key` are applied in order through that module's own projection definition, so the key is the event source id. A reducer read model is kept as events are appended and read by its key, the event source id unless the reducer is keyed otherwise.
 - `read_model(scenario, module, key)` — the instance or `nil`.
 - `should_have_read_model(scenario, module, key, expected)` — `expected` is a 1-arity predicate, a struct (`===`, exact), or a map whose keys and values must all be present (partial).
 - `should_not_have_read_model(scenario, module, key)`.

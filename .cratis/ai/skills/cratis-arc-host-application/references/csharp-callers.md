@@ -31,3 +31,57 @@ arc.WithPersonalAccessTokens(new PatOptions("stage-dispatch") { AllowedScopes = 
 ```
 
 Provide production `IPatAuthority`, `IPatPolicy` and `IPatRecoveryEpoch` adapters; the fallbacks are unavailable, not permissive. `arc.UseDevelopmentPersonalAccessTokenAdapters()` from `Cratis.Arc.PersonalAccessTokens.Development` is for Development only. If signed browser callers must also issue/use tokens, configure signed forwarding and `AllowPersonalAccessTokenCallers()` inside the PAT callback, not via a second `WithVerifiedCallers` registration. For an MCP endpoint, use `arc.WithMcp()` from `Cratis.Arc.Mcp` and `cratis-arc-expose-mcp-operation` for tool selection.
+
+## Supply the person directory
+
+`UsePersonDirectory<T>()` takes the application's `ICallerPersonDirectory` (`Cratis.Arc.Identity.Callers`). It maps a verified account to a person the application already knows; a caller without one is refused.
+
+```csharp
+public class DispatchPeople(IPeople people) : ICallerPersonDirectory
+{
+    public async Task<CallerPersonFound> Find(CallerAccountKey accountKey, CancellationToken cancellationToken) =>
+        await people.FindId(accountKey.Issuer, accountKey.Subject, cancellationToken) is { } id
+            ? CallerPersonFound.Found(new CallerPersonId(id))
+            : CallerPersonFound.NotFound();
+}
+```
+
+`IPeople` stands for the application's own lookup. Return `Found` only for a persisted mapping; never create a person here.
+
+## Read the verified caller
+
+Inject `IVerifiedCallerAccessor` into a command, query or tool and call `GetCurrent()`. Use it instead of claims, headers or tool arguments when the operation depends on who the verified caller is.
+
+```csharp
+var resolution = await callers.GetCurrent();
+if (resolution.Caller is not { } caller) return Refuse(); // resolution.Refusal says why
+```
+
+| `VerifiedCaller` members | Meaning |
+| --- | --- |
+| `PrincipalKind`, `CredentialKind`, `CredentialId` | Kind of principal and credential, and a non-secret credential identifier. |
+| `AccountKey`, `Person`, `Assurance` | The verified account, its person and sign-in assurance; null for service callers. |
+| `ServicePrincipal` | The verified workload identity; null for people. |
+| `Actor`, `GrantId` | A delegated actor and its grant. The actor does not replace the person. |
+| `Client` | Client metadata; a declared label grants nothing. |
+| `Resource`, `Environment`, `Tenant`, `Organisation`, `PolicyEpoch` | The bindings that were checked. A tenant binding is not tenant membership. |
+| `Scopes`, `Permissions` | Ceilings, not a decision: still authorize the operation. |
+| `SenderBinding` | A checked sender binding, or null. |
+
+The result is cached for the request. Outside a request, or without a credential, `Refusal` is `CallerRefusal.NoCredential`; a bearer-shaped credential that no installation accepts gives `NoMatchingSource`. A refusal never falls back to the request's claims. Do not keep a caller for a later request.
+
+## Check a delegation (edge case)
+
+Only when delegated-actor callers must be checked against the application's own grants: register `DelegationBoundary` and exactly one `IDelegationAuthority` (`Cratis.Arc.Identity.Delegation`) as scoped services, then ask before the normal authorization.
+
+```csharp
+builder.Services.AddScoped<DelegationBoundary>();
+builder.Services.AddScoped<IDelegationAuthority, DispatchGrants>();
+
+// In the operation, with the caller read above:
+var request = new DelegationRequest(caller, "loads:read", "dispatch", "production");
+if (!await delegation.IsAllowed(request, cancellationToken)) return Refuse();
+```
+
+`IDelegationAuthority.IsAllowed(DelegationRequest, CancellationToken)` is the application's grant check; Arc ships no grant store. Take the capability, resource and environment from application policy, never from the request. The boundary answers `false` unless the caller is a `DelegatedActor` with a person, actor and grant, the resource and environment equal the caller's, and the one authority allows it. An authority that throws counts as a refusal. Nothing calls the boundary automatically.
+

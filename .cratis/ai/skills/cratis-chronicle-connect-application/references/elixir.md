@@ -29,7 +29,7 @@ scope = [client: :dispatch, namespace: "wiring-a"]
 
 Compatibility is checked when an append is admitted, not when the client connects: a client can be connected and registered and still be unable to write. Against a kernel that does not serve the client's contracts every append returns `{:error, {:incompatible_server, response}}`, and `response` lists the incompatibilities and the kernel's version. It is a deployment mismatch: align the resolved `cratis_chronicle_contracts` package with the kernel release instead of retrying. `{:error, {:compatibility_check_failed, reason}}` means the kernel could not be asked; that one is transient and the next append checks again.
 
-The client selects the store; pass an authorized namespace on scoped calls, including in background tasks. Check store and namespace lists when investigating misrouting. For connection and registration tuning see [Client policies](elixir-policies.md).
+The client selects the store; pass an authorized namespace on scoped calls, including in background tasks. Check store and namespace lists when investigating misrouting. For connection and registration tuning see [Client policies](elixir-policies.md). `Cratis.Chronicle.Patterns` queries behavior the kernel has mined from recorded events; read [behavior patterns](elixir-patterns.md) only when asked for that.
 
 ## Not supported in this SDK
 

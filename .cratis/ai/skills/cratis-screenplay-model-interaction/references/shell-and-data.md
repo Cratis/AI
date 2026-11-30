@@ -3,6 +3,7 @@
 ## Contents
 
 - Shell skeleton
+- Root template, shell options and appearance
 - Design system and themes
 - Check a screen in its real shell
 - Stage behavior
@@ -78,6 +79,50 @@ module Facilities
 
 - A layout or template lists outlet items as `default <id> …`. A refinement (`outlet <name> extends`) or a `contribute to` uses the item keyword (`button`, `group`, `filter`, `tab`, `stat`, `item`).
 - Give every template a `category` (`PLAY0720`). A root template needs a `content` slot. A stat reads a single-result query. A button's slice needs a screen when its command takes input.
+
+## Root template, shell options and appearance
+
+A `ui profile` selects and configures the shell around every screen:
+
+```play
+ui profile Web
+  packages
+    core
+    Cratis.Blueprint.Default
+  root template blueprint Cratis.Blueprint.Default AppShell
+    option navigationMode slim
+    option showFooter false
+  appearance
+    color scheme dark
+  new screens use template Board
+```
+
+- A blueprint that supplies the root must be listed under the profile's `packages`; without that line the root is refused (`PLAY0792`), even when the blueprint is installed.
+- `Board` is the `screen template` the skeleton above declares in its module. A name without `blueprint` must be a template declared in the document (`PLAY0790`); write `new screens use template blueprint <Blueprint> <Name>` to start from a blueprint's template.
+
+- `root template <Name>` names a layout or an application-scope screen template in the document; `root template blueprint <Blueprint> <Name>` takes it from a blueprint listed under the profile's `packages`. `version "<range>"` is an optional pin for blueprint templates only; leave it out unless the team has decided on a range. One root template per profile.
+- `option <name> <value>` under the root sets something the shell exposes. A value is a bare word, quoted text, a number, `true` or `false`; set each name once. Your own shell exposes the properties of its `exposure for <Shell>`; a shell with no exposure has no options.
+- Options of the default blueprint's application shell, as Stage applies them: `navigationMode` (`static`, `overlay`, `slim`, `slim-plus`, `compact`, `horizontal`, `reveal`, `drawer`), `menuTheme`, `showFooter` and `showThemeSwitcher` (both flags, default `true`). The footer's default text is the application's name. The theme switcher is also left out when `color scheme` is `light` or `dark` (the scheme is pinned) or the blueprint offers one theme. Stage reports an option or value the shell does not understand; it never drops one silently.
+- `appearance` holds `color scheme light|dark|system`; `system` follows the operating system. Put accent, corner radius and font in the theme's tokens: `accent`, `corners` and `font` under `appearance` are retired forms that still read and warn (`PLAY0929`).
+- `new screens use template <Name>` sets the starting template for new screens in a designer. It changes no existing screen.
+- The older `layout <Name>` line in a profile still selects the shell and warns (`PLAY0791`); `root template` wins when both are present.
+- Stage never falls back to another shell. A root template the application cannot start with is a finding when planning a render, and an explicit start-up message in a running sandbox.
+
+| Code | Meaning | Do |
+| --- | --- | --- |
+| `PLAY0788` | `version` on an own template, or a second `new screens use template` | Remove it |
+| `PLAY0789` | Duplicate `identity` or `appearance` block or setting | Keep one |
+| `PLAY0790` | The template is not declared, or its blueprint does not ship it | Fix the name |
+| `PLAY0792` | The blueprint is not in the profile's `packages`, or is not installed | List or install it |
+| `PLAY0793` (warning) | The installed blueprint does not satisfy the `version` pin | Change the pin or the installed blueprint |
+| `PLAY0794` | The template cannot be a shell: a dialog template, a screen template that fits a slot or lacks `scopes application`, a layout whose `scopes` leave out `application`, or a layout of a content `type` | Choose a layout or an application-scope template |
+| `PLAY0795` | The shell has no `content` slot | Add the slot |
+| `PLAY0796` (warning) | The shell does not expose the option | Declare it in the shell's exposure or remove the line |
+| `PLAY0797` | A color scheme or `identity` value is not allowed (blank name, logo initials longer than two characters, unknown icon, unsupported image) | Correct the value |
+| `PLAY0798` | More than one `root template` | Keep one |
+| `PLAY0799` | The new-screen default is a layout, an application-scope root, or a template whose `scopes` leave out `feature` | Choose a feature-scope template |
+
+Checks that depend on what a blueprint ships (`PLAY0790`, `PLAY0792`, `PLAY0793` and blueprint options) need the installed blueprint catalog, so they appear in a host that has it, such as Stage.
 
 ## Design system and themes
 

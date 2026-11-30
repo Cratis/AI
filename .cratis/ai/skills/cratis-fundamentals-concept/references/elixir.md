@@ -72,4 +72,5 @@ Not supported in this SDK: a concept validator. Put field-level rules in the com
 ## Gaps
 
 - No implicit conversion: construct the struct and read `.value`.
+- Edge case, for tooling that inspects types: `CustomerId.__chronicle_concept__(key)` returns the concept's metadata for `:type`, `:event_source_id?`, `:pii` or `:encrypted`.
 - Not supported in this SDK: concept-aware Ecto types. Store the wrapped value in an Ecto schema and build the concept when reading it.

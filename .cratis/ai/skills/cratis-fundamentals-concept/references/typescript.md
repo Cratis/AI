@@ -65,6 +65,8 @@ Outside Arc, `JsonSerializer.serialize(instance)` and `JsonSerializer.deserializ
 
 `JsonSerializer.registerConverter` never reaches a concept, which is always unwrapped first; register a converter for the wrapped type instead.
 
+For `@field` declarations, the shipped value types (`Guid`, `DateOnly`, `TimeOnly`, `TimeSpan`), polymorphic members (`@derivedType`), `ValueMap`, geospatial values and custom converters, read [Typed models and JSON](typescript-serialization.md).
+
 Keep one resolved copy of `@cratis/fundamentals`. A second copy is reported once at load. Values still cross the boundary, because concepts are recognized by a type key, but `instanceof` against the other copy's classes is false and a converter registered on one copy does not reach the other.
 
 ## Validation

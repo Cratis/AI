@@ -34,7 +34,6 @@ The **browser** Workbench is a separate web application served by the
 Chronicle server, with a larger capability set that includes redaction and
 revision; it belongs to `cratis-chronicle-web-workbench`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 This is a shell-only skill: use the CLI here, not an SDK reference.
 
 ## When to use it

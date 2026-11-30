@@ -1,5 +1,14 @@
 # Go: reject invalid command input
 
+## Contents
+
+- Default: require a field
+- Portable rules for server and generated client
+- Custom and shared rules
+- Errors to react to
+- Blocking and preflight
+- Not supported in this SDK
+
 ## Default: require a field
 
 On an already registered Arc command, use an exported wire field (names are illustrative):
@@ -64,6 +73,42 @@ func (d Dispatch) Validate(ctx context.Context) ([]validation.Result, error) {
 - **Concept:** use `validation.RegisterConcept[Zone](builder.Validators(), zoneRules)` or `validation.RegisterScopedConcept[Zone](builder.Validators(), factory, key)`. A concept is a leaf; failures belong to its owning field, not its internal value. One ordinary **or** concept registration per exact type. In generated composition mark the validator struct (or scoped constructor) `//arc:validator`, adding `concept=true` for a concept.
 - **Child rules:** the graph visits exported fields and array/slice elements automatically, not map entries. Paths use wire names without collection indices. Shared pointers are visited once; traversal is bounded to 64 levels. For map entries or indexed attribution iterate explicitly in a parent validator.
 - **Exclusions:** `validate:"skipConcept"` suppresses only the immediate child's registered concept check, not model methods. `commands.WithoutModelValidation[Dispatch]()` skips graph, model methods and required tags, but not explicitly attached validators.
+
+### Reuse a third-party struct validator
+
+Edge case: for format, length and nested-item rules from a library such as `github.com/go-playground/validator/v10`, adapt its failures into Arc findings inside a command-specific callback. Arc owns the `validate` and `rules` struct tags and rejects an unknown `validate` rule at registration, so give the library its own tag:
+
+```go
+rules := validator.New(validator.WithRequiredStructEnabled())
+rules.SetTagName("playground") // Email string `json:"email" validate:"required" playground:"email"`
+
+check := validation.ValidatorFunc[OpenAccount](func(ctx context.Context, c OpenAccount) ([]validation.Result, error) {
+    err := rules.StructCtx(ctx, c)
+    var failures validator.ValidationErrors
+    if !errors.As(err, &failures) { return nil, err } // nil, or a fault
+    results := make([]validation.Result, 0, len(failures))
+    for _, f := range failures {
+        rule := f.Tag()
+        results = append(results, validation.Result{Severity: validation.Error,
+            Message: f.Field() + " does not satisfy " + rule + ".", Members: []string{f.Field()}, ReasonDetail: &rule})
+    }
+    return results, nil
+})
+```
+
+Make `f.Field()` return the wire name by registering `rules.RegisterTagNameFunc` to return the field's `json` name (or `serialization.CamelCase(field.Name)` when untagged). For a nested or indexed member use `f.Namespace()` without its leading type name (for example `labels[1].value`). Create the configured validator once at setup and reuse it. Pass `check` to `commands.WithValidator[OpenAccount]`; a query takes the same callback through `queries.WithValidator`. Such rules are not projected into generated clients.
+
+## Errors to react to
+
+| `errors.Is` / `errors.As` target | Meaning |
+|---|---|
+| `validation.ErrRejected` | An application rejection built with `validation.Reject(results...)`; return it from a handler or scope to fail with those findings. |
+| `validation.ErrValidatorFailed` (`*validation.InvocationError`) | A validator returned an error or panicked. The client gets one safe `validatorFailed` finding; `Cause` is for server logs. |
+| `validation.ErrInvalidRegistration`, `ErrDuplicate` | A validator registration is wrong or repeated for one exact type; setup fails. |
+| `validation.ErrInvalidValidator` | A nil validator callback or nil context was supplied. |
+| `validation.ErrFrozen` | A validator was registered after `Build`. |
+| `validation.ErrGraphDepth` | The input nests deeper than 64 levels. |
+| `validation.ErrInvalidSeverity` | A severity outside 0-3 was configured. |
 
 ## Blocking and preflight
 

@@ -282,8 +282,6 @@ Read [boundary diagnostics](references/boundary-diagnostics.md) when the compile
 - **Studio:** add a **Translator** slice; choose or change direction (**Make this an input translation** / **Make this an output translation**) and resolve flagged configuration. Inbound: **Add external event to translate from**, choose the public event, then **Add command** for a local decision or **Add CDC** for facts. Outbound: select private inputs, **Add projection**, then **Publish as this translation's public event**; verify the Public marker. In the capture editor, map fields to the record and appends, **Try it**, then **Save as specification**.
 - **Stage:** semantic runs, application rendering and generated fixtures have different admission rules. See [Stage realization](references/stage-realization.md); check semantic outcomes and rendering Refusals separately.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
 Model authoring is SDK-independent; this skill has no SDK-specific steps. Use `cratis-chronicle-publish-contract` for SDK transport.
 
 ## Off the default path

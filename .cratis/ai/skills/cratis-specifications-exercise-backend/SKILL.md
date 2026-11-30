@@ -23,6 +23,12 @@ Chronicle scenarios exercise one artifact against an in-process event log: an **
 
 The substitute is not a kernel. Every SDK states which layers it stands in for (for example constraint shapes, concurrency scopes, projection features, observer retry, durable storage). When the promise lives in a substituted layer, prove it against a running kernel, and when it lives in transport, through an HTTP host. An in-process append proves what the command wrote to the scenario log, not that a kernel would accept it.
 
+A scenario reports three different things; keep them apart:
+
+- **An outcome** (accepted, refused, not authorized, a constraint violation) comes back as a result. Assert it.
+- **A setup error** is raised when the arrangement is wrong: a command, query or artifact the scenario does not know, a caller, clock or pinned value configured after the first execution, seeded history the log refuses, or a scenario used after disposal. Which of these an SDK raises varies. It is a fault in the spec, never a result to assert. Fix the arrangement; your language reference names each error and its fix.
+- **An unsupported operation** is raised, where the SDK has one, when the spec reaches a layer the substitute does not model. Move that proof to a running kernel instead of working around it.
+
 ## Choose the harness
 
 Pick by the guarantee the spec has to prove, not by the artifact's name:
@@ -72,7 +78,7 @@ For a decision or validation rule, the spec should fail if the rule is removed a
 
 ## Capability catalog
 
-Exact names, signatures and per-SDK gaps are in your language reference under the same headings. "Where supported" means some SDKs lack it; the reference says what to do instead.
+Exact names, signatures and per-SDK gaps are in your language reference under matching headings. "Where supported" means some SDKs lack it; the reference says what to do instead.
 
 ### Command scenario
 
@@ -129,7 +135,7 @@ Where supported: assert a handler's returned decision is or contains an event of
 
 ### Authorization check and wiring check
 
-Where supported: check whether a caller is authorized, denied or unsupported for a command type without executing it; check that every command in a set of assemblies or types can be resolved and executed, or list the wiring problems.
+Where supported: check whether a caller is authorized, denied or unsupported for a command type without executing it; check that every command in a set of assemblies or types can be resolved and executed, or list the wiring problems. An application-specific dependency resolver that the check cannot see needs a custom wiring rule, where supported.
 
 ### Query scenario
 
@@ -190,6 +196,10 @@ Where supported: append events and read the nodes and edges graph projections bu
 - **Observable query pushes**: subscribe through the host for transport and real-store proofs; await the initial and distinguishing emissions separately.
 - **Event log assertions**: appended event, next and tail sequence number against the real store.
 - **HTTP**: execute a command or query through the hosted endpoint for transport and binding.
+- **Fixture configuration**: where supported, replace host services such as an external dependency, list the artifacts a context registers instead of discovering them, and keep a spec-only artifact out of discovery.
+- **Stored state**: where supported, read the persisted event store or read-model database directly, and revise or redact stored events to prove how the application reacts.
+- **Fixture failures**: a kernel that stopped or a host that could not start fails every later spec the same way. It is an environment fault: fix the cause and rerun; do not retry the spec.
+- **Keep them few and separate**: put these specs in their own project so unit and filtered runs never start infrastructure. Start the expensive host once per fixture, isolate state per spec, and bound every wait and every cleanup with a timeout.
 
 ## Read your SDK reference
 

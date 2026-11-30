@@ -88,6 +88,8 @@ A body that only code can state takes exactly one of:
 - `file <path>`, or
 - a fenced block with a language tag (for example a fence opened with three backticks and `csharp`).
 
+The compiler recognizes the tags `csharp`, `java`, `typescript`, `react`, `html` and `sql`. It keeps the body text and never interprets it; a recognized tag does not make the body executable, because each execution target admits its own languages and roles. A tool that embeds the compiler can register more tags (see the language reference of `cratis-screenplay-onboard-workspace`).
+
 Bodies are accepted on: a `policy`, a concept or command `validate`, a named `rule`, a command `handler`, a reducer `on` rule, a query `performer`, an operation phase, a system ability, a `constraint` (file only), a `generate rule`, an `identity` detail, a `provide` line, a screen, a behavior and a specification. Prefer the declarative form. Bodies are opaque to the standalone reference runner; use the execution target’s skill for body APIs and target checks.
 
 `implementation` wraps optional ordered `hint "<text>"` lines and at most one `file` or fenced block. It is accepted on a command `handler`, an operation phase and a command property `rule`. Executable admission depends on the owner: a command with a valid output contract and a bodyless wrapper binds to a pending requirement, but cannot run its handler.

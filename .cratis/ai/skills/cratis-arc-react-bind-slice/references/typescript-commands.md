@@ -83,6 +83,24 @@ The result also chains callbacks for simple cases:
     .onException(() => setStatus('The visit could not be scheduled.'));
 ```
 
+Each callback runs only when its condition holds and returns the result for further chaining: `onSuccess(response)`, `onFailed(result)` (any unsuccessful result), `onValidationFailure(findings)`, `onUnauthorized()`, `onNotAvailable()`, `onSuspended()` and `onException(messages, stackTrace)`. Several can fire for one result, so use the ordered classification above when exactly one message must win.
+
+### Save despite warnings
+
+Each finding has a `severity` (`ValidationResultSeverity` from `@cratis/arc/validation`: `Information`, `Warning`, `Error`). Findings up to the allowed severity do not block:
+
+```ts
+import { ValidationResultSeverity } from '@cratis/arc/validation';
+
+let result = await command.execute(ValidationResultSeverity.Information);
+const onlyWarnings = !result.isValid && result.validationResults.every(finding => finding.severity === ValidationResultSeverity.Warning);
+if (onlyWarnings && await confirmWarnings(result.validationResults)) {
+    result = await command.execute(ValidationResultSeverity.Warning);
+}
+```
+
+`execute(undefined, true)` is the shorthand that ignores warnings. Errors block by default: `Error` as the allowed severity lets them through only when the backend allows that for the command or the host. A blocking severity fixed by the generated command or the server cannot be relaxed from the client.
+
 ## Edit against a baseline
 
 ```tsx
@@ -134,7 +152,7 @@ export function VisitEditor() {
 }
 ```
 
-Commands created with `use()` register with the nearest scope; nested scopes report to their parent. `scope.execute()` runs every command with changes and returns their results.
+Commands created with `use()` register with the nearest scope; nested scopes report to their parent. `scope.execute()` runs every command with changes and returns their combined results: `isSuccess`, `isValid` and `isAuthorized` are true only when they hold for every command, `hasExceptions` when any command had one, and `validationResults` and `exceptionMessages` are the union.
 
 ## Outside React
 
@@ -146,3 +164,6 @@ const result = await command.execute();
 ```
 
 A constructed command uses the global configuration only; it does not receive the provider's `httpHeadersCallback` or register with a scope. Prefer the hook inside components.
+
+- `command.onPropertyChanged(property => ..., this)` notifies when a command property is assigned, for code that must react to edits without React state.
+- `IdentityProvider` from `@cratis/arc/identity` is the non-React identity access: `await IdentityProvider.getCurrent()` (cached), `IdentityProvider.refresh()` and, at sign-out, `IdentityProvider.clearCache()`.

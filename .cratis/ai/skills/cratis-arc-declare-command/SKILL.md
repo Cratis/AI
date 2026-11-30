@@ -35,9 +35,11 @@ Use the project's reference for the supported forms. Use optional mechanisms onl
 - **Command identity:** Mark the key for state lookup; supply a key provider or resolver for computed identity.
 - **State lookup:** Request current state by key; specify another lookup key or optional state only when absence is meaningful.
 - **Decision protection:** Protect reads whose freshness determines whether an event may commit; plain shared state is not a concurrency guard. See `cratis-chronicle-protect-decision`.
+- **Event history:** when a rule is easier to state over the events of one source than over a read model, or several commands share rules over that history, decide from the stream's events or an aggregate root where the SDK reference offers one. The read model stays the default. The decision is guarded only against changes to the history it read; a competing write there rejects the command.
 - **Generated argument:** Allocate a server-owned input per invocation; name a capture for reuse and opt out of guarded freshness only deliberately (C# only).
 - **Response declaration:** Expose only the value the caller needs; use the SDK’s success form for work without a useful payload.
 - **Composite outcome:** Combine effects and at most one response; use an explicit alternatives wrapper for mutually exclusive outcomes rather than returning an error-shaped success object.
+- **Declaration faults:** an unresolvable dependency, a requested state lookup without a command key, or more than one unconsumed return value is a programming error. It surfaces as an execution fault, not as validation feedback; fix the declaration rather than catching it.
 - **Refusal:** Return recognized validation feedback when the decision cannot proceed; put rules that should run on preflight in `cratis-arc-validate-command`.
 - **Policy gates:** Set availability, authorization and validation policy where required; keep access control separate from ordinary validation (`cratis-arc-authorize-request`).
 - **Event return:** Return one fact or a batch for Chronicle; check the SDK’s atomicity boundary before targeting multiple sources.

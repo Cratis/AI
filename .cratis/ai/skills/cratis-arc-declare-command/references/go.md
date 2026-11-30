@@ -50,6 +50,7 @@ func Register(builder *arc.Builder) error {
 
 - A method that returns a value is registered with the method expression: `commands.Handle(C.Handle)`.
 - A command implementing exactly `Handle(context.Context) error` needs no adapter: `commands.Register[C](builder)`.
+- `commands.Void(call)` adapts any other error-only `func(C, context.Context) error`.
 - Pointer and value receivers are distinct registrations; a value registration never synthesizes a pointer receiver.
 - Check the returned error. Finish every registration before `Build`; building seals the registry.
 - Calling `Handle` directly bypasses authorization, validation and returned-effect handling. Execute through the pipeline.
@@ -163,6 +164,8 @@ return chronicle.EventsWithScopes([]chronicle.EventValue{entry}, chronicle.Label
     Expectation: chronicle.Expectation{Kind: chronicle.NoMatchingEvent},
 }), nil
 ```
+
+To decide against the state folded from one event source's own history, read [Go: decide in a Chronicle aggregate](go-aggregate.md). For adapter configuration, reading a Chronicle read model in a command and reacting to failed or uncertain commits, read [Go: configure the Chronicle integration](go-chronicle.md). For field naming, nullable and tri-state fields, enums sent by name and polymorphic fields, read [Go: the JSON wire contract](go-wire.md).
 
 `WithOccurred(at)` records the occurrence time; `WithCausation(causes...)` carries trusted audit context, not credentials. `EventsWithScopes` can check expectations even with no entries. Keep related entries in one batch for the integration’s transaction owner rather than making separate append calls.
 

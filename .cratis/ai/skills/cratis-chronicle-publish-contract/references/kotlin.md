@@ -59,6 +59,10 @@ check(result.isSuccess)
 
 A successful append is not proof of public registration. Keep private inspections in `source.eventLog`; two separate appends are not atomic. Do not blindly repeat an ordinary append after a timeout.
 
+## Other outward integrations
+
+To have the kernel deliver events to an HTTP receiver (webhook), register an external service it may call, or declare a capture that turns external data into events, read [webhooks, external services and captures](kotlin-integrations.md).
+
 ## Not supported in this SDK
 
 - **Public/private or source-origin declarations:** have the owning producer register public eligibility with a capable SDK. Do not substitute an unspecified Kotlin registration for that declaration.

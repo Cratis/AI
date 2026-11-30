@@ -11,6 +11,7 @@
 - Command context
 - Consume a returned value on the server
 - Return Chronicle events
+- Failures to recognise
 - Policies, filters and execution scopes
 - Manual module
 - Not supported in this SDK
@@ -38,6 +39,7 @@ data class OpenTicket(val subject: TicketSubject) {
 - Public primary-constructor properties, then the remaining public declared properties, form the request body.
 - Express wire intent with Kotlin types and constructor defaults (`val subject: String`, `val note: String? = null`, `val priority: Int = 1`). Document the command and fields with class KDoc and `@property` entries or property KDoc for generated clients.
 - Keep server-only state non-public, or mark it `@field:JsonIgnore` or `@get:JsonIgnore`.
+- Enums travel as integers (the ordinal, unless the enum implements `ArcEnum`), an interface-typed property needs `@DerivedType` on every implementation, and a `Map` needs `String` keys. The wire-types reference of the proxy generation skill has the full rules.
 - A computed or read-only property reachable from command input is a compile error (`ARCKSP0300`): use a backed property, ignore it, or return a separate output type. Body `@JsonProperty` renames and write-only access are refused the same way.
 
 ## Dependencies
@@ -158,6 +160,19 @@ fun handle(): EventsWithConcurrencyScopes = eventsWithConcurrencyScopes {
 ```
 
 Give each event an explicit source in this builder. The Chronicle batch is atomic, not a distributed transaction with external services or databases.
+
+## Failures to recognise
+
+These are thrown during registration or execution. During execution the pipeline turns them into a failed result (`hasExceptions`, HTTP 500, details redacted for callers); fix the cause instead of catching them.
+
+| Exception | Cause | Fix |
+| --- | --- | --- |
+| `CannotResolveCommandDependency` | A `handle` or `provide` parameter could not be resolved or resolved to null. Carries `commandType`, `methodName`, `parameterName`, `dependencyType`. | Register the bean, or correct the parameter type. |
+| `MissingServiceException` | `services.require<T>()` found no service. | Register it, or use `services.resolve<T>()` and handle null. |
+| `UnableToResolveReadModelFromCommandContext` | A read-model parameter was requested but the command has no key. | Add `@CommandKey` or implement `CommandKeyProvider`. |
+| `MultipleReadModelResolversForCommandException` | Two integrations claim the same read model with equal ownership. | Keep the read model in one store integration. |
+| `MultipleUnhandledCommandResponseValuesException` | A returned `Pair`, `Triple` or `commandResponseValuesOf(...)` left more than one value that no server-side consumer took. | Return one client response, or add a consumer for the others. |
+| `DuplicateCommandHandlerException` | Two handlers were registered for one command type (startup). | Remove the duplicate manual registration or duplicate module. |
 
 ## Policies, filters and execution scopes
 

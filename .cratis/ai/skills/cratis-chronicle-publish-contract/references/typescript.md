@@ -57,6 +57,10 @@ for (;;) {
 
 Verify the reactor effect independently. If no row arrived, inspect the source outbox and matching namespace, then `await feeds.getAll()` on the destination: entries expose `id.value`, `sourceEventStore` and `eventTypes`, not forwarding progress. Inspect the forwarding observer for a stalled partition, a type `tracking` has not registered, or an incompatible schema. To reprocess delivered rows, use `await tracking.reactors.replay(TrackingClearances)`; do not replay forwarding merely to rerun the handler. To retire the route use `await feeds.unsubscribe('clearances')`; existing rows remain.
 
+## Other outward integrations
+
+To have the kernel deliver events to an HTTP receiver (webhook) or to register an external service it may call, read [webhooks and external services](typescript-integrations.md).
+
 ## Not supported in this SDK
 
 - Public/private visibility or shared contract origin declarations: use a producer that owns and declares eligibility. An unspecified registration is not a substitute.

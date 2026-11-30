@@ -22,7 +22,7 @@ Names such as `Greenhouse` and `Watering` are illustrative.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-Workspace onboarding itself uses the same DSL and tools on every stack.
+Workspace onboarding uses the same DSL and tools on every stack; the language reference covers embedding the compiler or a `.play` editor in your own code.
 
 ## How a workspace works
 
@@ -144,6 +144,7 @@ Toolchain and hosting:
 - `screenplay version` (or `--version`), `screenplay help`: identify the installed compiler; show usage.
 - `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the latest .NET SDK).
 - `cratis/screenplay` Docker image: the same program without a local .NET.
+- Compiler as a library and browser editor support: embed the compiler in your own tool, or host a `.play` editor in a web page (SDK-specific; see the language reference).
 - `cratis version`: the Cratis CLI's bundled compiler version.
 - `cratis screenplay validate [<path>]`: check with the CLI's bundled compiler before Stage delivery; exit `0` valid, `1` invalid input or scope, `5` validation failed. Options belong to `cratis-screenplay-accept-model`.
 - `code --install-extension cratis.screenplay`: VS Code board and diagnostics beside the source.

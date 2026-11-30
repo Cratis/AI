@@ -68,9 +68,23 @@ Defaults: development connection, `Default` store and namespace, discovery in Bo
 
 Servlet filters provide request unit of work, causation and (with Spring Security) identity. Disable individual integrations only when the application supplies that context: `unit-of-work.enabled=false`, `causation.enabled=false`, `identity.enabled=false`. Resolve identity after authentication. With automatic registration enabled, startup waits up to `registration-timeout` (30 seconds by default); timeout allows startup with registration continuing, terminal rejection fails startup. Gate dependent traffic separately. `auto-discover-and-register=false` disables this startup wait too.
 
+For namespaces and identity names use the bridges on the unwrapped store: `NamespacesServiceJavaBridge.getAll(store.unwrap().getNamespaces())` lists namespace names and `ensure(namespaces, "north")` creates one only when missing; ensure one intentionally, never per request. `IdentityManagerServiceJavaBridge.rename(store.unwrap().getIdentities(), subject, name)` changes the display name the kernel stores for an identity in this store and namespace.
+
+## Startup errors and tracing
+
+| Thrown by `registerAll()`; only written to standard error by the automatic pass | React |
+| --- | --- |
+| `ArtifactActivationFailed` | A discovered class has no usable constructor: give it a no-argument constructor or defaults, or configure an `IArtifactActivator` that resolves its dependencies |
+| `ArtifactRegistrationFailed` | Some observers did not start; `failures` lists each `name` and `cause`. The others are running |
+| `ProjectionRegistrationNotApplied` | The kernel accepted a projection but could not apply it; read `failure` and fix the definition |
+| `ObserverHasNoHandlers`, `InvalidHandlerSignature` | A reactor or reducer has no handler, or a handler with parameters the client cannot supply; fix the method |
+
+The client emits OpenTelemetry spans under the `io.cratis.chronicle` scope with no client setup when the application runs the OpenTelemetry SDK: `Chronicle append <EventType>`, `Chronicle appendMany`, `Chronicle observe <EventType>`, `Chronicle reduce <EventType>` and the `observe batch` / `reduce batch` variants. A refused append or throwing handler ends its span with an error. An observation span is **not** a child of the append span; correlate them by the `chronicle.event_source_id` attribute or the correlation ID.
+
 ## Not supported in this SDK
 
-- Blocking namespace listing/ensure/remove or a blocking latest-registration-result inspector — use authorized administration tooling for namespace management and wait for registration in the app.
+- Namespace removal or a blocking latest-registration-result inspector — use authorized administration tooling to remove a namespace and wait for registration in the app.
+- Behavior-pattern queries — the pattern service has no blocking bridge; query from Kotlin code or another SDK.
 - API-key authentication (parsed but rejected), borrowed-channel configuration, independent connection deadline or outbound message-size option — use client credentials and an owned connection; bound readiness externally and limit application payloads.
 - Client configuration for event-types-only registration, retry budgets, job/serverless presets, artifact identity enforcement, generation delivery or observer concurrency — manage registration ownership explicitly, supervise the process and validate contracts in tests.
 - Process-wide options for serialization, concurrency, unit-of-work lifecycle, append-context enrichment or reactor outcomes — keep contracts explicit, select append options and transaction boundaries in application code, and use Spring request context where applicable.

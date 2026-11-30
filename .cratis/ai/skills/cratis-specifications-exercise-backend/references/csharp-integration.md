@@ -22,30 +22,51 @@ Append contracts belong in an event scenario, projected rows in a read-model sce
 
 ## Set up the fixture
 
-Use the xUnit fixtures from `Cratis.Chronicle.XUnit.Integration.v3`. The fixtures are not in `Cratis.Chronicle.Testing`.
+Use the xUnit fixtures from `Cratis.Chronicle.XUnit.Integration.v3`; a project on the xUnit 2 packages uses `Cratis.Chronicle.XUnit.Integration`, which has the same API. The fixtures are not in `Cratis.Chronicle.Testing`.
 
 - `ChronicleInProcessFixture` hosts the kernel in the test process with MongoDB in a container. Start with it.
 - `ChronicleOutOfProcessFixture` runs the kernel in a separate container. Use it when the promise depends on the kernel being a separate process.
 - Register a consumer-owned xUnit collection: for an in-process suite, define `ChronicleCollection : ICollectionFixture<ChronicleInProcessFixture>` with `[CollectionDefinition(Name)]`, where `Name` is a constant unique to the collection. Put `[Collection(ChronicleCollection.Name)]` on the spec class. If using a custom fixture, register that type instead.
 - `UsesPerContextMongoDBHost` defaults to `false`. Override it on the in-process fixture when a context needs a fresh host and unique database prefix. The default storage configuration applies the prefix. If the client fixture overrides `GetStorageConfigurator`, pass its `DatabaseNamePrefix` to `WithMongoDB` as `databaseNamePrefix` so contexts do not share storage. One host per context adds startup cost; the switch does not isolate out-of-process or remote kernels.
 
-Derive the context from the integration `Specification<TFixture>(fixture)`, override `EventTypes` and `Reactors` to name what the context registers, and capture appends around the act:
+A spec has two classes. The context derives from the integration `Specification<TFixture>(fixture)`, overrides `EventTypes` and `Reactors` to name what it registers, and arranges and acts once. The spec class derives from `Given<TContext>`, which hands it that initialized context as `Context`; its facts only assert.
 
 ```csharp
-async Task Because()
+public class a_held_parcel(ChronicleInProcessFixture fixture) : Specification<ChronicleInProcessFixture>(fixture)
 {
-    await EventStore.Reactors.GetHandlerFor<PickupReactor>().WaitTillActive();
+    public readonly EventSourceId ParcelId = EventSourceId.New();
+    public IEventAppendCollection Appends = null!;
 
-    _appends = StartCollectingAppends();
-    await EventStore.EventLog.Append(_parcelId, new ParcelHeld("depot-4"));
-    await _appends.WaitForCount(2);
+    public override IEnumerable<Type> EventTypes => [typeof(ParcelHeld), typeof(PickupScheduled)];
+    public override IEnumerable<Type> Reactors => [typeof(PickupReactor)];
+
+    async Task Because()
+    {
+        await EventStore.Reactors.GetHandlerFor<PickupReactor>().WaitTillActive();
+
+        Appends = StartCollectingAppends();
+        await EventStore.EventLog.Append(ParcelId, new ParcelHeld("depot-4"));
+        await Appends.WaitForCount(2);
+    }
+
+    void Destroy() => Appends?.Dispose();
 }
 
-void Destroy() => _appends?.Dispose();
+[Collection(ChronicleCollection.Name)]
+public class when_holding_a_parcel(a_held_parcel context) : Given<a_held_parcel>(context)
+{
+    [Fact] void should_schedule_a_pickup() => Context.Appends.All
+        .Single(_ => _.Event.Content is PickupScheduled && _.Event.Context.EventSourceId == Context.ParcelId)
+        .ShouldHaveEvent<PickupScheduled>(e => e.Depot.ShouldEqual("depot-4"));
+}
 ```
+
+- `Establish`, `Because` and `Destroy` are found by name on the context and its base classes, base first, and may return `void` or `Task`. The context is created, run and disposed once per spec class.
+- Members the facts read must be public on the context.
 
 - Call `StartCollectingAppends()` immediately before the act, so earlier events are not captured, and dispose the collection.
 - `WaitForCount(count[, timeout])` waits for the follow-up appends and throws `TimeoutException` after the default timeout. Wait on it, on `WaitForCompletion()` or on a wait below, never on a delay.
+- The collection records appends in the order they are reported, which is not guaranteed to be sequence order: a reactor's follow-up can be recorded before the append that triggered it. After the wait, pick the append to assert from `All` by event type and event source (here the reactor appends to the parcel's source), never by position or `Last`.
 - Assert a collected append with `ShouldHaveEvent<PickupScheduled>(e => e.Depot.ShouldEqual("depot-4"))` and `ShouldBeSuccessful()`.
 - To act through the application's HTTP surface, call `await client.ExecuteCommand(route, command)` on the fixture's `HttpClient` and assert the returned `CommandResult`.
 
@@ -61,13 +82,26 @@ When the repository keeps specs inside the application assembly, follow its conv
 | `AutoDiscoverArtifacts` | `true` by default; override to `false` and list artifacts explicitly |
 | `EventTypes`, `EventSources`, `EventTypeMigrators`, `EventSeeders` | Override to name the event artifacts this context registers |
 | `Projections`, `ModelBoundProjections`, `Reducers` | Read-model artifacts |
+| `GraphElements`, `GraphProjections`, `GraphViews` | Graph artifacts |
 | `Reactors`, `ReadModelReactors`, `ReactorMiddlewares` | Reaction artifacts |
 | `ConstraintTypes`, `UniqueConstraints`, `UniqueEventTypeConstraints`, `RemoveConstraintEventTypes` | Constraint artifacts |
 | `ComplianceForTypesProviders`, `ComplianceForPropertiesProviders`, `AdditionalEventInformationProviders` | Compliance and metadata providers |
 | `EventStore`, `ChronicleClient`, `Services` | The connected client and the host's services |
 | `EventStoreDatabase`, `EventStoreForNamespaceDatabase`, `ReadModelsDatabase` | Direct database access to assert what was persisted |
-| `StartCollectingAppends()` | Returns a collection with `All`, `Last`, `WaitForCount(count, timeout)` and `Dispose()` |
+| `StartCollectingAppends()` | Returns a collection with `All`, `Last` (the most recently recorded append, not necessarily the highest sequence number), `WaitForCount(count, timeout)` and `Dispose()` |
 | `CreateClient()` | An `HttpClient` against the hosted application; overloads take client options and a handler |
+| `ConfigureServices(services)` | Override on a `Specification<TFixture>` context to register or replace services in the host, such as a fake for an external dependency |
+| `ConfigureMongoDB(builder)` | Override on a `Specification<TFixture>` context to adjust the application's MongoDB setup |
+| `[ExcludeFromFixtureDiscovery]` | On an artifact class in the spec assembly: auto-discovery skips it, so only a context that lists it registers it. Use it for an artifact that deliberately shares its identity with another |
+| `ChronicleFixture` | The collection fixture itself: `RestartMongoDBAsync()` restarts the database to prove reconnection, `RemoveAllDatabases()` clears it |
+
+Edge cases, each an override on the context:
+
+- `ShouldBootstrap`: return `false` from a stable condition to skip the context's setup, act and cleanup, for a suite tier that is switched off. The collection fixture still starts its container; to avoid that, do not register the collection.
+- `ConfigureHostServices` and `AdditionalHostConfiguration`: services and configuration keys for the in-process kernel rather than the application, for example a naming policy or a sink connection.
+- `GetStorageConfigurator`, `GetStorageHostConfiguration`, `GetDefaultSinkTypeId` and `WipeInProcessStorage`: run the in-process kernel on storage other than MongoDB.
+
+`EventStoreDatabase`, `EventStoreForNamespaceDatabase` and `ReadModelsDatabase` each expose `Database` (the `IMongoDatabase`) and `Changes` (an observable of the database's change stream). The event store is named `testing`.
 
 Collected appends accept the append-result assertions of an event scenario, plus `ShouldHaveEvent<T>(e => ...)` and `ShouldBeForEventSource(id)`.
 
@@ -82,7 +116,13 @@ The context also asserts and mutates the stored event log directly (namespace `C
 
 This `ShouldHaveAppendedEvent` takes a sequence number, a source and an asserting callback. The command scenario's assertion of the same name takes `<TCommand, TEvent>`, a source and a predicate; the two are not interchangeable. The revise and redact calls return once the kernel has applied the change to the event log, and throw `InvalidOperationException` when the kernel rejects or fails it, or `TimeoutException` when it is not acknowledged in time. Returning does not mean the affected projections, reducers and reactors have finished replaying. Before asserting a read model or another downstream effect, await that replay separately with a job wait from [Wait for the store](#wait-for-the-store) or a signal the spec owns.
 
-The in-process fixture's MongoDB image can be replaced with the `CHRONICLE_MONGODB_IMAGE` environment variable. Derive from `ChronicleOutOfProcessFixture` and override `ConfigureImage` to change the kernel container.
+The in-process fixture's MongoDB image can be replaced with the `CHRONICLE_MONGODB_IMAGE` environment variable. Derive from `ChronicleOutOfProcessFixture` and override `ConfigureImage` to change the kernel container. Setting `CHRONICLE_BACKUP_ENABLED=true` dumps the database to a `backups` folder as each context is disposed, for inspecting a failure afterwards.
+
+Failures raised by the fixtures themselves:
+
+- `InvalidWebApplicationFactory`: the factory given to `Specification<TFixture, TFactory, TStartup>` lacks a public constructor taking exactly `(IChronicleSetupFixture fixture, ContentRoot contentRoot)`. Derive the factory from `ChronicleWebApplicationFactory<TStartup>` and declare that constructor with those two parameters only, whatever the exception text lists.
+- `ContentRootNotFound`: no project file exists at or above the test assembly.
+- `KernelProcessExited`: the kernel container stopped. The stock fixtures above do not raise it; it only comes from a fixture that monitors its kernel container. Every later context then reports the same failure: read its exit code and markers, fix the cause, rerun.
 
 ## Wait for the store
 

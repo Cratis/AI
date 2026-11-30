@@ -6,7 +6,7 @@ Cratis Components ships only for React. Names such as `StationFields`, `price` a
 
 - Controls come from their subpath: `@cratis/components/Common`, `@cratis/components/Dropdown`, `@cratis/components/Display`, `@cratis/components/MarkdownEditor`, `@cratis/components/IconPicker`. Each subpath also exports the props, option, part, label, enum and helper types of its controls.
 - `CratisComponentsProvider` comes from `@cratis/components`; `ChangeHandler` and `ChangeMeta` come from `@cratis/components/types`.
-- Styles: `import '@cratis/components/styles';` once, or `@cratis/components/styles/base` plus each used area's `@cratis/components/<Area>/styles`.
+- Styles: in the application's CSS entry file, `@import '@cratis/components/tokens';` then `@import '@cratis/components/styles';` once, or `@cratis/components/styles/base` plus each used area's `@cratis/components/<Area>/styles`. Import them from CSS, not from TypeScript; the full entry is in `cratis-components-theme-application`.
 
 ## Bind controlled state
 

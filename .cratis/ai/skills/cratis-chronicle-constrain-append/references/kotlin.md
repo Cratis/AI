@@ -61,7 +61,7 @@ class BayLabel : IConstraint {
 }
 ```
 
-Call `on` once per event type with all properties in comparison order; at least one event type is required. Prefer references; when mapping by field name use `onWithPropertyName(BayMarked::class, "label")` for one property or `onWithPropertyNames(BayMarked::class, "zone", "label")` for a tuple. All participating classes need `@EventType` or the whole entry can be skipped.
+Call `on` once per event type with all properties in comparison order; at least one event type is required. A rule without `on` throws `NoEventTypesAddedToUniqueConstraint`; naming the same event type twice in one rule throws `EventTypeAlreadyAddedToUniqueConstraint`. Prefer references; when mapping by field name use `onWithPropertyName(BayMarked::class, "label")` for one property or `onWithPropertyNames(BayMarked::class, "zone", "label")` for a tuple. All participating classes need `@EventType` or the whole entry can be skipped.
 
 Without scope flags, property claims compete across sources within the namespace and sequence. Set `perEventSourceType()`, `perEventStreamType()` or `perEventStreamId()` before `unique` or `uniqueFor`; they accumulate on the outer builder and each entry snapshots the flags. For a dedicated once-only rule instead of class-level `@Unique`, use e.g. `builder.perEventStreamType().uniqueFor(LockerSealed::class, "Locker already sealed")`. Omit the message for kernel text.
 

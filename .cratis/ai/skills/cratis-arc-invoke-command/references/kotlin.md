@@ -27,6 +27,17 @@ when {
 - **Cancellation:** call from the owning coroutine; e.g. `withTimeout(2_000) { pipeline.execute(command, options) }`. Let cancellation propagate rather than converting it to a refusal. A timeout does not prove an external effect was undone.
 - **HTTP:** POST the declared JSON to the published command route, or POST the same body to its `/validate` suffix for preflight. Spring accepts `X-Allowed-Severity` subject to host policy. Inspect both the HTTP exchange and result. `ArcHttpStatusMapper.map(result)` selects 200 for success, then 403 for denial, 400 for findings, otherwise 500. Authentication can fail before this mapping.
 
+## Result helpers
+
+Extensions in `io.cratis.arc.results` shorten the branching above. They exist for both `CommandResult` and `QueryResult` and are Kotlin-only.
+
+| Helper | Behaviour |
+| --- | --- |
+| `result.fold(onSuccess = { response -> … }, onFailure = { failed -> … })` | Picks one branch by `isSuccess` and returns its value; the failure branch gets the whole result. |
+| `result.onSuccess { response -> … }` | Runs the block only on success and returns the same result for chaining. |
+| `result.getOrThrow()` | Returns the nullable response (or query data); throws `IllegalStateException` carrying the denial reason, validation messages or exception messages when the result did not succeed. Use it only where a failure is a programming error, such as a seeding job. |
+| `result.validationOrNull()` | The findings, or null when there are none. |
+
 ## Compose the host pipeline
 
 For a custom host use `DefaultCommandPipeline(handlers, commandFilters = filters, executionScopes = scopes, responseValueHandlers = consumers, contextValuesProviders = providers)`. All four extension collections default to empty; built-in response handlers remain installed. In Spring expose the extensions as ordered beans instead.

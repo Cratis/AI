@@ -27,7 +27,7 @@ result.ShouldHaveConstraintViolationFor("UniqueCarrierName");
 | `new EventScenario(constraintProvider)` | Supply constraints explicitly through an `ICanProvideConstraints` |
 | `new EventScenario(defaults)` | Share explicit artifacts, services or a clock through a `Defaults` instance |
 | `new EventScenario(eventSequenceId, eventStoreName, namespaceName)` | Target another event sequence, store name or namespace; overloads add `defaults` first or a constraint provider last |
-| `Given.ForEventSource(id).Events(...)` | Seed history; awaited |
+| `Given.ForEventSource(id).Events(...)` | Seed history; awaited. A seeded event the log refuses throws `GivenEventAppendFailed` naming the violations, so a spec never runs against history it did not receive |
 | `When.ForEventSource(id).Events(first, ...)` | The act; returns `AppendResult` |
 | `EventLog` / `EventSequence` | The real client API over the in-memory store, for `Append`, `AppendMany`, `HasEventsFor` and the assertions below |
 | `ReadModels` | Read models materialized from the scenario's events |
@@ -61,6 +61,6 @@ Prefer the source-scoped forms: an event on the wrong source is the defect a typ
 
 ## Control time and artifacts
 
-- `scenario.Time.Advance(duration)` and `scenario.Time.AdvanceTo(instant)` move the scenario clock forward; `Now` reads it. It starts at 2026-01-01T00:00:00Z, never moves backward, and supplies the default occurrence time of appended events and the timestamps of effect receipts. Advancing it never delivers work or fires timers.
-- `new Defaults(artifacts, serviceProvider, options, time)` builds explicit defaults: `artifacts` is an `IClientArtifactsProvider`, for which `InMemoryClientArtifactsProvider` lets a spec list exactly the `EventTypes`, `Projections`, `ModelBoundProjections`, `Reducers`, `Reactors`, `UniqueConstraints` and other artifact types in play. Use it when discovery over the loaded assemblies picks up artifacts the spec must not see, or when several scenarios share one clock. `Defaults.Instance` is the discovered default.
+- `scenario.Time.Advance(duration)` and `scenario.Time.AdvanceTo(instant)` move the scenario clock forward; `Now` reads it. It starts at 2026-01-01T00:00:00Z, never moves backward (a negative duration or an earlier instant throws `ScenarioTimeCannotMoveBackwards`), and supplies the default occurrence time of appended events and the timestamps of effect receipts. Advancing it never delivers work or fires timers.
+- `new Defaults(artifacts, serviceProvider, options, time)` builds explicit defaults: `artifacts` is an `IClientArtifactsProvider`, for which `InMemoryClientArtifactsProvider` lets a spec list exactly the `EventTypes`, `Projections`, `ModelBoundProjections`, `Reducers`, `Reactors`, `UniqueConstraints` and other artifact types in play. Use it when discovery over the loaded assemblies picks up artifacts the spec must not see, or when several scenarios share one clock. `Defaults.Instance` is the discovered default. A scenario that needs the schema of an event type or generation missing from those artifacts fails with `EventSchemaNotDiscovered`; add that type and generation to the provider.
 - `RoundDownTicks()` on `DateTimeOffset`, `DateTime` and `TimeOnly` trims a value to the precision a stored event keeps, so an expected timestamp compares equal after a round trip.

@@ -283,6 +283,8 @@ Dependencies, Styles). Rules for every seam:
   check. Put them on a path no generated route uses.
 - Supply adapter configuration through the environment or a secret store, not the scaffold settings
   file, which an application-scope render can overwrite. Keep secrets out of `Customizations/`.
+- Named sinks, the generated runtime files for modeled sign-in and onboarding, and signed forwarded
+  identity each need deployment settings: see Configuration in the language reference.
 - Forwarded identity trust is off unless enabled explicitly or automatically by rendering a supported
   modeled identity provider for AuthProxy. In both cases the backend must not be directly reachable:
   require a trusted proxy on every request to strip caller-supplied identity headers and set its own.

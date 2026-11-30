@@ -8,10 +8,13 @@
 - Try the model
 - Produce code
 - Build with a builder
+- Write a generator or a kit for a builder
 - Work with Studio and Direct
 - Configure environments
 - Inspect what runs
 - Repair a running store
+- Options on every command
+- Commands kept in other skills
 
 ## How to read this map
 
@@ -53,6 +56,7 @@ person's decision on one reviewed revision (`cratis-screenplay-accept-model`).
 | `cratis screenplay conform-namespace <model-root> --event-store <name> --namespace <name>` | Compares the model with what a Chronicle namespace has observed |
 | `cratis view [path]` | Opens a .NET project as a read-only event model in the browser, from the documents its build embeds; when it embeds none, is not built, or with `--from-source`, they are generated from source in memory and never written |
 | `cratis prologue start` | Sets up the capture of a running system that is not built on Cratis |
+| `cratis llm use anthropic\|openai\|local`, `cratis llm show`, `cratis llm clear` | Sets, shows (key masked) or removes the model provider Cratis tools such as Prologue use. `use` takes `--api-key`, `--model` and, required for `local`, `--endpoint`; it prompts for what is missing, so pass them all when unattended. The key is stored in plain text in the user profile |
 | `cratis prologue interpret <captures> --no-llm` | Interprets a capture into a `.play` locally. Without `--no-llm`, a configured model provider may receive the captured evidence; use that only with the owner's agreement |
 
 ## Try the model
@@ -96,6 +100,55 @@ recorded for the project. Without `--level`, name an agent or a generator (`--ex
 | `cratis build once --order <file>` | Builds one exported order offline, without Studio. Same agent, generator and level rules as `run` |
 | `cratis build status` | Shows the builder connection, its sign-in and the project's kit and agent |
 | `cratis build service install`, `status`, `uninstall` | Runs the build loop of a project as an always-on user service; `install` takes the options of `build run` |
+
+Options that matter on `run` and `once`: `--verify <command>` (repeatable) runs in the project after
+every build, and a failing one turns the outcome into `failed`; `--once` stops `run` after one slice;
+`--ai studio` sends the agent's model calls through the organization's providers in Studio instead of
+the agent's own sign-in (`local`, the default); `once` writes the outcome to standard output or
+`--outcome <file>` and pushes only with `--push`. The project must be a Git repository without
+uncommitted changes. A builder with no CLI configuration, such as a container or build server, takes
+its connection from `CRATIS_STUDIO_URL`, `CRATIS_STUDIO_ORGANIZATION`, `CRATIS_BUILDER_ID` and
+`CRATIS_BUILDER_TOKEN`; the token is not passed on to agents, generators or verification commands.
+
+## Write a generator or a kit for a builder
+
+Edge case: only when you supply the program behind `--exec` or author a kit. The CLI still talks to
+Studio, verifies, commits, pushes and reports.
+
+A generator is any command. The CLI runs it through the shell in the project folder, once per build
+order, with these environment variables:
+
+| Variable | What it names |
+| --- | --- |
+| `STUDIO_BUILD_ORDER` | The order as JSON: the slices to build with their type, feature, specifications as acceptance criteria, hints and feedback. The order's Screenplay documents are in a `model` folder beside it |
+| `STUDIO_BUILD_OUTCOME` | The file the generator writes its outcome to |
+| `STUDIO_BUILD_PROMPT` | The order written out as a prompt, for a generator that hands it to a model |
+| `STUDIO_BUILD_PROGRESS` | Optional and only when present: append one line per step to show activity in Studio. Never truncate or replace it |
+
+The outcome is one JSON object:
+
+| `kind` | Fields | Meaning |
+| --- | --- | --- |
+| `built` | `files`, `specifications`, `assumptions` | Code was written. `files` are project-relative paths; a folder covers everything under it. `specifications` are `{ "id", "result", "message" }` with `result` `passed`, `failed` or `notRun` |
+| `nothingToDo` | none | The code already matches the order; nothing is committed |
+| `blocked` | `reason`, `questions` | A person must answer before the slices can be built |
+| `failed` | `error`, `retryable` | `retryable` is `true` unless stated; Studio offers the slice again while attempts remain |
+
+- Exit `0` after writing the outcome. A non-zero exit, a missing outcome after the CLI's re-runs, or an
+  unknown `kind` is reported as `failed`, retryable. When another attempt would fail the same way,
+  write `failed` with `"retryable": false` and exit `0`.
+- For `built`, the CLI commits only changed files that are listed in `files` (every change when `files`
+  is empty) and that the kit permits. Anything else left over goes into a Git stash, never discarded.
+- Make the generator idempotent: building the same order twice should report `nothingToDo`.
+
+A kit is a folder with a `build-kit.yaml` manifest that describes the stack to agents and generators
+alike. Without a kit a builder gets the backend of every slice type, may write anywhere and verifies
+with `--verify` only. The manifest narrows that: `sliceTypes` (what Studio offers the builder),
+`ui: true` (user interface orders too), `verify` (commands run before every commit), `permissions`
+(paths that may be written and committed, commands an agent may run), `git` (branch and commit message
+when Studio names none), `instructions`, `skills` and `prompt` (what an agent is told), and `scaffold`,
+`requires` and `existingCodebase` (how `init` sets up a project). Check a kit with
+`cratis build kit validate` before installing it.
 
 ## Work with Studio and Direct
 
@@ -161,3 +214,28 @@ reading its current state with the inspection commands above.
 | `cratis chronicle recommendations perform`, `recommendations ignore` | Acts on or dismisses a recommendation |
 
 Skill: `cratis-chronicle-cli-operations`.
+
+## Options on every command
+
+| Option | What it does |
+| --- | --- |
+| `-o`, `--output table\|plain\|json\|json-compact` | Selects the output format. Without it the CLI picks one from the terminal, so always pass it in a script or when parsing |
+| `-q`, `--quiet` | For lists, prints only the identifier of each result, one per line. Other commands define their own quiet output |
+| `-y`, `--yes` | Skips the confirmation prompt of a state-changing command; without it such a command fails when it cannot prompt. Set `CRATIS_NONINTERACTIVE=1` as well when a terminal-like host must never be prompted |
+| `--debug` | Accepted everywhere. On a `cratis chronicle` command that connects, prints the resolved configuration, context, connection (credentials redacted) and output format to standard error before it runs. On any command, an unexpected failure prints its full exception instead of a short message |
+| `--environment <name>` | Selects the project environment for this run, over `CRATIS_ENVIRONMENT` and `cratis env select`; `development` when none is set |
+
+A command can narrow these: `cratis llm-context` always prints JSON, an MCP server keeps standard output
+for the protocol, and `cratis extension new` uses `-o` for its output folder.
+
+## Commands kept in other skills
+
+| Command group | What it is for | Skill |
+| --- | --- | --- |
+| `cratis context ...`, `cratis chronicle login`, `logout`, `auth status` | Saved Chronicle targets and sign-in | `cratis-chronicle-cli-operations` |
+| `cratis chronicle users`, `applications`, `identities`, `subscriptions` | Who may connect to a store, whose identity events carry, and which events flow in from another store | `cratis-chronicle-cli-operations` |
+| `cratis chronicle workbench` | Live terminal dashboard of a store | `cratis-cli-terminal-workbench` |
+| `cratis extension new`, `verify`, `update`, `vendor` | Creating, checking, moving and vendoring extension packages | `cratis-screenplay-author-extension` |
+| `cratis affected select`, `projects`, `run`, `replay` | Selecting the .NET tests a change can reach | `cratis-engineering-ci-gates` |
+| `cratis ai test` | Conformance fixtures for an AI corpus; can spend model quota | `cratis-ai-corpus-authoring` |
+| `cratis init`, `get-started`, `version`, `release-notes`, `completions`, `report-error` | Project context for AI tools, setup status, versions, release history, shell completion, feedback | `cratis-chronicle-cli-operations` |

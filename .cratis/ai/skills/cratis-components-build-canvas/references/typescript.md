@@ -14,15 +14,15 @@ Names such as `Station`, `StationBoard` and `openStation` are illustrative; use 
 
 ## Set up
 
-Install `pixi.js` within the peer range `@cratis/components` declares. Load the stylesheets once at the application root:
+Install `pixi.js` within the peer range `@cratis/components` declares. Load the stylesheets once, in the application's CSS entry file (the package stylesheets ship no type declarations, so do not import them from TypeScript):
 
-```tsx
-import '@cratis/components/tokens';
-import '@cratis/components/styles';
-import '@cratis/components/theme'; // only for the baseline look
+```css
+@import '@cratis/components/tokens';
+@import '@cratis/components/styles';
+@import '@cratis/components/theme'; /* only for the baseline look */
 ```
 
-With per-area stylesheets, import `@cratis/components/styles/base` at the root instead of `styles`, and `@cratis/components/Canvas/styles` in the module that mounts the board. Import every Canvas component, shape, chat-kit part and type from `@cratis/components/Canvas`. Message hooks (`useOnMessage`, `useMessenger`, `MessengerScope`) come from `@cratis/arc.react/messaging`, and `Guid` from `@cratis/fundamentals`.
+With per-area stylesheets, import `@cratis/components/styles/base` instead of `styles`, and load `@cratis/components/Canvas/styles` from a CSS file imported by the module that mounts the board. Import every Canvas component, shape, chat-kit part and type from `@cratis/components/Canvas`. Message hooks (`useOnMessage`, `useMessenger`, `MessengerScope`) come from `@cratis/arc.react/messaging`, and `Guid` from `@cratis/fundamentals`.
 
 ## Default board
 

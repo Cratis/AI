@@ -61,6 +61,32 @@ Below, `With…` options are in `chronicle` and are passed to `Dial` or `NewClie
 - `WithEventEnrichers(first, second)` runs borrowed enrichers in order. `WithAppendOriginResolver(resolve)` selects local immediate-append attribution; unit commits bypass it. Providers must support concurrent synchronous calls.
 - `WithLogger(logger)` borrows a `*slog.Logger` instead of the captured `slog.Default()`. `WithGRPCStatsHandler(handler)` instruments every owned generation, not a borrowed channel; owner flushes exporters. `WithOnConnected(onUp)` and `WithOnDisconnected(onDown)` receive `func(context.Context, chronicle.ConnectionEvent)` notifications, not registration receipts.
 
+## Errors to react to
+
+Match sentinels with `errors.Is` and typed errors with `errors.As`; all are in package `chronicle`. gRPC status codes stay inspectable with `status.Code(err)`.
+
+| Error | Meaning | Do |
+| --- | --- | --- |
+| `ErrInvalidConfiguration` | An option, URI, ID or declaration is invalid | Fix the code or configuration; never retry |
+| `ErrNotRegistered` | The event type is not in the client's registry | Register it before `Dial`/`NewClient` |
+| `ErrUnsupported` | This SDK or the connected kernel lacks the capability | Use the documented alternative; do not work around it |
+| `ErrClosed` | The client was closed | Stop; create a new client only at process level |
+| `ErrNotPrepared`, `ErrPreparationInProgress`, `*ClientStateError` | A captured client was used before or during `Prepare` | Finish preparation first |
+| `ErrSessionLost` | The kernel no longer knew this connection; the client reconnects by itself | Nothing; seen as the `Err` of a disconnect notification |
+| `ErrProtocol` | The kernel reply was missing or inconsistent | Treat a write's outcome as unknown; check client and kernel releases |
+| `*AuthenticationError` | The credentials were rejected (`StatusCode`) | Correct the credentials, then `Connect` again |
+| `*CompatibilityError` | Client and kernel contracts differ | Align the releases |
+| `*LoadBalancerError` | A custom load balancer failed or returned an unknown address | Fix the strategy |
+| `*RegistrationError` | A registration pass failed; `Outcome` holds the detail | Fix the named artifact, or wait again when `RetryPending` |
+| `*EnvelopeError` | The kernel answered but refused: `Authorized`, `AuthorizationFailureReason`, `ValidationResults`, `ExceptionMessages` | Fix the request or permission; keep the messages out of user-facing output |
+| `ErrDestructiveRegistrationUnknown` | A runtime projection registration had an unknown outcome; the store refuses further runtime definitions | Add no more projections at run time on this client; reads, appends and startup registration keep working. Declare the projection in the startup registry instead |
+
+A connect or disconnect notification receives a `chronicle.ConnectionEvent`: `Generation`, `ConnectionID`, `Address` and `Err` (nil on connect, the cause on disconnect, `ErrClosed` on shutdown). A custom token source implements `Token(ctx) (chronicle.Token, error)`, returning `Token{AccessToken, Expiry}`.
+
+## Other store services
+
+`store.Patterns()` queries behavior the kernel has mined from recorded events; read [behavior patterns](go-patterns.md) only when asked for that.
+
 ## Not supported in this SDK
 
 - Implicit request namespace or automatic middleware: authenticate and authorize in application middleware, propagate context and select the namespace explicitly.

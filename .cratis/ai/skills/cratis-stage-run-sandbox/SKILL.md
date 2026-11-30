@@ -1,6 +1,6 @@
 ---
 name: cratis-stage-run-sandbox
-description: Use when trying a Screenplay model without building an application - booting it in a disposable Stage sandbox with cratis run, exercising its commands, queries and screens, inspecting its facts and read models, replaying recorded journeys, or running its specifications in the Stage semantic engine. Not for generating application files (use cratis-stage-render-slice), proving a built application (use cratis-platform-deliver-slice or cratis-platform-diagnose-slice), or deciding whether a model is accepted (use cratis-screenplay-accept-model).
+description: Use when trying a Screenplay model without building an application - booting it in a disposable Stage sandbox with cratis run, exercising its commands, queries and screens, inspecting its facts and read models, replaying recorded journeys, or running its specifications in the Stage semantic engine; also when exporting a model as a published package and running Stage in published mode for real users. Not for generating application files (use cratis-stage-render-slice), proving a built application (use cratis-platform-deliver-slice or cratis-platform-diagnose-slice), or deciding whether a model is accepted (use cratis-screenplay-accept-model).
 ---
 
 # Run a model in the Stage sandbox
@@ -19,8 +19,6 @@ description: Use when trying a Screenplay model without building an application 
 
 The sandbox uses CLI and HTTP, not an application SDK.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
 ## When to use it
 
 | Need | Use |
@@ -30,6 +28,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Compare the model with behaviour recorded from an existing system | Journey replay in a session |
 | Decide whether a model is accepted | `cratis-screenplay-accept-model` |
 | Generate application files | `cratis-stage-render-slice` |
+| Run the model for real users without rendering | [Published mode and export](references/published-mode.md) |
 | Prove a built application | `cratis-platform-deliver-slice` or `cratis-platform-diagnose-slice` |
 | The model declares `authentication` or `onboarding` | Still `cratis run`; read `cratis-onboarding-runtime` first |
 

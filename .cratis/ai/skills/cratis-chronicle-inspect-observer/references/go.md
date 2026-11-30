@@ -86,6 +86,8 @@ for _, step := range steps {
 
 `jobs.Steps(ctx, jobID)` reads steps directly. For repeated reads, `h := job.Handle()` retains the scope and identity: `h.Get(ctx)` refreshes the snapshot and `h.Steps(ctx)` reads steps. A missing job is not a completed replay.
 
+To wait for a job outcome, stop, resume or delete a job, or read the kernel's open alert incidents for a failing observer, read [jobs and alerts](go-jobs-and-alerts.md).
+
 ## Not supported in this SDK
 
 - Observer running-state transition timestamp: `RunningState()` is a snapshot. Use timestamped operational logs for the transition; an attempt time or job status-change time dates a different event.

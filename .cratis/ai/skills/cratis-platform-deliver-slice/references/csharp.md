@@ -17,7 +17,8 @@ Names are illustrative (a parking office issuing permits); use the application's
 
 ## Setup
 
-- Start from the `cratis` template (`dotnet new cratis`, database MongoDB, PostgreSQL or MsSql) or follow
+- Start from the `cratis` template (`cratis new --language csharp -n <Name>`; `--database` picks
+  `mongodb`, `postgresql`, `mssql` or `sqlite`) or follow
   `cratis-platform-start-application`. The host calls `AddCratis` on the builder and `UseCratis` on the app.
 - The `Cratis` package adds global usings for Arc commands, queries, validation and authorization, Chronicle
   events, projections, reducers, reactors and read models, `Cratis.Concepts` and FluentValidation. Add

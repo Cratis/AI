@@ -66,6 +66,8 @@ For custom verification configure `authentication: [Roster.TokenHandler]` on the
 
 For an internal job, supply the least-privileged principal per call, e.g. `Cratis.Arc.execute(Roster.Arc, command, principal: worker)` where trusted job code constructs `worker = Cratis.Arc.Principal.new("roster-worker", "Roster worker", roles: ["staff"])`. Do not let external callers choose this identity. The normal declarations and filters still apply.
 
+In a policy, filter or handler read `ctx.principal`: `id`, `name`, `authenticated?`, `roles`, `claims` (a map) and `actor`. `Cratis.Arc.Principal.in_any_role?(principal, ["dispatcher", "supervisor"])` tests roles. In a delegated session the principal is the represented user and decides what the request may do; `Cratis.Arc.Principal.acted_on_behalf_of?(principal)` is true and `Cratis.Arc.Principal.actor(principal)` is who is acting, whose roles are never merged in. Record the actor for attribution; do not authorize from it. `Cratis.Arc.Principal.anonymous()` is the caller when nothing authenticated.
+
 ## Not supported in this SDK
 
 - **Undeclared-operation fallback evaluator, per-operation authentication schemes, guest named policies:** declare requirements explicitly; use a shared filter for an application baseline or guest-aware decision. Enforce credential source in the authenticating host. Protect non-Arc routes separately.

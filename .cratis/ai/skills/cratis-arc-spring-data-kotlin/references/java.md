@@ -311,6 +311,11 @@ NamingPolicy namingPolicy() {
 
 Use the Fundamentals types; the Arc types of the same names are deprecated. Mapped operations ignore this policy and follow `@Document`.
 
+- `CamelCaseNamingPolicy` (same package) pluralizes and camel-cases the collection name: `ParkingPermit` is stored in `parkingPermits`. Pass `false` to skip pluralization.
+- With the Chronicle integration next to the MongoDB integration, the same policy names the collection Chronicle projects each read model into, so projections write where Arc reads without configuration. The read model identifier is unaffected. An application that builds its own `ChronicleOptions` bean must pass the policy itself with `withReadModelNamingPolicy`.
+- Renaming does not move data. After a policy change, replay the projection (or migrate the documents) and remove the old collection yourself.
+- The policy is called on every lookup: keep `getReadModelName` cheap and deterministic.
+
 ## Store concepts
 
 Arc registers no persistence converters. Define one concrete, stateless mapping per concept before any template, repository or tenant unit is created.

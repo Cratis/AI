@@ -16,6 +16,12 @@ Run `./gradlew :rooms:generateArcProxies` before compiling the frontend. `build`
 
 Look for `ReserveRoom.ts`, the types its payload and response need, and folder indexes. Type-check against the generated imports, including `@cratis/arc` and `@cratis/arc.react`. Inspect command validation and typed results; snapshot queries fetch, observable queries subscribe. Collection helpers for sorting, paging and observable changes do not add server capabilities. If a contract is absent, check the producer's KSP output and dependency manifests rather than editing the client.
 
+## Wire types
+
+How scalars, dates, enums, polymorphic types and maps travel as JSON and appear in TypeScript, and how to keep the JSON mapper aligned, is in [java-wire-types.md](java-wire-types.md). Read it before putting an enum, an interface-typed property, a `Map` or a `long`/decimal value in a contract.
+
+A failed build reports `ARCKSP` codes; [java-diagnostics.md](java-diagnostics.md) lists every code with its cause and fix.
+
 ## Conditional Gradle options
 
 Endpoint settings describe the host, not just client preferences. For example, **only if these match the host**, use this block inside `cratisArc`:

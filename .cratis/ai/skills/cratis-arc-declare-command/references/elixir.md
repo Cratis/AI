@@ -54,7 +54,7 @@ end
 | --- | --- |
 | `:string`, `:integer`, `:float`, `:boolean`, `:map` | The matching JSON type. |
 | `:uuid`, `:date`, `:datetime` | String, `YYYY-MM-DD`, ISO 8601. |
-| `{:list, type}` | Array. Nested lists are not supported. |
+| `{:list, type}` | Array. Lists nest (`{:list, {:list, :integer}}`); the generated client converts the items of the outer list only, so nest JSON-native values. |
 | A `Cratis.Chronicle.Concept` module | The primitive it wraps. Use it for identities and other domain values. |
 | A module that uses `Cratis.Arc.Schema` | Object. |
 

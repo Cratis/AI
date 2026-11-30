@@ -21,6 +21,8 @@ Run the same command with `-check` before `./features/...` to detect stale files
 
 ## Declare and select the contract
 
+For the complete directive catalog, supplying method dependencies, generating service registrations from constructors and the `arc-vet` declaration checker, read [Go: generator directives, dependencies and the declaration checker](go-directives.md).
+
 For a snapshot, attach line directives to declarations in a selected package. For example:
 
 ```go

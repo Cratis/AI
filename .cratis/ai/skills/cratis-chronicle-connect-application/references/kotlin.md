@@ -1,5 +1,14 @@
 # Connect a Kotlin application
 
+## Contents
+
+- Standalone client
+- Transport
+- Client customization
+- Spring Boot
+- Startup errors and tracing
+- Not supported in this SDK
+
 Use the `io.cratis:chronicle` dependency and a reachable kernel. In Spring Boot use `io.cratis:chronicle-spring-boot-starter` instead and let the container own the client. Names below are illustrative.
 
 ## Standalone client
@@ -76,6 +85,21 @@ Inject `IEventStore`; it delegates to the store for the namespace resolved at us
 `cratis.chronicle.namespace-resolution.strategy` defaults to `FIXED`. Choose `AUTHENTICATION` for a trusted principal (`namespace-resolution.claim`, default `tenant_id`), `HTTP_HEADER` for a **validated** header (`namespace-resolution.http-header`, default `x-cratis-tenant-id`), or `SUBDOMAIN` for a validated host. Override `IEventStoreNamespaceResolver` for application policy. Do not treat a caller-selected header as authorization. Servlet integration supplies request unit-of-work, causation and security identity filters; resolve identity after authentication. Disable individual features with `cratis.chronicle.unit-of-work.enabled=false`, `cratis.chronicle.causation.enabled=false` or `cratis.chronicle.identity.enabled=false`. Do not assume servlet filters run on a reactive host.
 
 Outside the filters the SDK exposes `identityProvider.setCurrentIdentity(identity)`, `correlationIdManager.set(id)` and `causationManager.defineRoot(properties)`. Scope them to the work, then `clearCurrentIdentity()`, `clear()` and `clear()` respectively. Identity and causation are thread-local: do not assume they follow coroutine dispatcher changes.
+
+`store.identities.rename(subject, name)` changes the display name the kernel stores for an identity in this store and namespace; it does not change the `Identity` your process is currently using.
+
+`store.patterns` queries behavior the kernel has mined from recorded events; read [behavior patterns](kotlin-patterns.md) only when asked for that.
+
+## Startup errors and tracing
+
+| Thrown by `registerAll()`; only written to standard error by the automatic pass | React |
+| --- | --- |
+| `ArtifactActivationFailed` | A discovered class has no usable constructor: give it a no-argument constructor or defaults, or configure an `IArtifactActivator` that resolves its dependencies |
+| `ArtifactRegistrationFailed` | Some observers did not start; `failures` lists each `name` and `cause`. The others are running |
+| `ProjectionRegistrationNotApplied` | The kernel accepted a projection but could not apply it; read `failure` and fix the definition |
+| `ObserverHasNoHandlers`, `InvalidHandlerSignature` | A reactor or reducer has no handler, or a handler with parameters the client cannot supply; fix the method |
+
+The client emits OpenTelemetry spans under the `io.cratis.chronicle` scope with no client setup when the application runs the OpenTelemetry SDK: `Chronicle append <EventType>`, `Chronicle appendMany`, `Chronicle observe <EventType>`, `Chronicle reduce <EventType>` and the `observe batch` / `reduce batch` variants. A refused append or throwing handler ends its span with an error. An observation span is **not** a child of the append span; correlate them by the `chronicle.event_source_id` attribute or the correlation ID.
 
 ## Not supported in this SDK
 

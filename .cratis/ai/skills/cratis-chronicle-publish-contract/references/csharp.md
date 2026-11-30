@@ -81,6 +81,10 @@ Inspect `SourceEventStore`, `EventTypes`, `GenerationDelivery`, `EventTypePins` 
 
 `WithEventType("parcel-cleared")` selects by ID; `WithEventType("parcel-cleared", 1)` declares its generation. No explicit types expands to known registered IDs when built, not future discoveries. Compatibility (default) delivers the source generation if `tracking` registers it or migrates down to the highest compatible target generation. A type `tracking` has not registered skips that selection, but with persistent storage its inbox append fails and the partition retries until the type is registered there; keeping the shared contract in the consumer's discovered assemblies registers it. Missing compatibility or migration for a registered type parks its partition. Pinned delivery uses the same generation for live, catch-up and replay: register it on both sides. The generic call declares its CLR type's generation; an ID alone must resolve uniquely. Empty, unresolved or conflicting pins fail registration; fix schemas/migrations before recovering parked delivery.
 
+## Consumers that are not Chronicle stores
+
+- [Webhooks and external services](csharp-integrations.md): deliver events to an HTTP receiver, verify signed deliveries, and name endpoints the kernel may call.
+
 ## Not supported in this SDK
 
 - Discoverable standalone named subscription definitions: use the destination's startup `Subscribe` call, or implicit routing if observer discovery should own the feed. Do not register both.

@@ -222,7 +222,7 @@ For a readiness barrier, start consuming the watcher, await `watcher.subscribed`
 
 ## Operate
 
-For manual startup choose `await store.projections.registerModelBound(Order)` or `await store.projections.registerFor(Order, b => b.from(OrderPlaced), 'orders')`, not competing definitions. Discover variants together instead. `hasFor(id)` and `hasForModel(Order)` test local registration.
+For manual startup choose `await store.projections.registerModelBound(Order)` or `await store.projections.registerFor(Order, b => b.from(OrderPlaced), 'orders')`, not competing definitions. Discover variants together instead. `hasFor(id)` and `hasForModel(Order)` test local registration. The kernel applies an accepted registration in the background and the client waits for it; `ProjectionRegistrationNotApplied` means the kernel accepted the definition but could not apply it. Read its message, correct the definition and restart; do not retry unchanged.
 
 `store.projections`: `replay(projectionId)`, `replayForModel(Model)`, `getStateFor(projectionId)`, `getStateForModel(Model)`, `getFailedPartitionsForModel(Model)`, `getProjectionIdFor(Model)`, `registerModelBound(Model)` for a model discovery cannot see, and `query(declaration, eventSequenceId?)` for a bounded ad-hoc declaration query that stores nothing. The result’s `readModelEntries` are JSON strings; a preview stops at 1,000 matching events. Register graphs and query the graph sink instead. In text, set `automap` or `no automap` in a join’s `with` block to override its scope. Keep the declaration as the source of truth; code generation loses the override.
 
@@ -280,7 +280,7 @@ export class WorkItemTitleMapping {
 }
 ```
 
-Discover both shapes and the shared mapping. Fields set by the shared mapping must exist on each variant. Non-entry events update an existing row only. In a disposable namespace append `IssueCreated`, then `BuildCompleted`, and wait for delivery before asserting no `PullRequestItem` exists. Append `PullRequestCreated` then another `BuildCompleted`; confirm the row now exists with the new status.
+Discover both shapes and the shared mapping. Fields set by the shared mapping must exist on each variant. Registration fails with `VariantMustDeclareEntersOnEvent` for a variant without `@entersOn` and `GlobalHandlerPropertyNotOnVariant` for a shared field a variant lacks. A `@globalFor` class is merged into its variants, never registered as a projection of its own. Non-entry events update an existing row only. In a disposable namespace append `IssueCreated`, then `BuildCompleted`, and wait for delivery before asserting no `PullRequestItem` exists. Append `PullRequestCreated` then another `BuildCompleted`; confirm the row now exists with the new status.
 
 ## Graph projections
 

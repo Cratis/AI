@@ -1,12 +1,12 @@
 ---
 name: cratis-arc-invoke-command
-description: Use when a backend service, job or import must execute an existing Arc command, preflight it or interpret its result. Not for declaring the command, implementing a validator or binding a UI action.
+description: Use when a backend service, job, import or server-rendered screen must execute an existing Arc command in process, preflight it or interpret its result. Not for declaring the command, implementing a validator or binding a browser action through a generated client.
 compatibility: Requires an Arc backend with the command already declared.
 ---
 
 # Invoke an existing Arc command
 
-The command pipeline is the application entry point for a write. Calling the handler directly bypasses the checks that decide whether it may run and the machinery that processes what it returns. A command need not append events or return a payload to succeed.
+The command pipeline is the application entry point for a write. Calling the handler directly bypasses the checks that decide whether it may run and the machinery that processes what it returns. A command need not append events or return a payload to succeed. A server-rendered screen that executes commands in process, instead of through a generated client, uses the same pipeline; the language reference covers the binding where the SDK ships one.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 

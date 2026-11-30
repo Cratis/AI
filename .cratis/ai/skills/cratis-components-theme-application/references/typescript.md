@@ -7,6 +7,7 @@
 - Scheme and themed subtrees
 - Parts and pt
 - Renderer adapters and overlays
+- Topic references
 - Configuration helpers
 - When it goes off the usual path
 - Related skills
@@ -33,7 +34,7 @@ import 'reflect-metadata';
 import './index.css';
 ```
 
-- **Prefer the CSS file over TypeScript imports of the package sheets.** The stylesheet subpaths ship no type declarations, so `import '@cratis/components/tokens'` in a `.ts`/`.tsx` file fails type-checking. If you must import them from TypeScript, declare each subpath once in a project `.d.ts` (`declare module '@cratis/components/tokens';`, one line per subpath). Vite projects type the local `./index.css` import through `vite/client`; other setups add `declare module '*.css';`.
+- **Prefer the CSS file over TypeScript imports of the package sheets.** The stylesheet subpaths ship no type declarations, so `import '@cratis/components/tokens'` in a `.ts`/`.tsx` file can fail type-checking, depending on the TypeScript setup. If you import them from TypeScript anyway, declare each subpath once in a project `.d.ts` (`declare module '@cratis/components/tokens';`, one line per subpath). Vite projects type the local `./index.css` import through `vite/client`; other setups add `declare module '*.css';`.
 - **Per-area sheets** replace `styles` in the same file:
 
 ```css
@@ -209,6 +210,10 @@ const overlays: CratisOverlayEnvironment = {
 
 <CratisComponentsProvider value={value} overlayEnvironment={overlays}>{children}</CratisComponentsProvider>
 ```
+
+## Topic references
+
+- [Author a renderer adapter](typescript-adapter-authoring.md): edge case, for a design system that no published adapter covers. It covers the manifest, slot contracts, package metadata and the conformance runner.
 
 ## Configuration helpers
 

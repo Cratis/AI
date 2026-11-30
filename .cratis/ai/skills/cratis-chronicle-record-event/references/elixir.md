@@ -51,7 +51,7 @@ end
 - `Streams.reopen_scope(reason, scope)` reopens only a manual completion with exactly those dimensions. `{:error, :closed_by_event}` means a closing event owns the closure: append its configured reopening event instead (`cratis-chronicle-constrain-append`). `{:error, :not_completed}` means no exact manual closure exists; a broader covering closure is not reopened by a narrower scope.
 - `EventLog.redact(position, reason, opts)` targets one position; `EventLog.redact_for_event_source(gate_id, reason, types, opts)` targets a source. `EventLog.copy(gate_id, replacement_id, types, opts)` requests a copy; `types = []` means all types. Redaction is not a business correction.
 
-For historical ingestion and startup fixtures see [Import and seed](elixir-history.md).
+For historical ingestion and startup fixtures see [Import and seed](elixir-history.md). For identity, causation and correlation, owning a unit of work yourself, and the table of append errors with the reaction to each, see [Audit context, units of work and errors](elixir-context.md).
 
 ## Not supported in this SDK
 

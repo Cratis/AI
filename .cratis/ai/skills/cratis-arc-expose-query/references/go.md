@@ -10,9 +10,10 @@
 - Observable sources
 - Filters, renderers, interceptors and guards
 - Run a query in process
+- Errors to react to
 - Not supported in this SDK
 
-`ParkingPermit` and the other names below are illustrative; use the application's own domain language.
+`ParkingPermit` and the other names below are illustrative; use the application's own domain language. Read models and results follow the Arc JSON wire contract (field naming, nulls, enums, polymorphic fields) described in the Go wire reference of `cratis-arc-declare-command`.
 
 ## Declare a read model and its queries
 
@@ -178,6 +179,30 @@ permits, present := result.Data()
 ```
 
 Handle the Go error before reading the result, then check `result.IsSuccess()`. `Details()` supplies `CorrelationID`, `Paging`, validation findings and exception details. Distinguish `IsAuthorized()`, `IsValid()`, `HasExceptions()` and `IsReady()` before using data. `!present` means no data; an empty slice is an empty result. `queries.Subscribe` does the same for an observable query and calls a delivery function per result. `queries.RequestFor(args, parameters)` builds a typed request. Do not start a listener to exercise this boundary.
+
+For an observable query, `queries.Perform` returns the current snapshot, or a result with `IsReady()` false when nothing has been emitted yet. Build the request with `request.WithWait(queries.WaitOptions{ForFirstResult: true, Timeout: 5 * time.Second})` to wait for the first value instead (a zero timeout means 30 seconds, capped by the host's maximum wait).
+
+A custom collection source that computes its own differences can use `queries.ComputeChanges(previous, current)`: it returns the added, replaced and removed items, comparing by the exported `ID`/`Id` member and treating a nil `previous` as all-added. Registered collection queries do this automatically.
+
+## Errors to react to
+
+The result carries the caller-facing verdict; the Go error tells in-process code why. Test with `errors.Is` or `errors.As`.
+
+| Error | Meaning and reaction |
+|---|---|
+| `queries.ErrUnknownQuery` | No query has that fully qualified name. |
+| `*queries.ArgumentError` (`Name`, `Missing`) | A required argument is absent or malformed; the result is invalid for that member. |
+| `*queries.SortingError`, `queries.ErrInvalidSorting` | Unknown sort field or direction. |
+| `queries.ErrMalformedRequest` (`*queries.ReadError`) | The request syntax could not be read (400 over HTTP). |
+| `queries.ErrResponseType` | The registered result type is not the requested `R`, or a guard or renderer returned another shape. Fix the call or registration. |
+| `*queries.RegistrationError`, `ErrInvalidRegistration`, `ErrDuplicate`, `ErrMissingPerformer`, `ErrFrozen` | Registration is wrong, repeated, has no performer, or came after `Build`. Setup fails. |
+| `*queries.WaitTimeoutError` | No first value within the wait budget (408 over HTTP); also matches `context.DeadlineExceeded`. |
+| `queries.ErrCompletedWithoutResult` | The source completed before emitting anything. |
+| `queries.ErrObservationCapacity`, `ErrBaselineCapacity` | The configured limit on live observations or retained collection baselines is reached; raise the budget or shed load. |
+| `queries.ErrObservationsStopping` | The application is shutting down. |
+| `queries.ErrUnsupportedObservable` | An observable query was called through a borrowed-scope snapshot call, or `Subscribe` was called on a query that is not observable. |
+| `observable.ErrOverflow` (`*observable.PublishError`) | A slow subscriber's buffer filled and that subscriber was terminated; the publish may have reached the others, so do not blindly republish. |
+| `observable.ErrClosed` | Publish or subscribe after the subject was closed. |
 
 ## Not supported in this SDK
 

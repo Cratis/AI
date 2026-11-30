@@ -27,6 +27,7 @@ Not every SDK exposes every entry; your language reference states what is not su
 **Declaration and routing**
 
 - **Event identity:** register a schema under its type ID; pin the ID explicitly for shared contracts, collisions or renames.
+- **Payload shapes:** each SDK defines which field types an event may hold and how identifiers, dates, enums, geospatial and polymorphic values are stored. Use the SDK's typed values rather than strings or hand-written equivalents; an unsupported shape fails at registration, not at append. Treat an existing enum's member order and values as part of the contract: add new members at the end.
 - **Generation:** retain compatible changes within a generation; pair incompatible shapes with migrations (`cratis-chronicle-evolve-event`).
 - **Source ID:** use a typed identifier where available to keep instance keys distinct from stream IDs, subjects and type names.
 - **Declared source:** register a named source definition with optional description and concurrency dimensions; inspect definitions when resolving a route dynamically.
@@ -44,7 +45,7 @@ Not every SDK exposes every entry; your language reference states what is not su
 - **Mixed-source batch:** provide an ordered entry per event with its own source and routing metadata when one decision affects several histories in the same sequence.
 - **Operation builder:** accumulate writes grouped by source, inspect or clear the pending entries, then perform the batch when its membership is known.
 - **Occurred time:** override recording-time defaults for a fact known to have happened earlier; timestamp does not determine position.
-- **Correlation, causation and identity:** propagate the workflow identifier, causes and responsible identity when writing on behalf of another operation; keep these separate from business payload and retry keys.
+- **Correlation, causation and identity:** every stored event records which operation it belongs to (correlation ID), why it happened (causation chain) and who caused it (identity, with an on-behalf-of chain for delegation). Set them once where a request or background job enters; the client attaches them to every append in that context, and work that leaves that context (a new thread, process or independent task, depending on the runtime) must carry them explicitly. With no identity supplied the client records its predefined default, not a person. They are metadata, not authorization: keep them separate from business payload, retry keys and the personal-data subject. When the kernel authenticates the caller as a signed-in user, that user is recorded and a supplied identity is ignored. The API is in this skill's language reference or in the language reference of `cratis-chronicle-connect-application`.
 - **Static or supplied tags:** classify a type once or label a particular event or batch at append time for plain-tag selection.
 - **Named tags:** attach exact name/value metadata for matching pairs; never put secrets or erasable personal data in tags.
 - **Tag enrichment (C# only):** use ambient scopes or registered enrichers for additive cross-cutting named tags, not payload mutation.

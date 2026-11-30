@@ -38,4 +38,7 @@ Declare result shapes separately: `@ViewOf(Depot::class) data class DepotSummary
 
 Neo4j is the default graph sink. For disposable storage configure `withDefaultGraphSinkTypeId(WellKnownSinkTypes.IN_MEMORY_GRAPH)`. Verify assignment creates a relationship with the intended direction and release removes only that relationship.
 
+Declaration errors are thrown at registration: `NodeMustHaveExactlyOneKey`, `EdgeMustHaveOneSourceAndOneTarget`, `EdgeCanHaveOnlyOneIdentifyingKey`, `NestedObjectInGraph` (properties must be primitives or collections of primitives), `GraphElementCannotBeReadModel` (a node or edge also marked as a read model) and `UnknownGraphEventProperty`. A view that breaks a rule throws a subtype of `InvalidGraphView`; its `reason` names the rule and `view` the class.
+
+
 **Not supported in this SDK:** graph collection expansion, typed traversal execution and in-process graph scenarios. Supply individual relationship events, query the Neo4j sink with Cypher, and test against a running kernel.

@@ -8,6 +8,7 @@
 - Bulk work and partial settlement
 - View changes instead
 - Inspect and recover
+- Definition errors
 - Not supported in this SDK
 
 Use the Chronicle JVM client with a connected event store, registered `@EventType` classes and reactor artifacts discoverable by the host. Names below are illustrative. For an external effect that should happen only for new dispatches:
@@ -100,6 +101,20 @@ For best-effort notifications rather than durable event processing, implement `i
 ## Inspect and recover
 
 With `store` a `BlockingEventStore`, `FailedPartitionsJavaBridge.getFor(store.unwrap().getFailedPartitions(), DispatchNotices.class)` (`io.cratis.chronicle.java`) lists the reactor's failed partitions. Fix the cause, then `FailedPartitionsJavaBridge.retry(store.unwrap().getFailedPartitions(), DispatchNotices.class, partition)`. Only to deliberately abandon the backlog, `ObserversJavaBridge.fastForward(store.unwrap().getObservers(), DispatchNotices.class)` moves the reactor to the tail; inspect the returned `FastForwardResult`. This skips work rather than retrying it. The class overloads resolve the declared ID and sequence; each call also accepts the observer ID as a string, with an event sequence ID as an extra last argument for `retry` and `fastForward`.
+
+## Definition errors
+
+Registration rejects a mis-shaped reactor; fix the class instead of catching.
+
+| Exception | Cause |
+| --- | --- |
+| `ObserverHasNoHandlers` | No handler found: usually a missing `@EventType` on the event or a non-public method |
+| `InvalidHandlerSignature` | First parameter is an event, but another parameter is one the client cannot supply |
+| `EventTypeObservedByMoreThanOneMethod` | An event type reaches two methods (two batch methods, or batch plus per-event) |
+| `ObservesOnlyOnBatchMethods`, `BatchContextOnlyForBatchMethods` | `@Observes` or `BatchContext` on a per-event handler |
+| `BatchMethodObservesNothing`, `BatchMethodObservesUnknownEventType` | A batch method without `@Observes`, or naming a class without `@EventType` |
+| `InvalidBatchMethod` | A batch method with an unsupported parameter or return type |
+| `PartitionNotInBatch` | `fail`/`defer` called for a source the batch holds no events for (thrown while handling) |
 
 ## Not supported in this SDK
 

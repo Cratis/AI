@@ -54,3 +54,20 @@ Each line lists a component (or components with identical parts), then its `data
 - MarkdownEditor: root (disabled, invalid, readonly, busy), toolbar, format (disabled), toggle (pressed), textarea (disabled, invalid, readonly), preview, status, suggestions, suggestion (selected)
 - IconPicker: root (disabled, invalid, readonly, open), trigger (disabled, invalid, readonly, open), glyph, name, message, popover (open), dialog, title, close, search, clear, categories, category (selected), library, summary, status (loading), group, groupTitle, showAll, grid, tile (selected, disabled), tileIcon, tileName, provider, attribution
 - SchemaEditor: root (readonly), header, list, property, row (selected), leading, name, nameInput (invalid), badge, typeButton, menu, menuItem, required, key (pressed), generated (pressed), accessory, remove, protected, details, add, empty, message, footer
+
+## Component-specific attributes
+
+These are documented hooks next to the canonical states. Each is present only while it applies.
+
+| Component | Part | Attribute |
+| --- | --- | --- |
+| DatePickerInput / CalendarField | group | `data-empty` while the value is `null` |
+| DatePickerInput / CalendarField | segment | `data-type`: `day`, `month`, `year`, `hour`, `minute`, `dayPeriod` or `literal` |
+| NumberInput | step | `data-step`: `decrement` or `increment` |
+| ColorPickerField | root | `data-inline` when `inline` is set; no built-in style reads it |
+| OrderedItemEditor | item | `data-locked`, `data-dragging`, `data-drop-position` (`before` or `after`) |
+| PropertyControls | property | `data-property` (the property name), `data-kind` (the property kind) |
+| IconPicker | trigger | `data-missing` when the selection is absent from a ready catalog |
+| SchemaEditor | badge | `data-property-type` (the property's type), for per-type tinting |
+
+Other `data-*` attributes on the date picker's segments and calendar cells come from the underlying accessibility library and are not part of the contract.

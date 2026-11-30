@@ -70,7 +70,7 @@ The context describes the **whole page**: `observer_id`, `event_store`, `namespa
 
 ## Inspect and recover
 
-Use `Cratis.Chronicle.Observers.get_all()` to inspect ID, running state, last handled and next positions. Use `Cratis.Chronicle.FailedPartitions.get_for("carrier-notices")` before `Cratis.Chronicle.Observers.retry_partition(NotifyCarrier, source)`. Check the returned outcome, not just transport success. After correcting the cause use `clear_partition_quarantine(NotifyCarrier, source)` or `clear_observer_quarantine(NotifyCarrier)` on `Observers` for the corresponding quarantine. `Observers.fast_forward("carrier-notices")` deliberately skips pending events; it is not a retry.
+Use `Cratis.Chronicle.Observers.get_all()` to inspect ID, running state, last handled and next positions. Use `Cratis.Chronicle.FailedPartitions.get_for("carrier-notices")` before `Cratis.Chronicle.Observers.retry_partition(NotifyCarrier, source)`. Check the returned outcome, not just transport success. After correcting the cause use `clear_partition_quarantine(NotifyCarrier, source)` or `clear_observer_quarantine(NotifyCarrier)` on `Observers` for the corresponding quarantine. `Observers.fast_forward("carrier-notices")` deliberately skips pending events; it is not a retry. For every outcome value, removing an observer whose code is gone, and stopping or resuming jobs, see [Recover, skip and remove](elixir-recovery.md).
 
 ## React to a change in a view instead
 

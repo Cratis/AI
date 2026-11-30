@@ -68,7 +68,7 @@ A green `ReactorScenario` does not prove the application registers or subscribes
 
 ## ReactionSlice
 
-`ReactionSlice<TReactor>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape: `new ReactionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)`, `await Run()`, then chain `Then.ShouldHaveProducedEventsInOrder(...)`, `.ShouldHaveProducedEventsInAnyOrder(...)`, `.ShouldNotHaveProducedEvents()` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReactorScenario<T>` for services, read models or history. Use the scenario directly for redelivery, pages or stream coordinates.
+`ReactionSlice<TReactor>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape: `new ReactionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)`, `await Run()`, then chain `Then.ShouldHaveProducedEventsInOrder(...)`, `.ShouldHaveProducedEventsInAnyOrder(...)`, `.ShouldNotHaveProducedEvents()` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReactorScenario<T>` for services, read models or history. Use the scenario directly for redelivery, pages or stream coordinates. Disposing the slice disposes its scenario; later calls throw `SliceDisposed`.
 
 ## Occurrence scenario
 
@@ -101,6 +101,8 @@ scenario.ShouldHaveAppended<ImportCompleted>();
 
 The assertions are synchronous and read collected state; after mutating outside a delivery, await `StatusOf(id)` first.
 
-For a handler or command spec that only needs a context, build one: `new OccurrenceContextBuilder().For<ImportRequested>().WithIdempotencyId("import-42").BuildDetached()`. A detached context owns no lease. For a real lease use `await new OccurrenceContextBuilder(store.Time).For<ImportRequested>().WithIdempotencyId("import-42").RecordAndClaimIn(store)`. Further builder steps: `ForTrigger(id)`, `WithId`, `Kind`, `RecordedAt`, `DueAt`, `Attempt`, `Epoch`.
+For a handler or command spec that only needs a context, build one: `new OccurrenceContextBuilder().For<ImportRequested>().WithIdempotencyId("import-42").BuildDetached()`. A detached context owns no lease. For a real lease use `await new OccurrenceContextBuilder(store.Time).For<ImportRequested>().WithIdempotencyId("import-42").RecordAndClaimIn(store)`. Further builder steps: `ForTrigger(id)`, `WithId`, `Kind`, `RecordedAt`, `DueAt`, `Attempt`, `Epoch`. `RecordAndClaimIn` throws `OccurrenceContextCannotBeClaimed` unless attempt and epoch are at least 1 and the store holds no occurrence for that trigger yet; use a fresh store.
+
+**Older store (edge case).** `EventStoreForTesting.Capabilities` selects what the in-memory store advertises: `Current()` (default), `Old()` (no optional capabilities) or `Unknown()` (compatibility check skipped or failed). After `scenario.EventStore.Capabilities.Old()` or `Unknown()`, capability-gated operations fail closed, for example `unit.UseEffectReceipt(key)` throws `EffectReceiptsNotSupported`. Use it only to prove how the application reacts to such a store.
 
 The scenario replaces the background delivery shell with explicit calls. Restart, clustering and storage durability need a running store.

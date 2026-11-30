@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-type-discovery
-description: Use when a .NET component must act on every implementation of a contract (handler, filter, strategy or provider sets, or a dispatcher picking the one that applies), look types up by contract or full name, set up type discovery and convention-based registration in a host, or diagnose an implementation that discovery misses or cannot resolve. In TypeScript, Go, Kotlin, Java or Elixir, use it to find the explicit alternative, because only C# has a type universe. Not for deciding which application module may depend on which (use `cratis-application-growth`).
+description: Use when a .NET component must act on every implementation of a contract (handler, filter, strategy or provider sets, or a dispatcher picking the one that applies), look types up by contract or full name, set up type discovery and convention-based registration in a host, or diagnose an implementation that discovery misses or cannot resolve. In TypeScript, Go, Kotlin, Java or Elixir, use it to find the explicit alternative, because only C# has a type universe. In Go, also use it to wire services with the optional Fundamentals dependency-injection container (lifetimes, scopes, cleanup, registration errors). Not for deciding which application module may depend on which (use `cratis-application-growth`).
 license: MIT
 ---
 
@@ -22,7 +22,7 @@ When a project is built, a generator that ships in the Fundamentals package reco
 
 The same records drive two registration conventions: an interface named after a class (`IThing` → `Thing`) is bound to that class when no other type in the same project implements the interface, and each eligible concrete class is registered as itself. A lifetime marker on the class sets the lifetime for both.
 
-Only the C# SDK has this mechanism. Other SDKs discover their own framework artifacts (events, reactors, commands) by their own means, but none can enumerate the implementations of your contracts; each SDK's reference gives the alternative and the bounds of its artifact discovery. Python has no released Cratis SDK: keep an explicit list of implementations in that process instead.
+Only the C# SDK has this mechanism. Other SDKs discover their own framework artifacts (events, reactors, commands) by their own means, but none can enumerate the implementations of your contracts; each SDK's reference gives the alternative and the bounds of its artifact discovery. Where an SDK's Fundamentals package ships its own dependency-injection container instead (Go), that reference links to it; it resolves one service per type with a lifetime and a scope, never a set of implementations. Python has no released Cratis SDK: keep an explicit list of implementations in that process instead.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 

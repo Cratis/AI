@@ -65,6 +65,24 @@ if (job != null) {
 
 Job and step reads return summary responses. A recommendation is not a job; absence is not completion.
 
+## Operator changes (not inspection)
+
+These change kernel state. Run one only after the operator has chosen it from the evidence above.
+
+| Call | Effect |
+| --- | --- |
+| `store.jobs.stop(jobId)` / `resume(jobId)` / `delete(jobId)` | Stop, resume or delete one job in this store and namespace; the ID is a UUID string, anything else throws `IllegalArgumentException` |
+| `store.observers.remove(observerId)` | Remove an event-log observer whose declaring code is gone, for the whole store. Read model data and sink containers stay |
+
+`remove` returns an `ObserverRemovalResult`; act on `isRemoved` or `outcome`, never assume success:
+
+| `outcome` | Meaning |
+| --- | --- |
+| `Removed` | The observer and everything keyed to it is gone |
+| `ObserverNotFound` | No observer with that ID in the store |
+| `ObserverActive` | Still running in a namespace (`blockingNamespace`); stop the declaring application first |
+| `ObserverSubscribed` | A client is still subscribed in `blockingNamespace`; its declaring code is still deployed |
+
 ## Not supported in this SDK
 
 - Single-observer live subscription lookup, owner, subscribed type/generation list, state-change timestamp and replayability on observer rows — inspect the deployment and scoped Workbench diagnostics; do not infer these from a list row.

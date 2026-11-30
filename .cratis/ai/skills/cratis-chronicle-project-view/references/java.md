@@ -52,6 +52,19 @@ Inspect `FailedPartitionsJavaBridge.getFor(failedPartitions, projectionId)` when
 
 See [Graph declarations and views](java-graphs.md).
 
+## Definition errors
+
+Thrown while the definition is built or registered; fix the declaration.
+
+| Exception | Cause |
+| --- | --- |
+| `InvalidPropertyForType` | A model-bound annotation names a property that does not exist (names are unchecked strings) |
+| `UnknownReadModelProperty` | A builder call names a property the target type does not have |
+| `ChildrenOrderingAlreadyDefined`, `ConflictingChildrenOrdering` | A child collection given more than one ordering |
+| `VariantMustDeclareEntersOnEvent` | A variant without the event that activates it |
+| `GlobalHandlerPropertyNotOnVariant` | A shared (global) handler maps a property one variant lacks |
+| `ProjectionRegistrationNotApplied` | The kernel accepted the registration but could not apply it; read `failure` |
+
 ## Not supported in this SDK
 
 - No document builder for tags, pinned generation delivery (projections use compatibility delivery), container override, per-model named sink, indexes, query-only fields, event output or explicit initial state. Use store defaults, coordinate storage/index changes with the sink owner, keep query-only data in a response DTO and seed from creation events. Java field initializers are not the kernel seed.

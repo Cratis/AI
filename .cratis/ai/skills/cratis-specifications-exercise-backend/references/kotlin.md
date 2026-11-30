@@ -206,7 +206,7 @@ assertEquals(listOf("Ada"), state!!.guests)
 - Reducers only. Handlers are found by `@EventType` parameter and take one of these shapes: `(event)`, `(event, state)` or `(event, state, context)`. A handler may suspend.
 - `fold(eventSourceId, vararg events)` returns the state, or `null`. Calling it again continues from the previous state for that source. Sources never share state.
 - `stateFor(eventSourceId)`, `eventSourceIds()`, `eventLog` and `reset()`.
-- Batch reducers (an `EventBatch` parameter) are called once per `fold`. A failed partition rethrows its error. A deferred partition throws `ReducerDeferred`. Neither writes state.
+- Batch reducers (an `EventBatch` parameter) are called once per `fold`. A failed partition rethrows its error. A deferred partition throws `ReducerDeferred` (`eventSourceId`, `retryAfter`). Neither writes state.
 - There is no initial-state seed. To start from a non-default state, call the handler directly with that state.
 
 ## Reactor scenario
@@ -238,4 +238,5 @@ To prove delivery, wait with a deadline for an application or host notification 
 
 - `shouldFail()` alone also passes when the command was unauthorized or a read model was missing. Pin the stage with `shouldBeAuthorized().shouldBeInvalid()`, or assert the exact validation, constraint or concurrency refusal.
 - `shouldHaveAppendedEvent` fails when two events of the type were appended for that source. Use `appendedEvents` in that case.
+- A setup mistake throws `ScenarioSetupException` before any pipeline runs: a command or query the module does not contain, a stale generated module, or `extension<T>()` (and so `chronicle()`) without its extender on the test classpath. Fix the setup; it is never a result to assert.
 - The scenario's event store implements only the event log. A handler that reaches other `IEventStore` members gets `UnsupportedOperationException`.

@@ -68,6 +68,8 @@ Use `await client.GetEventStores(ct)` and `await store.GetNamespaces(ct)` for ro
 
 - [Transport and credentials](csharp-transport.md) — URI, authentication, trust, timeouts and session settings.
 - [Registration and workload policy](csharp-workload.md) — discovery, delivery, transaction and operational defaults.
+- [Client services](csharp-services.md) — injectable services, the event store's members, identity and causation, connection failures and federation management.
+- [Behavior patterns](csharp-patterns.md) — ask what a user or scope usually does.
 
 ## Not supported in this SDK
 

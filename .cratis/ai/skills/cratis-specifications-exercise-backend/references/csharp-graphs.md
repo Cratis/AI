@@ -28,6 +28,8 @@ await scenario.Append(parcelId, new ParcelRouted(depotId));
 
 Assert absence too: after a removal, `Node<T>(key)` returns `null`.
 
+`NoGraphDeclaresElement` (a node label or edge type no discovered graph declares) and `NoGraphWithName` (a view queries a graph the scenario does not run) both mean discovery did not find the node and edge types or the graph projection: make them discoverable, or list them in explicit `Defaults`.
+
 ## Substitute the graph in an application spec
 
 For code that reads through `IGraph` (package `Cratis.Arc.Neo4j.Chronicle.Testing`), replace it in the spec's service collection:

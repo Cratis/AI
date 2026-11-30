@@ -51,7 +51,7 @@ val totpSeed = GenerateValue.bytes(20, ValueEncoding.BASE32) // 32 characters pe
 val ticket = GenerateValue.integer(100_000, 999_999)
 ```
 
-Limits: TypeID prefix empty or at most 63 lowercase letters and underscores, starting and ending with a letter; NanoID size 1–256 and alphabet 2–256 distinct printable ASCII characters; `bytes` count 1–512.
+Limits: TypeID prefix empty or at most 63 lowercase letters and underscores, starting and ending with a letter; NanoID size 1–256 and alphabet 2–256 distinct printable ASCII characters; `bytes` count 1–512; `integer` needs `minimum` ≤ `maximum`.
 
 ## Generation context
 

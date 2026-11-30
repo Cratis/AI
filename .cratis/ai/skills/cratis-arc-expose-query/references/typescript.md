@@ -302,7 +302,8 @@ builder.add(TrimZone);
 - Matches the exact runtime class of the top-level result, each array item and each `queryPage` item; not nested instances.
 - Return a replacement; never mutate a model another subscriber may share.
 - A failed interception fails the result.
-- `interceptRawDocument(document, provenance)` handles explicitly marked untyped documents of the registered model; omission fails closed for such documents. Never pass a protected raw document through unchanged.
+- `interceptRawDocument(document, provenance)` handles untyped documents that a query marked with `markRawReadModelDocument(document, { model, tenantId, subject })`; omission fails closed for such documents. A marked document may only be the top-level result, an array item or a `queryPage` item. Never pass a protected raw document through unchanged.
+- An interceptor registered as a service under its own token is added with `builder.addReadModelInterceptor(token)` instead of `builder.add(Class)`.
 - Implement the optional `isReleased(model)` to make Arc fail any result that contains an unreleased instance of the model, wherever it appears.
 
 ## Emission guards

@@ -56,7 +56,7 @@ try {
 }
 ```
 
-Alternatively `beginImport(savedId)` reattaches. Skip the first `session.eventsAcknowledged` entries of the identical ordered input before `add` on reattach. `add` accepts `Flow`, `Sequence` or `Iterable`; collect `session.progress` for kernel counts. `close()` releases local resources without abandoning an open import; use `abandon()` to stop it deliberately, not to roll back durable events. `ImportOptions.importId` supplies a stable session identity. Defaults: wait for commit, four chunks in flight, five chunk attempts, no client event-count cap. Tune `maxChunksInFlight`, `maxChunkAttempts` and `maxEventsPerChunk` for load; `waitForCommit = false` can return before terminal success.
+Alternatively `beginImport(savedId)` reattaches. Skip the first `session.eventsAcknowledged` entries of the identical ordered input before `add` on reattach. `add` accepts `Flow`, `Sequence` or `Iterable`; collect `session.progress` for kernel counts. `close()` releases local resources without abandoning an open import; use `abandon()` to stop it deliberately, not to roll back durable events. `ImportOptions.importId` supplies a stable session identity. Session failures throw: `ImportCouldNotBegin` (cannot start or reattach, for example an unknown ID or another sequence), `ImportChunkRefused` (the kernel refused a whole chunk), `ImportWasAbandoned` (use after `abandon()`) and `ImportsNotSupported` (the kernel has no import support). Defaults: wait for commit, four chunks in flight, five chunk attempts, no client event-count cap. Tune `maxChunksInFlight`, `maxChunkAttempts` and `maxEventsPerChunk` for load; `waitForCommit = false` can return before terminal success.
 
 ## Inspect the intended history
 

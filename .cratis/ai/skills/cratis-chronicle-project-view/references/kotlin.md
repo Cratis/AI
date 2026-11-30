@@ -56,6 +56,19 @@ With `val rm = store.readModels`, use suspend reads in a coroutine:
 - `store.projections.query("from TicketOpened\n    set title to subject")` previews a declaration against the event log without registering it. Supply `eventSequenceId` for another sequence. Match `ProjectionQueryResult.Projected` (`entries` JSON or `instancesOf(Ticket::class)`) vs `Invalid` (`errors` with line, column and message). Register graphs and query the graph sink instead. In text, set `automap` or `no automap` in a join’s `with` block to override its scope. Keep the declaration as the source of truth; code generation loses the override.
 - Inspect `store.observers.getAll()` and `store.failedPartitions.getFor("OpenTickets")` when a view lags. `store.observers.fastForward("OpenTickets")` intentionally abandons backlog; do not use it to repair a mapping.
 
+## Definition errors
+
+Thrown while the definition is built or registered; fix the declaration.
+
+| Exception | Cause |
+| --- | --- |
+| `InvalidPropertyForType` | A model-bound annotation names a property that does not exist (names are unchecked strings) |
+| `UnknownReadModelProperty` | A builder call names a property the target type does not have |
+| `ChildrenOrderingAlreadyDefined`, `ConflictingChildrenOrdering` | A child collection given more than one ordering |
+| `VariantMustDeclareEntersOnEvent` | A variant without the event that activates it |
+| `GlobalHandlerPropertyNotOnVariant` | A shared (global) handler maps a property one variant lacks |
+| `ProjectionRegistrationNotApplied` | The kernel accepted the registration but could not apply it; read `failure` |
+
 ## Not supported in this SDK
 
 - No document builder for projection tags, pinned generation delivery (projections use compatibility delivery), per-projection container, model indexes, event output, or per-stream passive configuration. Use store configuration or backing-store indexes where appropriate; use an owning service with the required declaration surface otherwise. `@NoAutoMap` excludes a mapping, not a field from the query contract.

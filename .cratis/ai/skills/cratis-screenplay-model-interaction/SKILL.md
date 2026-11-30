@@ -153,7 +153,7 @@ Use [Decision inputs](references/decision-inputs.md) to separate user input from
 
 ### Shell: layouts, templates, outlets and contributions
 
-See [Shell and design](references/shell-and-data.md) for the shell skeleton and target checks.
+See [Shell and design](references/shell-and-data.md) for the shell skeleton, root template options and target checks.
 
 - `layout <Name>` (top level) — slots `<name> [page|pane|panel] [routed [by <p>]] [primary] [optional]`, `slot <name>` (a fill point for components), plus `category <name>`, `type <name>`, `exposes <name> [<Type>]`, outlets, `arrangement`, `scopes` and interactions. A layout a profile uses as root template needs a `content` slot.
 - `screen template <Name>` (in a module) — `fits slot <s>`, slots, outlets, `display "…"`, `description "…"`, `scopes <scope>, …` (`application`, `module`, `feature`, `subfeature`, `slice [statechange|stateview]`) or `scopes none`, and `content <slot>` holding screen directives the template itself renders in one of its slots.

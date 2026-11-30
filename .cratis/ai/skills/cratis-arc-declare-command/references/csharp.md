@@ -47,7 +47,7 @@ Decide where each part of the work goes before writing `Handle`:
 | The one change the command is named for | `Handle`, through the owning service or a returned event |
 | A further side effect (audit entry, notification, external call) | A returned `ICommandOperation`, in a tuple beside the response |
 
-To record events instead of calling a service, read [Chronicle commands](csharp-chronicle.md). To expose a command from an MVC controller, read [controller commands](csharp-controller.md).
+To record events instead of calling a service, read [Chronicle commands](csharp-chronicle.md). To decide from the raw events of a stream or through an aggregate root, read [decide from event history](csharp-history.md). To expose a command from an MVC controller, read [controller commands](csharp-controller.md).
 
 ## What `Handle` may return
 
@@ -167,6 +167,7 @@ Failures when the state cannot be loaded. The first two are client-input failure
 | `AmbiguousReadModelLookup` | Chronicle read model: several command properties have the model's key type. | Select one with `[LookUpBy(nameof(...))]`. |
 | `InvalidLookUpBy` | `[LookUpBy]` names a missing property, sits on a non-read-model parameter, combines the property and provider forms, or `Provide` supplies a value for a caller-keyed parameter. | Use exactly one lookup form on a read-model parameter and let Arc load it. |
 | `CommandReadModelKeysMissing` | Chronicle read model: the generated key metadata for the command or read model is absent while generated metadata is required. That is the default, and always the case where dynamic code is unavailable. | Enable the Arc source generator in the project that declares the type. Setting `ReadProtection:RequireGeneratedMetadata` to `false` instead falls back to reflection with a warning, only on a runtime that supports dynamic code. |
+| `ProtectedReadModelKeyAccessorMissing` | Chronicle read protection: a key is a custom record or class (not a scalar, concept or tuple) that the source generator could not describe, for example a partial or external type. | Before the host starts, call `ProtectedReadModelKeyAccessors.Register<WarehouseKey>(new(nameof(WarehouseKey.Warehouse), key => key.Warehouse), new(nameof(WarehouseKey.Section), key => key.Section))` (`Cratis.Arc.Chronicle.ReadModels`) with every public readable instance property, once per concrete type. Prefer a concept or scalar key. |
 
 A spec that only asserts "the command was refused" also passes on `DependencyUnavailable`, where no rule ran. Assert the specific rule failure.
 
