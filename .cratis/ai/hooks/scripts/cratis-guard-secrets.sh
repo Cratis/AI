@@ -52,39 +52,73 @@ emit_target() {
     case "$1" in *'
 '*) printf 'E\n' ;; *) printf 'P:%s\n' "$1" ;; esac
 }
-link_chain_targets() {
-    local current="$1" hops=0 target parent
-    while [ -L "$current" ]; do
-        hops=$((hops + 1))
-        [ "$hops" -le 16 ] || { printf 'E\n'; return; }
-        target="$(readlink -- "$current")" || { printf 'E\n'; return; }
-        case "$target" in
-            /*) current="$target" ;;
-            *) parent="${current%/*}"; [ "$parent" != "$current" ] || parent=.; current="$parent/$target" ;;
+# Walk components in filesystem order. Relative link targets start at their physical
+# containing directory, and .. steps back from the directory actually reached.
+resolve_link_path() {
+    local remaining="$1" required="$2" tail="$3" part candidate target addressed suffix
+    case "$remaining" in /*) resolved='' ;; esac
+    case "$remaining" in */) remaining+=. ;; esac
+    while [ -n "$remaining" ]; do
+        part="${remaining%%/*}"
+        case "$remaining" in */*) remaining="${remaining#*/}" ;; *) remaining='' ;; esac
+        [ -n "$part" ] || continue
+        if [ ! -d "${resolved:-/}" ]; then [ "$required" = 0 ]; return; fi
+        [ -x "${resolved:-/}" ] || return 1
+        case "$part" in
+            .) continue ;;
+            ..) resolved="${resolved%/*}"; continue ;;
         esac
-        emit_target "$current"
+        candidate="$resolved/$part"
+        if [ -L "$candidate" ]; then
+            hops=$((hops + 1))
+            [ "$hops" -le 16 ] || return 1
+            # The sentinel keeps command substitution from stripping newlines in a target.
+            target="$(readlink -n -- "$candidate" 2>/dev/null && printf '.')" || return 1
+            target="${target%.}"
+            case "$target" in /*) addressed="$target" ;; *) addressed="$resolved/$target" ;; esac
+            suffix="${remaining:+/$remaining}$tail"
+            emit_target "$addressed$suffix"
+            resolve_link_path "$target" 1 "$suffix" || return 1
+            emit_target "${resolved:-/}$suffix"
+        elif [ -e "$candidate" ]; then
+            resolved="$candidate"
+        else
+            # Ordinary words can name a path that does not exist yet; a link's own target cannot.
+            [ "$required" = 0 ] || return 1
+            resolved="$candidate${remaining:+/$remaining}"
+            return 0
+        fi
     done
+    return 0
 }
 linked_targets_word() {
-    local word="$1" directory resolved logical
+    local word="$1" resolved="${physical_cwd%/}" hops=0
     [ -n "$word" ] || return 0
     case "$word" in
         --*) return 0 ;;
         -?*) word="${word#-?}"; [ -n "$word" ] || return 0 ;;
     esac
-    if [ -L "$word" ]; then link_chain_targets "$word"; return; fi
-    case "$word" in */*) ;; *) return 0 ;; esac
-    directory="${word%/*}"; [ -n "$directory" ] || directory=/
-    [ -d "$directory" ] || return 0
-    resolved="$(cd -P -- "$directory" 2>/dev/null && pwd -P)" || return 0
-    logical="$(cd -- "$directory" 2>/dev/null && pwd)" || return 0
-    [ "$resolved" != "$logical" ] || return 0
-    resolved="$resolved/${word##*/}"
-    emit_target "$resolved"
-    link_chain_targets "$resolved"
+    case "$word" in /*) ;; *) [ "$cwd_available" = 1 ] || return 0 ;; esac
+    if resolve_link_path "$word" 0 ''; then
+        [ "$hops" -eq 0 ] || emit_target "${resolved:-/}"
+    else
+        printf 'E\n'
+    fi
 }
 unset CDPATH
-cd -- "$1" 2>/dev/null || exit 0
+cwd_available=1
+cd -- "$1" 2>/dev/null || cwd_available=0
+physical_cwd="$(pwd -P && printf '.')" || { printf 'E\n'; exit 0; }
+physical_cwd="${physical_cwd%$'\n.'}"
+if [ "$cwd_available" = 0 ]; then
+    # An ordinary missing cwd has no relative operands to probe. Broken links or
+    # inaccessible components still fail closed, and absolute operands are still checked.
+    resolved="${physical_cwd%/}" hops=0
+    if ! resolve_link_path "$1" 0 '' || [ -e "${resolved:-/}" ]; then
+        printf 'E\n'
+        exit 0
+    fi
+fi
 shift
 [ "$#" -le 5000 ] || { printf 'E\n'; exit 0; }
 for link_word in "$@"; do linked_targets_word "$link_word"; done
