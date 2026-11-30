@@ -52,6 +52,11 @@ public record SeedAgent(LanguageModelPurpose Purpose, AgentName Name, AgentDescr
     /// <returns>The events - none when the purpose already has an agent.</returns>
     public Result<IEnumerable<object>, ValidationResult> Handle(SeededAgentPresence? current)
     {
+        if (!StartupSeedingScope.IsActive)
+        {
+            return ValidationResult.Error("This command can only run during startup seeding");
+        }
+
         if (current is not null)
         {
             return Result<IEnumerable<object>, ValidationResult>.Success([]);

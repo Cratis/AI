@@ -12,8 +12,12 @@ public class and_the_provider_already_exists : Specification
 
     Result<IEnumerable<object>, Cratis.Arc.Validation.ValidationResult> _result;
 
-    void Because() => _result = new AddSeededOpenAIProvider(_providerId, "OpenAI", new AIProviderApiKey("sk-other"))
-        .Handle(new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, new AIProviderApiKey("sk-existing")));
+    void Because()
+    {
+        using var scope = StartupSeedingScope.Begin();
+        _result = new AddSeededOpenAIProvider(_providerId, "OpenAI", new AIProviderApiKey("sk-other"))
+            .Handle(new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, new AIProviderApiKey("sk-existing")));
+    }
 
     [Fact] void should_succeed() => _result.IsSuccess.ShouldBeTrue();
 

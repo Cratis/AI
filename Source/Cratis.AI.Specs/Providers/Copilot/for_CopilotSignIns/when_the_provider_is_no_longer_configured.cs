@@ -6,7 +6,7 @@ namespace Cratis.AI.Providers.Copilot.for_CopilotSignIns;
 public class when_the_provider_is_no_longer_configured : given.a_sign_in
 {
     void Establish() => _current = null;
-    Task Because() => SignIn();
+    Task Because() => CompleteSignIn();
 
-    [Fact] void should_preserve_the_recording_handlers_validation() => _events.Single().Event.ShouldBeOfExactType<CopilotSignInCompleted>();
+    [Fact] void should_not_record_success_or_failure() => _events.ShouldBeEmpty();
 }

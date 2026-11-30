@@ -23,34 +23,18 @@ internal sealed class DockerWorkerSecrets(IDockerClient client, string container
     /// <param name="job">The payload to deliver.</param>
     /// <returns>The files to deliver.</returns>
     /// <exception cref="DockerWorkerLaunchFailed">The payload is invalid.</exception>
-    internal static IReadOnlyDictionary<string, string> BuildPayload(WorkerJob job)
-    {
-        var files = new Dictionary<string, string>
-        {
-            [WorkerSecrets.FileName] = WorkerSecrets.Render(job.Secrets),
-            [WorkerPromptFile.FileName] = WorkerPromptFile.Clamp(job.EnvironmentVariables.GetValueOrDefault(WorkerPromptFile.LegacyVariableName, string.Empty))
-        };
-        foreach (var (name, content) in job.ConfigurationFiles ?? new Dictionary<string, string>())
-        {
-            if (!IsConfigurationName(name))
-            {
-                throw new DockerWorkerLaunchFailed();
-            }
-            files.Add(name, content);
-        }
-        return files;
-    }
+    internal static IReadOnlyDictionary<string, string> BuildPayload(WorkerJob job) =>
+        WorkerFilePayload.Build(job, () => new DockerWorkerLaunchFailed("A worker configuration filename is invalid or reserved; no container was created."));
 
     /// <summary>
     /// Installs and verifies the payload before releasing the entrypoint gate.
     /// </summary>
-    /// <param name="job">The payload to deliver.</param>
+    /// <param name="files">The validated files to deliver.</param>
     /// <returns>The delivery task.</returns>
-    internal async Task Inject(WorkerJob job)
+    internal async Task Inject(IReadOnlyDictionary<string, string> files)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(20));
-        var files = BuildPayload(job);
 
         // Exec resolves paths inside the mounted container namespace; no archive API or layer write.
         await Execute($"test ! -L {WorkerSecrets.Directory} && test \"$(/usr/bin/stat -f -c %T {WorkerSecrets.Directory})\" = tmpfs && test \"$(/usr/bin/stat -c %u:%a {WorkerSecrets.Directory})\" = 1655:700 && test ! -L {WorkerSecrets.DockerReadyDirectory} && test \"$(/usr/bin/stat -f -c %T {WorkerSecrets.DockerReadyDirectory})\" = tmpfs && test \"$(/usr/bin/stat -c %u:%a {WorkerSecrets.DockerReadyDirectory})\" = 0:755 && test ! -w {WorkerSecrets.DockerReadyDirectory} && test ! -e {WorkerSecrets.DockerReadyPath}", deadline.Token);
@@ -65,15 +49,6 @@ internal sealed class DockerWorkerSecrets(IDockerClient client, string container
         // the container, but cannot promise that a worker did not briefly observe the committed marker.
         await Execute($"umask 077; printf 'ready\\n' > {WorkerSecrets.DockerPendingReadyPath} && /usr/bin/chmod 0444 {WorkerSecrets.DockerPendingReadyPath} && /usr/bin/mv {WorkerSecrets.DockerPendingReadyPath} {WorkerSecrets.DockerReadyPath}", deadline.Token, user: "0:0");
     }
-
-    static bool IsConfigurationName(string name) => name switch
-    {
-        "" or "." or ".." or WorkerSecrets.PendingReadyFileName or WorkerSecrets.FileName or WorkerSecrets.ReadyFileName or WorkerPromptFile.FileName => false,
-        { Length: > 100 } => false,
-        _ => name.All(IsFileNameCharacter)
-    };
-
-    static bool IsFileNameCharacter(char character) => char.IsAsciiLetterOrDigit(character) || character is '.' or '_' or '-';
 
     async Task WriteFile(string name, string content, CancellationToken token)
     {

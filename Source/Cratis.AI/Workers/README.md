@@ -99,3 +99,17 @@ privileged mode, drop all capabilities, and set `no-new-privileges`; set `false`
 writes and verification run as UID/GID 1655. The final marker publication exec runs as root, writing
 only its root-owned mount and requiring no added capabilities. Prove compatibility with the actual
 worker images end to end before enabling this. Kubernetes security configuration is unchanged.
+
+## Kubernetes launch and cleanup
+
+The Job name still identifies the session. A dispatch creates it suspended to reserve that name
+before creating its files. Each dispatch uses a distinct `worker-files-<id>` Secret referenced by
+the Job's volume. The Secret belongs to the Job's UID from creation, and only that reservation
+can be activated. A failed delivery leaves the reservation suspended; a later dispatch can
+remove it once `StuckWorkerGrace` elapses. Kubernetes garbage collection removes Job-owned
+Secrets, including legacy session-named Secrets that already have a Job owner reference. A
+legacy orphan without proven ownership is left alone rather than deleted by name.
+
+Before rollout, quiesce old dispatchers for the worker namespace, which still delete resources
+by session name. Check that host resource filters recognize the Secret's new name or existing
+management label, and that existing Job patch permission also allows unsuspending the Job.

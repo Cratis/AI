@@ -287,6 +287,7 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
 
     async Task<WorkerLaunchOutcome> Start(IDockerClient client, WorkerJob job, HostWorkspaceVerdict verdict, CancellationToken cancellationToken)
     {
+        var files = DockerWorkerSecrets.BuildPayload(job);
         await PullImage(client, job, cancellationToken);
         if (!TryPrepareCache(job, verdict.Path is not null, out var cacheBinds)) return WorkerLaunchOutcome.InvalidCache;
 
@@ -313,7 +314,7 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
             {
                 throw new DockerWorkerLaunchFailed();
             }
-            await new DockerWorkerSecrets(client, response.ID, cancellationToken).Inject(job);
+            await new DockerWorkerSecrets(client, response.ID, cancellationToken).Inject(files);
         }
         catch (Exception)
         {
