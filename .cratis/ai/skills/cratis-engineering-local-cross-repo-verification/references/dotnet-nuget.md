@@ -3,8 +3,6 @@
 
 # .NET and NuGet
 
-Before running the commands, set `scratch` to an absolute path under the repository’s ignored `.ai-work` directory. Create it first and confirm it is ignored; never run the commands with `scratch` unset.
-
 ## Contents
 
 - CPM overlay
@@ -15,6 +13,8 @@ Before running the commands, set `scratch` to an absolute path under the reposit
 - Mixed-version compositions (opt-in)
 - Non-CPM escape
 - Restoration and drift
+
+Before running the commands, set `scratch` to an absolute path under the repository’s ignored `.ai-work` directory. Create it first and confirm it is ignored; never run the commands with `scratch` unset.
 
 ## CPM overlay
 
