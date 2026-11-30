@@ -11,7 +11,7 @@
 ## Setup
 
 - Artifact `io.cratis.stage:stage-extensions`, package `io.cratis.stage.extensions`, JVM 17. It is not in a Maven repository: depend on a local clone of the Stage repository through a Gradle composite build (`includeBuild` of its Kotlin SDK folder in `settings.gradle.kts`, then `implementation("io.cratis.stage:stage-extensions")`). The scaffold's scripts do this from `CRATIS_STAGE_SDK`.
-- Scaffold with `cratis extension new --backend kotlin`. The contract declares `backend runtime jvm 17 assembly "backend/<Name>.jar"`.
+- Scaffold with `cratis extension new --backend kotlin`. The contract declares `backend runtime jvm <version> assembly "backend/<Name>.jar"`.
 
 ## Backend API
 

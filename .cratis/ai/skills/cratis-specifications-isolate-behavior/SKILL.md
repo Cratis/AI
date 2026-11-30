@@ -45,7 +45,7 @@ Names such as parcel, tariff and dispatcher are illustrative; use the applicatio
 ## Default path
 
 1. **Choose the boundary.** Confirm the subject can be called directly; otherwise switch to `cratis-specifications-exercise-backend`. Done when the behavior can be stated as one sentence about one call.
-2. **Choose the project.** Reuse the existing spec project and its framework adapter. A new project uses the xUnit v3 adapter; see Choose the package in your language reference. Done when the project builds with exactly one Cratis Specifications adapter or runner package.
+2. **Choose the project.** Reuse the existing spec project and its framework adapter. A new project uses the xUnit adapter; see Choose the package in your language reference. Done when the project builds with exactly one Cratis Specifications adapter or runner package.
 3. **Place the file.** Use `for_<Subject>/when_<behavior>`; with several outcomes, make `when_<behavior>/` a folder with one file per condition. Done when the path reads as one sentence and contains only one `when_`.
 4. **Arrange the context.** Put shared setup in `given/`, layered from `all_dependencies` (substitutes every collaborator) to `a_<subject>` (builds the subject). Substitute only collaborators the application owns, and prefer a real implementation to configuring a substitute's defaults. Use literal inputs, and inject clocks and random values. Done when the context contains setup only.
 5. **Act once.** In the specification, perform exactly one call and keep its result or captured exception in a field. Done when no fact calls the subject.
@@ -148,7 +148,7 @@ Analyzers ship with the library and run by default. Fix the cause; lower one rul
 
 ### Project, runner and run options (see Choose the package, Run and select, Native runner, Project switches, Diagnose slow specs, and Shared resources)
 
-- **Framework adapter:** exactly one package for xUnit v3 (the default for a new project), xUnit v2, NUnit 4, NUnit 5 or TUnit. Match the runner the project already uses. The adapter generates the framework registration; a hand-written one conflicts.
+- **Framework adapter:** exactly one package for xUnit (the default for a new project), NUnit or TUnit. Match the runner the project already uses. The adapter generates the framework registration; a hand-written one conflicts.
 - **Native runner:** no third-party framework, with compile-time discovery, facts found by name, parallel classes and concurrent facts. Choose it for a new suite that needs fast startup or documentation reports. It does not support parameterized cases, framework fixtures, traits or categories, or a per-fact lifecycle.
 - **Select by tree path (native):** the assembly, namespace, class and fact code names, with wildcards.
 - **Select by identifier (native):** one class or fact by its stable identifier; unsupported filter types fail instead of running everything.

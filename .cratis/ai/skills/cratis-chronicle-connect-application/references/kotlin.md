@@ -1,6 +1,6 @@
 # Connect a Kotlin application
 
-Use JDK 17 or later, the `io.cratis:chronicle` dependency and a reachable kernel. In Spring Boot use `io.cratis:chronicle-spring-boot-starter` instead and let the container own the client. Names below are illustrative.
+Use the `io.cratis:chronicle` dependency and a reachable kernel. In Spring Boot use `io.cratis:chronicle-spring-boot-starter` instead and let the container own the client. Names below are illustrative.
 
 ## Standalone client
 

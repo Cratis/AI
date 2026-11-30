@@ -3,7 +3,7 @@
 ## Contents
 
 - Choose the package
-- Default project: xUnit v3
+- Default project: xUnit
 - Run and select
 - Skip a fact
 - Native runner
@@ -20,15 +20,13 @@ Reference exactly one specification package. Each brings `Cratis.Specifications`
 | Package | Also reference | Use when |
 | --- | --- | --- |
 | `Cratis.Specifications.XUnit.v3` | `xunit.v3.mtp-off`, `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` (or the MTP-enabled `xunit.v3`); set `OutputType` to `Exe` | Default for a new spec project |
-| `Cratis.Specifications.XUnit` | `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` | The project already runs xUnit v2 |
-| `Cratis.Specifications.NUnit` | `Microsoft.NET.Test.Sdk`, `NUnit3TestAdapter` | The project already runs NUnit 4 |
-| `Cratis.Specifications.NUnit5` | `Microsoft.NET.Test.Sdk`, `NUnit3TestAdapter` | The project already runs NUnit 5 |
+| `Cratis.Specifications.NUnit5` | `Microsoft.NET.Test.Sdk`, `NUnit3TestAdapter` | The project already runs NUnit |
 | `Cratis.Specifications.TUnit` | `TUnit` | The project already runs TUnit |
 | `Cratis.Specifications.Runner` | Nothing | A suite without a third-party framework; see Native runner |
 
 Follow an existing spec project before choosing. The xUnit packages generate the framework registration; remove a hand-written `[assembly: Xunit.TestFramework(...)]`, or the build fails with `CS0579`.
 
-## Default project: xUnit v3
+## Default project: xUnit
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -62,9 +60,9 @@ spec='./path/to/Shipping.Specs/bin/Release/<tfm>/Shipping.Specs'
 
 Omit the filter for the full project or use `-method` with the fully qualified fact name. If there is no apphost, launch the built DLL with `dotnet "$spec.dll"` and pass the same arguments. Readable names change the display, not the class and method names used by filters; explicit xUnit display names stay.
 
-- **MTP-enabled xUnit v3:** run the executable with its own filters, such as `--filter-class` or `--filter-method`; do not pass the standalone xUnit flags.
+- **MTP-enabled `xunit.v3`:** run the executable with its own filters, such as `--filter-class` or `--filter-method`; do not pass the standalone xUnit flags.
 - **TUnit or the native runner:** run the executable with that runner's filters. If the repository already runs every project on Microsoft.Testing.Platform, use its configured `dotnet test` entry point when required by tooling. Do not opt a mixed VSTest/MTP repository into a single runner.
-- **VSTest projects only**, such as xUnit v2 or a VSTest-hosted NUnit suite: use `dotnet test path/to/Shipping.Specs --no-build --configuration Release --filter 'FullyQualifiedName~Shipping.for_Tariff.when_pricing_a_parcel'` after building that configuration. Keep the test run project-scoped.
+- **VSTest projects only**, such as a VSTest-hosted NUnit suite: use `dotnet test path/to/Shipping.Specs --no-build --configuration Release --filter 'FullyQualifiedName~Shipping.for_Tariff.when_pricing_a_parcel'` after building that configuration. Keep the test run project-scoped.
 
 ## Skip a fact
 
@@ -138,7 +136,7 @@ time env CRATIS_SPECS_TIMINGS=1 CRATIS_SPECS_TIMINGS_FILE="$report_dir/phases.js
 - Require a fresh, readable phase JSON even on a green run: an unwritable report does not fail the tests. In `phases`, compare `durationMs` and `failed` for setup (`Establish`), action (`Because`) and teardown (`Destroy`). The `owner` (`spec`, `key` or `session`), `specification` or `resourceKey` where present, and `startedUtc` identify the work and when it ran. Only the native runner includes fact durations in phase data.
 - Compare TRX `UnitTestResult` durations by class and rank the slow facts. For xUnit, join `testId` to `UnitTest.id` and group by `TestMethod.className`, not the readable test name. With xUnit sharing, setup and teardown run outside the individual facts, so TRX fact totals alone omit that cost. Compare each class's TRX total alongside its phase timings and account for resource startup across classes. Do not equate summed durations with elapsed time when tests run concurrently.
 - Record executable wall time separately: startup, discovery and reporting are not phase timings. Keep the machine, runtime, configuration, inputs, filter and concurrency or shards the same. Exclude restore/build time. Compare discovered, passed, failed and skipped counts and the class/fact and skip inventories, not just the totals; investigate differences before claiming a speedup. For the standalone xUnit executable, use `-list full/json` with the same filter in a separate, untimed discovery run.
-- Slow-phase diagnostics use xUnit v3 output and diagnostics, xUnit v2 diagnostics (with `diagnosticMessages` enabled), NUnit `TestContext.Progress`, TUnit output or the native runner's fact timings. The threshold is diagnostic, not a budget. With adapters, use the project timing properties instead of both environment variables if you need a custom threshold: setting both bypasses the project's timing metadata. Fix repeated setup or use a cheaper substitute when it preserves the proof; do not weaken facts to improve the timing.
+- Slow-phase diagnostics use xUnit output and diagnostics, NUnit `TestContext.Progress`, TUnit output or the native runner's fact timings. The threshold is diagnostic, not a budget. With adapters, use the project timing properties instead of both environment variables if you need a custom threshold: setting both bypasses the project's timing metadata. Fix repeated setup or use a cheaper substitute when it preserves the proof; do not weaken facts to improve the timing.
 
 ## Shared resources
 

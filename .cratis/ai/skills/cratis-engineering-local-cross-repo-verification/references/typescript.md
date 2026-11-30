@@ -5,7 +5,7 @@
 
 ## Pack the package, not a link
 
-Requires node, npm and Yarn 4. Run the producer's normal build first. The helper does
+Requires node, npm and Yarn. Run the producer's normal build first. The helper does
 not build or run lifecycle scripts: it packs with `npm pack --ignore-scripts`, the publish
 workflows' tool, so the tarball matches the published one.
 
@@ -66,7 +66,7 @@ bash "$local" check "$consumer"
 
 Restoration compares the manifest with the saved original and overlay. Only the
 overlay's own resolution values may differ; unrelated manifest edits cause a
-refusal. Formatting alone is not a conflict. For Yarn 4 lockfiles, unchanged
+refusal. Formatting alone is not a conflict. For Yarn lockfiles, unchanged
 entries, metadata and headers must remain byte-identical. The guard accepts
 entries resolving to the exact overlay tarballs (including Yarn locator/hash
 suffixes) and removal of old entries for those same package names. Those local

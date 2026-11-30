@@ -13,9 +13,9 @@
 
 ## Prerequisites
 
-- **JDK 17, with `JAVA_HOME` pointing at it.** The generated Gradle toolchain requires Java 17 and does
-  not download one, so a newer JDK on its own fails with
-  `Cannot find a Java installation ... matching: {languageVersion=17 ...}`.
+- **The JDK the generated Gradle toolchain asks for, with `JAVA_HOME` pointing at it.** The toolchain
+  does not download one, so any other JDK on its own fails with
+  `Cannot find a Java installation ... matching: {languageVersion=...}`.
 - **No Gradle install.** The scaffold ships the Gradle wrapper (`./gradlew`, `gradlew.bat` on Windows);
   the first build downloads Gradle, then the plugins and dependencies from Maven Central and the Gradle
   Plugin Portal, so it needs network access.
@@ -62,7 +62,7 @@ The generated `cratisArc { }` block in `build.gradle.kts`:
 | `proxies.removeStaleGeneratedFiles` | `true` | Deletes proxies whose command or query no longer exists |
 
 Every other plugin option is in `cratis-arc-generate-proxies`. The plugin also compiles Java with
-`--release 17` and `-Xlint:all -Werror`, so write Java 17 and treat every javac warning (unchecked
+`-Xlint:all -Werror` at the toolchain's language level, so treat every javac warning (unchecked
 conversion, raw type, deprecation) as a build error to fix.
 
 Retain the generated Gradle dependency management, including both coroutines entries in
@@ -204,8 +204,8 @@ below are illustrative names.
 
 ## When a step fails
 
-- **`Cannot find a Java installation ... matching: {languageVersion=17 ...}`:** install a JDK 17 and
-  point `JAVA_HOME` at it.
+- **`Cannot find a Java installation ... matching: {languageVersion=...}`:** install the JDK the
+  message names and point `JAVA_HOME` at it.
 - **`./gradlew: Permission denied`:** the post-creation step did not run; run `chmod +x gradlew run.sh`.
 - **`warnings found and -Werror specified`:** fix the javac warning the build lists above it.
 - **Vite cannot resolve an `Api/...` import:** run `./gradlew build`; the proxies do not exist yet.

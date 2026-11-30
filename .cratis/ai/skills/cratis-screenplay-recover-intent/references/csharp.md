@@ -13,7 +13,7 @@ Names in the examples (a front-desk booking model) are illustrative.
 
 ## Setup
 
-- **Observation comparison:** reference the `Cratis.Screenplay` package from a host targeting .NET 10 or later. Types live in `Cratis.Screenplay.Observations`; the model loader `ComparedModel` lives in `Cratis.Screenplay.Comparison`. The library performs no IO, reads no clock and has no Chronicle dependency: your host supplies every piece of evidence.
+- **Observation comparison:** reference the `Cratis.Screenplay` package from a .NET host. Types live in `Cratis.Screenplay.Observations`; the model loader `ComparedModel` lives in `Cratis.Screenplay.Comparison`. The library performs no IO, reads no clock and has no Chronicle dependency: your host supplies every piece of evidence.
 - **Source recovery from an Arc application:** the generator is `Cratis.Arc.Screenplay` (options in `ScreenplayOptions`, namespace `Cratis.Arc.Screenplay`); the build-time explorer is `Cratis.Arc.Screenplay.Embedded`, which the `Cratis` metapackage already includes. Both read application source, never stored events, so their output is a draft to review, not observed evidence.
 
 ## Observation comparison

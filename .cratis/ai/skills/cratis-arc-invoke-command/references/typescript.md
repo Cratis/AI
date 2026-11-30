@@ -1,6 +1,6 @@
 # Execute through the command pipeline
 
-Names are illustrative. Use the owning Node ESM application's `app.server` from `@cratis/arc.core` (Node 22 or later). Register the decorated command and its dependencies before building the host, e.g. `builder.add(ReserveSlot); const app = await builder.build();`. Reuse that server; the host owns `app.dispose()`.
+Names are illustrative. Use the owning Node ESM application's `app.server` from `@cratis/arc.core`. Register the decorated command and its dependencies before building the host, e.g. `builder.add(ReserveSlot); const app = await builder.build();`. Reuse that server; the host owns `app.dispose()`.
 
 ```ts
 import { Severity, type ExecutionContext } from '@cratis/arc.core';

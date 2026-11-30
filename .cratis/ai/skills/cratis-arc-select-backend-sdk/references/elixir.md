@@ -1,6 +1,6 @@
 # Elixir: prove a command in the owning Mix application
 
-Use `:cratis_arc` in the server's `mix.exs` dependencies with a compatible Hex requirement; use Elixir 1.18 or later in the 1.x series and run `mix deps.get`. `:cratis_arc` brings in `:cratis_chronicle`, `:plug` and `:jason`, which the example uses; add only the HTTP server adapter the service runs. Keep the existing Plug-compatible HTTP server. For the append below, supervise the configured `Cratis.Chronicle.Client` before the Arc application and start the HTTP listener after Arc. In tests start Arc but leave the external client and listener off.
+Use `:cratis_arc` in the server's `mix.exs` dependencies and run `mix deps.get`. `:cratis_arc` brings in `:cratis_chronicle`, `:plug` and `:jason`, which the example uses; add only the HTTP server adapter the service runs. Keep the existing Plug-compatible HTTP server. For the append below, supervise the configured `Cratis.Chronicle.Client` before the Arc application and start the HTTP listener after Arc. In tests start Arc but leave the external client and listener off.
 
 ## Bind the command
 

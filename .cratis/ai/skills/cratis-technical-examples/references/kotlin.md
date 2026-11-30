@@ -28,7 +28,7 @@ repository's `Documentation` folder.
 | Warnings | do not fail the build | every warning is an error except unused declarations, parameters, variables and expressions, redundant `suspend` and name shadowing |
 | No JVM | fails with `Unable to locate a Java Runtime`, which the site reports as blocked | exits 2 with `BLOCKED:`; never a pass |
 
-You need JDK 17, Python 3 and the repository's `gradlew`. Run every command
+You need a JDK, Python 3 and the repository's `gradlew`. Run every command
 from the repository root. Both validators compile the repository's own source,
 not the published artifact, so a packaged API also needs a package check.
 

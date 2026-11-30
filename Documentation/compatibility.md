@@ -1,6 +1,6 @@
 # Compatibility
 
-The product releases the v2 platform skills were checked against. Profile-scoped engineering and specialist skills may cover other tools or releases; this table does not certify vendored skills against every listed SDK. Skills describe behavior and do not repeat these versions; an application uses the versions it has installed. A skill that needs a later release says so where it matters.
+The product releases the v2 platform skills were checked against. Profile-scoped engineering and specialist skills may cover other tools or releases; this table does not certify vendored skills against every listed SDK. This table is a maintainer record of the last check, not guidance: skills teach the latest release of every Cratis product and dependency and never name or pin a version. The only exception is a migration profile installed on demand through the Cratis CLI.
 
 ## Product releases
 

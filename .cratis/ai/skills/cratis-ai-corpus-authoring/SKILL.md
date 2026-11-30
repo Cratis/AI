@@ -83,7 +83,7 @@ Start from a reader request, the corpus checkout and access to each product's re
 - **Gaps:** a capability missing from one SDK goes in that SDK's reference ("Not supported in this SDK: X. Do Y instead."). A language with no reference gets one neutral `SKILL.md` sentence with the boundary and the alternative, for example "Python has no application SDK: call the owning service through its HTTP API"; add `references/python.md` only for a verified boundary. A C#-only capability gets one short neutral note.
 - **Host code:** never in `SKILL.md`; native code, imports and wiring live only in language references.
 - **Long files:** above about 100 lines, open with the title, a blank line and `## Contents` listing the H2 headings exactly, in order, as plain bullets.
-- **Timeless text:** no Cratis versions, package pins, "introduced in" or older behavior; no source paths, line numbers, commits or issue numbers; no paths that exist only in the corpus checkout.
+- **Timeless text:** no Cratis or dependency versions, package pins, "introduced in" or older behavior; no source paths, line numbers, commits or issue numbers; no paths that exist only in the corpus checkout.
 - **Defaults:** omit arguments whose value equals the default; show a non-default form only with the need that calls for it.
 - **Links between skills:** link another skill only when every selection that installs this one also installs it; otherwise name it in backticks with its installing profile. Name rules in backticks, never by link.
 

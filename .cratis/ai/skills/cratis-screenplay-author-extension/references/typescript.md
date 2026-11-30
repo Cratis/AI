@@ -13,7 +13,7 @@ This covers a Node.js backend. Frontend components use the Scene helpers describ
 ## Setup
 
 - Package `@cratis/stage-extensions` (ES module). It is not on npm: the scaffold's scripts build it from a local clone of the Stage repository named by `CRATIS_STAGE_SDK` and point the dependency at that build. Do not commit that local-path edit.
-- Scaffold with `cratis extension new --backend typescript`. The build bundles the backend into one file, and the contract declares `backend runtime node 22 assembly "backend/index.js"`.
+- Scaffold with `cratis extension new --backend typescript`. The build bundles the backend into one file, and the contract declares `backend runtime node <version> assembly "backend/index.js"`.
 
 ## Backend API
 

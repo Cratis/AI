@@ -15,7 +15,7 @@
 
 ## Start the host
 
-Use Node 22.19 or newer, an ESM package (`"type": "module"`), NodeNext module resolution, standard decorators and `.js` relative import specifiers. Install the server packages and generator:
+Use an ESM package (`"type": "module"`), NodeNext module resolution, standard decorators and `.js` relative import specifiers. Install the server packages and generator:
 
 ```sh
 npm install @cratis/arc.core @cratis/fundamentals @opentelemetry/api rxjs

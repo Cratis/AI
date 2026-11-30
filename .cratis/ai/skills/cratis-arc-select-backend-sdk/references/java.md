@@ -11,7 +11,7 @@ Choose the JVM Arc SDK when the owning service runs Java. Names below are illust
 
 ## Configure the module
 
-Use JDK 17 and a Spring Boot MVC module. The default path is the `io.cratis.arc` Gradle plugin: Arc generates Kotlin adapters for Java models at compile time, and the plugin supplies that Kotlin and KSP tooling and the Arc runtime, so you write no Kotlin. Resolve the plugin from Maven Central in `pluginManagement.repositories`, and use one Arc release for the plugin and the starter.
+Use a Spring Boot MVC module. The default path is the `io.cratis.arc` Gradle plugin: Arc generates Kotlin adapters for Java models at compile time, and the plugin supplies that Kotlin and KSP tooling and the Arc runtime, so you write no Kotlin. Resolve the plugin from Maven Central in `pluginManagement.repositories`, and use one Arc release for the plugin and the starter.
 
 ```kotlin
 plugins {

@@ -12,7 +12,7 @@
 
 ## Start the host
 
-Use a JDK 17 toolchain. Arc mounts on Spring Boot through its starter. The Gradle plugin generates the endpoint adapters at build time and supplies the Kotlin tooling it needs; the application writes only Java. Names are illustrative. Resolve plugin and dependency versions through the project’s build configuration.
+Arc mounts on Spring Boot through its starter. The Gradle plugin generates the endpoint adapters at build time and supplies the Kotlin tooling it needs; the application writes only Java. Names are illustrative. Resolve plugin and dependency versions through the project’s build configuration.
 
 ```kotlin
 plugins {

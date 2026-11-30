@@ -17,7 +17,7 @@
 
 `cratis affected` is the Cratis CLI's change-based test selection for .NET repositories. Use it when the pull-request test lane is dominated by test projects the change cannot reach. It reads the project graph and, optionally, a committed coverage map per test project, and selects the test projects and tests a change can reach, with a report that says why each was chosen.
 
-Use it to execute only compatible xUnit v3 projects: the CLI invokes the built test executable with xUnit v3 discovery, filter and result switches. A project recognized as a test project is not necessarily runnable by this CLI. Exclude incompatible projects from affected execution with `nonTestProjects` and keep them in a separate required lane using their own runner. Keep full runs on merge and on schedule.
+Use it to execute only compatible xUnit projects: the CLI invokes the built test executable with xUnit discovery, filter and result switches. A project recognized as a test project is not necessarily runnable by this CLI. Exclude incompatible projects from affected execution with `nonTestProjects` and keep them in a separate required lane using their own runner. Keep full runs on merge and on schedule.
 
 With a known project graph, unusable maps or unverifiable filters normally widen selection. Failure to load the graph or configuration is different: it can leave no runnable plan. Before requiring this check, wire the guard or fallback in In a workflow.
 
@@ -63,7 +63,7 @@ A project is affected when a file in its directory changed, when it links a chan
 - Renamed or moved project: a removal plus an addition.
 - Source generator or analyzer: a change selects every test of every dependent test project, because coverage attributes generated code to generated files.
 
-A project is detected as a test project when it references `Microsoft.NET.Test.Sdk` or xUnit v3, or sets `IsTestProject` to `true`. An explicit `false` wins over a test package. Detection classifies the graph; it does not select a runner.
+A project is detected as a test project when it references `Microsoft.NET.Test.Sdk` or an `xunit.v3` package, or sets `IsTestProject` to `true`. An explicit `false` wins over a test package. Detection classifies the graph; it does not select a runner.
 
 ## What forces a full run
 

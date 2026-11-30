@@ -142,7 +142,7 @@ For an isolated saved file, VS Code **Screenplay: Migrate document** asks for th
 Toolchain and hosting:
 
 - `screenplay version` (or `--version`), `screenplay help`: identify the installed compiler; show usage.
-- `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the .NET 11 SDK).
+- `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the latest .NET SDK).
 - `cratis/screenplay` Docker image: the same program without a local .NET.
 - `cratis version`: the Cratis CLI's bundled compiler version.
 - `cratis screenplay validate [<path>]`: check with the CLI's bundled compiler before Stage delivery; exit `0` valid, `1` invalid input or scope, `5` validation failed. Options belong to `cratis-screenplay-accept-model`.

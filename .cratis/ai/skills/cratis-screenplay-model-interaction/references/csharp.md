@@ -14,7 +14,7 @@ Screens, forms, the shell, design systems and strings are Screenplay language an
 ## Prerequisites
 
 - **Performer bodies:** a model rendered by Stage's Cratis (C#) target. The model references no package; Stage compiles the body into the generated backend.
-- **In-process APIs:** a .NET 10 or later project with `dotnet add package Cratis.Screenplay`.
+- **In-process APIs:** a .NET project with `dotnet add package Cratis.Screenplay`.
 
 ## Query performers
 

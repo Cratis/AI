@@ -92,10 +92,7 @@ ignored directory and `local` to the helper's absolute path, then create this sc
 
 ```bash
 map="$scratch/release-dependency-map.tsv"
-awk 'BEGIN { FS = OFS = "\t" }
-    $1 == "pack" && $2 == "Arc" && $3 == "nuget" { $5 = "CratisSpecsTargetFramework=net11.0" }
-    { print }
-' "$(dirname "$local")/dependency-map.tsv" > "$map"
+cp "$(dirname "$local")/dependency-map.tsv" "$map"
 {
     printf 'uses\tcli\tArc\tnuget\tDirectory.Packages.props\n'
     printf 'ids\tArc\tnuget\t%s\n' 'Cratis.Arc.Screenplay,Cratis.Arc.Screenplay.Embedded,Cratis.Arc.Screenplay.Embedded.Generation'

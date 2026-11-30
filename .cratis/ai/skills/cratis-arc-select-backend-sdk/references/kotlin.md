@@ -11,7 +11,7 @@ Use Arc in the Kotlin/JVM service that owns the operation. A Kotlin caller of an
 
 ## Configure the module
 
-Use JDK 17 and a Spring Boot MVC module. The default path is the `io.cratis.arc` Gradle plugin: it applies Kotlin/JVM and KSP and adds the Arc runtime and its processor, which generates the command and query adapters at compile time. Resolve the plugin from Maven Central in `pluginManagement.repositories`, and use one Arc release for the plugin and the starter.
+Use a Spring Boot MVC module. The default path is the `io.cratis.arc` Gradle plugin: it applies Kotlin/JVM and KSP and adds the Arc runtime and its processor, which generates the command and query adapters at compile time. Resolve the plugin from Maven Central in `pluginManagement.repositories`, and use one Arc release for the plugin and the starter.
 
 ```kotlin
 plugins {

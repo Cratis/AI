@@ -2,7 +2,7 @@
 
 ## Standalone JVM service or worker
 
-Use a Kotlin/JVM module with JDK 17 or later and Maven Central. Declare `io.cratis:chronicle` in the module that owns the event-store operation. With a Gradle version catalog, define `libs.cratis.chronicle` for that coordinate and use `implementation(libs.cratis.chronicle)`. The client supplies its matching `io.cratis:chronicle-contracts` dependency; do not select a separate contracts version.
+Use a Kotlin/JVM module and Maven Central. Declare `io.cratis:chronicle` in the module that owns the event-store operation. With a Gradle version catalog, define `libs.cratis.chronicle` for that coordinate and use `implementation(libs.cratis.chronicle)`. The client supplies its matching `io.cratis:chronicle-contracts` dependency; do not select a separate contracts version.
 
 Compile the module to verify selection. For a live read-only smoke check, ask the kernel for its store names from a coroutine:
 

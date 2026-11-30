@@ -2,7 +2,7 @@
 
 ## Standalone worker
 
-Use Java 17 or later and resolve `io.cratis:chronicle` from Maven Central. It supplies its matching `chronicle-contracts` dependency; do not select a second contracts version. Specify `io.cratis:chronicle` in the build's dependency catalog and select the latest published artifact. Then declare it in the module that uses it; `libs.cratis.chronicle` is an alias your own catalog defines:
+Resolve `io.cratis:chronicle` from Maven Central. It supplies its matching `chronicle-contracts` dependency; do not select a second contracts version. Specify `io.cratis:chronicle` in the build's dependency catalog and select the latest published artifact. Then declare it in the module that uses it; `libs.cratis.chronicle` is an alias your own catalog defines:
 
 ```groovy
 dependencies {

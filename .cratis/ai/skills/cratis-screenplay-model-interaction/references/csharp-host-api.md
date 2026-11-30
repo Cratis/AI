@@ -11,7 +11,7 @@
 - Check shells against installed blueprints
 - Read and write strings files
 
-Use these when a .NET tool, test or host must read a model's screens itself. The CLI (`screenplay export`) runs the same code and stays the default. Everything here is in the `Cratis.Screenplay` package (.NET 10 or later). Names in the examples are illustrative.
+Use these when a .NET tool, test or host must read a model's screens itself. The CLI (`screenplay export`) runs the same code and stays the default. Everything here is in the `Cratis.Screenplay` package. Names in the examples are illustrative.
 
 ## Load a model
 

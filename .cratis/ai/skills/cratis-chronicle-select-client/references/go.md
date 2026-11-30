@@ -2,7 +2,7 @@
 
 ## Service or worker: application client
 
-Use a Go 1.26 or later toolchain. In the service directory containing `go.mod`, add the client and confirm the selected module:
+In the service directory containing `go.mod`, add the client and confirm the selected module:
 
 ```sh
 go get github.com/cratis/chronicle.go

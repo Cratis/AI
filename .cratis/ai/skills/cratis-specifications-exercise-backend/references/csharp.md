@@ -32,9 +32,9 @@ Names in the examples are illustrative; the application's own domain language re
 | `Cratis.Chronicle.Testing` | `EventScenario`, `ReadModelScenario<TReadModel>`, `ReactorScenario<TReactor>`, `OccurrenceScenario<THandler>`, `GraphScenario`, `ProjectionSlice<TReadModel>`, `ReactionSlice<TReactor>` |
 | `Cratis.Testing` | Meta package with the Arc and Chronicle testing packages |
 | `Cratis.Arc.Neo4j.Testing`, `Cratis.Arc.Neo4j.Chronicle.Testing` | Graph-session and graph substitutes |
-| `Cratis.Chronicle.XUnit.Integration.v3` | Running-kernel fixtures for xUnit v3 (`Cratis.Chronicle.XUnit.Integration` for xUnit v2; never both) |
+| `Cratis.Chronicle.XUnit.Integration.v3` | Running-kernel fixtures for xUnit |
 
-Write specs with `Cratis.Specifications` and the runner package the repository already uses (for xUnit v3, `Cratis.Specifications.XUnit.v3`): `Establish`, `Because`, `Destroy` and `should_` facts.
+Write specs with `Cratis.Specifications` and the runner package the repository already uses (for xUnit, `Cratis.Specifications.XUnit.v3`): `Establish`, `Because`, `Destroy` and `should_` facts.
 
 ## Default path: refuse an invalid command
 

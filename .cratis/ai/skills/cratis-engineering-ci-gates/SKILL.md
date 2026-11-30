@@ -144,7 +144,7 @@ See the named sections in [gate operation](references/gate-operation.md).
 
 - **Result reuse:** reuse a pass only on unchanged inputs and configuration; rerun after a fix.
 - **Assembled candidate:** the assembler runs the final gate on the combined state; each delivery brings targeted results.
-- **Affected tests:** `cratis affected run --level project` narrows iteration or PR checks on a matching clean commit with supported xUnit v3 executable tests. Use explicit checks on dirty inputs or unsupported tests. See Phase execution and `cratis-ci-pipeline-performance` for options.
+- **Affected tests:** `cratis affected run --level project` narrows iteration or PR checks on a matching clean commit with supported xUnit executable tests. Use explicit checks on dirty inputs or unsupported tests. See Phase execution and `cratis-ci-pipeline-performance` for options.
 - **Phase budgets:** about 120 seconds for a targeted check and 300 for a build or test phase. Explain anything longer first; above 600 seconds needs explicit approval. See Phase execution.
 - **Machine sharing:** cap parallelism and run one heavy phase at a time. See Local first, and resource-aware.
 - **Generated code:** a command, read model or query shape change runs the repository's proxy and API regeneration checks. Never hand-edit generated files. A package bump regenerates the checked-in snapshots that pin versions, in the same commit.

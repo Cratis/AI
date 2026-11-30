@@ -11,7 +11,7 @@
 ## Setup
 
 - Package `Cratis.Stage.Extensions` from NuGet, namespace `Cratis.Stage.Extensions`. Scaffold with `cratis extension new --backend csharp`.
-- The contract declares `backend runtime dotnet 10 assembly "backend/<Name>.dll"`.
+- The contract declares `backend runtime dotnet <version> assembly "backend/<Name>.dll"`.
 
 ## Backend API
 

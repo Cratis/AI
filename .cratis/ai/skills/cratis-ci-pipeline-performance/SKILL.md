@@ -104,7 +104,7 @@ The CI mechanisms here are not application SDK APIs. Examples use illustrative n
 | Build once, shard the tests | Execution-bound; serial build and test, or jobs that each rebuild | One job builds and uploads; shards download and run the built specs; assert every shard ran tests | `build-once-and-shard.md` |
 | Fewer, bigger jobs | Queue-bound; many short jobs each paying setup | Merge siblings that share a setup; keep shards only where work repays a start | `build-once-and-shard.md` |
 | Compile once, analyze once | One push compiles the same code several times | Exactly one build per build tuple owns the analyzers, in a parallel required job; the rest build without them | `build-once-and-shard.md` |
-| Affected tests | Compatible xUnit v3 lanes mostly run tests the change cannot reach | Start at `project` level with a fail-closed guard or independent full-test fallback | `affected-tests.md` |
+| Affected tests | Compatible xUnit lanes mostly run tests the change cannot reach | Start at `project` level with a fail-closed guard or independent full-test fallback | `affected-tests.md` |
 | Dependency caching | Measurable restore or install steps | Shared `dotnet-cache` and `yarn-cache`, lock files, immutable installs | `caching.md` |
 | Docker layer cache | Image builds that repeat unchanged layers | Build-push action with a `gha` cache and its own `scope` per image and platform | `caching.md` |
 | Path filters with an aggregator | Cancel-bound; documentation-only changes | A change classifier gates heavy jobs; one `if: always()` aggregator is the only required check | `required-checks-and-path-filters.md` |

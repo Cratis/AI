@@ -12,7 +12,7 @@
 
 ## Start the host
 
-Arc mounts on Spring Boot through its starter; the Gradle plugin generates the endpoint adapters at build time. Names are illustrative. Use a JDK 17 toolchain. In `settings.gradle.kts`, configure `pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }` so Gradle can resolve the Arc plugin. It applies Kotlin/JVM and KSP.
+Arc mounts on Spring Boot through its starter; the Gradle plugin generates the endpoint adapters at build time. Names are illustrative. In `settings.gradle.kts`, configure `pluginManagement { repositories { mavenCentral(); gradlePluginPortal() } }` so Gradle can resolve the Arc plugin. It applies Kotlin/JVM and KSP.
 
 ```kotlin
 plugins {

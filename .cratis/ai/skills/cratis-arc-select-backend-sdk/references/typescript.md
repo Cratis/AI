@@ -12,7 +12,7 @@ Choose `@cratis/arc.core` for a TypeScript **Node server**. If the TypeScript pr
 
 ## Set up the server project
 
-Use Node 22.19 or later. Arc packages are ES modules only, so `package.json` needs `"type": "module"`. No database, container or event store is needed for this proof.
+Arc packages are ES modules only, so `package.json` needs `"type": "module"`. No database, container or event store is needed for this proof.
 
 ```sh
 npm install @cratis/arc.core @cratis/fundamentals @opentelemetry/api

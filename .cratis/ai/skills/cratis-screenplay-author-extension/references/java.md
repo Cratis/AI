@@ -4,7 +4,7 @@ Not supported in this SDK: there is no Java extension SDK. The backend is a sepa
 
 ## Kotlin backend
 
-- `cratis extension new --backend kotlin` scaffolds a Gradle backend; the contract declares `backend runtime jvm 17 assembly "backend/<Name>.jar"`.
+- `cratis extension new --backend kotlin` scaffolds a Gradle backend; the contract declares `backend runtime jvm <version> assembly "backend/<Name>.jar"`.
 - Artifact `io.cratis.stage:stage-extensions`, package `io.cratis.stage.extensions`. It is not in a Maven repository: the scaffold's scripts include a local clone of the Stage repository as a Gradle composite build, named by `CRATIS_STAGE_SDK`.
 - Builder: `Extension.create(name, version)`, then `.ability(name, EffectClass.Safe|Idempotent|Once, outcomes, contractMajor) { call -> outcome }`, `.trigger(name)`, `.setting(name, required)`, `.secret(name, required)`, `.http(prefix) { call -> HttpReply(status, body, headers) }`, and `.listen(port, host).start()` then `.awaitTermination()`.
 - Handlers are `suspend` functions, so keep them in Kotlin. `call` has `tenant`, `system`, `invocationId`, `idempotencyKey`, `attempt`, `deadline`, `causation`, `traceparent`, `input` (JSON) and `host`.

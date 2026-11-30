@@ -163,7 +163,7 @@ Every helper command and option, with when to use it. Run commands as `bash "$lo
   export pack properties as environment variables.
 - `pack-npm PRODUCER STAMP`: after a completed repository build, versions every non-private
   workspace temporarily, packs it without lifecycle scripts as the publish workflow does, and
-  restores the manifests even on failure. Requires Yarn 4.
+  restores the manifests even on failure. Requires Yarn.
 - `verify-pack STAMP --consumer C --producer P... [--json]`: once, after the last pack; every
   planned package exists at exactly the stamp and every planned NuGet dependency points at it.
   Exits `2` for an image-only plan.

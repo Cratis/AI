@@ -80,7 +80,7 @@ jobs:
         with:
           name: build-output
       - run: tar --zstd -xf build-output.tar.zst
-      # Example assumes each xUnit v3 mtp-off AssemblyName matches its directory.
+      # Example assumes each `xunit.v3.mtp-off` AssemblyName matches its directory.
       # Use evaluated TargetPath for custom outputs; TUnit/native runners need their own report flags.
       # Only VSTest projects use dotnet test <project> --no-build --configuration Release with --logger/--results-directory.
       # The executable must come from the same tuple (configuration, TFM, RID) the build job produced.
@@ -92,7 +92,7 @@ jobs:
           failed=0
           for project in $PROJECTS; do
             mkdir -p "$RUNNER_TEMP/test-results"
-            # xUnit v3 mtp-off example: resolve each project's actual AssemblyName/TFM.
+            # xunit.v3.mtp-off example: resolve each project's actual AssemblyName/TFM.
             "$project/bin/Release/$TFM/$(basename "$project")" \
               -result-trx "$RUNNER_TEMP/test-results/$(basename "$project").trx" || failed=1
           done
@@ -189,7 +189,7 @@ build performance references).
 
 ## Specs from built executables
 
-xUnit v3 projects are executables: run the built file from the build tuple's output
+xUnit projects are executables: run the built file from the build tuple's output
 directory instead of `dotnet test`, which rebuilds implicitly. Use the repository's
 configured test runner and its native filter syntax. Fail closed on counts:
 

@@ -2,7 +2,7 @@
 
 ## Application client (default)
 
-In the service or worker `.csproj` that owns event-store operations, target a compatible framework (`net10.0` or `net11.0`). From its project directory:
+In the service or worker `.csproj` that owns event-store operations, target the latest .NET. From its project directory:
 
 ```sh
 dotnet add package Cratis.Chronicle

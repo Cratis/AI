@@ -22,7 +22,7 @@ Append contracts belong in an event scenario, projected rows in a read-model sce
 
 ## Set up the fixture
 
-Use the fixtures from `Cratis.Chronicle.XUnit.Integration.v3` for xUnit v3 (`Cratis.Chronicle.XUnit.Integration` for xUnit v2). Reference exactly one of them; the two must not be referenced together. The fixtures are not in `Cratis.Chronicle.Testing`.
+Use the xUnit fixtures from `Cratis.Chronicle.XUnit.Integration.v3`. The fixtures are not in `Cratis.Chronicle.Testing`.
 
 - `ChronicleInProcessFixture` hosts the kernel in the test process with MongoDB in a container. Start with it.
 - `ChronicleOutOfProcessFixture` runs the kernel in a separate container. Use it when the promise depends on the kernel being a separate process.

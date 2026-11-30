@@ -23,7 +23,7 @@
 | `AddCratis()` + `UseCratis()` | `Cratis` | The application uses Chronicle. Registers Arc, the Chronicle client and the Microsoft Identity Platform header scheme together. Connect the kernel with the `cratis-chronicle-connect-application` skill. |
 | `ArcApplication.CreateBuilder(args)` + `AddCratisArc()` + `UseCratisArc()` | `Cratis.Arc.Core` | A console service or worker that needs commands and queries over HTTP without ASP.NET Core. Do not reference `Cratis.Arc` in this host: its controller discovery needs MVC services the self-hosted listener does not register. |
 
-For a new web project use `Microsoft.NET.Sdk.Web`, target `net10.0` or `net11.0`, enable implicit usings and run `dotnet add package Cratis.Arc`. The default finite-query host is:
+For a new web project use `Microsoft.NET.Sdk.Web`, target the latest .NET, enable implicit usings and run `dotnet add package Cratis.Arc`. The default finite-query host is:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);

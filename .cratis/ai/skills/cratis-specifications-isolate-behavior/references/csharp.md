@@ -69,7 +69,7 @@ When a fact truly must mutate, move the mutation into `Because` or `Establish`, 
 public class when_draining_the_queue : Specification { /* ... */ }
 ```
 
-`[assembly: PerFactSpecificationLifecycle]` or the project switch `CratisSpecificationsSharedLifecycle=false` does the same for every class. xUnit also falls back automatically for a theory or data-row fact, custom `IAsyncLifetime` initialization, anything other than one public constructor, or a constructor parameter that is not an xUnit fixture (for example `ITestOutputHelper`). On xUnit v2, custom `IAsyncLifetime` disposal also falls back. Fixture constructor parameters alone do not prevent sharing.
+`[assembly: PerFactSpecificationLifecycle]` or the project switch `CratisSpecificationsSharedLifecycle=false` does the same for every class. xUnit also falls back automatically for a theory or data-row fact, custom `IAsyncLifetime` initialization, anything other than one public constructor, or a constructor parameter that is not an xUnit fixture (for example `ITestOutputHelper`). Fixture constructor parameters alone do not prevent sharing.
 
 ## Given contexts
 

@@ -6,7 +6,7 @@ or Chronicle runtime proof — implement the UI separately or use the default Cr
 
 ## Build and prove the target
 
-1. In the rendered destination use JDK 25 or later and run `sh ./mvnw verify` (`mvnw.cmd verify`
+1. In the rendered destination run `sh ./mvnw verify` (`mvnw.cmd verify`
    on Windows). The generated wrapper obtains Maven; neither Axon Server nor Docker is required
    for the default profile.
 2. Inspect the render diagnostics, `UNSUPPORTED.md` when present and the Maven test results.

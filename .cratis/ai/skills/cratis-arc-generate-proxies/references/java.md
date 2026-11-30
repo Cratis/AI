@@ -1,6 +1,6 @@
 # Generate TypeScript clients from Java contracts
 
-Apply `io.cratis.arc` in the Gradle project that owns the Java endpoints. The plugin configures a Java 17 toolchain, Kotlin/JVM and KSP; generated handlers can be Kotlin even when all declarations are Java. It supplies `io.cratis:arc` and `io.cratis:arc-ksp` unless already declared. If managing dependencies yourself, set `cratisArc.manageDependencies.set(false)` and supply the runtime and KSP processor yourself; `dependencyVersion` otherwise defaults to the plugin's version.
+Apply `io.cratis.arc` in the Gradle project that owns the Java endpoints. The plugin configures the Java toolchain, Kotlin/JVM and KSP; generated handlers can be Kotlin even when all declarations are Java. It supplies `io.cratis:arc` and `io.cratis:arc-ksp` unless already declared. If managing dependencies yourself, set `cratisArc.manageDependencies.set(false)` and supply the runtime and KSP processor yourself; `dependencyVersion` otherwise defaults to the plugin's version.
 
 Names are illustrative. For a Java producer with a registered `ReserveRoom` command, configure its `build.gradle.kts` (with the plugin version resolved by the project's plugin management):
 

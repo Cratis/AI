@@ -4,7 +4,7 @@ Use source mode for decorated commands and queries. It reads the backend TypeScr
 
 ## Generate before compiling the client
 
-Use Node 22 or newer. Install `npm install -D @cratis/arc.proxygenerator` in the backend. In a React frontend install `@cratis/arc`, `@cratis/arc.react`, `@cratis/fundamentals`, `reflect-metadata`, `react` and `react-dom`. Keep the backend `@cratis/arc.core` dependency out of browser code: import the generated proxy, not the command handler.
+Install `npm install -D @cratis/arc.proxygenerator` in the backend. In a React frontend install `@cratis/arc`, `@cratis/arc.react`, `@cratis/fundamentals`, `reflect-metadata`, `react` and `react-dom`. Keep the backend `@cratis/arc.core` dependency out of browser code: import the generated proxy, not the command handler.
 
 From the backend package root, put this invocation in the generation step of the build, after installing dependencies and before type-checking the frontend:
 

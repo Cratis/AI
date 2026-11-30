@@ -221,7 +221,7 @@ Read the failing task first; the stage tells what to correct.
 - **Dependency extraction, before the compiler plugin runs:** an uncoded Gradle error about missing, unindexed or conflicting declarations. Rebuild the producing library and keep it on both compile and runtime classpaths (`implementation` or `api`, never `compileOnly` or `runtimeOnly` alone).
 - **`ARCKSP0308`:** the declaration body is outside the restricted grammar. Reduce it to direct literal chains.
 - **`ARCKSP0309`:** unsupported member, rule or bound, a contradiction, a computed accessor or a non-portable pattern. Use an unchanged source-declared member and supported literals, or move the rule to a server-only validator.
-- **`ARCKSP0310`:** the dependency index or parser is unavailable. Use the Arc Gradle plugin rather than hand-wired processor arguments, and run the build on a full JDK 17 or 21.
+- **`ARCKSP0310`:** the dependency index or parser is unavailable. Use the Arc Gradle plugin rather than hand-wired processor arguments, and run the build on a full JDK, not a JRE.
 - **`ARCKSP0311`:** `@IgnoreValidation` is on an unsupported or ambiguous target. Move it to a supported member.
 - **`ARCKSP0301`:** a mapped constraint carries groups or payload. Remove them or keep the rule server-only.
 - **`ARCVALIDATION_GRAPH` at proxy generation:** unsupported shared graph or query transport. Use a concrete final acyclic graph and the QUERY transport, or server-only rules.

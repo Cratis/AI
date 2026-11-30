@@ -28,7 +28,7 @@ A skill teaches one task; add one only when a reader cannot complete a task with
 ## Checked, timeless claims
 
 - Check every API, flag, shape, package and default against the latest released source before writing it, and keep the evidence in review notes: no source paths, line citations, commit hashes, issue or pull-request numbers, probe results or dates.
-- Teach only the latest released Cratis API: never name a Cratis package version, the release that changed a behavior or what older releases did, and never pin a version in a Cratis install command. State a non-Cratis platform requirement only when the reader must act on it.
+- Teach only the latest release of every Cratis product and of every dependency, runtime and tool it uses: never name a version, the release that changed a behavior or what older releases did, and never pin a version in an install command. The only exception is a migration profile for a major-version move, installed on demand through the Cratis CLI and used only for that migration.
 - Lead with the conventional pattern and omit arguments and options whose value equals the default (`[GeneratedValue]`, not `[GeneratedValue("authorId")]` on `authorId`); present a non-default form only with the need that calls for it.
 
 ## Size, references and links

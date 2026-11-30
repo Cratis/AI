@@ -39,7 +39,7 @@
   where an incremental build could skip analysis. Keep feedback fast: share
   setup and parallelize specs safely rather than weakening coverage.
 - Use `cratis affected run --level project` only with a matching clean target
-  commit and supported xUnit v3 spec executables. It selects from a Git commit
+  commit and supported xUnit spec executables. It selects from a Git commit
   diff but builds in the checkout: uncommitted edits can change the build
   without affecting selection. For dirty work, explicitly run the owning test
   projects and dependents. If the runner or selection cannot prove coverage,

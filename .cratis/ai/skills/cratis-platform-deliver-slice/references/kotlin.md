@@ -19,7 +19,7 @@ Names are illustrative (a parking office issuing permits); use the application's
 - Start from the Kotlin `cratis` template (`dotnet new cratis --language Kotlin`, or `cratis new`) or follow
   `cratis-platform-start-application`. It is a Spring Boot application built with Gradle: plugins
   `com.google.devtools.ksp` and `io.cratis.arc`, the dependency `io.cratis:cratis` (Arc, its Chronicle
-  integration and the Spring Boot starters) and `spring-boot-starter-webmvc`. It needs a JDK 17.
+  integration and the Spring Boot starters) and `spring-boot-starter-webmvc`.
 - The `cratisArc { }` block sets `moduleName` (names the generated module), `endpoints { routePrefix;
   segmentsToSkip }` (HTTP routes) and `proxies { outputDirectory; segmentsToSkip; removeStaleGeneratedFiles }`
   (the TypeScript client). The template writes proxies to `build/generated/arc-proxies`, which Vite

@@ -25,7 +25,7 @@ Names such as `OrderId`, `TicketNumber` and `OpenOrder` are illustrative. Declar
 | `EventsWithConcurrencyScopes`, `ChronicleCommandScenario`, `ChronicleCommandScenarios` | same | `io.cratis.arc.chronicle` |
 | `CommandScenario`; `BlockingCommandScenario` | `io.cratis:arc-testing` | `io.cratis.arc.testing`; `io.cratis.arc.testing.java` |
 
-An Arc application already has `io.cratis:fundamentals`: Arc exposes it as an API dependency. Add it yourself only outside Arc. JDK 17 or later. All `GenerateValue` members are static.
+An Arc application already has `io.cratis:fundamentals`: Arc exposes it as an API dependency. Add it yourself only outside Arc. All `GenerateValue` members are static.
 
 ## Make a concept generate its own value
 

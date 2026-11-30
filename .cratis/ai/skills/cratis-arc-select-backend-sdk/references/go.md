@@ -1,6 +1,6 @@
 # Go: prove a command on the owning host
 
-Use the root `github.com/cratis/arc.go` module in the Go service that owns the command. For a clean probe, use Go 1.26 or later, run `go mod init example.org/dispatch` and `go get github.com/cratis/arc.go`, and save this as `dispatch_test.go`. No database, generator or listener is needed.
+Use the root `github.com/cratis/arc.go` module in the Go service that owns the command. For a clean probe, run `go mod init example.org/dispatch` and `go get github.com/cratis/arc.go`, and save this as `dispatch_test.go`. No database, generator or listener is needed.
 
 ```go
 package dispatch_test

@@ -1,6 +1,6 @@
 # Connect a Java application
 
-Use a Java 17 toolchain, `io.cratis:chronicle` from Maven Central and a gRPC transport such as `io.grpc:grpc-netty-shaded` on the runtime classpath. Use the blocking facade on a worker thread, not an event loop. Names below are illustrative.
+Use `io.cratis:chronicle` from Maven Central and a gRPC transport such as `io.grpc:grpc-netty-shaded` on the runtime classpath. Use the blocking facade on a worker thread, not an event loop. Names below are illustrative.
 
 ## Own one client
 

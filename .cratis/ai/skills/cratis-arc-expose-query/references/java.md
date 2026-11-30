@@ -21,7 +21,7 @@
 
 ## Declare a read model and its queries
 
-Use JDK 17 and a Gradle Java/Spring Boot project with the `io.cratis.arc` plugin, `io.cratis:arc-spring-boot-starter` and `org.springframework.boot:spring-boot-starter-webmvc`. Set `cratisArc.moduleName` to a stable module name. The Arc plugin configures Kotlin/JVM and KSP even when the application is Java: the generated performer is Kotlin.
+Use a Gradle Java/Spring Boot project with the `io.cratis.arc` plugin, `io.cratis:arc-spring-boot-starter` and `org.springframework.boot:spring-boot-starter-webmvc`. Set `cratisArc.moduleName` to a stable module name. The Arc plugin configures Kotlin/JVM and KSP even when the application is Java: the generated performer is Kotlin.
 
 Annotate the result type with `@ReadModel` and write each query as a public static method. KSP generates the performer and the manifest that proxy generation reads.
 

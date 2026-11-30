@@ -13,9 +13,9 @@
 
 ## Prerequisites
 
-- **JDK 17, with `JAVA_HOME` pointing at it.** The generated Gradle toolchain requires Java 17 and does
-  not download one, so a newer JDK on its own fails with
-  `Cannot find a Java installation ... matching: {languageVersion=17 ...}`.
+- **The JDK the generated Gradle toolchain asks for, with `JAVA_HOME` pointing at it.** The toolchain
+  does not download one, so any other JDK on its own fails with
+  `Cannot find a Java installation ... matching: {languageVersion=...}`.
 - **No Gradle install.** The scaffold ships the Gradle wrapper (`./gradlew`, `gradlew.bat` on Windows);
   the first build downloads Gradle, then the plugins and dependencies from Maven Central and the Gradle
   Plugin Portal, so it needs network access.
@@ -172,8 +172,8 @@ illustrative names.
 
 ## When a step fails
 
-- **`Cannot find a Java installation ... matching: {languageVersion=17 ...}`:** install a JDK 17 and
-  point `JAVA_HOME` at it.
+- **`Cannot find a Java installation ... matching: {languageVersion=...}`:** install the JDK the
+  message names and point `JAVA_HOME` at it.
 - **`./gradlew: Permission denied`:** the post-creation step did not run; run `chmod +x gradlew run.sh`.
 - **Vite cannot resolve an `Api/...` import:** run `./gradlew build`; the proxies do not exist yet.
 - **Startup fails with `Arc endpoint-options mismatch`:** align `cratisArc.endpoints` in
