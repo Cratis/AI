@@ -375,7 +375,7 @@ test('only the exact managed check-pr and cleanup-worktrees invocations are admi
                 `node ${checker} --body-file .ai-work/pr-body.md --pr 123 --strict`,
                 `node ${checker} --body-file b.md --label patch --add-label x --remove-label y --base main --repo owner/name`,
                 `node "${checker}" --body-file b.md`, `node ${checker} --strict`, `node ${checker}`,
-                `bash ${cleaner}`, `bash ${cleaner} --dry-run --quiet --no-fetch`, `bash ${cleaner} --dry-run`,
+                `bash ${cleaner}`, `bash ${cleaner} --dry-run --quiet --no-fetch`, `bash ${cleaner} --dry-run`, `bash ${cleaner} --no-reclaim`, `bash ${cleaner} --reclaim --dry-run`,
                 `git status --short && node ${checker} --body-file b.md --label patch`,
                 `node ${checker} --body-file b.md --label patch | tail -n 5`,
                 `rg -n foo ${checker}`, `sed -n 1,5p ${checker}`, `head -n 5 ${cleaner}`, `cat ${checker}`,
