@@ -19,7 +19,7 @@ namespace Cratis.AI.Configuration.Seeding;
 /// model that may be behind - whether it was already added. It appends the same
 /// <see cref="OpenAIProviderAdded"/> event, so everything downstream treats it like any other provider,
 /// and appends nothing when the provider exists, so it can neither duplicate a provider nor reset an
-/// existing one's type or credentials - even called over HTTP by an authorized caller.
+/// existing one's type or credentials.
 /// </remarks>
 /// <param name="Id">The provider's identity, derived from the seed name.</param>
 /// <param name="Name">The provider's display name.</param>
@@ -39,6 +39,11 @@ public record AddSeededOpenAIProvider(AIProviderId Id, AIProviderName Name, AIPr
     /// <returns>The events - none when the provider already exists.</returns>
     public Result<IEnumerable<object>, ValidationResult> Handle(ConfiguredAIProvider? current)
     {
+        if (!StartupSeedingScope.IsActive)
+        {
+            return ValidationResult.Error("This command can only run during startup seeding");
+        }
+
         if (current is not null)
         {
             return Result<IEnumerable<object>, ValidationResult>.Success([]);

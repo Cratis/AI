@@ -17,6 +17,7 @@ public class when_handling : Specification
 
     void Because()
     {
+        using var scope = StartupSeedingScope.Begin();
         var command = new SeedAgent("Greeting", "Greeter", "Answers the greeting.", ModelTier.Fast, _providerId);
         _forNone = command.Handle(null);
         _forExisting = command.Handle(new SeededAgentPresence(AgentId.For("Greeting"), new AgentName("Greeter")));
