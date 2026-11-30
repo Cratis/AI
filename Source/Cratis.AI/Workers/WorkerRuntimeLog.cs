@@ -33,6 +33,9 @@ internal static partial class WorkerRuntimeLog
     [LoggerMessage(LogLevel.Information, "Stopped worker for session {Session}")]
     internal static partial void StoppedWorkerContainer(this ILogger logger, AgentSessionId session);
 
+    [LoggerMessage(LogLevel.Warning, "Skipped deleting worker job '{JobName}' for session {Session} because its observed identity could not be confirmed")]
+    internal static partial void SkippedWorkerDeletion(this ILogger logger, string jobName, AgentSessionId session);
+
     [LoggerMessage(LogLevel.Debug, "Could not stop worker for session {Session} - it may already be gone")]
     internal static partial void CouldNotStopWorker(this ILogger logger, Exception exception, AgentSessionId session);
 

@@ -15,9 +15,10 @@ namespace Cratis.AI.Configuration.Seeding;
 /// </summary>
 /// <remarks>
 /// Runs with the package's own authority, the same way the model catalog pass does, so only server
-/// code that called <see cref="CratisAIBuilder.SeedOpenAIProvider"/> can cause it - there is no
-/// endpoint to reach. It waits for the event store and projections to come up, retries while they are
-/// not ready, and logs rather than throws: a seed that could not run must not stop the host.
+/// code that called <see cref="CratisAIBuilder.SeedOpenAIProvider"/> can cause it. The seed commands
+/// refuse execution outside this startup scope. It waits for the event store and projections to come
+/// up, retries while they are not ready, and logs rather than throws: a seed that could not run must
+/// not stop the host.
 /// </remarks>
 /// <param name="seeds">The seeds to apply.</param>
 /// <param name="scopeFactory">Creates the scope the seeding's collaborators are resolved from.</param>
@@ -55,6 +56,7 @@ public class AISeeder(
         using var systemScope = AIInternalExecution.Begin(
             services.GetRequiredService<ISystemExecution>(),
             services.GetRequiredService<IHttpRequestContextAccessor>());
+        using var seedingScope = StartupSeedingScope.Begin();
         var seeding = ActivatorUtilities.CreateInstance<AISeeding>(services);
         var complete = true;
         foreach (var seed in seeds)

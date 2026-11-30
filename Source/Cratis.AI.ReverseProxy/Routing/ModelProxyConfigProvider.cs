@@ -28,7 +28,29 @@ public class ModelProxyConfigProvider(IModelEndpoints endpoints, ModelProxyOptio
     public const string RouteId = "cratis-ai-models";
 
     /// <inheritdoc/>
-    public IProxyConfig GetConfig() => new Configuration(Routes(), Clusters(), endpoints.GetChangeToken());
+    public IProxyConfig GetConfig()
+    {
+        var snapshot = endpoints is ModelEndpoints registry ? registry.CaptureSnapshot() : CaptureCustomSnapshot();
+        return new Configuration(Routes(), Clusters(snapshot.Endpoints), snapshot.Token);
+    }
+
+    /// <summary>Gets the YARP cluster ID for a registered endpoint.</summary>
+    /// <param name="endpointId">The public endpoint ID.</param>
+    /// <returns>The internal cluster ID.</returns>
+    internal static string ClusterIdFor(string endpointId) => $"endpoint-{endpointId}";
+
+    (IReadOnlyList<ModelEndpoint> Endpoints, IChangeToken Token) CaptureCustomSnapshot()
+    {
+        var token = endpoints.GetChangeToken();
+        var snapshot = endpoints.All;
+        if (token.HasChanged)
+        {
+            token = endpoints.GetChangeToken();
+            snapshot = endpoints.All;
+        }
+
+        return (snapshot, token);
+    }
 
     RouteConfig[] Routes() =>
     [
@@ -41,12 +63,12 @@ public class ModelProxyConfigProvider(IModelEndpoints endpoints, ModelProxyOptio
         }
     ];
 
-    ClusterConfig[] Clusters() =>
+    ClusterConfig[] Clusters(IReadOnlyList<ModelEndpoint> snapshot) =>
     [
         new() { ClusterId = UnroutedCluster, Destinations = new Dictionary<string, DestinationConfig>() },
-        .. endpoints.All.Select(endpoint => new ClusterConfig
+        .. snapshot.Select(endpoint => new ClusterConfig
         {
-            ClusterId = endpoint.Id,
+            ClusterId = ClusterIdFor(endpoint.Id),
             Destinations = new Dictionary<string, DestinationConfig> { ["primary"] = new() { Address = ModelEndpointHosts.AddressOf(endpoint.Id) } },
             HttpRequest = new() { ActivityTimeout = options.ActivityTimeout },
         })

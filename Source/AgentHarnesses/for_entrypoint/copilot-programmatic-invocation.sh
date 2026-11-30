@@ -6,7 +6,7 @@
 # rather than failing a build.
 #
 # What it pins:
-#   - the CLI is invoked programmatically (--prompt), with the permissions its own documentation
+#   - the CLI receives one full prompt on stdin, with the permissions its own documentation
 #     calls required for non-interactive use, and with JSONL output;
 #   - the report_progress MCP server is wired in through --additional-mcp-config, carrying the same
 #     DIRECT_PROGRESS_URL / DIRECT_CALLBACK_TOKEN contract the Claude path uses;
@@ -83,13 +83,16 @@ cat > "$WORK/bin/copilot" <<'STUB'
 #!/usr/bin/env bash
 # Records how it was invoked, then answers with the JSONL a real session's stream carries.
 printf '%s\n' "$@" > "${COPILOT_STUB_ARGS}"
-printf '%s' "$COPILOT_STUB_STDIN_MARKER" >/dev/null
+cat > "${COPILOT_STUB_PROMPT}"
 printf '%s\n' '{"type":"assistant","text":"first"}'
 printf '%s\n' '{"type":"assistant","text":"the final answer","usage":{"input_tokens":11,"output_tokens":7}}'
 exit "${COPILOT_STUB_EXIT:-0}"
 STUB
 chmod +x "$WORK/bin/copilot"
 export COPILOT_STUB_ARGS="$ARGS_FILE"
+export COPILOT_STUB_PROMPT="$WORK/copilot-stdin"
+PROMPT_FILE="$WORK/prompt.md"
+printf 'Do the work.' > "$PROMPT_FILE"
 
 # `date +%s%3N` is GNU - the worker image's own date, and what run_copilot/run_pi use for their
 # millisecond timestamps. BSD date (macOS, where these fixtures are also run by hand) prints the
@@ -109,8 +112,6 @@ fi
 
 run_session() {
     : > "$ORDER_FILE"
-    PROMPT_FILE="$WORK/prompt.md"
-    printf 'Do the work.' > "$PROMPT_FILE"
     export AGENT_PID=""
     ( run_copilot ) > "$WORK/session.log" 2>&1
     printf '%s' "$?" > "$WORK/session-exit"
@@ -125,8 +126,8 @@ unset DIRECT_AI_PROFILE_PROMPT_FILE
 run_session
 
 ARGS="$(cat "$ARGS_FILE")"
-check_contains "invokes the CLI programmatically" "--prompt" "$ARGS"
-check_contains "hands the CLI the prompt text" "Do the work." "$ARGS"
+check "does not pass a prompt argument that overrides stdin" "0" "$(grep -c -E '^(--prompt|-p)$' "$ARGS_FILE")"
+check "hands the CLI the prompt text on stdin" "0" "$(cmp -s "$PROMPT_FILE" "$COPILOT_STUB_PROMPT"; echo "$?")"
 check_contains "allows tools without confirmation" "--allow-all-tools" "$ARGS"
 check_contains "does not stop to ask a person" "--no-ask-user" "$ARGS"
 check_contains "asks for JSONL output" "--output-format" "$ARGS"
@@ -146,14 +147,16 @@ check "pushes before it reports" "push" "$(head -1 "$ORDER_FILE")"
 check "exits successfully" "0" "$(cat "$WORK/session-exit")"
 
 echo
-echo "=== A reviewed AI profile prompt, on a CLI with no system-prompt flag ==="
+echo "=== A reviewed profile and multibyte work prompt larger than one Linux argument ==="
 printf 'Reviewed profile instructions.' > "$WORK/profile.md"
+awk 'BEGIN { for (i=0; i<65536; i++) printf "é"; print "" }' > "$PROMPT_FILE"
 export DIRECT_AI_PROFILE_PROMPT_FILE="$WORK/profile.md"
 run_session
-ARGS="$(cat "$ARGS_FILE")"
-check_contains "prepends the reviewed profile to the prompt" "Reviewed profile instructions." "$ARGS"
-check_contains "still sends the work's own prompt" "Do the work." "$ARGS"
+{ cat "$WORK/profile.md"; printf '\n\n'; cat "$PROMPT_FILE"; } > "$WORK/expected-prompt"
+check "delivers the complete combined prompt including its trailing newline" "0" "$(cmp -s "$WORK/expected-prompt" "$COPILOT_STUB_PROMPT"; echo "$?")"
+check "completes with the oversized prompt" "0" "$(cat "$WORK/session-exit")"
 unset DIRECT_AI_PROFILE_PROMPT_FILE
+printf 'Do the work.' > "$PROMPT_FILE"
 
 echo
 echo "=== A session the CLI fails ==="

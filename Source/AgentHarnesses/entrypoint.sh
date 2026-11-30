@@ -2532,14 +2532,12 @@ run_pi() {
 }
 
 # The Copilot path - drives GitHub's Copilot CLI (@github/copilot) in its programmatic mode
-# (`copilot -p`) instead of Claude Code or Pi. Three things about that mode shape this function, and
+# instead of Claude Code or Pi. Three things about that mode shape this function, and
 # each is a deliberate difference from the two above rather than an omission:
 #
-#   1. There is no steering channel. `copilot -p` runs one prompt to completion and exits, and the
-#      CLI's own documentation states that piped stdin is ignored when -p is given. So there is no
-#      FIFO, no pipe holder and no feeder here - the shapes run_claude_code() and run_pi() need to
-#      keep a long-lived session's stdin open have nothing to hold open. stdin is closed explicitly
-#      so a container started with one attached cannot leave the CLI waiting on it.
+#   1. There is no steering channel. Copilot's documented programmatic stdin mode reads a single
+#      prompt through EOF and exits after running it. Pipe the file without --prompt (which ignores
+#      stdin) so a large prompt does not have to fit in one OS argument.
 #
 #   2. There is no system-prompt flag. Claude takes --append-system-prompt-file and Pi takes
 #      --append-system-prompt; Copilot CLI takes neither, and its custom-instructions mechanism
@@ -2617,7 +2615,7 @@ run_copilot() {
     rm -f "$COPILOT_EXIT_FILE"
 
     # GNU time's own report of the wrapped command's resource usage, read back by the same two
-    # helpers the Claude path uses - `time` returns the wrapped command's status, so PIPESTATUS[0]
+    # helpers the Claude path uses - `time` returns the wrapped command's status, so PIPESTATUS[1]
     # below is still the CLI's own exit code rather than the wrapper's.
     COPILOT_TIME_FILE=/tmp/copilot-time
     rm -f "$COPILOT_TIME_FILE"
@@ -2635,8 +2633,8 @@ run_copilot() {
     # --output-format json emits JSONL, one object per line, which is what makes the stream readable
     # below. --no-color keeps the log free of escape sequences.
     {
+        cat "$COPILOT_PROMPT_FILE" |
         exec_agent_with_credentials copilot /usr/bin/time -v -o "$COPILOT_TIME_FILE" -- copilot \
-            --prompt "$(cat "$COPILOT_PROMPT_FILE")" \
             --allow-all-tools \
             --allow-all-paths \
             --allow-all-urls \
@@ -2644,12 +2642,12 @@ run_copilot() {
             --no-color \
             --output-format json \
             "${COPILOT_MCP_ARGS[@]}" \
-            "${COPILOT_MODEL_ARGS[@]}" < /dev/null |
+            "${COPILOT_MODEL_ARGS[@]}" |
         while IFS= read -r event; do
             printf '%s\n' "$event"
             printf '%s\n' "$event" >> "$COPILOT_STREAM_FILE"
         done
-        printf '%s' "${PIPESTATUS[0]}" > "$COPILOT_EXIT_FILE"
+        printf '%s' "${PIPESTATUS[1]}" > "$COPILOT_EXIT_FILE"
     } &
     AGENT_PID=$!
     wait "$AGENT_PID"
