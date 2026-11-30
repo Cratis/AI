@@ -971,6 +971,21 @@ test('agent controls and installed trees are protected without blocking authored
     }
 });
 
+test('project-owned corpus files stay writable while the managed tree stays protected', () => {
+    const consumer = scratchRepository('https://github.com/Consumer/App.git');
+    try {
+        mkdirSync(join(consumer.root, '.cratis', 'ai', 'rules', 'project'), { recursive: true });
+        writeFileSync(join(consumer.root, '.cratis', 'ai.manifest.json'), '{}');
+        const verdict = (name: string) => runGuard({ cwd: consumer.root, tool_input: { file_path: join(consumer.root, name), content: 'x' } }, consumer.root).verdict;
+        for (const name of ['.cratis/ai/rules/project.md', '.cratis/ai/rules/project/commands.md', '.cratis/ai/rules/project/deep/more.md', '.cratis/ai/quality-gates.project.json']) {
+            assert.equal(verdict(name), ALLOW, name);
+        }
+        for (const name of ['.cratis/ai/rules/general.md', '.cratis/ai/rules/project-like.md', '.cratis/ai/skills/x/SKILL.md', '.cratis/ai/rules/project/../general.md', '.cratis/ai.json', '.cratis/ai.manifest.json']) {
+            assert.equal(verdict(name), BLOCK, name);
+        }
+    } finally { consumer.dispose(); }
+});
+
 async function assertShellParity(root: string, command: string, expected: string, toolCall: ReturnType<typeof piToolCall>): Promise<void> {
     const payload = { cwd: root, tool_name: 'Bash', tool_input: { command } };
     const result = await runGuardAsync(payload, root, {}, shellGuard);
