@@ -1,14 +1,14 @@
 ---
 name: cratis-components-explore-data
-description: Use when a developer groups records into PivotViewer cards or lets readers browse dated snapshots of one record with TimeMachine. Not for a plain table (use cratis-components-display-list).
+description: Use when grouping records into PivotViewer cards or letting readers browse dated snapshots of one record with TimeMachine. Not for a plain table (use cratis-components-display-list).
 compatibility: Requires react, @cratis/components and pixi.js for PivotViewer.
 ---
 
 # Group library books by genre
 
-Use `PivotViewer` to group current, already loaded records. Choose `TimeMachine` when comparing supplied snapshots over time of one record. Neither fetches history.
+Use `PivotViewer` to group current, already loaded records. To compare supplied snapshots of one record, follow the TimeMachine path below. Neither fetches history.
 
-1. In the Library example, put `BookExplorer.tsx` in `Features/Books` inside `CratisComponentsProvider` from `@cratis/components`. For `PivotViewer`, install its Pixi peer (`npm install pixi.js@8.20.0` for Components 4.63.1). Filter and bound a large catalog at the query before passing the loaded books to the viewer; the viewer is not a paging mechanism.
+1. Render the viewer inside `CratisComponentsProvider` from `@cratis/components`. For `PivotViewer`, install its Pixi peer (use the peer range declared by `@cratis/components`). Filter and bound a large catalog at the query before passing the loaded books to the viewer; the viewer is not a paging mechanism.
 2. Use a unique dimension `key` to identify the grouping choice. `getValue` returns the grouping value for each book. The dimension key does not have to be a book property.
 3. Keep the book ID independent of its genre. Two books in one group still have distinct cards.
 
@@ -25,11 +25,11 @@ export function BookExplorer({ books }: { books: Book[] }) {
 }
 ```
 
-Return structured text from `cardRenderer`. Put interactive React content in `detailRenderer={book => <button onClick={() => openBook(book.id)}>Open book</button>}`, where `openBook` is the host's navigation callback.
+Return structured text from `cardRenderer`. Put interactive React content in `detailRenderer={book => <button type="button" onClick={() => openBook(book.id)}>Open book</button>}`, where `openBook` is the host's navigation callback.
 
-## Show the versions of a book
+## Choose this when comparing versions of a book
 
-In `Features/Books/BookHistory.tsx`, accept snapshots oldest first. Build a version with a unique ID, `Date` timestamp, label and rendered content. Seed the initial index once; receive subsequent selections through `onVersionChange`.
+Supply snapshots in the order users should browse them. This example takes them oldest first and starts on the newest. Build a version with a unique ID, `Date` timestamp, label and rendered content. Seed the initial index once; receive subsequent selections through `onVersionChange`.
 
 ```tsx
 import { TimeMachine } from '@cratis/components/TimeMachine';
@@ -42,7 +42,7 @@ export function BookHistory({ snapshots, select }: { snapshots: Snapshot[]; sele
 }
 ```
 
-Selecting a card should open that book even when another shares its genre. Selecting an older version should show the supplied snapshot without changing the current book.
+With a detail renderer, selecting a card should open that book's details even when another shares its genre. Selecting an older version should show the supplied snapshot without changing the current book.
 
 ## Avoid
 

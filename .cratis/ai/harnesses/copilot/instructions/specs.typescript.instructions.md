@@ -1,8 +1,10 @@
 ---
-applyTo: "**/for_*/**/*.ts, **/when_*/**/*.ts"
+applyTo: "**/for_*/**/*.ts, **/when_*/**/*.ts, **/for_*/**/*.tsx, **/when_*/**/*.tsx"
 paths:
   - "**/for_*/**/*.ts"
   - "**/when_*/**/*.ts"
+  - "**/for_*/**/*.tsx"
+  - "**/when_*/**/*.tsx"
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

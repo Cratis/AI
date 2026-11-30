@@ -1,6 +1,6 @@
 ---
 name: cratis-governed-release-methodology
-description: Use when planning release assurance, support claims, promotion and recovery, or deciding whether supply-chain evidence is warranted. Not for product code, publish-command syntax or credentials.
+description: Use when planning release assurance, support claims, promotion and recovery, or deciding whether supply-chain evidence is warranted. Not for preparing a platform release PR (use cratis-platform-prepare-release-pr).
 license: MIT
 ---
 
@@ -16,6 +16,9 @@ Cratis repository publishing NuGet packages, one publishing npm packages, one
 pushing container images, and one whose whole delivery is a merge to `main`. It
 grants no release authority of its own: it tells you what a claim costs, not
 that you may make it.
+
+This skill sets the assurance and recovery plan, not product implementation,
+publish-command syntax, or credential provisioning.
 
 ## Start with the artifact, not the process
 
@@ -94,10 +97,9 @@ Two rules keep the ladder honest:
   or mocked host proves the pipeline, never the host. Classify every observation
   as synthetic, local, hosted, or real-consumer, and never let a synthetic
   observation satisfy an execution requirement.
-- **A missing or version-mismatched host is a blocked outcome, not a skip.** If
-  the canary needed host 2.1.245 and the runner had 2.1.235, the phase did not
-  pass; it did not run. A skipped phase that reports green is worse than a red
-  one, because it retires the question.
+- **A missing or version-mismatched host is a blocked outcome, not a skip.**
+  Record what the canary required and what was available. A skipped phase
+  supplies no execution evidence.
 
 ## The lifecycle phases a real install cycle must cover
 

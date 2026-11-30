@@ -1,6 +1,6 @@
 ---
 name: cratis-performance-review
-description: Use when auditing Cratis application changes for runtime scalability, replay cost, query shape, payload size or React render cost. Not for ordinary implementation, CI workflow speed or paging syntax alone.
+description: Use when reviewing a Cratis application change for query cost, replay cost, payload size or render scalability. Not for a general correctness review (use cratis-code-review).
 license: MIT
 ---
 
@@ -40,79 +40,9 @@ behavior this file does not already state.
 - Security or data exposure: use `cratis-security-review`. An over-fetching
   payload is a finding for both — say which lens produced it.
 
-## Step 1 — Chronicle and event sourcing
+## Inspect the diff
 
-- **A projection joins on events, never on a read model.** A read-model join
-  forces a re-read the projection engine cannot optimize, and it makes the
-  projection depend on another observer's position.
-- **A reactor does not re-query the event log inside its handler.** The event it
-  received already carries what it needs. (Reactor dispatch is by the handler's
-  first parameter type — the method name is free, so look for the event-typed
-  parameter, not for a method called `On`.)
-- **A new projection can replay all earlier events without failing.** Ask it
-  explicitly: at production volume, does this projection complete a full replay?
-- **Events are small.** No large blob and no base64 payload embedded in an
-  event; put the content elsewhere and carry a reference.
-- No eager load of a whole event sequence without paging or filtering.
-- AutoMap is on by default. Hand-mapping every property is both a maintenance
-  and a cost problem — and, since AutoMap runs anyway, it does not save the work
-  it appears to.
-
-## Step 2 — Read models and their store
-
-- Queries filter on indexed fields. An unintentional full-collection scan is the
-  most common finding here.
-- Flag a growable list that does not use server-side paging or materializes
-  before slicing.
-- No N+1: one query returns what the caller needs.
-- A count is a count. Hydrating the collection to measure its length is the
-  same finding as an unpaged list, wearing different clothes.
-- Prefer slim projection-backed summaries over repeatedly assembling broad
-  collections. Query composition is supported; one collection per query is not
-  a framework requirement. Bound each input and measure recomputation.
-- Embed bounded related state, not growing histories; page timelines separately.
-  Evaluate variants for divergent lifecycle shapes, not every status field.
-- Preserve reducer admission and ordering guards when proposing a projection
-  conversion; an unconditional setter may resurrect or prematurely create state.
-- Count passive models as inventory, not a smell. Assess history length and read
-  frequency against consistency/security needs. Requires Chronicle 19.77.3 for
-  per-key strongly consistent projection reads to fold from the start each time;
-  repeated reads are O(key history), not incremental cache hits. Prefer a
-  materialized projection for frequent long-history reads when freshness permits. `IMongoCollection<T>` cannot
-  read passive computed state; never materialize secrets to make that query work.
-- Distinguish retained `Observe` state and in-memory emissions from explicit
-  recompute queries. Narrow source filters and inspect page-refill/membership
-  lookups; do not claim every change re-queries the entire collection. For live
-  query setup, see `cratis-arc-expose-query` in `cratis/application`.
-
-## Step 3 — Commands and queries
-
-- A response payload carries only fields the client uses.
-- Command validators are synchronous and in-memory. Validation is on the hot
-  path of every attempt, including the ones that will be rejected — an I/O call
-  there is paid on every request.
-- No `await Task.Run(() => syncWork)` wrapping for work that is naturally
-  asynchronous.
-
-## Step 4 — .NET
-
-- No `.ToList()` before `.Where()`. Filter before materializing.
-- An `IEnumerable<T>` is not enumerated more than once — materialize once when
-  it must be reused.
-- Large-object logging uses the destructuring form only at `Debug` level, so a
-  production log level does not pay to serialize it.
-
-## Step 5 — React
-
-- A `DataTable` over a growable collection uses lazy loading and a paginator
-  rather than rendering every row.
-- No inline object or array literal passed as a prop: it is a new identity every
-  render and defeats memoization downstream.
-- `useEffect` dependencies are correct — neither missing nor over-broad. An
-  over-broad dependency array is a re-run per render, which reads as a
-  correctness bug and behaves as a performance one.
-- Components over large collections hold stable references or are memoized.
-- No `JSON.parse(JSON.stringify(x))` deep cloning.
+Read [the review checklist](references/review-checklist.md) for Chronicle, store-backed queries, commands, .NET and React. Follow the changed caller path from the data source to the client, and stop a finding where the evidence stops.
 
 ## Step 6 — Report
 
@@ -153,8 +83,8 @@ from code-shape inference; use the shared scope line to name unmeasured behavior
 
 ## How it is proven
 
-The build and specifications are green before the report is written; each
-finding cites the file and line and states the scale at which it bites; and the
+Report build and specification results if run; missing required evidence makes
+the verdict Incomplete unless there is already a blocker. Each finding cites the file and line and states the scale at which it bites; and the
 report says plainly that it reviewed code shape rather than measured behavior,
 naming anything that would need a benchmark to settle.
 

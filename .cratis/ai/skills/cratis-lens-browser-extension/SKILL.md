@@ -1,6 +1,6 @@
 ---
 name: cratis-lens-browser-extension
-description: Use when setting up Lens for a development Arc application, diagnosing app detection or checking switched identities and tenants. Not for production authentication, authorization design or Chronicle inspection.
+description: Use when setting up Lens for a development Arc application, diagnosing app detection or checking switched identities and tenants. Not for designing access rules for Arc endpoints (use cratis-arc-authorize-request).
 license: MIT
 ---
 
@@ -10,17 +10,12 @@ Screenplay `user` declarations are development identities Stage can offer to Len
 
 Lens is a Manifest V3 browser extension that impersonates a user and a tenant
 against an Arc application you are developing, and executes that application's
-commands and queries from a popup. It changes nothing in the application: it
-rewrites request headers at the network boundary and reads Arc's own
-introspection endpoints.
+commands and queries from a popup. Lens needs no application code changes: it
+rewrites request headers and reads Arc's introspection endpoints. Running a
+command from the popup sends a real request and can change application state.
+Use disposable fixtures and verify the target before running a command.
 
-⚠️ Lens is a **development** tool that can present any identity to any origin
-the developer points it at. Nothing in it is production tooling.
-
-⚠️ **There is no published store listing.** Nothing in the Lens repository links
-a Chrome Web Store, Edge Add-ons, AMO, or App Store entry — the only store URLs
-present are developer-console links inside its own publishing guide. Building
-from source and loading unpacked is the only install path that exists.
+Use an unpacked build in a dedicated development browser profile.
 
 ## Safety
 
@@ -38,6 +33,8 @@ inject into any page.
 
 ## Install
 
+Use the Node.js version selected by Lens’s build workflow, Yarn, and Chromium.
+
 ```bash
 cd Source
 yarn install
@@ -46,20 +43,16 @@ yarn build          # writes the unpacked extension to Source/dist/
 
 Then open `chrome://extensions`, enable **Developer mode**, choose **Load
 unpacked**, and select `Source/dist`. Chrome lists it as **Cratis Lens** — the
-name in `manifest.json`; the repository's own tutorial calls it "Lens - Cratis
-Developer Tools", which is stale.
+name in its manifest.
 
 `yarn dev` is `vite build --watch`; the extension still has to be reloaded in
 Chrome after each rebuild. `yarn ci` runs `typecheck`, `test` and `build` — the
 same three the pull-request workflow runs. There is no lint script.
 
-On `main`, `yarn build-package` runs `scripts/build-package.js` and writes zip
-packages into repo-root `dist/`; the manifest description changed, but the name
-is still **Cratis Lens**. the script instead zips to `lens-extension.zip`.
+If you need a local ZIP rather than an unpacked build, run `yarn build-package`
+from `Source`; it writes `lens-extension.zip` at the repository root.
 
-The code uses the `chrome.*` namespace throughout with no polyfill. The release
-workflow also packages for Edge, Firefox and Safari, but no cross-browser
-behavior is tested; treat Chromium as the supported target.
+Use Chromium for development; release packaging for other browsers does not establish runtime support.
 
 ## What the Arc application must already provide
 
@@ -78,15 +71,6 @@ strips client-supplied identity headers.
 | `GET /.cratis/tenants` | every `ICanProvideTenants`, identity discovery policy | The importable tenant list |
 | `GET /.cratis/identity-details/schema` | the identity endpoint mapper | The schema-driven editor for a user's `identityDetails` |
 
-Requires Arc 22.45.0 for discovery to be anonymous by default **only in Development**; older versions serve it anonymously everywhere.
-
-Discovery is anonymous by default **only in Development**.
-Against a deployed host Lens needs the user signed in; hosts unable to authenticate
-omit those routes (404). `Introspection.Enabled` controls catalogs and
-`IdentityDiscovery` the roster/tenant/schema routes. Forwarded identity switching
-also needs the explicit host-wide `TrustForwardedIdentityHeaders` opt-in, only
-behind a header-stripping ingress.
-
 `MapIntrospectionEndpoints` runs during Arc activation, subject to these settings. The user and tenant
 routes return whatever the application implements — with **no implementation
 registered they return an empty list**, and Lens treats a `404` on either as
@@ -100,138 +84,20 @@ the host cannot enforce it. `Cratis:Arc:Introspection` options `Enabled` and
 access. Register development user/tenant providers with fixtures, not production
 rosters.
 
-### Identity
+## Switch context and inspect
 
-Lens sends exactly three forwarded client-principal headers. Arc ignores them
-and treats the request as anonymous unless
-`Cratis:Arc:TrustForwardedIdentityHeaders=true`; a default Arc app therefore
-does not honor Lens identity switching:
+Open the popup on the application tab. In **Context**, choose a user and tenant.
+The tab reloads; check that the application reports the selected values. Use
+fixture identities, whether imported from Arc or created in Lens Settings.
 
-```text
-X-MS-CLIENT-PRINCIPAL-ID
-X-MS-CLIENT-PRINCIPAL-NAME
-X-MS-CLIENT-PRINCIPAL      # base64 of the principal JSON
-```
+Open **Commands** or **Queries** to inspect discovered endpoints. Use the normal
+client for commands that need a payload: Lens expects a different schema field
+than Arc supplies and has no raw JSON editor. Popup queries accept path
+parameters, not live subscriptions or paging options.
 
-The principal document it base64-encodes is
-`{ identityProvider, userId, userDetails, userRoles, claims: [{ typ, val }], … }`
-with the user's `identityDetails` and `applicationProperties` spread over it.
-`identityProvider` defaults to `aad` and `userRoles` falls back to
-`["authenticated", "anonymous"]` when the user has no roles.
-
-⚠️ That is Lens's **only** identity mode. There is no bearer token, no OIDC, no
-sign-in. The application has to be running on the Microsoft-Identity-Platform
-forwarded-header path, and the reverse proxy in front of it in production must
-be the only thing that can set those headers.
-
-### Tenancy
-
-Lens sets one header, named by its `tenantHeaderName` setting, whose default is
-`x-cratis-tenant-id`. That matches `TenancyOptions.HttpHeader`'s default, and
-`TenantResolverType.Header` is Arc's default resolver — so a default Arc
-application needs no change.
-
-⚠️ **`tenantHeaderName` has no user interface.** It is a stored setting with a
-default and nothing binds it to an input. An application that resolves tenancy
-by query parameter, claim, subdomain, or a renamed header **cannot be driven by
-Lens** without editing `chrome.storage.local` by hand. Guidance describing
-a "Tenant Header Name" field on an options page is describing something that
-does not exist — there is no `options_page` in the manifest at all.
-
-### The frontend
-
-Detection is not header-level and is not invisible. Lens injects a function into
-the page's main world and looks for:
-
-1. an element with `id="root"`;
-2. a React fiber or container key on it (`__reactFiber…` / `__reactContainer…`);
-3. a context value on the fiber tree carrying either a `reconnectQueries`
-   property, or a `configuration` object with one of `baseUrl`, `apiBaseUrl`,
-   `apiSurface`, `apiSurfaceBaseUrl`, `baseUri` or `baseAddress`.
-
-If that fails it falls back to matching the path
-`/projects/{guid}/application/{guid}`, and otherwise to the host being
-`localhost` or `127.0.0.1`.
-
-⚠️ A non-React frontend, a root element with another id, or a React version that
-renames its internal fiber keys leaves Lens undetected — the Commands, Queries
-and Query Diagnostics tabs are then **disabled**, and only Context and Settings
-work. The detected base URL is also what the Commands and Queries tabs call, so
-without detection there is nothing to call.
-
-## Switch the active user or tenant
-
-Pick both on the **Context** tab. Two things then happen, in this order:
-
-1. The service worker rebuilds its `declarativeNetRequest` **dynamic** rules —
-   at most two, one for the identity headers and one for the tenant header.
-2. It deletes the Arc identity cookie `.cratis-identity` on the detected base URL
-   and page origins, then reloads every open tab on those origins.
-
-The backend neither reads nor writes that legacy identity
-cookie. Lens still deletes it for older hosts; reloading clears the frontend's
-in-memory identity and asks `/.cratis/me` again. Header-based switching requires
-the host-wide trust opt-in and a suitable development/ingress boundary; the
-extension cannot turn unsigned headers into authenticated credentials.
-
-The rules are scoped, deliberately. When a page origin is known the condition is
-`{ urlFilter: '*', initiatorDomains: [<page host>] }`; otherwise it is
-`||<base URL host>`. **With neither resolvable, no rules are installed at all** —
-`host_permissions` is `<all_urls>`, so a wildcard filter would attach
-impersonation headers to every XHR on every site the developer browses.
-
-⚠️ The rules match `XMLHTTPREQUEST` **only**. Document navigations, WebSocket
-connections and EventSource/SSE streams carry no injected headers. Arc's
-observable-query transports (`/.cratis/queries/ws`, `/.cratis/queries/sse`) are
-therefore **not** covered by header injection.
-
-## Execute a command or query
-
-The Commands and Queries tabs read the introspection lists and group them into a
-tree by splitting the namespace on `.`.
-
-A command is always `POST <base URL><route>` with `Content-Type: application/json`
-and the active context headers, and a body built by the schema-driven editor. A
-query is always `GET`, with `{name}` segments in the route substituted from the
-path-parameter inputs and the same context headers.
-
-⚠️ **The schema-driven payload form does not receive a schema from
-Arc.** Lens reads an optional property named `schema` off each introspection
-item, and falls back to trying `/.cratis/types/{type}`, `/.cratis/schema/{type}`,
-`/.cratis/schemas/{type}` and `/.cratis/types?type={type}` in turn. Arc names the
-property **`payloadSchema`** on a command and **`argumentsSchema`** on a query,
-and maps none of those four fallback routes. Every branch therefore misses, and
-the panel shows *"No payload schema available. Lens will execute this command
-with an empty payload object."*
-
-There is **no raw-JSON editor** behind that empty state, so a command reached
-this way can only be fired with `{}`. Expect that for every command until the two
-sides agree on a property name; do not read it as a broken application. Queries
-are unaffected — their inputs come from the `{name}` segments of the route, not
-from a schema.
-
-Both result panels parse defensively rather than against a contract: success is
-`isSuccess` when present and HTTP 2xx otherwise, messages are harvested from
-`exceptionMessages`/`errors`/`message`/`title`/`detail`, and a query payload is
-unwrapped from the first of `data`, `result`, `items`, `results`, `value`,
-`payload` or `content` that is present.
-
-⚠️ **The two introspection fetches send no headers and no credentials**, while
-the Settings user/tenant refresh does send both. So an application that puts
-authentication in front of `/.cratis/commands` and `/.cratis/queries` breaks
-those tabs while Settings may keep working. This is the default outside
-Development. Run the app in **Development**, or knowingly set
-`Cratis:Arc:Introspection:RequireAuthentication=false` on an isolated development
-host; do not weaken production discovery for Lens.
-
-Queries are path-parameter GETs only: no query-string arguments, no paging or
-sorting inputs, and no observable subscription from the popup.
-
-## Query diagnostics
-
-The Query Diagnostics tab is read-only and polls every 2 seconds. It requires the
-detected Arc context to expose `observableQueryDiagnostics.getSnapshot()`; when
-it does not, the panel reports no data. Nothing else in Lens depends on it.
+Read [Lens troubleshooting](references/troubleshooting.md) when context switching
+fails, tabs are disabled, a payload editor is missing, or observable diagnostics
+show no data.
 
 ## Verify
 

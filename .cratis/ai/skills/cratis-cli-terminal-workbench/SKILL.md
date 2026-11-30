@@ -1,6 +1,6 @@
 ---
 name: cratis-cli-terminal-workbench
-description: Use when interactively exploring Chronicle in the CLI terminal Workbench or locating store objects by name. Not for the browser Workbench or scripted and piped inspection.
+description: Use when interactively exploring Chronicle in the CLI terminal Workbench or locating store objects by name. Not for scripted or piped Chronicle inspection (use cratis-chronicle-cli-operations).
 license: MIT
 ---
 
@@ -18,24 +18,19 @@ React application served by the Chronicle server, with a different and larger
 capability set — including redaction and revision, which the terminal Workbench
 does not have.
 
-## Check the installed CLI
-
-Check the installed CLI before claiming a view, key binding, or action.
-`cratis chronicle workbench --help` and `cratis llm-context` are the authority
-for the installed version.
-
 ## Launch it
 
 ```bash
-cratis chronicle workbench -o table                         # active context
-cratis chronicle workbench -o table -e <store> -n <ns>       # explicit scope
-cratis chronicle workbench -o table --interval <secs>        # default 5
+cratis chronicle workbench
 ```
 
 A **human at a terminal** launches it; an agent should not launch or try to drive
 this TUI. The catalog classifies it `destructive`, and the Cratis store guard
 blocks it. `auto` becomes `json-compact` in an agent environment, so `-o table`
-is needed explicitly there even for a human-operated session.
+is needed explicitly there even for a human-operated session. Use it also when
+`NO_COLOR` causes `auto` to resolve to `plain`. Choose `-e STORE -n NAMESPACE`
+when overriding the active scope, or `--interval SECONDS` to choose a non-default refresh interval. The initial
+default is five seconds; a saved interval takes precedence over a value of `5`.
 
 It requires an interactive terminal and the `table` output format. Asking for
 `json`, `plain`, or `json-compact` is rejected with a validation error — that is
@@ -60,18 +55,10 @@ The navigation pane groups fifteen views into five sections:
 | Projections | Projections · Read Models |
 | Server | Event Stores · Namespaces · Applications · Users · Identities · Subscriptions |
 
-Every table view renders a detail for its selected row — `RenderDetail` is
-abstract on the shared `FilterableTableView`, so activating a row always
-surfaces its full detail in the detail pane or a centered overlay; the event
-and read-model views open richer overlays of their own. Detail views never
-appear in the navigation pane.
+Select a row for details; activate it to open its detail view or overlay.
 
-Each refresh fetches one consistent snapshot of the store: version info, event
-stores, namespaces, observers, failed partitions, jobs, recommendations, event
-type registrations, projection definitions and declarations, the event sequence
-tail plus its most recent events, read model definitions and instances,
-applications, users, identities, and subscriptions. Every one of those calls is
-read-only.
+Refreshes combine read-only requests; do not treat values from different
+requests as an atomic server snapshot.
 
 ## Move around
 
@@ -130,10 +117,9 @@ Several views bind a key to an operation that changes the running server:
 | Jobs | `S` / `U` | stop / resume the job |
 | Recommendations | `A` / `I` | perform / ignore the recommendation |
 
-Each has a bulk form that applies to every checked row. Requires CLI 3.79.0 for
-job stop/resume to display kernel refusals as failures rather than success.
-Inspect the reason and re-read the job; acknowledgement is not completed work.
-Retained-job deletion is a separate CLI command (3.99.0), not a Workbench key;
+Bulk actions apply to every checked row. Stop and resume surface kernel
+refusals: inspect the reason and re-read the job; acknowledgment is not
+completed work. Retained-job deletion is a separate CLI command, not a Workbench key;
 read **cratis-chronicle-cli-operations** before requesting it.
 
 Every one of these opens a centered confirmation modal that states the action
@@ -160,6 +146,9 @@ recovery guidance after fixing the cause, not repeated `T` presses.
 observers for an event type — are navigation, not mutation.
 
 ## Stop conditions
+
+This is the terminal Workbench, not the browser Workbench. Use
+`cratis-chronicle-cli-operations` for piped or scripted inspection.
 
 Stop and explain rather than proceeding when:
 

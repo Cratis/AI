@@ -1,6 +1,6 @@
 # Changing URL values and local messages
 
-Use `handleProps`, `handleParams` and `handleQueryParams` to apply incoming values on mount and when they change. Constructor values are only the initial values. For URL conversion, supply a real class, with `@field`-decorated properties and emitted decorator metadata. With a route segment `:count`, the binding turns URL `"42"` into numeric `42`:
+Use `handleProps`, `handleParams` and `handleQueryParams` to apply incoming values on mount and when they change. Constructor values are only the initial values. For URL conversion, supply a real class, with `@field`-decorated properties. Enable `emitDecoratorMetadata` so the parameter decorators can discover that class at runtime. With a route segment `:count`, the binding turns URL `"42"` into numeric `42`:
 
 ```ts
 import { field } from '@cratis/fundamentals';

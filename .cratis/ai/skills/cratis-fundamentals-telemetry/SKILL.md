@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-telemetry
-description: Use when declaring generated Cratis .NET metrics and spans, diagnosing missing exports or upgrading instrumentation names. Not for operating a telemetry collector or recording business audit facts.
+description: Use when declaring generated Cratis .NET metrics and spans, or diagnosing missing exports. Not for reviewing service-wide observability and alerting (use cratis-observability).
 license: MIT
 ---
 
@@ -13,7 +13,7 @@ Use this when a service needs measurements and spans, not business facts. Keep e
 
 ## 1. Declare instrumentation beside its owner
 
-Reference `Cratis.Fundamentals` for runtime types and `Cratis.Metrics.Roslyn` for generation. Use a **static partial class in a namespace**, containing **static partial methods**. A partial instance class is not enough. Prefer extension declarations with short, unqualified attribute/type names, as below.
+Reference `Cratis.Fundamentals` for runtime types and `Cratis.Observability.SourceGenerators` for generation. Use a **static partial class in a namespace**, containing **static partial methods**. A partial instance class is not enough. Prefer extension declarations with short, unqualified attribute/type names, as below.
 
 This declaration file is complete; it assumes the application's existing `ReportWorker` class in `MyApplication.Reports`:
 
@@ -21,8 +21,6 @@ This declaration file is complete; it assumes the application's existing `Report
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using System.Diagnostics;
-using Cratis.Diagnostics;
 using Cratis.Metrics;
 using Cratis.Traces;
 
@@ -32,7 +30,7 @@ public static partial class ReportInstrumentation
 {
     [Counter<int>("reports.completed", "Completed reports")]
     internal static partial void Completed(this IMeter<ReportWorker> meter,
-        [Tag("reports.outcome")] string outcome);
+        string outcome);
 
     [Gauge<int>("reports.pending", "Pending reports")]
     internal static partial void Pending(this IMeter<ReportWorker> meter, int count);
@@ -40,10 +38,10 @@ public static partial class ReportInstrumentation
     [Histogram<double>("reports.duration", "Report duration", "s")]
     internal static partial void Duration(this IMeter<ReportWorker> meter, double seconds);
 
-    [Span("reports.build", ActivityKind.Internal)]
+    [Span("reports.build")]
     internal static partial IActivityScope<ReportWorker> Build(
         this IActivitySource<ReportWorker> source,
-        [Tag("reports.format")] string format);
+        string format);
 }
 ```
 
@@ -78,37 +76,22 @@ using MyApplication.Reports;
 
 builder.AddCratisOpenTelemetry(options =>
 {
-    options.ServiceName = "report-service";
     options.ConfigureMetrics = metrics => metrics.AddMeter(typeof(ReportWorker).FullName!);
     options.ConfigureTracing = tracing => tracing.AddSource(typeof(ReportWorker).FullName!);
 });
 ```
 
-`AddCratisOpenTelemetry` extends `IHostApplicationBuilder`. When the host already owns an OpenTelemetry builder, use `services.AddOpenTelemetry().WithCratis(configuration, configure)` instead; `WithCratis` extends `OpenTelemetryBuilder`. Do not add both setups. If the application only wants subscription helpers, `AddCratisInstrumentation()` extends both `TracerProviderBuilder` and `MeterProviderBuilder`, not the service collection.
+`AddCratisOpenTelemetry` extends `IHostApplicationBuilder`. **Choose `WithCratis` when** the host already owns OpenTelemetry setup: use `services.AddOpenTelemetry().WithCratis(configuration, configure)` instead; `WithCratis` extends `OpenTelemetryBuilder`. Do not add both setups. If the application only wants subscription helpers, `AddCratisInstrumentation()` extends both `TracerProviderBuilder` and `MeterProviderBuilder`, not the service collection.
 
 Shared setup adds Cratis sources/meters, ASP.NET Core and HTTP client instrumentation, runtime metrics, and scoped/formatted logs. Application callbacks run before DI is built.
 
 ## 3. Configure export, without baking endpoints or secrets into code
 
-OTLP export is **opt-in**: no configured endpoint means no OTLP exporter. Environment values take precedence over configuration keys. Relevant standard keys:
+Run with a local listener by default. **Choose OTLP export when** a collector should receive the signals; use [OTLP configuration](references/otlp-export.md) to set the endpoint and verify the selected signals.
 
-| Key | Effect |
-| --- | --- |
-| `OTEL_SERVICE_NAME`, `OTEL_RESOURCE_ATTRIBUTES` | Resource values override application defaults |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Shared absolute HTTP/HTTPS endpoint |
-| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `_METRICS_ENDPOINT`, `_LOGS_ENDPOINT` | Signal-specific endpoints override the shared endpoint |
-| `OTEL_EXPORTER_OTLP_PROTOCOL` (or signal-specific equivalent) | `http/protobuf` selects HTTP; otherwise gRPC |
-| `OTEL_TRACES_EXPORTER`, `OTEL_METRICS_EXPORTER`, `OTEL_LOGS_EXPORTER` | If supplied, must include `otlp` for that signal to export |
-| `OTEL_SDK_DISABLED=true` | Disables providers |
-| `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_METRIC_EXPORT_TIMEOUT` | Metric reader timing in milliseconds |
-| `OTEL_TRACES_SAMPLER`, `OTEL_TRACES_SAMPLER_ARG` | Sampler and ratio configuration |
+## Verify the emitted signals
 
-For HTTP/protobuf, the shared endpoint gains `/v1/traces`, `/v1/metrics` or `/v1/logs`; signal-specific endpoints are used as supplied. An enabled invalid endpoint throws `InvalidOpenTelemetryEndpoint`. Treat exporter headers as secrets; obtain them through the approved environment/secret mechanism, never a snippet or committed configuration.
-
-## Upgrade and prove it
-
-- Fundamentals stopped bringing the OpenTelemetry SDK transitively; add the explicit telemetry package when migrating a consumer that relied on that dependency.
-- Regenerating after an upgrade from a Fundamentals older than 7.20.0 can rename exported Prometheus metrics: descriptions are HELP text, not units. Rebuild the consumer and update dashboards and alerts that used the old description-suffixed names.
+- For Prometheus, descriptions are HELP text, not units. If rebuilding changes a published name, compare the actual export with dashboards and alerts before changing consumers.
 - When changing a generated instrument, check consumers of the published name before renaming it. For the rename procedure, see `cratis-observability` (in `cratis/application`).
 - Build with analyzers and warnings as errors. Inspect generated implementations for correct measurements/tags and scope disposal. Do not edit generated files.
-- Exercise one code path with a listener or the configured collector: observe the counter increment, histogram unit/measurement and completed span. A build or `skill-contains` assertion is not proof of export. Check namespace subscriptions, SDK disablement, sampler and endpoint independently before diagnosing the collector.
+- Exercise one code path with a listener or the configured collector: observe the counter increment, histogram unit/measurement and completed span. A build is not proof of export. Check namespace subscriptions, SDK disablement, sampler and endpoint independently before diagnosing the collector.

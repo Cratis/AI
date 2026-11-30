@@ -1,6 +1,6 @@
 ---
 name: cratis-session-handoff
-description: Use when a long session nears its context limit, a milestone ends, or work must continue in a fresh session; also for keeping a running state note. Not for coordinating parallel lanes.
+description: Use when a session needs to record ongoing state or hand unfinished work to a new session. Not for coordinating parallel lanes (use cratis-orchestration-lanes).
 license: LICENSE
 ---
 
@@ -49,11 +49,9 @@ cut off.
 
 ## When to hand off
 
-Hand off at a milestone, or when the context is nearly full: by default at
-about 60-70% used or when the harness warns. A repository or brief may set
-another threshold; harnesses differ in how they report usage. Hand off at a
-boundary, never mid-atomic-step: a half-finished edit or half-run command
-cannot be described reliably.
+Hand off at a milestone or the next completed step after a context warning,
+unless the brief specifies an earlier threshold. Stop at a clean boundary;
+record any authorized work still in progress.
 
 When the context is nearly full:
 
@@ -72,18 +70,7 @@ When the context is nearly full:
 5. End the session, or reset it with your harness's compaction or new-session
    command, starting from the handoff.
 
-## Session hygiene
-
-- One repository and one task per session. A second task makes the handoff
-  ambiguous about what is current.
-- At a milestone, start a fresh session from a handoff instead of running one
-  session all day; quality drops as context fills.
-- Delegate log, diff and CI digests where the harness allows it; reading raw
-  output spends context on bytes the decision does not need.
-- A truncated view is never gate evidence. Read the full result or the exit
-  code before claiming a check passed.
-- Explore an alternative design in a branch of the session or a fresh one, so
-  the original plan is preserved.
+Read [session hygiene](references/session-hygiene.md) when deciding how to limit context growth before a handoff.
 
 ## Resuming
 
@@ -102,23 +89,11 @@ A stale handoff is not a lost one: a mismatch means the work moved. Find it
 through branches, the reflog and open pull requests before recreating or
 resetting anything.
 
-## Pitfalls
-
-- **Unrecorded jobs and subagents.** A job started and never written down is
-  orphaned by the reset. Record it the moment it starts.
-- **Other repositories and worktrees.** Work in a second checkout is invisible
-  to a note that names only the current one; list every path in the table.
-- **Questions from earlier sessions.** An open question forgotten is a
-  decision made by default. Carry it forward with who asked and its status.
-- **Paraphrased user words.** A summary drops the condition that mattered.
-  Quote constraints and instructions exactly.
-
 ## Verification
 
 A handoff is complete when every heading of the template is present in order,
 the repositories and watch tables use the exact header rows, every running job,
 CI watch and subagent has a row with an immutable target, and each user quote
 is verbatim with its source. Check directive status and replacements, and keep
-agent decisions with their reasons separate. The checker validates structure,
-not attribution or retirement. If the checker is installed, it must exit 0.
-Fix or acknowledge its warnings before ending the session.
+agent decisions with their reasons separate. If the task names a required
+structure check, run it as well; it cannot verify attribution or retirement.

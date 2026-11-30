@@ -1,8 +1,8 @@
 # Kotlin: create a task in Spring Boot
 
-For a Kotlin/JVM Spring Boot module use JDK 17. The sample pairs Kotlin Spring plugin 2.4.20 with Spring Boot 4.1.2 and generates adapters with KSP. Start with the in-memory profile; Chronicle is a separate integration, not required to return a task.
+For a Kotlin/JVM Spring Boot module use JDK 17. Use the sample’s Gradle wrapper and its KSP-generated adapters. Start with the in-memory profile; Chronicle is a separate integration, not required to return a task.
 
-Clone `https://github.com/Cratis/Arc.Kotlin.git` at `v7.11.1` and from its root run `./gradlew :Samples:Kotlin:SpringBoot:bootRun`. `@Command` marks a data class. Its `public fun handle(repository: TaskRepository): Pair<TaskCreated, TaskCreationHandled>` calls `repository.create(title)`.
+Download the latest source release from the [Arc.Kotlin Releases page](https://github.com/Cratis/Arc.Kotlin/releases/latest). From the extracted repository root, run `./gradlew :Samples:Kotlin:SpringBoot:bootRun`. `@Command` marks a data class. Its `public fun handle(repository: TaskRepository): Pair<TaskCreated, TaskCreationHandled>` calls `repository.create(title)`.
 
 In a second terminal:
 

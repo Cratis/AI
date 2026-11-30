@@ -1,18 +1,17 @@
 # Append through the Java facade
 
-Declare a Java record `@EventType(id = "author-registered") public record AuthorRegistered(String name) {}` in its own file and register it. On the blocking store, `var result = store.getEventLog().append(authorId, new AuthorRegistered(name));`. Inspect the outcome before using `result.getSequenceNumberValue()` as a position. Do not call suspend APIs or invent a position when transport fails.
+Declare a Java record `@EventType public record AuthorRegistered(String name) {}` in its own file and register it. On the blocking store, `var result = store.getEventLog().append(authorId, new AuthorRegistered(name));`. Inspect the outcome before using `result.getSequenceNumberValue()` as a position. Do not call suspend APIs or invent a position when transport fails.
 
 ## Append through a declared event source
 
-Use kernel 19.30.0 or later. Include the definition in artifact discovery:
+Choose this when the account declares named streams or default concurrency dimensions. Include the definition in artifact discovery:
 
 ```java
 import io.cratis.chronicle.eventSources.ConcurrencyDimension;
 import io.cratis.chronicle.eventSources.EventSource;
 import io.cratis.chronicle.eventSources.EventStream;
 
-@EventSource(name = "Account", description = "Bank account",
-    concurrency = {ConcurrencyDimension.EventSourceId, ConcurrencyDimension.EventStreamType},
+@EventSource(concurrency = {ConcurrencyDimension.EventSourceId, ConcurrencyDimension.EventStreamType},
     streams = {@EventStream(name = "Transactions", description = "Account movements")})
 class AccountEventSource {}
 ```

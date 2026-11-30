@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-screenplay-authentication-and-onboarding",
+  "queries": [
+    { "query": "In our .play application, declare Entra ID sign-in and let a new customer create a tenant whose first member owns it.", "shouldTrigger": true },
+    { "query": "Model invitation-only access: tenant managers can invite accountants to an existing organization. No self-signups.", "shouldTrigger": true },
+    { "query": "We have two OpenID registrations and a welcome email. Which keys should the model declare for the host to supply?", "shouldTrigger": true },
+    { "query": "With sign-in already in place, model which persona is allowed to approve a refund.", "shouldTrigger": false, "sibling": "cratis-screenplay-model-interaction" },
+    { "query": "Our onboarding model is already rendered. Trace why a completed Ante registration has not provisioned the first member in the running app.", "shouldTrigger": false, "sibling": "cratis-onboarding-runtime" },
+    { "query": "Store the existing provider's client secret in the selected Cratis environment and verify it is present without printing its value.", "shouldTrigger": false, "sibling": "cratis-environments-and-secrets" }
+  ]
+}

@@ -1,9 +1,5 @@
 # Sign-up review
 
-Requires Ante 1.6.0 or later (`Ante:Registration:Review`, `RegistrationReview` in the onboarding
-contract). Older releases complete every sign-up without a decision and publish neither event
-below.
-
 Review is off by default and changes nothing while off. Turn it on when a person must be approved
 before an organization is created.
 

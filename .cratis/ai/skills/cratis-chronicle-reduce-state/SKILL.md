@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-reduce-state
-description: Use when an event and previous state must be combined into a deterministic read model. Not for a side effect.
+description: Use when an event and previous state must be combined into a deterministic read model. Not for a side effect (use cratis-chronicle-react-to-fact).
 compatibility: A supported application client and access to the intended kernel.
 ---
 

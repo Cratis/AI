@@ -2,35 +2,33 @@
 
 Prerequisite: `Cratis.Arc`; validators use FluentValidation.
 
-Use a command validator for the registration rule below on a plain string. To require a nonempty value wherever `AuthorName` is itself validated, put `public class AuthorNameValidator : ConceptValidator<AuthorName> { public AuthorNameValidator() => RuleFor(name => name.Value).NotEmpty(); }` next to `AuthorName`. Import `Cratis.Arc.Validation` and `FluentValidation`. `AuthorName` contributes only supported literal, unconditional rules to generated clients; see the C# reference in `cratis-arc-generate-proxies` for the extractable families.
-
-Add the validator beside `RegisterAuthor` in `Features/Authors/Registration/RegisterAuthor.cs`. Arc discovers `CommandValidator<RegisterAuthor>`; no dependency injection registration is necessary. Keep the file's existing namespace declaration; add the validator class below the command. Add `using Cratis.Arc.Commands;` for the base class and `using FluentValidation;` for the rule extensions unless those namespaces are already in scope.
+Add the validator beside the existing `RegisterAuthor` command in its feature slice. Arc discovers `CommandValidator<RegisterAuthor>`; no dependency injection registration is necessary. Keep the file's existing namespace declaration; add the validator class below the command. Add `using Cratis.Arc.Commands;` for the base class and `using FluentValidation;` for the rule extensions unless those namespaces are already in scope.
 
 ```csharp
 public class RegisterAuthorValidator : CommandValidator<RegisterAuthor>
 {
     public RegisterAuthorValidator()
     {
-        RuleFor(command => command.Name).NotEmpty().WithMessage("Name is required");
+        RuleFor(command => command.Name).NotEmpty();
     }
 }
 ```
 
 The execute pipeline applies blocking validation before `Handle`. A separate `/validate` request can provide early feedback, but is not needed to enforce the rule. For a one-off wiring check, execute registration with an empty name. Expect `IsValid` and `IsSuccess` to be false, `ValidationResults` to identify the name member, and no event to be appended. With `Aster`, expect success and one registration.
 
-Refuse with a message → request the decision model in the validator. Need the state to build the event → take it as a `Handle` parameter. An eligible Chronicle decision read guards the append only under **effective `On`**. Resolve the command first: `[Unprotected]` forces `Off`; otherwise use its read-protection declaration, then the assembly's, then `Off`. Chronicle defaults the unset project property `CratisReadProtection` to `On`. Cap the resolved mode at `Cratis:Arc:ReadProtection:MaximumMode`; consult `ReadProtection:MaximumMode` only if the namespaced key is absent. In a committed-path test, advance the protected state after validation but before append. Expect a concurrency refusal and no event from the stale decision; a passing validator test alone cannot prove that guard.
+Refuse with a message → request the decision model in the validator. Need the state to build the event → take it as a `Handle` parameter. An eligible Chronicle decision read guards the append only under **effective `On`**. Resolve the command first: `[Unprotected]` forces `Off`; otherwise use its read-protection declaration, then the assembly's, then `Off`. Projects importing `Cratis.Arc.Chronicle` build properties default the unset `CratisReadProtection` to `On`. Cap the resolved mode at `Cratis:Arc:ReadProtection:MaximumMode`; consult `ReadProtection:MaximumMode` only if the namespaced key is absent. In a committed-path test, advance the protected state after validation but before append. Expect a concurrency refusal and no event from the stale decision; a passing validator test alone cannot prove that guard.
 
 For a relationship rule, take the related model as a typed validator constructor parameter (for example, `[LookUpBy(nameof(CancelReservation.ReservationId))] Reservation? reservation`, from `Cratis.Arc.Commands`). Check both existence and the relationship to the entity being changed. Nullable allows an absent instance; it doesn't turn an invalid key into a valid one. For a committed spec of this relationship rule, supply an existing reservation for a different book: the command must still be rejected.
-
-## When a warning may pass
-
-- **A warning is allowed to pass:** Arc filters it out of `ValidationResults`; do not expect it alongside a successful result. To block even confirmed warnings, put `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` on the command. Import `Cratis.Arc.Commands.ModelBound` and `Cratis.Arc.Validation`.
 
 ## Avoid
 
 - Do not throw from `Handle` for a missing field; attach the rule to that field.
 - Do not register a validator per rule. Add registration-specific rules to the existing validator.
 - Do not substitute a database lookup for a protected model parameter. For uniqueness across writers use an append constraint.
+
+## Reuse a value rule
+
+To require a nonempty value wherever `AuthorName` is itself validated, put `public class AuthorNameValidator : ConceptValidator<AuthorName> { public AuthorNameValidator() => RuleFor(name => name.Value).NotEmpty(); }` next to `AuthorName`. Import `Cratis.Arc.Validation` and `FluentValidation`. `AuthorName` contributes only supported literal, unconditional rules to generated clients; see the C# reference in `cratis-arc-generate-proxies` for the extractable families.
 
 ## Where each kind of check belongs
 
@@ -52,8 +50,8 @@ A result blocks when its severity is greater than the allowed threshold, and an 
 
 - Without a declared policy only `Error` blocks.
 - `X-Allowed-Severity` is capped at `Warning` on model-bound HTTP endpoints, so a client cannot waive errors by sending `3`. Relaxing that takes an explicit command or host setting.
-- The effective threshold is the stricter of the declared policy and the caller's request: a caller can ask for more blocking, never less.
-- A command under read protection `On` has an `Error` floor even without `[BlockOnValidationSeverity]`: `Error` and `Unknown` always block.
+- The command or assembly can declare a blocking floor. To block confirmed warnings, add `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` to the command. Import `Cratis.Arc.Commands.ModelBound` and `Cratis.Arc.Validation`. A caller cannot weaken this floor.
+- Without an explicit command or assembly severity policy, **declared** read protection `On` supplies an `Error` floor even if the runtime protection cap is lower. With that floor, `Error` and `Unknown` block.
 
 ## Read models as validator inputs
 
@@ -65,4 +63,4 @@ For explicitly protected validators outside `On`, use the "Validators outside On
 
 `[property: ExplicitOffset]` on a `DateTimeOffset` or `DateTime` command property refuses a JSON instant without an offset or `Z`. It does not apply to route or query-string values, and `DateOnly` has no offset to require.
 
-Authorization is checked before a malformed body is reported, so a refused caller gets 403 rather than a binding error. Member paths in results are camel-cased per segment and keep array indices, such as `lines[2].quantity`; pass them through unchanged for field feedback.
+Authorization takes precedence in the response, so a caller refused by authorization gets a denial rather than a binding error. Member paths in results are camel-cased per segment and keep array indices, such as `lines[2].quantity`; pass them through unchanged for field feedback.

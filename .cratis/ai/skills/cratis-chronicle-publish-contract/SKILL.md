@@ -6,7 +6,7 @@ compatibility: A supported application client and access to the intended kernel.
 
 # Separate public eligibility, routing and receipt
 
-Choose a deliberately public fact with no private payload. The Node and JVM event-type decorators/annotations do not expose public visibility, and Go source-store metadata is not a publication switch. Use a producer with verified public eligibility and routing, not an invented option. Producer eligibility, routing to the outbox, subscription registration, and consumption from the destination inbox are separate decisions. Do not publish a private internal event to simplify a mapping.
+Choose a deliberately public fact with no private payload. The Node and JVM event-type decorators/annotations do not expose public visibility, and Go source-store metadata is not a publication switch. Use a producer with verified public eligibility and routing, not an invented option. Append or publish to the producer outbox, then observe the source-specific inbox in the consumer. Prefer implicit forwarding from shared contracts in C#; use an explicitly filtered subscription when the SDK needs one. Do not publish a private internal event to simplify a mapping.
 
 - C# (`.csproj`): [route the C# public event to the outbox](references/csharp.md).
 - Node server (`package.json`): [subscribe from the Node destination](references/typescript.md).

@@ -4,8 +4,8 @@
 # Typed inbox messages
 
 Each lane has an inbox directory under `<work-root>/inbox/<lane-id>/`. A sender
-writes one file per message into the recipient's inbox and keeps a copy in its
-own `<work-root>/outbox/`. Messages are work records: they live only in the ignored scratch folder and never enter git history.
+writes one file per message into the recipient's inbox and keeps a copy under
+`<work-root>/outbox/<sender-lane-id>/`. Messages are work records: they live only in the ignored scratch folder and never enter git history.
 
 ## Message types
 
@@ -35,8 +35,8 @@ token** and exclude your own outbound files, otherwise one id that is a prefix o
 another reads the wrong mail.
 
 ```bash
-# Accept files addressed to A1; reject A10-to-..., and reject files A1 sent.
-ls "<work-root>/inbox/A1" | grep -E '^[A-Za-z0-9]+-to-A1-' | grep -v -E '^A1-to-'
+# Set work_root to the declared directory. Accept only files addressed to A1.
+find "$work_root/inbox/A1" -maxdepth 1 -type f -exec basename {} \; | grep -E '^[A-Za-z0-9]+-to-A1-' | grep -v -E '^A1-to-'
 ```
 
 Checkable behavior with the ids `A1` and `A10`:

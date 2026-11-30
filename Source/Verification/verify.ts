@@ -148,6 +148,9 @@ async function referenceProblems(skill: Skill): Promise<string[]> {
     return problems;
 }
 
+/** A Cratis package or product named with a version: guidance assumes the latest release. */
+export const cratisVersion = /(?:\bCratis[\w.]*|@cratis\/[\w.-]+|github\.com\/cratis\/[\w./-]+|\b(?:Arc|Chronicle|Components|Fundamentals|Screenplay|Specifications|Stage|Identity)(?:\.[A-Z]\w*)?)(?:"\s*:\s*"|"\s+Version="|\s*@|\s+v|\s+version\s+|\s+)[\^~]?v?\d+\.\d+/;
+
 const checkoutOnlyPath = /(?<![\w.-])(?:Evaluations|\.ai-work|Source[\\/]Verification|Documentation|decisions)[\\/]/;
 
 function contentProblems(path: string, content: string): string[] {
@@ -155,6 +158,7 @@ function contentProblems(path: string, content: string): string[] {
     const rules = [
         { pattern: sourceCitation, problem: 'a source citation' },
         { pattern: checkoutOnlyPath, problem: 'a checkout-only path' },
+        ...(path.endsWith('.md') ? [{ pattern: cratisVersion, problem: 'a Cratis package version' }] : []),
     ];
     return rules.flatMap(({ pattern, problem }) => {
         const line = lines.findIndex(text => pattern.test(text));
@@ -268,7 +272,11 @@ async function ruleProblems(corpus: Corpus): Promise<string[]> {
     const missing = names.includes('general.md') ? [] : [`${corpusDirectory}/rules/general.md is missing.`];
     const general = rules.find(rule => rule.path.endsWith('/general.md'));
     if (general && Buffer.byteLength(general.content) > 4300) missing.push(`${general.path} exceeds 4,300 UTF-8 bytes.`);
-    return [...missing, ...danglingSkillReferences(rules, corpus.skills)];
+    const versions = rules.flatMap(rule => {
+        const line = rule.content.split(/\r?\n/).findIndex(text => cratisVersion.test(text));
+        return line === -1 ? [] : [`${rule.path}:${line + 1}: rule contains a Cratis package version.`];
+    });
+    return [...missing, ...versions, ...danglingSkillReferences(rules, corpus.skills)];
 }
 
 async function serverProblems(corpus: ResolvedCorpus): Promise<string[]> {

@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-connect-application
-description: Use when connecting an application client to a named Chronicle store and namespace or verifying its readiness. Not for starting a kernel.
+description: Use when connecting an application client to a named Chronicle store and namespace or verifying its readiness. Not for starting a kernel (use cratis-chronicle-deploy-kernel).
 compatibility: A supported application client and access to the intended kernel.
 ---
 

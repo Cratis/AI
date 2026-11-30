@@ -1,6 +1,6 @@
 ---
 name: cratis-engineering-effect-boundaries
-description: Use when publication, persistence, generation or propagation could partially fail while reporting success. Not for ordinary style questions or specification authoring.
+description: Use when publication, persistence, generation or propagation might report success after a partial failure. Not for grouping recurring regressions (use cratis-engineering-regression-cluster).
 license: LICENSE
 ---
 
@@ -16,12 +16,8 @@ The contract:
 > no defaulting to success on an unknown outcome. A degraded operation must fail
 > the operation, surface the delta, or emit an explicit degraded-mode signal.
 
-Silent failure is the dominant recurring bug archetype across Cratis. The
-2026-08-24 organization-wide review found one disease with six manifestations,
-in the release action, the Arc proxy generator, Stage, the Chronicle container
-host, Chronicle constraint enforcement, and corpus propagation. They are written
-out in [failure-archetypes.md](references/failure-archetypes.md); read them
-before deciding that your case is different.
+Read [failure archetypes](references/failure-archetypes.md) when diagnosing a
+publication, generator, renderer, startup, storage, or fan-out failure.
 
 ## When you need this
 
@@ -82,35 +78,6 @@ before deciding that your case is different.
    confirm the operation fails, the delta appears, or the degraded signal fires.
    A boundary whose failure path was never executed is not known to have one.
 
-## What breaks
-
-Every item below is a real Cratis defect, not an illustration. Detail and issue
-references are in [failure-archetypes.md](references/failure-archetypes.md).
-
-- **A swallowed conflict reported as a successful release.** The release action
-  caught a 422 from a concurrent publish and reported the release as done. The
-  version was never published, and the only artifact that said so was a caught
-  exception nobody saw.
-- **A generator that degrades silently.** The Arc proxy generator emitted fewer
-  proxies than its inputs implied and exited zero. The failure shows up much
-  later as a missing TypeScript type, far from the generator that dropped it.
-- **A renderer that quietly renders less.** Stage produced degraded output on a
-  path that reported success, so the difference between correct output and
-  partial output was invisible at the boundary that produced it.
-- **A container that stays `Running` after startup threw.** The Chronicle host
-  reported healthy while the thing it hosts had already failed to start, so the
-  orchestrator kept routing to it.
-- **A constraint that only one implementation enforces.** Chronicle unique
-  constraints were not enforced on the SQL and in-memory storage providers.
-  Every specification exercising them passed while proving nothing.
-- **A fan-out that succeeded 29 times out of 36 and said "done".** Corpus
-  propagation aggregated per-target results into a single success, so seven
-  repositories silently did not receive the change.
-
-The shared symptom: **the failure is discovered downstream, by someone who
-cannot see the boundary that caused it.** That is what makes this archetype
-expensive rather than merely annoying.
-
 ## How it is proven
 
 - **The failure path was executed.** Name the planted defect and the observed
@@ -119,10 +86,9 @@ expensive rather than merely annoying.
 - **Counts appear on success.** The clean run reports how many subjects it
   attempted and how many succeeded. A bare "OK" cannot be distinguished from a
   run over an empty set.
-- **Exit codes carry the verdict.** `0` ran clean, `1` found defects, `2` could
-  not run. A wrapper that exits `0` because the wrapper finished has thrown the
-  child's verdict away; check the child's status and, in a pipeline, the status
-  of every stage.
+- **Exit codes carry the verdict.** Propagate the wrapped command’s status. For a
+  new verifier, distinguish clean, findings, and could not run; document the
+  codes. A pipeline must not hide a failed stage.
 - **The degraded signal is asserted, not just emitted.** A specification reads
   the delta or the degraded-mode field and fails when it is absent.
 - **Sibling implementations are covered by the same specification.** The test

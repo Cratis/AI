@@ -15,7 +15,7 @@ operator may override in their own brief, within the bounds shown.
 | `<operator>` | The human who owns the goal |
 | `<coordinator>` | The lane that keeps the claim register and assembles the candidate |
 | `<repo>` | The repository (`owner/name`) the work targets |
-| `<gate-command>` | The one exact command that proves the lane is done |
+| `<gate-command>` | The exact required command, or an explicit no-check tier |
 | `<work-root>` | Directory for briefs, inbox, outbox and handoffs; default `.ai-work` |
 
 ## Defaults

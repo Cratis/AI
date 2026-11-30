@@ -2,18 +2,25 @@
 
 Prerequisite: an Arc host with the storage integration for the read model registered.
 
-Use a live `AllAuthors` query because this state view must stay current while open. For a snapshot instead, use `public static IEnumerable<Author> AllAuthors(IMongoCollection<Author> collection) => collection.Find(_ => true).ToList();`. A query serves the `Author` read model; it does not define how facts build those rows.
+Connect MongoDB with `WithMongoDB()` before resolving the collection. Start with the existing `Author` projection; it already owns the row shape and event mapping. Mark the record `[ReadModel]` if it is not already marked and add this public static method. Import `Cratis.Arc.Queries.ModelBound` for the attribute and `MongoDB.Driver` for the collection. Arc supplies the collection; it is not a client argument.
 
-Connect MongoDB with `WithMongoDB()` before resolving the collection. Start with the existing `Author` projection; it already owns the row shape and event mapping.
+```csharp
+public static IEnumerable<Author> AllAuthors(IMongoCollection<Author> collection) =>
+    collection.Find(_ => true).ToList();
+```
 
-In `Features/Authors/Listing/Author.cs` (`Library.Features.Authors.Listing`) put a public static query on the record itself. Import `System.Reactive.Subjects`, `Cratis.Arc.MongoDB` and `MongoDB.Driver` at the top of that file. Add only the following member to `Author`. Arc supplies the registered collection; do not include it among the client's query arguments.
+Register an author and check that calling the query returns the known `Id` and `Name`.
+
+## Choose a live query when an open view must stay current
+
+Replace the snapshot method with this method and import `System.Reactive.Subjects`:
 
 ```csharp
 public static ISubject<IEnumerable<Author>> AllAuthors(IMongoCollection<Author> collection) =>
     collection.Observe();
 ```
 
-One-off live query check: subscribe to `AllAuthors`. Check its first list, register an author, then check that the same subscription delivers the new `Id` and `Name`.
+Subscribe to `AllAuthors`. Check its first list, register an author, then check that the same subscription delivers the new `Id` and `Name`.
 
 ## When the first result is empty or changes never arrive
 

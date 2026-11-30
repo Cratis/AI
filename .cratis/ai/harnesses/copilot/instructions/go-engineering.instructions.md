@@ -51,7 +51,4 @@ no-op success. Keep a limited conformance result limited; do not claim whole-pro
   Source/tag availability, module download, consumer compilation and proxy/pkg.go.dev
   indexing are separate results. Indexing delay never justifies retagging.
 
-Adapted from the repository-owned
-[Chronicle.Go parity rule](https://github.com/Cratis/Chronicle.Go/blob/v0.9.1/.cratis/ai/rules/go-cratis-parity.md)
-and [repository-owned module release guidance](https://github.com/Cratis/Chronicle.Go/tree/v0.9.1/.cratis/ai/skills),
-with repository-specific paths and commands removed.
+Adapted from Chronicle.Go's repository-owned parity and module release guidance.

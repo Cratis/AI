@@ -1,9 +1,9 @@
 # Select the Node application client
 
-In the Node server, depend on `@cratis/chronicle`. For example, with the 6.77.0 client the application import is:
+From the Node server run `npm install @cratis/chronicle`, then import the application client:
 
 ```ts
 import { ChronicleClient } from '@cratis/chronicle';
 ```
 
-Build the server and inspect its resolved dependencies. That client requires `@cratis/chronicle.contracts` **19.188.0**, not 6.77.0. If the import fails and only the contracts package is installed, fix the direct application dependency. Loading a generated service definition is a protocol check, not evidence that the application client can register observers.
+Build the server and inspect its resolved dependencies. Let the application client resolve its own `@cratis/chronicle.contracts` dependency. If the import fails and only the contracts package is installed, fix the direct application dependency. Loading a generated service definition is a protocol check, not evidence that the application client can register observers.

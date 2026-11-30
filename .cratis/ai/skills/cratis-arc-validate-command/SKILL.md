@@ -1,18 +1,18 @@
 ---
 name: cratis-arc-validate-command
-description: Use when a developer needs an Arc command to reject invalid input or refuse a business rule before its handler runs. Not for uniqueness across writers.
+description: Use when a developer needs an Arc command to reject invalid input or refuse a business rule before its handler runs. Not for uniqueness across writers (use cratis-chronicle-constrain-append).
 compatibility: Requires an Arc backend with the command already declared.
 ---
 
 # Validate a command before it runs
 
-Attach each rule to the field it checks, in a validator that belongs to the command (`cratis-arc-declare-command` skill in `cratis/arc`). The pipeline runs blocking validation before the handler, so a rejected command changes nothing. A separate validate request gives early feedback; it is not needed to enforce the rule.
+Attach each rule to the field it checks, in a validator that belongs to the command (`cratis-arc-declare-command` skill in `cratis/arc`). The pipeline runs blocking validation before the handler, so a rejection at that stage never runs the handler. A separate validate request gives early feedback; it is not needed to enforce the rule.
 
 Choose by what the rule needs:
 
 - **Only the input:** a field rule. This is the default.
-- **Current state, to refuse with a message:** let the validator take the decision model, and check both that it exists and that it relates to the entity being changed.
-- **An answer that must still hold when the event is appended:** a protected model parameter (`cratis-chronicle-protect-decision` skill in `cratis/chronicle`), not a database lookup.
+- **Current state, to refuse with a message:** use the host’s supported server-side rule and state access. Check that state exists and belongs to the entity being changed.
+- **An answer that must still hold when the event is appended:** choose a supported guarded append (see `cratis-chronicle-protect-decision`), not a preflight database lookup. Use an append constraint for uniqueness across writers.
 
 ## Read the reference for the host
 

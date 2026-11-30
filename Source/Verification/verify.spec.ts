@@ -74,9 +74,9 @@ describe('verify corpus', () => {
         });
     }
 
-    it('should accept a module version pin and unlabelled authoring cases', async () => {
+    it('should accept an unpinned module and unlabelled authoring cases', async () => {
         assert.deepEqual(await failuresFor(files => {
-            files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run `go get github.com/cratis/arc.go@v0.1.4`.');
+            files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run `go get github.com/cratis/arc.go@latest`.');
             files['Evaluations/corpus-v2/skills/demo-skill/trigger.json'] = JSON.stringify([{ query: 'Add a demo.', shouldTrigger: true }]);
         }), []);
     });
@@ -105,6 +105,9 @@ describe('verify corpus', () => {
         ['a checkout-only path in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run the example in `Evaluations/corpus-v2/examples/demo/`.'); }, /SKILL\.md:\d+: skill content contains a checkout-only path/],
         ['a file-and-line citation in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'See Handler.cs:12 for proof.'); }, /SKILL\.md:\d+: skill content contains a source citation/],
         ['a product version citation in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Verified against Arc@v20.65.0.'); }, /skill content contains a source citation/],
+        ['a Cratis package version in skill content', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Requires Chronicle 19.195 or later.'); }, /skill content contains a Cratis package version/],
+        ['a pinned Cratis install command', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run `npm install @cratis/arc@24.9.0`.'); }, /skill content contains a Cratis package version/],
+        ['a Cratis package version in a rule', files => { files['.cratis/ai/rules/general.md'] = 'Use Arc v25.3 for this.\n'; }, /rule contains a Cratis package version/],
         ['a rule naming a skill that does not exist', files => { files['.cratis/ai/rules/general.md'] = 'Choose the **gone-skill** skill.\n'; }, /gone-skill/],
         ['a missing general rule', files => { files['.cratis/ai/rules/general.md'] = undefined; files['.cratis/ai/rules/framework.md'] = 'Rule.\n'; }, /rules\/general\.md is missing/],
         ['an MCP server for an unknown profile', files => { files['.cratis/ai/mcp-servers.json'] = files['.cratis/ai/mcp-servers.json']!.replace('cratis/application', 'cratis/gone'); }, /must select known profiles/],

@@ -12,8 +12,6 @@ config:
   smtp:host: mail.example.com
   smtp:password:
     secure: <base64>
-  signing:key:
-    ref: <vault reference>
 ```
 
 | Entry | Meaning |
@@ -24,7 +22,7 @@ config:
 
 `secretsProvider`, `encryptionSalt` and `encryption` describe where secrets live. The salt is per
 environment, so two environments with one passphrase get different ciphertext. Do not edit these
-fields by hand; use `cratis env change-passphrase` or `change-secrets-provider`.
+fields by hand; use `cratis env change-passphrase` or `cratis env change-secrets-provider`.
 
 ## Vault storage
 

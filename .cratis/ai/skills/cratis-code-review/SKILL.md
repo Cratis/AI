@@ -1,6 +1,6 @@
 ---
 name: cratis-code-review
-description: Use when reviewing changed Cratis application or platform code for architecture, style and specification coverage beyond compiler checks. Not for a focused security or scalability audit, or for scheduling review rounds.
+description: Use when reviewing changed Cratis application or platform code for architecture, style and specification coverage beyond compiler checks. Not for a focused security audit (use cratis-security-review).
 license: MIT
 ---
 
@@ -27,6 +27,8 @@ contract this file does not already state.
 
 ## Route near misses
 
+- Scheduling review passes: use `cratis-engineering-review-rounds`.
+
 - A focused authentication, authorization, data-exposure, or event-sourcing
   security audit: use `cratis-security-review`.
 - A focused Chronicle, database, .NET or React scalability analysis: use
@@ -37,11 +39,10 @@ contract this file does not already state.
 
 ## Step 1 — Run the gates first
 
-Use the `criticality-tiers` rule to select required gates for the changed
-inputs and their dependencies. Run applicable Debug and Release builds only for
-affected .NET inputs, lint and the TypeScript build only for affected TypeScript
-inputs, and existing specs when required by the tier. Stop and
-report a failed required gate as the finding.
+Use the `criticality-tiers` rule and the owning repository’s policy to select
+gates for the changed inputs and their dependencies. Reuse valid results for
+unchanged inputs. Report a failed required gate as a finding; name checks you
+could not run separately from failures.
 
 ## Step 2 — Architecture
 

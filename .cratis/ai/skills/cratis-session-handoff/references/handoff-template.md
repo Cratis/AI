@@ -116,7 +116,7 @@ Cap export retries at five and surface the final failure.
 ## Watch and action
 | Id | Target (immutable) | Action on completion | How to cancel |
 |---|---|---|---|
-| ci-1 | CI run `1234567890` on head `0123456789abcdef0123456789abcdef01234567` | fails: read the failing job log, fix in owned files; passes: report ready | `gh run cancel 1234567890` |
+| ci-1 | CI run `1234567890` on head `0123456789abcdef0123456789abcdef01234567` | fails: read the failing job log, fix in owned files; passes: report ready | Only if authorized: `gh run cancel 1234567890` |
 
 ## Finished, results not yet read
 - review-1: findings are in `review-1.md` in the `export-retry` scratch folder
@@ -139,7 +139,7 @@ Cap export retries at five and surface the final failure.
 
 ## Next commands
 1. `git rev-parse HEAD` and compare with the preconditions
-2. `gh run view 1234567890 --json status,conclusion`
+2. `gh run view 1234567890 --json headSha,status,conclusion`
 
 ## Files to read
 - `Source/Export/ExportJob.cs`

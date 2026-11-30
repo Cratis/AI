@@ -21,7 +21,7 @@ box.
 ## Time boxes
 
 The values and override bounds for the first three boxes are the defaults in
-[placeholders.md](../../cratis-orchestration-lanes/references/placeholders.md);
+the placeholders reference in `cratis-orchestration-lanes`;
 a brief may override within those bounds. The queue wait is set by the brief.
 
 | Box | Value from | Action at the limit |
@@ -46,19 +46,13 @@ blocking watch described in `cratis-engineering-ci-gates` holds the wait.
 
 ## Checkable example
 
-A command that would prompt, made non-interactive and boxed:
+Set the repository and PR number first. Use the harness's 120-second command
+limit for this read-only inspection:
 
-```bash
-# Would prompt: gh pr merge <n>   (asks how to merge)
-# Non-interactive, explicit strategy, stdin closed, targeted-check box (120 seconds by default):
-timeout 120 gh pr merge <n> --repo owner/repo --merge < /dev/null
-echo "exit=$?"
+```sh
+GH_PROMPT_DISABLED=1 gh pr view "$pr" --repo "$repo" --json state,headRefOid < /dev/null
 ```
 
-Verify it behaves: the command must return within the box and the exit code
-must be explicit. Exit `124` means the box expired: diagnose, do not rerun
-with a longer box. Any other nonzero exit is the command's own failure.
-To prove that nothing waits on input, run the same command with stdin
-closed and confirm it fails fast rather than hanging.
-This example shows the form only; merging still needs the authorization and
-the three state checks in the skill.
+Expect exit 0 and the state and head SHA. Any failure or timeout blocks that
+check. GitHub CLI prompt suppression does not authorize a merge or bypass a
+hook; only the designated merge owner may act on the verified state.

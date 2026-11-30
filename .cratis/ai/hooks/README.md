@@ -929,19 +929,16 @@ all solution projects, executing each test project independently rather than sil
 dependents. Non-test projects are explicitly skipped; a solution with none reports no verified
 specifications. A timeout is never a pass. Reports are local under `.ai-work/spec-runs/`.
 
-**`CratisProxiesSkip` is the proxy generator's off switch.** From Arc 22.185.1 the generator's
-target runs only when `CratisProxiesOutputPath` is non-empty and `CratisProxiesSkip` is not
-`true`, so `-p:CratisProxiesSkip=true` skips it even when the output path is set. Before 22.185.1
-an empty `-p:CratisProxiesOutputPath=` is the off switch, and older Arc ignores `CratisProxiesSkip`
-silently (MSBuild accepts unknown `-p:` names), so the shipped gates pass both. Proxies are
+**`CratisProxiesSkip` is the proxy generator's off switch.** The generator's target runs only
+when `CratisProxiesOutputPath` is non-empty and `CratisProxiesSkip` is not `true`, so
+`-p:CratisProxiesSkip=true` skips it even when the output path is set. Proxies are
 generated and committed by the client, never in CI, so CI builds always skip generation.
 
 The Debug/Release split applies to the shipped client-side local gates only: Release clears the
 path, and the committing client's Debug gate does not, because the Debug build is
 the canonical trigger for regenerating the TypeScript proxies the frontend phase depends on, and
 the client commits the result. A consuming repository's CI never copies the Debug proxy step; it
-passes `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=` (Skip needs Arc 22.185.1 or
-later) in every configuration.
+passes `-p:CratisProxiesSkip=true` in every configuration.
 
 ## Unattended runs
 

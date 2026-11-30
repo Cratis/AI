@@ -1,14 +1,14 @@
 # Give a UUID a Java domain name
 
-Use a Java record for an identity, not a plain UUID parameter on every operation. When a shared contract crosses both Arc and Chronicle, satisfy the interfaces expected by both:
+Use a Java record for an identity, not a plain UUID parameter on every operation. In an Arc or Chronicle module, implement the Fundamentals interface both SDKs consume. The record accessor implements the interface:
 
 ```java
 import io.cratis.fundamentals.concepts.ConceptAs;
 import java.util.UUID;
 
-public record AuthorId(UUID value) implements ConceptAs<UUID>, io.cratis.chronicle.concepts.ConceptAs<UUID> {
-    @Override public UUID getValue() { return value; }
-}
+public record AuthorId(UUID value) implements ConceptAs<UUID> {}
 ```
 
-Pass `AuthorId` through the Java route and the store. Compare the underlying UUID after loading the result; JSON should not gain a nested `value` property.
+**Choose Chronicle's `io.cratis.chronicle.concepts.EventSourceId` when** declaring the address of an event history: use a `String` record component named `value` and a non-personal identifier.
+
+Round-trip the value through the host codec. Compare the restored record; the wire value must be a scalar. If it gains a nested `value` property, check the interface import and the mapper registration.

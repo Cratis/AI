@@ -1,32 +1,28 @@
 ---
 name: cratis-components-coordinate-feedback
-description: Use when a developer must confirm an action before executing it or show a shared busy dialog while it runs. Not for forms that collect command fields (use cratis-components-submit-form).
+description: Use when confirming an action before executing it or showing a shared busy dialog while it runs. Not for forms that collect command fields (use cratis-components-submit-form).
 compatibility: Requires react, @cratis/arc.react and @cratis/components.
 ---
 
 # Confirm before removing an author
 
-1. Inside the application's `<Arc>` provider from `@cratis/arc.react`, register both dialog components once in `App.tsx`. Here `Authors` is the [existing list screen](../cratis-components-display-list/SKILL.md); use its `onOpen` callback to receive the selected author's ID.
+1. Under the app's `Arc` and `CratisComponentsProvider`, register `ConfirmationDialog` once and mount the feature below that registration. Use the shared dialog for ordinary confirmation, such as removing an author from a list that can be restored.
 
 ```tsx
 import { DialogComponents } from '@cratis/arc.react/dialogs';
-import { BusyIndicatorDialog, ConfirmationDialog } from '@cratis/components/Dialogs';
-import { useState } from 'react';
-import { Authors } from './Features/Authors/Listing/Authors';
-import type { Author } from './generated/Features/Authors/Listing/Author';
+import { ConfirmationDialog } from '@cratis/components/Dialogs';
+import { RemoveAuthorButton } from './RemoveAuthorButton';
 
-export function App() {
-    const [openedId, open] = useState<Author['id']>();
-    return <DialogComponents confirmation={ConfirmationDialog} busyIndicator={BusyIndicatorDialog}>
-        <>
-            <Authors onOpen={open} />
-            {openedId !== undefined && <section aria-label="Author details">Author {String(openedId)}</section>}
-        </>
-    </DialogComponents>;
-}
+export const AuthorActions = ({ name, remove }: { name: string; remove: () => Promise<void> }) => (
+    <DialogComponents confirmation={ConfirmationDialog}>
+        <RemoveAuthorButton name={name} remove={remove} />
+    </DialogComponents>
+);
 ```
 
-2. In `Features/Authors/Removal/RemoveAuthorButton.tsx`, accept the author's name and the caller's removal operation. The operation must resolve only on success and reject on failure. If it wraps an Arc command, inspect the returned `isSuccess`; a resolved command result can still report refusal. Ask the question on click, not during render.
+Put that registration at the app boundary when sharing it across features. If already registered, render just the button in the feature.
+
+2. Open the confirmation on click and run the operation only on `DialogResult.Yes`. `remove` resolves only on success and rejects on failure. If it wraps an Arc command, check `isSuccess`; a returned result can still report refusal.
 
 ```tsx
 import { useRef, useState } from 'react';
@@ -56,21 +52,19 @@ export function RemoveAuthorButton({ name, remove }: { name: string; remove: () 
 }
 ```
 
-## Choose feedback for the wait
+## Show progress for the operation
 
 Default to local pending feedback for a short row action. Keep the re-entry guard separate from visible progress: confirmation is a choice, not a request in flight. For a one-click row action without confirmation, use the same ref guard: set it before the first await and release it in `finally` on success or failure. Disabling the button on the next render is too late to guard a second invocation.
 
-Choose the shared busy dialog when the user must wait before continuing. Import `{ useBusyIndicator }` from `@cratis/arc.react/dialogs` and add `const [showBusy, closeBusy] = useBusyIndicator('Removing author…');` in `RemoveAuthorButton`. After Yes, wrap `await remove()` with `void showBusy(); try { await remove(); } finally { closeBusy(); }`. Do not await `showBusy()`; it resolves when the dialog closes.
+Choose this when the user must wait before continuing: add `busyIndicator={BusyIndicatorDialog}` to the registration and import `BusyIndicatorDialog` from `@cratis/components/Dialogs`. Import `{ useBusyIndicator }` from `@cratis/arc.react/dialogs` and add `const [showBusy, closeBusy] = useBusyIndicator('Removing author…');` in `RemoveAuthorButton`. After Yes, wrap `await remove()` with `void showBusy(); try { await remove(); } finally { closeBusy(); }`. Do not await `showBusy()`; it resolves when the dialog closes.
 
-## When it goes off the usual path
+## Verify the outcome
 
 - **No or dismissal:** do not call the removal operation.
 - **Failure after Yes:** show the removal failure and allow retry. Confirmation is not evidence that removal succeeded.
 
-## Related skills
+## Choose this when confirmation is irreversible
 
-- For a one-off check, dismiss the confirmation in the existing story and confirm the author remains. Use [the UI observation skill](../cratis-specifications-observe-ui/SKILL.md) to exercise the interaction.
+The shared `ConfirmationDialog` uses the regular confirm-focus default. Use a custom `Dialog` opened with `useDialog`, or register a custom confirmation component that reads the request with `useDialogContext`, so you can set `initialFocus={DialogInitialFocus.Cancel}`. See `cratis-components-accessibility` for the focus check. Use [a command dialog](../cratis-components-submit-form/SKILL.md) if the confirmation also collects command fields.
 
-- [Open a custom command dialog](../cratis-components-submit-form/SKILL.md)
-
-Mount one toast host. Use `toast.info({ title: message })` for informational feedback. Treat `toastCommandResult` as common result presentation, not permission to retry or a policy for every refusal. Keep exception stacks out of user copy.
+For nonblocking notifications, mount one `Toaster` from `@cratis/components/Notifications`. Use `toast.info({ title: message })` for informational feedback. Treat `toastCommandResult` as common result presentation, not permission to retry or a policy for every refusal. Keep exception stacks out of user copy.

@@ -16,7 +16,7 @@ Choose a schedule when the clock determines when to act: `every 15 minutes` for 
 
 ## Example: request one welcome per directory author
 
-Use `AuthorId` from [Declare the slice](../cratis-screenplay-declare-slice/SKILL.md) and `DirectoryAuthorSeen` from the directory translation. Here the directory row ID is already the Library's `AuthorId`. The Library system requests a welcome, not delivery of the message. The command can record only one request per author; acknowledge just that constraint refusal on redelivery.
+Use `AuthorId` from [Declare the slice](../cratis-screenplay-declare-slice/SKILL.md) and `DirectoryAuthorSeen` from the directory translation. Here the directory row ID is already the Library's `AuthorId`. The Library system requests a welcome, not delivery of the message. Use `for id` to address the production; omitting `for` on plain `produces` does not select the identifier. It can record only one request per author; acknowledge just that constraint refusal on redelivery.
 
 ```play
 module Library

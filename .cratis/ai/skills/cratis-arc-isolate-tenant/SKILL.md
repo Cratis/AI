@@ -1,11 +1,11 @@
 ---
 name: cratis-arc-isolate-tenant
-description: Use when resolving a request tenant, checking membership or isolating a background job's storage scope. Not for choosing a database server.
+description: Use when resolving a request tenant, checking membership or isolating a background job's storage scope. Not for connecting a read-model database (use cratis-arc-connect-storage).
 ---
 
 # Resolve and verify tenant scope
 
-For choosing a database server, use `cratis-arc-connect-storage` (installed with `cratis/arc/core`) if available.
+To connect a read-model database, use `cratis-arc-connect-storage` (installed with `cratis/arc/core`) if available.
 
 Select the tenant, check the authenticated caller's membership, then open storage for that tenant. A request header, host or query parameter expresses a choice, not a grant. Reject missing selections when the operation requires a named tenant.
 

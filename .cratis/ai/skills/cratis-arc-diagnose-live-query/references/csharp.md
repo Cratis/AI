@@ -62,7 +62,7 @@ The direct SSE request above subscribes to one query. The browser normally uses 
 
 ## Date-sensitive observable queries
 
-With Arc 22.138.0 or later (`Cratis.Arc.Calendar`), inject `IApplicationCalendar` for calendar reads at a supplied instant. For live results, create a `ClockBoundaryContext` with `await boundaries.Begin(tenant, operationZone, token)` on `IClockBoundaries` for the subscription. Observe candidates without a date predicate tied to the clock; otherwise tomorrow's matches may never enter the source. For a “due today” list:
+Import `Cratis.Arc.Calendar` and inject `IApplicationCalendar` for calendar reads at a supplied instant. For live results, create a `ClockBoundaryContext` with `await boundaries.Begin(tenant, operationZone, token)` on `IClockBoundaries` for the subscription. Observe candidates without a date predicate tied to the clock; otherwise tomorrow's matches may never enter the source. For a “due today” list:
 
 ```csharp
 return candidates.ReevaluateAtBoundaries(context, (items, reading) =>

@@ -6,7 +6,7 @@ Include the event type in registration. In a coroutine, append through the scope
 import io.cratis.chronicle.IEventStore
 import io.cratis.chronicle.events.EventType
 
-@EventType(id = "author-registered")
+@EventType
 data class AuthorRegistered(val name: String)
 
 suspend fun registerAuthor(store: IEventStore, authorId: String, name: String) =
@@ -15,11 +15,11 @@ suspend fun registerAuthor(store: IEventStore, authorId: String, name: String) =
 
 Inspect the returned `result.isSuccess` before publishing success to the caller. The source ID passed to append, not a similarly named payload field, selects the history.
 
-Without an explicit event ID the class simple name is used. Two packages can have the same simple name. Preserve the deployed ID when moving the class. A failed append can report constraint or concurrency violations: inspect which rule refused before deciding whether to reevaluate.
+The default ID is the class simple name. Choose an explicit ID to avoid an ID collision or preserve a deployed ID when renaming the class. A failed append can report constraint or concurrency violations: inspect which rule refused before deciding whether to reevaluate.
 
 ## Append through a declared event source
 
-Use kernel 19.30.0 or later. Include the definition in artifact discovery:
+Choose this when the account declares named streams or default concurrency dimensions. Include the definition in artifact discovery:
 
 ```kotlin
 import io.cratis.chronicle.eventSources.ConcurrencyDimension
@@ -28,7 +28,6 @@ import io.cratis.chronicle.eventSources.EventStream
 import io.cratis.chronicle.eventSequences.appendThroughEventSource
 
 @EventSource(
-    name = "Account", description = "Bank account",
     concurrency = [ConcurrencyDimension.EventSourceId, ConcurrencyDimension.EventStreamType],
     streams = [EventStream("Transactions", "Account movements")]
 )

@@ -14,13 +14,13 @@ The artifact being changed selects the one reference to read: `*.csproj` → [C#
 
 ## Expected outcome
 
-With three matching rows and one other, request a page size of two and then the next page, as the same caller and tenant, with the data unchanged. Expect two IDs, then the remaining one, none repeated, and a total of three on both. Save both response bodies and run `node scripts/check-pages.mjs first.json second.json id` from the skill directory to check for repeated IDs.
+With three matching rows and one other, request a page size of two and then the next page, as the same caller and tenant, with the data unchanged. Expect two IDs, then the remaining one, none repeated, and a total of three on both. Save both response bodies and run `node scripts/check-pages.mjs first.json second.json id` from the skill directory. Expect `Distinct rows per page: 2 1`. Check `paging.totalItems` separately; the script only checks successful, nonempty responses and distinct IDs.
 
 In the frontend, request another page through the generated proxy's paging API rather than slicing the returned array.
 
-## Stop when
+## Before allowing caller-selected sorts
 
-Some fields are hidden from the caller: refuse a sort on a hidden field before the rows are ordered, because the order reveals the field's ranking, and restrict the rows before they are counted.
+Refuse sorts on hidden fields before ordering, because result order leaks their rankings. Restrict rows to the caller’s authorized set before counting.
 
 ## Related skills
 

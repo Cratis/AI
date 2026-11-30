@@ -14,4 +14,4 @@ paths:
 
 # Code Health floor
 
-For Tier A or maintained Tier B code, apply the policy in `.cratis/ai/rules/code-health-policy.txt` (standalone Pi: `code-health-policy.txt` in the announced rules directory) before shaping the change. Never refactor generated code. If CodeScene is unavailable, report it and continue.
+Before shaping production code changes, read `code-health-policy.txt` alongside this rule. It defines scope, thresholds, checks and exceptions.

@@ -1,5 +1,18 @@
-# Reject invalid input before the write
+# Elixir: reject invalid input before the write
 
-Put input constraints on the command schema, e.g. `field :name, :string, required: true, min_length: 2`. For cross-field rules return `{:error, Cratis.Arc.Validation.error(message, [:name])}` from `validate/2` on failure and `:ok` on success. Exercise the actual pipeline and inspect the member path before checking that nothing was appended.
+Add the literal constraint inside the existing command schema:
 
-A unique name is a store constraint, not a preflight lookup: declare a Chronicle uniqueness constraint and handle `constraintViolation` on conflict. `X-Allowed-Severity` is a command setting, not permission to bypass authorization or weaken query admission.
+```elixir
+field :name, :string, required: true
+```
+
+Choose `validate/2` when the rule needs more than a field declaration. Return
+`:ok` or `{:error, Cratis.Arc.Validation.error(message, [:name])}`; the callback
+runs after declarative checks. Unlike command severity, query admission and
+authorization are not controlled by `X-Allowed-Severity`.
+
+Execute an empty name through Arc. Expect 400 with `isValid: false`, a finding
+for `name`, and no append. If the finding is missing, check the rule is on the
+command’s schema and the request reached validation rather than failing binding
+or authorization. A valid name should reach the handler. Use an append
+constraint for a unique name and handle `constraintViolation` on conflict.

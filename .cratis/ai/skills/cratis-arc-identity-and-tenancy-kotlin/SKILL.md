@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-identity-and-tenancy-kotlin
-description: Use when configuring Kotlin or Java Arc identity endpoints, tenant resolution or trusted ingress. Not for C# Arc identity, command input validation or standalone Chronicle namespaces.
+description: Use when configuring Kotlin or Java Arc identity endpoints, tenant resolution or trusted ingress. Not for selecting a tenant on a non-JVM host (use cratis-arc-isolate-tenant).
 license: MIT
 ---
 
@@ -13,8 +13,7 @@ Authentication identifies the caller; authorization decides whether they may
 execute an operation; tenant resolution selects their data boundary. Configure
 and verify all three separately. A tenant header alone proves no membership.
 
-Use `io.cratis:arc-spring-boot-starter:<version>`
-(or `io.cratis:cratis:<version>` for Chronicle integration), with matching plugin/KSP.
+Use the Arc Gradle plugin, which applies KSP, and the `io.cratis:arc-spring-boot-starter` dependency. Choose `io.cratis:cratis` when the host also owns a Chronicle integration.
 These are JVM contracts; do not infer the same switches exist in Arc .NET.
 
 ## Authenticate and expose identity details
@@ -65,9 +64,7 @@ Keys below are under `cratis.arc`:
 | `tenancy.fixed-tenant-id` | `development` |
 | `tenancy.constrain-to-authenticated-claims` | `true`; when membership claims exist, selection must match one |
 
-Keep claim constraints on. Absence of membership claims is not proof the caller
-belongs to every tenant; add the application authorization policy required by
-your domain. Do not expose development/fixed selection as production isolation.
+Keep claim constraints on. The default evaluator permits anonymous callers and authenticated callers without matching claim types; it is not a membership requirement. For a tenant-only service, require tenant selection and install a deny-by-default `TenantAccessEvaluator` as shown in `cratis-arc-isolate-tenant`. Do not expose development/fixed selection as production isolation.
 `TenantsProvider` lists development tenants for tools; it does not resolve a request.
 
 Resolution is not storage routing. Plain repository injection is ordinary
@@ -114,7 +111,7 @@ Valid submissions never replace an already authenticated non-anonymous identity.
 Invalid/partial/repeated submissions fail generically with 401 (earlier filters
 may reject first). The bridge retains identity in request attributes, not the
 HTTP session. Never log identity headers, raw claims or the cache cookie.
-Consult the tagged security guide for the bounded header schema and limits
+Consult the Arc JVM platform identity guide for the bounded header schema and limits
 before changing an ingress adapter; do not hand-roll permissive parsing.
 
 ## Verify and route

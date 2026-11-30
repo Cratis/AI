@@ -5,11 +5,7 @@
 
 ## Registration and target
 
-The product documents Docker/stdio launch using `docker run -i --rm`, passing
-`Cratis__Chronicle__Mcp__ConnectionString` into the container. Use a verified
-image/version and your harness's stdio registration shape, only when setup is
-requested. The registry identity is `io.github.Cratis/chronicle-mcp`, but
-the registry descriptor can lag the release; do not treat its version or image as an image pin.
+When setup is requested, configure the harness to run `docker run -i --rm -e Cratis__Chronicle__Mcp__ConnectionString cratis/chronicle-mcp:latest` over stdio. Supply the connection through the launching process's protected environment, not a literal in committed config. The registry identity is `io.github.Cratis/chronicle-mcp`. Verify the approved image and query `tools/list` to confirm the intended profile.
 
 `cratis ai` installs complete, profile-selected descriptors for harnesses with a supported adapter. The corpus catalog includes Screenplay, CodeScene and Playwright, not Chronicle or Studio. Selecting a Chronicle profile does not launch this server. Native Pi registration is separate from those CLI harness adapters; confirm the configured server with `tools/list` before requesting a read.
 
@@ -29,22 +25,11 @@ contexts or development credentials.
 ## Mutation policy
 
 All settings are under `Cratis:Chronicle:Mcp` (environment prefix
-`Cratis__Chronicle__Mcp__`). `Profile=ReadOnly` is the default. `Profile=Mutation`
-requires `Authorization.Principal`, a future `Authorization.ExpiresAt` and
-`Authorization.Grants` with a matching principal. Each grant names `Principal`,
-`EventStore`, `Namespace`, `Operations` and `Targets` (job-id strings).
-Unknown profiles, invalid grants and operation wildcards prevent startup.
+`Cratis__Chronicle__Mcp__`). Keep `ReadOnly` for inspection. Choose `Mutation` only for an authorized job-control deployment. Supply dedicated, least-privilege `ClientId` / `ClientSecret` credentials, a short future `Authorization.ExpiresAt` (ISO 8601 with `Z` or an explicit offset), and `Authorization.Allowlist` entries with `EventStore`, `Namespace` and `Operations` (for example `["stop_job"]`). An entry matches the exact, case-sensitive store, namespace and operation together. It allows every job GUID in that scope. Do not use scope wildcards when a specific scope is known; operation wildcards are invalid. The effective Chronicle credentials identify the process's application, not a human, and do not themselves authorize an MCP mutation. Mutation rejects development credentials by default.
 
-Matching is ordinal, case-sensitive and exact; all dimensions must match the
-same grant. `*` is allowed for store, namespace and target only, never principal
-or operation. Prefer narrow grants. Omitted scope uses the same configured
-defaults as the tool. Chronicle credentials do not grant MCP mutation rights.
+For an existing deployment that needs explicit job targets or principal revocation, the deprecated `Authorization.Grants` policy still supports `Principal`, `EventStore`, `Namespace`, `Operations` and `Targets`. It also requires `Authorization.Principal`; selectors are labels, not authenticated identities. `Authorization.RevokedPrincipals` denies matching selectors. Where both policies are configured, both must permit the call. Do not replace targeted grants with a broader allowlist by accident.
 
-Every mutation rechecks policy, expiry and `RevokedPrincipals`. Reloadable JSON
-changes take effect on the next call; environment changes require restart.
-Changing the registered tool set requires restart. .NET merges arrays across
-configuration sources; an environment override does not remove existing JSON
-grants. Use one unambiguous source for authorization lists.
+Every mutation rechecks policy and expiry. Restart the shipped stdio server after changing its explicit config file, environment or registered profile. Use one configuration source per authorization list: environment entries merge with rather than replace file entries.
 
 ## Denials
 
@@ -58,11 +43,11 @@ text block, for example:
 | Code | Meaning |
 | --- | --- |
 | `bad_request` | missing or invalid target (`jobId` must parse as Guid) |
-| `not_authenticated` | missing deployment principal |
+| `not_authenticated` | missing legacy local policy selector |
 | `policy_invalid` | malformed/unbindable policy or current profile no longer permits mutations |
 | `policy_expired` | missing or reached expiry |
-| `principal_revoked` | deployment principal revoked |
-| `not_authorized` | no matching grant |
+| `principal_revoked` | legacy local policy selector revoked |
+| `not_authorized` | allowlist or legacy policy did not permit the call |
 | `chronicle_denied` | Chronicle gRPC PermissionDenied/Unauthenticated, including on reads |
 
 Mutation checks run in table order through `not_authorized`, first failure wins;

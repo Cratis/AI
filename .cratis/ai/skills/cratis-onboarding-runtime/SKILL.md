@@ -1,6 +1,6 @@
 ---
 name: cratis-onboarding-runtime
-description: Use when running or deploying the onboarding of a Screenplay application, meaning configuring the application's Ante from the onboarding contract or declaring a Showrunner Stage Manager `Performance` that runs the application with its AuthProxy and Ante. Not for authoring the model or for Ante used by a host product.
+description: Use when configuring or deploying the onboarding runtime of a Screenplay application. Not for authoring onboarding in the Screenplay model (use cratis-screenplay-authentication-and-onboarding).
 license: MIT
 ---
 
@@ -18,9 +18,6 @@ that read one contract, produced from the model and a Cratis environment:
 Nobody writes the equivalent `Ante:*` or `Cratis:AuthProxy:*` keys by hand for a Screenplay
 application. The model supplies structure (providers, personas, invitation types, legal files);
 the **environment** supplies every value and secret (`cratis-environments-and-secrets` in `cratis/cli`).
-
-**Requires** Ante 1.5.0 or later for `Ante:Onboarding:*`, AuthProxy 2.40.0 or later for
-`Cratis:AuthProxy:Application`, and Showrunner 1.11.0 or later for the `Performance` resource.
 
 ## Who owns what
 

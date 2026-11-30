@@ -1,6 +1,6 @@
 ---
 name: cratis-ci-pipeline-performance
-description: Use when GitHub Actions is slow, queues, wastes runner minutes or repeatedly reruns and cancels work. Not for fixing a red build, runtime application performance or release-assurance planning.
+description: Use when GitHub Actions is slow, queues, wastes runner minutes or repeatedly reruns and cancels work. Not for checking whether the expected CI run passed (use cratis-engineering-ci-gates).
 license: LICENSE
 ---
 
@@ -20,11 +20,11 @@ use [cratis-platform-prepare-release-pr](../cratis-platform-prepare-release-pr/S
 Execute the bundled script (needs `gh` authenticated for the repository, and `jq`):
 
 ```bash
-bash scripts/ci-timings.sh --repo OWNER/REPO --workflow ci.yml --limit 50 --jobs 10
+bash scripts/ci-timings.sh --repo OWNER/REPO --workflow ci.yml
 ```
 
-Add `--branch main` or `--event pull_request` to compare populations; PR and
-default-branch runs behave differently. `bash scripts/ci-timings.sh --self-test`
+Run from this skill’s directory. Compare populations with
+`--branch <default-branch>` or `--event pull_request`; they behave differently. `bash scripts/ci-timings.sh --self-test`
 proves the script itself works without network access. Exit codes: `0` report
 printed, `2` usage error, `3` no runs or no data, `4` missing `gh`/`jq` or `gh`
 not authenticated. Exit `3` and `4` are an unknown, not a clean workflow: say the
@@ -193,6 +193,10 @@ touches `permissions:`, uses `pull_request_target`, or adds a cache.
 4. Compare required check names before and after; a renamed job silently removes
    a required check. See `references/required-checks-and-path-filters.md`.
 5. Confirm the workflow change ships as `no-release`.
+
+For a failing required check, diagnose the failure before optimizing it. Use
+`cratis-performance-review` for application runtime performance and
+`cratis-governed-release-methodology` for release assurance.
 
 ## References
 

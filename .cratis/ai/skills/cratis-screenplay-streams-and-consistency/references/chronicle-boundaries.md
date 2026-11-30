@@ -6,14 +6,8 @@ target facts; the `.play` model declares only part of them, and binding is not t
 ## Target facts
 
 Chronicle has CHR0012 (nullable event properties) and CHR0034 (PII on an event-source id).
-The SQL and InMemory indexes reject values already claimed by another source. Constraint
-index updates run after commit; a failed update is retried, then marked pending for repair, and never rolls back the append.
-Composite unique constraints can collide when a component contains the separator.
-Stage-rendered apps pin Arc and Chronicle releases that support `[ProtectedDecision]`.
-The APIs are available to hand-authored commands; the pin alone does not protect a read
-(see `consistency-and-concurrency.md` section 3).
-Re-check these limits before relying on a constraint in a new release.
-A concurrency scope's first append is unchecked by default; see
+Chronicle checks claims during append. If the post-commit index update fails and the index becomes pending, governed appends are refused until catch-up; the original append is not rolled back. Check the [constraint and protected-read boundaries](consistency-and-concurrency.md#2-where-a-rule-can-be-enforced) before relying on either.
+A strategy-issued scope skips the first-append check by default; explicit narrowed scopes behave differently. See
 [First append into a scope](consistency-and-concurrency.md#first-append-into-a-scope).
 
 ## Identity, routing and claims
@@ -25,8 +19,7 @@ tenants.
 
 A value constraint protects a claim across sources within its configured scope; an event-type
 constraint protects one occurrence per source. List every event that claims, changes or
-releases the value, including correction and import paths. Post-commit index maintenance is not
-atomic durability; composite separators can collide.
+releases the value, including correction and import paths. Post-commit index maintenance is not crash-atomic.
 
 ## State used for decisions
 Materialized views may lag. A passive read folds events on demand but does not protect the
@@ -42,8 +35,7 @@ A namespace scopes event positions, claims, observer progress and encryption key
 whether uniqueness and completion are per tenant or genuinely cross-tenant.
 
 Decide the data subject before the event/view shape: one person per event or
-read-model instance, not necessarily the stream's identity. Where admitted, trailing event
-`subject` is report-only lineage, not runtime propagation or C# `[Subject]`. An explicit
+read-model instance, not necessarily the stream's identity. Trailing event `subject` is report-only lineage (PLAY0270), not runtime propagation or C# `[Subject]`. Without an explicit runtime subject, Chronicle defaults to the event source. For implementation, use `cratis-chronicle-protect-personal-data` (in `cratis/chronicle`). An explicit
 `subject` prevents binding an event carrying PII or a subject-scoped secret. Read-model
 marks remain unsupported. Use bare `pii` for personal
 values and `secret` for operational secrets on concepts, never on identities or

@@ -1,6 +1,6 @@
 ---
 name: cratis-orchestration-merge-gates
-description: Use when checking gate tiers, serial merge turns or exact-head readiness during multi-lane delivery. Not for single-session merging, lane claims, performing review rounds or grouping release candidates.
+description: Use when checking serial merge turns or exact-head readiness during multi-lane delivery. Not for a single-session merge (use cratis-engineering-ci-gates).
 license: LICENSE
 compatibility: Requires git and the GitHub CLI (gh).
 ---
@@ -14,10 +14,8 @@ This skill applies to multi-lane work where several pull requests merge into
 one repository. A single session follows `cratis-engineering-ci-gates`.
 Merging, like any external effect, needs the user's request or brief to
 authorize it.
-Placeholders such as `<coordinator>` and the default time boxes come from
-`cratis-orchestration-lanes` and its
-[placeholders.md](../cratis-orchestration-lanes/references/placeholders.md);
-they are not redefined here.
+Placeholders such as `<coordinator>` and the default time boxes are defined in the placeholders reference in
+`cratis-orchestration-lanes`.
 
 ## Tier names
 
@@ -42,12 +40,12 @@ before the merge:
 
 1. **Predecessors are merged.** Every predecessor pull request the candidate
    depends on is `MERGED`, not merely approved or green.
-2. **No publish is running.** No publish run of the repository is queued or
-   in progress. A merge during a publish can race the release or be released
+2. **No publish is running.** No publish run of the repository is queued,
+   running or waiting to start or resume. A merge during a publish can race the release or be released
    under an unexpected version.
 3. **No overlap since CI ran.** Main has no changes touching the candidate's
-   paths since the commit its CI ran on:
-   `git log <ci-sha>..origin/main -- <paths>` prints nothing.
+   paths since the base revision used by CI. If the run's base cannot be
+   established, treat overlap as unverified and request fresh CI.
 
 If any check fails, do not merge and do not wait in a loop: report which check
 failed and the evidence, then hand the turn back to `<coordinator>`. Read
@@ -60,7 +58,9 @@ A green run on an older head is not evidence for the current head. Before
 merging, compare the full SHA of the pull request head with the head SHA of the
 run you rely on. Different SHAs mean the run proves nothing: wait for or start
 the run for the current head, following `cratis-engineering-ci-gates`. The same
-applies after a base update: a run on the pre-update head is stale.
+applies after a base update: a run on the pre-update head is stale. A read
+can race a push: the authorized merger must bind the merge request to the
+verified full SHA. Stop on a mismatch and recheck the new head and its gates.
 
 ## Review budget
 
@@ -78,8 +78,8 @@ interactive input.
 - Make every command non-interactive: pass explicit flags, close stdin, and
   provide values rather than prompting for them.
 - Time boxes for a targeted check, a build or test phase and the detach
-  threshold are the defaults in the lanes skill's
-  [placeholders.md](../cratis-orchestration-lanes/references/placeholders.md);
+  threshold have defaults in the placeholders reference in
+  `cratis-orchestration-lanes`;
   the queue wait is set by the brief.
 - A silent command is diagnosed, not given more time: check the process, its
   output and what it waits on, then fix or report.
@@ -94,6 +94,7 @@ checkable form of this contract.
 ## Verify
 
 - Each merge records the three state checks with the commands and results.
-- The run relied on names the same full SHA as the pull request head.
+- The merge request names the full SHA from the successful run, and GitHub
+  confirms the intended pull request merged.
 - The ready-to-merge gate ran on the assembled candidate, not a lane branch.
 - No command in the lane's brief waits for input or runs without a time box.

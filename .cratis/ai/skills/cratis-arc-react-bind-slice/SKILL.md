@@ -1,7 +1,7 @@
 ---
 name: cratis-arc-react-bind-slice
-description: Use when a developer mounts the Arc React host, renders a generated query in custom markup or invokes a generated command from an action. Not for a standard table (use cratis-components-display-list) or a command form (use cratis-components-submit-form).
-compatibility: Requires react, react-dom and compatible versions of @cratis/arc, @cratis/arc.react and @cratis/fundamentals. Add @cratis/components for DataPage or command dialogs.
+description: Use when a developer mounts the Arc React host, renders a generated query in custom markup or invokes a generated command from an action. Not for a standard table (use cratis-components-display-list).
+compatibility: Requires react, react-dom and @cratis/arc, @cratis/arc.react and @cratis/fundamentals. Add @cratis/components for DataPage or command dialogs.
 ---
 
 # Bind generated proxies in a React component

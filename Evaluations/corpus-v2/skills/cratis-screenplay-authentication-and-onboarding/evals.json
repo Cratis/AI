@@ -1,0 +1,16 @@
+{
+  "skill_name": "cratis-screenplay-authentication-and-onboarding",
+  "evals": [
+    {
+      "id": 1,
+      "name": "first-tenant-owner",
+      "prompt": "Write the minimal Screenplay sign-in and onboarding fragment for a Stage app with Entra ID and open tenant creation. The first member must be Owner. Could we switch the signup line to joins tenant to open self-signup for existing tenants on Ante?",
+      "expected_output": "A model fragment for self-service creation with Owner provisioning, and an accurate distinction between join intent and Ante's supported invitation flow.",
+      "assertions": [
+        "Declares authentication with EntraId and declares Owner; onboarding uses both open creates tenant and invite tenant as Owner.",
+        "Keeps credentials out of .play source and calls for checking first-member provisioning on Stage, not just compiling.",
+        "Explains that open joins tenant does not enable Ante registration and offers member invitations for joining an existing tenant."
+      ]
+    }
+  ]
+}

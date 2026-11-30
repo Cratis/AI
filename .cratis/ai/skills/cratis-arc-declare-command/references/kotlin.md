@@ -6,31 +6,30 @@ Declare `@Command` on a data class; KSP generates the adapter. Put `@CommandKey`
 import io.cratis.arc.artifacts.Command
 import io.cratis.arc.artifacts.CommandKey
 import io.cratis.arc.chronicle.EventsWithConcurrencyScopes
-import io.cratis.chronicle.eventSequences.EventForEventSourceId
 import io.cratis.chronicle.events.EventType
 
-data class TaskView(val title: String)
+data class TaskView(val title: String, val sequenceNumber: Long)
 
 interface TaskViews {
     fun get(id: String): TaskView
 }
 
-@EventType(id = "task-renamed")
+@EventType
 data class TaskRenamed(val previousTitle: String, val title: String)
 
 @Command
-data class RenameTask(@CommandKey val id: String, val title: String, val expected: Long) {
+data class RenameTask(@CommandKey val id: String, val title: String) {
     fun provide(views: TaskViews): TaskView = views.get(id)
 
     fun handle(current: TaskView): EventsWithConcurrencyScopes =
         EventsWithConcurrencyScopes.builder()
-            .event(EventForEventSourceId(id, TaskRenamed(current.title, title)))
-            .expectedSequenceNumber(id, expected)
+            .event(id, TaskRenamed(current.title, title))
+            .expectedSequenceNumber(id, current.sequenceNumber)
             .build()
 }
 ```
 
-Register the `TaskViews` implementation with the host and `TaskRenamed` with Chronicle. Return this outcome to the Chronicle integration; do not append separately. `@CommandEventSourceType` names the source type, `@CommandEventStreamId` names the stream and `@CommandEventSubject` sets the subject. Test a stale sequence: no rename should be appended.
+Register the `TaskViews` implementation with the host and `TaskRenamed` with Chronicle. `TaskViews.get` must return the title and the exact Chronicle position it was read through from the same observation; a projection timestamp or a separate read of the current event-log position does not protect the decision. If the client also supplies an expected position, reject a mismatch with the observed position before returning the event. Keep an explicit event type ID when it must match an existing history or survive a class rename. Return this outcome to the Chronicle integration; do not append separately. `@CommandEventSourceType` names the source type, `@CommandEventStreamId` names the stream and `@CommandEventSubject` sets the subject. Test a stale sequence: no rename should be appended.
 
 Declare a single key: a constructor key plus a body key is rejected at compile time (`ARCKSP0106`), not combined. Use `commandProvidedValuesOf` to pass prepared values to the handler. An `EventForEventSourceId` routes an individual returned event to a different history. Keep the event and caller response distinct when the handler returns both; a response is not another event to append.
 

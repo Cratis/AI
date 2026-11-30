@@ -31,8 +31,13 @@ For an uncovered calculation, commit one direct spec: start with no model, fold 
 ## Avoid
 
 - Don't mutate previous state or calculate duration from today's date. Replay must use the recorded inputs.
-- Keep `Reduce` on the model by default. Use a separate `IReducerFor<LoanDuration>` only for an unavoidable injected dependency whose answer is repeatable on replay; record changing external input as a fact instead.
-- If the model assembly cannot reference Chronicle, the host can nominate a plain instance reducer with `options.ExplicitArtifacts.RegisterReducer<PlainLoanDurationReducer>()`. Do not also supply a self `Reduce` for that model; one builder owns it.
+- Keep business inputs in the event. Do not inject a service to obtain missing fold inputs; record those inputs before the fold.
+
+## Choose a separate reducer
+
+Choose this when the model is a shared contract that should not own the fold, or when you need instance replay lifecycle behavior. In the feature backend, implement `IReducerFor<LoanDuration>` and move the fold body to a public instance method such as `LoanDuration Reduce(BookReturned returned, LoanDuration? current)`. Import `Cratis.Chronicle.Reducers`. Chronicle dispatches by the first parameter’s event type. Keep the fold deterministic and free of side effects and live inputs; record what it needs on the event and keep replay hooks separate from the fold.
+
+If the reducer class itself cannot reference Chronicle, the host can nominate a plain instance reducer with `options.ExplicitArtifacts.RegisterReducer<PlainLoanDurationReducer>()`. Do not also supply a self `Reduce` for the same model; one reducer owns it.
 
 ## Related skills
 

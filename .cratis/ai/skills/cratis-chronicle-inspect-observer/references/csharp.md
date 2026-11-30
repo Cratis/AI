@@ -2,7 +2,7 @@
 
 1. Reference `Cratis.Chronicle`. If you have the append result, check `result.IsSuccess` and keep `result.SequenceNumber`. Otherwise read `eventStore.EventLog.GetForEventSourceIdAndEventTypes` for the author and registration event type, identify the intended occurrence and take its `Context.SequenceNumber`. Keep the author's event source ID and observer ID. The default ID for the listing projection is its model's full name (`Library.Features.Authors.Listing.Author`); for a reactor it is the reactor class's full name. Use the configured ID instead if explicitly overridden. Use the same store, namespace and event sequence as the write.
 2. Read `await eventStore.Observers.GetAll()` and look for the expected ID.
-   - If the observer is missing, verify the scope and ID. On the host that registers `Author`, inspect `eventStore.Registration.Failure` and `eventStore.Registration.Artifacts.FirstOrDefault(a => a.ArtifactType == typeof(Author))?.Failure`. The former reports a run failure; the latter reports failure of that projection. A missing entry or `eventStore.Registration.HasRun == false` doesn't establish a failure. With no observer to compare, don't report lag.
+   - If the observer is missing, verify the scope and ID. On the host that registers `Author`, call `await eventStore.WaitForRegistration()` (import `Cratis.Chronicle.Registrations`) when registration may still be running. A timeout is not a completed registration failure. Inspect `eventStore.Registration.Failure` and `eventStore.Registration.Artifacts.FirstOrDefault(a => a.ArtifactType == typeof(Author))?.Failure`. The former reports a run failure; the latter reports failure of that projection. A missing entry or `eventStore.Registration.HasRun == false` doesn't establish a failure. With no observer to compare, don't report lag.
    - If the observer is present, check `observer.RunningState` and compare positions only on the same event sequence. For a write at 20 and a last-handled position of 15, next position 16 means the observer is behind.
 3. Only if you have the accepted append result, use `var completion = await result.WaitForCompletion();` from `Cratis.Chronicle.Observation` and inspect `completion.FailedPartitions`. With or without that result, use `await eventStore.FailedPartitions.GetFailedPartitionsFor(observer.Id)` and match `failure.Partition.Value` to the author ID for this projection. For other observers, first resolve their actual partition key. A failure in a different partition is not evidence that this partition failed.
 
@@ -19,10 +19,8 @@ public static class AuthorListingProgress
     {
         if (observer.EventSequenceId != sequence) return "Different sequence: do not compare positions";
         var last = observer.LastHandledEventSequenceNumber;
-        if (!last.IsActualValue || last.Value < write)
-            return observer.NextEventSequenceNumber.IsActualValue
-                ? $"Behind; next position is {observer.NextEventSequenceNumber.Value}"
-                : "No actual next position reported";
+        if (!last.IsActualValue) return "No actual last-handled position reported";
+        if (last.Value < write) return $"Behind; last handled position is {last.Value}";
         return "Position reached; check this author's failed partition and read model";
     }
 }
@@ -43,9 +41,9 @@ To summarize captured attempts without printing their payloads, run `node script
 
 ## Related skills
 
-- [Check the reactor's delivery handling](../../cratis-chronicle-react-to-fact/SKILL.md) if retrying an announcement could send it twice.
+- Use `cratis-chronicle-react-to-fact` to check delivery handling if retrying an announcement could send it twice.
 
-- [Check the original append](../../cratis-chronicle-record-event/SKILL.md)
+- Check the original append with `cratis-chronicle-record-event`.
 - Diagnose the live query connection (`cratis-arc-diagnose-live-query` skill in `cratis/arc/csharp`)
 
 ## Definition change replay

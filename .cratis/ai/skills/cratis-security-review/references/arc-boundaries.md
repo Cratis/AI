@@ -3,10 +3,20 @@
 <!-- Copyright (c) Cratis. All rights reserved. -->
 <!-- Licensed under the MIT license. See LICENSE file in the project root for full license information. -->
 
-- Enable `TrustForwardedIdentityHeaders` only behind an authenticating ingress
-  that strips caller identity headers, replaces them and prevents direct backend
-  access. Headers are unsigned, not proof of identity. Without the explicit
-  host-wide opt-in Arc ignores them. Custom handlers must honor the same flag.
+- Leave forwarded identity off unless an authenticated ingress supplies it. In
+  unsigned mode, `TrustForwardedIdentityHeaders` trusts the ingress, not the
+  headers as proof. Verify the ingress strips and replaces caller-supplied
+  identity headers and prevents direct backend access. Custom handlers must
+  honor the trust switch and must not bypass signed-mode verification.
+- For signed forwarding, check both `TrustForwardedIdentityHeaders` and
+  `ForwardedIdentity.Enabled`. Verify the expected signer keys and audience and
+  confirm missing, invalid, expired or replayed envelopes establish no forwarded
+  identity, without falling back to unsigned headers. Replay protection is
+  process-local; do not assume fleet-wide protection. If
+  `ForwardedIdentity.ClientCertificate.Required` is configured, confirm every
+  relevant listener requests a client certificate and Arc validates the immediate
+  TLS peer against the configured CA and DNS allowlist. Missing or untrusted
+  peers must not establish forwarded identity; HTTP headers are not peer proof.
 - Application code must not read `.cratis-identity`. The backend derives identity
   from the authenticated principal; the JS client only falls back to the legacy
   cookie on 404, never on 401/403. Use `clearCache()` on logout. Browser identity
@@ -14,8 +24,8 @@
 - Test all discovery routes outside Development. Default access is authenticated
   there, or 404 when the host cannot authenticate. Explicit
   `RequireAuthentication=false` opens discovery in every environment;
-  `Enabled=false` removes catalogs, not identity discovery. Disable both switches
-  when neither is needed. `[ExcludeFromDiscovery]` hides documentation/catalogs,
+  `Enabled=false` removes catalogs, not identity discovery. Set `Enabled=false` and `IdentityDiscovery=false` when neither surface
+  is needed; `RequireAuthentication=false` is not a disable switch. `[ExcludeFromDiscovery]` hides documentation/catalogs,
   not invocation or authorization.
 - Check ARC0019/0020/0021: conflicting declarations, Microsoft attributes without
   the ASP.NET integration, and schemes on the standalone host. Microsoft
@@ -23,8 +33,8 @@
   on supported hosts. A method declaration **replaces** the type declaration.
   Guest access requires every policy in the declaration to opt in
   (`evaluatesAnonymous`), without roles/schemes.
-  Requires Arc 22.44.2 for guest endpoints to be
-  reachable through HTTP even with an authenticated fallback policy. Keep an
+  Verify guest endpoints remain reachable through HTTP with the authenticated
+  fallback policy enabled. Keep an
   intentional `IFallbackAuthorizationEvaluator` baseline; it is separate from
   ASP.NET's `FallbackPolicy`.
 - The embedded `/.cratis/event-model` viewer defaults to Debug **and** Development.
@@ -37,11 +47,12 @@
   widen it with sensitive payloads or mistake this for a promise of no ids.
 - Returned reactor commands marked `[ExecuteCommandsAsSystem]` use a narrow
   disposed system scope.
-  Requires Arc 22.72.0 so the system scope never carries the caller principal (earlier versions leaked it);
-  manually executing commands still needs explicit actor ownership.
+  Assert no caller principal carries into the system scope. Manually executing
+  commands still needs explicit actor ownership.
 - Revocable observable data needs `IGuardObservableQueryEmission`; it applies to
   plain HTTP snapshots/waits/long polls too. Suppression withholds data; denial
   terminates/returns unauthorized. Never read the producer's ambient principal.
-- Query health remains explicitly anonymous and returns connection health. Audit
-  exposure of connection user IDs, not just catalogs:
-  discovery restrictions are not blanket protection of `/.cratis/*`.
+- Query health is anonymous by default in Development and authenticated
+  elsewhere. Audit its own authentication and role settings separately from
+  discovery settings, including access to cross-user identifiers and connection
+  metadata over direct HTTP and the hubs.

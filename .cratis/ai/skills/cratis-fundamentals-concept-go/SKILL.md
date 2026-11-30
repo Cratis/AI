@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-concept-go
-description: Use when a Go domain identity or scalar must be distinct from its primitive, or its UUID and JSON encoding needs definition. Not for C# concepts, event migration or dependency-injection setup.
+description: Use when a Go domain identity or scalar must be distinct from its primitive, or its UUID and JSON encoding needs definition. Not for naming a value in another SDK (use cratis-fundamentals-name-value).
 license: MIT
 compatibility: Go 1.26 or later.
 ---
@@ -10,21 +10,13 @@ compatibility: Go 1.26 or later.
 
 # Typed domain values in Go
 
-> **Experimental v0:** minor releases may break APIs; pin the module version you test against.
-> Companion guidance: Chronicle.Go and Arc.Go.
-
 Use a defined type for each domain value, not a type alias that remains
 interchangeable with every UUID/string. Plain constructors are enough; adopting
 concepts does not require a dependency-injection container.
 
-## Package covered
-
-Fundamentals.Go (`github.com/cratis/fundamentals.go`), package `concepts`. The root
-module is standard-library-only and requires Go 1.26.
-
 ## Define and encode an identity
 
-Install `github.com/cratis/fundamentals.go` at your chosen release into a consumer module.
+In an existing module using Go 1.26 or later, add the dependency with `go get github.com/cratis/fundamentals.go`.
 This complete package defines an author identity and its codecs:
 
 ```go
@@ -94,13 +86,10 @@ accepted as scalar representations.
 `ConceptValue`. Put domain rules in your constructor/validation boundary and test
 them; do not assume implementing a marker validates input everywhere.
 
-`ParseDotNetGUID` is an opt-in compatibility parser for broader .NET forms. It
-does not change `ParseUUID` or text/JSON/SQL codecs. Limit untrusted input and use
-it only when importing that compatibility contract, not for canonical admission.
+**Choose `ParseDotNetGUID` when** importing an existing .NET text contract that permits forms beyond dashed UUIDs. It does not change `ParseUUID` or text/JSON/SQL codecs. Limit untrusted input and keep canonical admission on `ParseUUID`.
 
 ## Verify
 
-- Compile and round-trip the named value against the pinned module without local replacements.
+- Compile and round-trip the named value against the published module without local replacements.
 - Verify canonical wire bytes, zero/null policy and failure-atomic decoders.
 - Check domain invariants separately from scalar recognition.
-- Chronicle.Go and Arc.Go each declare the Fundamentals.Go they require; this standalone example is not a demand to upgrade their dependencies.

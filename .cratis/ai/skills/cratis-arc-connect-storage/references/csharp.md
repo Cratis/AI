@@ -83,7 +83,7 @@ Reuse the registered Arc MongoDB services. A second, unconfigured `MongoClient` 
 
 ## Resolve connections and credentials
 
-Arc 22.109.0 or later uses `Cratis:Arc:ConnectionResolution` as the shared default for MongoDB and EF Core. A configured integration-level `ConnectionResolution` replaces the entire shared default; it does not merge. The two slots run in order, `Connection` then `Identity`. The default is `Default` (configured values); use `Template` for scope-derived values, `Http` for a trusted endpoint or `Custom` for an application `IConnectionResolver`.
+Use `Cratis:Arc:ConnectionResolution` to share resolver settings between MongoDB and EF Core. A configured integration-level `ConnectionResolution` replaces the entire shared default; it does not merge. The two slots run in order, `Connection` then `Identity`. The default is `Default` (configured values); use `Template` for scope-derived values, `Http` for a trusted endpoint or `Custom` for an application `IConnectionResolver`.
 
 For rotating identity without moving the database, configure only the `Identity` slot inside `ConnectionResolution` and have the endpoint return identity only:
 

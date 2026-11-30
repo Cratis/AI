@@ -35,7 +35,7 @@ describe('when lending a book in the catalog', () => {
 });
 ```
 
-`aBookTitled` stands for the application's own builder of a `Book`. The result exposes `shouldNotBeSuccessful()`, `shouldHaveValidationErrorFor(message)`, `shouldHaveValidationErrorForMember(member)`, `shouldHaveValidationErrorBecauseOf(reason)` and `shouldNotBeAuthorized()` for the refusal reason.
+`aBookTitled` stands for the application's own builder of a `Book`. For refusal, assert the stable member (`shouldHaveValidationErrorForMember`), reason (`shouldHaveValidationErrorBecauseOf`), or authorization outcome (`shouldNotBeAuthorized`). A generic unsuccessful result does not identify the cause.
 
 ## Limits to design around
 

@@ -16,6 +16,6 @@ Report findings in order of consequence. Name the affected element, distinguish 
 
 > **RegisterAuthor — blank name accepted.** The agreed example requires refusal with no append. The form blocks submission, but the supplied server request result and event history show a blank name accepted and recorded. A caller outside the form can therefore register an unnamed author. Keep the form feedback; enforce the name rule on the server command (`cratis-arc-validate-command` skill in `cratis/arc`).
 
-If intent, guard or destination is unknown, ask one question that would settle it. A suspicious name alone is not a finding. If nothing consequential emerges, report “no findings in the examined path” and name what was not examined. A review does not confer acceptance: report without editing, running mutations or requiring new specifications.
+If intent, guard or destination is unknown, ask one question that would settle it. A suspicious name alone is not a finding. If nothing consequential emerges, report “no findings in the examined path” and name what was not examined. A review does not confer acceptance: report findings without making changes. Recommend an executable contrasting example when evidence is missing, but obtain approval before implementing or running a mutation.
 
-If the question is what still works when a dependency or business condition changes, run the optional [read-only resilience review](references/resilience-review.md).
+**Choose a resilience review when** the question is what still works when a dependency or business condition changes. Run the [read-only resilience review](references/resilience-review.md).

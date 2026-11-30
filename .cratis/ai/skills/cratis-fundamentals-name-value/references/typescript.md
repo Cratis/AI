@@ -4,7 +4,7 @@ Declare `class AuthorId extends ConceptAs<string> {}` with `ConceptAs` from `@cr
 
 For GeoJSON use `Point`, `LineString` or `Polygon` with coordinates in longitude, latitude order. Migrate existing stored shapes explicitly before changing converters.
 
-## Hydrate a non-primitive inner value
+## Choose typed inner hydration when the scalar itself has an SDK type
 
 ```typescript
 import { ConceptAs, Guid, field } from '@cratis/fundamentals';

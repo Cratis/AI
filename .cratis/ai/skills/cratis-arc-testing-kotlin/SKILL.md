@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-testing-kotlin
-description: Use when writing or diagnosing Kotlin or Java Arc pipeline specifications without Spring Boot or a kernel. Not for standalone Chronicle client tests, C# scenarios or defining production commands and queries.
+description: Use when writing or diagnosing Kotlin or Java Arc pipeline specifications without Spring Boot or a kernel. Not for choosing a standalone Chronicle client (use cratis-chronicle-select-client).
 license: MIT
 ---
 
@@ -13,8 +13,9 @@ Use generated artifacts through the real pipelines, not hand-written handlers
 that bypass KSP wiring. `arc-testing` needs neither Spring Boot nor Docker.
 This is test support, not an alternative production host.
 
-Add `testImplementation("io.cratis:arc-testing:<version>")`; align it with the runtime,
-plugin and KSP version.
+Add `io.cratis:arc-testing` as a Gradle test dependency. Start with
+`CommandScenario` for command execution or validation; select a query scenario
+only when the behavior depends on the query pipeline.
 
 ## Choose the pipeline
 
@@ -29,8 +30,8 @@ Application specs select a generated `ArcArtifactModule`. Manual
 Arrange services, validators, authorization policies, filters, principal,
 tenant and correlation id on the scenario before executing it.
 
-Illustrative excerpt: `module` is the generated module; `CreateTask` and its
-`TaskRepository`/`TaskCreated` types are supplied by the application.
+This excerpt assumes the generated `module`, the slice’s command and response
+types, and a fake `repository` implementing `TaskRepository`.
 
 ```kotlin
 // Copyright (c) Cratis. All rights reserved.
@@ -90,35 +91,16 @@ empty or early. Chain `shouldHaveEmissionCount(expected)` when count matters.
 `addEmissionGuard` supplies per-emission checks; assert opening rejection with
 `shouldFail()` and terminal guard denial with `shouldTerminateUnauthorized()`.
 
-## Chronicle integration without a kernel
+Read [JVM scenario variants](references/jvm-scenario-variants.md) when asserting Chronicle appends without a kernel or using Java scenario bridges.
 
-Add the Chronicle starter (or `io.cratis:cratis`) alongside `arc-testing`.
-Its `CommandScenarioExtender` is found through `ServiceLoader` and supplies
-an in-memory event log automatically. `givenChronicle().events(id, event)`
-establishes prior history; `chronicle().shouldHaveAppendedEvent(id, Event::class.java)`
-checks the new append. Given events are excluded from `appendedEvents`.
-Arrange `constraintViolation(...)` or `concurrencyViolation(...)` to reject an
-append deterministically and assert `shouldHaveConstraintViolation(...)` or
-`shouldHaveConcurrencyViolation(...)`. Rejected appends are not appended events.
-This does not verify a real kernel constraint or storage integration.
+## Verify
 
-## Java and verification
-
-Use the closeable `BlockingCommandScenario` over a configured scenario for
-ordinary Java tests; configure pins, tenant resolution and Chronicle before
-constructing the bridge. `ChronicleCommandScenarios` exposes Kotlin extensions
-as Java statics. For asynchronous tests use `AsyncCommandScenario`,
-`AsyncQueryScenario`, `AsyncObservableQueryScenario` and a `JavaAsyncScope`.
-`usingExecutor` borrows an executor; `owningExecutorService` owns shutdown.
-Scenarios borrow the scope; close the owner after the test.
-`collectAsync` returns a `CompletionStage` with bounded collection. Timeout
-cancels the stage; callback-based `collect` does not deliver timeout callbacks.
-
-- Follow the `for_`/`when_` naming conventions in `kotlin.md`/`java.md`.
+- Follow the `for_`/`when_` naming convention.
 - Run `./gradlew build` with warnings treated as errors and all affected specs.
 - Verify authorization, rejection, absence and failure paths that apply, not
   only a successful response.
 - Run real-store integration checks separately when the behavior depends on
   kernel constraints, persistence, transactions or change streams.
 
-For definition rather than tests, use [declare the command](../cratis-arc-declare-command/references/kotlin.md) for commands, [cratis-arc-expose-query](../cratis-arc-expose-query/references/kotlin.md) for queries and [cratis-arc-validation-kotlin](../cratis-arc-validation-kotlin/SKILL.md) for validation.
+For definitions rather than tests, use `cratis-arc-declare-command`,
+`cratis-arc-expose-query`, or `cratis-arc-validation-kotlin`.

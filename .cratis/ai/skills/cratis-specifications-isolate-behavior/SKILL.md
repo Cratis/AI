@@ -1,7 +1,7 @@
 ---
 name: cratis-specifications-isolate-behavior
 description: Use when a .NET contributor needs a Cratis Specifications context for a decision that can be invoked directly. Not for pipeline behavior (use cratis-specifications-exercise-backend).
-compatibility: With Cratis.Specifications.XUnit.v3 5.3.0, target .NET 10 or 11 in the specification project.
+compatibility: The Cratis.Specifications.XUnit.v3 example targets .NET 10 or 11.
 ---
 
 # Check a computed loan due date
@@ -45,7 +45,7 @@ public class when_borrowing_on_a_short_loan : Specification
 
 Facts observe the arranged instance and the result of `Because`; don't run a second action in a fact. If the decision depends on a pipeline-supplied value, configure it in a pipeline scenario instead. Don't duplicate the rule at both layers.
 
-For the xUnit v3 executable setup (`<OutputType>Exe</OutputType>` and `xunit.v3.mtp-off`), build once and run the built spec executable. Do not substitute a solution-wide `dotnet test` across mixed runner projects. Facts share setup by default: keep them read-only. Move mutation to the act; if isolation is essential use `[PerFactSpecificationLifecycle]` on the class. See the upstream guide *Upgrading to Cratis Specifications 5.0*: keep adapter and core versions aligned, remove a hand-written framework assembly attribute to avoid CS0579, and keep net8/net9 projects on 4.x.
+For the xUnit v3 executable setup (`<OutputType>Exe</OutputType>` and `xunit.v3.mtp-off`), build once and run the built spec executable. Do not substitute a solution-wide `dotnet test` across mixed runner projects. Facts share setup by default: keep them read-only. Move mutation to the act; if isolation is essential use `[PerFactSpecificationLifecycle]` on the class. Let the adapter register its test framework. If a duplicate assembly attribute causes CS0579, remove the manual framework registration.
 
 ## Diagnose slow specs
 

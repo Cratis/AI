@@ -6,9 +6,9 @@ compatibility: Requires an Arc backend with storage connected for the read model
 
 # Expose a read model as a query
 
-A query serves an existing read model; it does not define how facts build its rows. Start from the projection (`cratis-chronicle-project-view` skill in `cratis/chronicle`) that owns the row shape and [connect its storage](../cratis-arc-connect-storage/SKILL.md) first. Declare the query on the read model, with the storage handle as a dependency Arc supplies, not as a client argument.
+A query serves an existing read model; it does not define how facts build its rows. Start from the projection (`cratis-chronicle-project-view` skill in `cratis/chronicle`) that owns the row shape and [connect its storage](../cratis-arc-connect-storage/SKILL.md) first. Use the SDK reference to declare or register the query. Keep the storage handle in server-side dependencies, not in client arguments.
 
-Choose a live query when the view must stay current while it is open; choose a snapshot otherwise. A live query returns the SDK's observable type and must not be materialized into a list, or subscribers miss later deliveries. Keep helpers private so they are not exposed as queries.
+Start with a finite snapshot. Choose a live query when the view must stay current while it is open. Use the SDK’s subscription source or watched-model mechanism for live results; a finite list on its own cannot deliver later changes. Expose only the intended queries.
 
 ## Read the reference for the host
 

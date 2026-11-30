@@ -8,43 +8,10 @@ paths:
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 
-# Specify Elixir behavior
+# Elixir specs
 
-Use ExUnit tests with native fixtures. For an Arc command exercise the pipeline through `Cratis.Arc.Test`; for Chronicle use `Cratis.Chronicle.Testing.Case`. Seed only the relevant state, execute once and assert the accepted fact or specific refusal. Do not infer a real external delivery from an in-memory test.
+Use ExUnit. Call pure functions directly; exercise Arc command pipelines through `Cratis.Arc.Test` and Chronicle scenarios through `Cratis.Chronicle.Testing.Case`. Do not infer external delivery from an in-memory test. Build fresh state in `setup`; reserve `setup_all` for immutable inputs.
 
-## Discover colocated specs
+Follow the repository's discovery layout. Released Arc and Chronicle clients discover both `test/**/*_test.exs` and scripts in `test/**/for_*/` via `test_load_filters`; exclude `given/` via `test_ignore_filters` and load those contexts explicitly. Compile `test/support` only in `:test`. If a project colocates scripts under `lib/`, include `lib` in `test_paths`, start ExUnit from `lib/test_helper.exs`, and add a `test_load_filters` entry matching `lib/**/for_*/**/*.exs` even without the `_test.exs` suffix. Keep `given/` excluded. Preserve existing paths and load filters, including the usual `*_test.exs` match, until migration is complete. Verify a real scoped `mix test` discovers cases, then account for the full suite after a discovery change.
 
-Use `.exs` scripts with no `_test` suffix under `lib/<slice>/for_<unit>/`. Mix compiles `.ex` modules, so these colocated scripts are not compiled into releases. Put reusable compiled case helpers in `test/support/*.ex` and include that directory only in `:test`. For a project adopting this layout on Mix 1.19 or newer, configure:
-
-```elixir
-# Entries in project/0
-elixirc_paths: elixirc_paths(Mix.env()),
-test_paths: ["lib"],
-test_load_filters: [~r{^lib/(?!.*?/given/)(?!given/)(?:.*/)?for_[^/]+/.*\.exs$}],
-test_ignore_filters: [~r{/given/}, ~r{^lib/test_helper\.exs$}],
-
-# Module-level helpers
-defp elixirc_paths(:test), do: ["lib", "test/support"]
-defp elixirc_paths(_), do: ["lib"]
-```
-
-Put `ExUnit.start()` in `lib/test_helper.exs`, then load shared `given/*.exs` once with `Path.wildcard("lib/**/given/*.exs") |> Enum.sort() |> Enum.each(&Code.require_file/1)`. Keep the default `test_pattern`; the load filter replaces the default `_test.exs` suffix check. Preserve any legacy test paths and their load filters until migration is complete. Use the existing `test/` layout with `*_test.exs` where custom filters are unavailable. A script outside `for_*` is not loaded by this filter. Run `mix test lib/<slice>/for_<unit>` with the real directory and require a nonzero count, then run `mix test` after a discovery change and account for every previously discovered test. Include `lib` and `test` scripts in the formatter inputs.
-
-## Choose the boundary
-
-Call pure functions directly. For shared `given` setup use a helper that returns a fresh context per test; perform the action in the concrete case. Use `setup_all` only for immutable inputs, never for a mutable Chronicle or application session. For example, build fresh scenario data from module-scoped constants:
-
-```elixir
-setup_all do
-  %{title: "Aster"}
-end
-
-setup %{title: title} do
-  given = %{title: title} |> AuthorsGiven.given_author() |> AuthorsGiven.given_catalog()
-  %{given: given}
-end
-```
-
-Each app-owned `given_*` function takes the previous context and returns the next. When givens append history, count only events appended after the action starts.
-
-Use `Phoenix.LiveViewTest.render_component/2` for static component behavior and `Phoenix.LiveViewTest.live/2` when the result depends on a mounted view, such as form validation or submission.
+For Phoenix use `Phoenix.LiveViewTest.render_component/2` for component rendering and `Phoenix.LiveViewTest.live/2` when behavior depends on a mounted view.

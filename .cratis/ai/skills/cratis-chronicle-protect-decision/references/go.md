@@ -1,6 +1,8 @@
 # Enroll a Go decision before the owner commits
 
-In client v0.28.2, this path requires successful compatibility preflight with server `19.153.0` or `19.153.0-development` and protocol `19.153.0` exactly. A later server number is not sufficient. Do not skip compatibility checking to enable the operation.
+The released Go client does not enroll decision reads against the current kernel: its capability check requires the exact server and protocol it was characterized against. Delegate the entire decision and append to a supported writer. Do not bypass compatibility checking.
+
+If an existing deployment already admits Go decision reads, use the following same-owner pattern; it is not an upgrade or installation recipe.
 
 Register a supported event-source-keyed projection, begin a transaction against the same store's event log and retain its owner. Import the decision and transaction packages:
 

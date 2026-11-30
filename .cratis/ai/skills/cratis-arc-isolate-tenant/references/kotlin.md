@@ -1,6 +1,6 @@
 # Resolve and verify tenant scope in Kotlin
 
-On a tenant-only Spring host set `cratis.arc.tenancy.resolvers=header` and `cratis.arc.tenancy.required=true`. Missing selection otherwise bypasses the evaluator. The default evaluator permits anonymous callers and empty membership sets. Replace it with an `io.cratis.arc.springboot.TenantAccessEvaluator` bean in a Spring configuration class. Here the identity provider issues one `tenant_id` claim per granted tenant; the header only selects one.
+On a tenant-only Spring host keep the default header resolver and set `cratis.arc.tenancy.required=true`. Missing selection otherwise bypasses the evaluator. The default evaluator permits anonymous callers and empty membership sets. Replace it with an `io.cratis.arc.springboot.TenantAccessEvaluator` bean in a Spring configuration class. Here the identity provider issues one `tenant_id` claim per granted tenant; the header only selects one.
 
 ```kotlin
 @Bean

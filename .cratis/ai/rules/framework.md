@@ -28,5 +28,3 @@ This repository is a Cratis library or tool, not an application built on one.
 Use the `cratis-platform-contribute-change` skill (in `cratis/engineering/core`) to locate the contract and its focused check, and `cratis-platform-prepare-release-pr` (in `cratis/engineering/core`) for the release note and label.
 
 For platform .NET implementation, SDK or analyzer changes consult `framework-dotnet.md`.
-
-Design the ordinary call so a consumer can use it correctly without knowing implementation details. Treat generated proxy signatures and serialized output shapes as published contracts.

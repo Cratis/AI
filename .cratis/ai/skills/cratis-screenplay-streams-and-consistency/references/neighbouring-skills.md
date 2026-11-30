@@ -1,4 +1,4 @@
-# Neighbouring skills
+# Neighboring skills
 
 Which skill owns each task next to stream and consistency design.
 

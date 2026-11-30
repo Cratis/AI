@@ -14,10 +14,10 @@ tools are effectful, never `passive-allowed`; unknown subjects are
 | `delete_job` | mutating, destructive; removes the job and progress irreversibly |
 
 Only the `Mutation` deployment profile registers these tools, and every call
-needs a current matching grant. A matching grant is not user confirmation:
+needs permission under the current allowlist or legacy grant policy. Server policy is not user confirmation:
 `delete_job` has no server prompt. Capture the exact target's current state,
 explain consequences and require explicit authorization before an authorized
-operator acts. Never bypass a guard to reach MCP instead.
+operator acts. Re-read the exact job in that scope before the call and inspect the resulting state after it. Never bypass a guard to reach MCP instead.
 
 A read tool used for unbounded payload access is also blocked until narrowed.
 New or changed tools require fresh immutable implementation, schema, effect,

@@ -1,12 +1,12 @@
 ---
 name: cratis-screenplay-model-translation
-description: Use when a modeler needs to translate external observations into local facts or private events into a public contract. For reacting to a local fact, use cratis-screenplay-model-automation.
+description: Use when a modeler needs to translate external observations into local facts or private events into a public contract. Not for reacting to a local fact (use cratis-screenplay-model-automation).
 compatibility: Requires the Screenplay CLI.
 ---
 
 # Translate across a boundary
 
-Choose the direction first. In Screenplay, an inbound capture maps outside data into a private local fact. Default to an API capture for snapshots the provider exposes for polling. Choose an event capture when the provider publishes its own facts. Choose outbound instead when the Library owns the fact and another system needs a public contract.
+Default to an inbound API capture when the provider exposes snapshots for polling. Translate outside data into a private local fact.
 
 For an inbound capture, name the private local fact, choose a stable key and map only the fields that fact needs. If the local fact triggers more work, [model a separate automation](../cratis-screenplay-model-automation/SKILL.md) that observes it.
 
@@ -58,7 +58,7 @@ Check the configured source adapter's actual options; a non-event source can acc
 
 Distinguish a fresh snapshot from a foreign event's partial update. In a `source events` capture the first observation is added; later observations overlay remembered state for that key. An unchanged overlay produces nothing. Absence from a single event is not evidence that the root disappeared. For a collection in a snapshot, compare children by their declared identity, not their position. Test a reorder separately from a deletion. Keep the raw payload and private fields out of the local fact unless its consumer needs them.
 
-## Receive a public event instead of polling
+## Choose event capture when the provider publishes facts
 
 Declare the public event's origin and name it under `source events`. Key the append from the incoming payload; it need not be the incoming event's own history address. Use `when append`, not `when capture`, to stimulate an event capture.
 
@@ -89,7 +89,7 @@ module Library
           name = "Aster"
 ```
 
-## Publish a Library contract
+## Choose outbound translation when the Library owns the fact
 
 Use `direction outbound`. Declare `public event AuthorPublished` without a foreign origin. Project private facts into that one public event; expose only its contract fields. This example uses `AuthorRegistered` from [Declare the slice](../cratis-screenplay-declare-slice/SKILL.md).
 
@@ -116,7 +116,7 @@ module Library
 
 Transport the public event (`cratis-chronicle-publish-contract` skill in `cratis/chronicle`) through the outbox and inbox. Test delivery separately; these model specifications don't run polling or transport.
 
-If the outside system needs a new reusable provider package rather than just a boundary mapping, author the extension (`cratis-screenplay-author-extension` skill in `cratis/v2/application`) separately. Declaring a translation does not install or activate a backend.
+If the outside system needs a new reusable provider package rather than just a boundary mapping, author the extension (`cratis-screenplay-author-extension` skill in `cratis/screenplay`) separately. Declaring a translation does not install or activate a backend.
 
 ## When it goes off the usual path
 

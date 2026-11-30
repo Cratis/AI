@@ -2,7 +2,7 @@
 
 For a Gradle Spring MVC module with `src/main/java`, keep the command as a Java record. Use JDK 17 and keep generated Kotlin adapter compilation enabled; the Java types must be available before the adapters compile. Start with the in-memory profile; Chronicle is a separate integration, not required to return a task.
 
-Clone `https://github.com/Cratis/Arc.Kotlin.git` at `v7.11.1` and from its root run `./gradlew :Samples:Java:SpringBoot:bootRun`. `@Command` marks a record. Its `handle(TaskStore repository)` returns a `CompletionStage<TaskCreated>`; the generated adapter invokes it.
+Download the latest source release from the [Arc.Kotlin Releases page](https://github.com/Cratis/Arc.Kotlin/releases/latest). From the extracted repository root, run `./gradlew :Samples:Java:SpringBoot:bootRun`. `@Command` marks a record. Its `handle(TaskStore repository)` returns a `CompletionStage<TaskCreated>`; the generated adapter invokes it.
 
 In a second terminal:
 

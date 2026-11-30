@@ -6,7 +6,7 @@
 
 **One copy left.** Two borrowers can each see one copy in a display query. If their appends do not check for intervening stock changes, both can take it. Inspect the read used to decide, its key, the events that change availability and the guard actually applied at commit:
 
-- In Arc/.NET with Chronicle, an eligible read-model parameter in a command validator constructor or handler can protect the decision under effective read protection `On`. Check that the read is not marked unprotected. If it guards the right book and stock-changing events, using a read model is not a defect.
+- In Arc/.NET with Chronicle, an eligible read-model parameter in a command validator constructor or command handler can protect the decision under effective read protection `On`. Check that the read is not marked unprotected. If it guards the right book and stock-changing events, using a read model is not a defect.
 - In standalone Chronicle, even a passive read alone is not a guard. Bind the stock decision to the append (`cratis-chronicle-protect-decision` skill in `cratis/chronicle`) so a competing change refuses the borrowing. If the guard is not visible, ask which append guard covers this book before reporting a race.
 - If the actual rule is uniqueness or creation at most once, use an append-time kernel constraint (`cratis-chronicle-constrain-append` skill in `cratis/chronicle`). A successful preflight check cannot reserve the value.
 
@@ -14,7 +14,7 @@
 
 **Rebuilding the list sends a welcome.** If the mapping that reconstructs the Authors view calls the mail service, rebuilding that answer can contact authors again. Keep the projection responsible for the view (`cratis-chronicle-project-view` skill in `cratis/chronicle`); put the intentional external effect in a reaction to the committed fact (`cratis-chronicle-react-to-fact` skill in `cratis/chronicle`).
 
-**Retry sends a second welcome.** The receiver accepts the first request, but the handler fails before recording success. `OnceOnly` controls replay, not ordinary recovery; a fresh request ID on recovery also hides the duplicate from the receiver. If only one welcome is intended, reuse a stable delivery identity (`cratis-chronicle-react-to-fact` skill in `cratis/chronicle`) that the receiver deduplicates, or record a receipt atomically with the effect. Writing a receipt after a separate external call leaves the same failure window.
+**Retry sends a second welcome.** The receiver accepts the first request, but the handler fails before recording success. `OnceOnly` skips delivery during replay, not ordinary recovery; a fresh request ID on recovery also hides the duplicate from the receiver. If only one welcome is intended, reuse a stable delivery identity (`cratis-chronicle-react-to-fact` skill in `cratis/chronicle`) that the receiver deduplicates, or record a receipt atomically with the effect. Writing a receipt after a separate external call leaves the same failure window.
 
 ## Will stored history still mean what it did?
 
