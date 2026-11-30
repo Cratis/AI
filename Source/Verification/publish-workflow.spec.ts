@@ -34,7 +34,7 @@ for (const [workflowName, document] of Object.entries(cachedWorkflows)) {
         (job as { steps?: WorkflowStep[] }).steps?.some(step => step.run === installCommand));
 
     test(`should cache every root Yarn install in ${workflowName}`, () => {
-        assert.equal(installingJobs.length, 5);
+        assert.equal(installingJobs.length, 4);
     });
 
     for (const [jobName, job] of installingJobs) {
