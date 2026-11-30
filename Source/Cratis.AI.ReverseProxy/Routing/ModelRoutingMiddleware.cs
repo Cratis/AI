@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Collections.Immutable;
-using System.Text.Json;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Protocols;
 using Microsoft.AspNetCore.Http;
@@ -138,7 +137,12 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
             return (null, (StatusCodes.Status404NotFound, "not_found_error", "List models at the proxy root, or pin an endpoint"));
         }
 
-        var model = await ReadModel(context);
+        var (model, tooLarge) = await ModelRequestLookup.Read(context, options.MaxRequestBodyBytes);
+        if (tooLarge)
+        {
+            return (null, (StatusCodes.Status413PayloadTooLarge, "invalid_request_error", "The request body is too large to look up the model"));
+        }
+
         if (model is null)
         {
             return (null, (StatusCodes.Status400BadRequest, "invalid_request_error", "The request body must be JSON with a 'model'"));
@@ -147,37 +151,5 @@ public class ModelRoutingMiddleware(RequestDelegate next, IModelEndpoints endpoi
         return endpoints.FindForModel(model, protocol) is { } found
             ? (found, null)
             : (null, (StatusCodes.Status404NotFound, "not_found_error", $"No connected endpoint serves the model '{model}' over the {protocol} protocol"));
-    }
-
-    async Task<string?> ReadModel(HttpContext context)
-    {
-        if (context.Request.ContentLength > options.MaxRequestBodyBytes)
-        {
-            return null;
-        }
-
-        context.Request.EnableBuffering(bufferThreshold: 1024 * 1024, bufferLimit: options.MaxRequestBodyBytes);
-        try
-        {
-            using var document = await JsonDocument.ParseAsync(context.Request.Body, cancellationToken: context.RequestAborted);
-            return document.RootElement.ValueKind == JsonValueKind.Object &&
-                   document.RootElement.TryGetProperty("model", out var model) &&
-                   model.ValueKind == JsonValueKind.String &&
-                   model.GetString() is { Length: > 0 } name
-                ? name
-                : null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
-        finally
-        {
-            context.Request.Body.Position = 0;
-        }
     }
 }
