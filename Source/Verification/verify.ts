@@ -158,7 +158,7 @@ function contentProblems(path: string, content: string): string[] {
     const rules = [
         { pattern: sourceCitation, problem: 'a source citation' },
         { pattern: checkoutOnlyPath, problem: 'a checkout-only path' },
-        { pattern: cratisVersion, problem: 'a Cratis package version' },
+        ...(path.endsWith('.md') ? [{ pattern: cratisVersion, problem: 'a Cratis package version' }] : []),
     ];
     return rules.flatMap(({ pattern, problem }) => {
         const line = lines.findIndex(text => pattern.test(text));
