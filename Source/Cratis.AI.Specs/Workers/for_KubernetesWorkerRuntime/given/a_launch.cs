@@ -48,7 +48,7 @@ public class a_launch : Specification
         {
             _beforeDelete?.Invoke();
             _deletion = call.Arg<V1DeleteOptions>();
-            if (_deletion?.Preconditions is not { } target || target.Uid != _currentJob?.Metadata.Uid || target.ResourceVersion != _currentJob?.Metadata.ResourceVersion)
+            if (!Matches(_deletion?.Preconditions, _currentJob?.Metadata))
             {
                 throw Failure(HttpStatusCode.Conflict);
             }
@@ -108,6 +108,10 @@ public class a_launch : Specification
             return connection;
         });
     }
+
+    static bool Matches(V1Preconditions? target, V1ObjectMeta? current) =>
+        target is not null && current is not null && target.Uid == current.Uid &&
+        (target.ResourceVersion ?? current.ResourceVersion) == current.ResourceVersion;
 
     static bool Matches(JsonElement operation, string path, string value) =>
         operation.GetProperty("op").GetString() == "test" && operation.GetProperty("path").GetString() == path && operation.GetProperty("value").GetString() == value;

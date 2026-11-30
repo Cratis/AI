@@ -46,14 +46,21 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
     internal Task<V1Secret> CreateSecret(V1Secret secret, CancellationToken cancellationToken) =>
         client.CoreV1.CreateNamespacedSecretAsync(secret, workerNamespace, cancellationToken: cancellationToken);
 
-    /// <summary>Requests deletion only against the observed UID and resource version.</summary>
+    /// <summary>Requests deletion only against the observed UID and, optionally, its resource version.</summary>
     /// <param name="job">The observed Job.</param>
     /// <param name="propagation">The dependent deletion policy.</param>
+    /// <param name="matchResourceVersion">Whether deletion depends on the Job remaining at the observed revision.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Whether the observed revision was deleted or already absent.</returns>
-    internal async Task<bool> TryDelete(V1Job job, string propagation, CancellationToken cancellationToken)
+    /// <returns>Whether the targeted Job was deleted or already absent.</returns>
+    internal async Task<bool> TryDelete(V1Job job, string propagation, bool matchResourceVersion, CancellationToken cancellationToken)
     {
-        if (job.Metadata is not { Uid.Length: > 0, ResourceVersion.Length: > 0 } identity)
+        if (job.Metadata is not { Uid.Length: > 0 } identity)
+        {
+            return false;
+        }
+
+        var resourceVersion = matchResourceVersion ? identity.ResourceVersion : null;
+        if (matchResourceVersion && string.IsNullOrEmpty(resourceVersion))
         {
             return false;
         }
@@ -63,7 +70,7 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
             await client.BatchV1.DeleteNamespacedJobAsync(
                 identity.Name,
                 workerNamespace,
-                body: new V1DeleteOptions { Preconditions = new V1Preconditions { Uid = identity.Uid, ResourceVersion = identity.ResourceVersion } },
+                body: new V1DeleteOptions { Preconditions = new V1Preconditions { Uid = identity.Uid, ResourceVersion = resourceVersion } },
                 propagationPolicy: propagation,
                 cancellationToken: cancellationToken);
             return true;

@@ -608,18 +608,25 @@ public class KubernetesWorkerRuntime(
         var name = DockerWorkerRuntime.NameFor(session);
         try
         {
-            if (await jobs.Read(name, cancellationToken) is { } observed &&
-                await jobs.TryDelete(observed, purge ? "Background" : "Foreground", cancellationToken))
+            if (await jobs.Read(name, cancellationToken) is not { } observed)
             {
-                if (purge)
-                {
-                    await jobs.Release(observed, cancellationToken);
-                    logger.PurgedWorkerLeftovers(name, session);
-                }
-                else
-                {
-                    logger.StoppedWorkerContainer(session);
-                }
+                return;
+            }
+
+            if (!await jobs.TryDelete(observed, purge ? "Background" : "Foreground", matchResourceVersion: false, cancellationToken))
+            {
+                logger.SkippedWorkerDeletion(name, session);
+                return;
+            }
+
+            if (purge)
+            {
+                await jobs.Release(observed, cancellationToken);
+                logger.PurgedWorkerLeftovers(name, session);
+            }
+            else
+            {
+                logger.StoppedWorkerContainer(session);
             }
         }
         catch (Exception exception)
@@ -749,7 +756,7 @@ public class KubernetesWorkerRuntime(
             return KubernetesWorkerLaunchAttempt.Blocked(observed);
         }
 
-        return await jobs.TryDelete(observed, "Foreground", cancellationToken)
+        return await jobs.TryDelete(observed, "Foreground", matchResourceVersion: true, cancellationToken)
             ? null
             : KubernetesWorkerLaunchAttempt.Blocked(await jobs.Read(observed.Metadata.Name, cancellationToken));
     }
