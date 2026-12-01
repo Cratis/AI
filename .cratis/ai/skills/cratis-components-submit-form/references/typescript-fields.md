@@ -68,6 +68,19 @@ Every field takes the binding props: `value` (required accessor of one top-level
 
 `CalendarField`, `ChipsField`, `DropdownField`, `MultiSelectField`, `GuidField` and `NumberInputField` also take `aria-label` and `aria-describedby`; on the other fields put them on the input part through `pt`.
 
+In a form populated from a query, a field can compute its value from the query result and recompute it when a captured input such as the locale changes:
+
+```tsx
+<InputTextField<UpdateContact>
+    value={c => c.displayName}
+    initialValue={(contact: Contact) => formatDisplayName(contact, locale)}
+    populationKey={locale}
+    title="Display name"
+/>
+```
+
+A change of `populationKey` recomputes the field from the current result with the latest committed callback; a new inline callback with the same key does not. `Contact`, `UpdateContact`, `formatDisplayName` and `locale` stand for the application's own query result, command, formatter and captured input.
+
 ## Nested data
 
 A field binds exactly one top-level command property. The binding reads the accessor's first member, so `c => c.address.street` binds `address`, and `fieldName` is used as a literal key, so `fieldName="address.street"` reads and writes a property of that literal name. Neither reaches the nested value.

@@ -181,7 +181,7 @@ Repeat `[ClearWith<>]` for several clearing events. Use a child collection inste
 | `[RemovedWith<TEvent>(key: nameof(TEvent.Prop))]` | read-model type | Delete the instance the event property names. |
 | `[RemovedWith<TEvent>(key, parentKey)]` | collection member or child type | Remove one child; the parent stays. `parentKey` defaults to the event source id here. |
 | `[RemovedWith<TEvent>(CompositeKey = ...)]` | collection member | Remove a child with a composite identity. |
-| `[RemovedWithJoin<TEvent>(key)]` | collection member | Remove the matching child from every parent that holds it, for an event of the child's own source. `key` defaults to the event source id. |
+| `[RemovedWithJoin<TEvent>(key)]` | collection member or child type | Remove the matching child from every parent that holds it, for an event of the child's own source. `key` defaults to the event source id. |
 | `[RemovedWith<TEvent>(detach: true)]` | graph node | Delete the node together with its edges. |
 
 ```csharp
@@ -194,7 +194,7 @@ public record Catalogue(
 public record CatalogueEntry([Key] Guid ProductId, int Quantity);
 ```
 
-Repeat `[RemovedWith<>]` when several events end the lifetime. Removing a root through a join is not supported.
+Repeat `[RemovedWith<>]` when several events end the lifetime. `[RemovedWithJoin]` works on a collection member or child type; on the root read-model type it removes nothing and the client and kernel log a warning. To remove a root on an event of another source, use `[RemovedWith<TEvent>(key: nameof(TEvent.Prop))]` with the property that holds the root's key.
 
 ## Variants
 
@@ -217,6 +217,8 @@ public record OrderStageShared([property: SetFrom<ReferenceChanged>] string Refe
 
 - `[VariantOf<TIdentity>]` groups the variants; the identity type is only a marker. Every variant needs a key and an `[EntersOn<TEvent>]`; `[EntersOn<TEvent>(key: ...)]` when the key is an event property.
 - Only the entering event creates a variant. Every other mapped event is update-only and cannot recreate an instance that moved on.
+- Map an updating event with the usual `[SetFrom<TEvent>]` or `[FromEvent<TEvent>]`. It becomes a join on the variant key that is also resolved from stored history when the entering event creates the variant, so an update appended earlier still fills its member.
+- An explicit `[Join<TEvent>]` on a non-entering event keeps the event source id as key and its own `On` (the member's name unless `on:` is set); write `on: nameof(Id)` to match the variant key. Its mappings win over conflicting `From` mappings.
 - `[GlobalFor<TIdentity>]` declares mappings shared by all variants; every variant must have the mapped member.
 
 ## AutoMap control

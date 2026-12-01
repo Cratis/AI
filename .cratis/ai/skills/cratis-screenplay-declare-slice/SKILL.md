@@ -101,7 +101,7 @@ module Parking
 
 ## Check it
 
-Run `screenplay <folder>` from the model root; expect `0 error(s)`. Warning `PLAY0533` (no screen or automation issues the command yet) is cleared by adding the interaction, never by suppressing it. Then specify the outcome (`cratis-screenplay-specify-outcome`) and run `screenplay test <folder>`; `cratis-screenplay-accept-model` gives the executable and target verdicts.
+Run `screenplay <folder>` from the model root; expect `0 error(s)`. Warning `PLAY0533` (nothing issues the command yet) is cleared by adding the interaction, never by suppressing it. With read models, also run `screenplay <folder> --check field-origins` and read `PLAY0534` (no `--warnaserror` while `PLAY0533` remains): a read model nothing builds or a top-level field nothing fills, which plain compilation never reports; the check is skipped while source errors remain. Map the field from an event that carries the value; `optional` does not clear it. Then specify the outcome (`cratis-screenplay-specify-outcome`) and run `screenplay test <folder>`; `cratis-screenplay-accept-model` gives the executable and target verdicts.
 
 ## Capability catalog
 

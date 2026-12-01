@@ -47,6 +47,8 @@ Names in the examples are illustrative.
 
 A `key` line directly on the projection does not route anything and warns (`PLAY0381`); put keys on each `from`.
 
+Compiling does not report a read-model field that neither automatic mapping nor any line fills; only the opt-in `field-origins` check (`PLAY0534`) does (see Check it in the skill). It proves structure, not runtime behavior.
+
 ## Routing: which instance an event changes
 
 - A `from` without a key changes the instance whose identity is the event's event source id.

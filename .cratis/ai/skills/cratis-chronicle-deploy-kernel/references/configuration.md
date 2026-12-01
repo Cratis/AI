@@ -133,9 +133,12 @@ Replays, catch-up and other long work run as jobs made of steps.
 | Setting | Default | Change it when |
 | --- | --- | --- |
 | `jobs.maxParallelSteps` | processor threads minus 1, at least 1 | Replays starve live traffic (lower it) or the node has headroom (raise it) |
+| `jobs.maxActiveStepsPerJob` | 4 × `jobs.maxParallelSteps` (or its default), at least 32 | A large catch-up holds too much memory (lower it), or short steps leave the parallel slots idle (raise it) |
 
-The effective parallelism is the smaller of this and
-`observers.maxConcurrentPartitions`.
+The effective parallelism is the smaller of `jobs.maxParallelSteps` and
+`observers.maxConcurrentPartitions`. `jobs.maxActiveStepsPerJob` is not parallelism: it is how many of one job's steps
+are loaded in memory at once. The job starts the next step each time one finishes, and the rest wait in storage.
+Raising it adds no parallelism; it only keeps enough steps loaded that short steps do not leave the parallel slots idle.
 
 ## Read models
 

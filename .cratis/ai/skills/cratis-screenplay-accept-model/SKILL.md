@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-accept-model
-description: Use when building a CI gate for whole-model or scoped Screenplay diagnostics, or when a reviewer must decide whether a Screenplay model revision is accepted for implementation, including gathering the evidence (source gate, specification run, diff against the last accepted revision, released event contracts, open questions, agent allowlist) and recording the owner's decision. Not for changing the model (use cratis-screenplay-edit-workspace), writing specifications (cratis-screenplay-specify-outcome) or handing an accepted slice to a builder (cratis-screenplay-handoff-slice).
+description: Use when building a CI gate for whole-model or scoped Screenplay diagnostics, choosing or reading opt-in completeness checks (`--check`, such as unfilled read-model fields or unreachable screens), or when a reviewer must decide whether a Screenplay model revision is accepted for implementation, including gathering the evidence (source gate, specification run, diff against the last accepted revision, released event contracts, open questions, agent allowlist) and recording the owner's decision. Not for changing the model (use cratis-screenplay-edit-workspace), writing specifications (cratis-screenplay-specify-outcome) or handing an accepted slice to a builder (cratis-screenplay-handoff-slice).
 compatibility: Requires the Screenplay CLI. The Cratis CLI and the Screenplay MCP server are optional.
 ---
 
@@ -68,29 +68,28 @@ For an unfamiliar diagnostic or a binding refusal, [repair the decision, not the
 
 ## Capability catalog
 
-Every review operation. Use the default path unless a line's condition applies.
+Use the default path unless a line's condition applies.
 
 ### Screenplay CLI: source gate (`screenplay [PATH]`)
 
 - `PATH` — a model folder (one application) or a single `.play` file with its imports. Defaults to the current folder.
 - `--warnaserror` — warnings in the reported set fail with exit `1`. Use it for acceptance.
-- `--check <name>[,<name>]|all` — opt-in completeness warnings, repeatable. A diagnostic code selects its whole check. Checks run only when the whole application has no source errors, and prove structure, not runtime completeness. An unknown name exits `2`. Select the ones that fit the model:
-  - `data-bindings` — screen bindings that disagree with each other or with their query's result. Use when screens bind data.
-  - `input-surfaces` — a command that needs typed input but has no command-bound form or issuing screen in its slice. Use when people must be able to issue every command. `PLAY0533` (nothing issues a command) is on by default.
-  - `field-origins` — a read model with no builder, or a top-level field nothing fills. Use when read models feed queries or screens.
-  - `query-keys` — a query parameter its read model cannot hold. Use when queries take parameters.
-  - `event-consumers` — an event whose newest generation nothing consumes. Use to find dead events.
-  - `navigation` — a screen nothing navigates to. Use when the model has screens.
-  - `personas` — personas whose policies gate nothing, or who are denied every command, query or screen. Use when personas are declared.
-  - `privilege` — a producer of an elevated reaction's trigger event that does not require every system role. Use when reactions run elevated.
-  - `enum-pinning` — an unnumbered enum used by an event property (information). Use before a first release so stored numbers are pinned.
-  - `purposes` — personal or special-category data without a declared purpose, condition, authorization or basis, and unused purposes. Use when the model marks personal data.
+- `--check <name>[,<name>]|all` — opt-in completeness warnings, repeatable. A diagnostic code selects its whole check. Checks run only when the application has no source errors and prove structure, not runtime completeness. An unknown name exits `2`. Select the ones that fit the model:
+  - `data-bindings` (`PLAY0530`, `PLAY0531`) — screen bindings that disagree with each other or with their query's result. Use when screens bind data.
+  - `input-surfaces` (`PLAY0532`) — a command that needs typed input but has no command-bound form or issuing screen in its slice. Use when people must be able to issue every command. `PLAY0533` (nothing issues a command) is on by default.
+  - `field-origins` (`PLAY0534`) — a read model with no builder, or a top-level field nothing fills. Use when read models feed queries or screens. Fixes: `cratis-screenplay-declare-slice`.
+  - `query-keys` (`PLAY0535`) — a query parameter its read model cannot hold. Use when queries take parameters.
+  - `event-consumers` (`PLAY0536`) — an event whose newest generation nothing consumes. Use to find dead events.
+  - `navigation` (`PLAY0537`) — a screen no entry point (contribution, navigation item, shell behavior) leads to. Use when the model has screens. Fixes: `cratis-screenplay-model-interaction`.
+  - `personas` (`PLAY0574`–`PLAY0576`, `PLAY1143`) — personas whose policies gate nothing, or who are denied every command, query or screen. Use when personas are declared.
+  - `privilege` (`PLAY0652`) — a producer of an elevated reaction's trigger event that does not require every system role. Use when reactions run elevated.
+  - `enum-pinning` (`PLAY0671`) — an unnumbered enum used by an event property (information). Use before a first release so stored numbers are pinned.
+  - `purposes` (`PLAY0602`–`PLAY0606`) — personal or special-category data without a declared purpose, condition, authorization or basis, and unused purposes. Use when the model marks personal data.
 - `--scope <Module>[.<Feature>[.<Slice>]]` — report one part and the declarations that directly reference it. Use it to focus a review, never as the acceptance gate.
 - `--open-questions report|fail` — report committed open model questions (`model-note.open-question`). `fail` exits `1` while any remain. Tasks and plain notes never gate.
 - `--format text|json` — `json` writes one report with `diagnostics`, `openQuestions`, `refusal`, `exitCode` and `gate`.
 - `--print-gate` — print the effective gate and each setting's source, then exit `0` without compiling.
 - `--no-gate-file` — ignore `screenplay.json` for this run, for example to relax a declared gate once.
-- `--no-color` — plain output. Setting `NO_COLOR` does the same.
 
 ### Declared gate (`screenplay.json` at the model root)
 
@@ -104,11 +103,11 @@ Every review operation. Use the default path unless a line's condition applies.
 - `screenplay baseline admit <ROOT> --release <label>` — at release time, record every current event revision in `.screenplay/release-baseline.json` and commit it. Admission never removes entries or re-admits a changed revision. It requires a model that binds, persisted identities and no pending recovery. Add `--from-esm <file>` to admit an earlier release from its shipped executable model. Admission is a release step, not part of acceptance.
 - `screenplay lineage <address> [PATH]` — trace where a command, event or read-model property, or a screen field, comes from and goes to. `--direction upstream|downstream|both` narrows the trace, and `--format json` lists every hop. Exit `0` means a complete trace, `1` means it has breaks, `2` means it could not run.
 - `screenplay export [PATH] --format capability-manifest [--output <file>]` — write the explicit agent allowlist (`screenplay-capability-manifest/1`), to standard output when `--output` is omitted. It needs a model that binds and an `agents` block. Compile errors, no block or an over-long operation description emit nothing and exit `1`, and an existing `--output` file is deleted so a stale allowlist never survives. An empty block emits no operations.
-- Not part of acceptance, owned elsewhere: comparing implementation source or a running Chronicle namespace with the accepted model (`cratis screenplay conform` and `conform-namespace`) belongs to `cratis-modeling-trace-existing-behavior`; strict render acceptance (`cratis render --strict`, exit `9` when strict acceptance fails after safe publication) belongs to `cratis-stage-render-slice`.
+- Not part of acceptance, owned elsewhere: comparing implementation source or a running Chronicle namespace with the accepted model (`cratis screenplay conform` and `conform-namespace`) belongs to `cratis-modeling-trace-existing-behavior`; strict render acceptance (`cratis render --strict`) belongs to `cratis-stage-render-slice`.
 
 ### Cratis CLI (`cratis screenplay`)
 
-- `validate [PATH]` — the same source gate through the Cratis CLI, which also honours `screenplay.json`.
+- `validate [PATH]` — the same source gate through the Cratis CLI, which also honours `screenplay.json`. It only reads files, so a clean CI checkout reproduces it. It proves nothing about a running application; `cratis arc commands|queries list --url <url>` reads that.
 - `--warnings-as-errors` (alias `--warnaserror`) — warnings fail. Neither spelling is implied.
 - `--executable` — also bind the model as rendering would, without planning or writing. This is the binding gate when delivery uses the Cratis CLI. A file-declared `scope` refuses it with exit `1`; bypass the file with `--no-gate-file` and pass its checks and open-questions mode explicitly.
 - `--target cratis` — with `--executable`, also run the bundled planner in memory (target admission). Exit status comes from diagnostics; refusals and implementation gaps appear only under `targetAdmission` in JSON. `--name <app>` sets the application name for admission. `--no-render-admission` skips admission even with `--target`.
@@ -145,14 +144,14 @@ For in-process checks in a .NET host, read `references/<language>.md` for the pr
 - Deleting a rule together with its specification leaves a green suite. Only the diff shows the loss.
 - A changed expected message or wording that still passes is a business change. The owner must accept the new wording.
 - A passing specification witnesses model behaviour in the reference evaluator, not execution on the target.
-- A clean scoped check does not substitute for the whole-application gate.
+- A clean scoped check never replaces the whole-application gate.
 - A draft accepted for discussion is not executable. Unanswered references can remain in a draft.
 - An unknown construct inside a slice surfaces only as Warning `PLAY0029` (the line is skipped), so a run without `--warnaserror` passes. Fix the spelling and confirm that the intended declaration exists.
 - A persona's unknown policy (`PLAY0167`) is an error during compilation and binding. Never read it as anonymous access.
 - An agent allowlist needs an explicit `agents` block. An empty block exposes nothing. A manifest exists only for a model that binds, but it proves neither target admission nor runtime authorization: exposure is not authorization.
 - Use a model note for a question the acceptance gate must detect. A source comment is invisible to `--open-questions`.
 - If the model must change under review, identify its root and revision first. Re-read stale state rather than replaying a failed edit.
-- Do not render on the strength of a self-check. Render or hand off only after the owner accepts.
+- Render or hand off only after the owner accepts, never on a self-check.
 - Model acceptance and target readiness are separate records. An accepted model can still carry target refusals or implementation gaps.
 
 ## Worked example

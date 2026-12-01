@@ -67,7 +67,9 @@ var dispatch = servicesForJob.ServiceProvider.GetRequiredService<DispatchWriter>
 await dispatch.Apply(job);
 ```
 
-The explicit scope flows across awaits; disposal restores the surrounding tenant. Finish all tenant work before disposal. Do not reuse tenant-bound services across jobs.
+The explicit scope flows across awaits; disposal restores the surrounding tenant. Finish all tenant work before disposal. Do not reuse tenant-bound services across jobs. Create the DI scope inside the tenant scope, as above, so tenant-scoped services resolve for that tenant; `ITenantIdAccessor.Current` inside it returns the selected tenant.
+
+Explicit scopes need Arc's `TenantIdAccessor` as the effective `ITenantIdAccessor`. With a custom accessor registered, before or after Arc, resolving `ITenantScope` throws `ExplicitTenantScopeRequiresArcAccessor` instead of selecting a tenant the accessor would ignore.
 
 Arc's `WithChronicle()` integration selects `TenantNamespaceResolver` unless overridden: named IDs map to their own namespace, default IDs to Chronicle's default namespace, and IDs containing a comma are rejected. Check read-model routing separately using `cratis-arc-connect-storage`. Write dispatch ticket 42 with a different destination in two tenants and query each as its member; neither read may see the other destination. A missing, conflicting, default or unauthorized selector must deny both command and query without touching business storage. If either test fails, check admission and both storage targets before deploying. Membership does not replace resource authorization within one tenant.
 

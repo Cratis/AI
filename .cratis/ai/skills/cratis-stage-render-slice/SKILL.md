@@ -1,6 +1,6 @@
 ---
 name: cratis-stage-render-slice
-description: Use when rendering an accepted Screenplay model, or selected modules, features or slices of it, into application code with cratis render - checking renderability, planning with --check, reviewing ownership, publishing, re-rendering safely, migrating a reducer or the scaffold profile, adding hand-written code at the customization seams, and proving the rendered target. Not for implementing a slice by hand (use cratis-platform-deliver-slice), trying a model without an application (use cratis-stage-run-sandbox), choosing between rendered and hand-written code (use cratis-platform-build-application), or authoring the model itself.
+description: Use when rendering an accepted Screenplay model, or selected modules, features or slices of it, into application code with cratis render - checking renderability, planning with --check, reviewing ownership, publishing, re-rendering safely, migrating a reducer or the scaffold profile, adding hand-written code at the customization seams without editing generated startup or scaffold configuration a re-render can overwrite, and proving the rendered target. Not for implementing a slice by hand (use cratis-platform-deliver-slice), trying a model without an application (use cratis-stage-run-sandbox), choosing between rendered and hand-written code (use cratis-platform-build-application), or authoring the model itself.
 compatibility: Requires the Cratis CLI and the toolchain named by the rendered application's README.
 ---
 

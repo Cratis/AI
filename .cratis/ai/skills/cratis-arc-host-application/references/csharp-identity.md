@@ -172,6 +172,13 @@ if (principals.Current is { } principal && principal.GetActor() is { } actor)
 
 `audit` stands for an application service. A request carrying the on-behalf headers (`OnBehalfOfHeaders.ActorHeader`, `OnBehalfOfHeaders.AssertionHeader`) fails authentication unless `OnBehalfOf:Enabled` and `TrustForwardedIdentityHeaders` are both on and the assertion verifies.
 
+Inject `IIdentityProvider` (`Cratis.Arc.Identity`) when backend code needs the same identity result the frontend receives.
+
+- `Get()` and `Get<TDetails>()` build it from the current principal and the details provider. With no request context or no authenticated principal the result is anonymous.
+- `Get()` ignores the `.cratis-identity` cookie: a client setting that cookie cannot change the identity or roles. `SetCookieForHttpResponse(result)` writes the result as the response body and only expires a legacy cookie; it neither writes a cookie nor establishes a principal.
+- `ModifyDetails<TDetails>(transform)` applies only when the details are a `TDetails`. It then writes the modified result as the current response (write no other body after it) and saves nothing; persist a change through an application operation the details provider reads.
+- The result is presentation data: do not authorize from its `IsAuthenticated`, `IsAuthorized`, roles or details. Keep secrets and unnecessary personal data out of details, since they reach the browser.
+
 ## Avoid
 
 - Do not enable `TrustForwardedIdentityHeaders` without the ingress boundary; anyone who reaches the backend could then name themselves.

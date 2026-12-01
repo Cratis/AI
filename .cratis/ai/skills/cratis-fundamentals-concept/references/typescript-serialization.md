@@ -68,7 +68,7 @@ A field decorator on a static, private or symbol-named member throws `TypeError`
 | Shipped value type | `@field(Guid)`, `@field(Date)`, `@field(DateOnly)`, `@field(TimeOnly)`, `@field(TimeSpan)` |
 | Concept | `@field(CustomerName)` |
 | Nested class | `@field(Address)` |
-| Array | `@field(Array, { genericArguments: [OrderLine] })`; `@field(OrderLine, true)` is the equivalent older form |
+| Array | `@field(OrderLine, { enumerable: true })` (positional `@field(OrderLine, true)`) or `@field(Array, { genericArguments: [OrderLine] })`; both forms read each element as the item type |
 | Polymorphic member | `@field(Object, { derivatives: [CreditCard, BankTransfer] })` |
 | Polymorphic array | `@field(Object, { enumerable: true, derivatives: [CreditCard, BankTransfer] })` |
 | Map keyed by an object | `@field(ValueMap, { genericArguments: [PriceKey, Number] })` |

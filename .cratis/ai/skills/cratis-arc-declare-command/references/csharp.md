@@ -234,6 +234,9 @@ public record ExpireAbandonedCarts(DateTimeOffset OlderThan)
 - Express presence separately from nullability: `required string Reason { get; init; }` requires the JSON property; use a validator to reject blank text. A positional `string? Note = null` models an optional note. For MCP schema descriptions use `[property: System.ComponentModel.Description("Customer-facing delivery note")]` on a record parameter.
 - A body Arc cannot construct the command from is refused as a validation result with reason `malformedRequest`, after the authorization checks that need no command instance. A denied caller still gets the authorization refusal.
 - `[property: ExplicitOffset]` (`Cratis.Arc.Commands`) on a `DateTimeOffset`, `DateTime`, their nullable forms, or a concept wrapping them requires the wire value to carry an offset or `Z`. `DateOnly` is not supported.
+  - Accepted: uppercase `T`, hours and minutes, optional seconds with up to seven fractional digits, then a `+hh:mm` or `-hh:mm` offset or uppercase `Z`, such as `2026-10-16T12:30+02:00` or `2026-10-16T10:30:00.5Z`. Refused: date-only text, a missing offset, lowercase `t` or `z`, more than seven fractional digits.
+  - A `DateTimeOffset` keeps the supplied offset and tick precision. A `DateTime` is converted to UTC with `Kind == Utc`. A concept follows the type it wraps and serializes as a plain date-time string.
+  - It adds no ordering rule; compare dates in a validator.
 
 ```csharp
 [Command]

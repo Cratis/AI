@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-evolve-event
-description: Use when changing the shape of a stored event while preserving history and deployed readers, pinning the generation a reader receives, or carrying out an authorized repair of stored event history. Not for recording a different business fact (use cratis-chronicle-record-event) or migrating relational tables (use cratis-arc-migrate-relational-schema).
+description: Use when changing the shape of a stored event while preserving history and deployed readers, deciding how to fix an event schema the release gate rejects, pinning the generation a reader receives, or carrying out an authorized repair of stored event history. Not for recording a different business fact (use cratis-chronicle-record-event) or migrating relational tables (use cratis-arc-migrate-relational-schema).
 ---
 
 # Evolve a stored event
@@ -36,6 +36,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - **Saved declarative projection pins:** a projection definition saved with pinned delivery resolves each bare event name to the highest generation registered at save time and keeps it; registering a later generation does not move the pin, saving again does. The projection language has no generation-qualified event reference.
 - **Verifying delivery:** in-process test scenarios feed the handler the type you give them; they do not perform the kernel's generation selection or migration. Prove pinned delivery against a real kernel and check the delivered generation, not just subscription metadata.
 - **Protected properties:** transformations operate on plaintext and generated content uses target protection under the original subject (event source if omitted). A generated lower generation can inherit classification at the same plain-string path. Keep protection explicit on appended shapes and on renamed or formatted paths. Pin readers needing released inherited values; migrations do not encrypt already-stored plaintext.
+- **Release gate:** before deploying a changed shape, run `cratis chronicle check-release` with the release's exact event type registrations against the target kernel's store; its `event-schemas` check must be compatible. It registers nothing. A schema difference the gate rejects for an existing generation, or a broken migration chain, is fixed by adding a generation with a migration, never by editing the stored schema or disabling validation. The gate does not replace the replay and deployed-reader checks. The release file format is in `cratis-chronicle-cli-operations`.
 - **Inspecting a store:** the `cratis chronicle` CLI shows every registered generation of a type with its schema (`event-types show`), an observer's subscribed types as `id+generation` (`observers show`), and rebuilds an observer from the first event (`observers replay`, destructive); see `cratis-chronicle-cli-operations`.
 
 ## Deployed-reader check

@@ -24,7 +24,7 @@ public class CartsController(ICartService carts) : ControllerBase
 - **Validation.** Discovered FluentValidation validators and data annotations run during MVC model binding. `[TreatWarningsAsErrors]` (`Cratis.Arc`) on an action or controller makes warning-level results block; the caller-severity header does not apply to controllers.
 - **Authorization.** Use ASP.NET Core's own `[Authorize]` and `[AllowAnonymous]`; MVC authorization runs before body binding.
 - **Native response.** `[AspNetResult]` (`Cratis.Arc`) on an action or controller returns the ASP.NET result as written, with no envelope, no validate route and no execution scopes. Use it to keep an existing response contract.
-- **Binding.** `[FromRequest]` (`Cratis.Arc.ModelBinding`) binds one parameter from several request sources. `[property: ExplicitOffset]` works on body properties. `[ApiController]` automatic problem responses can short-circuit before Arc and keep ASP.NET's shape.
+- **Binding.** `[FromRequest]` (`Cratis.Arc.ModelBinding`) binds one parameter from several request sources; see below. `[property: ExplicitOffset]` works on body properties. `[ApiController]` automatic problem responses can short-circuit before Arc and keep ASP.NET's shape.
 
 What a controller action does not get:
 
@@ -32,3 +32,13 @@ What a controller action does not get:
 - Tuple or operation return handling: the returned value is the response as written. To run operations, execute a model-bound command through `ICommandPipeline` from the action; that command owns its own transaction.
 - Approval (`[RequiresApproval]`) and the validate-only pipeline call.
 - Execution scopes for validate requests and for requests refused by model-state validation.
+
+## One model from body, route and query
+
+`[FromRequest]` on an action parameter binds the JSON body first, then fills each property that still holds its CLR default from MVC's other sources (`[FromRoute]` or `[FromQuery]` on the property).
+
+- A non-default body value wins over the route or query value.
+- An initializer such as `= 1` or `= ""` survives binding and blocks fallback. Leave fallback-eligible properties nullable or at their CLR default, and apply business defaults after binding.
+- It does not track field presence: an omitted field and an explicit `0`, `false` or `null` look the same.
+- When the route value must be authoritative, reject or reconcile a different body value, or bind the route value as its own parameter.
+- It is for MVC actions only and is not supported in trimmed or NativeAOT applications; model-bound commands bind their own input.

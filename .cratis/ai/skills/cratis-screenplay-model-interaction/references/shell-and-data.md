@@ -3,6 +3,7 @@
 ## Contents
 
 - Shell skeleton
+- Freeform arrangement and exposure
 - Root template, shell options and appearance
 - Design system and themes
 - Check a screen in its real shell
@@ -79,6 +80,11 @@ module Facilities
 
 - A layout or template lists outlet items as `default <id> …`. A refinement (`outlet <name> extends`) or a `contribute to` uses the item keyword (`button`, `group`, `filter`, `tab`, `stat`, `item`).
 - Give every template a `category` (`PLAY0720`). A root template needs a `content` slot. A stat reads a single-result query. A button's slice needs a screen when its command takes input.
+
+## Freeform arrangement and exposure
+
+- `arrangement freeform` — set a canvas `variant width <class>, height <class>` with `place <slot> at <x>,<y> size <w>|fill,<h>|fill` or `place <slot> hidden`. Do not mix flow and freeform.
+- `exposure for <Owner>` with `property <component>.<path> [label "…"] [operations add,remove,reorder,edit-fields|none] [fields …|none] [reexposes <Owner>]` — what users of a template may change. `instance <Screen|Template>` with `set <component>.<path> = <value>` and `items <component>.<path>` — the values used.
 
 ## Root template, shell options and appearance
 

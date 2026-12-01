@@ -61,10 +61,11 @@ Methods available at root, in `Children` and in `Nested`:
 | `From<TEvent>(...)` | Create or update from an event. |
 | `Join<TEvent>(...)` | Enrich from an event of another source. |
 | `FromEvery(...)`, `FromAll(...)` | Map on every handled event, or on all events in the sequence. |
-| `RemovedWith<TEvent>(...)`, `RemovedWithJoin<TEvent>(...)` | Remove the instance or child. |
+| `RemovedWith<TEvent>(...)` | Remove the instance or child. |
+| `RemovedWithJoin<TEvent>(...)` | Child scope only: remove the matching child from every parent. At root it removes nothing; see [Removal](#removal). |
 | `Children(m => m.Items, ...)`, `Nested(m => m.Part, ...)` | Child collection, single optional object. |
 | `NoAutoMap()`, `AutoMap()` | Turn AutoMap off for this scope and below, or back on in a nested scope. |
-| `WithInitialValues(() => new T(...))` | Starting state for a new instance; the callback runs once when the definition is built. |
+| `WithInitialValues(() => new T(...))` | Starting state for a new instance; the callback runs once when the definition is built and event mappings apply on top. A `Children` collection in it is dropped from the root write. |
 
 ## Keys
 
@@ -196,6 +197,8 @@ Without `UsingParentKey` the event source id selects the parent. Two child opera
 | `RemovedWith<TEvent>(r => r.UsingKey(e => e.Id))` | Key from the event; also `UsingKeyFromContext`, `UsingCompositeKey`, `UsingConstantKey` and the parent-key methods. |
 | `RemovedWithJoin<TEvent>()` in a child scope | Remove the matching child from every parent, for an event of the child's own source. Accepts the key methods. |
 
+`RemovedWithJoin` at root removes nothing; the client and kernel log a warning. To remove a root on an event of another source, use `RemovedWith<TEvent>` with `UsingKey` on the event property that holds the root's key.
+
 ## Every handled event and all events
 
 ```csharp
@@ -207,7 +210,7 @@ Without `UsingParentKey` the event source id selects the parent. Two child opera
 | Scope | Operations |
 |---|---|
 | `FromEvery(...)`: every event type the projection already handles, including child events | `Set(...)` and `SetOnce(...)` with `ToValue`, `ToEventSourceId`, `ToEventContextProperty`; `ExcludeChildProjections()` keeps child events from triggering it. |
-| `FromAll(...)`: every event type in the sequence, creating instances keyed by event source id | `Set`, `SetOnce`, `Count`, `Increment`, `Decrement`, each of the counters also with a dictionary and an event-context key selector, such as `Count(m => m.ByType, c => c.EventType.Id)`. |
+| `FromAll(...)`: every event type in the sequence, creating instances keyed by event source id by default. Combines with `From<T>`: that event applies these mappings once, with its configured key. Child-only events apply to the parent, using the child's parent key; there is no `ExcludeChildProjections()` | `Set`, `SetOnce`, `Count`, `Increment`, `Decrement`, each of the counters also with a dictionary and an event-context key selector, such as `Count(m => m.ByType, c => c.EventType.Id)`. |
 
 ## Variants
 

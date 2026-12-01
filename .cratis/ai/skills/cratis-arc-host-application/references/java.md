@@ -186,7 +186,11 @@ The observability starter (`io.cratis:arc-observability-spring-boot-starter`) re
 | `arc.authentication` | Authentication handlers |
 | `arc.identity.details` | Identity detail providers |
 
-The correlation id is in the logging context (MDC) under `arc.correlation_id` for the whole request, including across coroutine resumes. Inside a servlet filter or controller read it with `ArcCorrelation.of(request)` (`io.cratis.arc.springboot`); it is null when correlation is disabled.
+The correlation filter gives every servlet request one correlation id, Arc endpoints and ordinary `@RestController` routes alike, and presents it as the correlation request header even when the client sent none.
+
+- On the servlet thread read it with `ArcCorrelation.of(request)` (`io.cratis.arc.springboot`, request attribute `ArcCorrelation.ATTRIBUTE`); it is null when correlation is disabled.
+- MDC holds it under `arc.correlation_id` only on the servlet thread while the filter chain runs.
+- Arc work that resumes on another thread reads `getCorrelationId()` from the `CommandContext` or `QueryContext`. MDC is re-bound on each resume only while the observability starter's correlation logging is on; do not rely on servlet MDC after such a handoff.
 
 ## Serve a frontend
 

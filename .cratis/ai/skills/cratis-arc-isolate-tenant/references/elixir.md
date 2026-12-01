@@ -55,7 +55,9 @@ Populate that assign from a verified session before dispatch. `Cratis.Arc.Tenanc
 
 ## Route storage and background work
 
-With Arc MongoDB configured, use `Cratis.Arc.MongoDB.collection(ctx, Dispatch.Ticket)` inside the operation for reads and writes. Default naming uses the configured database for the default tenant and `<database>+<tenant>` for named tenants. Check the actual target with `Cratis.Arc.MongoDB.database(ctx)`. Arc scopes Chronicle appends through `ctx.chronicle`; a configured `:namespace` overrides tenant routing.
+With Arc MongoDB configured, use `Cratis.Arc.MongoDB.collection(ctx, Dispatch.Ticket)` inside the operation for reads and writes. Default naming uses the configured database for the default tenant and `<database>+<tenant>` for named tenants. Check the actual target with `Cratis.Arc.MongoDB.database(ctx)`. That MongoDB database is separate from Chronicle's namespace.
+
+A named tenant becomes the `namespace:` of every Chronicle call made through `ctx.chronicle`; the default tenant adds no namespace, so calls use the client's configured namespace. Arc routes a command's appended events this way. Pass `ctx.chronicle` to read-model calls too, such as `Cratis.Chronicle.all(Dispatch.TicketSummary, ctx.chronicle)` or `Cratis.Chronicle.read_model(Dispatch.TicketSummary, id, ctx.chronicle)`, so reads and writes use the same tenant namespace. An explicit `namespace:` in the `chronicle:` options overrides tenant routing.
 
 For a trusted job, authorize a named tenant before constructing its explicit context. For example, with `tenant` already admitted and `opts` the application Chronicle options:
 

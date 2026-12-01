@@ -7,6 +7,7 @@
 - Check which read actually guards the append
 - Where does the lookup key come from?
 - Which scope guards the append?
+- Rule over the raw events of the command's stream
 - Failures that mean the command is wired wrong
 - Related skills
 - Validators outside On
@@ -102,6 +103,16 @@ The project property becomes an assembly-level `[ReadProtection(mode)]` (`Cratis
 Outside Arc's command pipeline, [guard the standalone append explicitly](csharp-standalone.md). Check `Admit<T>()` before depending on a finite event-log projection or unfiltered reducer. A join, incompatible key, reducer filter or injected fold dependency can prevent admission. A stream read must cover that stream: use the declared stream type and ID where required, not a key-only read; reducers are not admitted for that path. Enroll a detached token in the unit that commits. Nested helpers must not complete the owner's unit. On refusal, do not degrade to a materialized read.
 
 For a source’s filtered tail, an empty-history check, manual predicates and strategy settings see [Explicit append guards](csharp-scopes.md).
+
+## Rule over the raw events of the command's stream
+
+When the rule reads best over the events of the one stream the Arc command is routed to, and a competing write to that stream must refuse the command, use a stream decision instead of a read model. Declare `public Task<StreamDecision> Provide(IStreamReads reads) => reads.ForCommand();` (`Cratis.Arc.Chronicle.Streams`), take `StreamDecision decision` in `Handle`, inspect it with `decision.Has<TEvent>()` or `decision.EventsOf<TEvent>()`, and return `decision.Append(...)`. That append is guarded by the revision that was read.
+
+- `decision.Append([])` records nothing and guards nothing; it is neither a rejection nor a revision check. Refuse with a `ValidationResult`.
+- The command needs a specified event source ID, a declared stream type and a stream ID other than the default; otherwise the read fails with `StreamDecisionRequiresSpecificRoute`.
+- Remove `concurrency: true` from the command's routing attributes: the decision's scope replaces automatic capture.
+
+The full pattern, other routes and failures are in the `cratis-arc-declare-command` skill's C# guidance on deciding from event history.
 
 ## Failures that mean the command is wired wrong
 

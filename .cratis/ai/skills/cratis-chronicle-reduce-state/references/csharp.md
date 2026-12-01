@@ -124,7 +124,9 @@ var balance = (AccountBalance?)await reducers.GetInstanceById(typeof(AccountBala
 var balances = await reducers.GetInstances(typeof(AccountBalance), new EventCount(50));
 ```
 
-The second call folds a prefix across **all** sources: order handled event types by sequence number, take the count, then apply observer filters and group by source. Omit the count for all history. It is not a per-key limit, timestamp or efficient sink query.
+The second call folds a prefix across **all** sources: order handled event types by sequence number, take the count, then apply observer filters and group by source. Omit the count for all history. It is not a per-key limit, timestamp or efficient sink query. Rejected events count toward the bound. `eventStore.ReadModels.GetSnapshotsById` returns no reducer history; use projection snapshots when you need a historical read surface.
+
+`eventStore.ReadModels.Watch<T>()` gets kernel changes (`Added`, `Modified`, `Removed` with the causing event context) only for an active reducer with event types. For a passive, inactive or no-event-type reducer it sees only this client's local folds: every non-removal is `Modified`, never `Added`, with no causing event context and no changes made by other clients.
 
 ## Filters
 

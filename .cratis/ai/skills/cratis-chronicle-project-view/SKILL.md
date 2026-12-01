@@ -66,7 +66,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Passive | Compute on read, store nothing; event-source-id key only. |
 | NotRewindable | Mark the definition as non-rewindable; this flag alone does not prevent observer replay. |
 | Container name | Store under an explicit collection or table name. Changing it for an existing read model is refused unless done as a coordinated migration. |
-| Initial values | Seed a new instance with values captured in the definition, not a callback invoked for every event. |
+| Initial values | Starting defaults (such as a status before any event changes it), captured once in the definition, not a callback per event. Every new instance starts from them, also when child events reached it first; event mappings apply on top. Prefer them to a constant set by one creating event, which misses instances other events create. They never fill a Children collection. |
 | AutoMap / NoAutoMap | AutoMap is on and copies same-named properties; NoAutoMap limits a scope or one property to explicit mappings. |
 | NotProjected | The property is filled by the query, not by the projection. |
 | Indexes | Declare a field, nested path or ordered composite index, ascending or descending, for sink queries. Not uniqueness; that is an append constraint. |
@@ -81,9 +81,10 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | From | Create or update the instance from one event type. |
 | Join | Copy values from an event of another event source, matched through a property of the read model that holds that source's id. Updates matching instances without creating one. When a root event is handled, an earlier joined event can also supply values; assign each field one owner. |
 | FromEvery | Apply a mapping on every event type the projection already handles (last changed, last sequence number). Can exclude child events. |
-| FromAll | Subscribe to every type, including unrelated events that can create otherwise empty instances. A declared join runs once via the join; an unmatched join still creates nothing. Use for sequence-wide statistics. |
-| RemovedWith | Delete the instance, or one child, on an event. |
-| RemovedWithJoin | Remove a child from every parent holding it, on an event of the child's own source. |
+| FromAll | Subscribe to every type, including unrelated events that can create otherwise empty instances, keyed by event source id by default. Use for sequence-wide statistics. |
+| FromAll with other mappings | An event with its own From mapping or a declared join applies the all-events mappings once, through that mapping and its key; an unmatched join still creates nothing. A child-only event applies them once to the parent; child events cannot be excluded (use FromEvery for that). |
+| RemovedWith | Delete the instance, or one child, on an event. The key can come from an event property, so an event of another source can remove a root. Removal changes the read model only; events stay in the log. |
+| RemovedWithJoin | Remove a child from every parent holding it, on an event of the child's own source. Children only: at the root it removes nothing. |
 
 ### Property operations
 
@@ -122,7 +123,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Ordering | Append (default), prepend, or insert by a child property ascending or descending. One ordering per collection; it places new children only. |
 | FromEventProperty / AddChild | The child is a value or object already carried on the event; also collections of primitive values. |
 | Nested + ClearWith | One optional object on the parent, created or updated by events and cleared by others. |
-| VariantOf / EntersOn / GlobalFor | Separate read models for mutually exclusive stages of one identity. The entering event creates a variant and removes the entity from the others; other events are update-only; GlobalFor shares mappings across variants. |
+| VariantOf / EntersOn / GlobalFor | Separate read models for mutually exclusive stages of one identity. The entering event creates a variant and removes the entity from the others; other events are update-only; GlobalFor shares mappings across variants. Map an updating event with an ordinary From mapping: it becomes an update-only join on the variant key that is also resolved from stored history when the entering event creates the variant. |
 
 ### Graphs
 

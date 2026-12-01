@@ -12,8 +12,11 @@
 - Prompts
 - Resources
 - Runner enrollment
+- Runner placement and fallback
 
 Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work and the decisions in force; read gate evidence before proposing a change. Changes require approval and an idempotency key. Browser grants cover read, issue filing and work and capture operations, not story access or `direct:content.write`. Never log claim payloads or credentials.
+
+Cratis Direct accepts only a browser sign-in; it issues no personal access tokens or static keys. At sign-in you approve the access the client gets: for inspection-only work approve only `direct:mcp:read`, which the tables below show as `direct:read`. To change what a client can do, sign in again and approve different access. One sign-in covers every organization you belong to; a tool call works in your default organization or the one named by the `tenant` argument. No access approves anything; `direct:write` only requests changes.
 
 ## Read
 
@@ -177,3 +180,17 @@ There are two ways to enroll a runner; neither enrolls it on its own.
   link and the remaining expiry: the enrollment stays pending until that same person opens the link in
   Cratis Direct and approves it. A retry with the same key and request returns the same pending enrollment
   while it has not expired.
+
+## Runner placement and fallback
+
+Cratis Direct first resolves the provider and harness, then looks for a runner. Provider fallback happens before placement; runner placement only filters runners and never changes the provider or harness.
+
+| | Provider with no runner requirement | Provider set to run only on runners |
+| --- | --- | --- |
+| Which runner | The eligible runner with the most free capacity | Only a runner that advertises the exact harness, local model with its endpoint, and credential provider and mode the provider needs |
+| Nothing fits | Runs on the Cratis Direct cluster | Stays queued and shows why; never moves to the cloud, another provider or another harness |
+
+- A pool whose fallback is set to continue tries its next member when a member is skipped (removed, restricted to other people, at its concurrency limit, over its usage limit or out of allowance). A skipped runner-only member can therefore hand work to a later cloud member. To keep work off the cloud, put only runner-only providers in the pool, or set the pool's fallback to pause and ask.
+- Once a runner-only member is selected it stays selected: if no runner has room, the work waits and is not handed to a later member.
+- An eligible runner is online, enrolled with matching capabilities, available to the person who asked, not paused or held, and has a free worker slot, memory and disk. Its `Capabilities` must list the harness and, when the provider needs them, the local model with the same endpoint and the credential provider and mode. Work is placed only within the capabilities a runner was enrolled with, so advertising more grants nothing, and a connected runner is not necessarily eligible.
+- Diagnose with `direct_runners_eligible` (why a runner is or is not eligible), `direct_runners_list` (state, health and load) and `direct_work_where` (where work runs).

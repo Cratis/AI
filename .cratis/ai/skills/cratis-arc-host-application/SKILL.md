@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-host-application
-description: Use when creating, configuring or starting an Arc application host - choosing the bootstrap, setting host options, wiring authentication and identity details, serving a frontend - and when verifying that the host serves a registered endpoint. Not for connecting a Chronicle kernel (use cratis-chronicle-connect-application), protecting one operation (use cratis-arc-authorize-request) or selecting a tenant (use cratis-arc-isolate-tenant).
+description: Use when creating, configuring or starting an Arc application host - choosing the bootstrap, setting host options, wiring authentication and identity details, serving a frontend - and when verifying that the host serves a registered endpoint. Not for connecting a Chronicle kernel (use cratis-chronicle-connect-application), protecting one operation (use cratis-arc-authorize-request), selecting a tenant (use cratis-arc-isolate-tenant) or adding services or configuration to a Stage-rendered application, whose host and settings files are generated (use cratis-stage-render-slice).
 ---
 
 # Host an Arc application

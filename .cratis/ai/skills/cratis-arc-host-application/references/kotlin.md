@@ -208,7 +208,11 @@ The observability starter records these Micrometer observations, each tagged `ar
 | `arc.authentication` | Authentication handlers |
 | `arc.identity.details` | Identity detail providers |
 
-The correlation id is in the logging context (MDC) under `arc.correlation_id` for the whole request, including across coroutine resumes. Inside a servlet filter or controller read it with `ArcCorrelation.of(request)` (`io.cratis.arc.springboot`); it is null when correlation is disabled.
+The correlation filter gives every servlet request one correlation id, Arc endpoints and ordinary `@RestController` routes alike.
+
+- On the servlet thread, for example in a servlet filter or blocking controller, read it with `ArcCorrelation.of(request)` (`io.cratis.arc.springboot`); it is null when correlation is disabled.
+- MDC holds it under `arc.correlation_id` only on the servlet thread while the filter chain runs.
+- A suspending Arc handler resumes on another thread: read `correlationId` from the `CommandContext` or `QueryContext`. The observability starter re-binds MDC on each coroutine resume only while `cratis.arc.observability.correlation-logging-enabled` is on; do not rely on servlet MDC inside a suspending handler.
 
 Add `io.cratis:arc-openapi-spring-boot-starter` for generated OpenAPI 3.1 at `/v3/api-docs` and `/.cratis/openapi.json`. Protect these routes too if metadata is private.
 

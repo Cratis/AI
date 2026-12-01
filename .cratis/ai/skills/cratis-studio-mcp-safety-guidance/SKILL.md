@@ -1,6 +1,6 @@
 ---
 name: cratis-studio-mcp-safety-guidance
-description: Use when connecting an agent to Cratis Studio, inspecting or changing a shared Studio model or board, exporting context for implementation, hosting an agent that answers board chat, or receiving Studio webhooks about board changes. Not for editing local .play files; use cratis-screenplay-edit-workspace instead.
+description: Use when connecting an agent to Cratis Studio, inspecting or changing a shared Studio model or board, exporting context for implementation, hosting an agent that answers board chat, or receiving Studio webhooks about board changes. Not for editing local .play files (use cratis-screenplay-edit-workspace) or for Cratis Direct, a separate MCP server for work, journeys, gates, evidence and runners with `direct:*` scopes (use cratis-platform-build-application).
 license: MIT
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-build-application
-description: Use when starting or continuing work on a Cratis-platform application and you need the end-to-end route - understand the business, shape the event model, capture it as a Screenplay, turn it into code, verify and evolve - or must decide whether a change starts in the model or in code, whether code is rendered or hand-written, or which MCP server or CLI command fits the step. Not for the mechanics of one step; follow the building-block skill this skill names.
+description: Use when starting or continuing work on a Cratis-platform application and you need the end-to-end route - understand the business, shape the event model, capture it as a Screenplay, turn it into code, verify and evolve - or must decide whether a change starts in the model or in code, whether code is rendered or hand-written, or which MCP server or CLI command fits the step, such as source-only `cratis screenplay validate` versus `cratis arc` against a running application. Also for Cratis Direct over MCP - governed work, journeys, gate evaluations and their evidence, runners and runner placement. Not for the mechanics of one step; follow the building-block skill this skill names.
 ---
 
 # Build a Cratis application end to end

@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-connect-application
-description: Use when connecting an application client to a named Chronicle store and namespace or verifying its readiness; also when querying behavior patterns or reacting to connection errors. Not for starting a kernel (use cratis-chronicle-deploy-kernel).
+description: Use when connecting an application client to a named Chronicle store and namespace or verifying its readiness; also when validating a connection string offline, querying behavior patterns or reacting to connection errors. Not for starting a kernel (use cratis-chronicle-deploy-kernel).
 compatibility: A supported application client and access to the intended kernel.
 ---
 
@@ -30,6 +30,7 @@ Use the spelling and constraints in the project’s SDK reference. URI parsing a
 - **Evict cached stores** — invalidate client-side handles when the application needs to obtain new ones; this is not data deletion.
 - **Check registration** — inspect the latest result or await completion rather than inferring readiness from client construction.
 - **Close the client** — let the host supervise shutdown or explicitly dispose of owned resources.
+- **Validate a connection string offline** — parse it with the SDK's parser to check endpoint, credentials and certificate verification without connecting, and report only the redacted form. A successful parse does not show that the kernel is reachable or accepts the identity.
 - **Select endpoints** — use a direct host or host list; use DNS service discovery when endpoints rotate.
 - **Local development** — use the development preset only for a matching local kernel; it supplies credentials, not just an address.
 - **Balance connections** — select a strategy for multiple endpoints or a discovery resolver for private DNS.
