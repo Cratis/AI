@@ -15,7 +15,7 @@ Names such as `Shipping.Specs` and `DocumentServer` are illustrative.
 
 ## Choose the package
 
-Reference exactly one specification package. Each brings `Cratis.Specifications` (assertions, `Catch`, analyzers).
+Reference exactly one specification package. Each brings `Cratis.Specifications` (assertions, `Catch`, analyzers). If the project also references `Cratis.Specifications` directly, keep it on the same version as the framework package or remove it.
 
 | Package | Also reference | Use when |
 | --- | --- | --- |
@@ -94,7 +94,7 @@ After building, set `spec` to the native runner executable as in Run and select:
 | `--specs-sequential-facts` | Run the facts of a class one at a time |
 | `--fail-fast` | Stop starting new classes after the first failure |
 | `--last-failed-first` | Start with the classes that failed in the previous run |
-| `--shard <index>/<count>` | Run one shard, such as `2/4`; balanced by cached durations, else a stable hash |
+| `--shard <index>/<count>` | Run one shard; the index is 1-based, such as `2/4`. A class belongs to a shard by a stable hash of its identifier, never by the run cache, so jobs with different caches still run every class exactly once. The cache only orders work inside a shard |
 | `--specs-cache <path\|none>` | Run cache of durations and failures; default `.specs-cache` next to the test assembly |
 | `--specs-output quiet\|normal\|detailed` | Console detail; default `normal`; `detailed` adds durations, phases and stack traces |
 | `--specs-report <kind> [file]` | Report after the run, repeatable: `md <file>`, `json <file>`, `github` (appends to `GITHUB_STEP_SUMMARY`); a write failure never fails the run |
@@ -103,13 +103,15 @@ After building, set `spec` to the native runner executable as in Run and select:
 | `--specs-no-color` | No color; `NO_COLOR` does the same |
 | `--report-trx` | Standard TRX report |
 
+With `dotnet run`, pass these options after `--`: `dotnet run --project Shipping.Specs --configuration Release --no-build -- --shard 2/4`.
+
 ## Project switches
 
 MSBuild properties in the spec project. Leave defaults unless a measured need exists; never turn analyzers or the shared lifecycle off to make a build or spec pass.
 
 | Property | Default | Effect |
 | --- | --- | --- |
-| `CratisSpecificationsSharedLifecycle` | `true` | xUnit only: `false` gives every class a fresh instance per fact. Other packages always share |
+| `CratisSpecificationsSharedLifecycle` | `true` | xUnit only: `false` gives every class a fresh instance per fact. Other packages always share. On xUnit, setting this and `CratisSpecificationsReadableNames` both to `false` also drops the generated test framework registration, so the session never ends: no timings file and no shared-resource stop (on xUnit v2 no slow-phase lines either) |
 | `CratisSpecificationsReadableNames` | `true` | `false` keeps the original display names, in every package |
 | `CratisSpecificationsAnalyzers` | `true` | `false` removes the Cratis analyzers; `ide` keeps them in IDE design-time builds only. The native runner's generator is unaffected |
 | `CratisSpecificationsAssertionFailures` | `true` | xUnit and NUnit: `false` drops the registration that makes failed `Should*` calls throw the framework's own exception |
@@ -136,7 +138,7 @@ time env CRATIS_SPECS_TIMINGS=1 CRATIS_SPECS_TIMINGS_FILE="$report_dir/phases.js
 - Require a fresh, readable phase JSON even on a green run: an unwritable report does not fail the tests. In `phases`, compare `durationMs` and `failed` for setup (`Establish`), action (`Because`) and teardown (`Destroy`). The `owner` (`spec`, `key` or `session`), `specification` or `resourceKey` where present, and `startedUtc` identify the work and when it ran. Only the native runner includes fact durations in phase data.
 - Compare TRX `UnitTestResult` durations by class and rank the slow facts. For xUnit, join `testId` to `UnitTest.id` and group by `TestMethod.className`, not the readable test name. With xUnit sharing, setup and teardown run outside the individual facts, so TRX fact totals alone omit that cost. Compare each class's TRX total alongside its phase timings and account for resource startup across classes. Do not equate summed durations with elapsed time when tests run concurrently.
 - Record executable wall time separately: startup, discovery and reporting are not phase timings. Keep the machine, runtime, configuration, inputs, filter and concurrency or shards the same. Exclude restore/build time. Compare discovered, passed, failed and skipped counts and the class/fact and skip inventories, not just the totals; investigate differences before claiming a speedup. For the standalone xUnit executable, use `-list full/json` with the same filter in a separate, untimed discovery run.
-- Slow-phase diagnostics use xUnit output and diagnostics, NUnit `TestContext.Progress`, TUnit output or the native runner's fact timings. The threshold is diagnostic, not a budget. With adapters, use the project timing properties instead of both environment variables if you need a custom threshold: setting both bypasses the project's timing metadata. Fix repeated setup or use a cheaper substitute when it preserves the proof; do not weaken facts to improve the timing.
+- Slow-phase lines go to each framework's own channel: xUnit v3, a diagnostic message plus the running test's output; xUnit v2 (`Cratis.Specifications.XUnit`), a diagnostic message only, shown only with `diagnosticMessages` enabled in `xunit.runner.json`; NUnit, `TestContext.Progress`; TUnit, the test output; the native runner, each fact's timing. On both xUnit packages the timings file and the shared-resource stop depend on the generated test framework registration, which ends the session; on xUnit v2 the slow lines depend on it too. Keep at least one of `CratisSpecificationsSharedLifecycle` and `CratisSpecificationsReadableNames` on. The threshold is diagnostic, not a budget. With adapters, use the project timing properties instead of both environment variables if you need a custom threshold: setting both bypasses the project's timing metadata. Fix repeated setup or use a cheaper substitute when it preserves the proof; do not weaken facts to improve the timing.
 
 ## Shared resources
 

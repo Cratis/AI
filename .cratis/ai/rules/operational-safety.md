@@ -15,6 +15,7 @@ Stop conditions for scripts, hooks, workflows and sessions that reach a running 
 - Treat studied or legacy code as read-only: read it through Git without checkout, reset or stash, and run it only by a command the user approved by name.
 - Prove necessity before requesting a human-only production action with the actual trigger and an independent check against the real system, because a correct procedure is not evidence of need.
 - Treat sending studied code, captures, production or personal data to a hosted model as an effect: resolve the provider that will actually receive it, including a global fallback, and get approval naming provider and scope. Prefer redacted or local input; approval never covers secrets.
+- Diagnose a failing deployment read-only, from its logs and status. Changing infrastructure state or its locks, cancelling or re-running a deployment, and running migrations are effects that need their own approval, not diagnosis steps; find the application error behind a stalled rollout before acting on the tooling.
 - Prefer the narrowest capability that does the job, such as a read-only credential or a scoped command, because using a broad grant reads as if it was authorized.
 - Leave production data capture and cleanup DDL to the user, data owner or DBA, or a main session they explicitly authorize; subagents only propose them, and cleanup is planned before capture.
 

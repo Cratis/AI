@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-authorize-request
-description: Use when restricting who may execute an Arc command or query on the server, including writing a custom authorization policy or a command/query filter that denies a request. Not for selecting a tenant (use cratis-arc-isolate-tenant).
+description: Use when restricting who may execute an Arc command or query on the server, including writing a custom authorization policy or a command/query filter that denies a request, or a rule that depends on who acts on behalf of a user. Not for selecting a tenant (use cratis-arc-isolate-tenant).
 compatibility: Requires an Arc backend with a trusted source of caller identity.
 ---
 
@@ -38,5 +38,6 @@ Items marked C# only have no counterpart elsewhere; each other language referenc
 - **State-aware emission guard (C# only):** reread the relevant recorded state at each guarded emission when a change can revoke access; revocation takes effect at the next check.
 - **Credential scope ceiling (C# only):** require an exact scope on a verified capability credential in addition to product authorization. Roles cannot expand the ceiling.
 - **Approval (C# only):** mark commands that must obtain approval before execution. A role or policy verdict is not an approval. A marked command is refused as unauthorized until an approval mechanism is installed, so the marker alone blocks execution.
-- **Trusted server execution:** scope a background operation to an explicit trusted principal or system actor with only the roles required. For reactor-returned commands, grant roles to the reactor only when that automation needs them; this does not authorize commands invoked separately. Do not elevate an HTTP caller to satisfy a failed check.
+- **Trusted server execution:** scope a background operation to an explicit trusted principal or system actor with only the roles required. For commands a Chronicle reactor returns, mark the reactor class with the SDK's system-execution marker where one ships (C# `[ExecuteCommandsAsSystem("<role>")]`, Kotlin `@ExecuteCommandsAsSystem`, TypeScript `@executeCommandsAsSystem`), listing only the roles those commands need; elsewhere pass a least-privilege trusted principal at the automation boundary. The marker does not cover commands executed separately through the pipeline. Do not elevate an HTTP caller to satisfy a failed check.
+- **Delegated sessions:** declarative sign-in, role and policy checks evaluate the represented user. A rule about the person acting on their behalf must read the actor explicitly in a policy or authorization filter and deny when it is absent. The actor's roles never widen the represented user's roles.
 - **Resource-free requirements (C# only):** when a malformed command cannot bind, only promise a policy requirement works without the resource if every handler for it needs just the principal. A binding failure is not evidence that a bound command would be authorized.

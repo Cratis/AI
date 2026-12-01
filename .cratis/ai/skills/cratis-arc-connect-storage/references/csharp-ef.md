@@ -33,6 +33,8 @@ Put each entity's physical mapping (table, columns, keys, indexes, relationships
 
 With a configured connection, `AutoDiscoverDbContexts` defaults on. Arc discovers public `BaseDbContext` subclasses except `[IgnoreAutoRegistration]`, registering `ReadOnlyDbContext` subclasses read-only. For restricted registration set `AutoDiscoverDbContexts = false`; use `configureEfCore: ef => ef.AddDbContext<DispatchWriter>()` for an explicitly writable context on the configured connection, `services.AddDbContextWithConnectionString<DispatchWriter>(connectionString)` for a writable context on its own connection string, or `services.AddReadOnlyDbContextWithConnectionString<DispatchReader>(connectionString)` for a query-only one. Both connection-string forms accept an optional `(serviceProvider, options)` callback and keep provider inference, concept support, observation and connection resolution. `DiscoverAndRegisterDbContexts()` requests discovery on the EF builder. Read-only registration adds no-tracking and a save interceptor; it is not a database permission boundary. Resolve inside the admitted scope: even a pooled context resolves connection purpose and tenant at open time.
 
+Arc's EF Core registration uses the configured connection string. It does not append the tenant, create a database per tenant or add tenant query filters, and connection resolution only changes which connection opens. For tenant isolation, resolve a per-tenant database or connection string through [connection resolution](csharp-connection-resolution.md); this is the default. Otherwise the application owns schema or filter isolation and must prove it on every read and write path, including pooled-context reuse.
+
 Choose the registration by how much Arc should decide:
 
 | Need | Use |

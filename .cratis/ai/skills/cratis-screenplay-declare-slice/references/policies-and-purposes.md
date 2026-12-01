@@ -37,6 +37,8 @@ A policy may instead hold one `file <path>` or one fenced code block, never both
 
 `authorize <policy expression>` goes on a module, a feature, a command, a query or a toolbar button. Every enclosing gate must also pass, so an inner policy can narrow access and never widen it. Repeated lines combine with `and`. Authorization runs before validation; a refused call produces nothing.
 
+Prove a gate change with specifications in the gated slice: one with a caller the gate allows (`given caller` with `authenticated` and the roles or claims, or `given caller as <Persona>`) reaching the success outcome, and one with a caller the gate refuses ending in `then denied` (the typed `Unauthorized` rejection, never `then error`; for a query, after `when query` or a `then query` with arguments and no `result`). An `anonymous`-only gate refuses no one, so it needs only the allowed case. An opaque (`file` or fenced) policy without an executing provider returns unsupported, which `then denied` never matches; prove such a gate in the execution target instead. Write them with `cratis-screenplay-specify-outcome`.
+
 `authorize` decides who may call. Whether a capability is offered at all (plan, rollout, suspension) is `available`, taught in the `cratis-screenplay-availability` skill.
 
 ## Policies that decide from state

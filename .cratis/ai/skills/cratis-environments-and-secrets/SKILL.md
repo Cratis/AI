@@ -1,6 +1,6 @@
 ---
 name: cratis-environments-and-secrets
-description: Use when creating or targeting a named Cratis project environment, supplying or rotating Screenplay settings and secrets, choosing a secrets provider, or checking required keys before cratis run. Not for Chronicle server contexts or event-store selection; use cratis-chronicle-cli-operations instead.
+description: Use when running cratis env or cratis config - creating or targeting a named project environment, storing, reading or rotating any environment setting or secret (Screenplay keys included, also from deploy scripts and CI), choosing a secrets provider, checking required keys before cratis run, or fixing a workflow that passed a secret as an argument or revealed it with --show-secret. Also before inspecting a live cluster, pod, deployment or CI log during diagnosis, to choose commands that print targeted fields rather than environment or secret values. Not for Chronicle server contexts or event-store selection; use cratis-chronicle-cli-operations instead.
 license: MIT
 ---
 
@@ -55,17 +55,20 @@ the long `--environment` there.
 ## The secrets contract
 
 - **A secret enters only through stdin or the hidden prompt**, never as an argument (shell
-  history and the transcript keep arguments). `config set <key> --secret` rejects an argument.
+  history and the transcript keep it).
 - **Check presence without values.** Use `--requires`; `set` means the key exists, not that it
   is protected, resolvable or correct. Verify storage kind separately. An agent never runs
   `config get --show-secret` and never reads an unverified entry with `config` or `config get`:
-  these print entries stored as plain text, including misclassified credentials.
+  these print entries not stored as secrets, including misclassified credentials.
 - **Keep credentials out of the conversation.** Have the operator enter secrets at a hidden
-  prompt or feed stdin from approved secret injection with no command tracing. Never ask for a
-  paste into chat. Supply passphrases from an approved variable, file or hidden prompt, never
-  inline on the command line or from a tracked file. Never reuse development credentials in production.
+  prompt, or feed stdin from approved secret injection with command tracing off (CI form in
+  [transcript safety](references/transcript-safety.md)); never ask for a paste into chat. Supply
+  passphrases from an approved variable, file or hidden prompt, never inline or from a tracked
+  file. Never reuse development credentials in production.
+- **Rotate an exposed credential at its issuer.** Re-storing or moving it (`env change-passphrase`,
+  `env change-secrets-provider`) changes only the stored copy.
 - **Stop at a guard refusal.** Do not retry through a different command, file edit or tool to
-  bypass it. Redact before archiving anything; see [transcript safety](references/transcript-safety.md).
+  bypass it. Redact before archiving anything (same reference).
 
 ## Default path
 
@@ -90,9 +93,8 @@ explicit target for the whole operation, including commands given to an operator
    ```
 
 4. Re-run `cratis config --requires ./model -e staging` for presence, then check storage kinds and
-   the proposed commit as described in Verify. Expect exit `0` when fully provisioned. For an
-   intentional local mail pickup run, compare against the mail exception below; do not add dummy
-   SMTP credentials to make the inventory pass.
+   the proposed commit as described in Verify. For an intentional local mail pickup run, compare
+   against the mail exception below; do not add dummy SMTP credentials to make the inventory pass.
 5. Commit only verified environment files and never `.cratis/local/`. Run `cratis run ./model -e staging`
    in the foreground and check that the sandbox starts. If it does not, use missing-key or startup
    diagnostics, not a bulk dump of configuration.

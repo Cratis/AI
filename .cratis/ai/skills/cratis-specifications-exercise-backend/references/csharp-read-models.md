@@ -59,6 +59,15 @@ Compare every mapped field against a distinguishing input; default values alone 
 
 A green scenario proves the mapping in process. When `Substitutions` is not empty, the listed behavior is only proven against a running store (see Running kernel and HTTP host).
 
+| `Layer` | Reported when the model | What the harness does instead |
+| --- | --- | --- |
+| `Sink` | Has an identifier property (`[Key]`, `[Subject]` or `Id`) whose underlying type is not `Guid`, or a root-level removal (`RemovedWith`/`RemovedWithJoin`) | Models the stored key and the delete in memory; the real sink's storage and delete are not exercised |
+| `JoinKeyResolution` | Has a join on the root or on any child collection or nested object | Corrects the join key against its own in-memory sink instead of resolving it as a deployed store does |
+| `DeferredKeyHandling` | Has a child collection or nested object whose parent key is anything other than the event source id | Retries keys after the seeded events instead of deferring and redelivering when the parent arrives |
+| `Compliance` | Carries compliance or security metadata in its schema (such as `[PII]` or `[Encrypted]`) | Projects and reads plaintext; encryption, the subject or scope it is keyed by and what an erased subject reads back are not exercised |
+
+An empty list still does not cover storage or observer delivery. Because the check reads the model's shape, `WithStrictFidelity()` makes reading a result throw `ReadModelDependsOnSubstitutedLayer` even when nothing was seeded.
+
 ## Failures that name the cause
 
 | Thrown | Means | Do |

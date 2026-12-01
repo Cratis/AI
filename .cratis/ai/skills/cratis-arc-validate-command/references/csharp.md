@@ -119,7 +119,7 @@ For explicitly protected validators outside `On`, use the "Validators outside On
 
 ## Dates and malformed input
 
-`[property: ExplicitOffset]` on a `DateTimeOffset` or `DateTime` command property refuses a JSON instant without an offset or `Z`. It does not apply to route or query-string values. The accepted formats and how the value is stored are in the `cratis-arc-declare-command` skill's C# input-binding guidance. Prove acceptance and refusal through an HTTP request, since a validator test never runs the JSON binder.
+`[property: ExplicitOffset]` on a `DateTimeOffset` or `DateTime` command property refuses a JSON instant without an offset or `Z`. It does not apply to route or query-string values. The accepted formats and how the value is stored are in the `cratis-arc-declare-command` skill's C# input-binding guidance. A refusal arrives as a validation result with reason `malformedRequest`, never `rule`, and its `members` names the camel-cased property; its message names that property too (exact text in the input-binding guidance). Prove acceptance and refusal through an HTTP request, since a validator test never runs the JSON binder.
 
 Authorization takes precedence in the response, so a caller refused by authorization gets a denial rather than a binding error. Member paths in results are camel-cased per segment and keep array indices, such as `lines[2].quantity`; pass them through unchanged for field feedback.
 

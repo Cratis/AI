@@ -236,6 +236,6 @@ for the protocol, and `cratis extension new` uses `-o` for its output folder.
 | `cratis chronicle users`, `applications`, `identities`, `subscriptions` | Who may connect to a store, whose identity events carry, and which events flow in from another store | `cratis-chronicle-cli-operations` |
 | `cratis chronicle workbench` | Live terminal dashboard of a store | `cratis-cli-terminal-workbench` |
 | `cratis extension new`, `verify`, `update`, `vendor` | Creating, checking, moving and vendoring extension packages | `cratis-screenplay-author-extension` |
-| `cratis affected select`, `projects`, `run`, `replay` | Selecting the .NET tests a change can reach | `cratis-engineering-ci-gates` |
+| `cratis affected select`, `projects`, `run`, `replay` | Selecting the .NET tests a change can reach | `cratis-ci-pipeline-performance` |
 | `cratis ai test` | Conformance fixtures for an AI corpus; can spend model quota | `cratis-ai-corpus-authoring` |
 | `cratis init`, `get-started`, `version`, `release-notes`, `completions`, `report-error` | Project context for AI tools, setup status, versions, release history, shell completion, feedback | `cratis-chronicle-cli-operations` |

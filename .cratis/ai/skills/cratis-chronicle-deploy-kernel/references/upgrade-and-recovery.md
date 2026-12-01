@@ -83,16 +83,24 @@ migrated on first access, while the cluster is serving.
 A database backup alone is not restorable. Back up, and restore **in this
 order**:
 
-1. The encryption certificates and their passwords, exactly the set that was
-   configured when the backup was taken (current and previous). Keep a retired
-   certificate for as long as any backup that needs it.
+1. The encryption certificates and their passwords, exactly the ring that was
+   configured when the backup was taken. The current ring may no longer hold
+   them: put retired certificates back under `previous` before the first start,
+   because a database backup carries no private keys. Keep a retired
+   certificate for as long as any backup needs it.
 2. The storage database. It carries the events, observer state, the protected
    key ring, webhook credentials, users and applications.
-3. A separate compliance key store, if one is configured, at the same recovery
-   point. Preserve confirmed erasures: never reintroduce deleted keys.
+3. A separate compliance key store, if one is configured. The encryption
+   certificate does not protect these keys. Restore it to the same point in
+   time as the database; a newer key store is not a substitute. If it ends up
+   older, personal values of subjects created since read as empty, and
+   erasures made since are silently undone: re-apply every confirmed erasure
+   before admitting traffic, and never reintroduce deleted keys.
 
-Restore into isolation, start **one** node, and check readiness and that
-protected data can be read before starting the rest or admitting traffic. Test
+Restore into isolation, start **one** node without traffic, check readiness
+and read `GET /diagnostics/encryption-certificates`. If `retiredCertificatesInUse` is
+`true` (keys reported `Retired`), add the missing certificate under `previous`
+and restart before starting the other nodes or admitting traffic. Test
 the restore before you need it. Read models can be rebuilt by replay; events,
 keys and certificates cannot.
 

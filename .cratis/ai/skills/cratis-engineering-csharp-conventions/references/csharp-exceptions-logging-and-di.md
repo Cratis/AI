@@ -19,6 +19,10 @@ Every exception type says what went wrong in domain terms. A built-in
 - Never suffix the type name with `Exception`.
 - Always supply a meaningful message that includes the identifying data.
 - Start the XML summary with "The exception that is thrown when".
+- In an Arc host, an exception no mapper handles reaches callers as a 500 failure (message
+  redacted unless exception details are exposed). To give a known exception a
+  public status and error code, map it (`cratis-arc-host-application`); never
+  expose its message.
 - Never write an empty or silently swallowing `catch`. Handle it, log it, or let
   it propagate. When recovery is correct for a specific condition, use an
   exception filter and make the recovery observable.

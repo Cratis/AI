@@ -57,12 +57,12 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 | `microservice` | Backend service the requests address, when an ingress routes by service. |
 | `apiBasePath` | Prefix before every Arc request when served under a sub-path; never repeat the route's `/api`. |
 | `origin` | Backend on another origin. |
-| `httpHeadersCallback` | Extra headers (tenant, locale, bearer), read per request by snapshot queries, commands, identity, Polling and the server-sent-events hub's subscribe calls. Event streams and WebSockets carry none: authenticate live queries with cookies, an `eventSourceFactory`, or Polling. Keep the function stable. |
+| `httpHeadersCallback` | Extra headers (tenant, locale, bearer), read per request. Event streams and WebSockets carry none, so authenticate live queries with cookies, an `eventSourceFactory` or Polling (see Request configuration in your language reference). Keep the function stable. |
 | `development` | Defers view-model disposal so StrictMode remounts keep their instance. |
 | `detailsType` | Prefer the generated class whose decorated fields type the identity's application details. |
-| `queryTransportMethod` | Server-sent events through a shared hub (default), WebSocket, or Polling. Polling only when long-lived connections are cut or the backend scales to zero; updates lag by the interval. |
+| `queryTransportMethod` | Server-sent events through a shared hub (default), WebSocket, or Polling (only when long-lived connections are cut or the backend scales to zero; it lags by the interval). |
 | `queryConnectionCount` | Pooled hub connections (server-sent events cap at four). Raise only for a proven bottleneck. |
-| `queryDirectMode` | Each observable query on its own route instead of the hub, over server-sent events or WebSocket per the transport. Polling is always per query. |
+| `queryDirectMode` | Each observable query on its own route instead of the hub. Polling is always per query. |
 | `observableQueryTransferMode` | Delta (default) or Full; global across nested hosts. Set before any subscription. |
 | `queryCacheRetentionMs` | How long a released query entry and its subscription stay cached. Zero evicts immediately. |
 | `eventSourceFactory` | Custom server-sent-events client where the global one is missing or needs credentials. |
@@ -71,7 +71,7 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 
 From the Arc context, `reconnectQueries()` drops every cached result (ordinary and Suspense), closes the shared live connections and re-runs mounted queries with current credentials; `observableQueryDiagnostics` serves tooling (`cratis-arc-diagnose-live-query`). Nested hosts do not isolate transport, headers or identity. The live transport must reach the backend through any proxy or gateway, under the API prefix.
 
-**Startup globals** (before rendering): Polling timing (interval, minimum, maximum, backoff, jitter), overridable per observable query instance outside hooks; and the snapshot-query HTTP method: a generated per-query method wins, then a global resolver (a length-based one is provided), then GET. QUERY keeps arguments out of URLs and never falls back; Auto retries as GET, so only for URL-safe arguments. See Startup globals in your language reference.
+**Startup globals** (before rendering): Polling timing, and the snapshot-query HTTP method (a generated per-query method wins, then a global resolver, then GET). QUERY keeps arguments out of URLs and never falls back; Auto retries as GET, so only for URL-safe arguments. See Startup globals in your language reference.
 
 ### Query hooks (on each generated query)
 
@@ -144,15 +144,15 @@ When credentials change, change them first, then `refresh()` the identity (sign-
 
 ### Availability
 
-Availability says, live, whether a part is offered to this tenant or user at all. Use it only when the backend serves it (see Generated metadata in your language reference).
+Availability says, live, whether a part is offered to this tenant or user at all. Use it only when the backend serves it (see Generated metadata and Availability in your language reference).
 
 - `AvailabilityProvider` goes below the host; without it everything is available, with it nothing is until the first decision.
-- `RequireAvailable`: `part`, optional `args`, slots `whileLoading`, `unavailable`, `suspended`.
+- `RequireAvailable`: `part`, optional `args`, slots `whileLoading`, `unavailable`, `suspended` (falls back to `unavailable`).
 - `useIsAvailable(part, args?)`: `isAvailable`, `isNotAvailable`, `isSuspended`, `reason`, `isKnown` (not known is pending).
-- `useAvailableItems(items, partOf)` filters navigation entries, keeping those without a part.
+- `useAvailableItems(items, partOf)`: the default for navigation and menus; keeps entries without a part and drops those unavailable, suspended or not yet known. Keep items and selector stable.
 - `useAvailability()`: the decision object, with `isAvailable(part)`, `availabilityOf(part)` and `filter`.
 
-A part is a generated proxy (class or instance) carrying its part, or a full server name. Arguments scope the question and grant nothing. Nest `RequireAvailable` outside `RequireRole`.
+A part is a generated proxy (class or instance) carrying its part, or a full server name. Arguments scope the question and grant nothing. Nest `RequireAvailable` outside `RequireRole`. It only hides; the server still refuses an unavailable or suspended part.
 
 ### Messaging, slice, application context and dialogs
 

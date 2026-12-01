@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-record-event
-description: Use when declaring a Chronicle event type, recording facts directly, checking append outcomes, reading a sequence or seeding history. Not for returning events from an Arc command or designing concurrency guards.
+description: Use when declaring a Chronicle event type, recording facts directly, checking append outcomes, reading a sequence, seeding history, or correcting, compensating, redacting, copying or importing stored events. Not for returning events from an Arc command or designing concurrency guards.
 ---
 
 # Record a fact in its intended history
@@ -17,7 +17,7 @@ Python has no usable Chronicle client: a Python program sends the intent through
 
 1. Declare one immutable, past-tense fact with just the data it carries; model an optional fact as its own event type rather than an optional member. Register its type in the writer's store. Start at the first generation; keep the type ID stable across renames.
 2. Select the intended namespace and its event log. Append the fact with the stable, non-personal source ID of the affected instance, not a newly generated ID for each write.
-3. Inspect the outcome. On acceptance, retain the assigned position. On refusal, distinguish schema or constraint violations, concurrency conflicts and other errors; do not report success. If the decision depended on state that changed, decide again rather than resubmitting the stale fact.
+3. Inspect the outcome. On acceptance, retain the assigned position. On refusal, distinguish schema or constraint violations, concurrency conflicts and other errors; do not report success. The kernel validates content against the type's registered schema and reports a mismatch as a schema constraint violation naming the failing path, not as an error; nothing is appended. If the decision depended on state that changed, decide again rather than resubmitting the stale fact.
 4. A lost response is **not a refusal**. Reconcile the original attempt in the same history or retry with its original idempotency key if it was a keyed append. Correlation alone does not deduplicate. Observer timeout does not undo storage.
 
 ## Capability catalog
@@ -49,7 +49,7 @@ Not every SDK exposes every entry; your language reference states what is not su
 - **Static or supplied tags:** classify a type once or label a particular event or batch at append time for plain-tag selection.
 - **Named tags:** attach a name with a value (for example a runtime identifier); never put secrets or erasable personal data in tags. Names and values match exactly and case-sensitively.
 - **Query by named tag (server operation only):** no SDK has a typed query for it. The server's event-sequence gRPC service pages matching events (`QueryEventsWithNamedTags`) or counts them over time (`SequenceHistogramWithNamedTags`). Each criterion is a name only (any value), a name and one value, or a name and a set of values (any of them). An event matches if it meets any criterion; an event without the name, or with another value, does not. The criteria then combine with the other filters (source, types, plain tags, dates). An empty criterion list or an empty value set is rejected, never widened to all events.
-- **Tag enrichment (C# only):** use ambient scopes or registered enrichers for additive cross-cutting named tags, not payload mutation.
+- **Tag enrichment (C# only):** use ambient scopes or registered enrichers for additive cross-cutting named tags, not payload mutation. Applied on every append path (including batches and units of work, resolved when staged) and merged without duplicates; enrichers are pure, synchronous and additive.
 - **Audience (C# only):** derive the audience tag from a member or require an audience on an addressed type; an audience filter is not authorization.
 - **Concurrency guards:** supply the expected history scope (per source for a batch) when an append depends on an earlier read; do not assume plain append protects that read (`cratis-chronicle-protect-decision`).
 - **Keyed append (C# only):** supply a stable operation key for one event or an ordered batch; retain the same key, content and order on retry. Distinguish already accepted from an idempotency conflict, including unverifiable content.
@@ -62,12 +62,11 @@ Not every SDK exposes every entry; your language reference states what is not su
 
 **Correct, close or transfer history**
 
-- **Correcting fact:** normally append a new fact for the same source to express what changed.
+- **Correct a recorded fact:** if something new happened in the business (a later decision, change or reversal), append a new fact or a declared compensation. If nothing new happened and the content was recorded wrongly (a bug or data-entry error), revise that position instead where the SDK supports revision (otherwise append a correcting fact). The replacement must have the same event type ID; the original content and revision history are kept, and affected replayable observers replay. The kernel applies a revision asynchronously, so a successful call means accepted, not applied: confirm by reading the event's revisions. Revision is not idempotent: after an unknown outcome read the revisions first, never repeat the call blindly.
 - **Compensate a position:** append a declared compensation linked to the original; the kernel refuses a type not declared for the original's type and gives the compensation the original's source, stream and subject. Observers implement the business effect; the original is unchanged.
-- **Revise:** replace mistaken content at a position while preserving revision history; not a way to express a later decision.
 - **Complete a stream:** close the selected stream or closure scope to later ordinary writes; use an expected tail when closure must be conditional. Use `cratis-chronicle-constrain-append` for event-triggered closure/reopening.
 - **Inspect or reopen closure:** query one scope or list closed scopes (each shows whether an operator or a closing event closed it) before administrative action. Where explicit reopening is available it takes a reason and reopens only a manual completion with exactly the same dimensions; a closure owned by a closing event reopens only through its configured reopening event.
-- **Redact:** remove content by position or source, optionally narrowing by event type; record the reason. Not a reversible correction.
+- **Redact:** replace the content of one position, or of a source's events in this sequence (optionally narrowed by type), with a redaction marker holding the reason and the original type; keep personal data out of the reason. Position, routing identifiers, tags and subject remain; the marker keeps the original Occurred, CorrelationId and CausedBy (not causation property values) and the event's own context records the redaction. So redaction is neither deletion nor anonymisation, and it selects by source, not every event that mentions a person. The kernel applies it asynchronously: a successful call means accepted. It does not reach earlier copies (outbox/inbox forwards, exports, backups) or erase derived read models by itself: replayable observers of the affected types replay, and an observer that also handles the marker (where the SDK supports it) cleans up what it derived; verify each before reporting an erasure complete. Not a reversible correction.
 - **Copy:** submit a job to copy a source's history to a different source, optionally filtering types; job submission is not completion.
 - **Import:** stream ordered historical entries with original occurrence and provenance; select rejection or skipping of invalid input and inspect counts, ranges and indexed failures. Import assigns new positions; it is not one atomic append.
 - **Import session:** begin or reattach by import ID, add chunks, observe acknowledgments/progress, complete or abandon. Resume from the acknowledged prefix, not the start; abandonment need not undo durable entries.
@@ -82,7 +81,7 @@ Not every SDK exposes every entry; your language reference states what is not su
 - **Sequence bounds:** read the next number for sequence state or the tail, optionally narrowed to a history; neither reserves a position.
 - **Observer-specific tail:** find the tail relevant to an observer rather than comparing it to unrelated events.
 - **Page or read latest (C# only):** bound a browse request, choose direction and filter by source, stream, types or tags before limiting results.
-- **Seeder:** declare repeatable startup facts by source, using homogeneous events, mixed events or routed entries. Register globally or for a particular namespace; use explicit registration when the application controls bootstrap.
+- **Seeder:** declare repeatable startup facts by source, using homogeneous events, mixed events or routed entries. Register globally or for a particular namespace; use explicit registration when the application controls bootstrap. Unscoped (global) seeds reach every existing namespace and every namespace created later, in every environment; scope sample or demo data to a namespace and gate it by configuration, because seeding has no notion of development versus production.
 - **Seed reconciliation:** an occurrence already seeded with the same source, type, route, content and tags is not appended again, so keep those and the intended multiplicity stable; a changed entry is appended as a new fact. Removing a seed declaration does not remove history. Seeding is not a user action or a history migration.
 
 ## Verify the write

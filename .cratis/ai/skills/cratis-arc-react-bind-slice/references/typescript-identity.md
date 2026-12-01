@@ -96,6 +96,7 @@ Availability decides whether a part of the application is offered to the current
 
 ```tsx
 import { AvailabilityProvider, RequireAvailable, useAvailableItems, useIsAvailable } from '@cratis/arc.react/availability';
+import type { AvailabilityPart } from '@cratis/arc/availability';
 import { AllVisits, ScheduleVisit } from './proxies';
 
 <Arc>
@@ -111,14 +112,20 @@ import { AllVisits, ScheduleVisit } from './proxies';
 const availability = useIsAvailable(ScheduleVisit, { siteId });
 <button disabled={!availability.isKnown || !availability.isAvailable}>Schedule visit</button>
 
-const links = useAvailableItems(
-    [{ href: '/', label: 'Home' }, { href: '/visits', label: 'Visits', part: AllVisits }],
-    item => item.part);
+type NavEntry = { href: string; label: string; part?: AvailabilityPart };
+const entries: NavEntry[] = [{ href: '/', label: 'Home' }, { href: '/visits', label: 'Visits', part: AllVisits }];
+const partOf = (entry: NavEntry) => entry.part;
+
+export const Navigation = () => {
+    const links = useAvailableItems(entries, partOf);
+    return <nav>{links.map(link => <a key={link.href} href={link.href}>{link.label}</a>)}</nav>;
+};
 ```
 
+- Availability in the client is presentation only. The server refuses every command and query for a part that is not available or suspended, whatever the client shows.
 - Without the provider, everything is available. With it, nothing is reported available until the first decision arrives.
 - `useIsAvailable` returns `isAvailable`, `isKnown`, `isNotAvailable`, `isSuspended` and `reason`. Treat `!isKnown` as pending, not as available. Pass the same argument values the execution will use.
-- `suspended` means an operator paused the part; it lifts without a reload. Report it differently from "not offered" and from "not permitted".
+- `suspended` means an operator paused the part; it lifts without a reload. Report it differently from "not offered" and from "not permitted". On a screen, show it through `RequireAvailable`'s `suspended` slot, which falls back to `unavailable` when omitted.
 - `RequireAvailable` takes `args` for a part whose availability depends on argument values. `useAvailability()` returns the provider's context for custom checks.
-- `useAvailableItems` filters a list (navigation, menus); return `undefined` from the selector for an ungated item.
+- `useAvailableItems` is the default for navigation and menus. It keeps entries without a part (return `undefined` from the selector) and drops entries whose part is not available, suspended or not yet known, so a gated link never flashes. Declare the entries and the selector outside the component, or memoize them; inline values recompute the filtered list on every render.
 - A command result reports the same refusals as `isNotAvailable` and `isSuspended`.

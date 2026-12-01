@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-telemetry
-description: Use when a .NET service declares its own counters, gauges, histograms or trace spans with Cratis Fundamentals, registers and subscribes them for export, or a declared instrument never reaches the collector. Not for Arc or Chronicle built-in signals, cross-service tracing, sampling strategy or alerting (use cratis-observability). In Go, also use it to carry a correlation ID through `context.Context` outside an Arc request.
+description: Use when a .NET service declares its own counters, gauges, histograms or trace spans with Cratis Fundamentals, registers and subscribes them for export, or a declared instrument never reaches the collector; or when Go code attaches, reads or propagates a correlation ID on a `context.Context` with the Fundamentals `correlation` package (`WithID`, `FromContext`) in its own `net/http` middleware, worker or job outside an Arc request. Not for Arc or Chronicle built-in signals, cross-service tracing, sampling strategy or alerting (use cratis-observability).
 license: MIT
 ---
 

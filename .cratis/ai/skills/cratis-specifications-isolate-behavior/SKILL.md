@@ -1,6 +1,6 @@
 ---
 name: cratis-specifications-isolate-behavior
-description: Use when a .NET contributor writes or structures a Cratis Specifications given/when/then spec for behavior invoked directly (a command decision, a validator, a concept, a service with substitutable collaborators), or creates, runs, filters or speeds up a C# spec project. Not for behavior that needs the command, query or event pipeline (use cratis-specifications-exercise-backend).
+description: Use when a .NET contributor writes or structures a Cratis Specifications given/when/then spec for behavior invoked directly (a command decision, a validator, a concept, a service with substitutable collaborators), or creates, runs, filters or speeds up a C# spec project, including starting an expensive resource such as a database server or container once per test session and giving each spec an isolated part of it. Not for proofs through the command, query or event pipeline or a scenario harness, or for a command's authorization check or a dependency-wiring check across commands (use cratis-specifications-exercise-backend).
 compatibility: Requires a .NET test project. Cratis Specifications is C#-only; other SDKs use their own test runner.
 ---
 
@@ -146,7 +146,7 @@ Analyzers ship with the library and run by default. Fix the cause; lower one rul
 - **Experimental API:** use of shared resources must be acknowledged explicitly.
 - **Analyzer switch:** on by default, off, or editor-only; never remove the analyzers by excluding package assets.
 
-### Project, runner and run options (see Choose the package, Run and select, Native runner, Project switches, Diagnose slow specs, and Shared resources)
+### Project, runner and run options (see `references/csharp-running.md`)
 
 - **Framework adapter:** exactly one package for xUnit (the default for a new project), NUnit or TUnit. Match the runner the project already uses. The adapter generates the framework registration; a hand-written one conflicts.
 - **Native runner:** no third-party framework, with compile-time discovery, facts found by name, parallel classes and concurrent facts. Choose it for a new suite that needs fast startup or documentation reports. It does not support parameterized cases, framework fixtures, traits or categories, or a per-fact lifecycle.

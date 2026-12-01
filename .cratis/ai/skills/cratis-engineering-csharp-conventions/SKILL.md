@@ -1,6 +1,6 @@
 ---
 name: cratis-engineering-csharp-conventions
-description: Use when writing or reviewing C# in Cratis for naming, style, expected outcomes, logging, dependency lifetimes or architecture diagnostics. Not for writing specifications (use cratis-specifications-exercise-backend).
+description: Use when writing or reviewing C# in Cratis for naming, style, expected outcomes and the Cratis.Monads outcome types (`Result`, `Option`, `Catch`), logging, dependency lifetimes or architecture diagnostics. Not for writing specifications (use cratis-specifications-exercise-backend).
 license: LICENSE
 ---
 

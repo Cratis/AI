@@ -27,7 +27,7 @@ Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-o
 
 ## Default path
 
-Declare identities and meaningful values as concepts at the application root, then one `StateChange` slice per decision and one `StateView` slice per question. Names are illustrative; use the application's own domain language.
+Declare identities and meaningful values as concepts at the application root, then one `StateChange` slice per decision and one `StateView` slice per question. Use the application's own domain language.
 
 ```play
 domain Example.Parking
@@ -88,7 +88,7 @@ module Parking
 
 - `identifier` names the event source; `for id` appends there. `generated` lets the system create it; `returns id` hands it back.
 - `produces` maps every required event property; nothing is copied by name. A projection does copy same-named properties, so only `id` needs a line.
-- The store enforces one active permit per plate across event sources; revoking releases the claim. A read-then-decide check would race.
+- The store holds one active permit per plate across event sources until revoked; a read-then-decide check would race.
 - The list query is `observable` because read models are eventually consistent.
 
 ## How it behaves at runtime
@@ -101,7 +101,7 @@ module Parking
 
 ## Check it
 
-Run `screenplay <folder>` from the model root; expect `0 error(s)`. Warning `PLAY0533` (nothing issues the command yet) is cleared by adding the interaction, never by suppressing it. With read models, also run `screenplay <folder> --check field-origins` and read `PLAY0534` (no `--warnaserror` while `PLAY0533` remains): a read model nothing builds or a top-level field nothing fills, which plain compilation never reports; the check is skipped while source errors remain. Map the field from an event that carries the value; `optional` does not clear it. Then specify the outcome (`cratis-screenplay-specify-outcome`) and run `screenplay test <folder>`; `cratis-screenplay-accept-model` gives the executable and target verdicts.
+Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear warning `PLAY0533` (nothing issues the command yet) by adding the interaction, never by suppressing it. With read models, also run `screenplay <folder> --check field-origins` and read `PLAY0534` (no `--warnaserror` while `PLAY0533` remains): a read model nothing builds or a top-level field nothing fills, which plain compilation misses (skipped while source errors remain). Map the field from an event that carries the value; `optional` does not clear it. Then specify the outcome (`cratis-screenplay-specify-outcome`) and run `screenplay test <folder>`; `cratis-screenplay-accept-model` gives the executable and target verdicts.
 
 ## Capability catalog
 
@@ -112,14 +112,14 @@ Read [structure and imports](references/structure-and-imports.md) when composing
 - `domain <Qualified.Name>`: names the application; root document, first.
 - `numbers exact`: exact decimal literals; first line of its file. Authoring-only.
 - `command reads protected`: opts commands into protected `reads`; omitted `by` uses the command identifier. Whenever a command decides from state.
-- `reaction batches atomic`: a reaction's events for one trigger commit together (automation).
+- `reaction batches atomic`: a reaction's events for one trigger commit together.
 - `time zone "<IANA id>"` / `time zone configurable default "<IANA id>"`: zone for `today`/`now`; the second lets the host override it.
 - `import "<pattern>"`: loads `.play` files relative to the importer (`*`, `**`, `?`, `..`); inside a `module`/`feature` it places their top level there.
 - `import <Qualified.Name> [from "<origin>"]`: names another application's contract; loads no file.
 - `module <Name>` / `feature <Name>` (features nest): address segments; take `description`, `documentation`, `purpose`, `provide`, `available`, `authorize`, `depends on`.
 - `slice <StateChange|StateView|Automation|Translate> <Name>`: one unit of behavior.
-- `depends on <Module[.Feature]>`: dependency metadata. `shows event|readmodel <Path>`: draws another slice's declaration here; presentation only.
-- `seed ["<name>"]` with `for "<event source id>"` groups: starting facts, separate from the executable model. Stage replay-checks each group, warns on refusals and skips sources with existing events.
+- `depends on <Module[.Feature]>`: dependency metadata. `shows event|readmodel <Path>`: draws another slice's declaration here (presentation only).
+- `seed ["<name>"]` with `for "<event source id>"` groups: starting facts, separate from the executable model.
 - `example <Name> : <Command|Event>` with mappings: a named value for specifications and screen design data.
 - Root only: `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
 - Text: `description "<text>"` or a fenced block (meaning), `documentation` with a `markdown` fence (reasoning behind a tradeoff); text enforces nothing.
@@ -128,7 +128,7 @@ Read [structure and imports](references/structure-and-imports.md) when composing
 
 ### Concepts, types and generated values
 
-Read [concepts and generated values](references/concepts-and-generated-values.md) for value rules, generation strategies and compliance markers.
+Read [concepts and generated values](references/concepts-and-generated-values.md) for value rules, choosing a generation strategy and compliance markers.
 
 - `concept <Name> : <Bool|Date|DateTime|Decimal|Int|String|Uuid>`: a named value; default for every identity and meaningful value.
 - `concept <Name> : Enum` with `<member> = <number>` lines: a closed set.
@@ -136,9 +136,9 @@ Read [concepts and generated values](references/concepts-and-generated-values.md
 - `validate checksum luhn|mod11|mod97`: a valid check digit.
 - `type <Name>` with property lines: a composite shape.
 - `<Type>[]` collection, then `optional` for an absent value: `tags String[] optional`.
-- `generate <strategy>`: how a `generated` value is made; a `Uuid` concept generates random UUIDs without a line. `uuid` or `uuidv7` (random or time-ordered UUID), `ulid` or `typeid "<prefix>"` (time-ordered text), `nanoid [<size>]` or `bytes <count> base64url|hex|base32` (compact random text), `pattern "<pattern>"` (readable references with digits, letters and UTC date parts), `random <min>..<max>` (an `Int`, never an identifier), `rule <Name>` with one body (host code).
+- `generate <strategy>`: how a `generated` value is made; a `Uuid` concept generates random UUIDs without a line. `uuid`, `uuidv7`, `ulid`, `typeid "<prefix>"`, `nanoid [<size>]`, `bytes <count> base64url|hex|base32`, `pattern "<pattern>"` (readable reference), `random <min>..<max>` (an `Int`, never an identifier), `rule <Name>` with one body (host code).
 - Modifiers on the `generate` line: `prefix "<text>"`, `case lower|upper`, `alphabet "<chars>"`, `checksum luhn|mod11|mod97`.
-- `generate sequence`: reserved and refused; never imitate it in a handler.
+- `generate sequence`: reserved and refused; never imitate it in a handler. For a readable number use `pattern` plus a `unique` constraint (never gap-free).
 - `pii` (or `personal`), `secret`, `pii special <category>`, `pii criminal`, `pii|secret reason "<text>"`, `secret scope subject|namespace|global`: compliance markers on every concept holding personal data or a credential.
 
 ### Commands
@@ -149,7 +149,7 @@ Read [commands](references/commands.md) when writing properties, reads, validati
 - `<name> <Type> [generated] [identifier]`: input; `identifier` names the event source.
 - `reads <ReadModel> [as <alias>] [by <property>]`: state the decision consults as `<alias>.<property>`; needs `command reads protected`. A `by` block of key parts is authoring-only.
 - `validate` block: property rules (`<property> <operator>`; on a concept without the property) and `require <condition>` whole-command conditions, each optionally with `message "<text>"` and `severity error|warning|information`.
-- Rule operators: `not empty`, `min`, `max`, `length ==`, `decimals <=`, `==`, `!=`, `>`, `>=`, `<`, `<=`, `all >`, `all >=`, `starts with`, `ends with`, `contains`, `not contains`, `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. Types, clock operands (`today`, `now`, `date of`) and `and`/`or` precedence: Validation and Conditions in [commands](references/commands.md).
+- Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. Types, clock operands (`today`, `now`, `date of`) and `and`/`or` precedence: [commands](references/commands.md).
 - `authorize <policy expression>`: who may call; enclosing module and feature gates also apply.
 - `produces <Event>` with `for <property>`, `tag <value>` and `<property> = <source>` lines: records a fact. Default.
 - `produces when <condition>` with the production beneath: only when the condition holds; each evaluated independently.
@@ -174,7 +174,7 @@ Read [events and constraints](references/events-and-constraints.md) when naming,
 - `event <Name> generation <n>`: a new shape of a stored event; keep every earlier generation.
 - `public event <Name>`: a contract other applications may consume.
 - `event <Name> from "<origin>"`: another application's contract; implies `public`.
-- `constraint <Name>` with `unique <property>[, <property>] on <Event>`: one holder across sources. Prefer one required key; Chronicle joins components with `-` before hashing. Renames trigger reindexing.
+- `constraint <Name>` with `unique <property>[, <property>] on <Event>`: one holder across sources. Prefer one required key (Chronicle joins composite parts with `-`, so parts containing `-` can collide); a rename triggers reindexing.
 - `unique event <Event>`: at most one such event per event source.
 - `released by <Event>`, `message "<text>"`, `ignore casing`: release, rejection text, case-insensitive values.
 - `constraint` with `file <path>`: uniqueness already in code; prefer the declarative forms.
@@ -190,7 +190,7 @@ Read [projections](references/projections.md) when building a view from events, 
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
-- `all`: every event type in the sequence. Rare.
+- `all`: every event type in the sequence (rare).
 - `join <label> on <property>` with `with <Event>` blocks: keeps another entity's values current.
 - `children <property> identified by <expr>` with `parent <expr>`, `insert first|last`, `sort by <path> [ascending|descending]`: a collection.
 - `nested <property>` with `clear with <Event>`: one optional sub-object.
@@ -199,7 +199,7 @@ Read [projections](references/projections.md) when building a view from events, 
 - `variant <ReadModel>` with `enters on <Event>`: an identity lives in exactly one of several read models.
 - `no automap` / `automap`: same-name copying off or back on.
 - `sequence <Name>`: a named event sequence instead of the default.
-- Mappings: `target = <expr>` (or `set target to`), `set once`, `clear`, `increment`, `decrement`, `count`, `add … by`, `subtract … by`. Dictionary entries written or removed through a dynamic-key target are authoring-only.
+- Mappings: `target = <expr>` (or `set target to`), `set once`, `clear`, `increment`, `decrement`, `count`, `add … by`, `subtract … by`. Dynamic-key dictionary targets are authoring-only.
 - Expressions: event paths, `$eventSourceId`, `$eventContext.<member>`, `$causedBy.subject|name|userName`, literals; backtick templates are authoring-only. No infix arithmetic.
 
 ### Reducers, graphs and sinks
@@ -227,7 +227,7 @@ Read [queries](references/queries.md) when choosing result shapes, parameters or
 - `scoped to identity|global`: rows beyond the tenant default. Authoring-only; pair `global` with `authorize`.
 - `authorize <policy expression>`: a refusal is a denial, not an empty list.
 - `narrow <Policy>`: drops each row of a list the policy denies for the caller; one per query.
-- `performer` with one `file` or fenced body: opaque read for logic a projection cannot express. Stage supports snapshots and live collections over built views, not live singles.
+- `performer` with one `file` or fenced body: opaque read for logic a projection cannot express; not for an observable single or optional result.
 
 ### Context, identity and provided values
 
@@ -241,11 +241,11 @@ Read [context and identity](references/context-and-identity.md) when a mapping, 
 
 ### Policies, personas and purposes
 
-Read [policies and purposes](references/policies-and-purposes.md) when gating access or recording why personal data is processed.
+Read [policies and purposes](references/policies-and-purposes.md) when gating access or recording why personal data is used.
 
 - `policy <Name>`: a named access rule; one `require` over `authenticated`, `anonymous`, `role "<role>"`, `claim "<claim>" matches subject|"<value>"|<path>` with `not`, `and`, `or` and parentheses, or one `file` or fenced body (opaque code) instead.
 - `reads <ReadModel> [as <alias>] [by <property>]` in a policy decides from recorded state (absence denies); `<input> <Type>` lines declare typed inputs that `authorize <Policy>` maps.
-- `authorize <policy expression>` on module, feature, command or query: nested gates only narrow.
+- `authorize <policy expression>` on module, feature, command or query: nested gates only narrow. Spec each declarative gate with an allowed and a refused `given caller` (`then denied`).
 - `persona <Name>` with `goal`, `policy`: a kind of person; specifications run as one.
 - `purpose <Name>` (`basis`, `interest`, `condition`, `authorization`, `subjects`, `retention`, `recipient`, `transfer … safeguard`, `erasure exception`), cited as `purpose <Name>`: why personal data is used. Report-only.
 

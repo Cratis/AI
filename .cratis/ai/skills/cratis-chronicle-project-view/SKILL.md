@@ -36,6 +36,7 @@ A read model has exactly one builder: one projection or one reducer.
 - **Replay rebuilds from history.** The view is rebuilt by handling the sequence again from the start, so it is incomplete until the replay finishes. Replay does not undo anything outside the sink.
 - **Identity.** The projection id is a deployed identity. Keep the previous id when renaming or moving a type; a new id is a new projection.
 - **Registration.** Clients with automatic registration submit definitions on connect. A full set retires omitted projections only for the same owner and registrant, leaving sink data intact; a partial set retires none. Check for per-projection failures and verify catch-up separately.
+- **Version guard.** Chronicle stores each definition with the registering client's software version and compares by semantic-version precedence. A registration older than the stored one is ignored (warning logged, Workbench recommendation); an equal, missing or unparseable version replaces it, so identical versions give no protection. A version change never replays. Roll back by redeploying the old code under a higher version. Only the .NET client sends a version today (see its reference); other SDKs always replace.
 - **Counters see events, not transitions.** A duplicate "added" or "closed" event drifts a counter and replay reproduces the drift. Refuse the non-transition in the producing command.
 - **Joins consume events, not other read models.** An unmatched join creates nothing.
 - **Graph writes are watermarked.** Each node and edge remembers the sequence number that last wrote it, so a redelivered event is skipped and an increment is not applied twice.
@@ -110,7 +111,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | UsingKey | The instance is identified by an event property. |
 | UsingKeyFromContext | The instance is identified by an event-context value. |
 | UsingConstantKey | One shared instance for all events (a global summary). |
-| UsingCompositeKey | Several values together identify the instance; keep the same structure for every event. |
+| UsingCompositeKey | Several values together identify the instance; keep the same structure for every event. A weekly bucket pairs the ISO week with the ISO week-year, never with the calendar year; take both from the event context (`Occurred.Week`, `Occurred.WeekYear`). |
 | UsingParentKey, UsingParentKeyFromContext, UsingParentCompositeKey, UsingConstantParentKey | In a child scope: which parent instance the event belongs to. Default is the event source id. |
 
 ### Children, nested objects, variants
@@ -120,7 +121,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Children / ChildrenFrom | A collection of identified items inside the parent: identified-by property, child key, parent key. The child mapping owns the collection: root initialization omits it; removing its last item can leave an empty array. |
 | Derived child type | When a collection declares a polymorphic base, resolve an unambiguous concrete child and persist its discriminator so it can be deserialized. |
 | Child join | Match the child identity rather than specifying a root-style join property. |
-| Ordering | Append (default), prepend, or insert by a child property ascending or descending. One ordering per collection; it places new children only. |
+| Ordering | Append (default), prepend, or sorted by one child property ascending or descending. One ordering per collection; a second one is rejected. The order is stored, not computed on read: a sorted collection is re-sorted whenever a child is inserted, and equal sort values are ordered by the identifying property ascending. Updating a child never moves it; a child whose sort value changed takes its place at the next insert. |
 | FromEventProperty / AddChild | The child is a value or object already carried on the event; also collections of primitive values. |
 | Nested + ClearWith | One optional object on the parent, created or updated by events and cleared by others. |
 | VariantOf / EntersOn / GlobalFor | Separate read models for mutually exclusive stages of one identity. The entering event creates a variant and removes the entity from the others; other events are update-only; GlobalFor shares mappings across variants. Map an updating event with an ordinary From mapping: it becomes an update-only join on the variant key that is also resolved from stored history when the entering event creates the variant. |
@@ -174,7 +175,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - **Fluent builder** when the read model is shared or cannot carry annotations, or the model-bound form in your SDK lacks a needed operation.
 - **Key redirection** when one event source produces instances identified by something else; then the view must be persisted.
 - **Join** for display data owned by another event source; keep independently changing facts in separate properties.
-- **Children** for several identified items under one parent; **nested** for one optional object; **variants** when the shape, not just a status, changes by stage.
+- **Dictionary entries** when each key needs only one value (a total, count or latest value) and the keys come from the events, e.g. per category or per user. **Children** when each item carries several fields of its own, needs ordering or joins, or is listed as items. **Nested** for one optional object; **variants** when the shape, not just a status, changes by stage.
 - **Reducer** when the mapping needs code.
 
 ## Checks

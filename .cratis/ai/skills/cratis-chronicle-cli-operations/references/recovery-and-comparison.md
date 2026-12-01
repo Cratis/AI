@@ -51,7 +51,12 @@ overall verdict is `incompatible` if any check is, else `unknown` if any is.
 | 2 | Server unreachable |
 | 4 | Credentials refused or login expired |
 
-Gate the pipeline on non-zero. For an incompatible `event-schemas` check, make
+Gate the pipeline on non-zero. Do not add `continue-on-error` or dispatch
+around a held release: find each check that is not compatible in the report,
+resolve its `action`, and rerun; the CLI neither retries nor remediates. The
+result is a snapshot of the server at `production.readAt` for the selected event
+store only, not a reservation: the server can change between the check and the
+deploy. For an incompatible `event-schemas` check, make
 the schema backward compatible or add a generation with a migration; do not
 disable schema validation. Pass the connection string through the environment,
 never in the script text.

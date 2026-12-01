@@ -96,6 +96,8 @@ public class PaymentProjection : IProjectionFor<Payment>
 
 Use the same key structure for every event that targets the same instance.
 
+For a weekly bucket take the ISO date parts from the context: `ToEventContextProperty(c => c.Occurred.WeekYear())` and `ToEventContextProperty(c => c.Occurred.Week())` (extension methods from `using Cratis.Chronicle.Properties;`). Always pair `Week()` with `WeekYear()`, never with the calendar `Occurred.Year`: around New Year a date can belong to week 1 of the next week-year or week 52/53 of the previous one. Do not add computed week fields to events.
+
 ## Property operations
 
 | Call | Effect |

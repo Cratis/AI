@@ -67,7 +67,7 @@ Every command starts with `cratis chronicle`. Effect is the strongest change the
 | `observers clear-quarantine <observer>` | mutating | Lift an observer quarantine |
 | `observers clear-partition-quarantine <observer> <partition>` | mutating | Lift a partition quarantine and retry it (`--no-retry` only lifts) |
 | `observers replay <observer>` | destructive | Rebuild everything the observer produced, from the first event. A subscription observer (`<subscription-id>-><consumer-store>`, sequence `outbox`) forwards its outbox again and may duplicate events in the consumer store: it needs explicit producer `-e` and `-n` and approval for duplicates (see [recovery outcomes](references/recovery-and-comparison.md)) |
-| `observers replay-partition <observer> <partition>` | destructive | Rebuild one partition |
+| `observers replay-partition <observer> <partition>` | destructive | Rebuild one partition from its first event; a reactor's side effects for that partition repeat, except in `[OnceOnly]` handlers, which replay skips |
 | `observers fast-forward <observer>` | destructive | Skip the unhandled backlog and discard failed partitions |
 | `observers remove <observer>` | destructive | Delete an abandoned observer and everything kept for it |
 | `failed-partitions list`, `failed-partitions show <observer> <partition>` | read | List failed partitions (`--observer <id>` narrows) and read one with its attempts (`--detailed` adds full stack traces and every attempt) |

@@ -155,6 +155,7 @@ Rules:
 - One `generate` line per concept.
 - `generated` is accepted only on a required scalar command property.
 - A generated value is independent each time: `pattern` and `random` promise neither order nor uniqueness. When uniqueness matters, add a `constraint` on the produced event.
+- Never compute the highest value plus one in a handler: concurrent commands read the same value and produce duplicates, and a failure after taking a number leaves a gap. A unique constraint rejects a duplicate append; it does not draw a new value, so the caller resubmits. A `pattern` date or checksum adds readability and typo detection, not randomness, and no order within the same date segment. Keep a readable reference as its own property, separate from the generated identity of the event source.
 - The concept's `validate` rules must accept what the strategy produces. The compiler tries to prove each rule against every value the strategy can produce: a proven rule is silent, a refuted one is an error that quotes a violating value, and one it cannot decide is a warning with the reason.
 
 | Code | Meaning | Change |
@@ -185,6 +186,7 @@ In a specification, pin a generated identifier with `for` and any other generate
 | Short opaque code for a person to type | `nanoid` with a reduced `alphabet` |
 | Token with a stated number of random bits | `bytes` |
 | Readable reference with a date and check digit | `pattern` with `checksum` |
+| Consecutive or gap-free number | Not available in Screenplay: `generate sequence` is refused (`PLAY0682`). Use `pattern` with a UTC date segment and random digits plus a single-property `unique <property> on <Event>` constraint, and tell stakeholders the values are neither consecutive, ordered within a date, nor gap-free |
 | Numeric ticket | `random` |
 | Anything else, including tenant-bearing values | `rule` |
 

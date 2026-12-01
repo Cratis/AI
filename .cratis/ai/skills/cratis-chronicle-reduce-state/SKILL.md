@@ -29,6 +29,7 @@ Catch-up, retry and replay must compute the same result from the same history. U
 - **Event context:** use the recorded source, sequence position, occurrence time or identity when the value belongs to the envelope rather than the payload.
 - **Ignore:** return the previous model when an event does not change it; an error is not a no-op.
 - **Remove:** return an absent result to delete the source's stored instance; a later event for that source arrives with absent state and creates it again.
+- **Redacted events:** where your language reference has a Redacted events section, handle the redaction marker beside the original event type to sanitize or remove the state derived from it; it arrives when the reducer reads that position, typically during the replay Chronicle requests for replayable observers.
 - **Model-owned fold:** use a self-reducing model when the SDK can discover transitions on the model itself; do not register a second producer.
 - **Separate reducer:** keep transitions on a separate artifact for shared model contracts or when an instance is needed.
 - **Registration:** use normal SDK discovery or typed registration; explicitly nominate artifacts in discovery-free hosts.

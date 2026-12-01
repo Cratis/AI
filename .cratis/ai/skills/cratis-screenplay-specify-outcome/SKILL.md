@@ -212,7 +212,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 
 ## Off the default path
 
-- **The decision reads state.** Replay the facts that build it; seed a view only to isolate the decision or when no facts build it. See Stateful and authorized commands in [scenarios](references/scenarios.md).
+- **The decision reads state.** For a policy that `reads` a view, seed that view with a complete `given readmodel` (key included) beside the `given caller`; the view's own specifications prove its projection. For a command's own `reads`, replay the declared facts that build the view, or seed it when no declared fact builds it. Never invent an event the model does not declare just to build a view. See Stateful and authorized commands in [scenarios](references/scenarios.md).
 - **The gate needs a caller.** Use `given caller as <Persona>` when a declared persona satisfies the policy. Otherwise write an explicit `given caller`. To exercise a denial, choose a caller the gate actually denies and assert `then denied`.
 - **Only the values differ between scenarios.** Use a case table; see [named cases](references/named-cases.md).
 - **An outcome comparison is unclear.** See Comparing outcomes in [scenarios](references/scenarios.md).

@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-invoke-command
-description: Use when a backend service, job, import or server-rendered screen must execute an existing Arc command in process, preflight it or interpret its result. Not for declaring the command, implementing a validator or binding a browser action through a generated client.
+description: Use when a backend service, job, import or server-rendered screen must execute an existing Arc command in process, preflight it or interpret its result, including a screen binding that also reads snapshot and live queries in process. Not for declaring the command, implementing a validator or binding a browser action through a generated client.
 compatibility: Requires an Arc backend with the command already declared.
 ---
 

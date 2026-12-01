@@ -29,3 +29,29 @@ changing it. Client-side connection problems belong to the
 | A webhook registers but nothing is delivered | Destination validation blocked the target | [Webhook delivery](webhooks.md) |
 | A node is killed during shutdown | The stop grace period is shorter than the drain | `shutdown.drainTimeout` and the container's grace period |
 | Nodes do not form a cluster | Different `clusterId` or `serviceId`, `Localhost` clustering, or blocked silo ports | Clustering in the [configuration reference](configuration.md) |
+| Warning `Observer may have skipped N event(s) of partition P ... (<reason>)` | A suspicion, not proof; see below | The partition's state or side effect |
+
+## Observer may have skipped events
+
+The warning means the observer's position moved past a live event without any
+delivery path it saw covering it. A catch-up may still have delivered the
+event, and a late live copy can describe an event already handled. The reason
+says how: `HeldBackWhilePreparingCatchUp`, `HeldBackWhileReplaying` and
+`HeldBackWhileCatchingUp` mean the event arrived while the observer was in that
+state, was held back, and the position later moved past it.
+`PassedByPartitionJob` means another partition's job had already moved the
+position beyond it.
+
+1. Check whether that partition's read model or side effect reflects the event.
+2. Repair only that partition, and only if the effect is missing:
+   `cratis chronicle observers replay-partition` replays the partition from its
+   first event, so a reactor's handlers re-run its whole history except
+   `[OnceOnly]` handlers, which replay skips. Do not replay the whole observer
+   for this.
+3. Alert on the counters, not the log. The warning is rate-limited to 10 per
+   observer (or per queue) per minute; the counter
+   `chronicle-observer-events-suspected-skipped` (and
+   `chronicle-appended-events-queue-suspected-undelivered-events` for failed
+   dispatches) counts every suspicion and has a series only after the first.
+   These are the default `Legacy` metric names; see `cratis-observability` for
+   the `Convention` names.

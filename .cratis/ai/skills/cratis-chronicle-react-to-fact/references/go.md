@@ -52,7 +52,12 @@ return eventsequences.EventsWithConcurrencyScopes{
 
 Omitted source guards use automatic resolution; an unset expectation resolves the explicit filter. `NoMatchingEvent()` requires empty matching history; `NoCheck()` bypasses the check. Guards can protect histories with no output. Go rejects blank or duplicate labels; a narrowed source ID must equal the label.
 
-For application return contracts register `chronicle.RegisterReactorSideEffectHandler(r, interpreter)` or use `reactors.WithSideEffectHandlers(interpreter)`. Extensions do not replace built-in event handling. Implement `CanHandleReturnType(reflect.Type) bool` for startup validation, `CanHandle(reactors.SideEffectContext, any) bool` for selection, and `Handle(context.Context, reactors.SideEffectContext, any) error` to perform the effect. Claim only understood values; use the delivery key and propagate failures. A command needs a command interpreter, not an event registration.
+### Return commands and custom effects
+
+A handler can return a command, `(command, error)` or a slice of commands instead of executing it. Chronicle runs the value through a `reactors.SideEffectHandler` registered with `chronicle.RegisterReactorSideEffectHandler(r, h)` **before** `NewClient`, or with `reactors.WithSideEffectHandlers(h)` on one reactor. A declared result type no handler claims fails at `NewClient`. Extensions do not replace built-in event handling. All matching handlers run in registration order and their errors are joined; an error fails handling before acknowledgement, so Chronicle redelivers the event (the SDK itself never retries, and partial effects may already exist). Never execute effects in middleware `After`: its errors are only logged. Returned commands, command/event mixtures and external work are not one transaction with event appends, and completed effects can repeat on recovery: make the command idempotent, keyed by the delivery identity.
+
+- **With Arc (default for commands):** `h, err := sdk.CommandEffects(runner, reflect.TypeFor[ReleaseParcel]())` from `github.com/cratis/arc.go/integrations/chronicle/sdk`; the type must be exactly the returned type. Runner setup is in `cratis-arc-invoke-command`.
+- **Without Arc:** implement `CanHandleReturnType(reflect.Type) bool` (startup validation), `CanHandle(reactors.SideEffectContext, any) bool` and `Handle(context.Context, reactors.SideEffectContext, any) error`. `CanHandle` must only classify, with no I/O or mutation: every matching handler is selected before any effect runs. In `Handle` resolve scoped collaborators from `sctx.Scope` and read `sctx.Delivery` and `sctx.Context`. Claim only values you understand.
 
 ## Pages and operations
 

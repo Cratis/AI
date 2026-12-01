@@ -37,7 +37,7 @@ Names in the examples are illustrative.
 | `nested <property>` | Maintains one optional object property. | A single owned sub-object. |
 | `clear with <Event>` | Inside `nested`: sets the object back to absent. | The sub-object stops existing. |
 | `remove with <Event> [key <expr>]` | Deletes the instance, or one child inside `children`. | The thing leaves the view. |
-| `remove via join on <Event>` | Inside `children`: removes the matching child from every parent when the related entity's event arrives. | A referenced entity is deleted. |
+| `remove via join on <Event> [key <expr>]` | Inside `children`: removes, from every parent, the children whose identity equals the removal event's key. | A referenced entity is deleted. |
 | `variant <ReadModel>` with `enters on <Event>` | One identity appears in exactly one of several read models. | Lifecycle stages need different shapes. |
 | `sort by <path> [ascending\|descending]` | Inside `children`: inserts items in sorted position. | An ordered list. |
 | `insert first` / `insert last` | Inside `children`: where a new item goes. | Newest-first or oldest-first lists. |
@@ -177,7 +177,7 @@ Declare the item shape as an application-root `type` and the property as `Type[]
 - Root `remove with <Event>` deletes the whole instance; a later `from` for the same key creates it again.
 - Use the same key rule for removal as for creation: `remove with UserDeleted key userId`, or a `key` block naming every part.
 - Inside `children`, `remove with` removes one item and leaves the parent.
-- `remove via join on <Event>` is for children whose related entity disappears. At the root it parses but is not executed; do not rely on it there.
+- `remove via join on <Event> [key <expr>]` works only inside `children`, never inside a `nested` object. It removes, from every parent, the children whose identity equals the removal event's key (its event source id, or the explicit `key`). At the projection root it parses and validates, but Chronicle does not delete root instances through it, and `screenplay test` refuses the whole projection (`UnsupportedProjectionBlock`), so every specification that depends on that projection is reported unsupported. A `join` only copies values; it never cascades a deletion. To delete a root row, use `remove with <Event>` on an event that carries that row's own key. When rows must disappear with a related entity, model them as `children` identified by that entity's key and use `remove via join on` its deletion event.
 
 ## Variants
 

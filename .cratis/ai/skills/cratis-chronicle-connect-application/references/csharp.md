@@ -47,7 +47,9 @@ using Cratis.Chronicle.Registrations;
 
 var store = await client.GetEventStore("dispatch", "test-east");
 var registered = await store.WaitForRegistration(TimeSpan.FromSeconds(30));
-if (!registered.IsSuccess) throw new InvalidOperationException("Registration failed", registered.Failure);
+if (!registered.IsSuccess)
+    throw new InvalidOperationException(
+        $"Registration failed: {string.Join(", ", registered.Failures.Select(_ => _.ArtifactType.Name))}", registered.Failure);
 var id = EventSourceId.New();
 var write = await store.EventLog.Append(id, new ParcelAccepted("Dock A"));
 if (!write.IsSuccess) throw new InvalidOperationException("Append failed");
@@ -60,7 +62,7 @@ if (here.Count != 1 || elsewhere.Count != 0) throw new InvalidOperationException
 public record ParcelAccepted(string Dock);
 ```
 
-`store.Registration` is the current snapshot. A wait expiring throws `TaskCanceledException`; a completed failure returns an outcome. Inspect `Failure` before retrying. Neither connection nor successful registration proves an observer processed the write. The health check tests connectivity and registration without appending; with automatic registration off it can be healthy on connectivity alone. To prove an observer caught up, use `cratis-chronicle-inspect-observer`; for real appends, constraints and transactions use `cratis-chronicle-record-event`.
+`store.Registration` is the current snapshot. A wait expiring throws `TaskCanceledException`; a completed failure returns an outcome. `IsSuccess` can be false while `Failure` is null: `Failure` is an exception that ended the whole run, and `Failures` lists the individual artifacts that did not register (each with `ArtifactType` and its `Failure`), so report both before retrying. When reading `store.Registration` directly, check `IsRegistering` too; while it is true the other members describe the previous run. The outcome covers projections and model-bound read models only, not reactors or reducers: wait for those with `store.Reactors.WaitTillSubscribed<T>()` / `WaitTillActive<T>()` (`Cratis.Chronicle.Reactors`) or the `store.Reducers` equivalents (`Cratis.Chronicle.Reducers`). Never gate on `IConnectionLifecycle.IsConnected`. Neither connection nor successful registration proves an observer processed the write. The health check tests connectivity and registration without appending; with automatic registration off it can be healthy on connectivity alone. To prove an observer caught up, use `cratis-chronicle-inspect-observer`; for real appends, constraints and transactions use `cratis-chronicle-record-event`.
 
 Discovered `ICanSeedEvents` implementations run as the last registration step, after observers are registered. Scope tenant-specific seed data with `builder.ForNamespace("test-east")` inside `Seed`; unscoped entries apply to every namespace. Seeding is not a readiness gate: a seeder that fails to activate or run is logged and registration still succeeds, so verify seeded history by reading it. `cratis-chronicle-record-event` owns writing seeders.
 

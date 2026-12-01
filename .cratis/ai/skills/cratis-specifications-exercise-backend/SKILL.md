@@ -1,6 +1,6 @@
 ---
 name: cratis-specifications-exercise-backend
-description: Use when a spec must prove an Arc command or query pipeline outcome, Chronicle appends or refusals, projection or reducer state, reactor or occurrence effects, or a running kernel guarantee. Not for Arc Node.js or JVM in-process pipeline setup, direct decisions without a pipeline, or UI specs. For Node.js and the JVM, use this skill for Chronicle-specific proofs and real-store integration.
+description: Use when a spec must prove an Arc command or query pipeline outcome, Chronicle appends or refusals, projection or reducer state, reactor or occurrence effects, a running kernel guarantee, or an assembly-wide check that every command's handler and validator dependencies are registered without executing any command. Not for Arc Node.js or JVM in-process pipeline setup, direct decisions without a pipeline, or UI specs. For Node.js and the JVM, use this skill for Chronicle-specific proofs and real-store integration.
 compatibility: Requires the test runner the application already uses and the Arc or Chronicle testing package released for its SDK.
 ---
 
@@ -199,7 +199,7 @@ Where supported: append events and read the nodes and edges graph projections bu
 - **Fixture configuration**: where supported, replace host services such as an external dependency, list the artifacts a context registers instead of discovering them, and keep a spec-only artifact out of discovery.
 - **Stored state**: where supported, read the persisted event store or read-model database directly, and revise or redact stored events to prove how the application reacts.
 - **Fixture failures**: a kernel that stopped or a host that could not start fails every later spec the same way. It is an environment fault: fix the cause and rerun; do not retry the spec.
-- **Keep them few and separate**: put these specs in their own project so unit and filtered runs never start infrastructure. Start the expensive host once per fixture, isolate state per spec, and bound every wait and every cleanup with a timeout.
+- **Keep them few and separate**: put these specs in their own project so unit and filtered runs never start infrastructure. Start the expensive host once per fixture, isolate state per spec, and bound every wait and every cleanup with a timeout. For a database server or container that no Chronicle fixture provides, C# specs start it once per session and lease an isolated part per spec with Cratis Specifications shared resources; see `cratis-specifications-isolate-behavior`.
 
 ## Read your SDK reference
 

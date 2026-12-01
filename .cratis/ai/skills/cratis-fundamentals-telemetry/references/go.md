@@ -25,7 +25,8 @@ ctx = correlation.WithID(ctx, id)
 logger.InfoContext(ctx, "invoice exported", "correlationId", correlation.FromContext(ctx).String())
 ```
 
-- `correlation.ID` is `concepts.UUID`. `FromContext` returns the zero UUID when none is set; it never generates one. Test with `IsZero()`.
+- At ingress (your own `net/http` middleware), parse incoming header text with `concepts.ParseUUID` (dashed 8-4-4-4-12 form only) and handle its error (reject or replace, as the boundary decides). It accepts the all-zero UUID, which `correlation.FromContext` cannot tell from an absent ID, so treat a parsed zero ID (`id.IsZero()`) like a missing one; generate one with `concepts.NewUUID` when none arrives, and check its error. Derive from the request's own context, `r.WithContext(correlation.WithID(r.Context(), id))`, never `context.Background()`, so cancellation and deadlines survive.
+- `correlation.ID` is `concepts.UUID`. `FromContext` returns a single `ID`, the zero UUID when none is set; it never generates one. Test with `IsZero()`. There is no presence result: absence and an explicit zero both read as zero, so a boundary that must tell them apart tracks presence itself.
 - `WithID` returns a derived context and leaves the parent unchanged. Setting the zero UUID hides an inherited ID.
 - Both functions panic on a nil context.
 - The Fundamentals package reads no headers and generates nothing: parsing an incoming header and choosing a fallback is the caller's job (Arc's package adds that for HTTP).

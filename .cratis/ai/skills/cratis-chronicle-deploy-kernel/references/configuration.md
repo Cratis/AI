@@ -93,6 +93,30 @@ registers a changed definition; for projections also a kernel start), or, for
 a webhook, when its recovery probe succeeds. Finishing a replay or a watchdog
 check does not end it.
 
+### Removing observers no client uses
+
+A renamed or deleted reactor or reducer keeps its observer, state, failed
+partitions and jobs in Chronicle. Set `observers.unseenRemovalEnabled` (default
+`false`) to remove client-declared reactors and reducers once no client has
+been subscribed to them in any namespace for `observers.unseenRemovalAfter`
+(default 7 days; zero or less also means 7 days). Every silo sweeps once per
+`observers.unseenRemovalSweepInterval` (default 1 hour).
+
+- A removed observer that comes back registers as new and handles the whole
+  history again, so a reactor's side effects repeat. Set the period above the
+  longest expected client absence, or leave the feature off.
+- Projections, webhooks, event store subscriptions and kernel observers are
+  never removed, and a reducer's read-model data is kept.
+- An observer is skipped while subscribed, while not disconnected (replaying,
+  catching up, quarantined), and while it has failed partitions or unfinished
+  jobs. Resolve those first.
+- An observer with no recorded last-seen time gets its clock started by the
+  first sweep, so it is removed only a full period later.
+- Confirm each removal through its `Information` log (event store, namespace,
+  observer id) and the `chronicle.observers.unseen_removed` metric. Silos
+  sweep without coordinating, so one removal can be logged and counted by
+  more than one silo.
+
 ## Per-observer retry overrides
 
 `observerRetryOverrides.<observer-id>` replaces any of `maxRetryAttempts`,
@@ -145,11 +169,35 @@ Raising it adds no parallelism; it only keeps enough steps loaded that short ste
 | Setting | Default | Change it when |
 | --- | --- | --- |
 | `readModels.maxBatchSize` | 500 | Replay writes to the sink should be batched smaller or larger |
-| `readModels.replayedVersionsToKeep` | 1 | More or fewer previous versions of a replayed read model should be kept for reverting |
+| `readModels.replayedVersionsToKeep` | 1 | More or fewer previous versions of a replayed read model should be kept for reverting. `snapshotsToKeep` is an alias |
 
-A replay builds the new version beside the live one and switches when it has
-caught up; the previous version is kept as a revert container up to the
-configured count.
+A replay builds into `replay-<container>`, promotes it when it has caught up,
+and renames the previous container to `<container>-<yyyyMMddHHmmss>-<guid8>`
+(a revert container). Each completed replay is recorded as an occurrence.
+
+- Retention counts occurrences per event store, namespace and read model, and
+  runs only when the next replay of that read model starts (read models owned
+  by the kernel use `0` and run it again after promotion). There is no
+  age-based, startup or scheduled pass, so up to `replayedVersionsToKeep` + 1
+  tracked revert containers can exist, and one for a read model that is never
+  replayed again stays. An empty replay creates no revert container but still
+  records an occurrence that takes a retention slot, so the previous real
+  revert container can be deleted sooner than the count suggests.
+- Chronicle never removes a revert container from a replay that ended with
+  failed partitions (that replay is not recorded), or a leftover
+  `replay-<container>` (only the next replay of that read model clears it;
+  never drop it while that read model replays).
+- To reclaim untracked revert containers, delete them by hand. List the
+  tracked container and revert container names with
+  `cratis chronicle read-models occurrences <type>` (or the
+  `replayed-read-models` collection on MongoDB, `ReplayedReadModels` table on
+  SQL). Delete only a container named `<container>-<yyyyMMddHHmmss>-<guid8>`
+  that is not listed. Some SQL databases shorten long table names, so a
+  physical name may not match the recorded one: match those tables by hand,
+  not by exact name, and keep any you cannot match with certainty. Never
+  delete the live container.
+- `rollbackWindow` and `maxFollowingRetiredGenerations` belong to projection
+  generations and do not affect this retention.
 
 ## Events
 

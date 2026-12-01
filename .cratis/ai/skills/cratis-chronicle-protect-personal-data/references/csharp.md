@@ -82,7 +82,7 @@ Check the expected field paths on the affected event and query the view afresh; 
 
 Only after independent approval for **future** personal data: `await eventStore.PII.AllowNewEncryptionKeyFor(technicianId.ToString());`. Never do this automatically on refusal to provision. A new key cannot release earlier ciphertext.
 
-To redact event content instead, use `await eventStore.EventLog.Redact(sequenceNumber, reason);` or `await eventStore.EventLog.Redact(orderId, reason, typeof(TechnicianAssigned));`. Omitting the type filter on the latter targets the entire source. Redaction removes event content and retained causation property values, not the subject's key.
+To redact event content instead, use `await eventStore.EventLog.Redact(sequenceNumber, reason);` or `await eventStore.EventLog.Redact(orderId, reason, typeof(TechnicianAssigned));`. Omitting the type filter on the latter targets the entire source. Redaction removes event content and retained causation property values, not the subject's key. The stored event keeps its position and becomes an `EventRedacted` marker (`Cratis.Chronicle.Events`). To clear derived state, add an `EventRedacted` handler to the reducer or reactor that already handles the original event type; a reducer returns `null` to remove the model. Then verify the removal. The marker, what it keeps and the observer rules are in the history reference of `cratis-chronicle-record-event`.
 
 ## Not supported in this SDK
 

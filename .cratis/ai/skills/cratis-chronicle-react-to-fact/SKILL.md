@@ -43,7 +43,7 @@ Use the project's reference for the supported form of each operation.
 
 **Replay and effects**
 
-- Start at tail — skip existing facts only on first registration in a namespace; it does not suppress explicit replay.
+- Start at tail — skip existing facts only on first registration in a namespace. It never moves an observer that already has a saved position and does not suppress explicit replay. Both kernel and client must support it; a kernel that predates it ignores the request and the new subscription catches up from the beginning, so upgrade the kernel first, then the client. Changing the subscription's identity makes a new observer that starts at the tail again, skipping anything the old one had not handled.
 - Replay exclusion — disable replay for the whole observer or skip selected handlers when replay must not repeat their effects.
 - Replay override — substitute a replay handler for the ordinary handler of that type, or bind a replay-only event type; ordinary handlers otherwise run unless excluded.
 - Replay lifecycle — receive begin/end notifications for the replay or a partition when rebuilding auxiliary state.

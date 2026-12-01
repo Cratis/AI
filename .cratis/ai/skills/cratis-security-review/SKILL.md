@@ -32,7 +32,7 @@ In an orchestrated or pull-request review, run security as the final gate. Worki
 
 - General correctness and maintainability: `cratis-code-review`. Scalability and resource limits: `cratis-performance-review`.
 - Implementing a control: `cratis-arc-authorize-request`, `cratis-arc-isolate-tenant`, `cratis-chronicle-protect-personal-data`, `cratis-arc-host-application`, `cratis-arc-expose-mcp-operation`, `cratis-chronicle-constrain-append`, `cratis-chronicle-protect-decision`.
-- Secret storage and environment configuration: `cratis-environments-and-secrets`.
+- Secret storage and environment configuration, including a secret passed on a `cratis` command line, a plain-text entry in a committed environment file, or a value revealed with `--show-secret`: `cratis-environments-and-secrets`.
 
 ## How the runtime behaves
 

@@ -33,7 +33,7 @@ Choose live delivery only when the view must follow changes. Return the provider
 - **Route:** prefer the conventional API prefix, package/namespace segments and query name; override prefix, segments skipped, inclusion of name or explicit path only for an established contract. Do not give two queries the same route.
 - **Verb:** GET binds query-string arguments; QUERY carries `arguments`, `paging` and `sorting` in a body. Prefer QUERY for structured or URL-sensitive values; automatic preference permits fallback where supported. The host must enable the verb, including in CORS.
 - **Request reader:** customize verb-specific decoding only for a nonstandard request contract; do not implement a reader for an ordinary search predicate.
-- **Alternative endpoint:** use a controller when an existing HTTP contract requires custom response or routing; use an explicit low-level definition when generated discovery is unavailable. Do not assume either has model-bound proxy or pipeline parity.
+- **Alternative endpoint:** use a controller when an existing HTTP contract requires custom response or routing; use an explicit low-level definition when generated discovery is unavailable. Do not assume either has model-bound proxy or full pipeline parity. Where the SDK wraps controller queries, they still get the result envelope and read-model interceptors; only an explicit native-response opt-out bypasses both.
 - **MCP tool:** publish a finite query as a scoped tool for agent callers with `cratis-arc-expose-mcp-operation`; streaming queries are refused as tools. C#-only.
 - **Transport metadata:** distinguish a request/response result from an observable result when return-type inference is insufficient.
 
@@ -45,7 +45,7 @@ Choose live delivery only when the view must follow changes. Return the provider
 - **Filters:** apply cross-cutting admission checks through the pipeline; keep access checks ahead of validation that could disclose protected information.
 - **Renderer:** convert a provider-owned result to items and a count; filter before counting, sort before paging, and never cut an already paged result twice.
 - **Interceptor:** transform each returned read model after rendering, including on live delivery; use the configured compliance integration rather than returning raw protected storage documents.
-- **In-process execution:** invoke the pipeline by query identity and request to exercise admission, execution and result processing without HTTP. A direct method call tests only read logic.
+- **In-process execution:** invoke the pipeline by query identity and request to exercise admission, execution and result processing without HTTP. A direct method call tests only read logic. A server-rendered screen reads snapshot and live queries in process through the SDK's screen binding where one ships (your language reference names it): it takes the outcome from the bound result, never infers denial from empty data, and needs no HTTP self-calls or hand-written refresh handlers.
 - **Envelope:** inspect success, authorization, validation, exceptions, readiness and paging before using data. Use correlation identity for diagnostics. Ready empty data is different from not ready, invalid input, retryable unavailability or a failed read.
 
 ### Live delivery

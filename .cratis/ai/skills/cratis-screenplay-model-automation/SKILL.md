@@ -35,7 +35,7 @@ Prefer a reaction that **invokes a command** over one that produces events direc
 
 1. Put the reaction in its own `slice Automation <Name>`, with one `when <Event>` trigger per fact it follows.
 2. Select only the event values it needs, on the lines under the trigger. Address the triggering event's source with `$eventSourceId`.
-3. `invokes <Command>` with every required input mapped. When the command is gated by `authorize`, declare `runs as system role "<Role>"` with exactly the roles its policy requires.
+3. `invokes <Command>` with every required input mapped. When the command is gated by `authorize`, declare `runs as system role "<Role>"` with exactly the roles its policy requires. The Arc reactor that realizes it carries the same roles in `[ExecuteCommandsAsSystem("<Role>")]` (Stage renders it; add it to a hand-written reactor); without it, a role gate denies the command.
 4. Make repetition safe: give the command a constraint that refuses a duplicate, and handle only that refusal with `on refused by constraint <Name>` + `acknowledge`.
 5. Test the normal handoff, duplicate refusal and acknowledgement separately. Check the target before relying on its commit or retry behavior.
 

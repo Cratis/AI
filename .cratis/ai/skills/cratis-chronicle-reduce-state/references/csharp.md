@@ -6,6 +6,7 @@
 - Common mistakes
 - Method rules
 - Separate reducer class
+- Redacted events
 - Id, event sequence and active flag
 - Passive read model
 - Filters
@@ -73,7 +74,7 @@ Read the result through the read-model API (`cratis-chronicle-project-view` and,
 
 ## Separate reducer class
 
-Use `IReducerFor<TModel>` when the model is a shared contract that should not own the fold, or when instance replay notifications are needed. Method names are free; dispatch is by the first parameter.
+Use `IReducerFor<TModel>` when the model is a shared contract that should not own the fold, or when instance replay notifications are needed. Method names are free; dispatch is by the first parameter. Exactly one instance method, public or non-public, is bound per event type: public wins over non-public, then more parameters, then ordinal name. An instance helper shaped like a reducer method (event first, read model second, optional `EventContext`, returning the model, its nullable form or a `Task` of it) competes too: it replaces the fold when it is public and the fold is not, when it has more parameters at the same accessibility, or when its name sorts first ordinally at equal accessibility and parameter count. Keep such helpers static or give them a different parameter shape.
 
 ```csharp
 using Cratis.Chronicle.Reducers;
@@ -88,6 +89,16 @@ public class AccountBalanceReducer : IReducerFor<AccountBalance>
 ```
 
 Same rules as above, except that methods are instance methods, the class may take constructor dependencies, and a method returning bare `Task` removes the instance. A model built by an `IReducerFor<T>` must not also declare static `Reduce` methods.
+
+## Redacted events
+
+When an event is redacted, a reducer class that handles its type can also handle `EventRedacted` (`Cratis.Chronicle.Events`) to sanitize the derived state, or return `null` to remove it:
+
+```csharp
+public AccountBalance? Redacted(EventRedacted redacted, AccountBalance? current, EventContext context) => null;
+```
+
+The marker reaches the reducer only for positions of event types it already handles. Redaction requests replay of replayable reducers, so the handler runs when the reducer reads that position.
 
 ## Id, event sequence and active flag
 

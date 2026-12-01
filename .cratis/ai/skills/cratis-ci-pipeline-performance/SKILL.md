@@ -1,6 +1,6 @@
 ---
 name: cratis-ci-pipeline-performance
-description: Use when a GitHub Actions workflow in a Cratis repository is slow, waits for runners, wastes runner minutes or keeps failing, rerunning or cancelling, or before adding a cache, shard, path filter, concurrency group, runner label or shared Cratis workflow to speed one up. Not for checking whether an expected run passed (use `cratis-engineering-ci-gates`), application runtime performance (use `cratis-performance-review`) or release labels and notes (use `cratis-platform-prepare-release-pr`).
+description: Use when a GitHub Actions workflow in a Cratis repository is slow, waits for runners, wastes runner minutes or keeps failing, rerunning or cancelling, or before adding a cache, shard, path filter, concurrency group, runner label or shared Cratis workflow to speed one up. Also when pull-request CI should run only the .NET tests a change can reach with `cratis affected` (rollout, committed coverage maps, full-run triggers and mapped paths). Not for checking whether an expected run passed (use `cratis-engineering-ci-gates`), application runtime performance (use `cratis-performance-review`) or release labels and notes (use `cratis-platform-prepare-release-pr`).
 license: LICENSE
 ---
 

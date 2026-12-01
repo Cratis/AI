@@ -510,7 +510,7 @@ Paths are relative to the root of `chronicle.json`. `[]` denotes each array elem
 ## authentication
 
 - `enabled` — Whether authentication is enforced.
-- `enforceAdministratorPolicyForOperations` — Whether to enforce administrator authorization for System-store operational recovery.
+- `enforceAdministratorPolicyForOperations` — Whether to enforce administrator authorization for kernel-scoped administrator-policy operations instead of auditing would-be denials. System-store operations and administrator management always require an administrator.
 - `enforceDestructiveOperations` — Whether to refuse non-administrators the destructive operations: compliance key deletion and key re-allowance that would reach event stores other than the requested one, and the destructive System-store operational recovery operations.
 - `enforceStoreEntitlements` — Whether to enforce explicit event store entitlements.
 - `authority` — The authentication authority URL.

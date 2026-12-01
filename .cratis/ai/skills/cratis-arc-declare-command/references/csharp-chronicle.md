@@ -130,9 +130,15 @@ Source identity, stream selection and concurrency are separate decisions. Add st
 | Declaration | Effect |
 | --- | --- |
 | `[EventSource<TSource>]`, optionally with a stream name (`Cratis.Arc.Chronicle.Commands`) | Routes the command through a registered event source definition; the definition supplies the source type, validates the stream and declares the concurrency dimensions. The default when definitions are used. |
-| `[EventStreamId("{A}:{B}")]` | Stream ID from a literal or from command properties. |
-| `ICanProvideEventStreamId` | Stream ID computed in code. Combining it with a valued `[EventStreamId]` throws `AmbiguousEventStreamId`. |
+| `[EventStreamId("{A}:{B}")]` | Stream ID from a literal or a template over command properties. The default when the ID combines command properties. |
+| `ICanProvideEventStreamId` | Stream ID that needs real code beyond joining properties. Combining it with a valued `[EventStreamId]` throws `AmbiguousEventStreamId`. |
 | `[EventStreamType("name")]`, `[EventSourceType("name")]` | String metadata for commands that do not use definitions. Do not combine with a contradicting definition. |
+
+Template parts format strings unchanged, enums by name, `DateOnly` as `yyyy-MM-dd`, `DateTime`, `DateTimeOffset` and `TimeOnly` in round-trip `O` form, `TimeSpan` as `c`, and other formattable values with the invariant culture; concepts format their inner value. `{{` and `}}` escape braces. Arc refuses unknown properties, null or blank parts, malformed braces and a resolved ID that is empty or `Default`. Templates interpolate only on Arc commands; on a Chronicle reactor the same attribute value is literal.
+
+To compute the same ID outside the pipeline (a read endpoint, a seed, a spec), call `EventStreamIdTemplate.ResolveFor(command)` (`Cratis.Arc.Chronicle.Commands`) instead of repeating the join. It resolves the attribute or the provider interface exactly as the pipeline does and returns null when neither declares an ID; `EventStreamIdTemplate.Resolve(template, command)` resolves a given template.
+
+`concurrency: true` on `[EventSourceType]`, `[EventStreamType]` or `[EventStreamId]` adds that dimension to the concurrency scope Arc declares, always together with the target event source ID. Without any flag, the default optimistic check still narrows by the routing metadata, and flagging only some attributes can widen the check compared with that default. Neither guards a decision that read state; for that use a stream decision (below) or `cratis-chronicle-protect-decision`.
 
 Per-event routing overrides the command for one event: `new EventForEventSourceId(id, fact) { EventStream = "Archive" }` selects another stream on the command's definition; setting `EventSource = typeof(OtherDefinition)` selects another definition and its own stream. Neither changes the route used to load command dependencies.
 
@@ -165,6 +171,8 @@ Use `ICanProvideSubject.GetSubject()` on the command for a compliance identity k
 
 - `[EventTag("account", nameof(AccountId))]` tags from an input; `[EventTag("origin", Value = "import")]` adds a constant.
 - For computed tags implement `ICanProvideEventTags.GetEventTags()` on the command, e.g. `=> [new NamedTag("channel", Channel)]`. For a convention shared across commands implement `ICanProvideCommandEventTags.GetEventTags(object command)` on a discovered service; return an empty sequence when not applicable.
+- Arc discovers command tag providers by convention and resolves them from the command's service scope, so they may inject scoped tenant or user services. Keep them transient or scoped; a singleton must not capture request values. They run once per command at the first returned-event append, after authorization and validation, and never for validation-only calls or commands that return no events.
+- Every command tag source (attributes, `ICanProvideEventTags`, providers, returned `EventTags`) applies only to events the handler returns. Aggregate-root commits and events appended directly to an event log or sequence get none of them; a direct append must pass its own named tags.
 - Return `(fact, new EventTags(new NamedTag("batch", batchId)))` to tag all returned events after handling. Set `NamedTags = [new NamedTag("leg", "credit")]` on an `EventForEventSourceId` to tag only that event. Arc merges by name/value pair at append, not during preflight.
 - For explicit guards, return `new EventsWithConcurrencyScopes(events, [new(label, new ConcurrencyScope(expected, EventSourceId: accountId))])`: use the expected revision for the exact history read, and a meaningful nonempty scope label. A label identifies a guard; it does not select the history.
 

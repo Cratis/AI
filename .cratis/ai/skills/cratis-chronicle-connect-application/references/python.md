@@ -23,7 +23,8 @@ def check_production_uri(uri: str) -> list[str]:
 ```
 
 - A string without credentials parses to the well-known development credentials. Only a development kernel accepts them, so a production check rejects them.
-- `skip_tls_validation` is `True` unless the string contains `skipTlsValidation=false`, so a production check requires it to be `False`. It controls certificate verification, not whether TLS is used.
+- `skip_tls_validation` is `True` unless the string contains `skipTlsValidation=false`, so a production check requires it to be `False`. `options.tls` is always `True`, so it says nothing about certificate verification; check `skip_tls_validation` only.
+- Percent-encode reserved characters such as `:` (`%3A`) and `@` (`%40`) in the client id and secret; an unencoded `:` in the secret raises `IncompleteCredentialsError`.
 - Report the parsed options or the error, never the input string: `str(options)` masks the secret and error messages do not contain it.
 
 The fields, defaults and error types are listed in the Python reference of `cratis-chronicle-select-client`.

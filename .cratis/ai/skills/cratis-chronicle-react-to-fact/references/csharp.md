@@ -1,6 +1,6 @@
 # Handle a committed event in C#
 
-Reference `Cratis.Chronicle` in the connected backend. Use a registered event type as the first parameter of a public method on a concrete `IReactor` in a discovered assembly. Names below are illustrative. Register application dependencies such as `services.AddScoped<ICarrier, Carrier>();` in the host; Chronicle discovers the reactor, not the carrier's receipt protocol.
+Reference `Cratis.Chronicle` in the connected backend. Write handlers as public instance methods on a concrete `IReactor` in a discovered assembly, with a registered event type as the first parameter. Names below are illustrative. Register application dependencies such as `services.AddScoped<ICarrier, Carrier>();` in the host; Chronicle discovers the reactor, not the carrier's receipt protocol.
 
 ```csharp
 using System.Threading.Tasks;
@@ -29,6 +29,10 @@ public class CarrierNotice(ICarrier carrier) : IReactor
 The receiver must atomically deduplicate the supplied `IdempotencyKey` with issuing the notice. Return its task: throwing reports failure; swallowing the exception acknowledges unfinished work. `delivery.Id` identifies the delivery across retries and replay. Name each independent operation separately. Don't use the parcel ID: two dispatches of the same parcel are distinct.
 
 Wait for `eventStore.Reactors.WaitTillSubscribed<CarrierNotice>()`, append a dispatch, and check for one notice. Interrupt acknowledgment after acceptance; redelivery must send the same key and leave one notice. If none arrives check registration, store, namespace, sequence, filters and failed partitions. `[StartAtTail]` skips existing history on first registration only; restart resumes progress. Without it, initial catch-up is normal.
+
+## One handler per event type
+
+The client binds one handler per event type, and separately one `[Replay]` handler. Every instance method, public or not, whose first parameter is that event type and that returns `void`, any `Task` (including `Task<T>`) or a claimed result is a candidate; the winner is public before non-public, then more parameters, then ordinal method name. Static methods are never candidates. A helper taking the event first can therefore silently replace the real handler: the handler never runs, and a helper returning a value no side-effect handler claims (e.g. `Task<string>`) fails the partition with `UnhandledReactorReturnValue`. Making the helper private is not enough: it still wins whenever no higher-priority method matches, for example after the handler is renamed or its signature changes. Keep helpers out of dispatch by passing the fields they need instead of the event, making them static, or moving them to a separate service.
 
 ## Configure the subscription
 

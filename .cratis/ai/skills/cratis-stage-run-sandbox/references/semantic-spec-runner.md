@@ -1,7 +1,7 @@
 # Run the model's specifications with the standalone runner
 
 The Stage specification runner is a container job, not a sandbox: it compiles the `.play` sources, executes the
-model's specifications with the semantic engine, writes one report and exits. It needs no session and no event
+model's specifications with the engine you choose, writes one report and exits. It needs no session and no event
 store, so use it in CI or whenever no sandbox is running. Inside a running session, the specification run
 endpoint gives the same report.
 
@@ -16,7 +16,7 @@ docker run --rm --pull=always -v /absolute/path/to/model:/model:ro -v /absolute/
 ## Arguments
 
 - `--engine semantic` - run executable specifications and write `stage-spec-run/1`. Pass it explicitly.
-- `--engine structural` - only for consumers of the structural consistency checks and GUID-keyed report; not behavioural evidence. `--slice <guid>` and `--spec <guid>` filter this engine only.
+- `--engine structural` - the default when `--engine` is omitted, including the image's default command; deprecated and scheduled for removal in the next major version. It checks model consistency, not behaviour, and writes the legacy GUID-keyed report; use it only for an existing structural-results consumer. `--slice <guid>` and `--spec <guid>` filter this engine only.
 - `--model <file-or-folder>` - one `.play` file, or a folder searched recursively and compiled as one application.
   A single file does not load its siblings.
 - `--output <file>` - where the report is written.

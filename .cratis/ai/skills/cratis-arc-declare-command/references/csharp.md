@@ -180,6 +180,8 @@ Failures when the state cannot be loaded. The first two are client-input failure
 
 A spec that only asserts "the command was refused" also passes on `DependencyUnavailable`, where no rule ran. Assert the specific rule failure.
 
+To catch an unregistered `Handle` or validator-constructor dependency for every command before anything invokes it, add a command wiring check over the command assembly (`cratis-specifications-exercise-backend` skill). It needs no host and runs no command.
+
 ## Server-generated values
 
 Let the server allocate a value only when the application, not the caller, owns it. The value type declares how it is made by implementing `IGeneratable<TSelf>` (`Cratis.Concepts`) with a static `New()`; the command asks for it as a `Handle` parameter.
@@ -233,6 +235,9 @@ public record ExpireAbandonedCarts(DateTimeOffset OlderThan)
 
 - Express presence separately from nullability: `required string Reason { get; init; }` requires the JSON property; use a validator to reject blank text. A positional `string? Note = null` models an optional note. For MCP schema descriptions use `[property: System.ComponentModel.Description("Customer-facing delivery note")]` on a record parameter.
 - A body Arc cannot construct the command from is refused as a validation result with reason `malformedRequest`, after the authorization checks that need no command instance. A denied caller still gets the authorization refusal.
+  - `members` holds the failing JSON path, camelCased per segment with array indices kept: `$.notBefore` becomes `notBefore`, `$.Items[2].When` becomes `items[2].when`. A root failure or a failure without a path has no member.
+  - The message is the fixed text "The request body could not be read or is not valid for this command."; parser details, converter messages and type names are never echoed. An `[ExplicitOffset]` refusal names the member instead: "DateTime command property 'notBefore' requires an explicit offset or Z."
+  - Clients branch on `reason` and `members`, not on the message text.
 - `[property: ExplicitOffset]` (`Cratis.Arc.Commands`) on a `DateTimeOffset`, `DateTime`, their nullable forms, or a concept wrapping them requires the wire value to carry an offset or `Z`. `DateOnly` is not supported.
   - Accepted: uppercase `T`, hours and minutes, optional seconds with up to seven fractional digits, then a `+hh:mm` or `-hh:mm` offset or uppercase `Z`, such as `2026-10-16T12:30+02:00` or `2026-10-16T10:30:00.5Z`. Refused: date-only text, a missing offset, lowercase `t` or `z`, more than seven fractional digits.
   - A `DateTimeOffset` keeps the supplied offset and tick precision. A `DateTime` is converted to UTC with `Kind == Utc`. A concept follows the type it wraps and serializes as a plain date-time string.

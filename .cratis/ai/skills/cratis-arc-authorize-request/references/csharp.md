@@ -1,5 +1,15 @@
 # C#: authorize an Arc command or query
 
+## Contents
+
+- Protect the operation
+- Register a policy or fallback
+- Custom authorization filter
+- Delegated (on-behalf) sessions
+- Common mistakes
+- Trusted background work
+- Not supported in this SDK
+
 Start with a mapped Arc operation and a host that validates credentials and supplies a `ClaimsPrincipal`. On ASP.NET Core configure the application's authentication handler and authorization services, and run authentication before authorization. An identity-details provider or a client-supplied owner ID is not proof of identity. Names below are illustrative.
 
 ## Protect the operation
@@ -79,6 +89,20 @@ For a rule that attributes and policies cannot declare, or one shared by many op
 - Queries: implement `IAuthorizationQueryFilter`. `Task<QueryResult> OnPerform(QueryContext context)` returns `QueryResult.Unauthorized(context.CorrelationId, "reason")` or `QueryResult.Success(context.CorrelationId)`.
 
 A filter returns Arc's `CommandResult` or `QueryResult`, not an `AuthorizationResult`; that type is what a command's `Handle` returns for a refusal it decides itself. See [Filter, row and delivery examples](csharp-query-security.md) for complete filters, row narrowing and live-delivery guards.
+
+## Delegated (on-behalf) sessions
+
+In an on-behalf session the current principal is the represented user. `[Authorize]`, `[Roles]` and policies evaluate only that user; the actor's roles never count and are never merged into the user's. When a rule concerns the person acting, for example only staff with a given role may act for someone, check the actor explicitly in a policy or authorization filter. `principal.GetActor()` (`Cratis.Arc.Identity`) returns the acting `ClaimsIdentity`, or `null` outside a delegated session; `principal.IsActedOnBehalfOf()` tests for one. The actor's roles are `ClaimTypes.Role` claims:
+
+```csharp
+public sealed class ActingStaffOnly : IAuthorizationPolicy
+{
+    public ValueTask<bool> IsAuthorized(AuthorizationPolicyContext context, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(context.Principal.GetActor() is { } actor && actor.HasClaim(ClaimTypes.Role, "support"));
+}
+```
+
+This denies when there is no actor; allow `!context.Principal.IsActedOnBehalfOf()` explicitly if the operation is also open to users acting for themselves. Never copy actor roles onto the principal or read the raw on-behalf headers. With the Chronicle integration, events already record the actor as `causedBy` on behalf of the represented user, so events need no acted-by property for attribution.
 
 ## Common mistakes
 

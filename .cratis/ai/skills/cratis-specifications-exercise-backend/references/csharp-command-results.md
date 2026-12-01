@@ -123,6 +123,8 @@ A scenario proves one invocation. `CommandWiring` checks every command's declara
 CommandWiring.ShouldBeExecutableIn(scope.ServiceProvider, typeof(HoldParcel).Assembly);
 ```
 
+`CommandWiring` is in `Cratis.Arc.Testing.Commands`; no host is needed. Build a root provider with the application's ordinary registrations plus `ITypes`, the application's type universe: the one an Arc host registers, or in a plain spec a substitute whose `FindMultiple(typeof(IDiscoverableValidator<>))` returns the application's discoverable validators. Without `ITypes` the check reports a discovery problem instead of checking validators. `ChronicleCommandWiring` (`Cratis.Arc.Chronicle.Testing.Commands`) also needs the application's `IClientArtifactsProvider`. Create a scope in `Establish`, pass `scope.ServiceProvider`, and dispose the scope and root in `Destroy`.
+
 | Call | Use |
 | --- | --- |
 | `CommandWiring.ShouldBeExecutableIn(services, assemblies)` | Check every concrete command in those assemblies |
@@ -134,7 +136,7 @@ CommandWiring.ShouldBeExecutableIn(scope.ServiceProvider, typeof(HoldParcel).Ass
 - A failed check throws `CommandsAreNotExecutable`; its `Problems` (also what `FindWiringProblems` returns) each carry `CommandType`, `Member`, `Parameter`, `Category`, `Guidance` and `Cause`. Follow the guidance; an empty selection or an assembly without commands is reported, never passed silently.
 - An `ICommandWiringRule` declares `CoveredResolverTypes` and implements `Inspect(CommandWiringParameter)`, returning `CommandWiringVerdict.NotApplicable`, `CommandWiringVerdict.Supported`, or `new CommandWiringVerdict(true, category, guidance)` for a failure. It inspects metadata only; it never calls the resolver.
 - It does not construct commands or run `Handle()`, `Provide()`, authorization or validation rules. Dependency factories and validator constructors do run: register test doubles for services whose activation has external effects.
-- The spec owns and disposes the provider and scope.
+- Passing proves declarations and activation, not behaviour, authorization or validation results; keep the command scenarios for those.
 - A value only known per invocation, such as a `Provide()` result or a context-dependent generated value, is reported as needing context, not as proven.
 
 ## Setup errors and their fixes

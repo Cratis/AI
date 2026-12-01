@@ -126,6 +126,36 @@ the kernel uses to protect its token signing keys and stored secrets. A
 development image works without one; a production image requires it while the
 kernel issues its own tokens. A configured path that does not exist stops
 startup. Every node needs
-the same certificate. To rotate, make the new one current and list the old one
-under `encryptionCertificate.previous` so existing data stays readable. Back it
-up with the data; losing it makes protected state unreadable.
+the same certificate ring (the active certificate and its `previous` list); the
+ring loads at startup, so any change needs a restart. Back every certificate up
+with the data; losing one makes what it protected unreadable.
+
+Overwriting the file at `certificatePath` with a new key pair is not a
+rotation: nothing is left that can decrypt what the old key protected. A PFX
+shared with TLS turns every TLS renewal into a rotation, so keep the old file
+and list it under `previous`, or use a separate encryption certificate. Finish
+any rolling upgrade before rotating: a webhook credential written by an
+upgraded node carries a key id that older nodes cannot read. To rotate:
+
+1. Issue the new file without overwriting the old one; back up both files and
+   their passwords. Give it a later expiry than the old certificate: the
+   kernel's own token authority issues tokens with the ring certificate that
+   expires last, not the active one.
+2. Make the new certificate active, list the old one under
+   `encryptionCertificate.previous`, and restart every node with the identical
+   ring.
+3. Before retiring the old certificate, read
+   `GET /diagnostics/encryption-certificates` (authenticated) on every node:
+   `previousCertificatesInUse` must be `false` and
+   `canRetirePreviousCertificates` `true`. The report covers only Data
+   Protection keys. A webhook credential moves to the active certificate only
+   when the credential itself is changed, so rewrite every webhook credential
+   written before the rotation. Do not rely on logs instead: Chronicle warns
+   once per previous certificate per process, naming only its key id, and
+   only when it reads such a value, so no warning proves nothing. Also allow
+   for tokens issued under the old certificate.
+4. Remove the `previous` entry and restart every node. Keep the file in the
+   backup set while any backup needs it.
+
+Expiry alone is no reason to remove a previous certificate: it can still
+decrypt.

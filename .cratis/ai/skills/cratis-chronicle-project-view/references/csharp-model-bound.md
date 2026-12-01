@@ -59,7 +59,7 @@ public record OrderPayment([Key] Guid Id, decimal Amount);
 | `[SetFrom<TEvent>]` | Set from the event property with the same name. Pass `nameof(TEvent.Other)` when the names differ. |
 | `[SetFrom<TEvent>(SetOnce = true)]` | First value wins; later events leave it. A cleared (null) value can be set again. |
 | `[SetValue<TEvent>(value)]` | Set a constant when `TEvent` occurs. `null` clears. |
-| `[SetFromContext<TEvent>(nameof(EventContext.Occurred))]` | Set from event context (occurred, sequence number, correlation id, caused-by). Without an argument it uses the context property named like the member. Also takes `SetOnce`. |
+| `[SetFromContext<TEvent>(nameof(EventContext.Occurred))]` | Set from event context (occurred, sequence number, correlation id, caused-by). Without an argument it uses the context property named like the member. The path can end in an ISO date part: `"Occurred.WeekYear"`, `"Occurred.Week"`. Also takes `SetOnce`. |
 | `[SetFromEventSourceId<TEvent>]` | Set from the event source id. Also takes `SetOnce`. |
 | `[AddFrom<TEvent>]`, `[SubtractFrom<TEvent>]` | Add or subtract the numeric event property with the same name, or the named one. |
 | `[Increment<TEvent>]`, `[Decrement<TEvent>]` | Plus or minus one per event. |

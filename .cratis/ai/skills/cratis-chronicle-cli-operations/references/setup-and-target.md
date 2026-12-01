@@ -48,13 +48,16 @@ The connection string resolves in this exact order:
 3. the active context's server in `~/.cratis/config.json`
 4. `chronicle://localhost:35000`
 
-`auth=none` tells the CLI not to add credentials; use it only with an endpoint intentionally configured for anonymous access. Otherwise, embedded `user:pass@` or `apiKey=` takes precedence. With neither, the CLI tries a cached login token for its issuing server while valid (more than one minute before expiry), then the context client ID and secret, then the built-in development client. `disableTls=true` suppresses only the development fallback, not the earlier credential sources. Do not disable TLS on shared endpoints. The CLI does not restrict the fallback to localhost; acceptance depends
+Chronicle commands resolve credentials in this order:
+
+1. Credentials (`user:pass@`) or `apiKey=` embedded in the selected connection string, or `auth=none`, win. Use `auth=none` only with an endpoint intentionally configured for anonymous access.
+2. If the context has a saved login, it is the only stored credential considered. Its token is sent only to the single TLS endpoint, with the same TLS trust settings, that issued it, while valid (more than one minute before expiry). For any other target nothing is added and the context client ID and secret are not tried; stdout, including JSON, is unchanged apart from a once-per-process notice on stderr. An expired login for its own endpoint raises `LoginSessionExpired` (exit 4).
+3. With no saved login, the context client ID and secret, and failing those the built-in development client (TLS only), are used only when the selected connection matches the context's own endpoint and trust settings.
+
+Fix a mismatch by logging in to the selected server, using a separate context per server, or putting client credentials in the connection string; never copy tokens. Do not disable TLS on shared endpoints. The CLI does not restrict the development client to localhost; acceptance depends
 on the server's authentication configuration and registered clients, not its
 address. Development builds can register that client automatically; do not rely
-on a remote server rejecting it. An expired matching login without
-client credentials raises `LoginSessionExpired` (exit 4), not a silent fallback.
-A login belonging to another server is not sent; a once-per-process stderr
-notice explains the mismatch.
+on a remote server rejecting it.
 
 Use `cratis chronicle login <user>` (`--secret` or prompt), `chronicle logout`
 and `chronicle auth status -o json` (`tokenServer`, `loginMatchesServer`). Login

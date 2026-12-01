@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-evolve-event
-description: Use when changing the shape of a stored event while preserving history and deployed readers, deciding how to fix an event schema the release gate rejects, pinning the generation a reader receives, or carrying out an authorized repair of stored event history. Not for recording a different business fact (use cratis-chronicle-record-event) or migrating relational tables (use cratis-arc-migrate-relational-schema).
+description: Use when changing the shape of a stored event while preserving history and deployed readers, deciding how to fix an event schema the release gate rejects, pinning the generation a reader receives, or carrying out an authorized storage-level repair of stored generation representations that a migration cannot fix. Not for correcting a wrongly recorded event or removing its content (revise or redact through cratis-chronicle-record-event), recording a different business fact (use cratis-chronicle-record-event) or migrating relational tables (use cratis-arc-migrate-relational-schema).
 ---
 
 # Evolve a stored event
@@ -49,6 +49,8 @@ Run this only when consumers built against the previous generation keep reading 
 4. Read the old fixture through the new reader after backfill; verify its transformed values. For each replayable reader, replay from before both fixtures and check both outputs. If this fails outside the default event log, first establish whether the requested historical representation exists there.
 
 ## Authorized repair of stored history
+
+A wrong value in a recorded event is not a storage repair: revise that event through its event sequence where the SDK supports revision, otherwise append a correcting fact (`cratis-chronicle-record-event`). Revision keeps the original content and requests replay of affected replayable observers.
 
 Registering or editing a migration never replaces a representation that is already stored, so a wrong derived copy stays until repaired directly in storage. Do this only for an explicitly authorized correction that generation mapping cannot express; never rewrite history to roll back a reader.
 

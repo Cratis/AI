@@ -155,7 +155,7 @@ A QUERY request uses `Content-Type: application/json`, for example `{"arguments"
 
 For a different verb/format implement `IQueryRequestReader`. For example, a discoverable reader for a private gateway can declare `HttpMethod => "SEARCH"`, `EndpointNamePrefix => "Search"`, `RequestBodyType => typeof(SearchEnvelope)`, `IncludeInApiDescription => false`, and `ResponseCacheControl => "no-store"`. Its `Task<QueryRequest> Read(IHttpRequestContext context, IQueryPerformer performer)` decodes the format to `new QueryRequest(arguments, paging, sorting)` using the performer's parameter metadata. Use a distinct verb; disabling the QUERY verb in generated APIs filters out all non-GET readers.
 
-For an existing MVC contract, map an attribute-routed controller action instead, e.g. `[HttpGet("/status/permits"), AspNetResult] public IActionResult Status() => Ok(new { available = true });`. `[AspNetResult]` (namespace `Cratis.Arc`) requests native MVC responses; do not consume these as Arc query envelopes.
+For an existing MVC contract, map an attribute-routed controller action instead, e.g. `[HttpGet("/status/permits"), AspNetResult] public IActionResult Status() => Ok(new { available = true });`. `[AspNetResult]` (namespace `Cratis.Arc`) requests native MVC responses; do not consume these as Arc query envelopes. It also bypasses read-model interception.
 
 ## Observable sources
 
@@ -282,6 +282,12 @@ public class NormalizeZoneName : IInterceptReadModel<ParkingPermit>
 ```
 
 Return a replacement; items in a collection can be intercepted concurrently. Do not rely on the order of several interceptors for one model. A failing interceptor fails the result; the raw value is never sent.
+
+Interception runs wherever Arc processes the result: model-bound queries, ordinary controller GET actions Arc wraps, observable snapshots and each live emission.
+
+- For a wrapped controller GET, Arc picks `IInterceptReadModel<T>` by the type the action actually returns (the element type for a collection), not by the controller. A route that returns a different DTO needs an interceptor for that DTO.
+- An action or controller marked `[AspNetResult]` opts out of Arc result processing, so its response gets no envelope and no interceptors. To keep masking on such a route, remove the opt-out or serve the data from a model-bound query.
+- Verify the transformed output through every exposed route; a unit test of the interceptor alone does not prove a route applies it.
 
 ## Emission guards
 

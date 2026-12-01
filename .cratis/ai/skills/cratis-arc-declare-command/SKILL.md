@@ -41,6 +41,7 @@ Use the project's reference for the supported forms. Use optional mechanisms onl
 - **Composite outcome:** Combine effects and at most one response; use an explicit alternatives wrapper for mutually exclusive outcomes rather than returning an error-shaped success object.
 - **Declaration faults:** an unresolvable dependency, a requested state lookup without a command key, or more than one unconsumed return value is a programming error. It surfaces as an execution fault, not as validation feedback; fix the declaration rather than catching it.
 - **Refusal:** Return recognized validation feedback when the decision cannot proceed; put rules that should run on preflight in `cratis-arc-validate-command`.
+- **Exception failures:** a failure raised as an exception, such as an unavailable dependency or a state that needs an operator, stays a failure. Where the SDK offers exception response mapping (C# today; `cratis-arc-host-application`), give it a public status and constant error code; do not convert it into validation feedback or a successful result.
 - **Policy gates:** Set availability, authorization and validation policy where required; keep access control separate from ordinary validation (`cratis-arc-authorize-request`).
 - **Event return:** Return one fact or a batch for Chronicle; check the SDK’s atomicity boundary before targeting multiple sources.
 - **Event routing:** Select the source, source type, stream type and stream identity when defaults do not identify the history; supply explicit concurrency scopes when guarding that history.

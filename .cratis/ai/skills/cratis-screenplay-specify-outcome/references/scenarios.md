@@ -73,7 +73,7 @@ specification DenyingAGuest
 - With `command reads protected`, a missing instance is refused with the message `<ReadModel> does not exist.`
 - An empty `given caller` block supplies an unauthenticated caller. Omit the fixture for a gate consisting solely of one `anonymous` policy; other gates require a fixture.
 - `id "<id>"` supplies the caller identifier. `claim "<type>" = "<value>"` lines add claims to an explicit caller.
-- Seed `given readmodel <Example>` instead of replaying facts only when nothing builds the view from events, or to isolate this one decision in the reference runner. The example must be complete, including its key. A seeded view does not prove the projection.
+- For a policy that `reads` a view, seed the view with `given readmodel <Example>` beside the `given caller`: the scenario proves the authorization decision, not how the view is built. For a command's own `reads`, replay the declared facts as above, or seed the view when no declared fact builds it. Never invent events to build a view. A seeded example must be complete, including its key. A seeded view does not prove the projection, so replay the building facts in the view's own specification.
 
 ## Generated values and responses
 

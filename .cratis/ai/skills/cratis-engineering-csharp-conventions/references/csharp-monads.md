@@ -107,7 +107,7 @@ Prefer named factories if case types could overlap; choose distinct types for di
 | `GetError()` on those same types | Require the typed-refusal case. |
 | `TryGetException(out error)` on every `Catch` | Check for a captured exception and read it. |
 | `GetException()` on every `Catch` | Require the exception case. |
-| `RethrowError()` on every `Catch` | Propagate the captured exception; does nothing on success or typed refusal. |
+| `RethrowError()` on every `Catch` | Rethrow the captured exception with its original stack trace; does nothing on success or on a typed refusal, so a refusal needs its own branch. |
 | `Match(...)` on every type except plain `Result` | Fold all cases into one result. |
 | `Switch(...)` on every type except plain `Result` | Run one action for the active case. |
 

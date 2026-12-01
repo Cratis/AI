@@ -37,7 +37,7 @@ In a configured host inject `IEventLog` for the intended store/namespace; select
 
 | Check | Meaning | Response |
 | --- | --- | --- |
-| `HasConstraintViolations` (`ConstraintViolations`) | An append constraint refused the fact | Business refusal; report the named rule, do not retry |
+| `HasConstraintViolations` (`ConstraintViolations`) | An append constraint refused the fact, or the content does not match the type's registered schema (for example a missing required property) | Business refusal; report the named rule, do not retry. A schema refusal has `ConstraintType` `ConstraintType.Schema` (`Cratis.Chronicle.Events.Constraints`) and the failing JSON path in `Details["path"]`; `Errors` stays empty. Report the path and fix the producer of the content: the same payload is refused again |
 | `HasConcurrencyViolations` (`ConcurrencyViolation`) | A competing write moved the guarded history | Read again, decide again, then append |
 | `HasErrors` (`Errors`) | The kernel could not record it | With `IsRetryable`, retry unchanged after `RetryAfter`. A keyed append whose error starts with `IdempotencyKeyUnsettled` is also retryable although `IsRetryable` is false ([keyed appends](csharp-coordination.md)). Otherwise surface the failure |
 

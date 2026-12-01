@@ -68,6 +68,16 @@ A plain GET executes once. `Accept: text/event-stream` or a WebSocket upgrade on
 
 For lists the default hub mode includes snapshot and change set. `transferMode: "full"` sends snapshots only. `"delta"` starts with a snapshot; subsequent unordered, unpaged results with stable `id` fields send only `added`, `replaced`, `removed`. Ordered/paged results retain snapshots; unidentified items cannot be matched as replacements. Single items remain snapshots.
 
+### Consume from a Phoenix LiveView
+
+A LiveView reads queries in process. Add `use Cratis.Arc.LiveView, application: Parking.Arc` and, in `mount`, call `assign_observable(socket, :permit, Parking.Permits.Listing.Queries, :by_id, %{id: id})` for the `@observe` version of `by_id`, or `assign_query` with the same arguments for a one-shot read.
+
+- Arc attaches the hook that applies updates. Before the socket connects the call is a one-shot read, and once connected it subscribes. Write no `connected?` branch, PubSub subscription or `handle_info` for query updates. The `{:arc_notify, target}` messages above go to Arc's subscription process, not to the LiveView.
+- The data goes to the key, and the full `Cratis.Arc.QueryResult` goes to `:<key>_result` (here `:permit_result`). A failed or denied query still assigns `[]`, or `nil` for `many: false`. Decide denial or failure from the result assign (`Cratis.Arc.QueryResult.success?/1` and the result's `authorized?` and `authorization_failure_reason` fields), never from empty data.
+- The caller and tenant come from the socket assigns (for `assign_observable`, captured at subscription; see the LiveView reference for identity or tenant changes).
+
+For forms, identity, tenant changes and availability, read the LiveView binding reference (`references/elixir-liveview.md`) in the `cratis-arc-invoke-command` skill.
+
 ## Not supported in this SDK
 
 - No custom verb-specific request reader, separate low-level query definition or automatic controller discovery. Use the typed declaration; for a different HTTP contract use a separate Plug route without assuming proxy or pipeline parity.

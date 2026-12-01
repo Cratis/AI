@@ -91,6 +91,8 @@ public class BearerTokenAuthenticationHandler(ITokenValidator validator) : IAuth
 | Acting on behalf of | `OnBehalfOf:Enabled` with `Issuer`, `Audience`, `SigningKeys` | Support staff or an agent acts for a user. The represented user supplies roles; the actor is kept for audit, and with Chronicle is recorded as the cause of the events. |
 | Verified callers | `arc.WithVerifiedCallers(...)` | Agents and machine callers on a dedicated port; see `cratis-arc-expose-mcp-operation`. |
 
+Signed envelopes are accepted from 60 seconds in the past to 30 seconds ahead, so keep node and ingress clocks synchronized. Each nonce is accepted once per audience and key. Replay detection is per process (up to 100,000 live entries; a full cache rejects new requests) and is not shared across replicas or restarts, so give each replica its own key or route a caller to one replica when cross-replica replay matters. To rotate, add the new key alongside the old, switch the ingress to it, then remove the old key once its last envelopes have expired (about 90 seconds).
+
 For mutual TLS set `ForwardedIdentity:ClientCertificate:Required`, point `TrustedCertificateAuthoritiesPath` at a mounted PEM bundle and set `AllowedDnsNames` to exact peer DNS SANs. No system roots, wildcard names or CN fallback. `ReloadInterval` defaults to one minute. For delegation, set `OnBehalfOf:Service` if assertions must also match this service.
 
 A rejected forwarded credential leaves the request anonymous; it does not veto an earlier successful native authentication. Signature validity grants no roles, proves no tenant membership and authorizes nothing.
@@ -161,7 +163,7 @@ Both endpoints are anonymous in Development and need authentication elsewhere; `
 
 Inject `ICurrentPrincipalAccessor` (`Cratis.Arc.Authorization`) and read `Current`, a `ClaimsPrincipal?`. Use it, not identity details, for decisions about the caller.
 
-In an on-behalf session `Current` is the represented user, and `[Authorize]`, `[Roles]` and policies evaluate that user. The actor's roles never authorize. Read the actor with the `Cratis.Arc.Identity` extensions: `principal.GetActor()` returns the acting `ClaimsIdentity`, or null outside such a session; `principal.IsActedOnBehalfOf()` tests for one.
+In an on-behalf session `Current` is the represented user, and `[Authorize]`, `[Roles]` and policies evaluate that user. The actor's roles never grant the represented user access; to restrict by who is acting, check the actor explicitly (see `cratis-arc-authorize-request`). Read the actor with the `Cratis.Arc.Identity` extensions: `principal.GetActor()` returns the acting `ClaimsIdentity`, or null outside such a session; `principal.IsActedOnBehalfOf()` tests for one.
 
 ```csharp
 if (principals.Current is { } principal && principal.GetActor() is { } actor)

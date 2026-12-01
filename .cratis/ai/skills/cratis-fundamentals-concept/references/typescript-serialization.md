@@ -79,7 +79,7 @@ A subclass inherits the fields of its base classes, and a member it redeclares r
 
 ## Value types
 
-All travel as text. `Date` is the JavaScript built-in and is not imported; the others are exported from `@cratis/fundamentals`. Import everything from the package root; the `/json` and `/geospatial` subpaths expose the same converters and shapes.
+All travel as text. Each has a `toJSON()` that returns that text, so plain `JSON.stringify` (and a `fetch` body) writes the text. Plain `JSON.parse` or `response.json()` leaves a string; rebuild the instance with the type's `parse` (`new Date(text)` for `Date`), or declare a typed `@field` member and read it through `JsonSerializer` or Arc. `Date` is the JavaScript built-in and is not imported; the others are exported from `@cratis/fundamentals`. Import everything from the package root; the `/json` and `/geospatial` subpaths expose the same converters and shapes.
 
 | Type | Create | JSON text | Notes |
 | --- | --- | --- | --- |
@@ -87,9 +87,13 @@ All travel as text. `Date` is the JavaScript built-in and is not imported; the o
 | `Date` | `new Date(...)` | ISO instant | Built-in global; compare with `getTime()` |
 | `DateOnly` | `DateOnly.from(year, month, day)`, `DateOnly.parse('2025-03-01')`, `DateOnly.fromDate(date)` | `yyyy-MM-dd` | `year`, `month` (1 to 12), `day`, `toDate()`, `equals(other)`. `fromDate` and `toDate` use the local time zone |
 | `TimeOnly` | `TimeOnly.from(hour, minute, second?, millisecond?)`, `TimeOnly.parse('13:45:00')` | `HH:mm:ss`, with a fraction when there is one | `hour`, `minute`, `second`, `millisecond`, `equals(other)` |
-| `TimeSpan` | `TimeSpan.parse('1.02:30:00')` | `[-][d.]hh:mm:ss[.fffffff]` | Component and total properties such as `days`, `hours`, `minutes`, `seconds`, `totalHours`, `totalSeconds`, `ticks`. Create one only by parsing. No `equals`: compare `ticks` |
+| `TimeSpan` | `TimeSpan.parse('1.02:30:00')` | `[-][d.]hh:mm:ss[.fffffff]` | Components and totals (below). Create one only by parsing. No `equals`: compare `ticks` |
 
 Never compare these with `===`: two instances with the same value are different objects. Use `equals` on `Guid`, `DateOnly` and `TimeOnly`, `getTime()` on `Date` and `ticks` on `TimeSpan`.
+
+- **`Guid.equals(other)`** compares canonical text: a `Guid` is used as-is, any other argument is converted with `toString()`, so GUID text matches and non-GUID text returns `false`. It throws on `null` or `undefined`, so guard nullable values first. The parameter is typed `object`, so turn text you hold into a `Guid` with `Guid.as(text)` (or declare a typed `@field(Guid)` member) before comparing. `Guid.as` and `Guid.parse` throw on non-GUID text, so check untrusted text with `Guid.isGuid` first.
+- **`TimeSpan` components and totals:** `days`, `hours`, `minutes`, `seconds` (and `milliseconds`, `microseconds`, `nanoseconds`) are components: `hours` is 0 to 23 and whole days sit in `days`. Components other than `days` are unsigned, so read the sign from `ticks` or a total. `ticks`, `totalDays`, `totalHours`, `totalMinutes`, `totalSeconds` and the other totals are signed aggregates, so compare and threshold on them. `parse` rejects hours above 23 and minutes or seconds above 59, so a duration of a day or more is written with a day part (`1.02:30:00`).
+- **`TimeSpan` fields are plain and writable:** assigning one recalculates nothing, and the text (`toString()`, `toJSON()`) is formatted from `ticks`. Build a changed duration by parsing new text, never by assigning a field.
 
 ## Polymorphic members
 

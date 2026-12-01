@@ -45,14 +45,35 @@ Event store grants.
 
 ## Administrator operations
 
-Only signed-in users on the administrator roster are administrators; an
-application never is. The System event store always requires one. For other
-operational calls (user and application management, job stop, resume and
-delete, observer recovery), `authentication.enforceAdministratorPolicyForOperations`
-defaults to `false`: a call that would be denied is logged as a warning and
-allowed. Review those warnings, confirm the operators are administrators, then
-set it to `true` on every node. The last active administrator cannot be
-removed. If no administrator remains, set
+With Chronicle's internal authority, only signed-in users on the administrator
+roster are administrators; an application (client-credentials) token never is
+and cannot be added to the roster. With an external authority, any validated
+token that carries the configured `authentication.externalAdministratorClaim`
+is an administrator, whether it is a user or a client-credentials token; these
+mapped administrators are not roster members. What needs an administrator:
+
+- An application (non-System) event store: operations such as stopping its
+  jobs or recovering its observer partitions need no administrator, are never
+  logged as would-deny and are not affected by either enforcement flag.
+- The System event store: always requires an administrator.
+- Granting and revoking administrator privilege: always requires an
+  administrator while authentication is on; audit mode does not apply.
+- No event store (user and application management, kernel-scoped job and
+  observer operations): `authentication.enforceAdministratorPolicyForOperations`
+  defaults to `false`, so a call that would be denied is logged as a warning
+  and allowed.
+- `authentication.enforceDestructiveOperations` (default `false`), when
+  `true`, independently refuses non-administrators destructive kernel-scoped
+  operations and compliance key operations that reach beyond the requested
+  event store.
+
+System or kernel-scoped work must run as a roster administrator or as an
+external caller matched by `authentication.externalAdministratorClaim`; never
+try to add an application to the administrator roster. Review the would-deny
+warnings, confirm the operators are administrators, then set
+`enforceAdministratorPolicyForOperations` to `true` on every node; enforcement
+is not cluster-wide until every node has it. The last active
+administrator cannot be removed. If no administrator remains, set
 `authentication.administratorRecovery.username` (an existing active user) and
 a fresh `.nonce` on every node, restart, confirm the grant, and remove the
 setting.

@@ -13,6 +13,7 @@
 - Resources
 - Runner enrollment
 - Runner placement and fallback
+- Share a machine with the runner
 
 Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work and the decisions in force; read gate evidence before proposing a change. Changes require approval and an idempotency key. Browser grants cover read, issue filing and work and capture operations, not story access or `direct:content.write`. Never log claim payloads or credentials.
 
@@ -71,9 +72,22 @@ local sessions are ready. All need the `direct:work` access and an active member
 | `direct_work_release` | `workHandle`, `claimId`, `epoch`, `outcome`, `idempotencyKey`, optional `reason` | Ends the claim with `delivered`, `abandoned`, `blocked` or `declined`. Returns `epoch` and `outcome`. A late release is refused. |
 
 A claim records the agent's outcome, not a merged pull request. Each call is attributed to the configured agent under
-the launching person's authority. The sequence is claim, then heartbeat within `heartbeatSeconds` while working,
-report as you go, and release once. When a call answers stale epoch, cancelled or lease lost, stop work on that
-claim: do not heartbeat, report or release it again.
+the launching person's authority. The lifecycle:
+
+1. After `direct_work_claim`, send one heartbeat and wait for it to succeed before starting work. A retried claim can
+   return the lease it first granted, which may be close to expiry; only a successful heartbeat gives a deadline you
+   can rely on.
+2. Heartbeat at least as often as `heartbeatSeconds`, using the timings from the latest response, never fixed values.
+   Each heartbeat gets a new `idempotencyKey`. Report as you go.
+3. Release once with an outcome while the lease is still live; a late release is refused.
+4. Retry a claim or release after a transient failure (a network error, or a response that says to retry) with its
+   original `idempotencyKey` and identical arguments. Reusing a key with different arguments is `idempotency-conflict`.
+5. Retry only until the last confirmed lease deadline: the moment you sent the last successful heartbeat plus
+   `leaseSeconds`. After that, stop working locally.
+6. Losing claim authority is final for the session. On `lease-lost`, `stale-epoch`, `cancelled`, `not-found`,
+   `invalid-state`, `unauthorized`, `forbidden`, `insufficient_scope` or any code you do not recognize, stop working.
+   Do not heartbeat, report or release again, and do not reconnect or re-claim to take the work back. `not-found` also
+   appears mid-session when local sessions are turned off, and a refusal never says why.
 
 ## Stories
 
@@ -194,3 +208,24 @@ Cratis Direct first resolves the provider and harness, then looks for a runner. 
 - Once a runner-only member is selected it stays selected: if no runner has room, the work waits and is not handed to a later member.
 - An eligible runner is online, enrolled with matching capabilities, available to the person who asked, not paused or held, and has a free worker slot, memory and disk. Its `Capabilities` must list the harness and, when the provider needs them, the local model with the same endpoint and the credential provider and mode. Work is placed only within the capabilities a runner was enrolled with, so advertising more grants nothing, and a connected runner is not necessarily eligible.
 - Diagnose with `direct_runners_eligible` (why a runner is or is not eligible), `direct_runners_list` (state, health and load) and `direct_work_where` (where work runs).
+
+## Share a machine with the runner
+
+Pausing refuses new work; it never stops running workers.
+
+- **Manual pause.** `direct-runner pause`, `direct-runner resume` and `direct-runner status`, or **Pause** and
+  **Resume** on the runner's local page (the page hides **Pause** while a scheduled pause is active). Run the commands as the user who runs the runner, without `sudo`. A pause refuses new work immediately and survives a restart until resumed.
+  The commands work even when the daemon is stopped.
+- **Scheduled pause.** Set `PausedDuring` under `Runner` in `runner.json`, for example
+  `"PausedDuring": "Mon-Fri 08:00-18:00; Sat,Sun 00:00-24:00"`. Windows are `[days ]HH:mm-HH:mm`, separated by
+  semicolons. Days are `Mon` to `Sun` as a range or comma list; omit them for every day. `24:00` is allowed only as an
+  end, the start is included and the end is not, and a window can cross midnight, named by its start day. Times are
+  the machine's local time, not UTC. Restart the runner after a change; an invalid value stops it from starting. A
+  scheduled pause ends at its window's end, and **Resume** clears only a manual pause.
+- **Limits.** Pausing does not keep the machine awake, and a running worker is not guaranteed to survive sleep; check
+  `direct-runner status` after wake. Other eligible runners or the cluster may take new work, but fallback is not
+  guaranteed for work that needs this machine.
+- **Container cleanup.** Every worker container carries the Docker label `io.cratis.direct-runner`, whose value is the
+  runner id. Prune with `docker container prune --filter 'label!=io.cratis.direct-runner'`, or have scripts skip the
+  ids from `docker ps -aq --filter label=io.cratis.direct-runner`. The filter protects only runner workers, not other
+  containers.

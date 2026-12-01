@@ -25,7 +25,7 @@ var result = await eventLog.AppendWithNamedTags(parcelId, assigned,
 
 Named tags are additive exact pairs, not replacements for plain `tags`. Use `AppendManyWithNamedTags` for a common batch label or `EventForEventSourceId.NamedTags` / `Tags` per entry. A type-level `[Audience]` requires an audience; `using var audience = EventTags.Audience(region);` supplies it for the operation. Do not use audience selection as authorization.
 
-Discoverable enrichers can receive dependencies. Add tags synchronously without mutating payloads; to change serialized content instead, provide additional event information:
+Chronicle resolves each event's named tags in one step used by every append path (`Append`, `AppendMany`, unit-of-work staging), in this order: named tags already on the event (including call-site named tags), the ambient `EventTags.Scope` and an `[Audience]` property, then your `IEventTagEnricher`s; merged without duplicate name/value pairs. An ambient audience (`EventTags.Audience`, which is an `EventTags.Scope` for the audience tag) is stamped only on outbox appends and `[Audience]` types; other ambient pairs reach every event. Static `[Tag]` strings are plain tags: they are joined with call-site plain `tags` and de-duplicated separately, and enrichers neither see nor produce them. In a unit of work tags resolve when the event is added, not at commit. Enrichers are discovered automatically, resolved through dependency injection, all run for every event, and must be pure, synchronous and additive: they add tags and never remove or change existing ones. `EventTags.Scope(name, value)` flows with the async execution context until disposed, and nested scopes add up; open it with `using` where a request or background job starts. To change serialized content instead, provide additional event information:
 
 ```csharp
 public class WriterTags : IEventTagEnricher
@@ -61,7 +61,7 @@ For a replayable operation, persist a nonempty `IdempotencyKey` (up to 512 chara
 
 ```csharp
 var once = await eventLog.AppendOnce(parcelId, assigned, new IdempotencyKey(operationId));
-if (once.HasIdempotencyConflicts || !once.IsSuccess) return; // inspect Reasons in IdempotencyConflicts / errors
+if (once.HasIdempotencyConflicts || !once.IsSuccess) return; // each IdempotencyConflicts entry has Key, ExistingSequenceNumber, StoredEventType, RequestedGeneration and Reason (Content, Generation, Unverifiable): surface them, do not acknowledge or re-key
 var outcome = once.Outcome; // Appended, AlreadyAppended, AlreadyAppendedAfterErasure
 ```
 
