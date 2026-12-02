@@ -2,63 +2,104 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Net;
-using System.Text;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Protocols;
 using Cratis.AI.ReverseProxy.Transport;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.ReverseProxy.for_ModelProxy;
 
 public class when_the_default_transport_is_registered : Specification
 {
-    static readonly ModelEndpoint _endpoint = new("test", "Test", "http://backend.invalid/mount", AIProtocol.Anthropic, []);
-    readonly List<BackendConnection> _connections = [];
-    HttpStatusCode _firstStatus;
-    int _firstRequestCount;
-    IModelTransport _override;
-    IModelTransport _selectedOverride;
+    const string FixtureKey = "fixture-key";
+    int _backendRequests;
+    int _locationRequests;
+    int _locationRequestsAfterRedirect;
+    bool _authenticated;
+    bool _receivedCookie;
+    HttpStatusCode _redirectStatus;
+    HttpStatusCode _secondStatus;
+    HttpStatusCode _locationStatus;
 
     async Task Because()
     {
-        using var unrelatedClient = new HttpClient(new RejectingHandler());
-        var services = new ServiceCollection().AddSingleton(unrelatedClient).AddCratisAIReverseProxy();
-        await using (var provider = services.BuildServiceProvider())
+        await using var location = CreateListener();
+        location.Run(context =>
         {
-            var transport = Assert.IsType<DirectModelTransport>(provider.GetRequiredService<IModelTransport>());
-            var handler = transport.Handler ?? throw new InvalidOperationException("Expected a default handler.");
-            handler.UseProxy = false;
-            handler.ConnectCallback = (_, _) => ValueTask.FromResult<Stream>(Connect());
+            Interlocked.Increment(ref _locationRequests);
+            context.Response.StatusCode = StatusCodes.Status204NoContent;
+            return Task.CompletedTask;
+        });
+        await location.StartAsync();
+        var locationOrigin = location.Urls.Single();
 
-            _firstStatus = await Send(transport);
-            _firstRequestCount = _connections.Count;
-            await Send(transport);
-        }
+        await using var backend = CreateListener();
+        backend.Run(context =>
+        {
+            if (Interlocked.Increment(ref _backendRequests) == 1)
+            {
+                _authenticated = context.Request.Method == HttpMethods.Post && context.Request.Path == "/v1/messages" &&
+                    context.Request.Headers["x-api-key"] == FixtureKey;
+                context.Response.Cookies.Append("example", "1");
+                context.Response.Redirect($"{locationOrigin}/v1/messages", permanent: false, preserveMethod: true);
+            }
+            else
+            {
+                _receivedCookie = context.Request.Cookies.ContainsKey("example");
+                context.Response.StatusCode = StatusCodes.Status204NoContent;
+            }
 
-        _override = Substitute.For<IModelTransport>();
-        var overrides = new ServiceCollection().AddSingleton(_override).AddCratisAIReverseProxy();
-        await using var withOverride = overrides.BuildServiceProvider();
-        _selectedOverride = withOverride.GetRequiredService<IModelTransport>();
+            return Task.CompletedTask;
+        });
+        await backend.StartAsync();
+        var backendOrigin = backend.Urls.Single();
+
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Cratis:AI:Egress:AllowedOrigins:0:Origin"] = backendOrigin,
+            ["Cratis:AI:Egress:AllowedOrigins:0:Destinations:0"] = "127.0.0.1",
+            ["Cratis:AI:Egress:AllowedOrigins:1:Origin"] = locationOrigin,
+            ["Cratis:AI:Egress:AllowedOrigins:1:Destinations:0"] = "127.0.0.1"
+        }).Build();
+        using var unrelatedClient = new HttpClient(new RejectingHandler());
+        await using var services = new ServiceCollection()
+            .AddSingleton<IConfiguration>(configuration)
+            .AddSingleton(unrelatedClient)
+            .AddCratisAIModelDiscovery()
+            .AddCratisAIReverseProxy()
+            .BuildServiceProvider();
+        var transport = services.GetRequiredService<IModelTransport>();
+        _redirectStatus = await Send(transport, backendOrigin);
+        _locationRequestsAfterRedirect = Volatile.Read(ref _locationRequests);
+        _secondStatus = await Send(transport, backendOrigin);
+        _locationStatus = await Send(transport, locationOrigin);
     }
 
-    [Fact] void should_return_the_redirect_without_following_it() => (_firstStatus, _firstRequestCount).ShouldEqual((HttpStatusCode.Found, 1));
-    [Fact] void should_not_store_a_backend_cookie() => Assert.DoesNotContain("Cookie:", _connections[1].Request, StringComparison.OrdinalIgnoreCase);
-    [Fact] void should_preserve_an_explicit_transport_override() => Assert.Same(_override, _selectedOverride);
+    [Fact] void should_send_the_authenticated_generation_request_to_the_selected_backend() => _authenticated.ShouldBeTrue();
+    [Fact] void should_return_the_redirect_response() => _redirectStatus.ShouldEqual(HttpStatusCode.TemporaryRedirect);
+    [Fact] void should_not_follow_the_location_even_when_it_is_allowed() => _locationRequestsAfterRedirect.ShouldEqual(0);
+    [Fact] void should_reach_the_location_when_explicitly_selected() => (_locationStatus, _locationRequests).ShouldEqual((HttpStatusCode.NoContent, 1));
+    [Fact] void should_not_replay_a_backend_cookie() => (_secondStatus, _receivedCookie).ShouldEqual((HttpStatusCode.NoContent, false));
 
-    BackendConnection Connect()
+    static WebApplication CreateListener()
     {
-        var response = _connections.Count == 0
-            ? "HTTP/1.1 302 Found\r\nLocation: /other\r\nSet-Cookie: example=1; Path=/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
-            : "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
-        var connection = new BackendConnection(response);
-        _connections.Add(connection);
-        return connection;
+        var builder = WebApplication.CreateSlimBuilder();
+        builder.Logging.ClearProviders();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        return builder.Build();
     }
 
-    static async Task<HttpStatusCode> Send(IModelTransport transport)
+    static async Task<HttpStatusCode> Send(IModelTransport transport, string origin)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, "http://test.models.proxy/v1/models");
-        using var response = await transport.Send(_endpoint, request, CancellationToken.None);
+        var endpoint = new ModelEndpoint("test", "Test", origin, AIProtocol.Anthropic, [], FixtureKey);
+        using var request = new HttpRequestMessage(HttpMethod.Post, "http://test.models.proxy/v1/messages");
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var response = await transport.Send(endpoint, request, timeout.Token);
         return response.StatusCode;
     }
 
@@ -66,37 +107,5 @@ public class when_the_default_transport_is_registered : Specification
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
             throw new InvalidOperationException("The unrelated client must not receive the proxy's requests.");
-    }
-
-    sealed class BackendConnection(string response) : Stream
-    {
-        readonly MemoryStream _response = new(Encoding.ASCII.GetBytes(response));
-        readonly MemoryStream _request = new();
-
-        public string Request => Encoding.ASCII.GetString(_request.ToArray());
-        public override bool CanRead => true;
-        public override bool CanSeek => false;
-        public override bool CanWrite => true;
-        public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-
-        public override void Flush() { }
-        public override int Read(byte[] buffer, int offset, int count) => _response.Read(buffer, offset, count);
-        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => _request.Write(buffer, offset, count);
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => _response.ReadAsync(buffer, cancellationToken);
-        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default) => _request.WriteAsync(buffer, cancellationToken);
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                _response.Dispose();
-                _request.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
     }
 }

@@ -26,6 +26,12 @@ public class ModelProxyOptions
     public TimeSpan ActivityTimeout { get; set; } = TimeSpan.FromMinutes(15);
 
     /// <summary>
+    /// Gets or sets whether to use a host-registered transport instead of guarded HTTP forwarding.
+    /// The host is responsible for the custom transport's egress policy.
+    /// </summary>
+    public bool UseCustomTransport { get; set; }
+
+    /// <summary>
     /// Gets the prefix as the routes use it: a leading slash and no trailing one, or empty.
     /// </summary>
     internal string NormalizedPrefix => PathPrefix.Trim().Trim('/') is { Length: > 0 } trimmed ? $"/{trimmed}" : string.Empty;

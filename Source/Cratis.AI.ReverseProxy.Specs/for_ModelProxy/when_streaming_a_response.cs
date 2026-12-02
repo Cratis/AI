@@ -11,14 +11,19 @@ public class when_streaming_a_response : given.a_proxy_in_front_of_a_backend
     async Task Because()
     {
         _lines = [];
-        using var response = await _client.SendAsync(Post("/ai/v1/chat/completions", """{"model":"llama3","stream":true}""", true, ("x-stream", "1")), HttpCompletionOption.ResponseHeadersRead);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        using var request = Post("/ai/v1/chat/completions", """{"model":"llama3","stream":true}""", true, ("x-stream", "1"));
+        using var response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
         _contentType = response.Content.Headers.ContentType?.MediaType;
-        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync());
-        while (await reader.ReadLineAsync() is { } line)
+        using var reader = new StreamReader(await response.Content.ReadAsStreamAsync(timeout.Token));
+        while (await reader.ReadLineAsync(timeout.Token) is { } line)
         {
             if (line.Length > 0)
             {
                 _lines.Add(line);
+
+                // The backend won't finish until the caller has received the first event.
+                _firstEventReceived.TrySetResult();
             }
         }
     }

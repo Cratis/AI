@@ -38,7 +38,7 @@ Endpoints live in `IModelEndpoints` and can change while the proxy runs; routes 
 endpoints.Set(new ModelEndpoint(
     Id: "workstation",
     Name: "Workstation",
-    BaseUrl: "http://localhost:11434",
+    BaseUrl: "http://127.0.0.1:11434",
     Protocols: AIProtocol.OpenAI | AIProtocol.Anthropic,
     Models: [new ServedModel("llama3")],
     ApiKey: ""));
@@ -48,8 +48,30 @@ A request is routed by the `model` in its body, among endpoints that speak the c
 
 `ModelDiscovery.Probe` finds what a backend serves (its OpenAI-shaped `/v1/models`, Anthropic's list, or Ollama's `/api/tags`), which is how a settings screen can offer a "detect" button.
 
-## Reach the backend any way you like
+## Allow forwarding to the backend
 
-How a request reaches an endpoint is an `IModelTransport`. The default, `DirectModelTransport`, calls the backend over HTTP and streams the response so server-sent events arrive as the model produces them. Register your own to carry requests elsewhere, for example through a tunnel to the machine that has the model; the proxy, routing and access checks stay the same.
+The default transport streams the response as the model produces it. It shares the `Cratis:AI:Egress:AllowedOrigins` policy with model discovery. Add the exact scheme, host, and port for each backend to the host configuration, then restart the host. Keep any backend path in `BaseUrl`, not in `Origin`. Use HTTPS when possible; HTTP origins and private or local destinations require explicit address pins.
 
-Whatever the transport, the proxy removes the caller's credential, cookies and forwarded-identity headers before it hands over the request. The backend only ever sees the endpoint's own key, in the form its protocol expects.
+For the loopback endpoint above, add this to `appsettings.json`:
+
+```json
+{
+  "Cratis": {
+    "AI": {
+      "Egress": {
+        "AllowedOrigins": [
+          { "Origin": "http://127.0.0.1:11434", "Destinations": ["127.0.0.1"] }
+        ]
+      }
+    }
+  }
+}
+```
+
+By default, no origins are allowed. Requests to unlisted origins fail with HTTP 502 before the proxy connects. The transport checks destinations when opening a connection and does not use a system proxy, follow redirects, or store cookies.
+
+## Use a custom transport
+
+Resolve `IModelTransport` from dependency injection instead of constructing `DirectModelTransport`. To use a custom transport (for example, a tunnel), set `options.UseCustomTransport = true` in `AddCratisAIReverseProxy` and register your `IModelTransport`. Registering a replacement alone does not switch the forwarder. The host owns egress policy for a custom transport; `AllowedOrigins` does not fence it.
+
+Whatever the transport, the proxy removes the caller's credential, cookies and forwarded-identity headers before it hands over the request. The default transport sends the endpoint's key in the form its protocol expects.

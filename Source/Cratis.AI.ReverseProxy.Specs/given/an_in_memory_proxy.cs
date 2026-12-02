@@ -52,7 +52,11 @@ public class an_in_memory_proxy : Specification
         Action<IServiceCollection>? configureServices = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
-        builder.Services.AddCratisAIReverseProxy(configure);
+        builder.Services.AddCratisAIReverseProxy(options =>
+        {
+            options.UseCustomTransport = true;
+            configure?.Invoke(options);
+        });
         builder.Services.AddSingleton<IModelEndpoints>(_endpoints);
         builder.Services.AddSingleton(_access);
         builder.Services.AddSingleton(_transport);

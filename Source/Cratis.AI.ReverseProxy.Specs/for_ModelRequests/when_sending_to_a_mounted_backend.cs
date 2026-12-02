@@ -19,8 +19,7 @@ public class when_sending_to_a_mounted_backend : Specification
 
     async Task Because()
     {
-        using var client = new HttpClient(_observer);
-        using var transport = new DirectModelTransport(client);
+        using var transport = new DirectModelTransport(new HttpClient(_observer));
         _messages = await Send(transport, HttpMethod.Post, "/v1/messages", version: false);
         _list = await Send(transport, HttpMethod.Get, "/v1/models?limit=10", version: true);
         _completion = await Send(transport, HttpMethod.Post, "/v1/chat/completions", version: false);

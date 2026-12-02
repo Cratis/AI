@@ -32,11 +32,14 @@ internal static class OutboundHttpRegistration
         services.AddOptions<StartupPolicy>()
             .Configure<OutboundOptions>((_, _) => { })
             .ValidateOnStart();
-        services.AddKeyedSingleton<HttpMessageHandler>(Name, (provider, _) =>
+        services.AddKeyedSingleton<Func<TimeSpan, TimeSpan, HttpMessageHandler>>(Name, (provider, _) =>
         {
             var options = provider.GetRequiredService<OutboundOptions>();
-            return CreateHandler(options, OutboundConnections.Create(options));
+            var connections = OutboundConnections.Create(options);
+            return (lifetime, idleTimeout) => CreateHandler(options, connections, lifetime, idleTimeout);
         });
+        services.AddKeyedSingleton<HttpMessageHandler>(Name, (provider, _) =>
+            HandlerFactory(provider)(TimeSpan.FromMinutes(2), TimeSpan.FromSeconds(30)));
         services.AddKeyedSingleton<Func<HttpClient>>(Name, (provider, _) =>
         {
             var handler = provider.GetRequiredKeyedService<HttpMessageHandler>(Name);
@@ -49,11 +52,25 @@ internal static class OutboundHttpRegistration
     /// <returns>A client that the caller may dispose without disposing the shared handler.</returns>
     internal static HttpClient CreateClient(IServiceProvider provider) => provider.GetRequiredKeyedService<Func<HttpClient>>(Name)();
 
+    /// <summary>Creates a client with its own guarded connection pool for long-running streams.</summary>
+    /// <param name="provider">The host service provider.</param>
+    /// <param name="pooledConnectionLifetime">The maximum age at which a connection can be reused.</param>
+    /// <param name="pooledConnectionIdleTimeout">The maximum idle time for a pooled connection.</param>
+    /// <returns>A client that owns its handler, with no overall request timeout.</returns>
+    internal static HttpClient CreateStreamingClient(IServiceProvider provider, TimeSpan pooledConnectionLifetime, TimeSpan pooledConnectionIdleTimeout) =>
+        new(HandlerFactory(provider)(pooledConnectionLifetime, pooledConnectionIdleTimeout)) { Timeout = Timeout.InfiniteTimeSpan };
+
     /// <summary>Creates a guarded request pipeline with a checked socket connector.</summary>
     /// <param name="options">The immutable host policy.</param>
     /// <param name="connections">The checked connection opener.</param>
+    /// <param name="pooledConnectionLifetime">The maximum age at which a connection can be reused.</param>
+    /// <param name="pooledConnectionIdleTimeout">The maximum idle time for a pooled connection.</param>
     /// <returns>The guarded handler.</returns>
-    internal static DelegatingHandler CreateHandler(OutboundOptions options, OutboundConnections connections) => new Guard(options)
+    internal static DelegatingHandler CreateHandler(
+        OutboundOptions options,
+        OutboundConnections connections,
+        TimeSpan? pooledConnectionLifetime = null,
+        TimeSpan? pooledConnectionIdleTimeout = null) => new Guard(options)
     {
         InnerHandler = new SocketsHttpHandler
         {
@@ -61,11 +78,14 @@ internal static class OutboundHttpRegistration
             UseCookies = false,
             UseProxy = false,
             ConnectTimeout = TimeSpan.FromSeconds(10),
-            PooledConnectionLifetime = TimeSpan.FromMinutes(2),
-            PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30),
+            PooledConnectionLifetime = pooledConnectionLifetime ?? TimeSpan.FromMinutes(2),
+            PooledConnectionIdleTimeout = pooledConnectionIdleTimeout ?? TimeSpan.FromSeconds(30),
             ConnectCallback = connections.Open
         }
     };
+
+    static Func<TimeSpan, TimeSpan, HttpMessageHandler> HandlerFactory(IServiceProvider provider) =>
+        provider.GetRequiredKeyedService<Func<TimeSpan, TimeSpan, HttpMessageHandler>>(Name);
 
     static IConfiguration? ResolveConfiguration(IServiceProvider provider) => provider.GetServices<IConfiguration>()
         .Distinct<IConfiguration>(ReferenceEqualityComparer.Instance)

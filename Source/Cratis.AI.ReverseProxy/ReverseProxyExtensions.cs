@@ -23,8 +23,8 @@ namespace Cratis.AI.ReverseProxy;
 public static class ReverseProxyExtensions
 {
     /// <summary>
-    /// Registers the proxy. Register an <see cref="IModelAccess"/> afterwards or the proxy lets nobody in, and register an
-    /// <see cref="IModelTransport"/> to reach backends some other way than directly over HTTP.
+    /// Registers the proxy with guarded HTTP forwarding. Register an <see cref="IModelAccess"/> afterwards or the proxy lets nobody in.
+    /// Set <see cref="ModelProxyOptions.UseCustomTransport"/> and register an <see cref="IModelTransport"/> to use a different transport.
     /// </summary>
     /// <param name="services">The <see cref="IServiceCollection"/>.</param>
     /// <param name="configure">Adjusts the <see cref="ModelProxyOptions"/>.</param>
@@ -37,7 +37,14 @@ public static class ReverseProxyExtensions
         services.TryAddSingleton(options);
         services.TryAddSingleton<IModelEndpoints, ModelEndpoints>();
         services.TryAddSingleton<IModelAccess, DenyModelAccess>();
-        services.TryAddSingleton<IModelTransport>(_ => new DirectModelTransport());
+        var useCustomTransport = options.UseCustomTransport;
+        if (!useCustomTransport)
+        {
+            OutboundHttpRegistration.Add(services);
+            services.TryAddSingleton<IModelTransport>(provider => new DirectModelTransport(
+                OutboundHttpRegistration.CreateStreamingClient(provider, TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1))));
+        }
+
         services.TryAddSingleton<IProxyConfigProvider, ModelProxyConfigProvider>();
         services.TryAddSingleton<IForwarderHttpClientFactory, ModelForwarderHttpClientFactory>();
         services.AddReverseProxy().AddTransforms(builder =>
@@ -67,7 +74,7 @@ public static class ReverseProxyExtensions
         });
 
         // AddReverseProxy registers YARP's own socket-based factory first; ours replaces it so every request goes through the transport.
-        services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory, ModelForwarderHttpClientFactory>());
+        services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory>(provider => CreateForwarder(provider, useCustomTransport)));
         services.Replace(ServiceDescriptor.Singleton<IProxyConfigProvider, ModelProxyConfigProvider>());
         return services;
     }
@@ -115,6 +122,17 @@ public static class ReverseProxyExtensions
         proxy.CacheOutput(policy => policy.NoCache(), excludeDefaultPolicy: true);
 
         return new CompositeConventionBuilder(listing, proxy);
+    }
+
+    static ModelForwarderHttpClientFactory CreateForwarder(IServiceProvider provider, bool useCustomTransport)
+    {
+        var transport = provider.GetRequiredService<IModelTransport>();
+        if (!useCustomTransport && transport is not DirectModelTransport)
+        {
+            throw new InvalidOperationException($"Set {nameof(ModelProxyOptions.UseCustomTransport)} to use a custom model transport.");
+        }
+
+        return new ModelForwarderHttpClientFactory(provider.GetRequiredService<IModelEndpoints>(), transport);
     }
 
     sealed class CompositeConventionBuilder(params IEndpointConventionBuilder[] builders) : IEndpointConventionBuilder
