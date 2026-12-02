@@ -391,7 +391,7 @@ lsof_matches() {
         /^f./ { kind = substr($0, 2); type = ""; next }
         /^t./ { type = substr($0, 2); next }
         /^n/ {
-            seen_name = 1; path = substr($0, 2)
+            seen_name = 1; path = substr($0, 2); name = path
             if (ignored || path == "(revoked)") next
             # A diagnostic suffix can follow the target directory itself, not just a child path.
             sub(/ (\(stat:|\(FD info error:|FD info error:).*/, "", path)
@@ -414,6 +414,10 @@ lsof_matches() {
                     if (path ~ /^(anon_inode:)?\[[[:alnum:]_]+(:[0-9]+(,[0-9]+)*)?\]$/) next
                     # lsof truncates long names, leaving a digit/comma list ending in `...` with no closing bracket.
                     if (path ~ /^(anon_inode:)?\[[[:alnum:]_]+:[0-9,]*\.\.\.$/) next
+                    # Some lsof builds keep the closing bracket after the ellipsis. Only an a_inode record qualifies,
+                    # because a Unix socket can be bound to that literal file name, and the unstripped name must
+                    # match, so no diagnostic suffix can hide behind it.
+                    if (type == "a_inode" && name ~ /^(anon_inode:)?\[[[:alnum:]_]+:[0-9,]*\.\.\.\]$/) next
                     if (type == "a_inode" && path ~ /^(anon_inode:)?[[:alnum:]_]+$/) next
                     if (type == "unix" && path ~ /^type=[[:upper:]]+( \([[:upper:]]+\))?$/) next
                     if (type == "netlink" && path ~ /^[[:upper:]_]+$/) next
