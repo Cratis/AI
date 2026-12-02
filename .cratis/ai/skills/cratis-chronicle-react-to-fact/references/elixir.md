@@ -7,12 +7,17 @@ Names are illustrative. In the Mix service using `:cratis_chronicle`, define the
 ```elixir
 defmodule ParcelDispatched do
   use Cratis.Chronicle.Events.EventType, id: "ParcelDispatched"
-  defstruct [:tracking_number]
+
+  schema do
+    field :tracking_number, :string
+  end
 end
 
 defmodule NotifyCarrier do
   use Cratis.Chronicle.Reactors.Reactor, id: "carrier-notices", start_at_tail: true, once_only: true
-  @handles ParcelDispatched
+
+  # The events a reactor handles are read from the %Event{} pattern of its handle/2 clauses.
+  @impl true
   def handle(%ParcelDispatched{tracking_number: number}, context) do
     Carrier.notify(number, {context.delivery_id, :dispatch_notice})
   end

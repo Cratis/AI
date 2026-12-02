@@ -151,7 +151,7 @@ test "should return the first page", %{scenario: scenario}, do: should_return_it
 - `query(scenario, read_model, name, args, opts)` — `args` keyed by atoms or strings; `as:` and the command context options (`tenant:`, `correlation_id:`, ...) apply; `page:`/`page_size:` are zero-based; `sort_by:` is the camelCase field name; `sort_direction:` is `:asc` or `:desc`.
 - `should_return(scenario, expected)` — a 1-arity predicate on the data, or `===` (a list compared as a whole); `should_return_items(scenario, count)`; `should_return_nothing/1` (`nil` or `[]`); `should_be_ready/1`; `should_be_successful/1`, `should_not_be_successful/1`, `should_not_be_authorized/1`, `should_have_validation_errors/1,2`.
 - Paging and the raw result: `result(scenario)` is a `Cratis.Arc.QueryResult`; `result(scenario).paging` is `%{page:, size:, total_items:}`.
-- An `@observe` query returns its current result once; emissions are tested through the host (see Running kernel and HTTP host).
+- An `observe` query returns its current result once; emissions are tested through the host (see Running kernel and HTTP host).
 - The in-memory kernel has no read-model query surface: a query that reads Chronicle read models (`Cratis.Chronicle.all/2`, `Cratis.Chronicle.read_model/3`) cannot run here. Use this scenario for queries over state the application keeps itself, or for arguments and authorization; verify Chronicle-backed queries against a real kernel.
 
 ## Event scenario

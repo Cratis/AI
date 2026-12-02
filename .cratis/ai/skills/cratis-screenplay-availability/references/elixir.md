@@ -12,7 +12,7 @@ Name a definition module in the availability configuration of the Arc applicatio
 | `availability Paid` with its lines | `block "Paid", "<description>", for: [...], not: ..., with: ..., when: ...` |
 | A gate on a module, feature or slice | `scope "MyApp.Fleet", with: "Paid"` (the same options), covering everything below the namespace |
 | A gate on a command or read model | `available for: ..., not: ..., with: ..., when: ...` in the command or read model module |
-| A gate on one query | the `available:` option of `@query` or `@observe` |
+| A gate on one query | the `available:` option of `query` or `observe` blocks |
 | `provide <name> ...` | `value "<name>", MyApp.SomeValue`, where the module implements `value(ambient)` |
 
 - `for:` takes an audience or a list, and one listed audience is enough. `not:` takes an audience or a list, and none may be held. `with:` takes a block or a list, and every block must hold.

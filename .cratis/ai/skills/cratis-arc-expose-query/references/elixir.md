@@ -10,27 +10,30 @@ defmodule Parking.Arc do
 end
 
 defmodule Parking.Permits.Listing.Queries do
-  use Cratis.Arc.ReadModel, model: Parking.Permit, types: [id: :uuid]
+  use Cratis.Arc.ReadModel, model: Parking.Permit
   alias Parking.Permit
 
   authorize roles: ["inspector"]
 
-  @doc "Find a permit in the caller's tenant."
-  @query params: [id: :uuid], many: false
-  def by_id(%{id: id}, ctx) when not is_nil(id) do
-    case Cratis.Chronicle.read_model(Permit, id, ctx.chronicle) do
-      {:ok, permit} -> {:ok, permit}
-      {:error, _reason} -> raise "Permit lookup failed"
+  # `args` (the declared parameters, atom keys) and `ctx` are bound inside the block.
+  query :by_id, params: [id: :uuid], many: false do
+    case args do
+      %{id: id} when not is_nil(id) ->
+        case Cratis.Chronicle.read_model(Permit, id, ctx.chronicle) do
+          {:ok, permit} -> {:ok, permit}
+          {:error, _reason} -> raise "Permit lookup failed"
+        end
+
+      _ ->
+        {:error, Cratis.Arc.Validation.error("Expected a permit id", [:id])}
     end
   end
-
-  def by_id(_args, _ctx), do: {:error, Cratis.Arc.Validation.error("Expected a permit id", [:id])}
 end
 ```
 
-Arc scans the OTP application's artifacts; configure `artifacts: [Parking.Permits.Listing.Queries]` for an explicit set instead. Only annotated public functions of arity two are queries. `model:` names the returned struct; `types:` overrides proxy field inference (`nil` and `""` infer string). Use `id: "permit-register"` for a stable read-model identity, not the key of an individual row. Use `consumes: [Parking.PermitIssued]` for event-model metadata when the consumed event cannot be inferred. `@moduledoc` and `@doc` supply model and query summaries.
+Arc scans the OTP application's artifacts; configure `artifacts: [Parking.Permits.Listing.Queries]` for an explicit set instead. Queries are declared with `query :name, options do ... end` (Arc 2; `@query` is removed); the model's `schema` types the proxy fields. `model:` names the returned struct. Use `id: "permit-register"` for a stable read-model identity, not the key of an individual row. Use `consumes: [Parking.PermitIssued]` for event-model metadata when the consumed event cannot be inferred. `@moduledoc` and `@doc` supply model and query summaries.
 
-`GET /api/permits/listing/by-id?id=…` uses the namespace, not the leaf module name. Match host and proxy `route_prefix` (default `"api"`) and `segments_to_skip` (default `1`). To preserve an existing URL, `@query route: "/permits/find", ...` replaces the **entire** route. Keep routes unique. `http_method: :query` (or `:get`) sets client preference, not a server restriction. Allow QUERY through proxies and CORS when using it.
+`GET /api/permits/listing/by-id?id=…` uses the namespace, not the leaf module name. Match host and proxy `route_prefix` (default `"api"`) and `segments_to_skip` (default `1`). To preserve an existing URL, `query :find, route: "/permits/find", ... do` replaces the **entire** route. Keep routes unique. `http_method: :query` (or `:get`) sets client preference, not a server restriction. Allow QUERY through proxies and CORS when using it.
 
 ## Arguments and access
 
@@ -43,7 +46,7 @@ Arc scans the OTP application's artifacts; configure `artifacts: [Parking.Permit
 ## Results and in-process execution
 
 - `many: false`: `{:ok, permit}` or `{:ok, nil}` for a legitimate miss. A successful nil omits wire `data`; do not translate storage failure into a miss.
-- Collection is the default (`@query []`): `{:ok, permits}`. `Cratis.Chronicle.all(Parking.Permit, ctx.chronicle)` reads all instances; use it only for bounded collections and handle storage errors separately.
+- Collection is the default (`query :name do ... end`): `{:ok, permits}`. `Cratis.Chronicle.all(Parking.Permit, ctx.chronicle)` reads all instances; use it only for bounded collections and handle storage errors separately.
 - GET reserves `page`, `pageSize`, `sortBy`, `sortDirection` case-insensitively. QUERY uses e.g. `{"paging":{"page":0,"pageSize":20},"sorting":{"field":"id","direction":"desc"},"arguments":{}}`. Arc sorts a returned list before paging, zero-based. For large collections use `ctx.query` to sort/page in storage, then `{:ok, %Cratis.Arc.Page{items: items, total: filtered_count, page: page, size: size}}`; Arc does not page those items twice. See `cratis-arc-page-query`.
 - Return `{:error, validation_result}` or `{:error, results}` for business validation, `{:retryable, reason}` for temporary unavailability. Unexpected exceptions become failed envelopes; do not expose sensitive details.
 
@@ -60,9 +63,9 @@ This runs the pipeline, unlike calling `by_id/2` directly. `success?/1` and `to_
 
 ## Live delivery
 
-Replace `@query` with `@observe` for a function that should be run again. For example, `@observe params: [id: :uuid], many: false, watch: [Parking.Permit]` re-reads the same tenant-scoped lookup on a Chronicle model change. Watch every dependency of a joined result. With the MongoDB integration, `watch: [Cratis.Arc.MongoDB.watch(Parking.Permit)]` observes collection changes (requires a replica set or sharded cluster).
+Replace `query` with `observe` for a block that should be run again. For example, `observe :watch_permit, params: [id: :uuid], many: false, watch: [Parking.Permit] do ... end` re-reads the same tenant-scoped lookup on a Chronicle model change. Watch every dependency of a joined result. With the MongoDB integration, `watch: [Cratis.Arc.MongoDB.watch(Parking.Permit)]` observes collection changes (requires a replica set or sharded cluster).
 
-For an application-owned source use `@observe topics: ["permits"]`; after a change call `Cratis.Arc.Notifier.notify(Parking.Arc, "permits")`. This is node-local: relay the notification to each serving node. For a custom watcher use `watch: [{Parking.ZoneWatch, :permits}]`. Implement `Cratis.Arc.Watch`: `subscribe(target, ctx, owner)` arranges tenant-aware notifications `send(owner, {:arc_notify, target})` and returns `{:ok, handle}`; `unsubscribe(handle)` releases resources. Neither mechanism pushes replacement rows: the subscription executes the query initially and debounces subsequent invalidations by 25 ms. The temporary process monitors its owner and releases watches on termination; clients reconnect after failure.
+For an application-owned source use `observe :permits, topics: ["permits"] do ... end`; after a change call `Cratis.Arc.Notifier.notify(Parking.Arc, "permits")`. This is node-local: relay the notification to each serving node. For a custom watcher use `watch: [{Parking.ZoneWatch, :permits}]`. Implement `Cratis.Arc.Watch`: `subscribe(target, ctx, owner)` arranges tenant-aware notifications `send(owner, {:arc_notify, target})` and returns `{:ok, handle}`; `unsubscribe(handle)` releases resources. Neither mechanism pushes replacement rows: the subscription executes the query initially and debounces subsequent invalidations by 25 ms. The temporary process monitors its owner and releases watches on termination; clients reconnect after failure.
 
 A plain GET executes once. `Accept: text/event-stream` or a WebSocket upgrade on the route opens a dedicated stream. Multiplex with `/.cratis/queries/ws` (`Subscribe` / `Unsubscribe` messages) or open `/.cratis/queries/sse` and POST to its `/subscribe` and `/unsubscribe` companions with `connectionId`, `queryId`, `revision` and, for subscribe, `request`. Use cookies for browser transports that cannot set headers. Hub keep-alive is fixed at 10 seconds.
 
