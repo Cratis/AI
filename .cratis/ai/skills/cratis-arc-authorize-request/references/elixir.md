@@ -12,7 +12,7 @@ authorize roles: ["dispatcher", "supervisor"], policy: :owns_shift
 
 Either listed role satisfies the role test. Both `roles:` (nonempty) and `policy:` imply sign-in; `authenticated: true` is the keyword form for sign-in alone. For explicit public access use `allow_anonymous()` alone: `allow_anonymous: true` in a requirement bypasses its other tests, not independent filters.
 
-A read-model declaration is the baseline. Put the override immediately above the query function, for example `@query authorize: [roles: ["supervisor"]]` or `@query allow_anonymous: true`. The override **replaces** the baseline. `@observe` accepts the same options for an observable query.
+A read-model declaration is the baseline. Put the override immediately above the query function, for example `query :name, authorize: [roles: ["supervisor"]] do` or `query :name, allow_anonymous: true`. The override **replaces** the baseline. `@observe` accepts the same options for an observable query.
 
 ## Decide from a resource
 

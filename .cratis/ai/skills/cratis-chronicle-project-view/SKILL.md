@@ -170,9 +170,13 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Multiplied contribution | In a text declaration multiply two event values, or a value and a literal, for a derived amount rather than a unit count. |
 | Ad-hoc declaration query | Preview document entries without registering. At most the first 1,000 matching events; no storage or notifications. SDK declaration queries reject graphs: register the graph projection and query its sink instead. |
 
+## One read model per purpose
+
+A read model answers one question for one consumer: a list row, a details document, a dashboard count, a decision's state. Do not grow one wide model for several consumers; give each its own purpose-built model and projection, and keep derived-at-read values (status as of now, relative time) out of it. Read `references/read-model-design.md` before adding a field to an existing model or creating a second one over the same events.
+
 ## Choosing off the default path
 
-- **Fluent builder** when the read model is shared or cannot carry annotations, or the model-bound form in your SDK lacks a needed operation.
+- **Fluent builder** when the read model is shared or cannot carry annotations, or the model-bound form in your SDK lacks a needed operation. In Elixir the model-bound form is declarations on the type and fields (`references/elixir-model-bound.md`); `define/1` adds to them.
 - **Key redirection** when one event source produces instances identified by something else; then the view must be persisted.
 - **Join** for display data owned by another event source; keep independently changing facts in separate properties.
 - **Dictionary entries** when each key needs only one value (a total, count or latest value) and the keys come from the events, e.g. per category or per user. **Children** when each item carries several fields of its own, needs ordering or joins, or is listed as items. **Nested** for one optional object; **variants** when the shape, not just a status, changes by stage.

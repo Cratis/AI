@@ -130,7 +130,7 @@ end
 ```
 
 - The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with `@handles` and `reduce/3` (`cratis-chronicle-reduce-state`).
-- `@query` is a snapshot; `@observe` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
+- `query` is a snapshot; `observe` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
 - A query function takes `(args, ctx)` and returns `{:ok, value}` or `{:error, results}`. Always pass `ctx.chronicle` to Chronicle reads; it carries the client and the caller's tenant namespace.
 - Lists are paged and sorted in memory from the request's `page`, `pageSize` and sort parameters unless the function returns a `Cratis.Arc.Page` (`cratis-arc-page-query`).
 - `use Cratis.Arc.ReadModel` options: `model:` (required), `id:`, `types:` (proxy type overrides), `consumes:` (events the view reads some other way, for the event model).
@@ -144,7 +144,7 @@ defmodule Parking.Permits.Renewal.Schedule.ScheduleRenewalOnIssue do
   use Cratis.Chronicle.Reactors.Reactor, id: "schedule-renewal-on-issue"
   alias Cratis.Arc.{CommandResult, Principal}
 
-  @handles Parking.Permits.Issuing.Issue.PermitIssued
+  # events are read from the %Event{} pattern of handle/2
 
   @impl true
   def handle(_event, ctx) do
@@ -245,7 +245,7 @@ Run from the Mix project root.
 | Frontend, if separate | the package's lint, then its build or `tsc` type-check | No errors |
 
 - Add `mix format --check-formatted` when the project checks formatting.
-- The analyzer runs with `compilers: [:arc_analyzer] ++ Mix.compilers() ++ [:arc]`. Rules: ARCE0001 schema and `handle/2` without `use Cratis.Arc.Command`, ARCE0002 anonymous plus restricted (error), ARCE0003 `@observe` without a source, ARCE0004 command appends itself, ARCE0005 duplicate route (error). Configure with `config :cratis_arc, :analyzer, rules: [{"ARCE0003", :off}], segments_to_skip: 1`; keep `segments_to_skip` equal to the application's.
+- The analyzer runs with `compilers: [:arc_analyzer] ++ Mix.compilers() ++ [:arc]`. Rules: ARCE0001 schema and `handle/2` without `use Cratis.Arc.Command`, ARCE0002 anonymous plus restricted (error), ARCE0003 `observe` without a source, ARCE0004 command appends itself, ARCE0005 duplicate route (error). Configure with `config :cratis_arc, :analyzer, rules: [{"ARCE0003", :off}], segments_to_skip: 1`; keep `segments_to_skip` equal to the application's.
 
 ## See it running
 

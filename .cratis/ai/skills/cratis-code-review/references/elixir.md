@@ -5,14 +5,14 @@ Use for OTP applications with Arc or Chronicle. Consume authorized `mix format -
 ## Application architecture
 
 - **Commands:** declare `use Cratis.Arc.Command`, one `key: true` field when targeting an existing Chronicle source, and `handle/2`. Put prerequisite reads in `provide/2`, after authorization and validation; use `ctx.provided` in the decision. Return the event instead of appending from a normal Arc handler; verify an explicit `{:append, {source_id, event}}` override targets the intended source.
-- **Queries:** declare `use Cratis.Arc.ReadModel` and `@query` or `@observe`. An observable query needs `watch:` for Chronicle read-model changes or `topics:` for explicit notifications. For large collections page at the provider and return `Cratis.Arc.Page` with the authorized total; don't load an entire collection for one page.
+- **Queries:** declare `use Cratis.Arc.ReadModel` and `query` or `observe` blocks. An observable query needs `watch:` for Chronicle read-model changes or `topics:` for explicit notifications. For large collections page at the provider and return `Cratis.Arc.Page` with the authorized total; don't load an entire collection for one page.
 - **Tenancy:** resolving a tenant selects a namespace but does not enforce tenant presence or membership. Require application or host authorization for those checks, including subscription access. `Cratis.Arc.Notifier` is node-local; use application fan-out such as `Phoenix.PubSub` for cross-node notifications.
 
 ## Analyzer catalog
 
 - **`ARCE0001` warning:** a schema and `handle/2` without `use Cratis.Arc.Command` can be missed by discovery.
 - **`ARCE0002` error:** a command or query cannot be both anonymous and restricted.
-- **`ARCE0003` warning:** `@observe` without `watch:` or `topics:` will not deliver changes; give it a trigger or use `@query`.
+- **`ARCE0003` warning:** `observe` without `watch:` or `topics:` will not deliver changes; give it a trigger or use `query`.
 - **`ARCE0004` warning:** a direct Chronicle append in an Arc command bypasses the intended response path; return events.
 - **`ARCE0005` error:** two commands or queries resolve to the same route; make the public routes distinct.
 - **Coverage:** the analyzer sees declarations and reported calls, not arbitrary calls hidden in helpers or the value a handler returns. Verify actual routing and result shape in the review.

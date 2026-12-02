@@ -48,7 +48,7 @@ Run `mix run --no-halt`; `curl -fsS http://localhost:4000/api/dispatch/status` s
 
 ## HTTP and operations
 
-- **Methods:** commands use POST, with `/validate` for validation. Queries accept GET and QUERY; `@query http_method: :query` changes generated client preference, not accepted methods.
+- **Methods:** commands use POST, with `/validate` for validation. Queries accept GET and QUERY; `query :name, http_method: :query do` changes generated client preference, not accepted methods.
 - **Frontend:** after Arc but before the router add `plug Cratis.Arc.Plug.SinglePage, root: "priv/static/app"`. GET/HEAD serves an existing file by MIME type, otherwise HTML navigation falls back to `index.html`. Set `index: "app.html"` for another entry. If changing the route prefix, supply `api_prefixes: ["/service/", "/.cratis/"]` so API misses pass through rather than returning HTML (defaults: `/api/`, `/.cratis/`). Use native static middleware for a different mount or content policy.
 - **Request budget:** `max_body_bytes: 262_144` caps Arc's JSON body read (default 1,000,000 bytes); configure any preceding `Plug.Parsers` separately. `correlation_header: "x-request-id"` replaces `x-correlation-id`. Keep `expose_exceptions` false (default); `true` exposes messages and traces for isolated debugging.
 - **Discovery access:** `introspection: false` removes the commands, queries, structure, identity-details schema, users and tenants catalogs without disabling `/.cratis/me`. Default `:authenticated`; `:anonymous` is an explicit public catalog.
