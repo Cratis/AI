@@ -47,7 +47,7 @@ A bare module is "the event property named like the field"; `{Event, :property}`
 |---|---|---|
 | `set_from:` | `[SetFrom<E>]`, `SetOnce` | From an event property. |
 | `set_value: {E, constant}` | `[SetValue<E>]` | A constant: string, number, boolean, atom, date; `nil` clears. |
-| `set_from_context: {E, :occurred}` | `[SetFromContext<E>]` | `:occurred`, `:sequence_number`, `:correlation_id` or a path such as `"Occurred.Week"`. |
+| `set_from_context: {E, :occurred}` | `[SetFromContext<E>]` | `:occurred`, `:caused_by` (who caused it; also `:caused_by_subject`, `:caused_by_user_name`), `:sequence_number`, `:correlation_id` or a path such as `"Occurred.Week"`. |
 | `set_from_event_source_id: E` | `[SetFromEventSourceId<E>]` | The event source id. |
 | `add_from:`, `subtract_from:` | `[AddFrom<E>]`, `[SubtractFrom<E>]` | Numeric event property. |
 | `increment:`, `decrement:`, `count:` | `[Increment<E>]`, `[Decrement<E>]`, `[Count<E>]` | Plus one, minus one, per event. |
@@ -81,3 +81,7 @@ end
 - A value converts to its field's type: an ISO 8601 event string into a `:datetime`, a constant atom into an `{:enum, ...}`.
 - The same property mapped twice from one event fails at compile time; so does a collection without an identity.
 - Use `define/1` for what has no declaration, as in C#: dictionary entries keyed by event data, a composite key on the root, keys from event context, a conditional or computed value, a join inside a child that needs a different key.
+
+## In specs
+
+`Cratis.Chronicle.Testing.ReadModelScenario` evaluates these projections in memory, including children, `from_every`, constants, the event context (time and who caused the event) and type conversion; only joins need a real kernel. Prove the parts you depend on against the development kernel (`Integration.setup_isolated_client`, a spec tagged `:integration`): an enum field, `clear_with`, and a constant `""` behave there as they do in memory.
