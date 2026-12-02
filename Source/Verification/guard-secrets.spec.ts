@@ -2541,6 +2541,16 @@ test('classifies mixed directory and file links without reading their targets', 
             [BLOCK, 'cat visible/loop/notes.txt'],
             [ALLOW, 'cat visible/ok.txt'],
             [ALLOW, 'cat ordinary/not-created.txt'],
+            [BLOCK, 'cd actual/nested && cat up.txt'],
+            [BLOCK, 'cd visible; cat up.txt'],
+            [BLOCK, '(cd actual && cat nested/up.txt)'],
+            [BLOCK, 'pushd actual/nested && cat up.txt'],
+            [BLOCK, 'env -C actual/nested cat up.txt'],
+            [BLOCK, 'cd actual || true; cat nested/up.txt'],
+            [BLOCK, 'cd actual/nested && cd .. && cat relay/config.json'],
+            [ALLOW, 'cd actual/nested && cat ok.txt'],
+            [ALLOW, 'env -C visible cat ok.txt'],
+            [ALLOW, 'cd actual/nested && cat alias.txt'],
         ], {}, { cwd: directory });
 
         const inaccessible = join(directory, 'inaccessible');

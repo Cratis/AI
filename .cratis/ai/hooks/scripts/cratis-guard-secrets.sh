@@ -778,9 +778,30 @@ function nonreader(A, M, n,    i, w, first, read, nexti) {
     }
     return 1
 }
-function check_links(A, n,    k, cmd, line, kind) {
+# Relative operands resolve against every directory the command may run in: each directory an
+# earlier cd or pushd may have left, each also seen through this command's own env -C wrappers.
+function note_link_dirs(    d) {
+    delete LINK_DIR; nlink_dir = 0
+    for (d = 1; d <= ncd; d++) LINK_DIR[++nlink_dir] = CWD[d]
+}
+function check_links(A, n,    d, j, dir, seen, count) {
     if (ENVIRON["GS_CWD"] == "") return
-    cmd = "bash -c " shell_quote(ENVIRON["GS_LINK_PROGRAM"]) " guard-links " shell_quote(ENVIRON["GS_CWD"])
+    count = nlink_dir
+    for (d = 1; d <= count; d++) {
+        dir = LINK_DIR[d]
+        for (j = 1; j <= nwrap; j++) dir = literal_directory(WRAP_DIR[j], dir)
+        LINK_DIR[++nlink_dir] = dir
+    }
+    if (nlink_dir == 0) LINK_DIR[++nlink_dir] = ENVIRON["GS_CWD"]
+    for (d = 1; d <= nlink_dir; d++) {
+        dir = LINK_DIR[d]
+        if (dir in seen || dir !~ /^\//) continue
+        seen[dir] = 1
+        check_links_in(A, n, dir)
+    }
+}
+function check_links_in(A, n, dir,    k, cmd, line, kind) {
+    cmd = "bash -c " shell_quote(ENVIRON["GS_LINK_PROGRAM"]) " guard-links " shell_quote(dir)
     for (k = 1; k <= n; k++) cmd = cmd " " shell_quote(A[k])
     while ((cmd | getline line) > 0) {
         kind = substr(line, 1, 2) == "P:" ? sensitive_path(substr(line, 3)) : "an unresolved link target"
@@ -791,7 +812,7 @@ function check_links(A, n,    k, cmd, line, kind) {
 function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter) {
     flush_word()
     if (nw > 0) {
-        check_links(W, nw)
+        note_link_dirs()
         commands++
         delete PROBE_WORDS; PROBE_COUNT = nw
         for (k = 1; k <= nw; k++) PROBE_WORDS[k] = W[k]
@@ -839,6 +860,7 @@ function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter)
         V[++m] = w; VM[m] = WM[k]; VT[m] = WT[k]
     }
     if (m > 0) { check_inputs(V, 1, m); analyze(V, 1, m) }
+    if (nw > 0) check_links(W, nw)
     nwrap = 0
     delete W; delete WP; delete WM; delete WU; delete WT; delete V; delete VM; delete VT; nw = 0
 }
