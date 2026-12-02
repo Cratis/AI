@@ -25,9 +25,9 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
         }
 
         var listing = await GetListing(listUri, apiKey, withAnthropicHeaders: false, cancellationToken);
-        if (listing.Result is not null)
+        if (listing.Result is { } result)
         {
-            return listing.Result;
+            return result;
         }
 
         var anthropic = await GetListing(listUri, apiKey, withAnthropicHeaders: true, cancellationToken);
@@ -41,14 +41,19 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
             return native;
         }
 
-        if (CredentialRefused(listing.Status) || CredentialRefused(anthropic.Status))
+        return ProbeFailure(root, listing.Status, anthropic.Status, listing.Failure);
+    }
+
+    static DiscoveryResult ProbeFailure(Uri root, HttpStatusCode? status, HttpStatusCode? anthropicStatus, string failure)
+    {
+        if (CredentialRefused(status) || CredentialRefused(anthropicStatus))
         {
             return DiscoveryResult.Unreachable("It answered, but refused the credential - set the API key it expects");
         }
 
-        return DiscoveryResult.Unreachable(listing.Status is null
-            ? $"Nothing answered at {root}: {listing.Failure}"
-            : $"It answered {(int)listing.Status.Value}, which is not a model list - check the address and port");
+        return DiscoveryResult.Unreachable(status is null
+            ? $"Nothing answered at {root}: {failure}"
+            : $"It answered {(int)status.Value}, which is not a model list - check the address and port");
     }
 
     static bool TryCreateProbeUris(Uri root, out Uri listing, out Uri tags)
@@ -63,20 +68,25 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
         Uri.TryCreate(root, $"{root.AbsolutePath.TrimEnd('/')}{suffix}", out probe!) &&
         OutboundOrigins.TryParse(probe, out var probeOrigin) && probeOrigin == origin;
 
+    static DiscoveryResult? RedirectFailure(HttpStatusCode? status) => status is { } code && (int)code is >= 300 and < 400
+        ? DiscoveryResult.Unreachable("The backend redirected the model probe; use its final address instead")
+        : null;
+
     static bool CredentialRefused(HttpStatusCode? status) => status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
 
     async Task<(DiscoveryResult? Result, HttpStatusCode? Status, string Failure)> GetListing(
         Uri uri, string apiKey, bool withAnthropicHeaders, CancellationToken cancellationToken)
     {
         var (status, body, failure) = await Get(uri, apiKey, withAnthropicHeaders, cancellationToken);
-        var result = status == HttpStatusCode.OK && body is not null ? ModelDiscovery.ParseListing(body) : null;
+        var result = RedirectFailure(status) ?? (status == HttpStatusCode.OK && body is not null ? ModelDiscovery.ParseListing(body) : null);
         return (result, status, failure);
     }
 
     async Task<DiscoveryResult?> GetNativeListing(Uri uri, string apiKey, CancellationToken cancellationToken)
     {
         var native = await Get(uri, apiKey, withAnthropicHeaders: false, cancellationToken);
-        return native.Status == HttpStatusCode.OK && native.Body is { } tags ? ModelDiscovery.ParseOllamaTags(tags) : null;
+        return RedirectFailure(native.Status) ??
+            (native.Status == HttpStatusCode.OK && native.Body is { } tags ? ModelDiscovery.ParseOllamaTags(tags) : null);
     }
 
     async Task<(HttpStatusCode? Status, string? Body, string Failure)> Get(Uri uri, string apiKey, bool withAnthropicHeaders, CancellationToken cancellationToken)
@@ -98,7 +108,8 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
         try
         {
             using var response = await client.SendAsync(request, cancellationToken);
-            return (response.StatusCode, await response.Content.ReadAsStringAsync(cancellationToken), string.Empty);
+            var body = response.StatusCode == HttpStatusCode.OK ? await response.Content.ReadAsStringAsync(cancellationToken) : null;
+            return (response.StatusCode, body, string.Empty);
         }
         catch (HttpRequestException exception)
         {

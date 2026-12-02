@@ -3,8 +3,10 @@
 
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.AzureOpenAI;
@@ -15,10 +17,10 @@ namespace Cratis.AI.Providers.AzureOpenAI;
 /// name it was deployed under rather than a shared model identifier. Ported from Direct's
 /// <c>AIProviders.AzureOpenAI.AzureOpenAIProviderClient</c> (plan Section 5.2 step 3).
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="quotaTracker">Records what the response's rate-limit headers reported about the provider's remaining quota (Cratis/AI#337).</param>
 /// <param name="logger">The logger.</param>
-public class AzureOpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProviderQuotaTracker quotaTracker, ILogger<AzureOpenAIProviderClient> logger) : IAIProviderImageClient
+public class AzureOpenAIProviderClient([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, IAIProviderQuotaTracker quotaTracker, ILogger<AzureOpenAIProviderClient> logger) : IAIProviderImageClient
 {
     const string ApiVersion = "2024-06-01";
 
@@ -36,7 +38,7 @@ public class AzureOpenAIProviderClient(IHttpClientFactory httpClientFactory, IAI
         var endpoint = provider.Endpoint?.Value.TrimEnd('/') ?? string.Empty;
         var requestUri = new Uri($"{endpoint}/openai/deployments/{Uri.EscapeDataString(request.Model.Value)}/chat/completions?api-version={ApiVersion}");
 
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
         return await OpenAIChatCompletionsProtocol.Complete(
             new(
                 httpClient,

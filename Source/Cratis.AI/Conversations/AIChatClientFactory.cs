@@ -2,12 +2,15 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using Anthropic;
 using Anthropic.Core;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Anthropic;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using OpenAI;
 
 namespace Cratis.AI.Conversations;
@@ -31,7 +34,13 @@ namespace Cratis.AI.Conversations;
 /// separate work the plan calls "the core technical work" of the Conversational API step; this class
 /// is the first, load-bearing piece of it, not that reconciliation itself.
 /// </remarks>
-public static class AIChatClientFactory
+/// <param name="createOutboundClient">Creates a client using the guarded AI transport.</param>
+/// <param name="isOriginAllowed">Checks the immutable deployment egress policy.</param>
+/// <param name="claudeProcess">Runs a Claude subscription turn when its vendor is allowed.</param>
+public sealed class AIChatClientFactory(
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient,
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<Uri, bool> isOriginAllowed,
+    IClaudeCodeStreamingProcess claudeProcess)
 {
     /// <summary>
     /// The model identifier used when an OpenAI provider names none.
@@ -141,7 +150,7 @@ public static class AIChatClientFactory
     /// check, and dereferences <paramref name="apiKey"/>/<paramref name="endpoint"/> for the vendors
     /// that need them.
     /// </remarks>
-    public static (IChatClient Client, string ModelId)? Create(AIProviderType type, AIProviderApiKey? apiKey, AIProviderEndpoint? endpoint, string modelId) =>
+    public (IChatClient Client, string ModelId)? Create(AIProviderType type, AIProviderApiKey? apiKey, AIProviderEndpoint? endpoint, string modelId) =>
         type switch
         {
             AIProviderType.OpenAI => (OpenAIChat(modelId, new ApiKeyCredential(apiKey!.ForUse()), null), modelId),
@@ -152,69 +161,76 @@ public static class AIChatClientFactory
             AIProviderType.Anthropic => (AnthropicChat(modelId, apiKey!), modelId),
 
             AIProviderType.OpenAICompatible =>
-                (new OpenAI.Chat.ChatClient(
+                (OpenAIChat(
                     modelId,
                     new ApiKeyCredential(HasValue(apiKey) ? apiKey!.ForUse() : NoCredentialPlaceholder),
-                    new OpenAIClientOptions
-                    {
-                        Endpoint = NormalizeOpenAICompatibleEndpoint(endpoint!.Value),
-                        NetworkTimeout = _networkTimeout,
-                    }).AsIChatClient(),
-                    modelId),
+                    NormalizeOpenAICompatibleEndpoint(endpoint!.Value),
+                    canFallBack: false), modelId),
 
             _ => null,
         };
 
-    static IChatClient AnthropicChat(string modelId, AIProviderApiKey apiKey)
+    static bool HasValue(Cratis.Concepts.ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
+
+    // The Responses client is marked experimental by the SDK. The fallback is built only when requested.
+#pragma warning disable OPENAI001
+    static IChatClient OpenAIResponses(string modelId, ApiKeyCredential credential, Uri? endpoint, PipelineTransport transport)
     {
-        // A subscription token never reaches the Messages API SDK - it authenticates only through
-        // the Claude Code CLI transport (Providers.Anthropic.ClaudeCodeChatClient), which shells
-        // out to the unmodified official `claude` binary per call rather than forging CLI identity
-        // headers onto a raw Messages request.
+        var options = endpoint is null
+            ? new OpenAI.Responses.ResponsesClientOptions { NetworkTimeout = _networkTimeout, Transport = transport }
+            : new OpenAI.Responses.ResponsesClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout, Transport = transport };
+        return new OpenAI.Responses.ResponsesClient(credential, options).AsIChatClient(modelId);
+    }
+#pragma warning restore OPENAI001
+
+    IChatClient AnthropicChat(string modelId, AIProviderApiKey apiKey)
+    {
+        var credential = AnthropicCredential.Normalize(apiKey);
         if (AnthropicCredential.IsOAuthToken(apiKey))
         {
-            return new ClaudeCodeChatClient(new ClaudeCodeStreamingProcess(), AnthropicCredential.Normalize(apiKey), modelId) { UseVendorDefaults = true };
+            return new ClaudeCodeChatClient(claudeProcess, isOriginAllowed, credential, modelId) { UseVendorDefaults = true };
         }
 
-        // AnthropicClient's own disposal is handed to the IChatClient wrapper AsIChatClient()
-        // returns - the caller disposes the returned client, not this one, exactly as Studio's
-        // own original code already assumed. CA2000 cannot trace ownership through the wrapping
-        // extension method, so it reads this as a leak; it is not one.
-#pragma warning disable CA2000
-        return new TemperatureOmittingChatClient(
+        return WithOutboundClient(http => new TemperatureOmittingChatClient(
             new AnthropicClient(new ClientOptions
             {
-                ApiKey = AnthropicCredential.Normalize(apiKey).Value,
+                ApiKey = credential.Value,
+                HttpClient = http,
             }).AsIChatClient(),
-            modelId);
-#pragma warning restore CA2000
+            modelId));
     }
 
-    static TemperatureOmittingChatClient OpenAIChat(string modelId, ApiKeyCredential credential, Uri? endpoint)
+    OwnedOutboundChatClient OpenAIChat(string modelId, ApiKeyCredential credential, Uri? endpoint, bool canFallBack = true) => WithOutboundClient(http =>
     {
+        var transport = new HttpClientPipelineTransport(http);
         var chatCompletions = new OpenAI.Chat.ChatClient(
             modelId,
             credential,
-            new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout }).AsIChatClient();
+            new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout, Transport = transport }).AsIChatClient();
+        if (!canFallBack)
+        {
+            return chatCompletions;
+        }
 
-        // ForOpenAI returns a delegating client that owns and disposes the fallback client.
-#pragma warning disable CA2000
-        var fallback = new ResponsesFallbackChatClient(chatCompletions, () => OpenAIResponses(modelId, credential, endpoint));
-#pragma warning restore CA2000
+        var fallback = new ResponsesFallbackChatClient(chatCompletions, () => OpenAIResponses(modelId, credential, endpoint, transport));
         return TemperatureOmittingChatClient.ForOpenAI(fallback, modelId);
+    });
+
+    OwnedOutboundChatClient WithOutboundClient(Func<HttpClient, IChatClient> build)
+    {
+        var http = createOutboundClient();
+        try
+        {
+            // The SDK owns request deadlines, not HttpClient's shorter default timeout.
+            http.Timeout = Timeout.InfiniteTimeSpan;
+            return new OwnedOutboundChatClient(build(http), http);
+        }
+        catch
+        {
+            http.Dispose();
+            throw;
+        }
     }
-
-    // The Responses client is marked experimental by the OpenAI SDK, and is the only API a model that reasons will serve
-    // function tools over; ResponsesFallbackChatClient builds it only when a model has said so.
-#pragma warning disable OPENAI001
-    static IChatClient OpenAIResponses(string modelId, ApiKeyCredential credential, Uri? endpoint) =>
-        new OpenAI.Responses.ResponsesClient(
-            credential,
-            endpoint is null ? new OpenAI.Responses.ResponsesClientOptions { NetworkTimeout = _networkTimeout } : new OpenAI.Responses.ResponsesClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout })
-            .AsIChatClient(modelId);
-#pragma warning restore OPENAI001
-
-    static bool HasValue(Cratis.Concepts.ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
 
     /// <summary>
     /// Normalizes an Azure OpenAI resource endpoint to the versioned base URL the OpenAI SDK's
@@ -251,5 +267,23 @@ public static class AIChatClientFactory
             lastSegment[1..].All(char.IsDigit);
 
         return alreadyNamesVersion ? normalized : $"{normalized}/v1";
+    }
+
+    sealed class OwnedOutboundChatClient(IChatClient inner, HttpClient http) : DelegatingChatClient(inner)
+    {
+        protected override void Dispose(bool disposing)
+        {
+            try
+            {
+                base.Dispose(disposing);
+            }
+            finally
+            {
+                if (disposing)
+                {
+                    http.Dispose();
+                }
+            }
+        }
     }
 }

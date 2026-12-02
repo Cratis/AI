@@ -8,14 +8,14 @@ namespace Cratis.AI.Providers.for_AIProviderApiKey.given;
 public class outbound_credentials : Specification
 {
     protected static readonly string[] Envelopes = ["enc:v1:secret-payload", "enc:v99:secret-payload"];
-    protected IHttpClientFactory _http = null!;
+    protected Func<HttpClient> _http = null!;
     protected Exception?[] _errors = [];
     protected int _sent;
 
     void Establish()
     {
-        _http = Substitute.For<IHttpClientFactory>();
-        _http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new Handler(this)));
+        _http = Substitute.For<Func<HttpClient>>();
+        _http().Returns(_ => new HttpClient(new Handler(this)));
     }
 
     sealed class Handler(outbound_credentials context) : HttpMessageHandler

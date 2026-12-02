@@ -9,7 +9,12 @@ public class and_the_provider_has_no_conversational_client : Specification
 {
     (Microsoft.Extensions.AI.IChatClient Client, string ModelId)? _result;
 
-    void Because() => _result = AIChatClientFactory.Create(AIProviderType.ZAI, null, null, string.Empty);
+    void Because() => _result = CreateFactory().Create(AIProviderType.ZAI, null, null, string.Empty);
 
     [Fact] void should_return_nothing() => _result.ShouldBeNull();
+
+    static AIChatClientFactory CreateFactory() => new(
+        () => new HttpClient(Substitute.For<HttpMessageHandler>()),
+        _ => false,
+        Substitute.For<Cratis.AI.Providers.Anthropic.IClaudeCodeStreamingProcess>());
 }

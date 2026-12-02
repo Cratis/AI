@@ -2,8 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json.Nodes;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 namespace Cratis.AI.Providers.OpenAI;
 
 /// <summary>
@@ -50,10 +53,10 @@ public record OpenAIDeviceAuthorization(string DeviceAuthId, string UserCode, in
 /// with the public client id the Codex CLI and Pi both authenticate ChatGPT plans under. The values
 /// are not secrets: they identify the application, and the refresh token is what proves the plan.
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> the exchange is made with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> the exchange is made with.</param>
 /// <param name="logger">The logger - a failed exchange is the difference between a stale credential and a working one, so it never fails silently.</param>
 [Singleton]
-public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILogger<OpenAISubscriptionTokens> logger) : IOpenAISubscriptionTokens
+public class OpenAISubscriptionTokens([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, ILogger<OpenAISubscriptionTokens> logger) : IOpenAISubscriptionTokens
 {
     /// <summary>
     /// Where a person authorizes a device-code sign-in.
@@ -81,7 +84,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = createOutboundClient();
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "refresh_token",
@@ -123,7 +126,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = createOutboundClient();
             using var content = JsonContent(new JsonObject { ["client_id"] = ClientId });
             using var response = await httpClient.PostAsync(DeviceUserCodeUrl, content, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -159,7 +162,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = createOutboundClient();
             using var content = JsonContent(new JsonObject
             {
                 ["device_auth_id"] = authorization.DeviceAuthId,
@@ -203,7 +206,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
 
     async Task<OpenAISubscriptionCredential?> ExchangeAuthorizationCode(string code, string verifier, CancellationToken cancellationToken)
     {
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",

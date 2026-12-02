@@ -2,7 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers.Anthropic;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Providers.Capacity;
@@ -24,9 +26,9 @@ namespace Cratis.AI.Providers.Capacity;
 /// request, by sending the smallest request there is - one token from the fast model.
 /// </para>
 /// </remarks>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="options">The <see cref="AIProviderOptions"/> the read timeout comes from.</param>
-public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
+public class ClaudeSubscriptionCapacity([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
 {
     /// <summary>
     /// Where Claude reports a subscription's usage windows.
@@ -119,7 +121,7 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
     {
         var token = AnthropicCredential.Normalize(provider.ApiKey).Value;
         var response = await CapacityRequests.Get(
-            httpClientFactory,
+            createOutboundClient,
             UsageUrl,
             [new("Authorization", $"Bearer {token}"), new("anthropic-beta", "oauth-2025-04-20")],
             options.Value.CapacityReportTimeout,
@@ -150,7 +152,7 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
 
         // A subscription over its limit answers the probe 429 - with the same headers, which is exactly when they
         // matter most - so the windows are read whatever the status.
-        var (status, _, headers) = await CapacityRequests.Send(httpClientFactory, request, options.Value.CapacityReportTimeout, cancellationToken);
+        var (status, _, headers) = await CapacityRequests.Send(createOutboundClient, request, options.Value.CapacityReportTimeout, cancellationToken);
         var windows = ParseHeaders(headers);
         return windows.Count > 0
             ? AIProviderCapacityReport.Subscription(windows)

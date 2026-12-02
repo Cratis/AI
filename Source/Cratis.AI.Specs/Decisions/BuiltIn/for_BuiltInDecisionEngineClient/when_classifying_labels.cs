@@ -19,8 +19,8 @@ public class when_classifying_labels : Specification
 
     void Establish()
     {
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(BuiltInDecisionEngineClient.HttpClientName).Returns(_ => new HttpClient(new Handler(this)));
+        var factory = Substitute.For<Func<HttpClient>>();
+        factory().Returns(_ => new HttpClient(new Handler(this)));
         _client = new(factory, Substitute.For<ILogger<BuiltInDecisionEngineClient>>());
     }
 

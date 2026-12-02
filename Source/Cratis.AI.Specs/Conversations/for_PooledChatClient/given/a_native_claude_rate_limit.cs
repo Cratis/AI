@@ -71,7 +71,7 @@ public class a_native_claude_rate_limit : a_pooled_chat_client
         var process = Substitute.For<IClaudeCodeStreamingProcess>();
         process.Run(Arg.Any<ProcessStartInfo>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(call => RunChild(call.Arg<ProcessStartInfo>()));
-        var native = new ClaudeCodeChatClient(process, "sk-ant-oat-test-only", "sonnet");
+        var native = new ClaudeCodeChatClient(process, _ => true, "sk-ant-oat-test-only", "sonnet");
         _nativeChat = new tracking_native_chat_client(native);
         _factory.Create(Arg.Is<ConfiguredAIProvider>(provider => provider.Id == _first), Arg.Any<ModelName>())
             .Returns(Task.FromResult<IChatClient?>(_anthropicChat));

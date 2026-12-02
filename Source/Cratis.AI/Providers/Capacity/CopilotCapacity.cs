@@ -3,7 +3,9 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers.Copilot;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Providers.Capacity;
@@ -13,9 +15,9 @@ namespace Cratis.AI.Providers.Capacity;
 /// request allowance from <c>api.github.com/copilot_internal/user</c>, the surface Copilot's own
 /// clients show it from.
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="options">The <see cref="AIProviderOptions"/> the read timeout comes from.</param>
-public class CopilotCapacity(IHttpClientFactory httpClientFactory, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
+public class CopilotCapacity([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
 {
     /// <summary>
     /// Where GitHub reports a Copilot user's quotas.
@@ -70,7 +72,7 @@ public class CopilotCapacity(IHttpClientFactory httpClientFactory, IOptions<AIPr
     public async Task<AIProviderCapacityReport> Report(ConfiguredAIProvider provider, CancellationToken cancellationToken)
     {
         var response = await CapacityRequests.Get(
-            httpClientFactory,
+            createOutboundClient,
             UserUrl,
             [new("Authorization", $"token {CopilotCredential.AccessTokenFor(provider.ApiKey)}")],
             options.Value.CapacityReportTimeout,

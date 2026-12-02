@@ -32,8 +32,8 @@ public class a_client_with_a_stubbed_endpoint : Specification
             Endpoint = new AIProviderEndpoint("https://z.example/api/anthropic"),
         };
 
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new StubHandler(this)));
+        var factory = Substitute.For<Func<HttpClient>>();
+        factory().Returns(_ => new HttpClient(new StubHandler(this)));
         _client = new(factory, Substitute.For<IAIProviderQuotaTracker>(), Substitute.For<ILogger<ZAIProviderClient>>());
     }
 

@@ -16,8 +16,8 @@ public class a_claude_subscription : Specification
 
     void Establish()
     {
-        var http = Substitute.For<IHttpClientFactory>();
-        http.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new Handler(this)));
+        var http = Substitute.For<Func<HttpClient>>();
+        http().Returns(_ => new HttpClient(new Handler(this)));
         _capacity = new(http, Options.Create(new AIProviderOptions()));
     }
 

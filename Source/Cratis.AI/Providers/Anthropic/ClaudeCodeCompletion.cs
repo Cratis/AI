@@ -5,8 +5,10 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cratis.AI.Providers.Anthropic;
 
@@ -16,14 +18,28 @@ namespace Cratis.AI.Providers.Anthropic;
 /// provider pipeline's deadline also bounds time waiting for that slot.
 /// </summary>
 /// <param name="process">The child-process boundary.</param>
+/// <param name="isOriginAllowed">Checks the immutable deployment egress policy.</param>
 [Singleton]
-public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCodeCompletion, IDisposable
+public sealed class ClaudeCodeCompletion(
+    IClaudeCodeProcess process,
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<Uri, bool> isOriginAllowed) : IClaudeCodeCompletion, IDisposable
 {
+    /// <summary>Explains why a subscription child cannot be started for this deployment.</summary>
+    internal const string OriginDeniedReason = "Claude Code requires https://api.anthropic.com to be allowed by the AI egress policy.";
+
     readonly SemaphoreSlim _slot = new(1, 1);
+
+    /// <summary>Gets the fixed vendor origin required for the Claude Code child process.</summary>
+    internal static Uri VendorOrigin { get; } = new("https://api.anthropic.com");
 
     /// <inheritdoc/>
     public async Task<LanguageModelResult> Complete(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CancellationToken cancellationToken)
     {
+        if (!isOriginAllowed(VendorOrigin))
+        {
+            return LanguageModelResult.Failure(OriginDeniedReason);
+        }
+
         await _slot.WaitAsync(cancellationToken);
         try
         {

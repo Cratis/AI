@@ -6,6 +6,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Decisions.Jev;
@@ -13,7 +15,7 @@ namespace Cratis.AI.Decisions.Jev;
 /// <summary>
 /// Weighs decisions with TypeSafe AI's Jev through its System One API.
 /// </summary>
-/// <param name="httpClientFactory">The <see cref="IHttpClientFactory"/>.</param>
+/// <param name="createOutboundClient">Creates a client using the guarded AI transport.</param>
 /// <param name="logger">The logger.</param>
 /// <remarks>
 /// <para>
@@ -28,14 +30,9 @@ namespace Cratis.AI.Decisions.Jev;
 /// </para>
 /// </remarks>
 public class JevDecisionEngineClient(
-    IHttpClientFactory httpClientFactory,
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient,
     ILogger<JevDecisionEngineClient> logger) : IDecisionEngineClient
 {
-    /// <summary>
-    /// The name of the <see cref="HttpClient"/> this client is created from.
-    /// </summary>
-    public const string HttpClientName = "Cratis.AI.Decisions.Jev";
-
     // Jev rounds each probability to four decimal places.
     const double ProbabilityRoundingTolerance = 0.00005;
     const double ProbabilitySumEpsilon = 1e-12;
@@ -194,7 +191,7 @@ public class JevDecisionEngineClient(
         }
 
         var endpoint = string.IsNullOrWhiteSpace(connection.Endpoint.Value) ? JevDefaults.Endpoint.Value : connection.Endpoint.Value;
-        var client = httpClientFactory.CreateClient(HttpClientName);
+        var client = createOutboundClient();
         client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", connection.ApiKey.Value);
 

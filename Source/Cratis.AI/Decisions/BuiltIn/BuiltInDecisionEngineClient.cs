@@ -4,6 +4,8 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Decisions.BuiltIn;
@@ -12,17 +14,12 @@ namespace Cratis.AI.Decisions.BuiltIn;
 /// Speaks Decision API v1 to the platform's own Cratis Decision Engine
 /// (<c>Source/DecisionEngine</c> in this repository).
 /// </summary>
-/// <param name="httpClientFactory">The <see cref="IHttpClientFactory"/>.</param>
+/// <param name="createOutboundClient">Creates a client using the guarded AI transport.</param>
 /// <param name="logger">The logger.</param>
 public class BuiltInDecisionEngineClient(
-    IHttpClientFactory httpClientFactory,
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient,
     ILogger<BuiltInDecisionEngineClient> logger) : IDecisionEngineClient
 {
-    /// <summary>
-    /// The name of the <see cref="HttpClient"/> this client is created from.
-    /// </summary>
-    public const string HttpClientName = "Cratis.AI.Decisions.BuiltIn";
-
     const string DecisionsRoute = "v1/decisions";
     const string BatchRoute = "v1/decisions/batch";
     const string LabelsRoute = "v1/labels";
@@ -148,7 +145,7 @@ public class BuiltInDecisionEngineClient(
             throw new DecisionRequestIsNotAnswerable("the built-in decision engine has no endpoint");
         }
 
-        var client = httpClientFactory.CreateClient(HttpClientName);
+        var client = createOutboundClient();
         client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
 
         return client;

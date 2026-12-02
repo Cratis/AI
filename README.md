@@ -25,6 +25,10 @@ Call `services.AddCratisAIModelDiscovery()` and resolve `ModelDiscovery` from de
 
 Prefer HTTPS. To allow an HTTP endpoint or a private or local destination, add the exact origin and pin the permitted addresses using the entry's `Destinations` list. Pins accept exact IPs or CIDRs no broader than `/24` for IPv4 or `/64` for IPv6; some special-use ranges, including link-local addresses, are never permitted. The origin entry does not change the reverse proxy's forwarding transport.
 
+### Claude subscription transport
+
+Claude subscriptions use the official Claude Code CLI. Allow the exact `https://api.anthropic.com` origin in the deployment configuration to enable this transport. The CLI runs in a child process: its sockets are not checked by the guarded HTTP transport, even when the origin has destination pins. Apply host network policy to the child process if you need to restrict its destinations.
+
 ## Repository layout
 
 ```text

@@ -10,7 +10,8 @@ namespace Cratis.AI.Conversations;
 /// <summary>
 /// Represents an implementation of <see cref="IProviderChatClientFactory"/> on top of <see cref="AIChatClientFactory"/>.
 /// </summary>
-public class ProviderChatClientFactory : IProviderChatClientFactory
+/// <param name="chatClients">The guarded SDK chat client factory.</param>
+public class ProviderChatClientFactory(AIChatClientFactory chatClients) : IProviderChatClientFactory
 {
     /// <inheritdoc/>
     public bool CanServe(ConfiguredAIProvider provider, ModelName model) =>
@@ -18,5 +19,5 @@ public class ProviderChatClientFactory : IProviderChatClientFactory
 
     /// <inheritdoc/>
     public Task<IChatClient?> Create(ConfiguredAIProvider provider, ModelName model) =>
-        Task.FromResult(AIChatClientFactory.Create(provider.Type, provider.ApiKey, provider.Endpoint, model.Value)?.Client);
+        Task.FromResult(chatClients.Create(provider.Type, provider.ApiKey, provider.Endpoint, model.Value)?.Client);
 }

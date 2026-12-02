@@ -19,8 +19,8 @@ public class a_reader_with_a_stubbed_endpoint : Specification
         _statusCode = HttpStatusCode.OK;
         _body = "{}";
 
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new StubHandler(this)));
+        var factory = Substitute.For<Func<HttpClient>>();
+        factory().Returns(_ => new HttpClient(new StubHandler(this)));
         _reader = new(factory, Substitute.For<ILogger<ModelCatalogReader>>());
     }
 

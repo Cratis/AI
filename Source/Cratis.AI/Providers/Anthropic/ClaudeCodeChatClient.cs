@@ -20,10 +20,16 @@ namespace Cratis.AI.Providers.Anthropic;
 /// method returns.
 /// </summary>
 /// <param name="process">Runs the isolated child and streams its output.</param>
+/// <param name="isOriginAllowed">Checks the immutable deployment egress policy.</param>
 /// <param name="credential">The revealed subscription token - passed only through the child environment, never an argument.</param>
 /// <param name="modelId">The model to run every turn against.</param>
 /// <param name="effort">The reasoning effort every turn runs with - <see cref="ChatOptions"/> carries no equivalent concept to read one from.</param>
-public sealed class ClaudeCodeChatClient(IClaudeCodeStreamingProcess process, AIProviderApiKey credential, string modelId, Effort effort = Effort.High) : IChatClient
+public sealed class ClaudeCodeChatClient(
+    IClaudeCodeStreamingProcess process,
+    Func<Uri, bool> isOriginAllowed,
+    AIProviderApiKey credential,
+    string modelId,
+    Effort effort = Effort.High) : IChatClient
 {
     /// <summary>
     /// Gets whether generic factory preferences are normalized to vendor defaults.
@@ -134,8 +140,18 @@ public sealed class ClaudeCodeChatClient(IClaudeCodeStreamingProcess process, AI
         final.AdditionalProperties["vendor_controlled_options"] = request.OmittedControls;
     }
 
+    void RequireAllowedVendor()
+    {
+        if (!isOriginAllowed(ClaudeCodeCompletion.VendorOrigin))
+        {
+            throw new ClaudeCodeConversationFailed(ClaudeCodeCompletion.OriginDeniedReason);
+        }
+    }
+
     async IAsyncEnumerable<ChatResponseUpdate> RunTurn(IReadOnlyList<ChatMessage> messages, ChatOptions? options, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        RequireAllowedVendor();
+
         var omittedControls = UseVendorDefaults ? ClaudeCodeChatOptions.OmittedControls(options) : [];
         if (UseVendorDefaults) options = ClaudeCodeChatOptions.WithVendorDefaults(options);
         ClaudeCodeChatOptions.Validate(options);

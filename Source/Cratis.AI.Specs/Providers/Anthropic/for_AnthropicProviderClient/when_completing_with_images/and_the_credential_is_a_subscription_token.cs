@@ -14,13 +14,13 @@ namespace Cratis.AI.Providers.Anthropic.for_AnthropicProviderClient.when_complet
 /// </summary>
 public class and_the_credential_is_a_subscription_token : Specification
 {
-    IHttpClientFactory _http = null!;
+    Func<HttpClient> _http = null!;
     IClaudeCodeCompletion _claude = null!;
     LanguageModelResult _result = null!;
 
     void Establish()
     {
-        _http = Substitute.For<IHttpClientFactory>();
+        _http = Substitute.For<Func<HttpClient>>();
         _claude = Substitute.For<IClaudeCodeCompletion>();
     }
 
@@ -35,5 +35,5 @@ public class and_the_credential_is_a_subscription_token : Specification
     [Fact] void should_refuse_the_completion() => _result.Succeeded.ShouldBeFalse();
     [Fact] void should_say_an_api_key_is_needed() => _result.FailureReason.ShouldContain("API key");
     [Fact] void should_not_use_the_claude_code_transport() => _claude.ReceivedCalls().ShouldBeEmpty();
-    [Fact] void should_not_send_a_raw_messages_request() => _http.DidNotReceiveWithAnyArgs().CreateClient(default!);
+    [Fact] void should_not_send_a_raw_messages_request() => _http.DidNotReceive()();
 }

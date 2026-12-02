@@ -5,8 +5,10 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.Anthropic;
@@ -14,12 +16,12 @@ namespace Cratis.AI.Providers.Anthropic;
 /// <summary>
 /// An <see cref="IAIProviderClient"/> for Anthropic, over the Messages API or a Claude subscription.
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="quotaTracker">Records what the response's rate-limit headers reported about the provider's remaining quota (Cratis/AI#337).</param>
 /// <param name="claudeCode">Completes against a Claude subscription, which the messages API will not serve.</param>
 /// <param name="logger">The logger.</param>
 public class AnthropicProviderClient(
-    IHttpClientFactory httpClientFactory,
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient,
     IAIProviderQuotaTracker quotaTracker,
     IClaudeCodeCompletion claudeCode,
     ILogger<AnthropicProviderClient> logger) : IAIProviderImageClient
@@ -51,7 +53,7 @@ public class AnthropicProviderClient(
             return await claudeCode.Complete(prompt, provider.ApiKey, model, effort, cancellationToken);
         }
 
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
         var payload = BuildPayload(model, prompt, images, effort).ToJsonString();
 
         using var message = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/v1/messages")

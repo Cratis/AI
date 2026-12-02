@@ -21,8 +21,8 @@ public class a_jev_client : Specification
     {
         _requests = [];
         _responses = new();
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(JevDecisionEngineClient.HttpClientName).Returns(_ => new HttpClient(new RecordingHandler(this)));
+        var factory = Substitute.For<Func<HttpClient>>();
+        factory().Returns(_ => new HttpClient(new RecordingHandler(this)));
         _client = new(factory, Substitute.For<ILogger<JevDecisionEngineClient>>());
         _connection = new(DecisionEngineType.Jev, JevDefaults.Endpoint, "jv_live_key", JevDefaults.Model);
     }

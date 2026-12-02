@@ -24,6 +24,11 @@ internal static class OutboundHttpRegistration
         }
 
         services.AddSingleton(provider => new OutboundOptions(ResolveConfiguration(provider)));
+        services.AddKeyedSingleton<Func<Uri, bool>>(Name, (provider, _) =>
+        {
+            var options = provider.GetRequiredService<OutboundOptions>();
+            return options.IsAllowed;
+        });
         services.AddOptions<StartupPolicy>()
             .Configure<OutboundOptions>((_, _) => { })
             .ValidateOnStart();

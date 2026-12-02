@@ -22,8 +22,8 @@ public class when_using_an_api_key : Specification
         _response = new();
         _client = new(_response);
         _claude = Substitute.For<IClaudeCodeCompletion>();
-        var factory = Substitute.For<IHttpClientFactory>();
-        factory.CreateClient(Arg.Any<string>()).Returns(_client);
+        var factory = Substitute.For<Func<HttpClient>>();
+        factory().Returns(_client);
         _result = await new AnthropicProviderClient(factory, Substitute.For<IAIProviderQuotaTracker>(), _claude, Substitute.For<ILogger<AnthropicProviderClient>>())
             .Complete("Analyze", new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "sk-ant-api-test"), "claude-sonnet-4-6", Effort.Low);
     }

@@ -12,7 +12,7 @@ public class with_factory_preferences : given.a_substitute_process
 
     void Establish()
     {
-        _client = new(_process, "sk-ant-oat-token", "sonnet") { UseVendorDefaults = true };
+        _client = new(_process, _ => true, "sk-ant-oat-token", "sonnet") { UseVendorDefaults = true };
         Produces("""{"type":"result","subtype":"success","result":"done"}""");
     }
 

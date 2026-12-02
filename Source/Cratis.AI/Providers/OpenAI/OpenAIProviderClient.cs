@@ -4,8 +4,10 @@
 using System.Net.Http.Headers;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.OpenAI;
@@ -14,10 +16,10 @@ namespace Cratis.AI.Providers.OpenAI;
 /// An <see cref="IAIProviderClient"/> for OpenAI's public chat-completions API. Ported from
 /// Direct's <c>AIProviders.OpenAI.OpenAIProviderClient</c> (plan Section 5.2 step 3).
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="quotaTracker">Records what the response's rate-limit headers reported about the provider's remaining quota (Cratis/AI#337).</param>
 /// <param name="logger">The logger.</param>
-public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProviderQuotaTracker quotaTracker, ILogger<OpenAIProviderClient> logger) : IAIProviderImageClient
+public class OpenAIProviderClient([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, IAIProviderQuotaTracker quotaTracker, ILogger<OpenAIProviderClient> logger) : IAIProviderImageClient
 {
     const string ChatCompletionsUrl = "https://api.openai.com/v1/chat/completions";
 
@@ -46,7 +48,7 @@ public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvi
                 "This OpenAI provider is configured with a ChatGPT subscription, which only a worker session's harness can use. Chat completions need an OpenAI API key - configure one, or point this agent at a provider that has one.");
         }
 
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
         return await OpenAIChatCompletionsProtocol.Complete(
             new(
                 httpClient,

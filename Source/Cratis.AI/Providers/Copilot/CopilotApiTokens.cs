@@ -3,7 +3,9 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.Copilot;
@@ -34,10 +36,10 @@ public interface ICopilotApiTokens
 /// <summary>
 /// The default <see cref="ICopilotApiTokens"/>.
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> the exchange is made with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> the exchange is made with.</param>
 /// <param name="logger">The logger.</param>
 [Singleton]
-public class CopilotApiTokens(IHttpClientFactory httpClientFactory, ILogger<CopilotApiTokens> logger) : ICopilotApiTokens
+public class CopilotApiTokens([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, ILogger<CopilotApiTokens> logger) : ICopilotApiTokens
 {
     const string ExchangeUrl = "https://api.github.com/copilot_internal/v2/token";
 
@@ -52,7 +54,7 @@ public class CopilotApiTokens(IHttpClientFactory httpClientFactory, ILogger<Copi
 
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = createOutboundClient();
             httpClient.Timeout = TimeSpan.FromSeconds(10);
 
             using var request = new HttpRequestMessage(HttpMethod.Get, ExchangeUrl);

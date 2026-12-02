@@ -11,9 +11,14 @@ namespace Cratis.AI.ReverseProxy.Discovery;
 /// Finds out what a backend serves by asking it: the OpenAI-shaped model list that Ollama, LM Studio, vLLM, llama.cpp and the
 /// like all answer, Anthropic's own list, and Ollama's native <c>/api/tags</c> as a last resort.
 /// </summary>
-/// <param name="client">The <see cref="HttpClient"/> to probe with. Give it a short timeout.</param>
-public class ModelDiscovery(HttpClient client)
+public class ModelDiscovery
 {
+    readonly HttpClient _client;
+
+    /// <summary>Creates discovery from the guarded DI registration.</summary>
+    /// <param name="client">The guarded discovery client with its short probe timeout.</param>
+    internal ModelDiscovery(HttpClient client) => _client = client;
+
     /// <summary>
     /// Probes a backend.
     /// </summary>
@@ -28,7 +33,7 @@ public class ModelDiscovery(HttpClient client)
             return DiscoveryResult.Unreachable($"'{baseUrl}' is not an http or https address");
         }
 
-        return await new ModelDiscoveryProbe(client).Probe(root, apiKey, cancellationToken);
+        return await new ModelDiscoveryProbe(_client).Probe(root, apiKey, cancellationToken);
     }
 
     /// <summary>

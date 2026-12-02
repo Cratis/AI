@@ -3,6 +3,8 @@
 
 using System.Net;
 using System.Text.Json;
+using Cratis.AI.Egress;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Providers.Capacity;
@@ -12,9 +14,9 @@ namespace Cratis.AI.Providers.Capacity;
 /// plan's five-hour and weekly token windows from <c>/api/monitor/usage/quota/limit</c>. A key that
 /// is not on a coding plan is judged by its configured ceiling instead.
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="options">The <see cref="AIProviderOptions"/> the read timeout comes from.</param>
-public class ZAICodingPlanCapacity(IHttpClientFactory httpClientFactory, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
+public class ZAICodingPlanCapacity([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
 {
     /// <summary>
     /// Where Z.AI is reached when the provider names no endpoint of its own.
@@ -75,7 +77,7 @@ public class ZAICodingPlanCapacity(IHttpClientFactory httpClientFactory, IOption
     public async Task<AIProviderCapacityReport> Report(ConfiguredAIProvider provider, CancellationToken cancellationToken)
     {
         var response = await CapacityRequests.Get(
-            httpClientFactory,
+            createOutboundClient,
             $"{BaseFor(provider.Endpoint)}{QuotaPath}",
             [new("Authorization", $"Bearer {provider.ApiKey.ForUse().Trim()}")],
             options.Value.CapacityReportTimeout,

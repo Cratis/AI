@@ -9,6 +9,7 @@ using Cratis.AI.Decisions.BuiltIn;
 using Cratis.AI.Decisions.Health;
 using Cratis.AI.Decisions.Jev;
 using Cratis.AI.Decisions.Usage;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -165,12 +166,14 @@ public class CratisAIBuilder(IServiceCollection services)
             options.Configure(configure);
         }
 
-        Services.AddOptions<BuiltInDecisionEngineOptions>().BindConfiguration(BuiltInDecisionEngineOptions.SectionName);
-
-        // Named rather than typed: the endpoint is resolved per call from whatever engine is in
-        // force, so there is nothing for a typed client's BaseAddress to be set to at registration.
-        Services.AddHttpClient(BuiltInDecisionEngineClient.HttpClientName);
-        Services.AddHttpClient(JevDecisionEngineClient.HttpClientName);
+        Services.AddOptions<BuiltInDecisionEngineOptions>()
+            .BindConfiguration(BuiltInDecisionEngineOptions.SectionName)
+            .Validate<IServiceProvider>(
+                (builtIn, provider) => !builtIn.IsAvailable ||
+                    (Uri.TryCreate(builtIn.Endpoint, UriKind.Absolute, out var endpoint) &&
+                     provider.GetRequiredKeyedService<Func<Uri, bool>>(OutboundHttpRegistration.Name)(endpoint)),
+                "The configured built-in Decision Engine endpoint must be allowed by the AI egress policy.")
+            .ValidateOnStart();
 
         return this;
     }

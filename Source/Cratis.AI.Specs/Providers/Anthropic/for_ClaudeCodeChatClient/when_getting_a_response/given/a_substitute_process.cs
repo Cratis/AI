@@ -2,7 +2,9 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Diagnostics;
+using Cratis.AI.Egress;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Configuration;
 
 namespace Cratis.AI.Providers.Anthropic.for_ClaudeCodeChatClient.when_getting_a_response.given;
 
@@ -15,7 +17,11 @@ public class a_substitute_process : Specification
     void Establish()
     {
         _process = Substitute.For<IClaudeCodeStreamingProcess>();
-        _client = new(_process, " sk-ant-oat-token \n", "claude-sonnet-4-6");
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Cratis:AI:Egress:AllowedOrigins:0:Origin"] = "https://api.anthropic.com"
+        }).Build();
+        _client = new(_process, new OutboundOptions(config).IsAllowed, " sk-ant-oat-token \n", "claude-sonnet-4-6");
         _messages = [new ChatMessage(ChatRole.User, "What is the capital of Norway?")];
     }
 

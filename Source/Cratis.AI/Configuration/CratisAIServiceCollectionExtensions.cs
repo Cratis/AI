@@ -3,8 +3,10 @@
 
 using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
+using Cratis.AI.Conversations;
 using Cratis.AI.Egress;
 using Cratis.AI.Providers;
+using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.Pools;
 using Cratis.Arc.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -47,6 +49,8 @@ public static class CratisAIServiceCollectionExtensions
     public static IServiceCollection AddCratisAI(this IServiceCollection services, Action<CratisAIBuilder> configure)
     {
         OutboundHttpRegistration.Add(services);
+        services.TryAddSingleton<IClaudeCodeStreamingProcess, ClaudeCodeStreamingProcess>();
+        services.TryAddSingleton<AIChatClientFactory>();
         var builder = new CratisAIBuilder(services);
 
         // No-op defaults for the optional seams, registered first so an explicit WithAlerts/

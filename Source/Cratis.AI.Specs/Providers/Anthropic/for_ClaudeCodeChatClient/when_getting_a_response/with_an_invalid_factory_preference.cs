@@ -10,7 +10,7 @@ public class with_an_invalid_factory_preference : given.a_substitute_process
 {
     Exception? _error;
 
-    void Establish() => _client = new(_process, "sk-ant-oat-token", "sonnet") { UseVendorDefaults = true };
+    void Establish() => _client = new(_process, _ => true, "sk-ant-oat-token", "sonnet") { UseVendorDefaults = true };
 
     async Task Because() => _error = await Catch.Exception(() => _client.GetResponseAsync(_messages, new ChatOptions { MaxOutputTokens = -1 }));
 

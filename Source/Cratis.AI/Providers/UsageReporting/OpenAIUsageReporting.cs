@@ -4,6 +4,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cratis.AI.Providers.UsageReporting;
 
@@ -16,9 +18,9 @@ namespace Cratis.AI.Providers.UsageReporting;
 /// costs) in one request, so no pagination loop is needed. Ported from Direct's
 /// <c>AIProviders.UsageReporting.OpenAIUsageReporting</c> (migration-status.md, "Usage reporting").
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="timeProvider">The <see cref="TimeProvider"/> the trailing window is measured from.</param>
-public class OpenAIUsageReporting(IHttpClientFactory httpClientFactory, TimeProvider timeProvider) : ICanReportAIUsage
+public class OpenAIUsageReporting([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, TimeProvider timeProvider) : ICanReportAIUsage
 {
     static readonly JsonSerializerOptions _serializerOptions = new(JsonSerializerDefaults.Web);
 
@@ -29,7 +31,7 @@ public class OpenAIUsageReporting(IHttpClientFactory httpClientFactory, TimeProv
     public async Task<AIProviderUsageData> ReportFor(ConfiguredAIProvider provider)
     {
         var startTime = timeProvider.GetUtcNow().AddDays(-30).ToUnixTimeSeconds();
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
 
         var usage = await ReadUsage(httpClient, provider, startTime);
         var costs = await ReadCosts(httpClient, provider, startTime);

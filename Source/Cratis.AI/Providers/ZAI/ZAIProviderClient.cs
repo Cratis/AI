@@ -5,9 +5,11 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.Pools;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.ZAI;
@@ -19,7 +21,7 @@ namespace Cratis.AI.Providers.ZAI;
 /// naming a Z.ai provider resolves dead for every completion that never leaves a harness container
 /// (branch naming, triage, screening, chat).
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="quotaTracker">Records what the response's rate-limit headers reported about the provider's remaining quota (Cratis/AI#337) - read with the same Anthropic-shaped headers <see cref="AIProviderQuotaHeaders"/> assumes for this vendor.</param>
 /// <param name="logger">The logger.</param>
 /// <remarks>
@@ -29,7 +31,7 @@ namespace Cratis.AI.Providers.ZAI;
 /// two must never drift apart, since the harness container and this in-app client need to agree on
 /// which Z.ai gateway a provider with no explicit endpoint configured actually means.
 /// </remarks>
-public class ZAIProviderClient(IHttpClientFactory httpClientFactory, IAIProviderQuotaTracker quotaTracker, ILogger<ZAIProviderClient> logger) : IAIProviderImageClient
+public class ZAIProviderClient([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, IAIProviderQuotaTracker quotaTracker, ILogger<ZAIProviderClient> logger) : IAIProviderImageClient
 {
     /// <summary>
     /// Z.ai's public Anthropic-compatible gateway - what a provider with no explicit endpoint means.
@@ -52,7 +54,7 @@ public class ZAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvider
             ? configured.Value
             : DefaultEndpoint).TrimEnd('/');
 
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
         using var message = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/v1/messages")
         {
             // Z.ai's Anthropic-compatible surface is the Messages API the Anthropic client already

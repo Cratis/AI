@@ -3,7 +3,9 @@
 
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -73,12 +75,12 @@ public record CopilotDeviceSignInResult(AIProviderApiKey? Credential, bool Pendi
 /// pending until the code expires.
 /// </para>
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> the flow is run with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> the flow is run with.</param>
 /// <param name="options">The configured OAuth app.</param>
 /// <param name="logger">The logger.</param>
 [Singleton]
 public class CopilotDeviceTokens(
-    IHttpClientFactory httpClientFactory,
+    [FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient,
     IOptions<CopilotOptions> options,
     ILogger<CopilotDeviceTokens> logger) : ICopilotDeviceTokens
 {
@@ -210,7 +212,7 @@ public class CopilotDeviceTokens(
 
     HttpClient CreateClient()
     {
-        var httpClient = httpClientFactory.CreateClient();
+        var httpClient = createOutboundClient();
         httpClient.Timeout = TimeSpan.FromSeconds(15);
 
         // Without this GitHub answers the device endpoints as form-encoded text, which parses as

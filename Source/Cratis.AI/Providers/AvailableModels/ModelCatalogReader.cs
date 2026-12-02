@@ -3,7 +3,9 @@
 
 using System.Text.Json;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.AvailableModels;
@@ -31,10 +33,10 @@ public interface IModelCatalogReader
 /// so discovery records it as its own outcome and the catalog pass keeps retrying, rather than a
 /// dead credential being stamped as "publishes no models" and believed for the staleness window.
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="logger">The logger.</param>
 [Singleton]
-public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<ModelCatalogReader> logger) : IModelCatalogReader
+public class ModelCatalogReader([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, ILogger<ModelCatalogReader> logger) : IModelCatalogReader
 {
     static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
@@ -43,7 +45,7 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = createOutboundClient();
             httpClient.Timeout = _timeout;
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);

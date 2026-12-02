@@ -5,6 +5,8 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Cratis.AI.Providers.UsageReporting;
 
@@ -16,9 +18,9 @@ namespace Cratis.AI.Providers.UsageReporting;
 /// so no pagination loop is needed. Ported from Direct's
 /// <c>AIProviders.UsageReporting.AnthropicUsageReporting</c> (migration-status.md, "Usage reporting").
 /// </summary>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="timeProvider">The <see cref="TimeProvider"/> the trailing window is measured from.</param>
-public class AnthropicUsageReporting(IHttpClientFactory httpClientFactory, TimeProvider timeProvider) : ICanReportAIUsage
+public class AnthropicUsageReporting([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, TimeProvider timeProvider) : ICanReportAIUsage
 {
     const string ApiVersion = "2023-06-01";
 
@@ -31,7 +33,7 @@ public class AnthropicUsageReporting(IHttpClientFactory httpClientFactory, TimeP
     public async Task<AIProviderUsageData> ReportFor(ConfiguredAIProvider provider)
     {
         var startingAt = timeProvider.GetUtcNow().AddDays(-30).ToString("yyyy-MM-ddT00:00:00Z", CultureInfo.InvariantCulture);
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createOutboundClient();
 
         var usage = await ReadUsage(httpClient, provider, startingAt);
         var costs = await ReadCosts(httpClient, provider, startingAt);

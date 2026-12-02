@@ -11,10 +11,15 @@ public class with_a_subscription_token : Specification
 {
     (IChatClient Client, string ModelId)? _result;
 
-    void Because() => _result = AIChatClientFactory.Create(AIProviderType.Anthropic, " sk-ant-oat-test\n", null, "sonnet");
+    void Because() => _result = CreateFactory().Create(AIProviderType.Anthropic, " sk-ant-oat-test\n", null, "sonnet");
     void Destroy() => _result?.Client.Dispose();
 
     [Fact] void should_build_a_client() => _result.ShouldNotBeNull();
     [Fact] void should_use_the_claude_code_cli_transport() => _result!.Value.Client.ShouldBeOfExactType<ClaudeCodeChatClient>();
     [Fact] void should_preserve_the_requested_model() => _result!.Value.ModelId.ShouldEqual("sonnet");
+
+    static AIChatClientFactory CreateFactory() => new(
+        () => new HttpClient(Substitute.For<HttpMessageHandler>()),
+        _ => false,
+        Substitute.For<Cratis.AI.Providers.Anthropic.IClaudeCodeStreamingProcess>());
 }

@@ -2,8 +2,11 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Diagnostics;
+using System.Text.Json;
 using Cratis.AI.Agents;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
+using Microsoft.Extensions.Configuration;
 
 namespace Cratis.AI.Providers.Anthropic.for_ClaudeCodeCompletion;
 
@@ -21,7 +24,11 @@ public class when_running_an_analysis : Specification
             _startInfo = call.Arg<ProcessStartInfo>();
             return new ClaudeCodeOutput(0, "{\"is_error\":false,\"subtype\":\"success\",\"result\":\"Analyzed\"}");
         });
-        _completion = new(process);
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Cratis:AI:Egress:AllowedOrigins:0:Origin"] = "https://api.anthropic.com"
+        }).Build();
+        _completion = new(process, new OutboundOptions(config).IsAllowed);
     }
 
     async Task Because() => _result = await _completion.Complete("Analyze this", " sk-ant-oat- token ", "claude-sonnet-4-6", Effort.High, CancellationToken.None);
@@ -32,8 +39,16 @@ public class when_running_an_analysis : Specification
     [Fact] void should_keep_the_prompt_out_of_arguments() => _startInfo.ArgumentList.ShouldNotContain("Analyze this");
     [Fact] void should_disable_tools() => _startInfo.ArgumentList[_startInfo.ArgumentList.IndexOf("--tools") + 1].ShouldEqual(string.Empty);
     [Fact] void should_disable_external_mcp_servers() => _startInfo.ArgumentList.ShouldContain("--strict-mcp-config");
+    [Fact] void should_ignore_setting_sources() => _startInfo.ArgumentList[_startInfo.ArgumentList.IndexOf("--setting-sources") + 1].ShouldEqual(string.Empty);
+    [Fact]
+    void should_not_configure_any_mcp_server()
+    {
+        var json = _startInfo.ArgumentList[_startInfo.ArgumentList.IndexOf("--mcp-config") + 1];
+        using var document = JsonDocument.Parse(json);
+        document.RootElement.GetProperty("mcpServers").EnumerateObject().Count().ShouldEqual(0);
+    }
     [Fact] void should_disable_hooks() => _startInfo.ArgumentList.ShouldContain("{\"disableAllHooks\":true}");
-    [Fact] void should_not_inherit_host_secrets() => _startInfo.Environment.Keys.Except(["PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"]).ShouldBeEmpty();
+    [Fact] void should_not_inherit_host_secrets() => _startInfo.Environment.Keys.ToHashSet().SetEquals(["PATH", "HOME", "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"]).ShouldBeTrue();
     [Fact] void should_remove_the_temporary_home() => Directory.Exists(_startInfo.WorkingDirectory).ShouldBeFalse();
 
     void Destroy() => _completion.Dispose();

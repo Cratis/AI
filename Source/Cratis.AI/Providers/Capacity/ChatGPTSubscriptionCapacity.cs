@@ -3,7 +3,9 @@
 
 using System.Text;
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers.OpenAI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Providers.Capacity;
@@ -18,10 +20,10 @@ namespace Cratis.AI.Providers.Capacity;
 /// token on every refresh, and a capacity read is not worth spending the subscription's one live
 /// lineage on. An expired token simply reads as an unknown capacity until dispatch refreshes it.
 /// </remarks>
-/// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
+/// <param name="createOutboundClient">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="timeProvider">The <see cref="TimeProvider"/> a relative reset is measured from.</param>
 /// <param name="options">The <see cref="AIProviderOptions"/> the read timeout comes from.</param>
-public class ChatGPTSubscriptionCapacity(IHttpClientFactory httpClientFactory, TimeProvider timeProvider, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
+public class ChatGPTSubscriptionCapacity([FromKeyedServices(OutboundHttpRegistration.Name)] Func<HttpClient> createOutboundClient, TimeProvider timeProvider, IOptions<AIProviderOptions> options) : ICanReportAIProviderCapacity
 {
     /// <summary>
     /// Where ChatGPT reports a subscription's usage windows.
@@ -68,7 +70,7 @@ public class ChatGPTSubscriptionCapacity(IHttpClientFactory httpClientFactory, T
             headers.Add(new("ChatGPT-Account-Id", accountId));
         }
 
-        var response = await CapacityRequests.Get(httpClientFactory, UsageUrl, headers, options.Value.CapacityReportTimeout, cancellationToken);
+        var response = await CapacityRequests.Get(createOutboundClient, UsageUrl, headers, options.Value.CapacityReportTimeout, cancellationToken);
         return response.Succeeded
             ? AIProviderCapacityReport.Subscription(Parse(response.Body, timeProvider.GetUtcNow()))
             : AIProviderCapacityReport.Unavailable(response.Describe("ChatGPT"));
