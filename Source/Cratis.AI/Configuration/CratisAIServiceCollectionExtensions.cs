@@ -3,6 +3,7 @@
 
 using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Pools;
 using Cratis.Arc.Authorization;
@@ -45,6 +46,7 @@ public static class CratisAIServiceCollectionExtensions
     /// </exception>
     public static IServiceCollection AddCratisAI(this IServiceCollection services, Action<CratisAIBuilder> configure)
     {
+        OutboundHttpRegistration.Add(services);
         var builder = new CratisAIBuilder(services);
 
         // No-op defaults for the optional seams, registered first so an explicit WithAlerts/

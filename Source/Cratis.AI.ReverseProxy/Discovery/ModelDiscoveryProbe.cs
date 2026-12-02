@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using Cratis.AI.Egress;
 using Cratis.AI.ReverseProxy.Protocols;
 
 namespace Cratis.AI.ReverseProxy.Discovery;
@@ -18,7 +19,11 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
     /// <returns>The discovered models or a reason discovery failed.</returns>
     public async Task<DiscoveryResult> Probe(Uri root, string apiKey, CancellationToken cancellationToken)
     {
-        var listUri = new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/v1/models");
+        if (!TryCreateProbeUris(root, out var listUri, out var tagsUri))
+        {
+            return DiscoveryResult.Unreachable("The model listing address must stay at the configured backend origin");
+        }
+
         var listing = await GetListing(listUri, apiKey, withAnthropicHeaders: false, cancellationToken);
         if (listing.Result is not null)
         {
@@ -31,7 +36,7 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
             return anthropic.Result;
         }
 
-        if (!CredentialRefused(listing.Status) && await GetNativeListing(root, apiKey, cancellationToken) is { } native)
+        if (!CredentialRefused(listing.Status) && await GetNativeListing(tagsUri, apiKey, cancellationToken) is { } native)
         {
             return native;
         }
@@ -46,6 +51,18 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
             : $"It answered {(int)listing.Status.Value}, which is not a model list - check the address and port");
     }
 
+    static bool TryCreateProbeUris(Uri root, out Uri listing, out Uri tags)
+    {
+        listing = tags = null!;
+        return OutboundOrigins.TryParse(root, out var origin) &&
+            TryCreateProbeUri(root, origin, "/v1/models", out listing) &&
+            TryCreateProbeUri(root, origin, "/api/tags", out tags);
+    }
+
+    static bool TryCreateProbeUri(Uri root, OutboundOrigins origin, string suffix, out Uri probe) =>
+        Uri.TryCreate(root, $"{root.AbsolutePath.TrimEnd('/')}{suffix}", out probe!) &&
+        OutboundOrigins.TryParse(probe, out var probeOrigin) && probeOrigin == origin;
+
     static bool CredentialRefused(HttpStatusCode? status) => status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden;
 
     async Task<(DiscoveryResult? Result, HttpStatusCode? Status, string Failure)> GetListing(
@@ -56,9 +73,9 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
         return (result, status, failure);
     }
 
-    async Task<DiscoveryResult?> GetNativeListing(Uri root, string apiKey, CancellationToken cancellationToken)
+    async Task<DiscoveryResult?> GetNativeListing(Uri uri, string apiKey, CancellationToken cancellationToken)
     {
-        var native = await Get(new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/api/tags"), apiKey, withAnthropicHeaders: false, cancellationToken);
+        var native = await Get(uri, apiKey, withAnthropicHeaders: false, cancellationToken);
         return native.Status == HttpStatusCode.OK && native.Body is { } tags ? ModelDiscovery.ParseOllamaTags(tags) : null;
     }
 

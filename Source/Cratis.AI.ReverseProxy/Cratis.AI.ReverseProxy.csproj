@@ -19,5 +19,6 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Cratis.AI.ReverseProxy.Specs" />
+        <Compile Include="../Shared/Egress/*.cs" Link="Egress/%(Filename)%(Extension)" />
     </ItemGroup>
 </Project>

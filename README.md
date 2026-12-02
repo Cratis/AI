@@ -19,7 +19,11 @@ This repository ships two things from one source of truth:
 | Give a repository the skills and rules | [Managed installation](#managed-installation) below |
 | Use the corpus from a single harness | [Native plugins](#native-plugins) below |
 
-The rest of this README covers the corpus and its tooling.
+## Standalone model discovery
+
+Call `services.AddCratisAIModelDiscovery()` and resolve `ModelDiscovery` from dependency injection. Configure `Cratis:AI:Egress:AllowedOrigins` in the host and restart it after changing the policy. Each entry names an exact origin (scheme, host, and port), without a path, query, or fragment. An empty list allows no discovery requests.
+
+Prefer HTTPS. To allow an HTTP endpoint or a private or local destination, add the exact origin and pin the permitted addresses using the entry's `Destinations` list. Pins accept exact IPs or CIDRs no broader than `/24` for IPv4 or `/64` for IPv6; some special-use ranges, including link-local addresses, are never permitted. The origin entry does not change the reverse proxy's forwarding transport.
 
 ## Repository layout
 

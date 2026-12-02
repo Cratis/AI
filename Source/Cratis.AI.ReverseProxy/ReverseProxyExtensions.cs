@@ -1,6 +1,8 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using Cratis.AI.Egress;
+using Cratis.AI.ReverseProxy.Discovery;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Routing;
 using Cratis.AI.ReverseProxy.Transport;
@@ -67,6 +69,25 @@ public static class ReverseProxyExtensions
         // AddReverseProxy registers YARP's own socket-based factory first; ours replaces it so every request goes through the transport.
         services.Replace(ServiceDescriptor.Singleton<IForwarderHttpClientFactory, ModelForwarderHttpClientFactory>());
         services.Replace(ServiceDescriptor.Singleton<IProxyConfigProvider, ModelProxyConfigProvider>());
+        return services;
+    }
+
+    /// <summary>
+    /// Registers standalone model discovery using the host's <c>Cratis:AI:Egress:AllowedOrigins</c> policy.
+    /// Does not register or configure the reverse proxy's forwarding transport.
+    /// </summary>
+    /// <param name="services">The <see cref="IServiceCollection"/>.</param>
+    /// <returns>The <see cref="IServiceCollection"/> for chaining.</returns>
+    public static IServiceCollection AddCratisAIModelDiscovery(this IServiceCollection services)
+    {
+        OutboundHttpRegistration.Add(services);
+        services.TryAddKeyedSingleton<HttpClient>(OutboundHttpRegistration.Name, (provider, _) =>
+        {
+            var client = OutboundHttpRegistration.CreateClient(provider);
+            client.Timeout = TimeSpan.FromSeconds(5);
+            return client;
+        });
+        services.TryAddSingleton<ModelDiscovery>(provider => new(provider.GetRequiredKeyedService<HttpClient>(OutboundHttpRegistration.Name)));
         return services;
     }
 
