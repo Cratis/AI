@@ -9,7 +9,8 @@ public class with_configuration_within_the_limit : given.a_launch
     {
         ConfigurationFiles = new Dictionary<string, string> { ["request.json"] = new('é', 500000) },
         EnvironmentVariables = new Dictionary<string, string> { [WorkerPromptFile.LegacyVariableName] = "Synthetic prompt." },
-        Secrets = new Dictionary<string, string> { ["ACCESS_KEY"] = "synthetic-value" }
+        Secrets = new Dictionary<string, string> { ["ACCESS_KEY"] = "synthetic-value" },
+        Trust = WorkerTrust.Trusted
     };
     async Task Because() => _outcome = await Start();
     [Fact] void should_start() => _outcome.ShouldEqual(WorkerLaunchOutcome.Started);

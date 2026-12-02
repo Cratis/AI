@@ -27,7 +27,7 @@ public class when_starting_without_an_initiator : Specification
             });
         _factory = Substitute.For<IKubernetesClientFactory>();
         _runtime = new(Options.Create(new WorkerRuntimeOptions()), NullLogger<KubernetesWorkerRuntime>.Instance, _factory, new ProviderMemberAccess(readModels, new WorkInitiation()));
-        _job = new(AgentSessionId.New(), "image", new Dictionary<string, string>(), new Dictionary<string, string>()) { Provider = id };
+        _job = new(AgentSessionId.New(), "image", new Dictionary<string, string>(), new Dictionary<string, string>()) { Provider = id, Trust = WorkerTrust.Trusted };
     }
 
     async Task Because() => _outcome = await _runtime.Start(_job);

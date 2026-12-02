@@ -6,10 +6,7 @@ namespace Cratis.AI.Workers;
 /// <summary>
 /// What happened when <see cref="IWorkerRuntime.Start"/> was asked to launch a worker - every
 /// outcome a caller is expected to branch on as ordinary application logic, not to discover by
-/// catching an exception. See <c>.cratis/ai/rules/csharp.md</c>'s "Exceptions" section: none of
-/// these are unrecoverable - a caller records a different impediment for each and leaves the work
-/// scheduled for the next pass, which is exactly the kind of anticipated, recoverable branching that
-/// belongs in a return type rather than a throw list.
+/// catching an exception. Only transient outcomes should be retried without changing the request.
 /// </summary>
 public enum WorkerLaunchOutcome
 {
@@ -64,5 +61,11 @@ public enum WorkerLaunchOutcome
     /// The work initiator cannot use the selected provider, or its current access state is unknown.
     /// Nothing was created or removed. Reconcile access before scheduling another attempt.
     /// </summary>
-    ProviderAccessDenied
+    ProviderAccessDenied,
+
+    /// <summary>
+    /// The job requests credentials without explicit host trust. Nothing was created or removed.
+    /// This is a permanent refusal; do not retry the launch.
+    /// </summary>
+    UntrustedCredentialedWorkload
 }

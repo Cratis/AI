@@ -38,6 +38,11 @@ public record WorkerJob(
     public AIProviderId? Provider { get; init; }
 
     /// <summary>
+    /// The host's classification for this launch. Defaults to untrusted and must not be supplied by the caller.
+    /// </summary>
+    public WorkerTrust Trust { get; init; } = WorkerTrust.Untrusted;
+
+    /// <summary>
     /// Labels the Docker runtime puts on the worker container, so tools on the host can find or skip it.
     /// The Kubernetes runtime ignores them.
     /// </summary>
@@ -54,4 +59,9 @@ public record WorkerJob(
     /// Restricted and host-prepared workspaces do not mount the cache, even when requested.
     /// </summary>
     public WorkerCacheAccess? Cache { get; init; }
+
+    /// <summary>
+    /// Whether this job requests credentials without explicit host trust.
+    /// </summary>
+    internal bool IsUntrustedCredentialedWorkload => Trust != WorkerTrust.Trusted && (Secrets.Count > 0 || Provider is not null);
 }

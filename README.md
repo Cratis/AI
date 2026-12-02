@@ -29,6 +29,12 @@ Prefer HTTPS. To allow an HTTP endpoint or a private or local destination, add t
 
 Claude subscriptions use the official Claude Code CLI. Allow the exact `https://api.anthropic.com` origin in the deployment configuration to enable this transport. The CLI runs in a child process: its sockets are not checked by the guarded HTTP transport, even when the origin has destination pins. Apply host network policy to the child process if you need to restrict its destinations.
 
+## Migrate worker launches
+
+Docker and Kubernetes refuse a `WorkerJob` that has any `Secrets` entries or declares a `Provider` unless the host sets `Trust = WorkerTrust.Trusted` for that launch. Missing and unrecognized trust values do not confer trust. Classify the workload in host code, not from tenant input or an image tag or digest alone. Keep workloads that run untrusted code or can execute arbitrary instructions untrusted. Trust does not replace provider access or workspace and cache checks.
+
+Handle `WorkerLaunchOutcome.UntrustedCredentialedWorkload` as a permanent refusal, not a retry. Leave untrusted workflows that need credentials unavailable until they can run without those credentials. Do not move credentials into environment variables, configuration files, ambient mounts, or caches to make the launch succeed. A credentialless job can still launch without trust.
+
 ## Repository layout
 
 ```text

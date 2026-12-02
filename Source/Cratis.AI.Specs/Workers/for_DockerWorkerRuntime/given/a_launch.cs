@@ -34,7 +34,10 @@ public class a_launch : Specification
         _commands = [];
         _streams = [];
         _inspections = [];
-        _job = new(AgentSessionId.New(), "image", new Dictionary<string, string>(), new Dictionary<string, string> { ["TOKEN"] = "fixture-sensitive-value" });
+        _job = new(AgentSessionId.New(), "image", new Dictionary<string, string>(), new Dictionary<string, string> { ["TOKEN"] = "fixture-sensitive-value" })
+        {
+            Trust = WorkerTrust.Trusted
+        };
         _client.Containers.CreateContainerAsync(Arg.Any<CreateContainerParameters>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(new CreateContainerResponse { ID = "worker" }));
         _client.Containers.StartContainerAsync("worker", Arg.Any<ContainerStartParameters>(), Arg.Any<CancellationToken>()).Returns(_ =>

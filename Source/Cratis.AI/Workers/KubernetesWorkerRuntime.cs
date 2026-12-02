@@ -263,6 +263,10 @@ public class KubernetesWorkerRuntime(
     /// </remarks>
     public async Task<WorkerLaunchOutcome> Start(WorkerJob job, CancellationToken cancellationToken = default)
     {
+        if (job.IsUntrustedCredentialedWorkload)
+        {
+            return WorkerLaunchOutcome.UntrustedCredentialedWorkload;
+        }
         if (!await WorkerProviderAccess.IsAllowed(job, memberAccess))
         {
             return WorkerLaunchOutcome.ProviderAccessDenied;

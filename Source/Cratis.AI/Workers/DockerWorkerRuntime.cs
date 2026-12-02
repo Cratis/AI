@@ -247,6 +247,10 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     /// </remarks>
     public async Task<WorkerLaunchOutcome> Start(WorkerJob job, CancellationToken cancellationToken = default)
     {
+        if (job.IsUntrustedCredentialedWorkload)
+        {
+            return WorkerLaunchOutcome.UntrustedCredentialedWorkload;
+        }
         if (!await WorkerProviderAccess.IsAllowed(job, memberAccess))
         {
             return WorkerLaunchOutcome.ProviderAccessDenied;
@@ -274,6 +278,10 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     /// <exception cref="DockerWorkerLaunchFailed">Secure delivery failed; engine details are withheld.</exception>
     internal async Task<WorkerLaunchOutcome> Start(IDockerClient client, WorkerJob job, CancellationToken cancellationToken = default)
     {
+        if (job.IsUntrustedCredentialedWorkload)
+        {
+            return WorkerLaunchOutcome.UntrustedCredentialedWorkload;
+        }
         var verdict = HostWorkspace.Validate(job, options.Value.HostWorkspaceRoot);
         if (verdict.Kind is not (HostWorkspaceVerdictKind.NotHostPrepared or HostWorkspaceVerdictKind.Valid))
         {

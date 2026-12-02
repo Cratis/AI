@@ -25,7 +25,7 @@ public class when_starting_without_an_initiator : Specification
                 AllowedTeamMembers = [(TeamMemberId)"alice"]
             });
         _runtime = new(Options.Create(new WorkerRuntimeOptions()), NullLogger<DockerWorkerRuntime>.Instance, new ProviderMemberAccess(readModels, new WorkInitiation()));
-        _job = new(AgentSessionId.New(), "image", new Dictionary<string, string>(), new Dictionary<string, string>()) { Provider = id };
+        _job = new(AgentSessionId.New(), "image", new Dictionary<string, string>(), new Dictionary<string, string>()) { Provider = id, Trust = WorkerTrust.Trusted };
     }
 
     async Task Because() => _outcome = await _runtime.Start(_job);

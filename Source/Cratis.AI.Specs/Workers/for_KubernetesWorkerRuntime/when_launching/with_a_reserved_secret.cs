@@ -11,7 +11,7 @@ public class with_a_reserved_secret : given.a_launch
     void Establish()
     {
         _options.RepositoryCacheEnvironmentVariable = "CUSTOM_CACHE";
-        _job = _job with { Secrets = new Dictionary<string, string> { ["custom_cache"] = "synthetic-value" } };
+        _job = _job with { Secrets = new Dictionary<string, string> { ["custom_cache"] = "synthetic-value" }, Trust = WorkerTrust.Trusted };
     }
     async Task Because() => _error = await Catch.Exception(Start);
     [Fact] void should_explain_the_rejection() => _error.Message.ShouldContain("reserved for worker runtime configuration");
