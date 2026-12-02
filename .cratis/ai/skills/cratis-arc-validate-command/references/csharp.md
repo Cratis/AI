@@ -65,7 +65,10 @@ To require a nonempty value wherever `DestinationCode` is itself validated, put 
 | "Are you sure?" before a risky but permitted change | Validator rule with `.WithSeverity(Severity.Warning)` |
 | An answer that must still hold at append | Eligible Chronicle read model parameter with effective protection `On` |
 | An invariant of the store, such as uniqueness | Append constraint |
+| A known exception type from code you cannot change (such as a vendor SDK) that callers should see as a finding, for every command that hits it | `ICommandExceptionMapper` that matches the exception type and returns a failed `CommandResult` with `context.CorrelationId` and `ValidationResult.Error(message, [member])` |
 | A fault | Exception |
+
+Exception mappers are discovered. Return `false` for any exception you don't own, and match on the type, never the message. The mapped result is still a failure, so execution scopes complete with it, and scopes that commit only on success do not commit pending work. The C# reference in `cratis-arc-invoke-command` covers the contract.
 
 A test that calls `Handle()` directly proves none of these guards; execute through the pipeline.
 

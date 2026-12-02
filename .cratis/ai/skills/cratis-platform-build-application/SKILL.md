@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-build-application
-description: Use when starting or continuing work on a Cratis-platform application and you need the end-to-end route - understand the business, shape the event model, capture it as a Screenplay, turn it into code, verify and evolve - or must decide whether a change starts in the model or in code, whether code is rendered or hand-written, or which MCP server or CLI command fits the step, such as source-only `cratis screenplay validate` versus `cratis arc` against a running application. Also for Cratis Direct over MCP - governed work, journeys, gate evaluations and their evidence, runners and runner placement, running the Direct Agent Runner on a shared machine (pause hours, keeping worker containers safe from cleanup) and a harness's local-session claim lifecycle. Not for the mechanics of one step; follow the building-block skill this skill names.
+description: Use when starting or continuing work on a Cratis-platform application and you need the end-to-end route - understand the business, shape the event model, capture it as a Screenplay, turn it into code, verify and evolve - or must decide whether a change starts in the model or in code, whether code is rendered or hand-written, or which MCP server or CLI command fits the step, such as source-only `cratis screenplay validate` versus `cratis arc` against a running application. Also for Cratis Direct over MCP - governed work, journeys, gates and evidence, runner placement, the Direct Agent Runner on a shared machine (pause hours, cleanup-safe worker containers, approving worker images by digest when it refuses workers) and a harness's local-session claims - and for setting up a Studio builder machine (connect, approval, clean tree, always-on service). Not for the mechanics of one step; follow the building-block skill this skill names.
 ---
 
 # Build a Cratis application end to end
@@ -177,7 +177,7 @@ Five servers can be present. They answer different questions; pick by the questi
 | --- | --- | --- | --- | --- |
 | Screenplay | `cratis screenplay mcp`, a local stdio server installed with the Screenplay profile | Author the local `.play` model: open the workspace, read the syntax contract, propose and review edits, apply accepted ones, run specifications in the reference evaluator | Proving the model renders or the application works | `cratis-screenplay-edit-workspace` |
 | Studio | The organization's Studio endpoint over HTTP, signed in through Cratis Identity | Read and change boards and event models in the organization, edit an event model in a Screenplay session, export a slice's context, take part in a board's chat | Anything the person did not ask for; it changes shared models | `cratis-studio-mcp-safety-guidance` |
-| Direct | Direct's endpoint over HTTP, or the `cratis direct mcp` stdio bridge after `cratis direct login` | Find the work waiting on you, read journeys, gates and evidence, read the decision records in force, file and comment on issues, start governed work | Modelling or code; no tool approves anything | [Direct tools, access and runner sharing](references/direct.md) |
+| Direct | Direct's endpoint over HTTP, or the `cratis direct mcp` stdio bridge after `cratis direct login` | Find the work waiting on you, read journeys, gates and evidence, read the decision records in force, file and comment on issues, start governed work | Modelling or code; no tool approves anything | [Direct tools, access, worker images and runner sharing](references/direct.md) |
 | Chronicle | The Chronicle MCP server, a separate product next to a running store | Inspect a running event store while diagnosing; use observational tools by default | Implicit mutations: stopping, resuming or deleting a job requires the mutation profile and a specific request | `cratis-chronicle-mcp-inspection` |
 | The application's own | An Arc application that opts chosen commands and queries in as MCP tools (C#-only) | Giving agents governed access to the product's own operations, when the product owner wants that | Inspecting the application during development; use `cratis arc` for that | `cratis-arc-expose-mcp-operation` |
 
@@ -192,7 +192,7 @@ Rules that hold for all of them:
 ## Capability catalog
 
 One line each; commands and options are in [the CLI map](references/cli-map.md), Direct's tools in
-[Direct tools, access and runner sharing](references/direct.md).
+[Direct tools, access, worker images and runner sharing](references/direct.md).
 
 - **Screenplay MCP server** — author `.play` by proposals you review and apply; when opted in.
 - **`screenplay validate` / model specifications** — compile the model / prove its behaviour; before acceptance.
@@ -201,7 +201,7 @@ One line each; commands and options are in [the CLI map](references/cli-map.md),
 - **`extension restore`** — restore the extension packages a model uses; `--locked` in CI.
 - **`cratis run` / `stop`** — try a model in a disposable sandbox; never proof of the application.
 - **`cratis render`** — C#-only; plan with `--check`, publish with approval, `--scope` to coexist with hand-written slices.
-- **`cratis build`** — connect, init a kit, run or once at a level, status, an always-on service, kit validate.
+- **`cratis build`** — connect and approval, init a kit, run or once at a level, status, an always-on service, kit validate; see Build with a builder in [the CLI map](references/cli-map.md).
 - **`screenplay generate` / `conform` / `view`** — C#-only model recovery, structural comparison, browser view.
 - **`screenplay conform-namespace`** — compare the model with what a Chronicle namespace observed; any SDK.
 - **`prologue start` / `interpret`** — model a running non-Cratis system; `--no-llm` keeps evidence local.

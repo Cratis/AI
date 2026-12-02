@@ -51,6 +51,7 @@ Catch-up, retry and replay must compute the same result from the same history. U
 - **Batch deferral:** request redelivery after a delay for a temporary condition only on delivery paths that permit deferral.
 - **Page event limit:** cap events per page to bound work per delivery.
 - **Page byte limit:** cap page size when event sizes vary.
+- **Kernel page caps:** the kernel caps both limits with its own page maximums, and every path hands over at most 100 events per call by default (live and background delivery limits). A larger declared page needs the operator to raise those kernel limits; see `cratis-chronicle-deploy-kernel`.
 - **Page delay:** an accepted fill-delay hint that is not currently enforced; do not rely on it for latency or throughput.
 - **Partition concurrency:** bound simultaneous folds across sources to fit client resources; do not parallelize transitions within a source.
 - **Replay notifications:** use begin/end notifications for whole-observer or partition replay when auxiliary resources need lifecycle management, never as model input.

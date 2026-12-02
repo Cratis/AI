@@ -302,7 +302,7 @@ These assertions prove the decision, not an append.
 
 ## Analyzers
 
-They ship with `Cratis.Specifications` and run by default. Fix the cause; lower one rule in `.editorconfig` (`dotnet_diagnostic.CRSPEC0012.severity = none`) only for a deliberate, documented exception. `CRSPEC0008` has no project switch; only `.editorconfig` lowers it. The project switch `CratisSpecificationsAnalyzers` is in csharp-running.md; never drop them with `ExcludeAssets="analyzers"`.
+They ship with `Cratis.Specifications` and run by default. Fix the cause; lower one rule in `.editorconfig` (`dotnet_diagnostic.CRSPEC0012.severity = none`) only for a deliberate, documented exception. `CRSPEC0008` has no project switch; only `.editorconfig` lowers it. To turn them off, use the project switch `CratisSpecificationsAnalyzers` (csharp-running.md), never `ExcludeAssets`: `ide` keeps them in IDE design-time builds and drops them from command-line and CI builds; `false` drops them everywhere. CRSPEC analyzers come only from the `Cratis.Specifications` package itself; adapter and runner packages do not carry them. `ExcludeAssets="analyzers"` on an adapter or runner reference therefore does not turn CRSPEC off, and on `Cratis.Specifications.Runner` it removes the runner's source generator instead (which also reports `CRSPEC0010`/`CRSPEC0011`), so no specification is registered. `RunAnalyzers=false` or `RunAnalyzersDuringBuild=false` turns off every analyzer, not only CRSPEC.
 
 | Id | Severity | Reports |
 | --- | --- | --- |

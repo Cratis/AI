@@ -59,7 +59,9 @@ kernel runs.
 | Setting | Default | Change it when |
 | --- | --- | --- |
 | `observers.subscriberTimeout` | 30 | Handlers legitimately take longer than this to answer a batch. `0` waits up to an hour. The development image uses 5 |
-| `observers.maxEventsPerSubscriberCall` | 100 | Catch-up or replay batches are too heavy for a client or webhook; lower it |
+| `observers.maxEventsPerSubscriberCall` | 100 | The most events a client or webhook gets in one call during catch-up, replay and partition recovery. Lower it when those calls are too heavy or time out. Raise it when clients declare larger pages: those paths never hand over more than this per call. `0` or less hands over storage batches as read |
+| `observers.maxEventsPerPage` | 1000 | Caps the event count of every page a client reactor or reducer declares, on every path. It never makes a page larger than the path hands over. `0` or less removes the count cap |
+| `observers.maxBytesPerSubscriberCall` | 4194304 (4 MiB) | Caps the size of every declared page on every path: event JSON content plus, for a reducer, the states in the page. `0` or less removes it. Keep it below the clients' gRPC receive limit, leaving room for the message envelope and metadata, or raise the clients' limit |
 | `observers.liveDeliveryBudget` | 100 | A burst of appends should be handed over in smaller or larger live batches |
 | `observers.abandonedDeliveryHold` | 300 | A delivery abandoned by a client should block that partition for a shorter or longer time |
 | `observers.maxRetryAttempts` | 10 | Failed partitions should retry more, fewer, or forever (`0`) |
@@ -68,7 +70,7 @@ kernel runs.
 | `observers.maximumBackoffDelay` | 600 | The longest wait between retries should differ |
 | `observers.quarantineOnFailedPartitionCount` | 0 (never) | An observer should stop entirely once this many partitions have failed |
 | `observers.quarantineOnFailedPartitionPercentage` | 0 (never) | Same, as a share of the observer's partitions (`0.5` is half) |
-| `observers.definitionEvolution` | `Automatic` | Replays after a projection or reducer change must be approved by an operator; see below |
+| `observers.definitionEvolution` | `Automatic` | Who triggers replays after a projection or reducer definition change: `Automatic` applies them, `PartialOnly`/`Manual` turn them into operator recommendations; see below |
 | `observers.replayOnDefinitionChange` | `false` | Reactors and webhooks should replay automatically when their definition changes |
 | `observers.watchdogInterval` | 60 | Stalled observers and jobs should be detected sooner or later |
 | `observers.maxCatchupRecoveryAttempts` | 5 | A catch-up that keeps failing to start should be quarantined sooner or later |
@@ -92,6 +94,32 @@ observer is subscribed again (an application client connects, reconnects or
 registers a changed definition; for projections also a kernel start), or, for
 a webhook, when its recovery probe succeeds. Finishing a replay or a watchdog
 check does not end it.
+
+### When deliveries time out
+
+- `subscriberTimeout` bounds one delivery call on every path. When it elapses,
+  the batch is recorded as a failed partition of kind `Timeout` and retried with
+  the normal backoff.
+- It is independent of `clustering.responseTimeout`: subscriber calls carry
+  their own one-hour response ceiling. Do not raise `clustering.responseTimeout`
+  to fix subscriber timeouts; it affects every cluster call. `0`, or a value
+  above one hour, is bounded at one hour with a startup warning, and `0` also
+  turns off abandoned-delivery fencing. Live delivery still waits at most five
+  seconds less than the Orleans response timeout; a live batch that times out
+  is recovered as a failed partition, and recovery waits up to
+  `subscriberTimeout`.
+- During catch-up, replay and partition recovery, a client or webhook gets at
+  most `maxEventsPerSubscriberCall` events per call, and each answered call is
+  checkpointed before the next. Fix `Timeout` failures there first: size it so
+  events per call × handling time per event stays well below
+  `subscriberTimeout`. Raise `subscriberTimeout` only if that is not enough.
+- Client page bounds (`[BatchSize]` in C#) split one delivery into pages that
+  share that delivery's `subscriberTimeout`, so they do not fix a `Timeout` on
+  their own.
+- A timeout abandons the wait, not the work. For gRPC reactors and reducers the
+  partition stays fenced for up to `abandonedDeliveryHold` after the deadline
+  before recovery resends, and late results are discarded. The hold is not
+  cancellation: keep external side effects idempotent.
 
 ### Removing observers no client uses
 
@@ -119,11 +147,43 @@ been subscribed to them in any namespace for `observers.unseenRemovalAfter`
 
 ## Per-observer retry overrides
 
-`observerRetryOverrides.<observer-id>` replaces any of `maxRetryAttempts`,
-`backoffDelay`, `exponentialBackoffDelayFactor` and `maximumBackoffDelay` for
-one observer. Use it for an observer that calls a slow or rate-limited
-dependency instead of loosening the global settings. The environment form is
-`Cratis__Chronicle__ObserverRetryOverrides__<observer-id>__MaxRetryAttempts`.
+Use `observerRetryOverrides` for an observer that calls a slow or
+rate-limited dependency instead of loosening the global settings. Each entry is
+keyed by the full observer key `<observer id>#<event store>#<namespace>#<event sequence id>`:
+
+```json
+{
+  "observerRetryOverrides": {
+    "<observer id>#my-store#Default#event-log": {
+      "maxRetryAttempts": 3,
+      "backoffDelay": 5,
+      "exponentialBackoffDelayFactor": 1.5,
+      "maximumBackoffDelay": 120
+    }
+  }
+}
+```
+
+- Matching is exact and case-sensitive, with no wildcards. An observer id alone
+  matches nothing, and an entry that matches nothing is ignored without a
+  warning. An observer that runs in several namespaces needs one entry per
+  namespace. Get observer ids from `cratis chronicle observers list`.
+- `maxRetryAttempts` (`0` = unlimited, not negative), `backoffDelay` (seconds,
+  greater than 0), `exponentialBackoffDelayFactor` (finite, at least 1) and
+  `maximumBackoffDelay` (seconds, greater than 0). An omitted property inherits
+  from `observers`; every other observer setting always comes from `observers`.
+- The kernel validates entries at startup and refuses to start on an invalid
+  one, including a key without four parts.
+- Values are read at startup: restart the kernel to change them, even when
+  `chronicle.json` is mounted. Retries already scheduled keep their time.
+  Lowering `maxRetryAttempts` does not quarantine partitions that are already
+  failing; after a restart, partitions above the new limit are not recovered
+  automatically and need manual intervention.
+- Webhooks ignore these overrides and use `webhooks.retry`.
+- The environment form is
+  `Cratis__Chronicle__ObserverRetryOverrides__<key>__MaxRetryAttempts`. Some
+  shells and orchestrators reject `#` in variable names; use `chronicle.json`
+  then.
 
 ## What happens when a definition changes
 
@@ -144,9 +204,23 @@ compares it with the stored definition and picks the smallest correct action:
 | `PartialOnly` | Applies no-action and partial replays; a full replay becomes a recommendation | Full rebuilds are expensive and must be scheduled |
 | `Manual` | Every replay becomes a recommendation | Operators approve all rebuilds |
 
-A recommendation waits until an operator performs it (Workbench
-**Recommendations** screen, or `cratis chronicle recommendations perform`).
-Until then the read model keeps its previous shape. Reactors and webhooks do
+No-action plans never create recommendations under any policy. Explicit
+partition replay of a namespaced observer is not affected by the policy.
+
+For a namespaced projection or a reducer, a recommendation waits until an
+operator performs it (Workbench **Recommendations** screen, or
+`cratis chronicle recommendations perform`). Until then the read model keeps its
+previous shape. Follow the replay job's progress before relying on the rebuilt
+read model.
+
+A projection whose read model is shared by namespaces (scope `Global` or
+`Both`) is never rebuilt by a definition change. For `Global`, even under
+`Automatic`, a required full replay becomes an explanatory recommendation, and
+performing it is refused. For `Both` under `Automatic`, the kernel attempts the
+replay and refuses it before progress or the shared sink changes; that refused
+attempt leaves no recommendation. Under the other policies a `Both`
+projection gets an ordinary recommendation, which is refused when performed. There is no supported coordinated rebuild across namespaces. A
+refused replay job ends `Failed`; do not keep resuming it. Reactors and webhooks do
 not rebuild state; `observers.replayOnDefinitionChange` decides whether they
 replay.
 
@@ -239,7 +313,10 @@ lease lets only one of them become ready.
 conditions such as a failing partition; `alerts.conditions.<name>.raiseAfter`
 (default 5 minutes) and `.enabled` tune one condition, and
 `alerts.excludeObservers` lists observer ids or `*` / `?` patterns to leave
-out. Exporting kernel traces, metrics and logs is taught by the
+out. Open incidents are also exported as a gauge (`chronicle_alerts_open_incidents`
+in Prometheus under the default names). Exporting
+kernel traces, metrics and logs, and writing Prometheus or other backend alert
+rules on observer failure metrics or incidents, is taught by the
 `cratis-observability` skill.
 
 ## Named sinks and graphs

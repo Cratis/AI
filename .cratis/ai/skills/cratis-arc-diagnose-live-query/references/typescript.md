@@ -39,7 +39,7 @@ Hub arguments are flat string/null values (null omitted); `page`, `pageSize`, `s
 
 ## Health and limits
 
-For example, `ArcApplication.createBuilder({ query: { enableObservableHealth: true, maxObservableHubConnectionsPerCaller: 8 } })` enables caller-scoped diagnostics and narrows one caller's physical connections. Health is off by default. GET `/.cratis/queries/health` as the same authenticated caller before subscribe, during delivery and after cancel: compare `totalConnections`, `totalSubscriptions`, `connections[].subscriptions` and `querySubscriptions` for this tenant/principal. Counts show hub registration, not successful delivery.
+For example, `ArcApplication.createBuilder({ query: { enableObservableHealth: true, maxObservableHubConnectionsPerCaller: 8 } })` enables caller-scoped diagnostics and narrows one caller's physical connections. Health is off by default. GET `/.cratis/queries/health` as the same authenticated caller before subscribe, during delivery and after cancel: compare `totalConnections`, `totalSubscriptions`, `connections[].subscriptions` and `querySubscriptions` for this tenant/principal. Counts show hub registration. Each subscriber's `lastDataServedAt` records the last result frame the server sent (ping/pong timestamps are null in this SDK). Neither proves the browser received or rendered it.
 
 Inspect the following `query` options against the failed stage before increasing a budget:
 
@@ -84,12 +84,13 @@ export const useLiveQueryDiagnostics = () => {
 | `transport` | `queryTransportMethod` and `queryDirectMode` actually in effect. |
 | `multiplexer` | `isConnected`, configured, effective and active connection counts, and per connection `isConnected` and `queryCount`. |
 | `cache` | `healthy`, and per entry `key`, `queryName`, `subscriberCount`, `subscribed`, `hasResult`, `estimatedBytes`. |
-| `ownership` | Owner label per cache key: one label per key, the last hook to register wins. |
-| `health` | `allQueriesConnected` and `disconnectedQueryCount`, which counts disconnected shared connections, not queries. |
+| `ownership` | Owner label per cache key: one label per key, the last hook to register wins. A hook given no `owner` is tracked with an empty label, so the ownership maps count tracked query keys, not labelled components. Filter out empty labels, or pass `owner` to the hooks you want named. |
+| `health` | `allQueriesConnected` is true only when at least one shared hub connection is connected and `cache.healthy` is true (every entry with mounted consumers has a registered live subscription). It is not per query and does not prove delivery. A mounted snapshot (`useQuery`) entry never registers a subscription, so it shows `subscribed: false` and keeps `cache.healthy` false. `disconnectedQueryCount` counts disconnected shared connections, not queries. |
 
 - `snapshots$` does not replay and does not publish on every cache or connection change; call `getSnapshot()` for a fresh reading.
 - Direct connections and polling are not part of `multiplexer`; read `health` together with `transport` and the cache entries.
-- An entry with subscribers but `subscribed: false` or `hasResult: false` points at the subscribe or delivery stage above.
+- An observable entry with subscribers but `subscribed: false` or `hasResult: false` points at the subscribe or delivery stage above.
+- **Correlate with the server.** Take the stuck entry's `queryName` and find the same `queryName` in the backend health feed's `querySubscriptions` (`/.cratis/queries/health`). `subscribed: true` only means a local teardown is registered, not that the server accepted the subscription. On the matching subscriber, `lastDataServedAt` is when the server last sent a result. A missing subscriber points at transport, authentication, query name or snapshot timing. An old or null `lastDataServedAt` points at the source, but an unchanged source may legitimately send nothing. Neither proves the browser received or rendered the result.
 
 ## Not supported in this SDK
 

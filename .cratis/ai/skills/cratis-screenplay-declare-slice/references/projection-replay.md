@@ -19,13 +19,4 @@ A passing final snapshot alone can hide a spurious intermediate row. Assert the 
 
 ## Dynamic dictionary keys
 
-For a dictionary on an application-code read model, put the dynamic key at the end of the target. For example, use `slot` on both events so the second fact removes the entry the first one wrote:
-
-```play
-from SlotAssigned
-  slots.$eventContent.slot = series
-from SlotDropped
-  remove slots.$eventContent.slot
-```
-
-A missing entry is a no-op. Use `remove`, not `clear`, for dynamic keys. Event content, event context and `$causedBy.subject` can supply the key; prefer subject to mutable display names for identity. Screenplay has no dictionary type: a dynamic key on a modeled read-model property warns (`PLAY0962`), and the reference evaluator does not execute these lines (`PLAY0268`). Verify support in the target and prove update and removal there.
+Key sources, `remove` versus `clear` and where dictionary entries belong are in the Dictionary entries section of [projections](projections.md).

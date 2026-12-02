@@ -17,7 +17,8 @@ without moving the cursor; if the handoff is refused Chronicle delivers live.
 A nonpositive value disables the corresponding event-count limit.
 
 Where a client declares page bounds, Chronicle uses the tighter positive
-client and kernel count and byte bounds. The byte estimate counts event JSON
+client and kernel count and byte bounds, so a client bound above a kernel cap
+takes effect only after the operator raises that cap. The byte estimate counts event JSON
 and, for reducers, recently seen serialized state once per partition in each
 page. It does not reserve full wire overhead or unknown states. Measure cold
 and growing states and leave margin for envelope, metadata, keys and wire

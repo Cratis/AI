@@ -40,6 +40,7 @@ try {
 
 - Nothing is inherited or propagated: a new thread, an executor task, or a coroutine resuming on another thread sees no binding. Read the id before the hop and bind it again after.
 - There is no scope stack; `set` overwrites, and nothing restores the previous id.
+- Never save `getCurrent()` so you can restore it later. On a thread with no binding, that read generates and binds a fresh id, and restoring it leaves a stale id on a pooled thread. End every unit of work with `clear()`.
 - Depend on `CorrelationIdAccessor` (read) or `CorrelationIdModifier` (`set`, `clear`) where a component needs only one side; `CorrelationIdContext` implements both.
 - In an Arc host a command or query carries its own correlation id on its context, and Arc's Chronicle integration passes that id to the events it appends. Bind this context only for work you start yourself, such as a worker or a scheduled job.
 

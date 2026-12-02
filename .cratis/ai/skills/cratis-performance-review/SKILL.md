@@ -203,13 +203,14 @@ For implementation see `cratis-chronicle-project-view`, `cratis-chronicle-reduce
 
 ### Chronicle server limits
 
-These are operator settings. See [observer tuning](references/observer-tuning.md)
-for deadline, message-size, recovery and concurrency interactions.
+These are operator settings; a client page bound above a cap needs that cap raised.
+See [observer tuning](references/observer-tuning.md) for deadline, message-size,
+recovery and concurrency interactions.
 
 - **`liveDeliveryBudget`** — sends oversized live batches to catch-up without advancing the cursor.
-- **`maxEventsPerSubscriberCall`** — caps background delivery before any paging.
-- **`maxEventsPerPage`** — caps declared page event counts, not delivery size.
-- **`maxBytesPerSubscriberCall`** — caps the page estimate, not its encoded wire size.
+- **`maxEventsPerSubscriberCall`** (default 100) — caps catch-up, replay and partition-recovery delivery to client and webhook subscribers, before any paging.
+- **`maxEventsPerPage`** (default 1000) — caps declared page event counts, not delivery size.
+- **`maxBytesPerSubscriberCall`** (default 4 MiB) — caps the page estimate, not its encoded wire size.
 - **`subscriberTimeout`** — shared deadline per delivery; live clamps below Orleans messaging timeouts, background has a one-hour ceiling.
 - **`abandonedDeliveryHold`** — fences background retry, catch-up and replay after a gRPC timeout until the original subscriber drains or the hold expires.
 - **`maxConcurrentPartitions`** — bounds background job steps together with `jobs.maxParallelSteps`; the smaller wins, neither caps live delivery.
@@ -219,18 +220,10 @@ for deadline, message-size, recovery and concurrency interactions.
 - **`subscriptionReadyTimeout`** — bounds how long the caller waits for an event store subscription to become ready.
 - **`idleDeactivationAfter`** — release unsubscribed observers with no work.
 - **`durableSubscriptions`** — choose whether to persist subscriptions and release eligible idle subscribed observers.
-- **`dormantAfter`** — idle subscribed time before release.
-- **`dormantKinds`** — restrict which eligible observer kinds can go dormant.
-- **`maxConcurrentWakes`** — gate dormant activations per silo.
-- **`dormantResumeMaxEvents`** — use a catch-up job instead of resuming inline for a larger gap.
-- **`dormantSafetyNet`** — check cursors for missed wakes.
-- **`dormantSafetyNetFullWake`** — cap repeat wake backoff when the observer stays disconnected.
+- **Dormancy** (`dormantAfter`, `dormantKinds`, `maxConcurrentWakes`, `dormantResumeMaxEvents`, `dormantSafetyNet`, `dormantSafetyNetFullWake`) — idle time before release, eligible kinds, wakes per silo, the gap that becomes a catch-up job, and checks and backoff for missed wakes.
 - **`statePersistenceBatchInterval`** — coalesce skipped-only cursor progress; fewer writes cost more re-scan after a crash.
 - **`writeCoalescingInterval`** — buffer handled counts and follow-up failure writes; zero writes through and can overload queues during replay.
-- **`maxRetryAttempts`** — limit retries without progress before quarantine.
-- **`backoffDelay`** — initial retry wait; balance load against recovery lag.
-- **`exponentialBackoffDelayFactor`** — grow the wait on repeated failures.
-- **`maximumBackoffDelay`** — cap delay when failures persist.
+- **`maxRetryAttempts`**, **`backoffDelay`**, **`exponentialBackoffDelayFactor`**, **`maximumBackoffDelay`** — retries without progress before quarantine, the initial wait, its growth on repeated failures and its cap; balance load against recovery lag.
 - **`fanOutStrategy`** — `round-robin` keeps partitions sticky to a client; `random` does not.
 - **`definitionEvolution`** — `Automatic` applies plans, `PartialOnly` recommends full replays instead, `Manual` recommends partial and full replays.
 - **`replayOnDefinitionChange`** — turns on automatic replay for changed reactor and webhook definitions only.

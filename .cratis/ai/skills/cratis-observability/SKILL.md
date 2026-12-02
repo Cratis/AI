@@ -1,6 +1,6 @@
 ---
 name: cratis-observability
-description: Use when a Cratis application or Chronicle kernel must export traces, metrics and logs, when one command must be followed from the HTTP request through Arc and the Chronicle client into the kernel, when choosing how event source ids appear in telemetry, or when adding, renaming or alerting on published signals. Not for reading one observer's position, failures or quarantine state (use cratis-chronicle-inspect-observer).
+description: Use when a Cratis application or Chronicle kernel must export traces, metrics and logs, when one command must be followed from the HTTP request through Arc and the Chronicle client into the kernel, when choosing how event source ids appear in telemetry, when adding, renaming or alerting on published signals, or when writing alert rules for Chronicle observer failures, quarantines or open incidents. Not for reading one observer's position, failures or quarantine state (use cratis-chronicle-inspect-observer).
 compatibility: An OpenTelemetry-compatible collector or backend, and access to the runtime configuration of the application and of the Chronicle kernel.
 ---
 
@@ -42,7 +42,7 @@ Use this skill to wire export, follow one operation across processes, protect id
 - **Trace id and correlation id differ.** Join spans by trace id. Search for related requests, logs and stored events by correlation id wherever the SDK records it.
 - **Read status and outcome together.** Rejections are business results, but SDKs differ in how they set span status and record errors. See the operation signals in your language reference before building error-rate rules.
 - **Cardinality is bounded.** Only use metric dimensions with bounded value sets. The kernel tags observer metrics with the observer artifact ID, not the partition or event source ID. An SDK series limit may fold excess measurements into an overflow series that cannot be attributed.
-- **Failure counters start on first failure.** Alert on increases **or** newly present positive series; a healthy observer has no zero baseline.
+- **Failure counters start on first failure.** Alert on increases **or** newly present positive series; a healthy observer has no zero baseline. Page on quarantine counters or on Critical incidents in the open-incidents gauge (aggregated with `max`), not on failed attempts. Inhibit the new-series branch while monitoring recovers from a restart or data gap, because `for:` does not suppress it. Rules: [Chronicle kernel export](references/chronicle-kernel-export.md#alert-rules-for-observer-failures).
 
 ## Default path
 

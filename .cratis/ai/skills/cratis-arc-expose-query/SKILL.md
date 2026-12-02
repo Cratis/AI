@@ -16,7 +16,14 @@ Python has no Arc application SDK: declare the query in a supported service and 
 1. Declare a read model and one uniquely named snapshot query. For example, **Permit by number** returns one parking permit or no match (names are illustrative).
 2. Declare the permit number as a caller argument. Obtain storage and caller context on the server. Apply access restrictions and the number predicate **before** fetching data; a caller-supplied owner is not evidence of identity.
 3. Return the model, not a hand-built HTTP response. Register or discover the query using the project's SDK. Match route settings in the host and proxy generator.
-4. Generate the client with `cratis-arc-generate-proxies`. Write automated query specs with `cratis-specifications-exercise-backend`, which runs snapshot, observable and Chronicle-backed query scenarios through the real pipeline. Cover a matching number, a missing number and a disallowed caller: distinguish a successful empty lookup from denial or storage failure. For a live query, also observe, change the underlying data and confirm that the same subscription delivers the change. Probing a deployed host (route prefix, SSE, WebSocket) is a separate transport check, not a substitute for these specs.
+4. Generate the client with `cratis-arc-generate-proxies`. Write automated query specs with `cratis-specifications-exercise-backend`, which runs snapshot, observable and Chronicle-backed query scenarios through the real pipeline. Cover each case:
+   - a matching number;
+   - a well-formed number with no match: a successful empty answer;
+   - an omitted required argument, or any supplied argument that cannot convert: 400 with a validation entry naming the argument, and the query method does not run;
+   - a disallowed caller: a denial, not an empty answer;
+   - a storage failure: still a failure, never an empty answer.
+
+   For a live query, also observe, change the underlying data and confirm that the same subscription delivers the change. Specs that hand arguments straight to the pipeline do not exercise HTTP request reading, so check GET/QUERY argument binding (reserved names, empty values, routes) with an HTTP request against a host. Probing a deployed host (route prefix, SSE, WebSocket) is a separate transport check, not a substitute for these specs.
 
 Choose live delivery only when the view must follow changes. Return the provider's observation or declare which changes invalidate the query; a loaded list wrapped in a stream does not observe storage. A projection-backed query immediately after a write can still return the old state.
 

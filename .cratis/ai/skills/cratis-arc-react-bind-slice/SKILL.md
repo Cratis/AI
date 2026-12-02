@@ -32,7 +32,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 - **One host**, mounted once, supplies request settings, the query cache, identity, the root messenger, a default command scope and slice context.
 - **Two kinds of query.** A *snapshot* query is request/response and can be re-run; an *observable* query is a live subscription the server pushes to. The backend return type decides the kind. Collection queries add sorting and paging.
-- **Shared, cached instances.** Hooks with the same query, arguments, page, page size and sort order share one instance and subscription. A released entry is kept for the retention window (30 seconds unless configured); returning within it shows cached data at once while a snapshot query fetches again. Other arguments, page or sort select another entry, never the previous key's data.
+- **Shared, cached entries.** Hooks with the same query, arguments, page, page size and sort order share one cache entry. Observable hooks on it share one subscription. Snapshot hooks share only the last result: each mount sends its own request and `perform()` refreshes its own hook, so give shared snapshot data one owner and pass it down, or use an observable query (see Snapshot query in your language reference). A released entry is kept for the retention window (30 seconds unless configured); returning within it shows cached data at once while a snapshot query fetches again. Other arguments, page or sort select another entry, never the previous key's data.
 - **Delta transfer.** By default an observable collection gets an initial snapshot, then only changes, which the ordinary hook applies.
 - **Arguments are checked before sending.** An invalid query returns a ready, invalid result and sends nothing. A missing required argument sends nothing, and an observable hook never subscribes, so gate it with `when`.
 - **Commands are independent instances**, stable across renders, with the host's settings, change tracking against initial values, and registration in the nearest command scope. Executing returns a result; it never throws for a refusal.
@@ -71,7 +71,7 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 
 From the Arc context, `reconnectQueries()` drops every cached result (ordinary and Suspense), closes the shared live connections and re-runs mounted queries with current credentials; `observableQueryDiagnostics` serves tooling (`cratis-arc-diagnose-live-query`). Nested hosts do not isolate transport, headers or identity. The live transport must reach the backend through any proxy or gateway, under the API prefix.
 
-**Startup globals** (before rendering): Polling timing, and the snapshot-query HTTP method (a generated per-query method wins, then a global resolver, then GET). QUERY keeps arguments out of URLs and never falls back; Auto retries as GET, so only for URL-safe arguments. See Startup globals in your language reference.
+**Startup globals** (before rendering): Polling timing, and the snapshot-query HTTP method (a generated per-query method wins, then a global resolver, then GET); `Auto` can retry as GET, so use it only for URL-safe arguments. See Startup globals in your language reference.
 
 ### Query hooks (on each generated query)
 
@@ -90,9 +90,9 @@ From the Arc context, `reconnectQueries()` drops every cached result (ordinary a
 - **`perform(args?, options?)`** re-runs a snapshot query (the hook's arguments when none are passed); `options.timeoutMs` is a deadline for that run, after which the result is ready, unsuccessful and has exceptions.
 - **Raw hooks** (`useQuery`, `useObservableQuery`, their paging and suspense variants, `useChangeStream`) take the query class first; `useQuery` and `useQueryWithPaging` also accept `{ isEnabled, timeoutMs }`, for a hook-level deadline. There is no paged change stream.
 - **Disabled (`when(false)`)**: the hook returns the empty default, ready, though nothing ran; a single-item default is an empty object, so check the condition before `hasData`. A called `perform` still runs. `when` is not authorization.
-- **Suspense:** a failure throws `QueryFailed` (exceptions) or `QueryUnauthorized`; an invalid or unsuccessful result is returned, so check `isValid` and `isSuccess` first. Suspense has its own caches, outside retention and query scopes; `perform` clears the cached result. A boundary reset replays a cached failure, so screens needing retry use the ordinary hooks. Tests call `clearSuspenseQueryCache()` and `clearSuspenseObservableQueryCache()` in teardown.
+- **Suspense:** a failure throws `QueryFailed` (exceptions) or `QueryUnauthorized`; an invalid or unsuccessful result is returned, so check `isValid` and `isSuccess` first. A boundary reset replays a cached failure, so screens needing retry use the ordinary hooks. Suspense keeps its own caches (see Suspense in your language reference).
 - **Suspense with observable collections** replaces `data` per emission without applying deltas, so in Delta mode an update can empty the list. Suspend only snapshot queries, single items, or a Full-mode host.
-- **Change streams** hold the latest change set as state: the server's delta, or a diff of successive results. The first lists every item as added; a new filter, page or sort can list departed rows as removed; in Full mode each lists everything as added. `getKey` (stable primitive) lets a diff report replaced instead of removed plus added. Synchronize a collection with it; never announce domain events from it.
+- **Change streams** hold the latest change set as state: the server's delta, or a diff of successive results. The first lists every item as added (what later sets list: Change stream in your language reference). `getKey` (stable primitive) lets a diff report replaced instead of removed plus added. Synchronize a collection with it; never announce domain events from it.
 
 ### Query boundaries and scope
 
@@ -138,7 +138,7 @@ Classify a refusal in this order: suspended, not available, unauthorized, missin
 
 `useIdentity()`: `id`, `name`, `roles`, `details` (typed through `detailsType` or a type argument; may be absent), `isSet`, `isLoading`, `isInRole(role)`, `refresh()`, `clearIdentity()`.
 
-When credentials change, change them first, then `refresh()` the identity (sign-in, new roles) or `clearIdentity()` (sign-out; it only resets the local identity), then `reconnectQueries()` before caller-scoped data renders. None of these resets application state (component state, view models, drafts), so a full page load is the conservative default for an account switch. A `refresh()` that finds a signed-in session ended reloads the page itself. See Sign-in, sign-out and account switch in your language reference.
+When credentials change, change them first, then `refresh()` the identity (sign-in, new roles) or `clearIdentity()` (sign-out; it only resets the local identity), then `reconnectQueries()` before caller-scoped data renders. None of these resets application state (component state, view models, drafts), so a full page load is the conservative default for an account switch. See Sign-in, sign-out and account switch in your language reference.
 
 `RequireRole` renders children for `roles` (any one) and/or an `allow(details, identity)` predicate (both must pass when given), with `whileLoading` and `forbidden` slots. It forbids anonymous callers, denies when details are missing or the predicate throws, and with no rule denies everyone. It only hides; the server still authorizes every request.
 

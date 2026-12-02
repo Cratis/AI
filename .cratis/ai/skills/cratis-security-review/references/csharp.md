@@ -77,7 +77,7 @@ Test guest policies with a host `FallbackPolicy` requiring an authenticated user
 | Control | C# spelling and default |
 | --- | --- |
 | Resolution | `Tenancy`: `ResolverType`, `HttpHeader`, `QueryParameter`, `ClaimType`, `BaseDomain`, `FixedTenantId`. |
-| Membership | Register an `ITenantMembership` with `IsMember(principal, tenantId)`. It must be synchronous with no I/O; every registered implementation must allow the tenant; the unset tenant is checked too. |
+| Membership | Implement `ITenantMembership.IsMember(principal, tenantId)` and register it explicitly, e.g. `builder.Services.AddScoped<ITenantMembership, YourMembership>()`. Convention-based registration does not supply the hook; with none registered, tenant selection alone succeeds and nothing is checked. It must be synchronous with no I/O (load grants into trusted claims during authentication); every registered implementation must allow the tenant; the unset tenant is checked too. |
 | Strict denial | `Tenancy.StrictValidatorMembership = true` makes a `TenantMembershipDenied` thrown in any validator reject as unauthorized. Off by default; turn it on for multi-tenant hosts. |
 | Ingress-validated tenant | `Tenancy.IngressValidatesTenant` only silences the startup warning; it changes no request handling. |
 | Duplicate headers | `Tenancy.RequireDuplicateHeaderPreservation` refuses hosts that cannot preserve duplicate header values for header or subdomain tenancy. |

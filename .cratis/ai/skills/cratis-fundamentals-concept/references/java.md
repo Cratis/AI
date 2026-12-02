@@ -146,6 +146,8 @@ Annotate the concept with `@Pii(description = "...")` from `io.cratis.chronicle.
 
 The same artifact holds correlation ids, result types, name casing, storage naming policies and geospatial values: see [Other Fundamentals types](java-primitives.md).
 
+Correlation id: `CorrelationIdContext` in `io.cratis.fundamentals.execution`; share `CorrelationIdContext.shared()`, which Chronicle reads, and see [Correlation id](./java-primitives.md#correlation-id) for binding it.
+
 ## Gaps
 
 - No implicit conversion; construct and call `value()` explicitly.

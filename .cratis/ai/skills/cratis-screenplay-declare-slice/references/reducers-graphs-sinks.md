@@ -96,8 +96,10 @@ sink Network for graphs
 ```
 
 - Declare a named sink once at the application root, then choose it with a bare `sink <Name>` line inside the read model or graph.
-- A sink stores one kind only. Names are unique ignoring case.
-- A `passive` read model is not stored and has no sink.
+- In a read model, `sink <Name>` is the directive only when `<Name>` is a declared sink spelled exactly as declared. Otherwise the line stays a property named `sink` of type `<Name>`, and the read model stays in the default sink. A spelling that differs only in case warns (PLAY0939): fix the spelling, or write `@sink <Type>` when you really mean a property. In a graph every `sink` line is the directive, and naming an undeclared sink is error PLAY0933.
+- A sink stores one kind only (PLAY0934). Sink names are compared ignoring case only for uniqueness (PLAY0932) and in deployment configuration, never when a read model selects a sink.
+- A `passive` read model is never materialized, so naming a sink on it is error PLAY0935.
 - The deployment maps each sink name to actual storage; the model only names it.
+- A sink is realization metadata, not part of the executable semantic model. Adding, moving or removing a `sink` line leaves the ESM bytes and revision unchanged, and binding reports it as information PLAY0270. A compilation exposes the choices beside the ESM as `Sinks`, `ReadModelSinks` and `GraphSinks`; a renderer or cache keyed on the ESM revision must include those in its hashed input, or a sink move will not re-render.
 
 Use a named sink when a view belongs in a separate store, for example a reporting database.

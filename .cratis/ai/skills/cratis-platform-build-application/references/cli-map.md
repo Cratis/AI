@@ -99,7 +99,7 @@ recorded for the project. Without `--level`, name an agent or a generator (`--ex
 | `cratis build run --agent <agent>` or `--exec <command>` | Builds with your own coding agent (`claude`, `codex`, `gemini`, `copilot`, `opencode`, `cursor`, or `acp` with `--agent-command`) or with a deterministic generator. `--no-push` commits without pushing |
 | `cratis build once --order <file>` | Builds one exported order offline, without Studio. Same agent, generator and level rules as `run` |
 | `cratis build status` | Shows the builder connection, its sign-in and the project's kit and agent |
-| `cratis build service install`, `status`, `uninstall` | Runs the build loop of a project as an always-on user service; `install` takes the options of `build run` |
+| `cratis build service install`, `status`, `uninstall` | Runs the build loop of a project as an always-on user service; `install` takes `--agent`, `--agent-command`, `--exec`, `--kit`, `--project`, `--verify`, `--no-guidance` and `--no-push`. It drops `--level`, `--target` and `--ai` without a message, so when you need them run `cratis build run` instead. It does not accept `--once`, `--board`, `--modeling`, `--name`, `--unattended`, `--docker` or `--image` |
 
 Options that matter on `run` and `once`: `--verify <command>` (repeatable) runs in the project after
 every build, and a failing one turns the outcome into `failed`; `--once` stops `run` after one slice;
@@ -109,6 +109,21 @@ the agent's own sign-in (`local`, the default); `once` writes the outcome to sta
 uncommitted changes. A builder with no CLI configuration, such as a container or build server, takes
 its connection from `CRATIS_STUDIO_URL`, `CRATIS_STUDIO_ORGANIZATION`, `CRATIS_BUILDER_ID` and
 `CRATIS_BUILDER_TOKEN`; the token is not passed on to agents, generators or verification commands.
+
+**Approve a builder.** `connect` prints a short code and waits. A maintainer opens **Organization settings ›
+Builders** in Studio, finds the builder marked **Waiting for approval**, selects **Approve** and enters the code
+the machine printed. The code is good for 15 minutes. A builder shown as **Registration expired** or **Declined**, or one whose
+credential the CLI reports Studio no longer accepts, needs `cratis build connect --force` for a new code; a plain
+`connect` reuses the stored registration. Approve only a builder you started yourself,
+recognised by its code and the address it asked from; decline any other. `--no-wait` returns once the machine is
+registered, and `cratis build run` waits for approval itself. Approving does not choose who builds: choose the
+builder for the application or a slice in Studio.
+
+**Keep it running.** From the clean clone, `cratis build service install <agent options>` installs the loop as a
+user service; check it with `cratis build service status` and remove it with `cratis build service uninstall`. It
+is a launchd agent on macOS and a systemd user unit on Linux, starts at sign-in and restarts 30 seconds after it
+stops. On Linux it stops at sign-out unless lingering is on (`loginctl enable-linger`). Sign in interactively as
+the service's OS user before installing. There is no Windows service; run `cratis build run` there.
 
 ## Write a generator or a kit for a builder
 

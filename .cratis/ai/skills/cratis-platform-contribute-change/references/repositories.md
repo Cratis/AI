@@ -5,6 +5,7 @@
 - Using this map
 - Core platform
 - Model-first tools
+- Consuming platform releases
 - Shipped MCP servers
 
 ## Using this map
@@ -73,6 +74,16 @@ For Chronicle, Arc, Fundamentals, Components and cli documentation, run the prod
 - Plan: compile the sources, check execution capability, then verify target admission, diagnostics, artifact bytes and digest, ownership, omissions and required removals. Planning is pure; success alone does not establish completeness or runnability. Check real generated code at its compile/runtime boundary when changing emission.
 - Publish: run the target compatibility check against the actual destination before writing, at every scope for the Cratis target. Refuse every non-compatible result, including changed or unreadable event IDs and unsafe removals. Test scoped incompatibility, destination drift and read failures; apply required removals atomically with writes, respecting their expected hashes. A valid plan does not authorize overwriting user-owned files.
 - Entry check: `dotnet build`, `dotnet test` for Stage, then the covering publisher spec in cli when changing that boundary. Use `cratis-stage-render-slice` for consuming the renderer and `cratis-stage-run-sandbox` for running a model; a sandbox success is not proof of published artifacts.
+
+## Consuming platform releases
+
+**Studio** - pins the Stage, Screenplay and Scene it runs, and they only work as **one set**. A mismatch shows as Preview validation errors on generated Screenplay, or as Play refusing a document Studio just generated.
+
+- The Stage release is the anchor. Screenplay and Scene follow the versions in that Stage release's `Directory.Packages.props`, unless Studio already pins higher. A Scene or Screenplay newer than the latest Stage release waits for the Stage release that carries it.
+- Families: Stage is the Stage NuGet packages, `StageImages.Version` (the Stage and spec-runner images Play and specification runs start) and `@cratis/stage.runtime` in the Verifier seed. Screenplay is the Screenplay NuGet packages and `@cratis/screenplay-language`. Scene is the Scene NuGet packages, every `@cratis/scene.*` in each frontend `package.json` with the root `resolutions` and aliases, the generated scene package catalog and `yarn.lock`. The AI corpus (`@cratis/ai`) is aligned too, but always to its newest release rather than to the Stage release.
+- The Verifier seed's Screenplay and Scene pins follow what the Stage scaffold requires, so they may lag (Screenplay) or run ahead (Scene) of Studio's own pins. Never copy Studio's pins into the seed.
+- Guard: `node scripts/version-alignment.mjs` runs in CI Guards and fails when a pin names another release than the rest of its family. The hourly Align Versions workflow runs it with `--latest` and when Studio is behind, moves the set and opens one alignment pull request once the moved set builds. The automation never lowers a pin; a deliberate higher pin is held and reported.
+- Move the set by hand: `--matrix` to compare pins with what is published; `--apply`, then `yarn install` and `node scripts/generate-scene-package-catalog.mjs`; read the release notes of every Stage, Screenplay and Scene release in between; run the Previewing, Export, Play and VerifierSeed specifications and the frontend specs of Editor and EventModels; finish with `--latest` passing. Never bump one family on its own.
 
 ## Shipped MCP servers
 

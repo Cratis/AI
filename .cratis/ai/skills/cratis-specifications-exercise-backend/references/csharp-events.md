@@ -1,5 +1,15 @@
 # Prove a C# append contract with EventScenario
 
+## Contents
+
+- Append and assert
+- Members
+- Append-result assertions
+- Event-sequence assertions
+- Close and reopen a scope
+- Redact events
+- Control time and artifacts
+
 Names are illustrative; the application's own domain language replaces them.
 
 ## Append and assert
@@ -58,6 +68,66 @@ All return `Task`; await them. An unawaited one is compile error `CHR0039`.
 | `ShouldHaveAppendedEvent<TEvent>(sequenceNumber, eventSourceId, validatorOrPredicate)` | Position, source and content all match |
 
 Prefer the source-scoped forms: an event on the wrong source is the defect a type-only check hides.
+
+## Close and reopen a scope
+
+`EventScenario` runs the kernel's closed-stream check. Event types declared with `[ClosesStream]` are discovered like other constraints; for declaring closures see `cratis-chronicle-constrain-append`.
+
+```csharp
+[EventType, ClosesStream(
+    Dimensions = ClosedStreamDimensions.EventSourceId | ClosedStreamDimensions.EventStreamId,
+    EventStreamIdFrom = nameof(Period),
+    ReopenedBy = [typeof(PeriodReopened)])]
+public record PeriodClosed(string Period);
+[EventType] public record PeriodReopened(string Period);
+[EventType] public record EntryPosted(string Description);
+
+using var scenario = new EventScenario();
+(await scenario.EventLog.Append("ledger-1", new PeriodClosed("2026-04"))).ShouldBeSuccessful();
+
+var covered = await scenario.EventLog.Append("ledger-1", new EntryPosted("late"), "ledger", "2026-04");
+var otherSource = await scenario.EventLog.Append("ledger-2", new EntryPosted("open"), "ledger", "2026-04");
+var nextPeriod = await scenario.EventLog.Append("ledger-1", new EntryPosted("next"), "ledger", "2026-05");
+
+covered.ShouldHaveConstraintViolation("closed-stream");
+otherSource.ShouldBeSuccessful();
+nextPeriod.ShouldBeSuccessful();
+```
+
+- Without `Dimensions`, the closing event's own stream type is part of the scope, and an append without a stream type uses `All`. Either declare dimensions without `EventStreamType` (as above), or append the closing, reopening and covered events on the same stream type. Otherwise the covered append is not covered and a reopen spec passes vacuously.
+- A refusal into a closed scope is always the violation named `closed-stream`, whatever `Name` the declaration has. That `Name` is the closure owner, reported as `ClosedBy` by `await scenario.EventSequence.GetClosedStreams()` (null for a manual closure).
+- Prove the scope, not only the refusal: an append that differs in one closed dimension is still accepted.
+- To prove reopening, seed the closing event with `Given`, append the reopening event (same stream-id property) and assert it succeeded, then assert that a covered append succeeds.
+- In one `AppendMany`, order counts: close then covered fails the whole batch; close, reopen, covered succeeds.
+- A reopening event lifts only its own declaration's closure. A manual `EventSequence.CompleteStream(scope)` on the same scope still refuses it with `closed-stream`.
+
+## Redact events
+
+`await scenario.EventSequence.Redact(sequenceNumber, reason)` and `await scenario.EventSequence.Redact(eventSourceId, reason, typeof(SomeEvent))` run synchronously inside the scenario. Assert right after the call, with no wait or polling, and use the scenario rather than a substituted `IEventLog` that only checks call arguments.
+
+```csharp
+[EventType] public record NoteWritten(string Text);
+
+using var scenario = new EventScenario();
+var memberId = EventSourceId.New();
+var note = await scenario.EventLog.Append(memberId, new NoteWritten("Call me at 555-0100"));
+var kept = await scenario.EventLog.Append(memberId, new NoteWritten("keep"));
+
+await scenario.EventSequence.Redact(note.SequenceNumber, "Subject asked for erasure");
+
+var events = await scenario.EventLog.GetFromSequenceNumber(EventSequenceNumber.First);
+events.Count.ShouldEqual(2);
+var redacted = events.Single(_ => _.Context.SequenceNumber == note.SequenceNumber);
+redacted.Context.EventType.Id.Value.ShouldEqual("EventRedacted");
+redacted.Context.EventSourceId.ShouldEqual(memberId);
+var other = events.Single(_ => _.Context.SequenceNumber == kept.SequenceNumber);
+((NoteWritten)other.Content).Text.ShouldEqual("keep");
+```
+
+- Each targeted event keeps its sequence number and event source; its event type becomes `EventRedacted`. The stored marker keeps the reason and the original event type. Untargeted events keep their type and content; assert that too.
+- The event-source form redacts only the listed event types; with none, every event of that source. Redaction works on the event log and on a named sequence (`new EventScenario(eventSequenceId, eventStoreName, namespaceName)`). `EventSequenceNumber` is in `Cratis.Chronicle.Events`.
+- Only the two redaction requests are served. `Revise` and other operations that run through the System sequence throw with a message containing "not available in test scenarios".
+- The scenario hosts no observers, so nothing is replayed after a redaction. Prove a revision, or how a projection, reducer or reactor reacts to a redaction, against a running kernel; see the revise and redact helpers in [csharp-integration.md](csharp-integration.md#fixture-and-context-members).
 
 ## Control time and artifacts
 

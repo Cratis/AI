@@ -151,6 +151,8 @@ public class CorrelatedReactorLogs implements BlockingReactorMiddleware {
 
 Print it with `%X{arc.correlation_id}` in the log pattern.
 
+- **Work you start yourself.** In an Arc Spring Boot host, pass the request's id explicitly as shown above. Outside Arc (non-Arc entry points, workers, executor tasks), bind the Fundamentals `CorrelationIdContext.shared()`, the context Chronicle's `correlationIdManager` uses, when the work starts, and clear it in `finally`; how it behaves across threads is in `cratis-fundamentals-concept`, `references/java-primitives.md` (Correlation id).
+
 ## Event source ids
 
 The client always records the raw id as `chronicle.event_source_id` on single-append, observe and reduce spans, and has no mode setting. When ids can identify a person, replace them in the SDK before export. The processor below produces the kernel's `Hashed` value: HMAC-SHA256 over the UTF-8 id, keyed with the UTF-8 key (at least 32 characters), first 16 bytes as 32 lowercase hex characters. Give it the kernel's key from a secret store. To get the effect of `Omitted`, set a constant instead of the hash.

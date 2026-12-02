@@ -1,5 +1,13 @@
 # Record events with Kotlin
 
+## Contents
+
+- Record one fact
+- Routing, context and batches
+- Build, stage or observe writes
+- Payload value types
+- Not supported in this SDK
+
 Use `io.cratis:chronicle` against a running kernel, or inject `IEventStore` from the Spring Boot starter. Names below are illustrative. In a standalone host, keep the client for the application lifetime and close it on shutdown. From a suspend function:
 
 ```kotlin
@@ -44,6 +52,17 @@ val options = AppendOptions(eventStreamId = visitId, occurred = measuredAt,
     subject = recipientId, correlationId = workflowId, causation = causes, tags = listOf("recheck"))
 val recorded = log.appendThroughEventSource(ParcelEventSource::class, parcel.raw,
     ParcelWeighed(428), eventStream = "Inspection", options = options)
+```
+
+**Continue an earlier client's route.** `null` or `""` route fields leave the route to the kernel (`Default`/`All`/`Default`). To keep appending to a history that an earlier client release wrote with its old defaults, pass all three fields:
+
+```kotlin
+val legacy = AppendOptions(eventSourceType = "Default", eventStreamType = "Default", eventStreamId = sourceId)
+log.append(sourceId, event, legacy)
+log.appendMany(sourceId, events, legacy)   // single-source appendMany applies the route to every event
+val entries = events.map { EventForEventSourceId(sourceId, it,
+    eventSourceType = "Default", eventStreamType = "Default", eventStreamId = sourceId) }
+log.appendMany(entries)
 ```
 
 Without `correlationId` an append uses the calling thread's ambient id (`correlationIdManager`), and a thread with none gets a generated id that is stored on that thread, so later appends on the same (pooled) thread reuse it until `correlationIdManager.clear()`. In suspending or multi-threaded code capture the id where the work enters and pass `AppendOptions(correlationId = id)` on each append; the explicit id wins and leaves the ambient value unchanged.

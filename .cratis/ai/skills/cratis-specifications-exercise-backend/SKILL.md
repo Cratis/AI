@@ -155,6 +155,7 @@ Where supported: check whether a caller is authorized, denied or unsupported for
 - **Append result assertions**: successful or failed, constraint violation (by name), concurrency violations, errors, or their absence.
 - **Event log assertions**: appended event of a type at a sequence number or for a source, tail sequence number.
 - **Constraint and concurrency fidelity**: which constraint shapes and concurrency scopes the in-process log enforces varies by SDK; check your reference before relying on it.
+- **Closed scopes and redaction**: closing and reopening a scope and redacting events run in process where the SDK supports it (C#: "Close and reopen a scope" and "Redact events" in the events reference). Revising an event, and how projections and reactors react to a redaction, need a running kernel.
 
 ### Read-model scenario
 
@@ -171,6 +172,7 @@ Where supported: check whether a caller is authorized, denied or unsupported for
 - **Create for a reactor**: real handler methods, recorded side effects.
 - **Given events for an event source**: delivers them; where supported, a page of events across sources as one batch, recorded history without delivery, and seeded or absent read models the reactor takes.
 - **When events for an event source or page**: deliver the act in order; use a page for a batch that spans multiple partitions.
+- **Route filters**: where supported, the scenario applies the reactor's source and stream-type filters to givens, so seed givens on the route the reactor filters on. Prove any filter the scenario does not apply (C#: "Route filters in the scenario" in the reactors reference) against a running kernel.
 - **Activation and store substitutes**: where supported, supply dependencies the reactor needs for delivery.
 - **Result hook**: where supported, claim a returned effect instead of using the default recorder.
 - **Produced**: inspect recorded return values and their destinations; supported effect types vary by harness.

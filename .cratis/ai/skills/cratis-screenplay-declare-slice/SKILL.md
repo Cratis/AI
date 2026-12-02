@@ -96,7 +96,7 @@ module Parking
 - **Order:** authorization, property rules, required reads, provided values, `require`, then productions and response. The first refusal wins.
 - **Rejections:** every failed rule rejects, whatever its `severity`; severity only guides presentation. A protected read that finds no instance rejects.
 - **Appending:** an accepted command's events commit together. A constraint violation at append rejects the command and commits nothing. Under `command reads protected`, a relevant fact appended between deciding and committing is a conflict; a constraint rejection takes precedence.
-- **Views:** projections, reducers and graph projections follow the append. They are eventually consistent and rebuild from replay.
+- **Views:** projections, reducers and graph projections follow the append; they are eventually consistent and rebuilt by replay.
 - **Verdicts:** source validation, executable binding, reference execution and target admission are separate. A bound model may contain opaque behavior that the reference runner cannot execute.
 
 ## Check it
@@ -110,25 +110,24 @@ Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear warnin
 Read [structure and imports](references/structure-and-imports.md) when composing files, placing declarations or writing text and code bodies.
 
 - `domain <Qualified.Name>`: names the application; root document, first.
-- `numbers exact`: exact decimal literals; first line of its file. Authoring-only.
+- `numbers exact`: exact decimal literals; first line of its file; authoring-only.
 - `command reads protected`: opts commands into protected `reads`; omitted `by` uses the command identifier. Whenever a command decides from state.
-- `reaction batches atomic`: a reaction's events for one trigger commit together.
-- `time zone "<IANA id>"` / `time zone configurable default "<IANA id>"`: zone for `today`/`now`; the second lets the host override it.
+- `reaction batches atomic`: one trigger occurrence's direct productions commit together; invoked commands stay separate.
+- `time zone "<IANA id>"` / `time zone configurable default "<IANA id>"`: zone for `today`/`now`; `configurable` lets the host override it.
 - `import "<pattern>"`: loads `.play` files relative to the importer (`*`, `**`, `?`, `..`); inside a `module`/`feature` it places their top level there.
-- `import <Qualified.Name> [from "<origin>"]`: names another application's contract; loads no file.
+- `import <Qualified.Name> [from "<origin>"]`: names another application's contract (loads no file).
 - `module <Name>` / `feature <Name>` (features nest): address segments; take `description`, `documentation`, `purpose`, `provide`, `available`, `authorize`, `depends on`.
-- `slice <StateChange|StateView|Automation|Translate> <Name>`: one unit of behavior.
-- `depends on <Module[.Feature]>`: dependency metadata. `shows event|readmodel <Path>`: draws another slice's declaration here (presentation only).
-- `seed ["<name>"]` with `for "<event source id>"` groups: starting facts, separate from the executable model.
-- `example <Name> : <Command|Event>` with mappings: a named value for specifications and screen design data.
+- `slice <StateChange|StateView|Automation|Translate> <Name>`: one behavior unit.
+- `depends on <Module[.Feature]>`: dependency metadata. `shows event|readmodel <Path>`: draws another slice's declaration here.
+- `seed ["<name>"]` with `for "<event source id>"` groups: starting facts outside the executable model. `example <Name> : <Command|Event>` with mappings: a named value for specifications and screens.
 - Root only: `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
-- Text: `description "<text>"` or a fenced block (meaning), `documentation` with a `markdown` fence (reasoning behind a tradeoff); text enforces nothing.
+- Text: `description "<text>"` or a fenced block (meaning), `documentation` with a `markdown` fence (tradeoff reasoning); text enforces nothing.
 - `file <repository-relative path>` or a tagged fence: attach code; `file` on a pure declaration is navigation only. `implementation` with `hint "<text>"` records intent on supported owners.
-- `@<name>`: a property name that is also a keyword.
+- `@<name>`: escapes a keyword as a property name.
 
 ### Concepts, types and generated values
 
-Read [concepts and generated values](references/concepts-and-generated-values.md) for value rules, choosing a generation strategy and compliance markers.
+Read [concepts and generated values](references/concepts-and-generated-values.md) for value rules, generation strategies and compliance markers.
 
 - `concept <Name> : <Bool|Date|DateTime|Decimal|Int|String|Uuid>`: a named value; default for every identity and meaningful value.
 - `concept <Name> : Enum` with `<member> = <number>` lines: a closed set.
@@ -136,9 +135,9 @@ Read [concepts and generated values](references/concepts-and-generated-values.md
 - `validate checksum luhn|mod11|mod97`: a valid check digit.
 - `type <Name>` with property lines: a composite shape.
 - `<Type>[]` collection, then `optional` for an absent value: `tags String[] optional`.
-- `generate <strategy>`: how a `generated` value is made; a `Uuid` concept generates random UUIDs without a line. `uuid`, `uuidv7`, `ulid`, `typeid "<prefix>"`, `nanoid [<size>]`, `bytes <count> base64url|hex|base32`, `pattern "<pattern>"` (readable reference), `random <min>..<max>` (an `Int`, never an identifier), `rule <Name>` with one body (host code).
+- `generate <strategy>`: how a `generated` value is made; a `Uuid` concept generates random UUIDs without a line. `uuid`, `uuidv7`, `ulid`, `typeid "<prefix>"`, `nanoid [<size>]`, `bytes <count> base64url|hex|base32`, `pattern "<pattern>"`, `random <min>..<max>` (an `Int`, never an identifier), `rule <Name>` with one body.
 - Modifiers on the `generate` line: `prefix "<text>"`, `case lower|upper`, `alphabet "<chars>"`, `checksum luhn|mod11|mod97`.
-- `generate sequence`: reserved and refused; never imitate it in a handler. For a readable number use `pattern` plus a `unique` constraint (never gap-free).
+- `generate sequence`: refused; never imitate it in a handler. A readable number: `pattern` plus a `unique` constraint (never gap-free).
 - `pii` (or `personal`), `secret`, `pii special <category>`, `pii criminal`, `pii|secret reason "<text>"`, `secret scope subject|namespace|global`: compliance markers on every concept holding personal data or a credential.
 
 ### Commands
@@ -149,7 +148,7 @@ Read [commands](references/commands.md) when writing properties, reads, validati
 - `<name> <Type> [generated] [identifier]`: input; `identifier` names the event source.
 - `reads <ReadModel> [as <alias>] [by <property>]`: state the decision consults as `<alias>.<property>`; needs `command reads protected`. A `by` block of key parts is authoring-only.
 - `validate` block: property rules (`<property> <operator>`; on a concept without the property) and `require <condition>` whole-command conditions, each optionally with `message "<text>"` and `severity error|warning|information`.
-- Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. Types, clock operands (`today`, `now`, `date of`) and `and`/`or` precedence: [commands](references/commands.md).
+- Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. Types, clock operands and operator precedence: see commands.
 - `authorize <policy expression>`: who may call; enclosing module and feature gates also apply.
 - `produces <Event>` with `for <property>`, `tag <value>` and `<property> = <source>` lines: records a fact. Default.
 - `produces when <condition>` with the production beneath: only when the condition holds; each evaluated independently.
@@ -157,7 +156,7 @@ Read [commands](references/commands.md) when writing properties, reads, validati
 - `produces operation <Name>`: declared external work (automation).
 - `returns <property>` or a `returns` block of `<name> = <source>`: the response.
 - `calendar "<IANA id>"` / `calendar from $context.<member>`: the zone for this command's clock operands.
-- `concurrency` with `eventSource`, `sourceType`, `streamType`, `streamId`, `events`: the intended append-check scope. Not bound for execution (the store's default optimistic check applies); never with `reads`.
+- `concurrency` with `eventSource`, `sourceType`, `streamType`, `streamId`, `events`: the intended append-check scope; not bound for execution, never with `reads`.
 - `handler` with unconditional `produces`: body supplies whole payloads; the model fixes event types, count, order and destinations.
 - `handler` with bodyless `implementation`: binds as pending (`PLAY0695`); attach one verified body before target execution.
 - `may produce` inside `handler`: declares allowed events and destinations when the body must choose events, count or order. Never combine with `produces`.
@@ -181,26 +180,26 @@ Read [events and constraints](references/events-and-constraints.md) when naming,
 
 ### Read models and projections
 
-Read [projections](references/projections.md) when building a view from events, [read identity](references/read-identity.md) when a decision reads the wrong instance or a lookup is ambiguous, and [projection replay](references/projection-replay.md) when a replay creates, resurrects or loses rows or joined values.
+Read [projections](references/projections.md) when building a view from events (also `every`/`all`, dictionary entries and arithmetic); [read identity](references/read-identity.md) when a decision reads the wrong instance or a lookup is ambiguous, and [projection replay](references/projection-replay.md) when a replay creates, resurrects or loses rows or joined values.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only, never stored or queried.
-- `sink <Name>` on a read model or graph: stores it in a named sink.
+- `sink <Name>` on a read model or graph: stores it in that sink (exact declared spelling).
 - `projection <Name> => <ReadModel>`: the default view builder.
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
-- `all`: every event type in the sequence (rare).
+- `all`: every event type in the sequence, one instance per event source (rare; projection level only).
 - `join <label> on <property>` with `with <Event>` blocks: keeps another entity's values current.
 - `children <property> identified by <expr>` with `parent <expr>`, `insert first|last`, `sort by <path> [ascending|descending]`: a collection.
 - `nested <property>` with `clear with <Event>`: one optional sub-object.
 - `remove with <Event> [key <expr>]`: deletes the instance, or a child in `children`.
-- `remove via join on <Event>`: in `children`, removes the child from every parent.
+- `remove via join on <Event>`: in `children`, removes the child from all parents.
 - `variant <ReadModel>` with `enters on <Event>`: an identity lives in exactly one of several read models.
 - `no automap` / `automap`: same-name copying off or back on.
-- `sequence <Name>`: a named event sequence instead of the default.
-- Mappings: `target = <expr>` (or `set target to`), `set once`, `clear`, `increment`, `decrement`, `count`, `add … by`, `subtract … by`. Dynamic-key dictionary targets are authoring-only.
-- Expressions: event paths, `$eventSourceId`, `$eventContext.<member>`, `$causedBy.subject|name|userName`, literals; backtick templates are authoring-only. No infix arithmetic.
+- `sequence <Name>`: a named event sequence, not the default.
+- Mappings: `target = <expr>` (or `set target to`), `set once`, `clear`, `increment`, `decrement`, `count`, `add … by`, `subtract … by`. Dictionary entries (dynamic keys, `remove`): see projections.
+- Expressions: event paths, `$eventSourceId` (as a value, not a dictionary key), `$eventContext.<member>`, `$causedBy.subject|name|userName`, literals; backtick templates are authoring-only. Arithmetic: only one `<a> * <b>` after `add`/`subtract … by`.
 
 ### Reducers, graphs and sinks
 
@@ -221,7 +220,7 @@ Read [reducers, graphs and sinks](references/reducers-graphs-sinks.md) when a pr
 Read [queries](references/queries.md) when choosing result shapes, parameters or scope.
 
 - `query <Name> => <ReadModel>[]` or `<ReadModel> optional` with `by`: list or keyed lookup. Declarative required singles and unkeyed optional singles do not bind.
-- `observable`: live delivery instead of snapshot; use for open views. Reference execution still returns a snapshot.
+- `observable`: live delivery instead of snapshot; use for open views.
 - `by <name> <Type>`: caller key for optional lookup or list narrowing; a `by` block names composite parts for an optional lookup.
 - `filter <name> <Type> [optional]`: for read-model lists only; equality on a same-named property with matching scalar type. `from <source>` is authoring-only.
 - `scoped to identity|global`: rows beyond the tenant default. Authoring-only; pair `global` with `authorize`.

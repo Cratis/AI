@@ -31,7 +31,7 @@ public class DispatchMembership : ITenantMembership
 }
 ```
 
-Use only identities from trusted authentication schemes. In a combined host configure the existing `AddCratis(configureArcOptions: ...)` registration instead of adding Arc twice. All registered membership checks must return true; a thrown check or failed membership-service resolution also denies access. With no checks registered, selection alone can succeed. `IsMember` is synchronous: load external grants during authentication rather than blocking here.
+Use only identities from trusted authentication schemes. In a combined host configure the existing `AddCratis(configureArcOptions: ...)` registration instead of adding Arc twice. All registered membership checks must return true; a thrown check or failed membership-service resolution also denies access. The `AddScoped<ITenantMembership, …>()` registration is required: convention-based registration does not supply the hook, and with no checks registered, selection alone succeeds and nothing is checked. `IsMember` is synchronous: load external grants during authentication rather than blocking here.
 
 - `StrictValidatorMembership` defaults to false. Enable it to propagate membership denials arising in validation as authorization failures. In custom exception handling, `TenantMembershipDenied.IsCauseOf(exception)` recognizes direct, inner and aggregate denials; never turn one into a successful validation.
 - `RequireDuplicateHeaderPreservation` defaults to false. With the header or subdomain resolver, HttpListener warns by default and refuses startup when preservation is required. Use ASP.NET Core; otherwise require a trusted ingress that removes all incoming selector headers, injects exactly one, and prevents direct backend access.

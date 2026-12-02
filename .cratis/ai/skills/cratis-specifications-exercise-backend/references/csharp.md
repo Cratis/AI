@@ -133,7 +133,7 @@ Awaited assertions on the scenario: `ShouldHaveAppendedEvent<TCommand, TEvent>(i
 
 ## Event scenario
 
-`EventScenario`: `Given`, `When`, append-result and event-log assertions, `Time`, `Defaults`. See [csharp-events.md](csharp-events.md).
+`EventScenario`: `Given`, `When`, append-result and event-log assertions, closing and reopening scopes, redaction (and what needs a kernel: revising, observer replay), `Time`, `Defaults`. See [csharp-events.md](csharp-events.md).
 
 ## Read-model scenario
 
@@ -141,7 +141,7 @@ Awaited assertions on the scenario: `ShouldHaveAppendedEvent<TCommand, TEvent>(i
 
 ## Reactor scenario
 
-`ReactorScenario<TReactor>` (events, read models, history and `Redeliver`, `Page` batches, produced-event assertions) and `ReactionSlice<TReactor>`. See [csharp-reactors.md](csharp-reactors.md).
+`ReactorScenario<TReactor>` (events, route filters and `OnStream`, read models, history and `Redeliver`, `Page` batches, produced-event assertions) and `ReactionSlice<TReactor>`. See [csharp-reactors.md](csharp-reactors.md).
 
 ## Occurrence scenario
 

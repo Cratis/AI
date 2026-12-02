@@ -69,4 +69,20 @@ public class when_checking_decision_read_admission
 }
 ```
 
-A failure throws `DecisionReadsAreRefused` and lists each command, read model and refusal reason. `ShouldAdmitDecisionReadsOf(commandTypes)` checks named commands; `FindRefused(commandTypes)` returns the refusals (`CommandType`, `ReadModelType`, `Reason`) instead of throwing. The helper cannot see an `IDecisionReads.Get<T>(key)` call inside a method body; run that command in a scenario instead.
+A failure throws `DecisionReadsAreRefused` and lists each command, read model and refusal reason. `ShouldAdmitDecisionReadsOf(commandTypes)` checks named commands; `FindRefused(commandTypes)` returns the refusals (`CommandType`, `ReadModelType`, `Reason`) instead of throwing.
+
+- The helper evaluates only the declared policy (command and assembly declarations). It ignores the runtime cap and the `StartupAdmissionCheck` setting, so an environment running with `Log` or `Off` cannot hide a refusal from this spec. Make this spec the CI gate, not host startup or a deployed smoke test.
+- Projections compiled into the spec project take part in discovery. Never add a spec-local projection for a production read model to make admission pass: it can make that model ambiguous.
+
+The helper cannot see an `IDecisionReads.Get<T>(key)` call inside a method body. Check that model directly, or run the command in a scenario:
+
+```csharp
+using Cratis.Chronicle.ReadModels;
+using Cratis.Chronicle.Testing.Events;
+
+using var store = new EventStoreForTesting();
+var admission = store.GetDecisionReads().Admit<CarrierBalance>();
+admission.IsAdmitted.ShouldBeTrue();
+```
+
+On refusal, `admission.Reason` names the `DecisionReadRefusalReason`. For a per-stream fold, check `AdmitForStream<T>()` instead.

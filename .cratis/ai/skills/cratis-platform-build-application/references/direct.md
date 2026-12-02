@@ -12,6 +12,7 @@
 - Prompts
 - Resources
 - Runner enrollment
+- Allow worker images
 - Runner placement and fallback
 - Share a machine with the runner
 
@@ -194,6 +195,32 @@ There are two ways to enroll a runner; neither enrolls it on its own.
   link and the remaining expiry: the enrollment stays pending until that same person opens the link in
   Cratis Direct and approves it. A retry with the same key and request returns the same pending enrollment
   while it has not expired.
+
+## Allow worker images
+
+A runner starts no worker until its owner allows the worker's image on that machine. The list `AllowedImages`
+under `Runner` → `Workers` is empty by default, and an empty list refuses every worker: enrollment and an online
+connection do not make a runner able to run work. Direct never decides what runs on the machine.
+
+- **Digest references only.** Each entry is `repository@sha256:<64 lowercase hex digits>`. A tag such as `:latest` is not
+  enough and there are no wildcards. `direct-runner install` refuses an `--allow-image` that is not a digest
+  reference. On a foreground run, in `runner.json` or in the environment, such an entry is silently ignored, so it
+  allows nothing and is not counted by `status`. Entries match the image Direct asks for as exact, case-sensitive
+  strings, so the repository part must match too. Copy the digests from the `worker-image-pins.txt` attached to
+  each Direct release, or resolve a tag with `docker buildx imagetools inspect <image>:<tag>`.
+- **Set the list** in one of three ways:
+  - repeat `--allow-image <repository@sha256:digest>` on `direct-runner install` or on a foreground run;
+  - edit the `AllowedImages` array in `runner.json` and restart the runner. Use this for a Homebrew-managed
+    runner, which must not use `install`, and restart it with `brew services`;
+  - set indexed environment variables `DIRECT_RUNNER__Runner__Workers__AllowedImages__0`, `__1` and so on.
+
+  A supplied list replaces the saved list. To add an image, pass every allowed image again, not only the new one.
+- **Confirm.** When the daemon answers and the runner is not in models-only mode, `direct-runner status`, run as
+  the runner's user, prints `Images: N allowed`, or `Images: none allowed` when every worker is refused.
+  `audit.jsonl` in the runner's state folder (default `~/.cratis/direct`) has one line per worker launch decision: the time, the runner and session ids,
+  allowed or refused and why, the image digest and the credential store kind. It holds no secrets, rotates at
+  5 MiB and keeps five files. An image refusal is recorded as `ImageNotAllowed` (the image is not on the list) or
+  `VerificationFailed` (it is listed, but the machine could not confirm it holds that digest).
 
 ## Runner placement and fallback
 

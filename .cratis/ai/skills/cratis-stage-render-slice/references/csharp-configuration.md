@@ -142,7 +142,7 @@ query reads the wrong server:
 - the application, for `readmodels` sinks only: `Cratis__MongoDB__Sinks__<Name>__Server`, or
   `__ServerFile` naming a file that holds the connection string. Set one of the two, never both.
 
-Sink names are matched ignoring case. The application reads a named sink from the database name of
+In deployment configuration, sink names are matched ignoring case. In the model, a read model selects a sink only by its exact declared name. The application reads a named sink from the database name of
 its default MongoDB connection, on the sink's server. A query over a graph is refused
 (`STAGE-ESM-068`), whatever sink the graph names.
 

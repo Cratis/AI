@@ -90,7 +90,7 @@ Property rule: `<property path> <operator> [severity <level>] [message "<text>" 
 | `length == <n>` | text | Exact length. |
 | `decimals <= <n>` | `Decimal` | At most `n` decimal places (0–28). |
 | `contains`, `not contains`, `starts with`, `ends with` `"<text>"` | text | Literal, case-sensitive text test. |
-| `matches email` | text | Built-in email shape; the only named pattern. |
+| `matches email` | text | Built-in, deliberately conservative email shape: no whitespace, exactly one `@`, a non-empty local part, and a domain of two or more non-empty dot-separated labels. Not full RFC address validation. The only named pattern. |
 | `matches "<regex>"` | text | Portable regular expression; matches any substring unless anchored with `^` and `$`. |
 | `all > <value>`, `all >= <value>` | a path through a collection | Every element satisfies the comparison: `lines.quantity all > 0`. |
 | `rule <Name>` | any | A named predicate implemented in code. The name is a reference, not a declaration. |

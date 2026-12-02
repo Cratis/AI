@@ -44,7 +44,7 @@ const [visits, perform] = VisitsForSite.use({ siteId });
 <button onClick={() => perform()}>Refresh</button>
 ```
 
-`perform(args?)` re-runs the request, optionally with new arguments. Changing the `args` passed to `use` also re-runs it.
+`perform(args?)` re-runs the request, optionally with new arguments. Changing the `args` passed to `use` also re-runs it. Each enabled mount of a snapshot query sends its own request (two components, two requests); the shared cache entry only supplies the last successful result to show while that request runs. A request started while another is still in flight on the same entry replaces it, and both waiting hooks get the replacing result. Otherwise `perform()` updates only the hook it came from: another component using the same query and arguments keeps its old result. Give the data one owner and pass the result and `perform` down, or use an observable query.
 
 ## Conditional query
 
@@ -111,6 +111,8 @@ export const SiteVisitsPanel = ({ siteId }: { siteId: string }) => (
 
 Thrown failures (exceptions, unauthorized) reach the boundary; invalid and other unsuccessful results are returned, so the component still branches on `isValid` and `isSuccess`. `reset()` only resets the boundary and replays the cached failure, so offer retry with the ordinary hooks and their `perform()` instead. With an application-owned `<Suspense>`, use `QueryErrorBoundary` (same `onError` and `fallback` props) for the failure half.
 
+Suspending hooks keep their own caches, outside the retention window and query scopes; `perform` clears the cached result. Tests call `clearSuspenseQueryCache()` and `clearSuspenseObservableQueryCache()` in teardown.
+
 ## Change stream
 
 ```tsx
@@ -130,7 +132,7 @@ export function VisitMarkers({ layer }: { layer: MarkerLayer }) {
 }
 ```
 
-For a query with parameters the arguments come first: `VisitsForSite`-style observable queries use `useChangeStream({ siteId }, visit => visit.id.toString())`. The first change set lists every current item under `added`, and a new filter, page or sort can list rows that merely left the result under `removed`; the stream synchronizes a collection (`MarkerLayer` stands for any external view) and never says a domain event happened.
+For a query with parameters the arguments come first: `VisitsForSite`-style observable queries use `useChangeStream({ siteId }, visit => visit.id.toString())`. The first change set lists every current item under `added`, a new filter, page or sort can list rows that merely left the result under `removed`, and on a Full-mode host every change set lists everything under `added`; the stream synchronizes a collection (`MarkerLayer` stands for any external view) and never says a domain event happened.
 
 ## One busy flag for several queries
 

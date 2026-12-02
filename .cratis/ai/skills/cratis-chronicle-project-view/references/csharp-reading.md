@@ -34,6 +34,8 @@ var shipment = await models.GetInstanceById<Shipment>(sourceId, shipmentId);
 
 The attribute implies passive. The key is still the source id; a key-only read is refused rather than mixing stream instances.
 
+Always pass one concrete stream id. `EventStreamId.Default` does not narrow by stream id: the read folds every stream id of the declared stream type for that source, so it succeeds but returns a cumulative result. A per-stream model has no stored collection, so `GetInstances`, snapshots, `Observe`, `Watch` and `GetWatcherFor` are refused; serve lists through materialized paging or collection observation on a materialized read model.
+
 When protected fields must be released, `await models.Release(order)` or `await models.Release<Order>(orders)` decrypts annotated fields using the instance's subject (falling back to `Id`). Missing subject or failed release can leave the instance unchanged.
 
 For command decisions, use `eventStore.GetDecisionReads().Admit<Order>()` to assess a shape, then `Get<Order>(key)` in an ambient unit, `GetFor<Order>(unit, key)` for an explicit unit, or `GetDetached<Order>(key)` with a guarded append. Do not substitute a session or a passive display read. See `cratis-chronicle-protect-decision`.
@@ -68,6 +70,8 @@ public class StoredOrders : IReadModelReactor
 ```
 
 `Added`, `Modified` and `Removed` react to inferred differences across complete snapshots. Intermediate changes may coalesce; do not use this as a reliable event handler. Omit `[Materialized]` for a change-stream reactor.
+
+Both kinds dispatch each change without awaiting earlier ones, so handlers can run concurrently and completion order is not guaranteed. A handler exception is only logged: no retry, no failed partition. With `[Materialized]`, each start compares against an empty first snapshot, so every existing instance is reported as `Added`; `Added` does not mean "just created". Its `EventContext` carries only the model key, with no causing event sequence number. Make handlers idempotent.
 
 ## Wait for a projection
 

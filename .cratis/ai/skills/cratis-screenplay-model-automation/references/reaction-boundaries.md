@@ -13,3 +13,11 @@ Start with one occurrence. An event reaction sees a recorded fact; its command m
 For a work list, project an opening fact such as `WelcomeRequested` to a pending item. An invocation asks for the work; remove the item only on the agreed completion or cancellation fact. If the provider refuses or delivery is uncertain, keep the item pending or visibly in need of reconciliation according to the owner's decision. A row in the work list is not evidence a worker ran. Conversely, if registration itself is the complete business fact and nobody owes another action, do not invent a worker to publish a duplicate fact.
 
 Check a normal occurrence, the named refusal and redelivery of the original fact. On redelivery, compare new effects without appending the trigger again. A successful check of this boundary does not prove a downstream message was delivered.
+
+## Atomic reaction batches
+
+`reaction batches atomic` selects ESM v22, so check that the target (Host, renderer) admits it. Without it, direct productions settle per fact: that legacy behaviour is kept for byte stability, and recompiling never opts a model in, so add the line deliberately.
+
+- A failed batch leaves its pre-batch facts and read models unchanged; earlier accepted batches and invoked commands remain.
+- Neither mode admits stream routes on a reaction's direct productions or stream-closing constraints; those forms fail closed. Atomic mode does not add them.
+- The mode does not deduplicate redelivery, promise atomic observer snapshots, recover an unknown storage outcome or undo an invoked command.

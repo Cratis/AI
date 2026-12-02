@@ -4,8 +4,10 @@
 
 - What a projection is
 - Operation catalog
+- Shared mappings: every and all
 - Routing: which instance an event changes
 - Mapping lines
+- Dictionary entries
 - Expressions
 - Projection fragment
 - Joins
@@ -31,7 +33,7 @@ Names in the examples are illustrative.
 | `key` block of `part = expr` lines | Selects an instance of a read model with several `key` properties. | Composite identity. |
 | `key <Type>` block | Builds one composite-typed key value. | The key property itself is a `type`. |
 | `every` | Mappings applied for every event the projection subscribes to. `exclude children` keeps child events out. | A last-changed timestamp or similar shared value. |
-| `all` | Subscribes across every event type in the sequence. | A view of activity regardless of event type. Rare. |
+| `all` | Subscribes across every event type in the sequence. See Shared mappings below. | A view of activity regardless of event type. Rare. |
 | `join <label> on <property>` with `with <Event>` blocks | Keeps values from a related entity current on existing instances. | The view shows data owned by another event source. |
 | `children <property> identified by <expr>` | Maintains a collection property, one item per identity. | A list inside the view. |
 | `nested <property>` | Maintains one optional object property. | A single owned sub-object. |
@@ -48,6 +50,14 @@ Names in the examples are illustrative.
 A `key` line directly on the projection does not route anything and warns (`PLAY0381`); put keys on each `from`.
 
 Compiling does not report a read-model field that neither automatic mapping nor any line fills; only the opt-in `field-origins` check (`PLAY0534`) does (see Check it in the skill). It proves structure, not runtime behavior.
+
+## Shared mappings: every and all
+
+- `every` runs its mappings only for events the projection already subscribes to; it never broadens the subscription.
+- A projection-level `all` subscribes to every event type, including types no `from` names, and runs its mappings for each.
+- Use one `every` or `all` block per level. Inside `children` or `nested`, `all` loses the system-wide subscription and behaves as `every` (warning PLAY0380).
+- `all` keeps the event-source default key: it produces one instance per event source that appends any event, never one total across sources. A `from` with its own key still routes that event by that key.
+- The reference evaluator refuses `all` beside removals, children or nested objects. Keep a projection you want to specify flat, or prove it on the runtime.
 
 ## Routing: which instance an event changes
 
@@ -67,11 +77,26 @@ For each event, write down its event source, its payload and the row it should c
 | `clear target` | Sets the target to absent. |
 | `increment target` / `decrement target` | Adds or subtracts one. |
 | `count target` | Counts the events handled by this block. |
-| `add target by <expr>` / `subtract target by <expr>` | Adds or subtracts an event value. |
-| `target.<dynamic key> = <expr>` | Writes one dictionary entry; the key is `$eventContent.<path>`, `$eventContext.<path>` or `$causedBy.<member>`. |
-| `remove target.<dynamic key>` | Deletes one dictionary entry. |
+| `add target by <expr>` / `subtract target by <expr>` | Adds or subtracts an event value. `<expr>` may be one product of two numeric values, `add total by unitPrice * quantity` (only one `*`, only after `by`; selects language/semantic version `29.0`). A bare `total = unitPrice * quantity` is not supported. |
+| `target.<dynamic key> = <expr>` | Writes one dictionary entry. See Dictionary entries. |
+| `remove target.<dynamic key>` | Deletes one dictionary entry. See Dictionary entries. |
 
-Dynamic-key targets and their removal compile but are refused at executable binding.
+## Dictionary entries
+
+A target may end in a dynamic key, so one property holds one entry per distinct key value:
+
+```play
+from SlotAssigned
+  slots.$eventContent.slot = series
+  count assignmentsByCaller.$causedBy.subject
+from SlotDropped
+  remove slots.$eventContent.slot
+```
+
+- **Key sources.** `.$eventContent.<path>` (an event property), `.$eventContext.<path>` (event metadata) or `.$causedBy.subject`, `.name` or `.userName`. Prefer `subject` to display names for identity. Any other `$` source, such as `.$eventSourceId`, is not resolved and becomes the literal key text (warning PLAY0299); to key by source, write `.$eventContext.eventSourceId`. `$eventContent` without a path, or another `$causedBy` member, is error PLAY0957. A path the handled event lacks is warning PLAY0961.
+- **Operations.** Assignment, `set once`, `increment`, `decrement`, `count`, `add`, `subtract` and `remove` accept a dynamic key. `clear` with one is error PLAY0963: use `remove <target>`, which must end in a dynamic key (PLAY0956). Removing a missing entry does nothing. Escape a property named `with` or `via`, which would otherwise start a `remove with` or `remove via join` block: `remove @with.$eventContent.slot`.
+- **Where they belong.** Screenplay has no dictionary type, so a dynamic key into a property the model's read model declares is warning PLAY0962. A dynamic key into a property the read model does not declare gets the usual unknown-property warning. Use dictionary entries only on a projection whose read model the Screenplay model does not declare, such as one defined in application code. Do not turn such a dictionary into `children`.
+- **Proof.** Dynamic-key and `remove` lines are checked and printed, but binding refuses them with PLAY0268 and the reference evaluator does not run them. Prove update and removal against the runtime projection.
 
 An explicit line wins over automatic mapping for the same target. A mapping whose source is absent writes absent; it does not keep the earlier value.
 

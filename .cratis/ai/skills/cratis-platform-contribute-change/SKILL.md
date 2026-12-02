@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-contribute-change
-description: Use when changing a shipped Cratis platform, SDK, compiler, renderer, CLI or MCP contract and the work needs owner routing, compatibility checks and consumer proof. Not for building an application feature (use cratis-platform-deliver-slice), preparing a release PR (use cratis-platform-prepare-release-pr) or choosing and monitoring CI gates (use cratis-engineering-ci-gates).
+description: Use when changing a shipped Cratis platform, SDK, compiler, renderer, CLI or MCP contract and the work needs owner routing, compatibility checks and consumer proof. Also for moving the pinned versions of Cratis products a platform repository consumes, such as the Stage, Screenplay and Scene set in Studio. Not for building an application feature (use cratis-platform-deliver-slice), preparing a release PR (use cratis-platform-prepare-release-pr) or choosing and monitoring CI gates (use cratis-engineering-ci-gates).
 ---
 
 # Change the contract where the platform owns it
@@ -120,6 +120,7 @@ The default is the repository's own entry point from its commands concern, narro
 - **Adapting repositories** - each gets an issue created with the change and linked from the pull request; for a Screenplay language change the AI corpus issue comes first and the pull request carries exactly one `ai-corpus:` label backed by that link or a stated reason.
 - **Kernel contract changes** - the other-language clients receive the change through their regenerated contract packages; each SDK that must expose or adapt to it gets an issue in its repository.
 - **Downstream proof** - when a consumer must prove the change before release, use `cratis-engineering-local-cross-repo-verification`.
+- **Consumed version sets** - when a repository pins several Cratis products that must move together, follow its entry under Consuming platform releases in [the repository map](references/repositories.md) and move them as one set.
 - **Reaching consumers** - a labeled merge to `main` is the normal release path. Follow `cratis-platform-prepare-release-pr` for manual dispatch and release-window exceptions; before publication, use the local cross-repository verification path for downstream proof.
 
 ## Report and hand off

@@ -21,7 +21,7 @@ Each appears at most once across all composed documents, at the application root
 | --- | --- | --- |
 | `numbers exact` | Exact numeric literals in this file. Must be the first line of the file. Authoring-only: an exact-mode file is refused at executable binding (`PLAY0268`). | Decimal literals must not pass through floating point and no executable verdict is needed yet. |
 | `domain <Qualified.Name>` | Names the application's domain. Put it before every other application declaration (`PLAY0004`). | Always, in the root document. |
-| `reaction batches atomic` | A reaction's facts for one trigger commit together or not at all. | Any reaction produces more than one event. |
+| `reaction batches atomic` | Each trigger occurrence's direct productions commit together or not at all; a refusal branch's productions are a separate batch, and invoked commands decide separately. | Every new model. Add it to an existing model only as the owner's deliberate change, because it changes reaction semantics. |
 | `command reads protected` | A command's `reads` state is protected against concurrent change; an omitted `by` uses the command identifier. | Any command decides from a `reads` view. |
 | `time zone "<IANA id>"` | The application's business time zone. `time zone configurable default "<IANA id>"` lets the host override it. | Any rule uses `today`, `now` or a `calendar`. |
 

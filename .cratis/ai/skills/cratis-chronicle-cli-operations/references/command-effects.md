@@ -55,7 +55,7 @@ comes from the read-only `cratis version` inventory and from `diagnose`. The
 command exits 0 when it did not; gate a deployment with `check-release`.
 
 - `observers remove` deletes the observer definition, its state, handled counts, failures and projection definition across all namespaces. Materialized read-model rows remain. A reactor or reducer is refused while it is running or a client is still subscribed; a projection is refused while a connected client declares it, and kernel-owned projections are never removable (an abandoned projection with an active kernel subscription can be removed). There is no force flag: stop the declaring application and retry. Ask the operator to confirm removal, not a replay, for that store: a re-registered observer starts over rather than resuming, and by default catches up from the start of the sequence unless it is configured to start at the tail.
-- `observers clear-partition-quarantine` resets the retry budget and retries unless `--no-retry` is set.
+- `observers clear-partition-quarantine` resets the retry budget and retries at once unless `--no-retry` is set. With `--no-retry` automatic retries still resume on the normal retry schedule, so the handler runs again without another command.
 - `workbench` is a destructive-capable interactive surface and uses table output only.
 
 The guard covers `chronicle` only. Other top-level groups, such as `direct`, are

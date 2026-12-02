@@ -6,6 +6,7 @@
 - ASP.NET Core host
 - Self-hosted listener
 - Forwarded identity
+- Claims on a forwarded principal
 - Identity details
 - Development users and tenants
 - Read the caller in code
@@ -97,6 +98,23 @@ For mutual TLS set `ForwardedIdentity:ClientCertificate:Required`, point `Truste
 
 A rejected forwarded credential leaves the request anonymous; it does not veto an earlier successful native authentication. Signature validity grants no roles, proves no tenant membership and authorizes nothing.
 
+## Claims on a forwarded principal
+
+Arc builds a forwarded principal from the forwarded payload: it copies every payload claim, sets `ClaimTypes.Name` from `userDetails`, sets `ClaimTypes.NameIdentifier` and `sub` from the forwarded identity id (`x-ms-client-principal-id`) after dropping payload copies of those two, and adds one `ClaimTypes.Role` claim per `userRoles` entry.
+
+The provider the ingress signed the caller in with goes to the reserved claim `MicrosoftIdentityPlatformClaims.IdentityProvider` (`Cratis.Arc.Identity`, value `urn:cratis:arc:identity:provider`):
+
+- Arc removes forwarded claims of that type (ignoring case) before adding its own, so there is one value from one source. That is not authenticity: whoever can reach the backend with an unsigned header can choose the value.
+- The value is the forwarded `identityProvider` field, copied unchanged and untrimmed. The claim is absent when that field is missing or blank; handle absence explicitly (refuse, or record it as unknown) and never substitute a default provider.
+- Read it with `FindFirst` or `FindAll`, which compare claim types the same way the removal does:
+
+```csharp
+var provider = principal.FindFirst(MicrosoftIdentityPlatformClaims.IdentityProvider)?.Value;
+```
+
+- Never enumerate claims and normalize types, for example with `Trim`. That widens the match to forged types Arc did not remove (such as one with trailing whitespace), and because payload claims come before Arc's claim, `FirstOrDefault` returns the forgery.
+- The meaning belongs to the ingress, not to Arc. Cratis AuthProxy forwards its canonical provider key when canonical identity is configured, and then also publishes it as `urn:cratis:identity:provider-key`. Otherwise it forwards the authenticated identity's authentication type, which can be a protocol artifact such as `AuthenticationTypes.Federation` rather than a provider name; for bearer routes this is the route's configured value (`bearer` by default); and `unknown` when it has none. Other ingresses may forward a scheme or display name that changes when the provider is renamed. A present value is therefore not proof of a known provider. Use the claim for audit and diagnostics only. For a durable key, read the claim the ingress publishes for that purpose, or map to an application-owned provider key, and pair it with `NameIdentifier`, never with names or email.
+
 ## Identity details
 
 Implement `IProvideIdentityDetails<TDetails>` when the frontend needs more than the principal carries. Arc discovers it; when several exist, select one with `options.IdentityDetailsProvider`.
@@ -186,4 +204,5 @@ Inject `IIdentityProvider` (`Cratis.Arc.Identity`) when backend code needs the s
 - Do not enable `TrustForwardedIdentityHeaders` without the ingress boundary; anyone who reaches the backend could then name themselves.
 - Do not accept custom headers such as a user id or role header without the same boundary.
 - Do not authorize from `IdentityDetails`, the development rosters or a tenant header.
+- Do not normalize claim types when reading reserved claims, and do not persist the provider claim as a durable key.
 - Do not test only the valid token: cover missing, malformed, expired, wrong-issuer and wrong-audience credentials, and forged forwarded headers.

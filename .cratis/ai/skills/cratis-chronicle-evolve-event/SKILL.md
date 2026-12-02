@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-evolve-event
-description: Use when changing the shape of a stored event while preserving history and deployed readers, deciding how to fix an event schema the release gate rejects, pinning the generation a reader receives, or carrying out an authorized storage-level repair of stored generation representations that a migration cannot fix. Not for correcting a wrongly recorded event or removing its content (revise or redact through cratis-chronicle-record-event), recording a different business fact (use cratis-chronicle-record-event) or migrating relational tables (use cratis-arc-migrate-relational-schema).
+description: Use when changing the shape of a stored event while preserving history and deployed readers, deciding how to fix an event schema the release gate rejects, pinning the generation a reader receives, carrying out an authorized storage-level repair of stored generation representations that a migration cannot fix, or removing the annotation keywords `deprecated`, `contentEncoding`, `examples` or `$comment` from stored event type schemas. Not for correcting a wrongly recorded event or removing its content (revise or redact through cratis-chronicle-record-event), recording a different business fact (use cratis-chronicle-record-event) or migrating relational tables (use cratis-arc-migrate-relational-schema).
 ---
 
 # Evolve a stored event
@@ -48,7 +48,13 @@ Run this only when consumers built against the previous generation keep reading 
 3. Append a current payload under a fresh source ID. Observe it **in the old reader**. Check the delivered generation independently of its mapped values. Do not infer delivery from the generation originally appended or from a successful append.
 4. Read the old fixture through the new reader after backfill; verify its transformed values. For each replayable reader, replay from before both fixtures and check both outputs. If this fails outside the default event log, first establish whether the requested historical representation exists there.
 
+## Annotation-only schema differences
+
+When stored event type schemas carry annotation keywords (`deprecated`, `contentEncoding`, `examples`, `$comment`) that must be removed, read [schema annotation cleanup](references/schema-annotation-cleanup.md). Registration and upgrades never remove them; never use a new generation, a storage edit or re-registration for this.
+
 ## Authorized repair of stored history
+
+Annotation-only schema differences use the [schema annotation cleanup](references/schema-annotation-cleanup.md), never a storage repair.
 
 A wrong value in a recorded event is not a storage repair: revise that event through its event sequence where the SDK supports revision, otherwise append a correcting fact (`cratis-chronicle-record-event`). Revision keeps the original content and requests replay of affected replayable observers.
 

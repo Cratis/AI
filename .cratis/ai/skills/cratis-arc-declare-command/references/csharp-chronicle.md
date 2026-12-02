@@ -134,11 +134,20 @@ Source identity, stream selection and concurrency are separate decisions. Add st
 | `ICanProvideEventStreamId` | Stream ID that needs real code beyond joining properties. Combining it with a valued `[EventStreamId]` throws `AmbiguousEventStreamId`. |
 | `[EventStreamType("name")]`, `[EventSourceType("name")]` | String metadata for commands that do not use definitions. Do not combine with a contradicting definition. |
 
+### Move a command from string routing to a definition
+
+1. Declare the `IEventSource` with `[EventSource("Name")]` and one `[EventStream("Stream")]` per stream the command used. Use the stored strings as names so existing events and observers still match.
+2. Replace `[EventSourceType]` and `[EventStreamType]` on the command with `[EventSource<TSource>("Stream")]`. Keep `[EventStreamId]` or `ICanProvideEventStreamId`: the definition does not supply the stream ID.
+3. Review each `concurrency: true` flag. While any flag remains on the command, the flagged dimensions plus the event source ID replace the definition's declared dimensions for that command. Remove the flags to adopt the definition's policy, or keep them deliberately.
+4. A string attribute you keep must equal the definition's value. A different value, or a stream name the definition does not declare, fails with `EventRoutingContradictsEventSource` instead of appending.
+
+Analyzer `ARCCHR0013` (Info) points to commands whose source string, and stream string if present, uniquely match a declared definition. It stays silent while the stream is undeclared, so declare the stream first. Review the concurrency flags yourself whichever way you apply the suggestion.
+
 Template parts format strings unchanged, enums by name, `DateOnly` as `yyyy-MM-dd`, `DateTime`, `DateTimeOffset` and `TimeOnly` in round-trip `O` form, `TimeSpan` as `c`, and other formattable values with the invariant culture; concepts format their inner value. `{{` and `}}` escape braces. Arc refuses unknown properties, null or blank parts, malformed braces and a resolved ID that is empty or `Default`. Templates interpolate only on Arc commands; on a Chronicle reactor the same attribute value is literal.
 
 To compute the same ID outside the pipeline (a read endpoint, a seed, a spec), call `EventStreamIdTemplate.ResolveFor(command)` (`Cratis.Arc.Chronicle.Commands`) instead of repeating the join. It resolves the attribute or the provider interface exactly as the pipeline does and returns null when neither declares an ID; `EventStreamIdTemplate.Resolve(template, command)` resolves a given template.
 
-`concurrency: true` on `[EventSourceType]`, `[EventStreamType]` or `[EventStreamId]` adds that dimension to the concurrency scope Arc declares, always together with the target event source ID. Without any flag, the default optimistic check still narrows by the routing metadata, and flagging only some attributes can widen the check compared with that default. Neither guards a decision that read state; for that use a stream decision (below) or `cratis-chronicle-protect-decision`.
+`concurrency: true` on `[EventSourceType]`, `[EventStreamType]` or `[EventStreamId]` adds that dimension to the concurrency scope Arc declares, always together with the target event source ID. On a command routed with `[EventSource<TSource>]`, any such flag replaces the definition's declared dimensions for that command. Without any flag, the default optimistic check still narrows by the routing metadata, and flagging only some attributes can widen the check compared with that default. Neither guards a decision that read state; for that use a stream decision (below) or `cratis-chronicle-protect-decision`.
 
 Per-event routing overrides the command for one event: `new EventForEventSourceId(id, fact) { EventStream = "Archive" }` selects another stream on the command's definition; setting `EventSource = typeof(OtherDefinition)` selects another definition and its own stream. Neither changes the route used to load command dependencies.
 

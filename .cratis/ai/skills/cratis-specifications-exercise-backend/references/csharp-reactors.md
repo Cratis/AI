@@ -4,6 +4,7 @@
 
 - Reactor scenario
 - Reactor scenario members
+- Route filters in the scenario
 - Batches across sources
 - ReactionSlice
 - Occurrence scenario
@@ -57,6 +58,14 @@ A green `ReactorScenario` does not prove the application registers or subscribes
 | `ShouldHaveProducedEventsInAnyOrder(first, ...)` | The same multiset in any order; duplicate counts still matter |
 | `ShouldNotHaveProducedEvents()` | No events were produced; returned commands are ignored |
 | `Redeliver(occurrence)` | Deliver a recorded occurrence again |
+
+## Route filters in the scenario
+
+The scenario delivers a given only when it matches the reactor's `[EventSourceType]`, `[EventStreamType]` or `[FromEventSource<T>(stream)]` filter, as the kernel would. The typed form takes its source type and stream type from the registered event source definition.
+
+- A given without `OnStream(...)` carries `EventSourceType.Default` and `EventStreamType.All`, so a filtered reactor skips it silently. Seed with `Given.ForEventSource(id).OnStream(eventSourceType, eventStreamType).Events(...)` using the values the reactor declares.
+- For a negative spec, seed a non-matching source type or stream type and assert `ShouldNotHaveProduced<T>()`. Stream ids do not narrow these filters. A skipped given still advances the sequence number.
+- Tag filters (`[FilterEventsByTag]`) are not applied: an untagged given is still delivered. Never assert tag-based exclusion in the scenario; prove it against a running kernel.
 
 ## Batches across sources
 

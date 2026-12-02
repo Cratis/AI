@@ -122,7 +122,16 @@ Always under the convention name:
 
 `chronicle.observers.unseen_removed` counts client observers removed after no client subscribed for the configured period; `chronicle.protected_values.unrecoverable` counts unrecoverable protected values.
 
-Abnormal-only gauges report an observer only while it needs attention, report zero briefly after it recovers, then stop. Failure counters create a series on the first failure with no preceding zero. For each counter, alert on an increase in the window **or** a positive series that was absent at the start of the window. Aggregate both branches to the same observer labels; use just one published name for each counter.
+Abnormal-only gauges report an observer only while it needs attention, report zero briefly after it recovers, then stop.
+
+### Alert rules for observer failures
+
+- **Choose by meaning.** Page on partitions quarantined (out of retries, needs a person) and observer quarantines. Partition failures count every failed attempt, retries included, so use them only for warnings.
+- **New series start at 1.** Failure counters create a series on the first failure with no preceding zero. For each counter, alert on an increase in the window **or** a positive series that was absent at the start of the window. Aggregate both branches to the same observer labels; use just one published name for each counter.
+- **Counters say "recently", not "still".** A counter alert resolves once its window passes even if the partition is still stuck, and counters reset when the kernel restarts (`increase()` handles resets).
+- **Gaps in your monitoring data raise false alerts.** The absent-at-window-start branch fires for every series that has ever failed after any gap in your own data: a Prometheus or collector restart, a scrape outage, or series dropped by retention. A `for:` clause does not help, because the condition stays true for the whole window. Inhibit these alerts while monitoring recovers, for example with an alert on the Prometheus job's `time() - process_start_time_seconds < 1800` used as an Alertmanager inhibit source.
+- **For current state, use the open-incidents gauge**: `chronicle-alerts-open-incidents` under the default `Legacy` names (Prometheus: `chronicle_alerts_open_incidents`), `alert.open_incidents` under `Convention`. Filter on the incident's severity tag (`Severity` under `Legacy`, values `Warning` or `Critical`); it is not the `severity` label of your alert rule. Page only on `Critical`; treat `Warning` as a warning. Aggregate with `max`, never `sum`, because more than one instance can briefly report the same series. Only the instance that owns the snapshot reports the availability gauge, so evaluate it across all instances: fire when `max(chronicle_alerts_open_incidents_available) == 0 or absent(chronicle_alerts_open_incidents_available)`. An empty incidents gauge does not mean no incidents.
+- **Look up the exported names in the backend before writing rules.** Legacy names gain `_total` through the Prometheus translation, and a name-prefix selector such as `{__name__=~"chronicle_observer_partitions_quarantined.*"}` also matches older kernels' long names.
 
 ## Federation metrics
 

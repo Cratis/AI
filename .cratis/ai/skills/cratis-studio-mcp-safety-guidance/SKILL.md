@@ -47,7 +47,8 @@ not an application SDK.
 - **OAuth connection.** Use the endpoint with a remote OAuth-capable client. The person signs in through
   Cratis Identity in a browser and chooses the organization; there is no static key to share. For CLI
   use, `cratis build connect --studio --organization <organization>` signs in and registers a builder
-  for a maintainer to approve under **Organization settings › Builders**.
+  for a maintainer to approve under **Organization settings › Builders**. For setting up and approving a
+  builder and running it as a service, use `cratis-platform-build-application`.
 - **Tool scopes.** `studio:mcp:read` alone lists and runs only read tools; without it no tools are listed.
   `studio:mcp:write` is also required for writes, including all Screenplay session and local-agent tools.
 - **Server guards.** Organization administration requires a person in Studio. Removing a module or

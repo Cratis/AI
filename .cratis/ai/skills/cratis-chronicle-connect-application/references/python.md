@@ -27,6 +27,38 @@ def check_production_uri(uri: str) -> list[str]:
 - Percent-encode reserved characters such as `:` (`%3A`) and `@` (`%40`) in the client id and secret; an unencoded `:` in the secret raises `IncompleteCredentialsError`.
 - Report the parsed options or the error, never the input string: `str(options)` masks the secret and error messages do not contain it.
 
-The fields, defaults and error types are listed in the Python reference of `cratis-chronicle-select-client`.
+A successful parse does not show that a kernel is reachable or that the identity is accepted. To install the package, see the Python reference of `cratis-chronicle-select-client`.
 
-A successful parse does not show that a kernel is reachable or that the identity is accepted.
+### What the parser accepts
+
+`parse_connection_string(text)` and `ChronicleConnectionOptions.parse(text)` are the same call. Accepted shape: `chronicle://[<client-id>:<client-secret>@]<host>[:<port>][/][?skipTlsValidation=<true|false>]`. Option names are case-insensitive.
+
+| Field of the frozen `ChronicleConnectionOptions` | Value |
+|---|---|
+| `host` | Host name, IPv4 address, or IPv6 address without its brackets |
+| `port` | Defaults to `DEFAULT_PORT` (`35000`) |
+| `client_id`, `client_secret` | Percent-decoded. Absent credentials yield `DEVELOPMENT_CLIENT_ID` and `DEVELOPMENT_CLIENT_SECRET` |
+| `tls` | Always `True` |
+| `skip_tls_validation` | `True` unless `skipTlsValidation=false`; the certificate is then accepted unverified |
+
+- An IPv6 host must be bracketed, such as `[::1]:35000`; an unbracketed IPv6 address raises `InvalidHostError`. A zone may be written raw or encoded: `[fe80::1%eth0]` and `[fe80::1%25eth0]` both give the host `fe80::1%eth0`.
+- An empty `apiKey` is treated as absent. Every other unsupported element, such as `chronicle+srv://`, more than one host, a non-empty `apiKey` or any `auth`, is rejected, never silently ignored.
+- `str()` masks the secret and `repr()` omits it. Error messages are fixed text without the input, so they are safe to log.
+
+### Rejected input
+
+Every parser error derives from `ConnectionStringError`, which is a `ValueError`; a non-string argument raises `TypeError`. Classify a failure by catching the subclass by type, never by matching message text.
+
+| Error | Cause |
+|---|---|
+| `UnsupportedSchemeError` | Scheme is not `chronicle://`, including `chronicle+srv://` |
+| `MissingHostError` | No host |
+| `InvalidHostError` | Invalid host name, IPv6 address or zone, an unbracketed IPv6 address, misplaced brackets, or more than one host |
+| `InvalidPortError` | Port is not an integer from 1 to 65535 |
+| `IncompleteCredentialsError` | Only one of client ID and secret, an empty one, or an unencoded `:` in the secret |
+| `InvalidCredentialsEncodingError` | Credentials are not valid percent-encoded UTF-8 |
+| `AmbiguousAuthenticationError` | Client credentials combined with a non-empty `apiKey` |
+| `UnsupportedOptionError` | A non-empty `apiKey` without credentials, any `auth`, any other query parameter, a `skipTlsValidation` that is not `true` or `false`, a path other than `/`, or a fragment |
+| `MalformedConnectionStringError` | Whitespace, control, format or unassigned characters, or an otherwise invalid URL |
+
+Correct the configured string on any of these; none is transient.

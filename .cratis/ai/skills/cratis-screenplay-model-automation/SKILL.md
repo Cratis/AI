@@ -47,7 +47,7 @@ Authoring, executable binding (ESM), reference execution and deployment admissio
 
 ### Application root
 
-- `reaction batches atomic`: one trigger occurrence's direct productions commit as one batch; each refusal branch's productions are another batch. Prefer it for a new model; declare once, inherited by imports. Without it direct productions settle per fact. It does not deduplicate redelivery or undo an invoked command.
+- `reaction batches atomic`: one trigger occurrence's direct productions commit as one batch; each refusal branch's productions are another batch. Prefer it for a new model; declare once, inherited by imports. It selects ESM v22, so check the target admits it. Without it direct productions settle per fact, and recompiling never opts a model in. Limits: [reaction boundaries](references/reaction-boundaries.md#atomic-reaction-batches).
 - `secret <Name>` + optional `description`: a named secret a system setting reads; the model never holds the value.
 
 ### Reaction
@@ -114,7 +114,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - `implementation` with `hint` lines and optional source, or direct `file` or tagged fence: attach implementation intent/source.
 - Ability invocations map each declared input once. A reaction can model and script one in the reference runner; use a workflow action or state entry for a Stage Host ability call, subject to backend admission.
 - Answer branches in reactions: `on returned` (reads `$result.<field>`), `on failed` (reads `$failure.reason`), `on <Outcome>`; each says which events to append.
-- `answers later`: delayed answer, workflow action only; `expires after <n> <unit>` enables its `expired` outlet.
+- `answers later`: delayed answer. Of the admitted forms, only a workflow action may invoke it: a reaction has no place to wait (error PLAY1010) and a state machine entry has no data to hold the answer (error PLAY1011). `expires after <n> <unit>` enables its `expired` outlet.
 - Authoring-only: a `$trigger.<value>` ability mapping.
 - Using an extension: `extension "<reference>"`; the system then declares no abilities, the contract supplies abilities and `<System>.<Trigger>` triggers. Run `cratis extension restore` (`--locked` in CI) and commit `screenplay.lock`.
 - Extension settings: `setting <name> from secret <Secret>`, `setting <name> = <literal>` (non-secret only), `activation always` or `activation on demand [idle after <n> <unit>]`. Unmapped settings come from configuration `systems.<System>.<setting>`.
@@ -137,7 +137,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - Edges: `-> <Node>` under a trigger, `<outlet> -> <Node>` under other nodes.
 - `trigger [Name] on <Event>` / `when <StateMachine> enters <State>` / a reaction schedule form (`every`, `at` with `on <Weekday>` or `on day <n>`) / `manual`: what starts a run; several are allowed.
 - `action <Name> invokes <Command> [attempts <n>] [timeout <n> <unit>] [retry after <n> <unit>]` (no mappings): outlets `next`, `failed`, `refused`. Only `failed` is retried. The Host uses the subject key and prefers item values over subject fields; rendering admits identifier-only actions.
-- `action <Name> invokes <System>.<Ability>`: same retry/timeout options; map literals, subject fields or `<Node>.<field>` from an action that always ran earlier. Outlets: `next`, `failed`, named outcomes and delayed `expired`.
+- `action <Name> invokes <System>.<Ability>`: same retry/timeout options; map literals, subject fields or `<Node>.<field>` from an action that always ran earlier. Outlets: `next`, `failed`, named outcomes and delayed `expired`. Retries follow the effect class; a `once` ability stops for operator reconciliation instead of retrying (warning PLAY1015 for `attempts` above one): [external effects](references/external-effects.md).
 - `decide <Name> when <condition>` + exactly two `"<label>" -> <Node>` lines: the first is taken when the subject condition holds.
 - `wait <Name> for <Event> [expires after <n> <unit>]` (an event about the subject) or `wait <Name> for <n> <unit>`: outlets `resumed`, `expired`. Give every event wait and approval an expiry; without one the compiler warns.
 - `approval <Name> by <Persona or Policy> [expires after <n> <unit>]`: outlets `approved`, `rejected`, `expired`.

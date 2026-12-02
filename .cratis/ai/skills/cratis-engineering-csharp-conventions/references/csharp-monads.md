@@ -66,7 +66,7 @@ These return the same types and cases as the matching factories above. Use them 
 
 ## Conversion operators
 
-Prefer named factories if case types could overlap; choose distinct types for distinct cases. Prefer the case readers to explicit extraction: an extraction cast can fail if you select the inactive case. Plain `Result` has no payload conversions.
+Prefer named factories if case types could overlap; choose distinct types for distinct cases. Prefer the case readers to explicit extraction: an extraction cast throws if you select the inactive case, so use one only where the other case is impossible, as with `GetValue()`/`GetResult()`. Plain `Result` has no payload conversions.
 
 | Conversion | Case |
 | --- | --- |

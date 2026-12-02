@@ -3,6 +3,7 @@
 ## Contents
 
 - Concepts
+- Mapping one concept to another
 - Enum concepts
 - Composite types
 - Concept validation
@@ -24,6 +25,18 @@ concept PlateNumber : String
 ```
 
 A concept body accepts `description`, `file`, a `generate` line, a `validate` block, compliance settings and `<marker> reason "<text>"`.
+
+## Mapping one concept to another
+
+A mapping may assign a value between a concept and its primitive (either direction), or from one concept to a different concept over the same primitive. This lets an identifier cross a context boundary while each side keeps its own concept. The mapping is admitted only when all of these hold:
+
+- both sides are over the same primitive, and neither concept is an enumeration;
+- neither side is a composite type, and both are single values or both are collections;
+- the source is not optional when the target is required;
+- any personal-data or secret classification on the source is repeated identically on the target;
+- every validation rule the target concept declares is declared identically on the source, because the mapping copies the value without revalidating it.
+
+Anything else stays a type mismatch. To fix one, declare the same rule on the source concept, or type the source as the target concept; do not merge the concepts. The rule applies to every property mapping: `produces`, reaction productions and invocations, and projections. A model that uses the conversion selects language/semantic `29.0`.
 
 ## Enum concepts
 

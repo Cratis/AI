@@ -54,6 +54,11 @@ Check these host settings under `Cratis:Arc` against what actually happened:
 
 - `Query:KeepAliveInterval` defaults to 30 seconds; zero or negative disables it. Compare `Connected.keepAliveIntervalMs`, idle `Ping` frames and proxy timeouts. Ordinary traffic postpones idle pings; ping is not a result.
 - `Query:AllowedWebSocketOrigins`: unset allows all; an empty array allows only same-origin browsers; listed origins extend same-origin, and `*` allows any. Clients without `Origin` pass this check: command-line success doesn't establish browser access. Origin admission is not authorization.
+  - Once the setting exists, a WebSocket connection is accepted when it has no `Origin`, when its `Origin` equals the request's own scheme, host and port (from the `Host` header and the connection scheme as ASP.NET Core sees them), or when its `Origin` is listed. Anything else gets 403 on the upgrade, before any query runs, and a Warning log `Refused WebSocket connection to {path} from origin '...'`.
+  - Behind a proxy that terminates TLS or rewrites `Host`, apply ASP.NET Core forwarded headers from the trusted proxy, or list the public origin.
+  - Loopback gets no exception: a dev server on another port, or a dev proxy that rewrites `Host` (Vite `changeOrigin: true`), needs its origin listed in Development-only configuration.
+  - CORS does not govern WebSocket connections.
+  - To verify, expect `101 Switching Protocols` on `/.cratis/queries/ws` from each intended origin, and 403 plus that warning from an unlisted one.
 - `Query:MaxQueuedEmissionsPerSubscription` defaults to 256 (minimum 1), including the in-flight emission. Overflow terminates that hub subscription or closes a direct connection. Compare source rate to consumer throughput before increasing it; reconnect for a fresh baseline.
 - `QueryHealth:RequireAuthentication` defaults to authenticated outside Development and anonymous access in Development. `QueryHealth:Roles`, e.g. `"Operations,Support"`, requires authentication and any one configured role. Restrict the feed: it shows other subscriptions, not just the requesting caller's.
 

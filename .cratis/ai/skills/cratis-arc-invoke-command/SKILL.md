@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-invoke-command
-description: Use when a backend service, job, import or server-rendered screen must execute an existing Arc command in process, preflight it or interpret its result, including a screen binding that also reads snapshot and live queries in process. Not for declaring the command, implementing a validator or binding a browser action through a generated client.
+description: Use when a backend service, job, import or server-rendered screen must execute an existing Arc command in process, preflight it or interpret its result, including a screen binding that also reads snapshot and live queries in process. Also use when adding behavior every command passes through, such as context values providers, filters (for a filter that denies access use cratis-arc-authorize-request), execution scopes or runners, exception mappers and response value handlers. Not for declaring the command, implementing a validator or binding a browser action through a generated client.
 compatibility: Requires an Arc backend with the command already declared.
 ---
 
@@ -43,10 +43,12 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## Conditional pipeline mechanisms
 
+In C#, `references/csharp-extensions.md` covers context values, filters, execution scopes and their lifecycle, response value handlers and result construction; `references/csharp.md` covers exception mapping and occurrence effects.
+
 - **Context values provider:** supply trusted per-invocation facts needed across commands, rather than adding caller-editable fields.
 - **Authorization filter:** apply a cross-cutting access decision before ordinary checks; use `cratis-arc-authorize-request` for identity and policy design.
 - **Availability or ordinary filter:** stop execution for a shared availability or validation rule, not to disguise a permission denial as invalid input.
-- **Execution scope or runner:** wrap validated work when an integration needs to own completion or rollback. A service lifetime is not a transaction.
+- **Execution scope or runner:** wrap command execution when an integration needs ambient per-command state or must own completion, rollback or release of invocation resources. Which stages each wraps (validators, preparation, handling) differs by SDK; the language reference says. A service lifetime is not a transaction.
 - **Response value handler:** consume a returned server-side effect in the pipeline; leave only the intended payload for the caller.
 - **Exception mapping:** translate only known integration refusals into failed results with the original correlation; leave unknown exceptions on the fault path.
 - **Result construction and merging:** when implementing a pipeline extension, use the SDK's result constructors and combination rules to preserve failures, not overwrite them with success.

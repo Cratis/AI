@@ -101,7 +101,7 @@ Never register the same instance as owned under two keys: it would be closed twi
 
 - Open one scope for each unit of work (a request, a message), pass it explicitly and close it when the work has finished. There is no provider or resolver in `context.Context`.
 - For a service that lives as long as the application, bind it as a singleton, resolve it from a short-lived startup scope and close that scope. The instance stays valid until the provider closes.
-- A service that must open scopes from its own methods takes a `di.ScopeFactory` dependency; call `registry.BindScopeFactory()` before `Build` to make it available. Use it only after construction, never inside a constructor or factory, where it can deadlock.
+- A service that must open scopes from its own methods takes a `di.ScopeFactory` dependency; call `registry.BindScopeFactory()` before `Build` to make it available. Use it only after construction, never inside a constructor or factory: there it hides the dependency from `Build`'s cycle and captive-lifetime checks and can deadlock. Never keep a value resolved from such a scope beyond the scope.
 - Closing stops new resolutions and waits for running ones, not for application work: stop and join your own goroutines first. A scope closes its values in reverse creation order. `provider.Close` closes outstanding scopes, then singletons, and returns all cleanup errors joined.
 - `Close` accepts its own context, so pass one that is not already canceled. If that context is canceled or expires before cleanup starts, `Close` returns the context error, the scope or provider already refuses new resolutions, and cleanup is still pending: call `Close` again with a live context. Once cleanup has run, closing again returns its result without repeating it.
 

@@ -18,7 +18,7 @@ var page = await eventLog.GetPage(EventSequencePageRequest.Forward(null, 50, fil
 var latest = await eventLog.GetLatest(20, filter);
 ```
 
-Source/type history accepts stream type, stream ID and source type. Tail reads also accept those dimensions and event types; `GetTailSequenceNumberWithCancellation(cancellationToken, shipmentId)` supports cancellation. On a paged read consume `page.Events`; while `page.HasMore`, use `page.Next` with the same direction and filter. Use `Backward` for reverse navigation, `Until` on the request for an end bound. Filter by source ID/type, stream ID/type, event types and plain tags. For a missing event check the sequence and namespace as well as every filter before writing again.
+Source/type history accepts stream type, stream ID and source type. Tail reads also accept those dimensions and event types; `GetTailSequenceNumberWithCancellation(cancellationToken, shipmentId)` supports cancellation. On a paged read consume `page.Events`; while `page.HasMore`, use `page.Next` with the same direction and filter. The request's count is the page size and must be 1–1000: a larger value throws `ArgumentOutOfRangeException` and is not clamped. To read more, including a full export, loop on `page.Next` while `page.HasMore`, keeping the same direction, filter and `Until` bound. Use `Backward` for reverse navigation, `Until` on the request for an end bound. Filter by source ID/type, stream ID/type, event types and plain tags. For a missing event check the sequence and namespace as well as every filter before writing again.
 
 ## Correct, close or copy
 
@@ -28,7 +28,7 @@ Normally append a new business fact. To link a reversal to an original without r
 var reversal = await eventLog.Compensate(position, new PackingCancelled("Shipment cancelled"));
 ```
 
-The original supplies the route and subject; the consumer implements the reversal. `correlationId`, `tags` and `occurred` can describe the correction. For mistaken recorded content rather than a later decision use `await eventLog.Revise(position, new ShipmentPacked(correctCount));`.
+Pass no event source: the compensation takes the original's source, stream and subject, and the original is never changed. Check `reversal.IsSuccess`; a rejected compensation reports `AppendError.CompensatedEventNotFound` (no event at that position) or `AppendError.EventTypeDoesNotCompensateEventType` (the type is not declared for the original's type) in `reversal.Errors`. `correlationId`, `tags` and `occurred` can describe the correction. Observers and reducers receive the compensation as an ordinary event and read the original's position from `context.CompensationFor` (`EventSequenceNumber?`, null for other events); never copy the sequence number into the payload. Appending a compensation changes no read model and reverses no external action by itself: handle the compensating type in every projection, reducer or reactor that must apply the reversal. For mistaken recorded content rather than a later decision use `await eventLog.Revise(position, new ShipmentPacked(correctCount));`.
 
 ```csharp
 var scope = ClosedStreamScope.ForEventSource(shipmentId);
@@ -68,7 +68,7 @@ await session.Add(ReadEntriesFrom(session.EventsAcknowledged), token);
 var imported = await session.Complete(token);
 ```
 
-Begin without an ID for a new session and retain `session.ImportId`, or supply `ImportOptions.ImportId`. Subscribe to `session.Progress` while adding; `Abandon` stops instead of completing and isn't compensation for committed facts. Inspect `State`, `IsSuccess`, `EventsStaged`, `EventsCommitted`, `AlreadyAppended`, `FirstSequenceNumber`, `LastSequenceNumber`, `FailureReason`, `RejectedCount` and `Rejections` (index/type/reasons). Successful completion under skip policy still requires reconciling rejected entries.
+Nothing reaches the event log before `Complete`. Begin with `eventLog.BeginImport(options)` and store `session.ImportId` durably before the first `Add`, or set `ImportOptions.ImportId` (beginning with an ID that already exists returns that import). On restart, `eventLog.BeginImport(importId)` reattaches; `EventsAcknowledged` (a `long`) counts the entries the kernel already holds, in order and without a gap, so skip that many of the same ordered input and continue. `Complete` waits for every chunk to be acknowledged, closes staging and, unless `WaitForCommit = false`, waits for the commit. `Abandon` discards everything staged and commits nothing. Disposing an incomplete session leaves it open on the kernel for reattachment until its staging retention runs out. A plain `Import(...)` call with a generated ID cannot be resumed after the process dies, so use the session form, or a fixed `ImportOptions.ImportId`, for long-running imports. Subscribe to `session.Progress` while adding. Inspect `State`, `IsSuccess`, `EventsStaged`, `EventsCommitted`, `AlreadyAppended`, `FirstSequenceNumber`, `LastSequenceNumber`, `FailureReason`, `RejectedCount` and `Rejections` (index/type/reasons). Successful completion under skip policy still requires reconciling rejected entries.
 
 ## Seed repeatable startup history
 

@@ -30,9 +30,9 @@ A read model has exactly one builder: one projection or one reducer.
 
 - **Asynchronous and eventually consistent.** An append can succeed while the stored view still shows the previous state. A successful append is never proof that the read model shows the change. To read your own change, wait for observer completion on the append result and check the completion outcome, or watch for the expected change. Waiting does not make append and query atomic.
 - **Ordered per key, retried on failure.** Events are handled in order within a partition. A failing event is retried and can be delivered again; when retries are exhausted the partition stops until it is attended to, and its instances lag.
-- **Persisted (default).** Instances are materialized in a sink: the document sink (MongoDB) by default, the graph sink (Neo4j) for graphs. SQL and additional named sinks are configured on the kernel; a read model opts into a named sink where the SDK supports it.
+- **Persisted (default).** Instances are materialized in a sink: the document sink (MongoDB) by default, the graph sink (Neo4j) for graphs. SQL and other named sinks are set up on the kernel; a read model opts in where its SDK allows.
 - **Passive.** No sink. Each read replays the stream whose event source id equals the requested key. The result therefore reflects revisions, redactions and erased personal data. Never combine passive with a redirected key, a join or events from other sources: a source-local fold can miss the creation or return partial state. A passive read is not a protected command decision.
-- **Input is chosen by event type.** A projection receives every event of the types its mappings name, from every event source in its sequence; each event lands on the instance its key selects. Tags, event source type and stream type on an append do not narrow it: use a reducer or reactor when only a subset may count. Several event types can feed one model; a property an event does not carry is left unchanged.
+- **Input is chosen by event type.** A projection receives every event of the types its mappings name, from every event source in its one selected sequence (the event log unless the SDK infers or you pick another; see your language reference); each event lands on the instance its key selects. Tags, event source type and stream type on an append do not narrow it: use a reducer or reactor when only a subset may count. Several event types can feed one model; a property an event does not carry is left unchanged.
 - **Replay rebuilds from history.** The view is rebuilt by handling the sequence again from the start, so it is incomplete until the replay finishes. Replay does not undo anything outside the sink.
 - **Identity.** The projection id is a deployed identity. Keep the previous id when renaming or moving a type; a new id is a new projection.
 - **Registration.** Clients with automatic registration submit definitions on connect. A full set retires omitted projections only for the same owner and registrant, leaving sink data intact; a partial set retires none. Check for per-projection failures and verify catch-up separately.
@@ -61,18 +61,18 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Declarative projection (fluent builder) | A separate projection definition. Use when the model cannot carry the mapping, or for operations with no model-bound form. |
 | Explicit registration | Supply the model or separate mapping when discovery does not own registration. |
 | Generation delivery | Compatibility delivery is the default: events match by type regardless of generation. An active, typed projection can instead pin one generation per event type; passive and sequence-wide mappings stay on compatibility. C# SDK only. |
-| Tags | Label the definition for discovery by people; labels do not filter input or trigger rebuilds. Select input by event type and sequence, not append metadata. |
-| Projection id | Explicit stable id; set it before renaming or moving the type. |
-| Event sequence | Read another sequence than the event log (for example an inbox). |
+| Tags | Label the definition for discovery by people; labels do not filter input or trigger rebuilds. |
+| Projection id | Explicit stable id; set it before a rename or move. |
+| Event sequence | Read one other sequence instead of the event log (for example an inbox), by exactly the id the appends use. Sequences never merge: append every mapped event type there (the same type appended elsewhere never reaches it), or use one projection per sequence. |
 | Passive | Compute on read, store nothing; event-source-id key only. |
 | NotRewindable | Mark the definition as non-rewindable; this flag alone does not prevent observer replay. |
 | Container name | Store under an explicit collection or table name. Changing it for an existing read model is refused unless done as a coordinated migration. |
-| Initial values | Starting defaults (such as a status before any event changes it), captured once in the definition, not a callback per event. Every new instance starts from them, also when child events reached it first; event mappings apply on top. Prefer them to a constant set by one creating event, which misses instances other events create. They never fill a Children collection. |
+| Initial values | Starting defaults, captured once in the definition, not a callback per event. Every new instance starts from them, also when child events reached it first; event mappings apply on top. Prefer them to a constant set by one creating event, which misses instances other events create. They never fill a Children collection. |
 | AutoMap / NoAutoMap | AutoMap is on and copies same-named properties; NoAutoMap limits a scope or one property to explicit mappings. |
 | NotProjected | The property is filled by the query, not by the projection. |
 | Indexes | Declare a field, nested path or ordered composite index, ascending or descending, for sink queries. Not uniqueness; that is an append constraint. |
 | Event target | Publish derived state as an event rather than a document. Select a publication sequence other than the event log; the outbox requires a public target. Removal cannot retract a publication. |
-| Per-stream model | Fold one declared stream of an event source on demand; supply both source and stream on lookup. |
+| Per-stream model | Fold one declared stream of an event source on demand; supply both the source and one concrete stream id on lookup; the default stream id does not narrow, so the fold spans every stream id of that stream for the source. Nothing is stored: list screens need their own active (materialized) read model. |
 | Sink | Route one read model to a named sink configured on the kernel. Moving sinks rebuilds through replay. |
 
 ### Event sources
@@ -160,7 +160,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Decision read | When a command depends on the state, use an admitted decision read and guard the append, not a display lookup. See `cratis-chronicle-protect-decision`. |
 | Snapshots | Reconstruct historical instances grouped by correlation, with the contributing events and occurrence time. |
 | Wait | Wait for observer completion after an append, or for a projection to become active or reach a sequence number. |
-| Replay | Rebuild from the start of the sequence; where the SDK has no call, use the CLI (`cratis-chronicle-cli-operations`). Full and partition replay reject `Global` and `Both`: shared sinks require a coordinated rebuild. |
+| Replay | Rebuild from the start of the sequence; where the SDK has no call, use the CLI (`cratis-chronicle-cli-operations`). A `Global` or `Both` projection cannot be replayed, fully or by partition: the kernel refuses before anything changes, and a persisted replay job ends `Failed`; do not resume it. |
 | Definition evolution | Adding only event types with no history needs no replay. For changes that affect history, `definitionEvolution` defaults to `Automatic`; `PartialOnly` and `Manual` recommend rather than run a required full replay. Check Workbench recommendations and replay progress before trusting the view. |
 | FastForward | Skip the unhandled backlog and discard failed partitions; repairs nothing. |
 | State / failed partitions | Running state and positions; partitions stopped on a failing event. Diagnosis is taught by `cratis-chronicle-inspect-observer`. |

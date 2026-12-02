@@ -163,6 +163,10 @@ The rendered project imports `Customizations/Dependencies.props` when it exists:
 - Specifications compile into the same project in Debug and see these references too.
 - When bumping central versions, keep the Chronicle client, testing and development image versions
   aligned; the image tag is in `docker-compose.yml`.
+- The rendered frontend `package.json` pins `@cratis/stage.runtime` to the Stage release that rendered the
+  application, and every `@cratis/scene.*` package to the one Scene version that runtime declares as exact
+  peer dependencies. Keep them as one set and never bump a Scene package on its own. A Scene release is not
+  a Stage release: a newer Scene reaches the application only through a Stage release built against it.
 
 ## Styles
 

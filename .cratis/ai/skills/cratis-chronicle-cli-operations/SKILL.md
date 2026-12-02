@@ -56,8 +56,8 @@ Every command starts with `cratis chronicle`. Effect is the strongest change the
 | `event-stores list` | read | Find valid `-e` values |
 | `namespaces list` | read | Find valid `-n` values in a store |
 | `event-types list`, `event-types show <type>` | read | See the registered event types and one type's JSON schema |
-| `events get` | read | Read events from a sequence, filtered by `--from`, `--to`, `--event-source-id`, `--event-type` and `--sequence` |
-| `events tail` | read | Read the highest used sequence number, optionally for `--event-type`, `--event-source-id` or `--sequence`. It is not an event count |
+| `events get` | read | Read events from a sequence, filtered by `--from`, `--to`, `--event-source-id`, `--event-type` and `--sequence`. `--event-type` matches identifiers only (a `+gen` suffix is ignored); check `generation` in JSON output |
+| `events tail` | read | Read the highest used sequence number, optionally for `--event-type` (identifiers only; a `+gen` suffix is ignored), `--event-source-id` or `--sequence`. It is not an event count |
 | `streams closed list` | read | List closed stream scopes. `--event-source-id`, `--event-source-type`, `--event-stream-type`, `--event-stream-id` and `--sequence` narrow the scope |
 | `streams closed reopen --reason <text>` | mutating | Repair one exact mistaken manual closure, named by the same scope options |
 | `observers list` | read | List observers with state and position. `-t/--type reactor`, `reducer` or `projection` filters by kind; `all` is the default |
@@ -65,7 +65,7 @@ Every command starts with `cratis chronicle`. Effect is the strongest change the
 | `observers retry-partition <observer> <partition>` | mutating | Retry one failed partition once the cause is fixed |
 | `observers retry-failed-partitions <observer>` | mutating | Retry every failed partition of one observer |
 | `observers clear-quarantine <observer>` | mutating | Lift an observer quarantine |
-| `observers clear-partition-quarantine <observer> <partition>` | mutating | Lift a partition quarantine and retry it (`--no-retry` only lifts) |
+| `observers clear-partition-quarantine <observer> <partition>` | mutating | Lift a partition quarantine and retry it now (`--no-retry` skips the immediate retry; automatic retries resume on the normal retry schedule) |
 | `observers replay <observer>` | destructive | Rebuild everything the observer produced, from the first event. A subscription observer (`<subscription-id>-><consumer-store>`, sequence `outbox`) forwards its outbox again and may duplicate events in the consumer store: it needs explicit producer `-e` and `-n` and approval for duplicates (see [recovery outcomes](references/recovery-and-comparison.md)) |
 | `observers replay-partition <observer> <partition>` | destructive | Rebuild one partition from its first event; a reactor's side effects for that partition repeat, except in `[OnceOnly]` handlers, which replay skips |
 | `observers fast-forward <observer>` | destructive | Skip the unhandled backlog and discard failed partitions |
@@ -114,7 +114,7 @@ These commands outside `cratis chronicle` set the target, set up the tool and co
 | `cratis completions install` | local | Add completions to the shell configuration (`--shell bash`, `zsh` or `fish` when `$SHELL` is not the target; `--force` re-adds the line) |
 | `cratis screenplay conform-namespace <model-root>` | read | Compare an authored `.play` model with what one store, namespace and sequence observed (`-e`, `-n`, `--sequence`, `--from`, `--to`, `--max-events`, `--fail-on-drift`) |
 
-**Not in the CLI:** appending events, and redacting, revising or compensating individual events. Applications append through their SDK. The event corrections are browser Workbench operations (`cratis-chronicle-web-workbench` skill) and need separate authorization.
+**Not in the CLI:** appending events, and redacting, revising or compensating individual events. Applications append through their SDK. The event corrections are browser Workbench operations (`cratis-chronicle-web-workbench` skill) and need separate authorization. Removing annotation keywords stored in event type schemas is a kernel EventTypes service operation (`cratis-chronicle-evolve-event`).
 
 ## Choose the next path
 

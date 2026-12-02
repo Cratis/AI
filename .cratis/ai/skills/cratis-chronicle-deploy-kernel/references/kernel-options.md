@@ -265,10 +265,12 @@ Paths are relative to the root of `chronicle.json`. `[]` denotes each array elem
 
 ## observerRetryOverrides.*
 
-- `maxRetryAttempts` — The maximum number of retry attempts for a failed partition, where zero means unlimited.
-- `backoffDelay` — The base backoff delay in seconds.
-- `exponentialBackoffDelayFactor` — The factor the backoff delay grows with for every attempt.
-- `maximumBackoffDelay` — The maximum backoff delay in seconds.
+Each entry is keyed by the full observer key `<observer id>#<event store>#<namespace>#<event sequence id>`; a bare observer id never matches.
+
+- `maxRetryAttempts` — The maximum number of retry attempts for a failed partition, where zero means unlimited. Cannot be negative.
+- `backoffDelay` — The base backoff delay in seconds. Must be greater than 0.
+- `exponentialBackoffDelayFactor` — The factor the backoff delay grows with for every attempt. Must be finite and at least 1.
+- `maximumBackoffDelay` — The maximum backoff delay in seconds. Must be greater than 0.
 
 ## constraintIndexRepair
 

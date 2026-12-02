@@ -19,7 +19,7 @@ changing it. Client-side connection problems belong to the
 | A client gets an authentication error with correct credentials | No matching entry in `clients` and no application added | [Authentication](authentication.md) |
 | Sign-in locked out | Sign-in throttling | `authentication.signInThrottling` |
 | Client address or scheme is wrong behind a proxy | The proxy is not trusted | `forwardedHeaders.knownProxies` or `knownNetworks` |
-| Partitions fail with kind `Timeout` | Handlers are slower than the subscriber timeout, or batches are too large | `observers.subscriberTimeout`, `observers.maxEventsPerSubscriberCall` |
+| Partitions fail with kind `Timeout` | Handlers are slower than the subscriber timeout, or batches are too large | First lower `observers.maxEventsPerSubscriberCall`; only then raise `observers.subscriberTimeout` if needed. Do not raise `clustering.responseTimeout` to fix this; it affects every cluster call |
 | A failed partition stops retrying | The retry budget is used up | `observers.maxRetryAttempts`, or `observerRetryOverrides` for that observer |
 | A whole observer is quarantined | A quarantine threshold was reached, or catch-up kept failing to start | `observers.quarantineOnFailedPartitionCount`, `quarantineOnFailedPartitionPercentage`, `maxCatchupRecoveryAttempts` |
 | A read model did not rebuild after its projection changed | Definition evolution is not `Automatic`; a recommendation is waiting | `observers.definitionEvolution` |

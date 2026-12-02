@@ -106,23 +106,76 @@ A subscription observer forwards a producer store's `outbox` sequence to a consu
 
 ## Recover a quarantined partition
 
-Fix the handler before authorizing a retry. `observers clear-quarantine` affects the observer only. `observers clear-partition-quarantine <observer> <partition>` resets the partition retry budget and retries unless `--no-retry` is given. `retry-partition` refuses a quarantined or nonfailed partition. Check attempts and progress after acceptance; replay and retry can repeat side effects.
+1. Fix and deploy the handler first. Inspect the failure with
+   `failed-partitions show <observer> <partition> --detailed`.
+2. Pick the command by what is quarantined. `observers retry-partition` refuses a
+   quarantined partition and one that has not failed. `observers clear-quarantine`
+   lifts only an observer quarantine; individually quarantined partitions stay
+   quarantined. If the observer is also quarantined, run
+   `observers clear-quarantine <observer>` first, then release its partitions.
+3. Release the partition with
+   `observers clear-partition-quarantine <observer> <partition>`. It resets the
+   partition's retry budget, keeps its attempt history and starts a retry from
+   the failed event. With `--no-retry` it clears without an immediate retry;
+   automatic retries then resume on the normal retry schedule, so the handler
+   runs again without another command. Run `retry-partition` only when the
+   partition must be retried now.
+4. Branch on the exit code. Exit 0: the quarantine was cleared and the retry
+   started, cleared without an immediate retry (`--no-retry`), or accepted for
+   background application. An accepted request can still find the partition
+   missing or not quarantined, or fail to start the retry, so confirm with
+   `failed-partitions list --observer <observer>` and `observers show`. Exit 5:
+   nothing was cleared, or it was cleared but no retry started. The message
+   states which and gives the next command. Any other non-zero exit (for
+   example a connection, server or authentication failure): the request may or
+   may not have been applied; check
+   `failed-partitions list --observer <observer>` before running it again.
+   Common exit 5 cases:
+   - the partition is not among the failed partitions: check the key with
+     `failed-partitions list --observer <observer>`;
+   - it is failed but not quarantined: use `retry-partition`;
+   - cleared, but the retry did not start (for example because the observer
+     itself is quarantined): if so, run `observers clear-quarantine <observer>`;
+     then run `observers retry-partition <observer> <partition>`.
+5. A retry runs the handler again for the failed event, so an external effect it
+   already performed repeats unless the handler is idempotent. `[OnceOnly]` skips
+   handlers only during replay, not during recovery of a failed partition. Do not
+   replay the whole observer to release one partition; use `replay-partition` only
+   when that partition's state is corrupt.
+6. Done when the partition no longer appears in `failed-partitions list`,
+   `observers show` shows the observer caught up, `diagnose` reports no failed
+   partitions, and the expected side effect or read model data is checked.
 
 ## Inspect or repair a closed scope
 
-`cratis chronicle streams closed list` is read-only and lists exact scope
-dimensions, origin, owner constraint, sequence number and closing time. Filter by
-event source id/type and event stream type/id; do not select a repair from a
-partial dimension match.
+Both commands act on `--sequence` (default `event-log`) in the selected
+`-e`/`-n`.
 
-`cratis chronicle streams closed reopen --reason <text>` is a confirmed,
-mutating repair of **one exact** mistaken manual close. Supply the scope flags
-shown by the installed help/catalog and a non-empty reason. It needs an
-authenticated principal with a subject. The kernel records actor
-and reason in `StreamScopeReopened` and refuses a closure owned by a closing
-event (`ClosedByEvent`). Use the modeled reopening event for that closure. `--yes` skips confirmation, not that ownership check. Other
-closures covering the same stream can still refuse appends afterwards; list them again. Never turn this into
-a way around a modeled closure or reopen broad scopes speculatively.
+`cratis chronicle streams closed list` is read-only and unpaged. Its options
+select closures within the supplied dimensions; they do not test whether a broader
+closure covers a stream, so check the unfiltered list for covering closures. JSON
+fields include the four dimensions (`eventSourceId`, `eventSourceType`,
+`eventStreamType`, `eventStreamId`), `origin` (`CompleteStream` for a manual
+closure, `ClosingEvent` for an event-driven one), `closedBy` (the owning
+constraint, absent for manual closures), `sequenceNumber` and `closedAt`.
+
+`cratis chronicle streams closed reopen --reason <text>` is a confirmed, mutating
+repair of **one exact** manual closure. Pass all and only the dimensions shown on
+that closure, plus `--sequence` when it is not `event-log`; the command never
+widens, narrows or splits a closure. It needs a non-empty `--reason` and an
+authenticated principal with a subject, and `--yes` when non-interactive. The
+kernel writes `StreamScopeReopened` (reason and actor) to the system sequence
+before removing the closure; the audit contains the event source id.
+
+| Result | Meaning and next step |
+| --- | --- |
+| Success | Only that exact closure was removed. List again: other covering closures can still refuse appends |
+| `NotCompleted` | No exact match, or the closure was removed concurrently (its audit event may already be written); this call reopened nothing. Re-check every dimension, including the ones left unset |
+| `ClosedByEvent` | An event-driven closure; this command cannot remove it. Append one of the owning closing constraint's `ReopenedBy` events |
+
+Every failure exits non-zero. `--yes` skips confirmation, not these checks. Never
+delete closure records in storage, work around a modeled closure, or reopen broad
+scopes speculatively.
 
 ## Compare a model with live metadata
 
