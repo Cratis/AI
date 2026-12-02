@@ -2569,6 +2569,10 @@ test('classifies mixed directory and file links without reading their targets', 
             [BLOCK, `cd visible && env -C ${tmpdir()} cat < missing-link.txt`],
             [ALLOW, 'cd actual && cd nested && cd a && cd b && env -C /tmp cat /dev/null'],
             [ALLOW, `${'env -C visible true; '.repeat(18)}cat ok.txt`],
+            [BLOCK, 'cd visible && env -S cat missing-link.txt'],
+            [BLOCK, 'cd visible && env -u < missing-link.txt DUMMY cat'],
+            [BLOCK, "env -C actual/nested cat '>' up.txt"],
+            [ALLOW, "printf '%s\\n' '>/tmp/none'"],
         ], {}, { cwd: directory });
 
         const inaccessible = join(directory, 'inaccessible');

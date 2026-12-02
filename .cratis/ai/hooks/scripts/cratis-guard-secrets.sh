@@ -808,6 +808,14 @@ function note_link_dirs(    d) {
     for (d = 1; d <= nlink_possible; d++) add_link_dir(LINK_POSSIBLE[d])
     nlink_wrap = 0
 }
+function link_redirection(A, k, len) {
+    return A[k] ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)/ && substr(A[k], 1, len) ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)$/ && length(WM[k]) == length(A[k]) && tolower(substr(WM[k], 1, len)) ~ /^u+$/
+}
+function add_link_word(OP, ABS, nop, w) {
+    if (relative_link_word(w)) OP[++nop] = w
+    else ABS[++ABS[0]] = w
+    return nop
+}
 function relative_link_word(w) {
     if (w ~ /^--/) return 0
     if (w ~ /^-./) w = substr(w, 3)
@@ -817,23 +825,23 @@ function relative_link_word(w) {
 # directories reached so far. Command operands resolve where the command runs: with env -C, each
 # value on its own and the chain, since implementations differ on whether repeated values chain or
 # the last one wins. Absolute operands resolve the same everywhere and are checked once.
-function check_links(A, n,    d, j, k, w, chained, nabs, nop, nredir, ABS, OP, REDIR, ncall, CALLER, CALLER_SEEN, nrun, RUN, RUN_SEEN) {
+function check_links(A, n,    d, j, k, w, redirect, chained, nabs, nop, nredir, ABS, OP, REDIR, ncall, CALLER, CALLER_SEEN, nrun, RUN, RUN_SEEN) {
     if (ENVIRON["GS_CWD"] == "") return
-    # A command name without a slash is found on PATH, not in the working directory; so are env's
-    # options and the command it runs.
-    k = 1
-    if (base(A[1]) == "env") {
-        k = 2
-        while (k <= n && (A[k] ~ /^-/ || is_assign(A[k]))) k += (A[k] ~ /^(-C|--chdir|-u|--unset|-S|--split-string)$/) ? 2 : 1
-    }
-    if (k <= n && A[k] ~ /^[[:alnum:]_.+-]+$/ && A[k] !~ /^-/) k++
+    # A plain command name is found on PATH, not in the working directory. Every other word is an
+    # operand of the run directory; one that follows an unquoted redirection operator is opened by
+    # the shell in the caller's directory as well.
+    k = (A[1] ~ /^[[:alnum:]_.+-]+$/ && A[1] !~ /^-/) ? 2 : 1
     for (; k <= n; k++) {
-        w = A[k]
-        if (w ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)$/) continue
-        if (w ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)[^<>&|]/) { sub(/^[0-9]*(<|>|>>|<>|>\||&>|&>>)/, "", w); if (relative_link_word(w)) REDIR[++nredir] = w; else ABS[++nabs] = w; continue }
-        if (k > 1 && A[k - 1] ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)$/) { if (relative_link_word(w)) REDIR[++nredir] = w; else ABS[++nabs] = w; continue }
-        if (relative_link_word(w)) OP[++nop] = w; else ABS[++nabs] = w
+        w = A[k]; redirect = 0
+        if (k > 1 && link_redirection(A, k - 1, length(A[k - 1]))) redirect = 1
+        else if (match(w, /^[0-9]*(<|>|>>|<>|>\||&>|&>>)/) && RLENGTH < length(w) && link_redirection(A, k, RLENGTH)) {
+            redirect = 1; w = substr(w, RLENGTH + 1)
+            nop = add_link_word(OP, ABS, nop, A[k])
+        }
+        if (redirect && relative_link_word(w)) REDIR[++nredir] = w
+        nop = add_link_word(OP, ABS, nop, w)
     }
+    nabs = ABS[0] + 0; delete ABS[0]
     if (nabs > 0) check_links_in(ABS, nabs, LINK_DIR[1])
     if (nop + nredir == 0) return
     if (link_physical) {
