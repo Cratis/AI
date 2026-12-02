@@ -25,6 +25,11 @@ profile: framework
 - Reach storage through kernel `IStorage`, never through database driver calls from a grain or a storage provider; the storage backend is chosen behind it. Jobs are the exception: their providers belong to Choreography and take its `IJobsStorage`, registered under Choreography's own `WellKnownGrainStorageProviders.Jobs` and `.JobSteps`.
 - Tune storage retries in the `Chronicle:ResilientStorage` configuration section, never with a retry loop in a grain.
 
+## Kernel grain map
+
+- Before adding a grain, extend the one that already owns the concern: `INamespaces`, `IProjectionsManager`, `IReducersManager`, `IReadModelsManager`, `IEventStoreSubscriptionsManager` and `IWebhooks` are one grain per event store, keyed by the event store name.
+- Key a grain scoped more narrowly with its key record, never a hand-built string: `EventSequenceKey` for `IEventSequence`, `ObserverKey` for `IObserver`, `ProjectionKey` for `IProjection`, `ReadModelGrainKey` for `IReadModel` and `ReadModelReplayManagerGrainKey` for `IReadModelReplayManager`.
+
 ## Hosting, jobs and reminders
 
 - Choose clustering in the host, never in grain code. Run more than one kernel replica only with `MongoDB` or `Sql` clustering (`Cratis__Chronicle__Clustering__Type`) and the same storage and cluster id on every replica, because a second `Localhost` replica on shared storage only waits for the first one's single-writer lease.
