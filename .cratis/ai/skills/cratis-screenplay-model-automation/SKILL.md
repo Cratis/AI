@@ -56,7 +56,7 @@ Authoring, executable binding (ESM), reference execution and deployment admissio
 - `description "<text>"` (on the reaction or under a trigger) and `documentation` with one fenced `markdown` block (assumptions, recovery ownership): authoring-only.
 - `runs as system [role "<Role>" and role "<Role>"]`: once per reaction; invoked commands receive the declared system roles; user claims are unavailable in reference execution. Covers invocations only, not productions, `reads` or the caller recorded in history.
 - `from <Source>` or `from <Source>.<Stream>`: observe only facts stored on that event source or stream. Unrouted facts never match. Only with `when <Event>` triggers.
-- `where <condition>`: one guard for every trigger; the same condition grammar as command rules (`==`, `!=`, ordering, `contains`, `starts with`, `and`, `or`, parentheses). Every trigger must carry every value the condition reads.
+- `where <condition>`: one guard for every trigger; the same condition grammar as command rules (`==`, `!=`, ordering, `contains`, `starts with`, `and`, `or`, parentheses). Each trigger must resolve every operand from its own declared scalar values; selecting them is optional.
 
 ### Triggers
 
@@ -75,7 +75,7 @@ A reaction may have several triggers; each is handled separately, in authored or
 - `<value>` lines: select event or trigger values by name (selection, not declaration). Escape a value named like a keyword with `@`, such as `@reads` or `@file`. Clock triggers carry no values.
 - `invokes <Command>` + `<input> = <source>` lines: ask a command to decide. Map every required request input, never generated inputs. Authoring type-checks nested paths, but that does not guarantee target support. A list path never fans out; use a workflow for per-item work.
 - `invokes <System>.<Ability>` + inputs + answer branches: model an external call with scripted reference answers; Stage refuses reaction ability calls (see Systems and abilities).
-- `produces <Event>` + mappings: append a declared event. `for` takes a required scalar trigger value or nonblank text; omit only for an event trigger to reuse its source. Use `where` rather than production `when`.
+- `produces <Event>` + mappings: append a declared event. `for` takes a required scalar trigger value or nonblank text; omit only for an event trigger to reuse its source. `produces ... when` is the command form; a reaction narrows with `where`.
 - Production `tag <tag>` lines: literal append metadata, before the payload mappings.
 - `reads <View> [as <alias>] [by <value>]`: documents the state the follow-up depends on. For executable invocation-only intent, leave protected reads and their decision to the command; aliases are not portable mapping values. Direct production or a body with `reads` does not bind. A composite key uses a child `by` block of `<part> = <value>` lines (authoring-only).
 - `file <path>` or a fenced C# block: an attached implementation, not an executable effect by itself. Use only on a standalone single event trigger, without declarative effects, decision reads or output route overrides. Stage rendering of bodies is C#-only.
