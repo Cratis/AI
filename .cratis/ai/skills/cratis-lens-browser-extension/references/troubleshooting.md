@@ -2,138 +2,147 @@
 
 ## Contents
 
+- Install and browser support
 - Identity
 - Tenancy
+- Roster
 - Frontend detection
 - Switch the active user or tenant
 - Execute a command or query
+- Availability
 - Query diagnostics
+
+## Install and browser support
+
+- Lens is released to the Chrome Web Store as **Cratis Lens**. Chrome is the only
+  browser it is released for.
+- A copy loaded with **Load unpacked** and the store copy are two extensions. Keep
+  one enabled, or both rewrite headers.
 
 ## Identity
 
-Lens sends exactly three forwarded client-principal headers. Arc ignores them
-and treats the request as anonymous unless
-`Cratis:Arc:TrustForwardedIdentityHeaders=true`; a default Arc app therefore
-does not honor Lens identity switching:
+Inspect the actual request for all three `X-MS-CLIENT-PRINCIPAL*` headers.
+Lens builds an unsigned development principal, not a bearer token, a signed
+forwarding credential or a sign-in session. If the headers arrive but no fixture
+identity is resolved, check the unsigned development handler and its trust gate
+in your SDK reference. If the app requires its usual sign-in or signed
+forwarding, use that flow instead of trying to authenticate with Lens.
 
-```text
-X-MS-CLIENT-PRINCIPAL-ID
-X-MS-CLIENT-PRINCIPAL-NAME
-X-MS-CLIENT-PRINCIPAL      # base64 of the principal JSON
-```
-
-The principal document it base64-encodes is
-`{ identityProvider, userId, userDetails, userRoles, claims: [{ typ, val }], … }`
-with the user's `identityDetails` and `applicationProperties` spread over it.
-`identityProvider` defaults to `aad` and `userRoles` falls back to
-`["authenticated", "anonymous"]` when the user has no roles.
-
-⚠️ That is Lens's **only** identity mode. There is no bearer token, no OIDC, no
-sign-in. The application has to be running on the Microsoft-Identity-Platform
-forwarded-header path, and the reverse proxy in front of it in production must
-be the only thing that can set those headers.
+**Saved but no headers or reload:** **Saved** confirms storage, not installation
+of the rules. Check for an error in the Lens extension service worker. Encoding
+the principal can fail when a fixture's name, roles, claims or identity details
+contain characters outside Latin-1; then Lens may leave old rules in place and
+skip the reload, and popup actions can fail as well. Switch to an ASCII fixture
+and verify the headers and resolved identity again.
 
 ## Tenancy
 
-Lens sets one header, named by its `tenantHeaderName` setting, whose default is
-`x-cratis-tenant-id`. That matches `TenancyOptions.HttpHeader`'s default, and
-`TenantResolverType.Header` is Arc's default resolver — so a default Arc
-application needs no change.
+Check that the request carries `x-cratis-tenant-id` and that the host's resolver
+uses it. Lens has no setting for the header name. If the host uses a different
+selector, use its normal tenant selection or configure header resolution in the
+isolated development host. Even with the correct tenant id, membership or
+endpoint authorization can still deny the request. See `cratis-arc-isolate-tenant`.
 
-⚠️ **`tenantHeaderName` has no user interface.** It is a stored setting with a
-default and nothing binds it to an input. An application that resolves tenancy
-by query parameter, claim, subdomain, or a renamed header **cannot be driven by
-Lens** without editing `chrome.storage.local` by hand. Guidance describing
-a "Tenant Header Name" field on an options page is describing something that
-does not exist — there is no `options_page` in the manifest at all.
+## Roster
+
+When **Settings** shows no **Arc** entries:
+
+- **Route missing**: a 404 from `/.cratis/users` or `/.cratis/tenants` counts as an
+  empty list. Register development user and tenant providers on the host.
+- **No providers**: a host without providers answers with an empty array.
+- **User shape**: a user is imported only when it has a `microsoftIdentity` object
+  with a non-empty `userId`; other shapes are skipped silently. A tenant needs an
+  `id`; its `name` falls back to the id. Add skipped entries as **Custom**.
+- **Import failed**: an error keeps the previous **Arc** entries instead of
+  clearing them, so a stale list can hide a broken route. Request the route
+  directly to see the real answer.
 
 ## Frontend detection
 
-Detection is not header-level and is not invisible. Lens injects a function into
-the page's main world and looks for:
+Lens runs a function in the page and looks for, in order:
 
-1. an element with `id="root"`;
-2. a React fiber or container key on it (`__reactFiber…` / `__reactContainer…`);
-3. a context value on the fiber tree carrying either a `reconnectQueries`
-   property, or a `configuration` object with one of `baseUrl`, `apiBaseUrl`,
-   `apiSurface`, `apiSurfaceBaseUrl`, `baseUri` or `baseAddress`.
+1. an element with id `root` that carries React's fiber or container key;
+2. a context value in that React tree with a `reconnectQueries` property, which is
+   Arc's React context;
+3. otherwise, a page path of the form `/projects/<guid>/application/<guid>`.
 
-The page probe recognizes `/projects/{guid}/application/{guid}` as a fallback.
-If script execution errors or produces no result, the extension also accepts
-`localhost` or `127.0.0.1`. A negative result from a successfully executed
-probe is not overridden simply because the tab is on localhost.
+If the script fails or returns nothing, a `localhost` or `127.0.0.1` tab still
+counts as Arc. A script that ran and found nothing is not overridden because the
+tab is on `localhost`.
 
-If neither React inspection nor a fallback detects the application, Lens leaves it undetected — the Commands, Queries
-and Query Diagnostics tabs are then **disabled**, and only Context and Settings
-work. The detected base URL is also what the Commands and Queries tabs call, so
-without detection there is nothing to call.
+When none of these match, Lens probes `/.cratis/commands` and then
+`/.cratis/queries` at the page origin. A successful JSON array from either counts
+as Arc.
+
+Without detection, Commands, Queries, Availability and Query Diagnostics stay
+disabled. Hover the detection status in the popup header to see the selected tab,
+the script status and the error. Lens inspects the active tab of the last-focused
+window first, so open the popup from the application's tab.
+
+The route probe above uses the page origin. Once detected, Lens uses the
+configured API origin from the Arc context when it finds one, otherwise the
+page origin. It discards the configuration's API path prefix. Check the popup's
+network requests before adding a proxy. If the routes are only mounted under a
+prefix, expose the discovery routes at the root of the selected origin for local
+Lens use, or use the application client.
 
 ## Switch the active user or tenant
 
-Pick both on the **Context** tab. Two things then happen, in this order:
+After a different selection is saved, the worker replaces the request rules,
+removes `.cratis-identity` for the API and page origins, then reloads tabs at
+those origins. The rules match by initiating domain (not port) if the page
+origin is known, otherwise by backend host. With neither, Lens installs no rule.
 
-1. The service worker rebuilds its `declarativeNetRequest` **dynamic** rules —
-   at most two, one for the identity headers and one for the tenant header.
-2. It deletes the Arc identity cookie `.cratis-identity` on the detected base URL
-   and page origins, then reloads every open tab on those origins.
+- **Identity still unchanged:** check the request and the host as described in
+  Identity. A matching request can still be rejected by the host.
+- **Live query unchanged:** check the transport. Chromium's `xmlhttprequest`
+  resource class can cover native EventSource as well as XHR and `fetch`. Lens
+  does not rewrite page navigations or WebSocket handshakes; their identity may
+  come from another mechanism. See `cratis-arc-diagnose-live-query`.
+- **Wrong tenant data:** see Tenancy.
 
-Reloading clears the frontend’s in-memory identity and requests `/.cratis/me` again. Header-based switching requires
-the host-wide trust opt-in and a suitable development/ingress boundary; the
-extension cannot turn unsigned headers into authenticated credentials.
-
-The rules are scoped, deliberately. When a page origin is known the condition is
-`{ urlFilter: '*', initiatorDomains: [<page host>] }`; otherwise it is
-`||<base URL host>`. **With neither resolvable, no rules are installed at all** —
-`host_permissions` is `<all_urls>`, so a wildcard filter would attach
-impersonation headers to every XHR on every site the developer browses.
-
-⚠️ The rules match `XMLHTTPREQUEST` **only**. Document navigations, WebSocket
-connections and EventSource/SSE streams carry no injected headers. Arc's
-observable-query transports (`/.cratis/queries/ws`, `/.cratis/queries/sse`) are
-therefore **not** covered by header injection.
+When a user or tenant becomes active without you choosing it: opening the popup on
+a detected application imports the roster and, when nothing is selected or the
+selection is no longer in the roster, makes the first entry active. That applies
+its headers and reloads the tabs. Disable Lens to keep the application anonymous.
 
 ## Execute a command or query
 
-The Commands and Queries tabs read the introspection lists and group them into a
-tree by splitting the namespace on `.`.
+**Wrong target.** Check the requested URL against the selected API origin and
+catalog route. Lens uses `POST` with a JSON body for commands and `GET` with
+route parameters for queries. Both carry the selected context headers.
 
-A command is always `POST <base URL><route>` with `Content-Type: application/json`
-and the active context headers, and a body built by the schema-driven editor. A
-query is always `GET`, with `{name}` segments in the route substituted from the
-path-parameter inputs and the same context headers.
+**No payload form.** See Commands in the skill for the ordered schema lookups.
+Arc's command catalog uses `payloadSchema`; Lens looks for `schema`. Without a
+matching schema Lens sends `{}` and offers no raw JSON editor. Use the app
+client for commands that require input (`cratis-arc-invoke-command`).
 
-⚠️ **The schema-driven payload form does not receive a schema from
-Arc.** Lens reads an optional property named `schema` off each introspection
-item, and falls back to trying `/.cratis/types/{type}`, `/.cratis/schema/{type}`,
-`/.cratis/schemas/{type}` and `/.cratis/types?type={type}` in turn. Arc names the
-property **`payloadSchema`** on a command and **`argumentsSchema`** on a query,
-and maps none of those four fallback routes. Every branch therefore misses, and
-the panel shows *"No payload schema available. Lens will execute this command
-with an empty payload object."*
+**A call failed but no details are visible.** Click the failure status icon to
+show or hide details. Successful calls open results automatically. Commands
+show validation, else payload, else messages; query result pagination only
+pages through already-returned rows, not the server. Use the app client for
+query-string arguments, server paging, sorting and live subscriptions.
 
-There is no raw JSON editor. If no schema is available, the command would send
-`{}`; use the normal client for a command that needs a payload. Query inputs
-come from the `{name}` segments of the route, not from a schema.
+**Empty trees while Settings works.** Catalog requests send neither context
+headers nor cookies, while roster import can send both. Check the relevant
+catalog URL anonymously for JSON. For SDK-specific discovery access, see your
+SDK reference; do not relax a deployed host's configuration for Lens.
 
-Both result panels parse defensively rather than against a contract: success is
-`isSuccess` when present and HTTP 2xx otherwise, messages are harvested from
-`exceptionMessages`/`errors`/`message`/`title`/`detail`, and a query payload is
-unwrapped from the first of `data`, `result`, `items`, `results`, `value`,
-`payload` or `content` that is present.
+## Availability
 
-⚠️ **The two introspection fetches do not set context headers or opt into cross-origin credentials**, while
-the Settings user/tenant refresh does send both. So an application that puts
-authentication in front of `/.cratis/commands` and `/.cratis/queries` breaks
-those tabs while Settings may keep working. This is the default outside
-Development. Run the app in **Development**, or knowingly set
-`Cratis:Arc:Introspection:RequireAuthentication=false` on an isolated development
-host; do not weaken production discovery for Lens.
-
-Queries are path-parameter GETs only: no query-string arguments, no paging or
-sorting inputs, and no observable subscription from the popup.
+- **Tools unavailable:** the model route returned 404. Check that the host
+  supports and enables the development tools in your SDK reference, then verify
+  `/.cratis/structure` and `/.cratis/availability/model` at the selected origin.
+- **A switch is ignored**: **Off** anywhere above a path wins over **On** below it.
+  The tree shows where an inherited state comes from.
+- **Overrides vanished**: they live in the host's memory; a restart clears them.
+- **Others see the change**: overrides apply to every caller of the host. Press
+  **Reset** when you finish.
 
 ## Query diagnostics
 
-The Query Diagnostics tab is read-only and polls every 2 seconds. It requires the
-detected Arc context to expose `observableQueryDiagnostics.getSnapshot()`; when
-it does not, the panel reports no data. Nothing else in Lens depends on it.
+Stock Arc React gives Lens an object whose snapshot method requires its receiver.
+Lens calls that method without its receiver and swallows the error. No data does
+not prove there are no active queries. Use `cratis-arc-diagnose-live-query` and
+inspect the application's actual connections instead; other Lens tabs do not need
+this snapshot.

@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
-import { installedLinkProblems, referenceLinkProblems } from './installed-links.ts';
+import { installedLinkProblems, languageLinkProblems, referenceLinkProblems } from './installed-links.ts';
+import { languageRouteProblems } from './language-references.ts';
 
 import { danglingSkillReferences, skillReferences } from './skill-references.ts';
 
@@ -67,4 +68,40 @@ test('an installed asset under references is not reachable through a mention alo
     const assets = ['references/diagram.svg'];
     assert.deepEqual(referenceLinkProblems('skills/demo/SKILL.md', 'For shape, read [the diagram](references/diagram.svg).', assets), []);
     assert.equal(referenceLinkProblems('skills/demo/SKILL.md', 'Read `references/diagram.svg`.', assets).length, 1);
+});
+
+test('a language reference is routed by pattern and never has to be linked', () => {
+    const assets = ['SKILL.md', 'references/csharp.md', 'references/go-streams.md', 'references/boundaries.md'];
+    const problems = referenceLinkProblems('skills/demo/SKILL.md', 'Read `references/<language>.md`.', assets);
+    assert.deepEqual(problems, ["skills/demo/SKILL.md must link to 'references/boundaries.md' from its main body."]);
+});
+
+test('a skill with language references names the base or topic pattern', () => {
+    const route = 'Read `references/<language>.md` for the project\'s SDK (`.csproj` → csharp); only the languages the project uses are installed.';
+    const check = (body: string, ...paths: string[]) => languageRouteProblems('SKILL.md', body, paths);
+    assert.deepEqual(check('Read [boundaries](references/boundaries.md).', 'references/boundaries.md', 'references/golang.md'), []);
+    assert.deepEqual(check(route, 'references/csharp.md', 'references/go.md'), []);
+    assert.deepEqual(check('Read `references/<language>-streams.md` (`go.mod` → go).', 'references/go-streams.md'), []);
+    assert.deepEqual(check(`${route} For streams, read \`references/go-streams.md\`.`, 'references/go.md', 'references/go-streams.md'), []);
+    assert.match(check('Read `references/csharp.md`.', 'references/csharp.md')[0], /never names the pattern.*references\/<language>\.md/);
+    assert.match(check('See `other-skill/references/<language>.md`.', 'references/csharp.md')[0], /never names the pattern/);
+    assert.deepEqual(check(route, 'references/go.md', 'references/go-streams.md'), []);
+});
+
+test('only a reference of the same language may link a language reference', () => {
+    const files = (path: string, content: string) => new Map([
+        ['skills/demo/SKILL.md', ''], ['skills/demo/references/boundaries.md', ''], ['skills/demo/references/csharp.md', ''],
+        ['skills/demo/references/csharp-hosting.md', '## Ports\n'], ['skills/demo/references/go.md', ''], ['skills/other/references/csharp.md', ''],
+        [path, content],
+    ]);
+    const check = (path: string, content: string) => languageLinkProblems(files(path, content));
+    for (const [path, content] of [
+        ['skills/demo/SKILL.md', 'Read `references/<language>.md`, `references/csharp.md` or [boundaries](references/boundaries.md).\n```md\n[C#](references/csharp.md)\n```'],
+        ['skills/demo/references/csharp.md', '[Hosting](csharp-hosting.md#ports), [other](../../other/references/csharp.md) and [boundaries](boundaries.md).'],
+        ['skills/demo/references/go.md', '[The router](../SKILL.md).'],
+    ]) assert.deepEqual(check(path, content), [], path);
+    assert.match(check('skills/demo/SKILL.md', '[C#](references/csharp.md#ports)')[0], /^skills\/demo\/SKILL\.md: 'references\/csharp\.md#ports' links a csharp reference, which is installed only when csharp is selected/);
+    assert.match(check('skills/demo/SKILL.md', '[C#](../other/references/csharp.md)')[0], /installed only when csharp is selected/);
+    assert.match(check('skills/demo/references/boundaries.md', '[Hosting](csharp-hosting.md)')[0], /installed only when csharp is selected/);
+    assert.match(check('skills/demo/references/go.md', '[C#](csharp.md)')[0], /links a csharp reference from a go reference/);
 });

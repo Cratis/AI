@@ -1,4 +1,12 @@
-[
-  {"query":"Our EF scaffold adds Subtitle to Books but also drops a tenant key. Can we ship it?","shouldTrigger":true},
-  {"query":"Old BookRegistered events lack a subtitle; replay must still work.","shouldTrigger":false,"notes":"cratis-chronicle-evolve-event"}
-]
+{
+  "skill": "cratis-arc-migrate-relational-schema",
+  "queries": [
+    {"query":"Our EF scaffold adds a Notes column to Shipments but also drops the TenantId key. Can we ship it?","shouldTrigger":true},
+    {"query":"We want to rename the bin column on the warehouse slots table to shelf_code while old and new Node instances run side by side. How do we roll it out without losing updates?","shouldTrigger":true},
+    {"query":"Every patient record must now have a blood type, but existing rows in our Spring JPA tables have none. When is it safe to make the column NOT NULL?","shouldTrigger":true},
+    {"query":"Older ShipmentDispatched events have no carrier field; replay must still work after we add one.","shouldTrigger":false,"sibling":"cratis-chronicle-evolve-event"},
+    {"query":"Which store should our new Arc backend use for its read models, and how is the connection chosen per tenant?","shouldTrigger":false,"sibling":"cratis-arc-connect-storage"},
+    {"query":"Our live list of open orders stays pending in the browser and never shows later updates. Where do we look?","shouldTrigger":false,"sibling":"cratis-arc-diagnose-live-query"},
+    {"query":"Draft a Grafana dashboard for pod CPU usage.","shouldTrigger":false}
+  ]
+}

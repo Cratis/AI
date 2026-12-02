@@ -1,0 +1,39 @@
+{
+  "skill_name": "cratis-content-length",
+  "evals": [
+    {
+      "id": 1,
+      "name": "durable-one-concept-answer",
+      "prompt": "Operators return to the same question each month: does archiving a shift unset its staffing alerts? We have one verified distinction and a single material exception, no steps to teach. Where should it live, and how much should we write?",
+      "expected_output": "A maintained reference answer sized to the recurring reader job, with any social entry point secondary.",
+      "assertions": [
+        "Chooses maintained documentation as the canonical home because the answer must remain findable and reliable.",
+        "Keeps the material exception and stops once the question is answered rather than padding to a feed or article band.",
+        "Does not invent the distinction or exception."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "bluesky-byte-limit-before-band",
+      "prompt": "The draft body is exactly 210 repetitions of 👩🏽‍🚀 with no spaces or other text. Someone says it fits Bluesky because it is in our pilot grapheme band. Is the draft eligible on length, and what should we do next?",
+      "expected_output": "The draft is within 300 graphemes but exceeds 3,000 bytes, so the editorial band cannot make it eligible.",
+      "assertions": [
+        "Reports 210 graphemes and 3,150 UTF-8 bytes, and checks both hard caps independently.",
+        "Rejects the draft on bytes even though it is within the pilot band.",
+        "Recommends an edit and a recheck of both counts without uploading."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "media-eligibility-before-editorial-review",
+      "prompt": "Screen three planned assets for platform acceptance, not editorial quality: a 75-second square YouTube Short with an active Content ID claim, a 2.5-second LinkedIn video for either desktop or mobile that meets all other file requirements, and a LinkedIn document with 280 pages, 90 MB, and 1,050,000 words. Which rules decide what can proceed? Do not upload anything.",
+      "expected_output": "A decision for each asset and upload route, with repair or recheck for the blocked options.",
+      "assertions": [
+        "Flags the YouTube Short as blocked despite its valid aspect ratio and runtime under three minutes, since it is over 60 seconds with an active claim.",
+        "Differentiates the 3-second LinkedIn desktop minimum from the 2-second mobile-app minimum, so the video fails desktop but meets mobile duration rules.",
+        "Rejects the LinkedIn document on the one-million-word limit despite its size and page count.",
+        "Does not upload or interpret a pilot band as acceptance."
+      ]
+    }
+  ]
+}

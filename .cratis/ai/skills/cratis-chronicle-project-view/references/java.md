@@ -1,9 +1,73 @@
-# Declare the Java model mapping
+# Project a document from Java
 
-Place `@FromEvent(eventType = EmployeeHired.class)` on the read model and map the employee fields. Use a Java class literal, not a Kotlin property reference. Keep the ID derived from the selected employee key. Register it and inspect two stored employees after replay; finding the annotated class is not evidence they were written under separate keys.
+Use the JVM client (`io.cratis:chronicle`), an event store connected to the intended kernel and discoverable `@EventType` classes. Names are illustrative. An active document uses the client's `defaultSinkTypeId` (MongoDB unless configured otherwise, e.g. by `CHRONICLE_SINK_TYPE`).
 
-## Graph projections
+```java
+import io.cratis.chronicle.events.EventType;
+import io.cratis.chronicle.projections.*;
+import io.cratis.chronicle.readModels.ReadModel;
 
-Use `io.cratis.chronicle.projections.graphs` annotations on Java records. Put `@Graph("Organization")` on each participating record. Mark each endpoint `@Node` with one `@Key` and `@FromEvent(eventType = PersonRegistered.class)` or `GroupCreated.class` as appropriate. On the membership record, use `@Edge("MEMBER_OF")`, `@EdgeFrom(eventType = MemberAdded.class, sourceKey = "personId", targetKey = "groupId")` and matching `@EdgeRemovedWith`. Annotate the endpoint components with `@EdgeSource(Person.class)` and `@EdgeTarget(Group.class)`.
+@EventType record BinOpened(String binId, String zone) {}
+@EventType record BinClosed() {}
 
-Include the annotated records in JVM artifact discovery. Neo4j is the default; use `withDefaultGraphSinkTypeId(WellKnownSinkTypes.IN_MEMORY_GRAPH)` on the client options for a disposable kernel. The JVM SDK declares and validates graph views but does not execute them and has no in-process graph scenario. Use Neo4j and Cypher to check creation and removal after replay.
+@ReadModel
+@FromEvent(eventType = BinOpened.class)
+@RemovedWith(eventType = BinClosed.class)
+class Bin {
+    public String binId;
+    public String zone;
+}
+```
+
+Append both events under the bin's id. Creation maps the two matching fields; the **instance key** comes from the event source, independently of the `binId` property. For a payload key, set `key = "binId"` on the relevant class annotations and supply that property on each event. Inspect two different keys after processing, then close one and check only that instance disappeared.
+
+Include the model in artifact discovery. When explicitly registering, `ProjectionsServiceJavaBridge.register(projections, kotlin.jvm.JvmClassMappingKt.getKotlinClass(Bin.class))` takes a Kotlin class token for a model-bound definition, **not** a Java `Class`; for a separate mapping pass `new BinProjection()` instead. Java service bridges live in `io.cratis.chronicle.java`.
+
+- `@Projection(id = "BinInventory", eventSequence = "…")` overrides simple-class-name projection identity and event-log input. Supply only the override needed; place it on the mapping class for a separate definition. `@ReadModel(id = "…", displayName = "…")` names the model, not its projection.
+- `@Passive` (`io.cratis.chronicle.readModels`) computes a model-bound view on demand. Use only for source-local mapping. `@NotRewindable` marks the definition non-rewindable; it does not block observer replay.
+- `@NoAutoMap` on the model disables same-name mapping. For explicit field mappings use [Java mapping builders](java-mappings.md): the document annotation reader inspects Kotlin property annotations, so a Java field annotation is not a dependable substitute. This differs from the graph reader.
+- Mutually exclusive models: `@VariantOf(identity = BinIdentity.class, key = "binId")` and `@EntersOn(eventType = BinOpened.class)` declare membership and activation. Map the real shared id onto `binId`; entering removes sibling variants. Other handlers join existing rows on the shared id. Put common handlers on a discoverable `@GlobalFor(identity = BinIdentity.class)` class; every affected variant needs the target fields.
+
+## Read and maintain the model
+
+With the store's `IReadModelsService models`, use blocking bridges off event-loop threads. A missing instance is `null`.
+
+```java
+var bin = ReadModelsJavaBridge.getInstanceByKey(models, Bin.class, key);
+var history = ReadModelsJavaBridge.getSnapshotsById(models, Bin.class, key);
+var atCount = ReadModelsJavaBridge.getInstances(models, Bin.class, eventCount);
+var page = ReadModelsJavaBridge.getMaterializedInstances(models, Bin.class, 0, 25);
+var changes = ReadModelsJavaBridge.watch(models, Bin.class, onChange, onError);
+ReadModelsJavaBridge.observeMaterializedInstancesPublisher(models, Bin.class, 0, 25)
+    .subscribe(subscriber);
+```
+
+`BlockingReadModels.getInstanceByKey` is the blocking store facade. Omit `eventCount` for all instances. A materialized page reads storage rather than reconstructing history. `watch` delivers changesets; `observeMaterializedInstances` delivers complete replacement pages to a callback. Cancel callback jobs when finished; a Java Flow subscriber requests demand and cancels its subscription. For externally queried records, authorize first, then `ReadModelsJavaBridge.release(models, instance)` or `releaseMany(models, instances)` returns the instances with protected values released. `dehydrateSession(models, Bin.class, key, sessionId)` ends a known session.
+
+For a discovered materialized-change handler implement `IReadModelReactor`, e.g. `public void modified(Bin bin, ReadModelChangeset<Bin> change)`; `added` and `removed` are other handler names, and `List<Bin>` selects collection delivery. Do not use this as proof an append is visible.
+
+Inspect `FailedPartitionsJavaBridge.getFor(failedPartitions, projectionId)` when rows lag. `ObserversJavaBridge.fastForward(observers, projectionId)` **skips** backlog; it does not rebuild missed rows. For an ad hoc declaration use `ProjectionsServiceJavaBridge.query(projections, declaration)` (optional third argument: event sequence id); handle `ProjectionQueryResult.Invalid` before consuming entries. This does not install a model. Register graphs and query the graph sink instead. In text, set `automap` or `no automap` in a join’s `with` block to override its scope.
+
+## Graphs
+
+See [Graph declarations and views](java-graphs.md).
+
+## Definition errors
+
+Thrown while the definition is built or registered; fix the declaration.
+
+| Exception | Cause |
+| --- | --- |
+| `InvalidPropertyForType` | A model-bound annotation names a property that does not exist (names are unchecked strings) |
+| `UnknownReadModelProperty` | A builder call names a property the target type does not have |
+| `ChildrenOrderingAlreadyDefined`, `ConflictingChildrenOrdering` | A child collection given more than one ordering |
+| `VariantMustDeclareEntersOnEvent` | A variant without the event that activates it |
+| `GlobalHandlerPropertyNotOnVariant` | A shared (global) handler maps a property one variant lacks |
+| `ProjectionRegistrationNotApplied` | The kernel accepted the registration but could not apply it; read `failure` |
+
+## Not supported in this SDK
+
+- No document builder for tags, pinned generation delivery (projections use compatibility delivery), container override, per-model named sink, indexes, query-only fields, event output or explicit initial state. Use store defaults, coordinate storage/index changes with the sink owner, keep query-only data in a response DTO and seed from creation events. Java field initializers are not the kernel seed.
+- No distinct `fromEvery` versus `fromAll` mode or switch to exclude children; use explicit event handlers for restricted scope. No scalar-child selector, whole-payload add-child or derived-child inference API: map a concrete child explicitly, or use a reducer for custom shaping.
+- No direct event-context key selector on a root `from`; carry an explicit payload key or use a composite key. No Java blocking session-keyed lookup or protected decision-read facade: use ordinary reads for display and guard commands at the owning write boundary.
+- No replay or wait call: to replay, run `cratis chronicle observers replay <observer-id>` (the observer id is the projection id; see `cratis-chronicle-cli-operations`), then observe the expected state with a timeout and failure diagnosis. Do not substitute fast-forward. No typed graph traversal execution: query the graph sink instead.

@@ -1,0 +1,316 @@
+# TypeScript specs: setup, helpers and syntax
+
+## Contents
+
+- Runner setup
+- The given helper
+- Worked example
+- Given context lifetime
+- Assertions
+- Test doubles
+- Fake time
+- Arc command decision
+- Specs without globals
+- Common mistakes and recovery
+
+## Runner setup
+
+There is no standalone Cratis TypeScript Specifications library. Use the package's Vitest project and follow the imports, assertion style, and doubles in its adjacent specs. If the package has no specs, configure the runner, a setup file, and spec type declarations. Names below are illustrative.
+
+The conventional globals-and-Chai runner configuration (`vitest.config.ts`, or one project of a workspace configuration):
+
+```typescript
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+    test: {
+        globals: true,
+        include: ['**/for_*/when_*/**/*.ts', '**/for_*/**/when_*.ts'],
+        exclude: ['**/given/**', '**/dist/**', '**/node_modules/**'],
+        setupFiles: './vitest.setup.ts'
+    }
+});
+```
+
+Keep specs beside their subject. Use `for_<Subject>/when_<behavior>.ts` for one outcome, or `for_<Subject>/when_<behavior>/and_…`, `with_…`, or `without_…` case files for several. Place shared fixtures in `for_<Subject>/given/`; name a context for its state (`a_…` or `an_…`). Follow `specs` and `specs.typescript` for naming.
+
+`globals` only controls whether runner APIs need imports. The owning project's `include` and `exclude` control paths: some projects collect `*.spec.ts`, independently of globals. Add `'**/for_*/when_*/**/*.tsx'` and `'**/for_*/**/when_*.tsx'` only if the project collects those cases. Use the default Node environment for direct logic specs; if a file needs DOM APIs, use `// @vitest-environment jsdom`, or set `environment: 'jsdom'` in a dedicated project. With `isolate: false` and `fileParallelism: false`, files can share a module graph; see Test doubles before mocking imports.
+
+Use the owning integration configuration for cases that require real infrastructure. For example, Arc's Drizzle and MongoDB projects separate `*.integration.ts`, while Chronicle's client uses `*.integration.spec.ts` for kernel-backed cases. Neither suffix is implied by `globals`.
+
+Setup file (`vitest.setup.ts`):
+
+```typescript
+import '@cratis/fundamentals/reflection';
+import * as chai from 'chai';
+import chaiAsPromised from 'chai-as-promised';
+
+chai.should();
+chai.use(chaiAsPromised);
+```
+
+Load the same metadata support as the application before importing decorated classes. The example uses Fundamentals' reflection entry point; a frontend that loads `reflect-metadata` for generated models should load it here too. Install `sinon-chai` with `chai.use(sinonChai)` only if the specs use `should.have.been.called…` assertions; see Recovery if installing it throws.
+
+Spec type declarations: the specs' `tsconfig` lists `"types": ["node", "vitest/globals", "chai", "sinon"]` and includes a declaration file:
+
+```typescript
+import type { Assertion } from 'chai';
+
+declare global {
+    interface Object {
+        should: Assertion;
+    }
+}
+```
+
+Match the application's decorator compilation. For standard-decorator Arc server code, the test transform must lower standard decorators with define-semantics fields. Add this pre-transform to `plugins` only if that test project does not already compile its standard-decorator `.ts` files correctly. For legacy-decorator projects, do not apply it: use the production transform with `experimentalDecorators: true` and preserve metadata emission if production uses `emitDecoratorMetadata`. Keep the modes separate when a workspace contains both.
+
+```typescript
+import { transform } from 'esbuild';
+
+const standardDecorators = {
+    name: 'standard-decorators',
+    enforce: 'pre' as const,
+    async transform(code: string, id: string) {
+        const file = id.split('?', 1)[0] ?? id;
+        if (!file.endsWith('.ts') || file.includes('/node_modules/')) return;
+        return transform(code, { loader: 'ts', sourcefile: file, target: 'es2022', format: 'esm', sourcemap: true,
+            tsconfigRaw: { compilerOptions: { useDefineForClassFields: true, experimentalDecorators: false } } });
+    }
+};
+```
+
+Run `yarn vitest run <file-or-folder>` using the owning configuration. In a workspace, select the owning project with `--project <name>` where needed. Confirm the expected cases are listed and pass. If the run is empty, check the configuration and project, the file argument and `include`/`exclude`, and any `-t` name filter independently.
+
+## The given helper
+
+In an Arc Node server package, import the published helper: `import { given } from '@cratis/arc.testing';`. Elsewhere, import the local helper the adjacent specs import. When the package has none, add this plain helper beside the package's sources:
+
+```typescript
+export function given<TContext>(contextType: new () => TContext, callback: (context: TContext) => void): () => void {
+    return () => callback(new contextType());
+}
+```
+
+The published helper and most existing local helpers have the suite-aware shape instead: `given(contextType: new (suite: unknown) => TContext, callback: (this: unknown, context: TContext) => void)`, which calls `new contextType(this)` and `callback.call(this, context)`; `TContext` must be an object type. Under Vitest that suite argument is `undefined`; give contexts a parameterless constructor so they work with both shapes.
+
+Use it as the body of a `describe`:
+
+```typescript
+describe('when <behavior>', given(a_context, context => {
+    beforeEach(() => { /* act */ });
+    it('should <observation>', () => { /* one assertion */ });
+}));
+```
+
+## Worked example
+
+A `ReminderPlanner` sends a reminder through an injected `send` function when a task's due date is less than a day away. Two observations share one context.
+
+```typescript
+// for_ReminderPlanner/given/a_reminder_planner.ts
+import sinon from 'sinon';
+import { ReminderPlanner } from '../../ReminderPlanner.js';
+
+export class a_reminder_planner {
+    send = sinon.stub().resolves();
+    planner = new ReminderPlanner({ send: this.send });
+}
+```
+
+```typescript
+// for_ReminderPlanner/when_planning/with_a_due_date_inside_the_window.ts
+import { given } from '../../../given.js';
+import { a_reminder_planner } from '../given/a_reminder_planner.js';
+
+describe('when planning with a due date inside the window', given(a_reminder_planner, context => {
+    beforeEach(async () => {
+        context.send.resetHistory();
+        await context.planner.plan('task-1', new Date('2030-01-02T08:00:00Z'), new Date('2030-01-01T09:00:00Z'));
+    });
+
+    it('should send the reminder for the task', () => { context.send.calledWithExactly('task-1').should.be.true; });
+    it('should send one reminder', () => { context.send.callCount.should.equal(1); });
+}));
+```
+
+Run `yarn vitest run <path>/for_ReminderPlanner`. Both tests should be listed by name and pass. If `plan` returns without sending, both should fail. If you remove `resetHistory()` and run both tests in declaration order, the second observes two calls instead of one; running it alone misses that leak. For an empty run or a missing `should` assertion, see Runner setup and Recovery.
+
+## Given context lifetime
+
+Order of events in one spec file:
+
+1. The runner loads the project's setup file.
+2. The runner imports the spec file and calls every suite body. Here `given` constructs the context and calls the callback, which registers hooks and tests.
+3. The tests run. For each suite, `beforeAll` runs once; each test runs `beforeEach`, the test and `afterEach`; `afterAll` runs last.
+
+The runner has no `before` or `after` hooks, even where a package's declarations borrow Mocha's types and make them type-check: use `beforeAll` and `afterAll`.
+
+| Where the action runs | Choose this when | Obligation |
+| --- | --- | --- |
+| `beforeEach` (default) | The action is cheap and can be repeated | Clear in the same hook every double an observation counts; the constructor holds only the subject, its doubles and constant inputs |
+| `beforeAll` | The context holds something expensive or single-use, such as a scenario that cannot run after disposal | Observations are strictly read-only; release the resource in `afterAll`; never act inside a test |
+| A context built per test | Each test needs its own mutable world | Use a plain suite and construct the context class in `beforeEach`, or split the cases into files |
+
+Asynchronous arrangement belongs in a context method (for example `setup()`) awaited in a hook, with a matching release method (`restore()` or `dispose()`) awaited in teardown, because the constructor and the `given` callback run synchronously at collection.
+
+## Assertions
+
+| Intent | Should style |
+| --- | --- |
+| Equality | `total.value.should.equal(12)` |
+| Deep equality | `lines.should.deep.equal([{ sku: 'A-1', quantity: 2 }])` |
+| Parsed JSON | `JSON.parse(written).should.deep.equal(JSON.parse(expected))` |
+| Boolean | `quote.isFree.should.be.true` |
+| Empty, length, containment | `lines.should.be.empty`, `lines.should.have.lengthOf(2)`, `tags.should.contain('urgent')` |
+| Type | `error.should.be.instanceOf(RangeError)` |
+| Negation | `tags.should.not.contain('archived')` |
+| Null or undefined | `(result === undefined).should.equal(true)` |
+| Synchronous error | `(() => parseWeight(-1)).should.throw(RangeError)` |
+| Rejected promise (promise plugin) | `await loadQuote(-1).should.be.rejectedWith(RangeError)` |
+| Fulfilled promise (promise plugin) | `await loadQuote(3).should.be.fulfilled` |
+| Call count | `send.callCount.should.equal(1)`, `send.called.should.be.false` |
+| Any matching call | `send.calledWith('task-1').should.be.true`; use `calledWithExactly` to disallow extra arguments |
+| Arguments at a particular call | `send.firstCall.args.should.deep.equal(['task-1'])`; also `lastCall`, `getCall(n)` (zero-based) |
+| Partial argument match | `send.calledWithMatch({ taskId: 'task-1' }).should.be.true` |
+| Plugin form (`sinon-chai` only) | `send.should.have.been.calledOnceWithExactly('task-1')` |
+
+`.should` cannot be read from `null` or `undefined`, which is why absent values are compared first. Await promise assertions: otherwise a test may look green even though its assertion has not finished, and Vitest can report an unhandled rejection separately. Assert error types or stable identifiers rather than message text unless the text itself is the contract. If the package uses Chai's `expect`, keep its equivalent chains, for example `expect(lines).to.be.empty`.
+
+## Test doubles
+
+Sinon:
+
+- `sinon.stub()` with `.returns(value)`, `.resolves(value)`, `.rejects(error)`, `.throws(error)`, `.callsFake(fn)`, or `.withArgs(arg).returns(value)` for behavior per argument.
+- Use `stub.onCall(n)` for zero-based call-specific behavior, or `onFirstCall()` / `onSecondCall()` / `onThirdCall()`. For example, `load.onFirstCall().rejects(failure).onSecondCall().resolves(quote)`; unspecified calls use the stub's default behavior.
+- `sinon.spy()` records calls; `sinon.fake(fn)` records calls of an implementation.
+- `sinon.createStubInstance(RateSource)` stubs prototype methods without invoking the constructor. Constructor-assigned fields and function-valued instance fields are not initialized or stubbed; supply needed members explicitly or use a normal instance and stub the specific method.
+- `stub.resetHistory()` clears recorded calls and keeps the behavior; call it in `beforeEach` on a shared context. `resetBehavior()` clears configured responses, and `reset()` clears both.
+- `sinon.stub(rates, 'current')` or `sinon.spy(rates, 'current')` wraps a real method. To stub a global in `beforeEach`, for example, use `sinon.stub(globalThis, 'fetch').resolves(new Response('ready'))`. Restore methods and globals stubbed this way with `afterEach(() => sinon.restore())`.
+
+Vitest:
+
+- `vi.fn()` with `.mockReturnValue(value)`, `.mockResolvedValue(value)`, `.mockRejectedValue(error)`, or `.mockImplementation(fn)`; use a one-shot form such as `.mockResolvedValueOnce(value)` for a call in a sequence. Recorded calls are in `fn.mock.calls`.
+- `vi.spyOn(object, 'method')` wraps a real method; `vi.restoreAllMocks()` in `afterEach` puts originals back.
+- `fn.mockClear()` or `vi.clearAllMocks()` clears recorded calls and keeps implementations; `fn.mockReset()` or `vi.resetAllMocks()` also resets implementations to their originals and drops one-shot behavior.
+- `vi.stubGlobal('fetch', fakeFetch)` replaces a global; `vi.unstubAllGlobals()` in `afterEach` undoes it.
+
+For a file-scoped module mock, keep file isolation enabled. `vi.mock` is hoisted before imports; if its factory reads shared variables defined in the spec, create them with `vi.hoisted`:
+
+```typescript
+const { publish } = vi.hoisted(() => ({ publish: vi.fn() }));
+vi.mock('../messaging/publisher.js', () => ({ publish }));
+```
+
+To keep the other exports real, use this factory *instead*, with the same hoisted `publish`:
+
+```typescript
+vi.mock('../messaging/publisher.js', async importOriginal => ({
+    ...await importOriginal<typeof import('../messaging/publisher.js')>(),
+    publish
+}));
+```
+
+File isolation does not isolate tests inside one file. If only one test needs a module replacement, use the non-hoisted `vi.doMock` with a subsequent dynamic import of the subject. Do not statically import the subject for that case:
+
+```typescript
+afterEach(() => {
+    vi.doUnmock('../messaging/publisher.js');
+    vi.resetModules();
+});
+
+it('should publish the reminder', async () => {
+    vi.resetModules();
+    const publish = vi.fn();
+    vi.doMock('../messaging/publisher.js', () => ({ publish }));
+    const { sendReminder } = await import('../sendReminder.js');
+
+    await sendReminder('task-1');
+
+    expect(publish).toHaveBeenCalledWith('task-1');
+});
+```
+
+Scope that teardown to the cases that use the per-test mock. `vi.doUnmock` removes the registration for future imports; already imported bindings are not restored. `vi.resetModules` clears cached evaluations so subsequent dynamic imports can reload the subject; it does not clear mock registrations. Neither `vi.restoreAllMocks()` nor clearing a mock's call history unregisters a module mock.
+
+## Fake time
+
+```typescript
+let clock: sinon.SinonFakeTimers;
+beforeEach(async () => {
+    clock = sinon.useFakeTimers();
+    search.type('par');
+    await clock.tickAsync(300);
+});
+afterEach(() => clock.restore());
+```
+
+Vitest: `vi.useFakeTimers()`, `await vi.advanceTimersByTimeAsync(300)`, then `vi.useRealTimers()` in `afterEach`. Both accept `{ now }` for the starting time and `{ toFake: ['setTimeout', 'clearTimeout'] }` to leave other timer functions real. Use the asynchronous advance so promises settle between timers; install the clock in a hook, never in a context constructor.
+
+## Arc command decision
+
+Call `handle()` with values in its declared parameter order; a direct call does not resolve any arguments.
+
+- **Unmarked preparation:** If `provide()` exists and no handler parameter is marked `provided(Type)`, Arc supplies the prepared value as the first argument, before any injected arguments. Pass that value first in a direct spec.
+- **Typed preparation:** With `provided(Type)` markers in `@inject`, Arc matches values by type and passes each at its marked position, interleaved with other arguments. Nothing is prepended. For example, for `@inject(provided(UnitPrice), commandContext(), provided(Discount))`, call `handle(unitPrice, context, discount)` even if `provide()` returns the values in a different order.
+- **No preparation:** Pass only the handler's declared parameters, supplying any service or context value explicitly.
+
+The unmarked example multiplies a quantity by the unit price `provide()` would have fetched.
+
+```typescript
+// for_PlaceOrder/when_pricing_directly.ts
+import { OrderTotal, PlaceOrder, Quantity, UnitPrice } from '../PlaceOrder.js';
+
+describe('when pricing an order directly', () => {
+    let total: OrderTotal;
+
+    beforeEach(() => {
+        const order = Object.assign(new PlaceOrder(), { quantity: new Quantity(3) });
+        total = order.handle(new UnitPrice(4));
+    });
+
+    it('should multiply the quantity by the unit price', () => { total.value.should.equal(12); });
+});
+```
+
+Await `handle()` when it returns a promise. Assert the in-memory `OrderTotal`, not its wire representation. A direct call skips validation, preparation, authorization, service resolution, and response encoding; use `cratis-arc-testing-typescript` to prove that wiring.
+
+## Specs without globals
+
+When the package does not expose global suite functions, import them from the runner. The example uses Vitest matchers; keep the package's assertion style and naming regardless of how the suite functions are bound:
+
+```typescript
+import { describe, expect, it, vi } from 'vitest';
+class ReminderPlanner {
+    constructor(private readonly notifications: { send(id: string): Promise<void> }) {}
+
+    async plan(id: string, due: Date, now: Date): Promise<void> {
+        const remaining = due.getTime() - now.getTime();
+        if (0 <= remaining && remaining < 86_400_000) await this.notifications.send(id);
+    }
+}
+
+describe('when planning with a due date inside the window', () => {
+    it('should send one reminder for the task', async () => {
+        const send = vi.fn().mockResolvedValue(undefined);
+        await new ReminderPlanner({ send }).plan('task-1', new Date('2030-01-02T08:00:00Z'), new Date('2030-01-01T09:00:00Z'));
+        expect(send).toHaveBeenCalledExactlyOnceWith('task-1');
+    });
+});
+```
+
+Matchers: `toBe`, `toEqual`, `toContainEqual`, `toBeInstanceOf`, `toThrow`, `await expect(promise).rejects.toThrow(RangeError)`, `toHaveBeenCalledTimes(n)`.
+
+## Common mistakes and recovery
+
+| Symptom | Fix |
+| --- | --- |
+| `Cannot read properties of undefined (reading 'should')` | Compare with `undefined` or `null` and assert the comparison |
+| `Property 'should' does not exist` at type check | Add the `should` declaration and the `types` list |
+| `before is not defined` or `after is not defined` | Use `beforeAll` and `afterAll` |
+| `Reflect.getMetadata is not a function` | Import the metadata polyfill first in the setup file |
+| Installing `sinon-chai` throws while setting a property such as `calledWith` | Before `chai.use(sinonChai)`, delete `callCount`, `calledBefore`, `calledAfter`, `calledWith`, `calledOnceWith` and `returned` from `chai.Assertion.prototype`; the runner defines them as getters |
+| A module-mock factory fails on a variable declared in the file | Create the variable with `vi.hoisted` |
+| A single-use resource fails from the second test on | Create it in `beforeAll`, act there, and dispose it in `afterAll` |
+| Hooks or tests in the callback never run | Make the `given` callback synchronous and await inside hooks |
+| Decorated fields are missing only in specs | Match the production decorator transform and metadata support; use the pre-transform from Runner setup only for a standard-decorator project that needs it |

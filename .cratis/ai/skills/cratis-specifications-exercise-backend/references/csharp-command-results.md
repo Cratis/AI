@@ -1,5 +1,18 @@
 # Prove a specific C# command outcome and its effects
 
+## Contents
+
+- Arrange what the command reads
+- Run and inspect
+- Assert the reason, not only the refusal
+- Assert what was appended
+- Order the proof for a command with an external effect
+- Check authorization without executing
+- Check wiring across all commands
+- Setup errors and their fixes
+
+Names are illustrative; the application's own domain language replaces them.
+
 Applies to `CommandScenario<TCommand>` with `Cratis.Arc.Testing.Commands` and, for events, `Cratis.Arc.Chronicle.Testing.Commands` imported. Configure the scenario in `Establish`, execute once in `Because`, and dispose it in `Destroy`.
 
 ## Arrange what the command reads
@@ -8,10 +21,25 @@ Set everything here before the first `Execute` or `Validate`. The caller and pin
 
 - **History.** `_scenario.Given.ForEventSource(id).Events(first, second)` supplies the events the command's read models are built from. For a per-stream model, add `.OnRoute(route)` before `.Events(...)`, resolving the route from `_scenario.EventRoutes`.
 - **A fixed read model.** `_scenario.Given.ForEventSource(id).ReadModel(instance)` pins the instance the command receives. A pin wins over seeded events for that model and key. It cannot back a `DecisionRead<T>` parameter (`PinnedReadModelCannotProvideDecisionToken`) or a per-stream model; seed events for those.
-- **The caller.** `.WithClaims(new Claim(ClaimTypes.Role, "Librarian"))` runs the command as an authenticated caller with those claims, `.WithPrincipal(principal)` uses an existing `ClaimsPrincipal`, and `.Unauthenticated()` runs it anonymously. These set the principal authorization reads; they do not exercise login or token validation.
+- **The caller.** `.WithClaims(new Claim(ClaimTypes.Role, "Dispatcher"))` runs the command as an authenticated caller with those claims, `.WithPrincipal(principal)` uses an existing `ClaimsPrincipal`, and `.Unauthenticated()` runs it anonymously. These set the principal authorization reads; they do not exercise login or token validation.
 - **Server-generated values.** `_scenario.PinGeneratedValue("orderId", id)` fixes a generated parameter so the spec can assert it. When the exact value is irrelevant, call `.AllowGeneration()`. With neither, `Execute` returns a result carrying a `GeneratedValueNotPinned` exception instead of running the command.
+  To pin a value generated for a command this one triggers, use `PinGeneratedValue<TOtherCommand>(name, value)`. After execution, `_scenario.GeneratedValues.Last<T>(name)` returns the latest generated value with that name and type, and `.All<T>(name)` every one in resolution order, including nested commands.
+- **Time and tenant.** `.Clock(instant)` fixes the received time and the `TimeProvider` the command sees; `.Tenant(tenantId)` sets the tenant the command runs in.
+- **Services.** Register fakes in `_scenario.Services` before the first use. A scenario extender (`ICommandScenarioExtender`) can publish helpers through `_scenario.Context`; the Chronicle package uses this for `Given`, `EventScenario`, `EventLog`, `EventSequence` and `EventRoutes`.
 
 When the spec comes from a Screenplay slice, map it directly: `given <Event>` becomes `.Events(...)`, `given readmodel` becomes `.ReadModel(...)`, and `then <Event>` becomes an appended-event assertion with a predicate. Assert every value the slice names and nothing it does not mention.
+
+## Run and inspect
+
+| Member | Use |
+| --- | --- |
+| `await Execute(command)` | Run the full pipeline once; accepts a `CancellationToken` |
+| `await Validate(command)` | Run the pipeline filters only: no argument resolution, `Provide()`, `Handle()` or commit. Capture and assert the returned result directly |
+| `LastResult` | The result of the most recent `Execute`; `Validate` does not update it |
+| `Operations` | Snapshot of the operation invocations the command started |
+| `await DisposeAsync()` | Release the scenario and its services |
+
+Use `Execute` to prove that submitting a command is refused and appends nothing. The appended-event helpers inspect the last execution, not a validation-only call.
 
 ## Assert the reason, not only the refusal
 
@@ -27,6 +55,10 @@ When the spec comes from a Screenplay slice, map it directly: `given <Event>` be
 | `ShouldBeRejected(reason)` | A validation message equals the reason exactly |
 | `ShouldBeAuthorized()` / `ShouldNotBeAuthorized()` / `ShouldBeDenied()` | The caller was, or was not, authorized |
 | `ShouldHaveExceptions()` / `ShouldNotHaveExceptions()` | An exception was, or was not, captured |
+
+A concurrency conflict at commit surfaces as a validation result with reason `ConcurrencyViolation`: assert `ShouldHaveValidationErrorBecauseOf(ValidationResultReason.ConcurrencyViolation)`. Provoking one in a command scenario is framework verification, for an explicit need only (see Seeding before the act). For a command with a typed response, assert on the result's `Response` directly.
+
+A repository can strengthen every result assertion in one place: a class implementing `ICommandResultAssertionPolicy` with a public parameterless constructor is discovered automatically, and its `OnAssertionPassed(assertion, result)` runs after each built-in assertion passes; it may throw to fail it, never turn a failure into a pass. Use it for a house rule such as "a rejection must name its member".
 
 Three false greens to rule out:
 
@@ -44,9 +76,14 @@ These return `Task`; await each one.
 
 | Assertion on the scenario | Passes when |
 | --- | --- |
-| `ShouldHaveAppendedEvent<TCommand, TEvent>(id, e => ...)` | The captured appends contain a `TEvent` for that source matching the predicate; use a fresh source or baseline to exclude seeded matches |
+| `ShouldHaveAppendedEvent<TCommand, TEvent>(id)` | The captured appends contain a `TEvent` for that source |
+| `ShouldHaveAppendedEvent<TCommand, TEvent>(id, e => ...)` | The same, matching the predicate; use a fresh source or baseline to exclude seeded matches |
+| `ShouldHaveAppendedEventsInOrder(first, second)` | The last `Execute` appended exactly these events in this order |
+| `ShouldHaveAppendedEventsInAnyOrder(first, second)` | The last `Execute` appended exactly these events in any order |
 | `ShouldNotHaveAppendedEvents()` | The last `Execute` appended nothing to any source |
+| `ShouldNotHaveAppendedEvents(id)` | It appended nothing to that source |
 | `ShouldHaveTailSequenceNumber(expected)` | The highest captured sequence number equals `expected`; numbering starts at 0, so one event gives 0 |
+| `ShouldHaveCompletedStream(eventStreamType, eventStreamId)` | The command completed that stream; an overload takes a `ClosedStreamScope` |
 
 Always pass the source ID: an event appended to the wrong source is the defect a returned object hides.
 
@@ -56,4 +93,67 @@ Always pass the source ID: an event appended to the wrong source is the defect a
 2. Run the scenario with a fake for the adapter and assert the calls the fake received.
 3. Force a real rejection at commit, such as a seeded constraint conflict, and assert the compensation.
 
-`_scenario.ShouldHaveExecutedOperation<T>()` and `ShouldHaveCompensatedOperation<T>()` prove that `Execute()` or `Compensate()` returned for at least one operation of that type. They do not prove the remote system undid anything; assert that on the fake.
+On the `CommandResult`, `ShouldHaveExecutedOperation<T>()` and `ShouldHaveCompensatedOperation<T>()` prove that `Execute()` or `Compensate()` returned for at least one operation of that type. They do not prove the remote system undid anything; assert that on the fake. `ShouldHaveNoOperationInvocations()` asserts that no operation was started.
+
+## Check authorization without executing
+
+`CommandAuthorization` evaluates a command's authorization declaration for an explicit principal with Arc's real authorization and policy runtime, without running the pipeline. Pass a service-provider scope that has the application's authorization services registered.
+
+```csharp
+var result = await CommandAuthorization.For<HoldParcel>(scope.ServiceProvider, dispatcher);
+
+result.ShouldBeAuthorized();
+```
+
+| Call | Use |
+| --- | --- |
+| `CommandAuthorization.For<TCommand>(services, principal)` | Evaluate the declaration alone |
+| `CommandAuthorization.For<TCommand>(services, principal, command)` | Evaluate with a command instance, for policies that read it |
+| `CommandAuthorization.ForContext<TCommand>(services, principal, context)` | Evaluate with a prepared `CommandContext` |
+| `ShouldBeAuthorized()` / `ShouldBeDenied()` | The caller satisfies / fails the declaration |
+| `ShouldBeUnsupported()` | The boundary cannot be evaluated standalone, such as a named authentication scheme; prove it through the HTTP host. Unsupported is not a denial |
+
+The result also exposes `Outcome` (`Authorized`, `Denied`, `Unsupported`), `ReasonCode` (set when unsupported) and a `Message` safe to print. Use it for a matrix of roles and policies across commands; keep one pipeline scenario per command to prove authorization actually gates execution.
+
+## Check wiring across all commands
+
+A scenario proves one invocation. `CommandWiring` checks every command's declarations against the application's configured, scoped service provider, so a `Handle()` dependency or a discoverable validator's constructor dependency that is not registered fails one spec instead of surfacing at run time.
+
+```csharp
+CommandWiring.ShouldBeExecutableIn(scope.ServiceProvider, typeof(HoldParcel).Assembly);
+```
+
+`CommandWiring` is in `Cratis.Arc.Testing.Commands`; no host is needed. Build a root provider with the application's ordinary registrations plus `ITypes`, the application's type universe: the one an Arc host registers, or in a plain spec a substitute whose `FindMultiple(typeof(IDiscoverableValidator<>))` returns the application's discoverable validators. Without `ITypes` the check reports a discovery problem instead of checking validators. `ChronicleCommandWiring` (`Cratis.Arc.Chronicle.Testing.Commands`) also needs the application's `IClientArtifactsProvider`. Create a scope in `Establish`, pass `scope.ServiceProvider`, and dispose the scope and root in `Destroy`.
+
+| Call | Use |
+| --- | --- |
+| `CommandWiring.ShouldBeExecutableIn(services, assemblies)` | Check every concrete command in those assemblies |
+| `CommandWiring.ShouldBeExecutableOf(services, commandTypes)` | Check named command types |
+| `CommandWiring.FindWiringProblems(services, commandTypes)` | Return the problems instead of throwing |
+| `ChronicleCommandWiring.` same three | Use instead when commands take Chronicle read models, event sources or decision reads as `Handle()` parameters |
+| `CommandWiring` overloads taking `CommandWiringOptions` | Pass `new CommandWiringOptions { Rules = [...] }` with an `ICommandWiringRule` for a custom parameter resolver the check would otherwise report; the first applicable rule owns a parameter |
+
+- A failed check throws `CommandsAreNotExecutable`; its `Problems` (also what `FindWiringProblems` returns) each carry `CommandType`, `Member`, `Parameter`, `Category`, `Guidance` and `Cause`. Follow the guidance; an empty selection or an assembly without commands is reported, never passed silently.
+- An `ICommandWiringRule` declares `CoveredResolverTypes` and implements `Inspect(CommandWiringParameter)`, returning `CommandWiringVerdict.NotApplicable`, `CommandWiringVerdict.Supported`, or `new CommandWiringVerdict(true, category, guidance)` for a failure. It inspects metadata only; it never calls the resolver.
+- It does not construct commands or run `Handle()`, `Provide()`, authorization or validation rules. Dependency factories and validator constructors do run: register test doubles for services whose activation has external effects.
+- Passing proves declarations and activation, not behaviour, authorization or validation results; keep the command scenarios for those.
+- A value only known per invocation, such as a `Provide()` result or a context-dependent generated value, is reported as needing context, not as proven.
+
+## Setup errors and their fixes
+
+Each of these means the arrangement is wrong; fix the spec, never catch or assert them. The table lists the ones thrown to the spec from the named call. A wrong pin surfaces differently: it is found while the command runs, so `Execute` returns an unsuccessful `CommandResult` carrying the message in `ExceptionMessages` instead of throwing, as for `GeneratedValueNotPinned`.
+
+| Thrown | Cause | Fix |
+| --- | --- | --- |
+| `ScenarioPrincipalMustBeConfiguredBeforeInitialization` | `WithPrincipal`, `WithClaims` or `Unauthenticated` after the first `Execute` or `Validate` | Set the caller in `Establish`; use a new scenario for another caller |
+| `ScenarioClockMustBeConfiguredBeforeInitialization` | `Clock(...)` after the first `Execute` or `Validate` | Set the clock in `Establish` |
+| `GeneratedValuesMustBePinnedBeforeExecution` | `PinGeneratedValue` or `AllowGeneration` after the first command executed | Pin in `Establish` |
+| `GeneratedIdentifierCollisionRequiresDecisionReads` | A pinned guarded generated identifier also has seeded events, in a scenario that is not in decision mode | Call `EnableDecisionReads()` on the new scenario before seeding and pinning (see [csharp-decision-reads.md](csharp-decision-reads.md)) |
+| `PinnedPerStreamReadModelIsNotSupported` | `.ReadModel(instance)` for a per-stream model | Seed `.OnRoute(route).Events(...)` instead |
+| `RoutedEventSeedingRequiresDecisionReads` | `.OnRoute(route).Events(...)` in a scenario that is not in decision mode | Seed the event without a route on its own event source, or declare the guarded read on the command |
+| `EventsMustBeSeededBeforeExecution` | In decision mode, `Given...Events(...)` was called while the command was executing | Seed in `Establish` |
+| `PriorEventCouldNotBeSeeded` | In decision mode, the store refused a seeded event, for example on a constraint | Seed history the application could really have produced |
+
+| On the failed result | Cause | Fix |
+| --- | --- | --- |
+| `PinnedGeneratedValueHasWrongType` | The pinned value is not an instance of the generated parameter's type | Pin a non-null value of the declared type, such as the concept rather than its primitive |

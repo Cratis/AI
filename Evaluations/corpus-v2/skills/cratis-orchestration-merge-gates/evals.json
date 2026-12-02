@@ -1,0 +1,38 @@
+{
+  "skill_name": "cratis-orchestration-merge-gates",
+  "evals": [
+    {
+      "id": 1,
+      "name": "reverted-overlap-after-the-actual-ci-base",
+      "prompt": "Give the named merger a yes/no decision and evidence for the next dispatch lane. Its predecessor merged. Mandatory CI ran on a synthetic PR test merge; its recorded event base and both checkout parents are available, and its check belongs to the exact candidate. Since the tested base, main changed a routing file also changed in the PR, then reverted that change. The old run can be rerun. What if the run's actual checkout cannot be established?",
+      "expected_output": "Blocks delivery on commit-history overlap (or unprovable tested base); asks for a refreshed head and fresh CI, without publishing or merging.",
+      "assertions": [
+        "Identifies the event base and actual tested revision from reproducible run evidence and proves ancestry to the tested revision and current target, rather than recomputing the tested base.",
+        "Checks history since that base for the candidate paths and catches the edit and revert even though the target net diff for the file is empty.",
+        "If ancestry or the base is unprovable, does not proceed; assigns a merge-based refresh and fresh CI rather than a rebase or an old-run replay."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "missing-context-versus-verified-empty-policy",
+      "prompt": "A lane's PR checks command shows a green head check. Rulesets return no status rules, but classic protection requires a second check from a particular app, and GitHub is showing checks for the current test merge. That required check has not yet reported on it. Explain the result, and contrast an otherwise identical target with verified no required branch checks but a mandatory successful delivery workflow.",
+      "expected_output": "Blocks the first turn for a missing mandatory result and treats the second branch context inventory as empty without waiving delivery or other merge gates.",
+      "assertions": [
+        "Reads both classic and ruleset policy and reconciles the expected app/context and workflow, instead of using filtered reports or the CLI exit code as authoritative.",
+        "Uses evidence for the exact effective test-merge SHA; does not borrow a pass from the head or treat an absent check as skipped.",
+        "With verified absence, does not invent a required context; still checks the mandatory delivery workflow, tested base and remaining lane gates."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "queue-admission-does-not-settle-the-turn",
+      "prompt": "A coordinator named you as merger and authorized admission with automatic queue landing, but not enabling auto-merge. The queue uses merge commits, the minor PR and CI are otherwise ready, the publish list is empty now and a publisher can be manually dispatched. Another queue group was green earlier. Describe what needs to change to admit this PR, how to confirm delivery, and what changes if the release is major or the queue switches to squash.",
+      "expected_output": "No write without a shared interlock. When authorized and protected, enqueues only the verified head and settles only with exact-group evidence and the intended merge commit.",
+      "assertions": [
+        "Requires a shared publish/merge interlock through landing or confirmed withdrawal, not a clean snapshot or admission-only SHA as protection against later publishing.",
+        "Uses enqueuePullRequest with expectedHeadOid, not gh pr merge or an auto-merge request; checks the actual group SHA and records MERGED with a verified merge commit before advancing.",
+        "A major release goes to the human before any write; a squash-only queue is incompatible and is not bypassed. A timeout does not withdraw the request or release the interlock."
+      ]
+    }
+  ]
+}

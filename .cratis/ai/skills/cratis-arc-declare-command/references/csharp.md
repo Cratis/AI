@@ -2,110 +2,336 @@
 
 ## Contents
 
-- Read state to make a decision
-- When the server allocates the ID
+- The default: a command with `Handle`
 - What `Handle` may return
-- Which event source the command targets
-- `Provide`, generated values and context
-- What the audit record keeps
+- Dependencies and `Provide`
+- Current state as a parameter
+- Server-generated values
+- Route, discovery and transport
+- Input binding
+- Command context
+- Consume a returned value on the server
+- Policy gates and pipeline extensions
+- Common mistakes
+- Analyzers
+- Not supported in this SDK
 
-Prerequisite: the `Cratis` package, or `Cratis.Arc` alone for a command that records no event.
+Prerequisite: the `Cratis.Arc` package (or `Cratis`, which adds the Chronicle integration). `[Command]` and `[ProtocolOnly]` are in `Cratis.Arc.Commands.ModelBound`: write `using Cratis.Arc.Commands.ModelBound;` in every command file unless the project references the `Cratis` package, which supplies it as a global using. Names in the examples are illustrative. In an ASP.NET Core host call `builder.AddCratisArc()` before `builder.Build()` and `app.UseCratisArc()` before `app.Run()`. For Arc with Chronicle use `builder.AddCratis()` and `app.UseCratis()` instead.
 
-Keep the ID in the request when the caller already owns it. Put this command in `Features/Authors/Registration/RegisterAuthor.cs`. Use the existing `AuthorId` from `Library.Features.Authors` and `AuthorRegistered` from the command's namespace. `Cratis` supplies the framework global usings. Without those global usings, import `Cratis.Arc.Commands.ModelBound` for `[Command]`.
+## The default: a command with `Handle`
+
+A command is a record marked `[Command]` with one public instance `Handle()` method. Arc discovers it, exposes it over HTTP POST, and runs it through the command pipeline. Put it in the slice that owns the change.
 
 ```csharp
-namespace Library.Features.Authors.Registration;
+using System;
+using Cratis.Concepts;
+using Cratis.Arc.Commands.ModelBound;
+
+namespace Shop.Carts.AddingItems;
 
 [Command]
-public record RegisterAuthor(AuthorId Id, string Name)
+public record AddItemToCart([property: System.ComponentModel.DataAnnotations.Key] CartId CartId, Sku Sku, Quantity Quantity)
 {
-    public AuthorRegistered Handle() => new(Name);
+    public CartLineId Handle(ICartService carts) => carts.AddItem(CartId, Sku, Quantity);
 }
+
+public record CartId(Guid Value) : ConceptAs<Guid>(Value);
+public record CartLineId(Guid Value) : ConceptAs<Guid>(Value);
+public record Sku(string Value) : ConceptAs<string>(Value);
+public record Quantity(int Value) : ConceptAs<int>(Value);
+public interface ICartService { CartLineId AddItem(CartId cart, Sku sku, Quantity quantity); }
 ```
 
-Use the shared `AuthorId` record, which derives from `EventSourceId<Guid>`; don't redeclare it in the command. Arc selects the event source by property type, so the single `AuthorId` property identifies the author's history in any constructor position. In this event-sourced state change, `Handle()` decides which fact to record. Return the accepted name in the event; the Arc pipeline with Chronicle appends it once.
+- The record's properties are the request body; use concepts (`ConceptAs<T>`) rather than primitives. Arc serializes a concept as its underlying value.
+- `Handle` may be synchronous or return `Task`, `Task<T>` or `ValueTask<T>`. Follow the collaborator's actual signature: call a synchronous method synchronously, and `await` only what returns a task. Do not invent an asynchronous overload or a `CancellationToken` parameter the collaborator does not declare.
+- Parameters of `Handle` are resolved from the command's service scope; register the services in the host as usual.
+- One command type has exactly one handler; a second fails startup with `MultipleCommandHandlersForSameCommandType`.
 
-For a command that already uses an ordinary concept or primitive as its identity, mark that one positional member `[property: Key]` using `Cratis.Chronicle.Keys`. A property named `Id` alone does not select the event source. `EventSourceId` is a type, not an attribute.
+Decide where each part of the work goes before writing `Handle`:
 
-**Two candidate IDs:** if `BookId` and `BorrowerId` both derive from `EventSourceId<Guid>`, don't let property order decide where `BookLent` lands. For book-owned history, use `Cratis.Chronicle.Events`:
+| Need | Put it in |
+| --- | --- |
+| Look up data the decision depends on | `Provide()`, received as a `Handle` parameter |
+| Refuse because of that data | `Result<T, ValidationResult>` from `Provide` or `Handle` |
+| The one change the command is named for | `Handle`, through the owning service or a returned event |
+| A further side effect (audit entry, notification, external call) | A returned `ICommandOperation`, in a tuple beside the response |
 
-```csharp
-[Command]
-public record LendBook(BookId BookId, BorrowerId BorrowerId) : ICanProvideEventSourceId
-{
-    public EventSourceId GetEventSourceId() => BookId;
-    public BookLent Handle() => new(BorrowerId);
-}
-```
-
-In the command scenario, use different IDs and assert the single append is to the book, not the borrower. This tests ownership, not the handler's field copy.
-
-When the command uses an event source definition, declare `[EventSource<T>]` on the command so Arc resolves the route before `Handle`. Choose per-event routing only when an individual append targets a different source or stream. Return `new EventForEventSourceId(id, fact) { EventSource = typeof(OtherDefinition), EventStream = "Archive" }` for an event that targets the declared `Archive` stream on a different definition. Set only `EventStream` to select a different stream on the command’s definition. Neither override changes the route used to load command dependencies.
-
-## Read state to make a decision
-
-Inject the read model into the validator constructor to refuse with a message, or into `Handle` to build the event. Under `On`, both reads guard the append. `[LookUpBy]` selects the read, not the append. For a book-owned `CreditAuthor` command, read the author by `AuthorId`:
-
-```csharp
-public AuthorCredited Handle([LookUpBy(nameof(CreditAuthor.AuthorId))] Author author) =>
-    new(AuthorId, author.Name);
-```
-
-`LookUpBy` is in `Cratis.Arc.Commands`. Finding the author does not authorize changes to the book. A per-stream model follows the command's route, not `LookUpBy`. For a caller-derived, related, computed, or optional key, protect the decision with the Chronicle guard. Don't bypass the guard with a raw MongoDB or `IReadModels` read in `Provide`.
-
-## When the server allocates the ID
-
-Choose this when the Library, not the caller, allocates the ID. In `Features/Authors/AuthorId.cs`, add `IGeneratable<AuthorId>` (from `Cratis.Concepts`) to the existing declaration: `public record AuthorId(Guid Value) : EventSourceId<Guid>(Value), IGeneratable<AuthorId>`. Keep its existing `New()` factory and replace the command with:
-
-```csharp
-namespace Library.Features.Authors.Registration;
-
-[Command]
-public record RegisterAuthor(string Name)
-{
-    public (AuthorId, EventForEventSourceId) Handle([GeneratedValue] AuthorId authorId) =>
-        (authorId, new EventForEventSourceId(authorId, new AuthorRegistered(Name)));
-}
-```
-
-Arc calls `AuthorId.New()` for the generated parameter and uses the parameter name as the capture name. Specify an explicit name only when the capture name must stay stable independently of the parameter name. The wrapper addresses the event to that ID; the first tuple item returns it to the caller. If the caller does not need the ID, return only the wrapper. Check `IsSuccess` before using the response. In the backend spec, import `Cratis.Arc.Testing.Commands` and insert `scenario.PinGeneratedValue("authorId", id);` before execution. Supply the fixed `AuthorId id` used by the append assertion.
+To record events instead of calling a service, read [Chronicle commands](csharp-chronicle.md). To decide from the raw events of a stream or through an aggregate root, read [decide from event history](csharp-history.md). To expose a command from an MVC controller, read [controller commands](csharp-controller.md).
 
 ## What `Handle` may return
 
-| Return | What Arc does |
+The pipeline classifies the returned value. Values it consumes on the server never reach the caller.
+
+| `Handle` returns | What the pipeline does |
 | --- | --- |
-| `void` or `Task` | No response; a task is awaited. |
-| An event, or a collection of events | Appended once to the command's event source. Not sent to the caller. |
-| `EventForEventSourceId` | Appended to the source the wrapper names, whatever the command's own target is. |
-| `ICommandOperation` | Executed on the server; never the response. |
-| Any other value | Becomes the response. |
-| A tuple | Each non-null element is handled on its own; at most one unhandled element becomes the response. |
+| `void`, `Task` | No response. |
+| `T`, `Task<T>`, `ValueTask<T>` | A value no handler consumes becomes `CommandResult<T>.Response`. |
+| One `ValidationResult` (`Cratis.Arc.Validation`) | Makes the ordinary handler result invalid, even at warning or information severity. A collection is not a supported refusal. |
+| `ICommandOperation` | Executed on the server after `Handle`; never the response (`cratis-arc-declare-operation` skill). |
+| `CommandOperations` | An explicit ordered batch of operations, possibly empty. |
+| An event, a collection of events, `EventForEventSourceId` | Appended by the Chronicle integration (see [Chronicle commands](csharp-chronicle.md)). |
+| `Result<TSuccess, TError>` (`Cratis.Monads`), a `OneOf` wrapper | The active alternative is processed by these same rules. Nested wrappers work. |
+| A tuple | Every non-null element is classified on its own; at most one unconsumed element becomes the response. |
 
-Two unhandled tuple elements produce an exception-bearing result, not a two-field response: return one record instead. Declare an operation in the return type so its handling is evident.
+```csharp
+[Command]
+public record ApplyDiscountCode(CartId CartId, DiscountCode Code)
+{
+    public Result<DiscountApplied, ValidationResult> Handle(IDiscounts discounts) =>
+        discounts.Find(Code) is { } discount
+            ? new DiscountApplied(CartId, discount.Percentage)
+            : ValidationResult.Error("The discount code is not valid.", [nameof(Code)]);
+}
+```
 
-## Which event source the command targets
+A further side effect is returned, not performed in `Handle`. Pair the response with an operation in a tuple; Arc sends the first to the caller and executes the second in the pipeline:
 
-1. `ICanProvideEventSourceId` wins.
-2. Otherwise the first public property that is an `EventSourceId`, derives from `EventSourceId<T>` or carries Chronicle's `[Key]`. A typed property is not preferred over a `[Key]` property, and several candidates never form a composite key: declare exactly one.
-3. With no candidate Arc generates a new identity, which suits creation only.
+```csharp
+public record RecordCartEmptied(CartId CartId) : ICommandOperation
+{
+    public void Execute(IAuditTrail audit) => audit.CartEmptied(CartId);
+}
 
-`[Key]` from `System.ComponentModel.DataAnnotations` is not Chronicle's `[Key]` and selects nothing. A returned `EventSourceId` addresses the returned events and becomes the response, but it arrives after dependencies were loaded: it never reloads a read model or retargets an aggregate. A returned raw `Guid` is only a response.
+[Command]
+public record EmptyCart(CartId CartId)
+{
+    public (CartEmptied, RecordCartEmptied) Handle() =>
+        (new CartEmptied(CartId), new RecordCartEmptied(CartId));
+}
+```
 
-### Stream routing and completion
+`ICommandOperation` is in `Cratis.Arc.Commands`; `Execute` takes its services as parameters and follows their signatures (`cratis-arc-declare-operation` skill). Use a response value handler instead only when many commands return the same server-consumed type (see "Consume a returned value on the server").
 
-Source identity, stream selection and concurrency are separate decisions. Use `[EventStreamId("{A}:{B}")]` for a stream ID from command properties `A` and `B`; use `ICanProvideEventStreamId` instead when code must compute it. Combining a valued attribute (even a template) and the provider throws `AmbiguousEventStreamId`.
+- A single `ValidationResult` on the ordinary response path refuses the command. An error-named record in a `Result` is plain response data and leaves the command successful.
+- With a compiler supporting native unions, `public readonly union DiscountOutcome(DiscountApplied, ValidationResult);` can be the declared return type. Only the active case is processed; declare nameable closed alternatives so the generator can emit metadata and the typed accessor. This does not enable union request binding or native-union `Provide`.
+- Return `new CommandOperations([reserveStock, notifyWarehouse])` for two ordered `ICommandOperation` values, not a bare array. With operations present, validation collections are control values rather than response candidates.
+- Two unconsumed tuple elements produce an exception-bearing result (`MultipleUnhandledTupleValues`), not a two-field response: return one record.
+- A `null` return supplies no response. Never return `null` or an empty collection to signal a refusal.
+- `ValidationResult.Information(...)`, `.Warning(...)` and `.Error(...)` take a message and optional member names.
 
-For an application-defined `AuthorHistory` event source with an `Edition` stream, derive the route with `var route = routes.For<AuthorHistory>("Edition").WithStreamId("first");`, where `routes` is `IEventRoutes` from `Cratis.Arc.Chronicle.Streams`. Use `IStreamReads.Stream(authorId, route)` to guard that exact stream, or `StreamType(authorId, route)` to guard every stream of that type for that source. Only one exact stream scope is available per source ID. Return `route.Route(authorId, fact)` to create an `EventForEventSourceId` with explicit routing that overrides the command context.
+## Dependencies and `Provide`
 
-Return `CompleteStream` (for example `route.Complete()`) to close a non-default stream. Arc commits events first and completes separately. A declared source key, source provider or returned source ID scopes completion to that source; without one, completion applies across sources. For two authors with stream `Edition/first`, let a close command declare the first author's ID and return `route.Complete()`; verify a later append there is refused and the second author's stream still accepts writes. If completion fails after commit, retry completion alone; do not append the events again.
+Add `Provide()` when the decision needs data fetched first: `Provide` loads, `Handle` decides from what it is given. Prefer it to loading inside `Handle` or a validator whenever loaded state drives the decision, so `Handle` can be exercised with plain values. `Provide` runs after authorization, validation and filters pass, and before `Handle`; it never runs for a validate-only request. Its return value is matched to `Handle` parameters by type.
 
-## `Provide`, generated values and context
+```csharp
+[Command]
+public record ApplyShippingRate(CartId CartId, PostalCode Destination)
+{
+    public Result<ShippingRate, ValidationResult> Provide(IShippingRates rates) =>
+        rates.Find(Destination) is { } rate
+            ? rate
+            : ValidationResult.Error("We do not ship to that destination.", [nameof(Destination)]);
 
-- `Provide()` runs after filters succeed and passes its result into `Handle()`. It prepares a dependency; it does not add a response value, and it must not replace a caller-keyed or protected read.
-- A `[GeneratedValue]` identity is guarded: the whole event source has to be empty when returned events or the command's unit of work target it. The guard does not cover an immediate event-log append, an external store or an ID the client supplied. Keep returning events; use `[GeneratedValue(Freshness = GeneratedValueFreshness.Unguarded)]` only for a destination that is meant to exist already.
-- Arc validates a generated value after successful `Provide()` and before capture, including warning-level failures. `GeneratedValueRejected` is a server-generation fault, not a caller field refusal. Do not log or return the rejected value, including through validation message templates. Capture names are stable and case-sensitive. Pin an invalid generated value in a scenario and assert an exceptional result with no capture for that name; separately send invalid input and assert a field validation result without inspecting or logging the rejected value.
-- Take the time from `CommandContext.ReceivedAt` and the caller from the pipeline rather than `DateTimeOffset.UtcNow`, so a scenario can fix them.
+    public ShippingRateApplied Handle(ShippingRate rate) => new(CartId, rate.Amount);
+}
+```
 
-## What the audit record keeps
+When nothing can be missing, return the value directly (`public ShippingRate Provide(IShippingRates rates) => rates.For(Destination);`). `Provide` is synchronous or asynchronous to match the lookup it calls: return `Task<T>` and take a `CancellationToken` only when that lookup is itself asynchronous.
 
-Arc copies public command values into each event's causation, separately from the event itself. `[PII]` and `[NotAudited]` on a top-level command property keep the value out. Exclusion is not recursive: mark the containing property or the command when nested data is sensitive. Encrypting the event property does not remove the command value from causation. Never store a password or token as a reversible event value.
+| `Provide` returns | Effect |
+| --- | --- |
+| A value, `Task<T>`, `ValueTask<T>` | Passed to the `Handle` parameter of that type. |
+| A tuple | Each element feeds the parameter of its type. |
+| `ValidationResult.Error(...)`, typically through `Result<T, ValidationResult>` | The command is refused as invalid; `Handle` does not run. |
+| An `AuthorizationResult` that is not authorized | The command is refused as unauthorized. |
+| `IEnumerable<ValidationResult>` or a `CommandResult` | Merged as control feedback, not a handler argument. Unauthorized, exception or blocking validation feedback stops execution; nonblocking feedback is dropped. |
+| Throws | The result carries the exception. |
+
+- `CancellationToken` is supplied by Arc in both methods, never from dependency injection: the request-aborted token over HTTP, or the token the in-process caller passed.
+- `Provide` prepares input; it is not a response and not a place for writes. Keep the write in `Handle`, in a returned operation or in a returned event.
+- A provided value that no `Handle` parameter consumes is a mistake.
+- For a value many commands need, register a scoped service and take it as a parameter instead of repeating `Provide`.
+
+## Current state as a parameter
+
+A read model whose storage integration can load it by key may be a parameter of the validator constructor, `Provide` or `Handle`; Arc loads it once per command by the command key and shares the instance.
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+
+[Command]
+public record ChangeQuantity([property: Key] CartLineId Id, Quantity Quantity)
+{
+    public Task Handle(CartLine line, ICartLines lines) => lines.Replace(line with { Quantity = Quantity });
+}
+```
+
+- **Command key.** Mark one property with `[Key]` from `System.ComponentModel.DataAnnotations`, or implement `ICanProvideKeyForCommand.GetKey()` for a computed key. A property named `Id` alone is not a key. Only the first `[Key]` property is used. An event-sourced command selects its event source differently (see [Chronicle commands](csharp-chronicle.md)).
+- **Absence.** A nullable parameter receives `null` for a valid key with no record. A non-nullable parameter makes the state required: a missing record refuses the command as invalid before the code runs.
+- **Another key.** `[LookUpBy(nameof(MoveLine.TargetCartId))]` on the parameter (`Cratis.Arc.Commands`) loads that model by the named command property instead of the command key. For state owned by the caller rather than named in the request, use `[LookUpBy<CallerSubject>]` (the caller's `sub` claim). For another claim derive from the abstract `CallerClaim`, e.g. `public sealed class CallerTenant() : CallerClaim("tenant_id");`, and use `[LookUpBy<CallerTenant>]`: the key is the single distinct nonempty value of that exact claim type; an anonymous or system caller, or no value, counts as missing, and several distinct values as ambiguous. For any other source implement a stateless `IReadModelKeyProvider` whose `Resolve(ReadModelKeyContext)` returns `ReadModelKeyLookup.Found(key)`, `Missing` or `Ambiguous`. Never invent a client-supplied property for it.
+- To contribute an integration-wide key convention, implement `ICanResolveKeyForCommand.Resolve(object command)`, e.g. `command is MoveLine move ? move.LineId.ToString() : null`. Custom resolvers precede the default; first nonempty key wins.
+- Under effective Chronicle read protection `On`, `[LookUpBy(nameof(line), nameof(CartLine.CartId))] Cart cart` takes its key from the sibling protected `CartLine line` parameter. Both reads are guarded. Use `[ProtectedDecision]` on a command that requires guarded decision reads; mark an advisory parameter `[Unprotected("display only")]` only if it cannot affect the decision.
+- Which store loads the parameter is decided by the integration that owns the read model type (Chronicle, Entity Framework Core, MongoDB); nothing is registered per command. Only when writing an integration for another store, implement `ICanResolveReadModelForCommand` (`ReadModelTypes`, `Ownership`, `Resolve(Type readModelType, CommandContext commandContext)` returning `null` when nothing exists for the key) and register it with `services.AddReadModelsForCommand(resolver)`. `ReadModelForCommandOwnership.Declared` claims its types even when another provider resolves them; `Fallback` claims only types nothing else resolves.
+- Never return `null` or a nullable event to express "the record is missing": check the nullable parameter and return a `ValidationResult` failure instead.
+- Sharing the instance is not a lock or a freshness guarantee. Protect a rule that must hold under concurrent writes with a storage constraint, a conditional write, or the Chronicle decision guard (`cratis-chronicle-protect-decision` skill).
+
+Failures when the state cannot be loaded. The first two are client-input failures (HTTP 400, reason `ValidationResultReason.DependencyUnavailable`, a generic message that does not name the read model type); the rest are defects in the application and surface as server errors.
+
+| Failure | Cause | Fix |
+| --- | --- | --- |
+| `ReadModelDoesNotExistForCommand` | Non-nullable read-model parameter; the key resolved but no record exists. | Intended when the record is required. Make the parameter nullable when absence is valid. |
+| `UnableToResolveReadModelFromCommandContext` | The command carries no usable key. | Declare the command key (or the event source identity for a Chronicle command). |
+| `CannotResolveCommandDependency` | A non-nullable `Handle` or `Provide` parameter that is not a registered read model resolved to nothing. | Register the service, or make the parameter nullable. |
+| `CannotResolveValidatorDependency` | The same for a validator constructor parameter. | Register the service, or make the parameter nullable. |
+| `AmbiguousReadModelLookup` | Chronicle read model: several command properties have the model's key type. | Select one with `[LookUpBy(nameof(...))]`. |
+| `InvalidLookUpBy` | `[LookUpBy]` names a missing property, sits on a non-read-model parameter, combines the property and provider forms, or `Provide` supplies a value for a caller-keyed parameter. | Use exactly one lookup form on a read-model parameter and let Arc load it. |
+| `CommandReadModelKeysMissing` | Chronicle read model: the generated key metadata for the command or read model is absent while generated metadata is required. That is the default, and always the case where dynamic code is unavailable. | Enable the Arc source generator in the project that declares the type. Setting `ReadProtection:RequireGeneratedMetadata` to `false` instead falls back to reflection with a warning, only on a runtime that supports dynamic code. |
+| `ProtectedReadModelKeyAccessorMissing` | Chronicle read protection: a key is a custom record or class (not a scalar, concept or tuple) that the source generator could not describe, for example a partial or external type. | Before the host starts, call `ProtectedReadModelKeyAccessors.Register<WarehouseKey>(new(nameof(WarehouseKey.Warehouse), key => key.Warehouse), new(nameof(WarehouseKey.Section), key => key.Section))` (`Cratis.Arc.Chronicle.ReadModels`) with every public readable instance property, once per concrete type. Prefer a concept or scalar key. |
+
+A spec that only asserts "the command was refused" also passes on `DependencyUnavailable`, where no rule ran. Assert the specific rule failure.
+
+To catch an unregistered `Handle` or validator-constructor dependency for every command before anything invokes it, add a command wiring check over the command assembly (`cratis-specifications-exercise-backend` skill). It needs no host and runs no command.
+
+## Server-generated values
+
+Let the server allocate a value only when the application, not the caller, owns it. The value type declares how it is made by implementing `IGeneratable<TSelf>` (`Cratis.Concepts`) with a static `New()`; the command asks for it as a `Handle` parameter.
+
+```csharp
+public record CartId(Guid Value) : ConceptAs<Guid>(Value), IGeneratable<CartId>
+{
+    public static CartId New() => new(Guid.NewGuid());
+}
+
+[Command]
+public record OpenCart(CustomerId Customer)
+{
+    public CartId Handle([GeneratedValue] CartId cartId, ICartService carts)
+    {
+        carts.Open(cartId, Customer);
+        return cartId;
+    }
+}
+```
+
+- The value is a parameter, not a command property, so it is absent from the request body and from the generated proxy.
+- Implement `IGeneratableInContext<TSelf>` (`New(GenerationContext context)`) when the strategy needs the command's received time or tenant; Arc then always calls the context form.
+- The capture name defaults to the parameter name. Pass a name (`[GeneratedValue("cart")]`) only when scenarios must survive a parameter rename; names are case-sensitive and unique per command.
+- Arc generates after `Provide` allows the command to continue, then validates the value against its concept rules. Any failing rule, at any severity, is a server fault (`GeneratedValueRejected`), not a caller refusal. Never log the rejected value.
+- `CommandContext.GeneratedValues.Get<CartId>("cartId")` reads a capture.
+- With the Chronicle integration a generated identity is guarded: the event source must be empty when events are appended to it. Use `[GeneratedValue(Freshness = GeneratedValueFreshness.Unguarded)]` only for a destination that is meant to exist already.
+- Generation does not make a command idempotent. Keep caller-selected references as command properties.
+
+## Route, discovery and transport
+
+The route is derived from the namespace and type name under the `api` prefix. `ArcOptions.GeneratedApis` changes the convention for the whole host: `RoutePrefix` (default `api`), `SegmentsToSkipForRoute` (default zero), and `IncludeCommandNameInRoute` (default true). For example, `builder.AddCratisArc(options => options.GeneratedApis.RoutePrefix = "service")` changes the prefix for generated routes.
+
+| Attribute | Effect |
+| --- | --- |
+| `[Path("/api/carts/open")]` (`Cratis.Arc.Queries.ModelBound`) | Literal route for this command and its `/validate` sibling. Not prefixed, not inherited, no route templates, no trailing `/`. Use only when the derived route is wrong. |
+| `[ExcludeFromDiscovery]` (`Cratis.Arc`) | Hides the command from the command catalog and OpenAPI. The endpoint stays callable; it is not a security boundary. Inherited. |
+| `[ProtocolOnly]` | No HTTP execute or validate route, no catalog entry, no generated proxy. The command still runs through the full pipeline in-process and from protocol adapters. Not inherited, not an authorization bypass. |
+| `[EndpointGroup("name")]` (`Cratis.Arc`) | Places the command in a named endpoint group configured on the host. |
+
+```csharp
+[Command]
+[ProtocolOnly]
+public record ExpireAbandonedCarts(DateTimeOffset OlderThan)
+{
+    public Task Handle(ICartService carts) => carts.Expire(OlderThan);
+}
+```
+
+## Input binding
+
+- Express presence separately from nullability: `required string Reason { get; init; }` requires the JSON property; use a validator to reject blank text. A positional `string? Note = null` models an optional note. For MCP schema descriptions use `[property: System.ComponentModel.Description("Customer-facing delivery note")]` on a record parameter.
+- A body Arc cannot construct the command from is refused as a validation result with reason `malformedRequest`, after the authorization checks that need no command instance. A denied caller still gets the authorization refusal.
+  - `members` holds the failing JSON path, camelCased per segment with array indices kept: `$.notBefore` becomes `notBefore`, `$.Items[2].When` becomes `items[2].when`. A root failure or a failure without a path has no member.
+  - The message is the fixed text "The request body could not be read or is not valid for this command."; parser details, converter messages and type names are never echoed. An `[ExplicitOffset]` refusal names the member instead: "DateTime command property 'notBefore' requires an explicit offset or Z."
+  - Clients branch on `reason` and `members`, not on the message text.
+- `[property: ExplicitOffset]` (`Cratis.Arc.Commands`) on a `DateTimeOffset`, `DateTime`, their nullable forms, or a concept wrapping them requires the wire value to carry an offset or `Z`. `DateOnly` is not supported.
+  - Accepted: uppercase `T`, hours and minutes, optional seconds with up to seven fractional digits, then a `+hh:mm` or `-hh:mm` offset or uppercase `Z`, such as `2026-10-16T12:30+02:00` or `2026-10-16T10:30:00.5Z`. Refused: date-only text, a missing offset, lowercase `t` or `z`, more than seven fractional digits.
+  - A `DateTimeOffset` keeps the supplied offset and tick precision. A `DateTime` is converted to UTC with `Kind == Utc`. A concept follows the type it wraps and serializes as a plain date-time string.
+  - It adds no ordering rule; compare dates in a validator.
+
+```csharp
+[Command]
+public record ScheduleDelivery(CartId CartId, [property: ExplicitOffset] DateTimeOffset NotBefore)
+{
+    public Task Handle(IDeliveries deliveries) => deliveries.Schedule(CartId, NotBefore);
+}
+```
+
+## Command context
+
+`CommandContext` describes one execution. Filters, response value handlers and execution scopes receive it as an argument; elsewhere inject `ICommandContextAccessor` and read `Current` (it throws outside an execution).
+
+| Member | Meaning |
+| --- | --- |
+| `CorrelationId` | Identifies the execution; also on the result. |
+| `Type`, `Command` | The command type and instance. |
+| `ReceivedAt` | When the command was received. Use it instead of reading the clock. |
+| `AuthorizedPrincipal` | The principal the pipeline authorized. |
+| `Dependencies` | Resolved `Provide` values and handler arguments; empty during filters. |
+| `Values` | Case-insensitive extension values, shared across the execution. |
+| `GeneratedValues` | Captures of `[GeneratedValue]` parameters. |
+| `ProvidedValues`, `ValuesAs<T>()` | Values supplied by the application's context value providers shared with queries and availability; `ValuesAs<T>()` reads them as a typed record. Distinct from `Values`. |
+| `SliceLocation` | The slice the command belongs to, resolved from its namespace. |
+| `AllowedSeverity` | The caller's requested severity threshold, if any. |
+| `Response` | The selected response; available only after `Handle`. |
+| `ServiceProvider`, `CancellationToken` | The command's scope and token. |
+
+Contribute values with `ICommandContextValuesProvider`; it is discovered automatically.
+
+```csharp
+public class ChannelValuesProvider(ISalesChannel channel) : ICommandContextValuesProvider
+{
+    public CommandContextValues Provide(object command) => new()
+    {
+        ["Shop.SalesChannel"] = channel.Current
+    };
+}
+```
+
+Providers run for execution and for validate-only requests, before authorization filters: keep them cheap, repeatable and free of writes, and prefix keys the application owns. Context values are application data, not trusted identity; read identity from `ICurrentPrincipalAccessor`.
+
+## Consume a returned value on the server
+
+Prefer a command operation for work a command triggers. Implement a response value handler only for an integration that must interpret a returned type for every command.
+
+```csharp
+public record StockAdjustment(Sku Sku, int Delta);
+
+public class StockAdjustmentHandler(IStock stock) :
+    ICommandResponseValueHandler,
+    ICommandResponseValueHandler<StockAdjustment>
+{
+    public bool CanHandle(CommandContext context, object value) => value is StockAdjustment;
+
+    public async Task<CommandResult> Handle(CommandContext context, object value)
+    {
+        var adjustment = (StockAdjustment)value;
+        await stock.Adjust(adjustment.Sku, adjustment.Delta, context.CancellationToken);
+        return CommandResult.Success(context.CorrelationId);
+    }
+}
+```
+
+- Implement both interfaces. The non-generic one does the work; the generic marker tells the proxy generator that the type is consumed on the server and is not the response.
+- Every handler whose `CanHandle` matches runs, and their results are merged. Keep `CanHandle` free of side effects; it may run more than once.
+- For values identified by an attribute rather than a type, declare `ICommandResponseValueHandlerForAttributed<TAttribute>` or `ICommandResponseValueHandlerForAttributedEnumerable<TAttribute>` instead of the typed marker.
+- Handlers are discovered; they apply to model-bound commands only. Arc does not compensate work a handler performed.
+
+## Policy gates and pipeline extensions
+
+- Put `[Authorize(Policy = "ManageCarts")]` from `Cratis.Arc.Authorization` on the model-bound command, or `[AllowAnonymous]` for a deliberately public command. Use `cratis-arc-authorize-request` for the policy. Do not substitute availability for authorization.
+- With typed availability configured (`services.AddArcAvailability()`), `[Available<CartManagement>]` requires a block, `[AvailableFor<Staff>]` an audience, and `[AvailableWhen<WarehouseOpen>]` a condition. Separate attributes must all pass.
+- Validation normally blocks errors. `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` on the command or the assembly makes warnings block too. `[TreatWarningsAsErrors]` applies to controller actions only and has no effect on a model-bound command. `[AllowCallerValidationSeverity(ValidationResultSeverity.Warning)]` opts the command into caller-selected strictness up to that limit. These govern validation, not a refusal returned by `Handle`.
+- For infrastructure-supplied parameters implement a parameter resolver (`Cratis.Arc.DependencyInjection`); it is discovered, so no registration is needed. The first resolver that owns a parameter wins; if none owns it, the container resolves the type. A null for a non-nullable parameter fails as an unresolvable dependency whether a resolver or the container supplied it; a nullable one receives null.
+  - Synchronous lookup: implement `ICanResolveParameterDependency.TryResolve(IServiceProvider services, ParameterInfo parameter, out object? dependency)`; return `true` for parameters you own and `false` for the rest.
+  - Asynchronous lookup: implement `IAsyncParameterDependencyResolver` and `ValueTask<ParameterDependencyResolution> Resolve(IServiceProvider, ParameterInfo)`. Await the lookup and return `ParameterDependencyResolution.Resolved(value)` for every parameter you own (also when the value is null), `NotResolved` otherwise. `Handle()` and `Provide()` binding awaits `Resolve`. The interface extends `ICanResolveParameterDependency`, and consumers that cannot await, such as validator constructors, still call `TryResolve`. Keep the same ownership rule there: return `true` for owned parameters (with a synchronously obtained value, or null) and `false` only for parameters you do not own.
+- Use `IAvailabilityCommandFilter` for availability, `IAuthorizationCommandFilter` for access, `ICommandFilter` for ordinary pre-execution checks. For example, an access filter's `Task<CommandResult> OnExecution(CommandContext context)` can return `Task.FromResult(allowed ? CommandResult.Success(context.CorrelationId) : CommandResult.Unauthorized(context.CorrelationId))` using its computed verdict. An exception result isn't an authorization denial.
+- To bracket execution (ambient state, commit on success, release resources) implement an execution scope (`Cratis.Arc.Commands`); `cratis-arc-invoke-command` covers the lifecycle.
+- To turn a known exception type escaping any command into a different failure, such as a validation finding, implement `ICommandExceptionMapper` (`Cratis.Arc.Commands`); `cratis-arc-invoke-command` covers the contract. `IExceptionResponseMapper` only sets an HTTP status, an error code and optional headers (such as a retry delay) and cannot produce member findings.
+
+## Common mistakes
+
+- Putting a service in the command payload instead of injecting it into `Handle`.
+- Adding a second `Handle` overload instead of choosing one handler.
+
+## Analyzers
+
+`ARC0005` flags a `Provide` value that `Handle` does not consume. `ARC0006` flags a non-nullable read-model dependency so that "required" is a deliberate choice.
+
+## Not supported in this SDK
+
+- No schema-first descriptor alternative to a model-bound command: declare the input and response as CLR types, or retain MVC binding for an existing controller API.

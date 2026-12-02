@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-engineering-inherited-work",
+  "queries": [
+    { "query": "A colleague left a stale pull request adding dispatch retries. Find out whether the shared runner's new policy makes it obsolete.", "shouldTrigger": true },
+    { "query": "The previous agent said the review was resolved, but the branch tip no longer matches the note. Take over the work.", "shouldTrigger": true },
+    { "query": "Should we keep or rewrite this inherited branch now that main has changed? I only want a recommendation.", "shouldTrigger": true },
+    { "query": "Resume my own session from the handoff note I wrote before pausing.", "shouldTrigger": false, "sibling": "cratis-session-handoff" },
+    { "query": "Fold these three already approved pull requests into one branch and prove that no changes were lost.", "shouldTrigger": false, "sibling": "cratis-engineering-consolidation-guard" },
+    { "query": "Assemble the already verified branches into the repository's next release candidate.", "shouldTrigger": false, "sibling": "cratis-engineering-release-trains" }
+  ]
+}

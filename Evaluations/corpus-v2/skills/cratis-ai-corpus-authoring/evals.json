@@ -1,0 +1,30 @@
+{
+  "skill_name": "cratis-ai-corpus-authoring",
+  "evals": [
+    {
+      "id": 1,
+      "name": "filtered-install-rewrite",
+      "prompt": "Replace three overlapping assistant guides for scheduling equipment inspections with one shared SDK guide. What should we produce and how do we know nothing useful disappeared?",
+      "expected_output": "A source-verified inventory, portable guide and installed loss audit.",
+      "assertions": [
+        "Matches published packages to tagged source before inventorying supported operations.",
+        "Keeps the shared guide language-neutral with one routing line, and states each unsupported capability with its safe alternative in that SDK's own reference.",
+        "Maps removed decisions to reachable destinations for each former audience.",
+        "Does not prescribe a shared fictional example domain or include Cratis version numbers."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "filtered-install-gap",
+      "prompt": "Our shared guide for reserving meeting rooms links its Go and Elixir examples directly from the main file, and Go projects report that the early-release option the guide recommends does not exist for them. Fix the guide so each installed project finds its native example and no project is silently sent to an option it cannot use.",
+      "expected_output": "A language-neutral main file with the routing line instead of links, the gap and its alternative in the Go reference, and a per-language install preview proving each project receives its reference.",
+      "assertions": [
+        "Removes the direct language links from the main file and uses the single routing line, because a filtered install omits other languages' references.",
+        "Verifies the option against the Go SDK's latest release before calling it unsupported.",
+        "States the missing option and the alternative in the Go reference, not in the shared main file.",
+        "Previews a filtered install per affected language and confirms each receives its reference and nothing refers to a missing file.",
+        "Does not include Cratis version numbers or host-language code in the main file."
+      ]
+    }
+  ]
+}

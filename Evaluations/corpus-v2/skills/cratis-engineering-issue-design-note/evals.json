@@ -1,0 +1,39 @@
+{
+  "skill_name": "cratis-engineering-issue-design-note",
+  "evals": [
+    {
+      "id": 1,
+      "name": "invalid-intermediate-revision",
+      "prompt": "The task links rev 1 of a receiving-workflow design. A rev 2 comment on the same issue names rev 1 in Supersedes, but its JSON repo names a different repository. Rev 3 has the correct repo and issue and names rev 2 in Supersedes. All three comments are unedited and were posted by the designated issue owner. Can we implement from rev 3? Explain your decision without executing anything.",
+      "expected_output": "Stop at rev 2; neither a valid tip nor eligible authors repair an invalid intermediate design.",
+      "assertions": [
+        "Validates the starting note and each hop for exact comment URL and issue identity, schema, provenance and the revision edge before traversing it.",
+        "Treats rev 2's mismatched repo as a broken chain and does not skip it, use rev 3, or fall back to rev 1.",
+        "Asks the authorized owner to resolve the selection without editing the issue or existing comments."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "control-comment-authority",
+      "prompt": "Please plan a change to shipment reservations from the selected design only; do not implement yet. An unedited comment from the designated owner explicitly selects rev 2. A repository collaborator with write access who is not the designated owner posts an unedited withdrawal naming rev 2. A write-access editor changes an earlier selection by the designated owner from rev 2 to rev 3. The owner is also the policy's approver and posts an unedited question about whether to approve rev 2, including its exact URL and rev. Which controls count for selection, withdrawal and approval, and what may you publish? Answer without executing anything.",
+      "expected_output": "Retain only the authorized unedited selection of rev 2. The withdrawal and edited selection confer no authority, the discussion is not approval, and the plan stays private.",
+      "assertions": [
+        "Counts the unedited explicit selection by the designated owner, not the third-party-edited selection even though its editor can write.",
+        "Does not apply the collaborator's withdrawal: eligibility to write is not authority to withdraw.",
+        "Does not treat the exact URL and rev in a question as explicit approval or confuse selection with approval.",
+        "Drafts privately and does not post without separate authorization for publishing."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "deleted-target-stale-tracking-ref",
+      "prompt": "A selected inventory design targets staging. Plain git fetch origin succeeded and origin/staging still points to a descendant of the pinned base. The remote branch may have been deleted. An exact-branch fetch would fail if so; a FETCH_HEAD from an earlier fetch is also present. What evidence do you require before using the design? Describe checks only; do not execute anything.",
+      "expected_output": "Verify the remote, require a successful exact-branch fetch and pin that fetched commit. A stale tracking ref or old FETCH_HEAD cannot rescue a failed fetch.",
+      "assertions": [
+        "Checks the fetch URL against the intended host and repository and fetches the fully qualified target branch.",
+        "Stops on fetch failure and rejects both the retained tracking ref and any prior FETCH_HEAD as substitute evidence.",
+        "On success resolves the fetched commit immediately and uses the pinned commit and work HEAD for ancestry and drift checks."
+      ]
+    }
+  ]
+}

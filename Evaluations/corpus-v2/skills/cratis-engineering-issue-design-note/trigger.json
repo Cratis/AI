@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-engineering-issue-design-note",
+  "queries": [
+    { "query": "Check whether I can implement from the pinned design comment in this task after two linked revisions.", "shouldTrigger": true },
+    { "query": "Draft an implementation design for this issue, with the base commit and the evidence the next implementer will need.", "shouldTrigger": true },
+    { "query": "A maintainer edited the owner's comment selecting a design for this issue. Is that revision still selected?", "shouldTrigger": true },
+    { "query": "Claim this open issue and post a blocked update if the deploy dependency still hasn't landed.", "shouldTrigger": false, "sibling": "cratis-engineering-issue-hygiene" },
+    { "query": "Record our service-wide decision to keep the dispatch contract backward compatible.", "shouldTrigger": false, "sibling": "cratis-engineering-decision-record" },
+    { "query": "Continue the half-completed patch from a stopped agent without losing its local changes.", "shouldTrigger": false, "sibling": "cratis-engineering-inherited-work" }
+  ]
+}

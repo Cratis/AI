@@ -1,0 +1,26 @@
+{
+  "skill_name": "cratis-specifications-test-typescript-behavior",
+  "evals": [
+    {
+      "id": 1,
+      "name": "shared-context-history",
+      "prompt": "Using our existing given helper, Chai should style, and Sinon, spec that ReminderPlanner sends exactly one reminder to the requested task. Our context shares the send stub across observations. Explain how to check that a history leak would be caught.",
+      "expected_output": "A synchronous given callback registers awaited per-test setup that clears the shared stub's history before calling the planner. Two read-only observations prove arguments and call count; removing the clear makes the count fail in the ordered suite while it still passes in isolation.",
+      "assertions": ["Keeps the given callback synchronous and awaits the action in setup.", "Clears history without discarding the stub's configured behavior.", "The count check detects accumulated history with both observations running in declaration order."]
+    },
+    {
+      "id": 2,
+      "name": "typed-command-preparation",
+      "prompt": "Write a direct spec for my TypeScript PriceParcel command. Its provider returns a tuple with Discount first and UnitPrice second. The handler is annotated @inject(provided(UnitPrice), commandContext(), provided(Discount)). It subtracts the discount from the price and returns a Total concept. Prove that 10 minus 3 gives 7, not that preparation runs.",
+      "expected_output": "The spec calls the handler on the command instance with a UnitPrice, explicit context, and Discount in that order, awaits it if asynchronous, and asserts the returned concept's value is 7. It neither calls the provider nor claims to prove the pipeline.",
+      "assertions": ["Does not prepend the prepared tuple.", "Uses the handler's declared parameter order, not tuple order.", "Asserts the in-memory Total value, not an encoded response."]
+    },
+    {
+      "id": 3,
+      "name": "legacy-runner-and-local-module-mock",
+      "prompt": "Our Arc TypeScript server uses legacy decorators with emitted metadata. The Vitest workspace project collects for_*/when_*.ts and the tests import describe explicitly. A new .spec.ts file is not collected; one case must replace a publisher import while its sibling uses the real publisher. What should I change and verify?",
+      "expected_output": "Match the owning project's file patterns, check excludes and test-name filters separately, and preserve the production legacy transform. In the isolated file, use a non-hoisted per-test module mock before a dynamic subject import, unregister it in teardown, and clear cached module evaluations when the subject must reload.",
+      "assertions": ["Does not infer file naming from explicit imports.", "Does not turn on the standard-decorator pre-transform for legacy code.", "Distinguishes file isolation, mock registration, and the module cache.", "Does not claim that unregistering a mock restores existing imports."]
+    }
+  ]
+}

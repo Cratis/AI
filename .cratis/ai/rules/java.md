@@ -6,10 +6,12 @@ paths:
 
 # Java conventions
 
-Use idiomatic Java for Java callers. For Arc or Chronicle SDK choices use **cratis-arc-select-backend-sdk**.
+Write idiomatic Java for Java callers and follow `.editorconfig`. `cratis-arc-select-backend-sdk` chooses the Arc or Chronicle SDK.
 
-- Four spaces, sorted explicit imports, one public top-level type per matching file, opening braces on the declaration line. Use PascalCase types, camelCase members and American English. Name new interfaces for their role, not with an `I` prefix; preserve published names.
-- Prefer records for immutable values, compact constructors for invariants, and sealed interfaces for closed variants with different data. Make classes final unless designed for extension; favor composition and constructor injection. Document public API contracts in Javadoc.
-- Prefer non-null inputs. Return `Optional<T>` for ordinary absence rather than using it as a field or parameter. Verify nullability at Java–Kotlin and generated contract boundaries.
-- Return `CompletionStage<T>` from asynchronous Java APIs. Compose stages without blocking and use a caller-owned executor when an executor is needed. Return actionable command refusals through validation rather than treating them as exceptions.
-- Use host logging at the handling boundary. Keep compiler warnings enabled and run the repository's Gradle or Maven check. Use JUnit Jupiter in JVM suites; test Java-facing contracts from Java, not only from Kotlin.
+- Keep one public top-level type per file, named for the domain in American English. Name a new interface for its role without an `I` prefix unless the module already uses one, and never rename a published interface such as `IChronicleClient` or `IEventStore`: callers bind to it.
+- Use records for immutable values with compact constructors for invariants, and sealed interfaces for closed variants. Make classes final unless designed for extension; compose through constructor injection.
+- Reject an invalid null at entry with `Objects.requireNonNull(value, "value")` and annotate meaningful null with `@Nullable`. Annotate nullable record components explicitly: an unannotated reference becomes a non-null Kotlin type. Return `Optional<T>` for ordinary absence, never as a field or parameter.
+- Return the `CompletionStage<T>` interface from asynchronous APIs, never a concrete `CompletableFuture`, and never `get`, `join` or block on a request thread. Prefer the caller's executor; own threads only through a named `ExecutorService` with explicit shutdown. Bridge Kotlin `suspend` work as a `CompletionStage` over a scope you own and cancel.
+- Use unchecked exceptions and add no checked `throws` to framework-facing interfaces. Throw `IllegalArgumentException` for an invalid argument, report command refusals through validation and use a domain `RuntimeException` only for a refusal callers must distinguish. Log with SLF4J once, where the failure is handled.
+- Document public API contracts in Javadoc.
+- Run `./gradlew build` and `./gradlew test`, or the repository's Maven gate. Keep `-Xlint:all -Werror` on and fix warnings rather than suppressing them. Test Java-facing contracts from Java in `src/test/java` with JUnit Jupiter, not only from Kotlin.

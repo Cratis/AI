@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-components-explore-data",
+  "queries": [
+    {"query":"Ops wants to browse the few hundred weather stations we already load as cards, grouped by region or by commissioning month, filter by status, zoom in and open one station's details. Which Cratis component fits and how do I wire it?","shouldTrigger":true},
+    {"query":"Our shipment map needs a Filters button that opens a dropdown with status checkboxes and a weight range histogram; the map applies the selections itself. How do I build that with Cratis Components?","shouldTrigger":true},
+    {"query":"Show the snapshots of one customer account that our query already returns, so support can step from the oldest to the newest version and see the events behind each change.","shouldTrigger":true},
+    {"query":"Render the generated AllShipments query as a table with column filters, row selection and server paging.","shouldTrigger":false,"sibling":"cratis-components-display-list"},
+    {"query":"How do I make the account read model keep historical snapshots so a query can return each past state with its events?","shouldTrigger":false,"sibling":"cratis-chronicle-project-view"},
+    {"query":"Place draggable sticky notes on a pannable board with a minimap and zoom controls.","shouldTrigger":false,"sibling":"cratis-components-build-canvas"}
+  ]
+}

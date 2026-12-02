@@ -1,0 +1,32 @@
+{
+  "skill": "cratis-social-feed-post",
+  "queries": [
+    {
+      "query": "Review the opening and lead image for my LinkedIn post about reducing dispatch delays.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "I will write the Show HN submission myself. Can you gather facts and links and check whether readers can try the tool?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Adapt this announcement into an answer for a subreddit that allows Markdown and requires disclosure of project affiliation.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Choose our launch channels, set a posting cadence, and tell us how to measure adoption.",
+      "shouldTrigger": false,
+      "sibling": "cratis-developer-marketing"
+    },
+    {
+      "query": "Decide whether this material fits a single short post or needs a full article. Do not draft anything yet.",
+      "shouldTrigger": false,
+      "sibling": "cratis-content-length"
+    },
+    {
+      "query": "Work out what actually shipped and write release notes with the confirmed upgrade steps.",
+      "shouldTrigger": false,
+      "sibling": "cratis-release-notes"
+    }
+  ]
+}

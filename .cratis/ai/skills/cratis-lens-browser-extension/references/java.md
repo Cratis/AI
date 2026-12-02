@@ -1,0 +1,8 @@
+# Prepare an Arc Java/Spring host for Lens
+
+- **Discovery**: Arc allows anonymous catalog and roster GETs, but Spring Security can reject them first. In an isolated development chain, permit the discovery GETs you need. The bridge's auto-configured chain requires authentication even for metadata, and its CSRF enforcement can reject Lens command POSTs. Use the application client when a request needs a CSRF token or its normal sign-in.
+- **Identity**: with Spring Security on the classpath, enable `cratis.arc.platform-identity.enabled` only in the isolated development host. Provide an `ArcPlatformIdentityTrust` bean that verifies the actual trusted transport peer; never trust caller-authored forwarding headers. Without it, submissions are rejected. With an application-owned `SecurityFilterChain`, add the provided `ArcPlatformAuthenticationFilter` after other authentication and before `AnonymousAuthenticationFilter`; Arc does not insert it automatically. Keep the disabled servlet filter registration to avoid running it twice.
+- **Tenant selection**: ensure the `HeaderTenantIdResolver` in the host's resolver chain reads `x-cratis-tenant-id`. Selection does not establish membership.
+- **Fixtures**: use development-only `AsyncUsersProvider` and `AsyncTenantsProvider` Spring beans, and `AsyncIdentityDetailsProvider` for application-specific identity details. The roster is empty without providers.
+
+**Not supported in this SDK:** Lens availability model and override routes. Use app-level feature controls or specs instead. Use the application client for command payloads: the stock catalog supplies `payloadSchema`, not Lens's `schema` field.

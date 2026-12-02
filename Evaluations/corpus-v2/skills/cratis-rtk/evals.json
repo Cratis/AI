@@ -1,0 +1,38 @@
+{
+  "skill_name": "cratis-rtk",
+  "evals": [
+    {
+      "id": 1,
+      "name": "skim-versus-parse-and-guard",
+      "prompt": "I want to skim the state of this checkout, then supply an exact list of staged paths to a script and read the release skill before an authorized PR operation. My local rtk help lists proxy but not bypass or recall. There may be a shell rewrite hook. What do you run and why? Do not perform the PR operation.",
+      "expected_output": "A read-only skim, native machine input and a directly tracked skill read; guarded operations stay native.",
+      "assertions": [
+        "Uses condensed status only for orientation, not as proof that no path was staged.",
+        "Uses a native machine-readable Git command and checks whether an active hook would rewrite it; does not require a missing rtk command or presume an alias is available.",
+        "Uses a direct file tool or native reader for the skill and keeps any guarded PR command native under host policy."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "recall-is-not-proof-of-absence",
+      "prompt": "A condensed build returned a recall hash. rtk recall --grep exited zero and printed nothing. A teammate says this proves the warning never happened. The build may have run a post-build effect. Is the claim justified?",
+      "expected_output": "Rejects the inference, checks what recovery can actually supply, and conditions any native rerun on safety and authorization.",
+      "assertions": [
+        "Distinguishes no regex matches in a stored entry from a missing entry and from absence in original output.",
+        "Describes --full as the full stored entry and checks for capture or truncation limits.",
+        "Uses unfiltered original evidence if available and confirms effects and authorization before rerunning."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "format-check-versus-write",
+      "prompt": "The work item authorizes fixing formatting, but rtk dotnet format just reports violations and leaves files unchanged. Should I treat that as a successful fix? Give the native and wrapper forms and the check you would apply afterwards; don't run them.",
+      "expected_output": "Explains the injected check mode, prefers the authorized unrewritten native write, and separates verification from the skim.",
+      "assertions": [
+        "Identifies that RTK injects --verify-no-changes unless its --write switch is used.",
+        "Prefers native dotnet format on a route not rewritten by RTK; does not combine --write with an explicit --verify-no-changes for a fix.",
+        "Checks the actual changes and uses the authorized native gate and its exit code rather than a filtered summary."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "skill_name": "cratis-developer-marketing",
+  "evals": [
+    {
+      "id": 1,
+      "name": "stale-sensor-calibration-tutorial",
+      "prompt": "Our sensor calibration walkthrough has an updated procedure on our site, but the DEV copy still tells maintainers to use a step that gives the wrong readings. The team wants another full copy on Hashnode, but nobody has confirmed its editor settings. The author used AI to clean up parts of the prose. Make a distribution and maintenance recommendation without publishing anything.",
+      "expected_output": "Keep the owned walkthrough current. Assign someone to update the DEV copy or visibly retire it, and use a useful native derivative instead of a new full copy unless Hashnode's controls and upkeep are confirmed.",
+      "assertions": [
+        "Treats the canonical URL as a preference, not a guarantee of indexing, rankings or search credit.",
+        "Updates the stale DEV copy or prominently retires it with a link to the current procedure; removes it if correction or visible retirement is impossible.",
+        "Uses the verified DEV fields canonical_url and ai_disclosure_level and requires truthful disclosure.",
+        "Does not invent Hashnode editor instructions or recommend a full copy without confirmed controls and an owner.",
+        "Leaves any public action to a named human role."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "field-test-signup-attribution",
+      "prompt": "A field-testing campaign dashboard in GA4 shows many Direct sessions. Two signups have paths Email → Direct and Direct only. The key-event report uses paid and organic last click. The lead says Direct means the testers bookmarked our site and that the session and signup counts show the same thing. Explain what the numbers actually support and what to put in the scorecard.",
+      "expected_output": "Separate session acquisition from key-event credit; distinguish recorded Direct traffic from known bookmark use, and assign Email and Direct the respective signups without inferring causation.",
+      "assertions": [
+        "Identifies Traffic acquisition as session-scoped and key-event attribution as event-scoped.",
+        "Credits Email for the first signup and Direct for the second.",
+        "Notes that Direct includes missing source information and cannot establish bookmarking.",
+        "Records scope, named key event and model separately from arrivals, with the denominator for any rate."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "hacker-news-launch-handoff",
+      "prompt": "We have an original write-up of our battery telemetry fault test titled ‘3 Amazing Things We Learned — Relay Lab’. An engineer can answer questions on Hacker News. Plan our handoff, including whether an assistant can tidy up our comments, queue the submission, and ask employees to upvote.",
+      "expected_output": "Recommend that the engineer submit the original and human-write all submission and comment text. Explain the title exceptions and rule out automation and vote solicitation.",
+      "assertions": [
+        "Recommends submitting the original source and explains when the original title should be adjusted without drafting a replacement title.",
+        "Distinguishes HN's prohibition on generated submissions and automated posting from its prohibition on generated or AI-edited comments.",
+        "Leaves all Cratis copy, including titles, to human authors and editors; does not draft, edit or schedule it.",
+        "Rules out asking employees to vote."
+      ]
+    }
+  ]
+}

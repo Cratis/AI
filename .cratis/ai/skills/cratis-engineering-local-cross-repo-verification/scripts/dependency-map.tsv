@@ -15,7 +15,7 @@ pack	Fundamentals	npm	.
 pack	Orleans	nuget	Orleans.slnx
 
 # Arc
-pack	Arc	nuget	Arc.slnx	CratisSpecsTargetFramework=net10.0
+pack	Arc	nuget	Arc.slnx	CratisSpecsTargetFramework=net11.0
 ids	Arc	nuget	Cratis.Arc,Cratis.Arc.Core,Cratis.Arc.MongoDB,Cratis.Arc.EntityFrameworkCore,Cratis.Arc.Swagger,Cratis.Arc.Connections.Azure,Cratis.Arc.ProxyGenerator.Build,Cratis.Arc.Testing
 pack	Arc	npm	.
 ids	Arc	npm	@cratis/arc,@cratis/arc.react,@cratis/arc.react.mvvm,@cratis/arc.vite

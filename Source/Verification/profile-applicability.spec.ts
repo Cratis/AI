@@ -11,7 +11,7 @@ import { rulesForPath, universalRules } from '../../.cratis/ai/harnesses/pi/exte
 import { selectedSkillNames } from '../../.cratis/ai/harnesses/pi/extensions/shared/skillSelection.ts';
 import { packageProblems, retiredSkills, sharedSkills } from './corpus-shape.ts';
 import { directWorkerProblems, shimBudgetProblems, workerRuleProblems } from './direct-worker.ts';
-import { installedLinkProblems } from './installed-links.ts';
+import { installedLinkProblems, languageLinkProblems } from './installed-links.ts';
 import { nativeRouteProblems } from './native-routes.ts';
 import { type Profile, type Selection, skillClosure } from './profile-closure.ts';
 import { skillBody } from './skill-structure.ts';
@@ -30,18 +30,18 @@ const graph = (['publicProfiles', 'engineeringProfiles'] as const).flatMap(secti
 const ids = graph.map(row => row[1]);
 // Approved direct target hashes in profile-ID order.
 const targets = `
-efd6e8b20d caf43b025b 3c4996515f 7c4b7a49e3 a3520cc9ee 09f51c2aec edf833f608 9a01d2647c
-9a01d2647c 83b49a61b9 79fc527a6f 43d2db935f 61ccb20157 301bea73c6 5bac36aa65 518a840887
+2f1968f518 e4f3a6fd43 3c4996515f 7c4b7a49e3 a3520cc9ee f7e61c66c5 fc90c703b9 9f0647f958
+9f0647f958 83b49a61b9 091e007e5f 43d2db935f 61ccb20157 301bea73c6 5bac36aa65 518a840887
 742cf55e6f 43d2db935f 5f82dc618c 5b2e1b69e3 5b2e1b69e3 015420d5d2 832ba866ca 5b2e1b69e3
 3ca074c722 ba6e0a1c00 840e0037c9 2eb64bd7ef 5b2e1b69e3 62c78c80fb b1ab20392b 94c314d2f8
-759d051ebf ae41268393 - 5b2e1b69e3 5b2e1b69e3 5b2e1b69e3 f350625213 8ebd2d4c89
+c824b16e8b 7ebec9fe2f - 5b2e1b69e3 5b2e1b69e3 5b2e1b69e3 f350625213 8ebd2d4c89
 5b2e1b69e3 efa0b818ea 634d235944 27afc1e67d fbe77a29a5 28ff2d6afe 72a302477f c2c5bed659
-- 8e0729db9d c104619d9c 2b60cb8dbe a52e5a7217 bcf2e3c847 9bdc3a71d6 1f01ab084e
-f3fa039061 d0aaea0c2a dcfa7c229e - - - - 5184982126
-efd6e8b20d f4310609ef a29813f291 a29813f291 a29813f291 a29813f291 9e49550745 cdec94282c
+- 160089fba3 b51bb53462 2b60cb8dbe a52e5a7217 bcf2e3c847 9bdc3a71d6 1f01ab084e
+f3fa039061 d0aaea0c2a dcfa7c229e - - - - 532c51589d
+2f1968f518 f4310609ef a29813f291 a29813f291 a29813f291 a29813f291 ca72cbd944 ddffc81bbf
 e80c8ab9fd 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 d251031288
-46c86ba34b 26e63b3b48 a1e001f8a6 01802ed9b3 01802ed9b3 37d9fcdb78 01802ed9b3 7ca7b4ae3e
-172829aaee 7883182b2c b700fb255c bf6952cb17
+46c86ba34b 26e63b3b48 a1e001f8a6 01802ed9b3 01802ed9b3 37d9fcdb78 01802ed9b3 1569f766ef
+172829aaee 7883182b2c b700fb255c d3b7ec9d5d
 `.trim().split(/\s+/);
 
 
@@ -295,10 +295,13 @@ for (const [label, selection] of labeledMatrix) {
             // v1 excludes this composed, empty-language profile under a language filter but honors an explicit root.
             for (const name of release) assert.equal(names.includes(`cratis-${name}`), profiles[0] === governedReleases);
         }
-        const problems = [...installedLinkProblems(files), ...packageProblems(files, retiredSkills)];
+        const problems = [...installedLinkProblems(files), ...languageLinkProblems(files), ...packageProblems(files, retiredSkills)];
         for (const skill of sharedSkills.filter(name => names.includes(name))) {
             const prefix = `skills/${skill}/`;
-            const assets = [...files.keys()].filter(path => path.startsWith(prefix)).map(path => path.slice(prefix.length));
+            // The install may leave out the references of an unselected language, so the routes are those the source offers.
+            const source = join(root, '.cratis/ai/skills', skill);
+            const assets = readdirSync(source, { recursive: true, withFileTypes: true }).filter(e => e.isFile())
+                .map(e => join(e.parentPath, e.name).slice(source.length + 1).replaceAll('\\', '/'));
             problems.push(...nativeRouteProblems(skill, skillBody(files.get(`${prefix}SKILL.md`)!), assets));
         }
         const resident = universalRules(cwd).map(rule => rule.name);

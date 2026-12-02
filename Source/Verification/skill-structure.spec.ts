@@ -227,22 +227,22 @@ test('a site-absolute link in skill Markdown fails instead of being skipped', ()
         ["skill/references/x.md links to the site path '/arc/backend/csharp/commands/generated-values/'; use the absolute documentation URL (https://www.cratis.io/arc/backend/csharp/commands/generated-values/)."]);
 });
 
-const sdkConditions = [
-    ['csharp', 'For a `*.csproj`'], ['typescript', 'For a Node server `package.json`'],
-    ['kotlin', 'For `*.kt` sources'], ['java', 'For `*.java` sources'], ['go', 'For `go.mod`'], ['elixir', 'For `mix.exs`'],
-];
-const routerPaths = sdkConditions.map(([language]) => `references/${language}.md`);
-const goRoute = 'For `go.mod`, read [go](references/go.md).';
-const router = [...sdkConditions.map(([language, condition]) => `${condition}, read [${language}](references/${language}.md).`),
-    'Python: no application SDK; use a supported service.'].join('\n');
+const routedLanguages = ['csharp', 'typescript', 'kotlin', 'java', 'go', 'elixir'];
+const routerPaths = routedLanguages.map(language => `references/${language}.md`);
+const route = 'Read `references/<language>.md` for the project\'s SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the languages the project uses are installed.';
+const router = [route, 'Python: no application SDK; use a supported service.'].join('\n');
 
-test('a shared router offers a conditioned native route or a gap with an alternative', () => {
+test('a shared router names each language on its routing line or states a gap with an alternative', () => {
     assert.deepEqual(nativeRouteProblems('router', router, routerPaths), []);
-    for (const [body, paths] of [
-        [router.replace(goRoute, '[Go](references/go.md)'), routerPaths],
-        [router.replace(goRoute, 'Go is unsupported.'), routerPaths.filter(path => path !== 'references/go.md')],
-        [router.replace(goRoute, '```text\n' + goRoute + '\n```'), routerPaths],
-    ] as const) assert.equal(nativeRouteProblems('router', body, paths).length, 1);
+    const topicRoute = route.replace('references/<language>.md', 'references/<language>-hosting.md');
+    assert.deepEqual(nativeRouteProblems('router', router.replace(route, topicRoute), routerPaths), []);
+    const withoutGo = routerPaths.filter(path => path !== 'references/go.md');
+    assert.deepEqual(nativeRouteProblems('router', `${router.replace(', `go.mod` → go', '')}\nGo is unsupported; call the owning service.`, withoutGo), []);
+    const unrouted = router.replace(', `go.mod` → go', '');
+    const cases: Array<[string, string[]]> = [
+        [unrouted, withoutGo],
+    ];
+    for (const [body, paths] of cases) assert.equal(nativeRouteProblems('router', body, paths).length, 1, body);
 });
 
 test('host detection uses tagged fences and actual import lines', () => {

@@ -1,72 +1,90 @@
-# Refuse borrowing if the last copy is no longer available
+# Reserve a seat only while capacity remains
 
-Inject the model into the validator for refusals or `Handle` to build the event. Both are protected under `On`.
+## Contents
 
-1. Reference `Cratis.Arc.Chronicle`. Put the command and validator together in `Features/Books/Borrowing/`. Use `Isbn` as the command's only event-source-ID property: it selects both the book to read and the book to append to.
-2. Put `public record Isbn(string Value) : EventSourceId<string>(Value);` in `Features/Books/Isbn.cs` (`Library.Features.Books`), and `[EventType] public record CopyAdded;` in `Features/Books/Stock/CopyAdded.cs` (`Library.Features.Books.Stock`); import `Cratis.Chronicle.Events` in both. Request `BookStock?` in the validator constructor. For a book with no events the validator receives `null` or an instance with `Available` 0; the rule refuses both.
+- Common mistakes
+- Check the capacity rule
+- Check which read actually guards the append
+- Where does the lookup key come from?
+- Which scope guards the append?
+- Rule over the raw events of the command's stream
+- Failures that mean the command is wired wrong
+- Related skills
+- Validators outside On
+
+Names are illustrative. Inject the model into the validator for refusals or `Handle` to build the event. Both are protected under `On`.
+
+1. Reference `Cratis.Arc.Chronicle`. Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
+2. Share the source ID and event declarations across commands for the same trip. Request `TripCapacity?` in the validator constructor. For a trip with no events the validator receives `null` or an instance with `Available` 0; the rule refuses both.
 3. Leave `CratisReadProtection` unset: the `Cratis.Arc.Chronicle` build props default it to `On`. Without those props do not assume the default. Check with `dotnet msbuild -getProperty:CratisReadProtection`. In deployment, leave `Cratis__Arc__ReadProtection__MaximumMode` unset or set it to `On`; don't lower the maximum when competing writes must be refused.
 
 ```csharp
-// Features/Books/Borrowing/BorrowBook.cs
+// Features/Trips/Reservations/ReserveSeat.cs
 using Cratis.Arc.Commands;
 using Cratis.Arc.Commands.ModelBound;
 using Cratis.Arc.Queries.ModelBound;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.Projections.ModelBound;
 using Cratis.Chronicle.ReadModels;
-using Library.Features.Books;
-using Library.Features.Books.Stock;
 using FluentValidation;
 
-namespace Library.Features.Books.Borrowing;
+namespace Dispatch.Features.Trips.Reservations;
 
-// BookBorrowed.cs
-[EventType] public record BookBorrowed;
+public record TripId(string Value) : EventSourceId<string>(Value);
+[EventType] public record SeatOffered;
 
-// BookStock.cs
+// SeatReserved.cs
+[EventType] public record SeatReserved;
+
+// TripCapacity.cs
 [Passive, ReadModel]
-public record BookStock(Isbn Id, [Increment<CopyAdded>, Decrement<BookBorrowed>] int Available);
+public record TripCapacity(TripId Id, [Increment<SeatOffered>, Decrement<SeatReserved>] int Available);
 
 [Command]
-public record BorrowBook(Isbn Isbn)
+public record ReserveSeat(TripId TripId)
 {
-    public BookBorrowed Handle() => new();
+    public SeatReserved Handle() => new();
 }
 
-public class BorrowBookValidator : CommandValidator<BorrowBook>
+public class ReserveSeatValidator : CommandValidator<ReserveSeat>
 {
-    public BorrowBookValidator(BookStock? stock) =>
-        RuleFor(command => command.Isbn)
+    public ReserveSeatValidator(TripCapacity? stock) =>
+        RuleFor(command => command.TripId)
             .Must(_ => stock is { Available: > 0 })
-            .WithMessage("No copies of this book are available.");
+            .WithMessage("The trip has no seats left.");
 }
 ```
 
-## Check the stock rule
+## Common mistakes
 
-In the validator spec, validate a `BorrowBook` against `null`, `new BookStock(isbn, 0)` and `new BookStock(isbn, 1)`; only the last should pass. This checks the rule, not the guard.
+- Inject the decision model into the command path; an earlier display read does not guard a later append.
+- Treat a concurrency refusal as a stale decision; read and decide again rather than resending the event.
 
-Optional manual check: in a disposable host with one copy left, pause at `Handle()` after validation. Append `BookBorrowed` from another process to the same book and namespace. Confirm that append, then resume. Expect a concurrency refusal and no second borrowing.
+## Check the capacity rule
+
+In the validator spec, validate a `ReserveSeat` against `null`, `new TripCapacity(tripId, 0)` and `new TripCapacity(tripId, 1)`; only the last should pass. This checks the rule, not the guard.
+
+Optional manual check: in a disposable host with one seat left, pause at `Handle()` after validation. Append `SeatReserved` from another process to the same trip and namespace. Confirm that append, then resume. Expect a concurrency refusal and no second reservation.
 
 ## Check which read actually guards the append
 
-For a three-loan limit, give `BorrowBook` a `MemberId` property. Count `LoanTaken` and `LoanReturned` facts appended **to the member**, not book events grouped by a payload property. The validator constructor selects each source separately:
+For a three-reservation limit, give `ReserveSeat` a `RiderId` property. Count `ReservationAdded` and `ReservationCancelled` facts appended **to the rider**, not trip events grouped by a payload property. The validator constructor selects each source separately:
 
 ```csharp
-public BorrowBookValidator(
-    [LookUpBy(nameof(BorrowBook.Isbn))] BookStock? stock,
-    [LookUpBy(nameof(BorrowBook.MemberId))] MemberLoans? loans)
+public ReserveSeatValidator(
+    [LookUpBy(nameof(ReserveSeat.TripId))] TripCapacity? stock,
+    [LookUpBy(nameof(ReserveSeat.RiderId))] RiderReservations? reservations)
 {
-    RuleFor(c => c.Isbn).Must(_ => stock is { Available: > 0 })
-        .WithMessage("No copies of this book are available.");
-    RuleFor(c => c.MemberId).Must(_ => loans is null || loans.Active < 3)
-        .WithMessage("The member has reached the loan limit.");
+    RuleFor(c => c.TripId).Must(_ => stock is { Available: > 0 })
+        .WithMessage("The trip has no seats left.");
+    RuleFor(c => c.RiderId).Must(_ => reservations is null || reservations.Active < 3)
+        .WithMessage("The rider has reached the reservation limit.");
 }
 ```
 
-Return both events in one `IEnumerable<EventForEventSourceId>` batch: `BookBorrowed` to the book and `LoanTaken` to the member. Under `On`, a conflicting change to either guarded source refuses the batch. A lookup does not make a payload-keyed projection protectable.
+Return both events in one `IEnumerable<EventForEventSourceId>` batch: `SeatReserved` to the trip and `ReservationAdded` to the rider. Under `On`, a conflicting change to either guarded source refuses the batch. A lookup does not make a payload-keyed projection protectable.
 
-### Where does the lookup key come from?
+## Where does the lookup key come from?
 
 - Prefer an injected model: use the command's source key, `[LookUpBy(nameof(Property))]` for another command property, or `[LookUpBy<CallerSubject>]` in `Handle` for the authenticated subject.
 - For a key on another protected model in the same member, use `[LookUpBy("order", nameof(OrderSummary.CustomerId))]`. The property must match the target key type; both reads are guarded under `On`.
@@ -74,20 +92,47 @@ Return both events in one `IEnumerable<EventForEventSourceId>` batch: `BookBorro
 
 A null or blank secondary scalar key gives a nullable model parameter `null` without a read or guard. A valid key with no instance still keeps its guard: if no matching event exists yet, the first matching append by someone else refuses this one. For required keys, reject blanks before invocation if you need a field message: acquisition can fail before validator rules run.
 
-### Which scope guards the append?
+## Which scope guards the append?
 
 Prefer the inferred guard. An explicit scope must cover each protected read's source, event types and stream without narrowing them, and expect a position at or before the read's, or expect no matching event. `ExplicitScopeDoesNotCoverReads` means fix or remove the scope. `ReadChanged` means the guard was invalidated, for example by a competing write; read again before resubmitting.
 
 Mark advisory reads `[Unprotected("display only")]` (`Cratis.Arc.Chronicle.ReadModels`). A method annotation covers body reads, not injected parameters (`ARCCHR0034`). If a body read affects a decision, name its independent append guard.
 
-`Cratis:Arc:ReadProtection:<name>` takes precedence over `ReadProtection:<name>`. `Off` does not guard, `Measure` does not enforce, and a runtime ceiling can lower but never raise the declared mode. Generated metadata is required by default even on JIT. Explicitly setting `RequireGeneratedMetadata` to `false` permits compatibility only where dynamic code is supported.
+The project property becomes an assembly-level `[ReadProtection(mode)]` (`Cratis.Arc.Commands`). Put `[ReadProtection(ReadProtectionMode.Measure)]` on one command to override the assembly's mode for it; declare the assembly mode through the property, not a second attribute. Lowering a command below `On` removes its guard, so treat it like lowering the project. `Cratis:Arc:ReadProtection:<name>` takes precedence over `ReadProtection:<name>`. `Off` does not guard, `Measure` does not enforce, and a runtime ceiling can lower but never raise the declared mode. Generated metadata is required by default even on JIT. Explicitly setting `RequireGeneratedMetadata` to `false` permits compatibility only where dynamic code is supported.
 
 Outside Arc's command pipeline, [guard the standalone append explicitly](csharp-standalone.md). Check `Admit<T>()` before depending on a finite event-log projection or unfiltered reducer. A join, incompatible key, reducer filter or injected fold dependency can prevent admission. A stream read must cover that stream: use the declared stream type and ID where required, not a key-only read; reducers are not admitted for that path. Enroll a detached token in the unit that commits. Nested helpers must not complete the owner's unit. On refusal, do not degrade to a materialized read.
+
+For a source’s filtered tail, an empty-history check, manual predicates and strategy settings see [Explicit append guards](csharp-scopes.md).
+
+## Rule over the raw events of the command's stream
+
+When the rule reads best over the events of the one stream the Arc command is routed to, and a competing write to that stream must refuse the command, use a stream decision instead of a read model. Declare `public Task<StreamDecision> Provide(IStreamReads reads) => reads.ForCommand();` (`Cratis.Arc.Chronicle.Streams`), take `StreamDecision decision` in `Handle`, inspect it with `decision.Has<TEvent>()` or `decision.EventsOf<TEvent>()`, and return `decision.Append(...)`. That append is guarded by the revision that was read.
+
+- `decision.Append([])` records nothing and guards nothing; it is neither a rejection nor a revision check. Refuse with a `ValidationResult`.
+- The command needs a specified event source ID, a declared stream type and a stream ID other than the default; otherwise the read fails with `StreamDecisionRequiresSpecificRoute`.
+- Remove `concurrency: true` from the command's routing attributes: the decision's scope replaces automatic capture.
+
+The full pattern, other routes and failures are in the `cratis-arc-declare-command` skill's C# guidance on deciding from event history.
+
+## Failures that mean the command is wired wrong
+
+Under `On` these are code defects, not competing writes. Fix the command; never catch and retry them.
+
+| Failure | Cause | Fix |
+| --- | --- | --- |
+| `ReadRefusedWhileReadsAreProtected`, `DetachedReadWhileReadsAreProtected` | The command read state through a path that cannot be guarded | Take the model as a parameter, read through `IDecisionReads` or `DecisionRead<T>` in `Handle`, or mark an advisory read `[Unprotected("why")]` |
+| `ImmediateAppendWhileReadsAreProtected` | The command appended directly instead of through its commit | Return the event from `Handle`, or append through `IEventLog.Transactional` |
+| `ReadOfSourceWithStagedEvents` | A source was read after events for it were staged; the read cannot see them | Decide once in the outer command and pass the value down |
+| `ReadAfterProtectedCommit` | A read ran after an aggregate `Commit()` | Read before committing; return the commit result last |
+| `ReadAndAggregateOnSameSource` | A read model and an aggregate guard the same source | Decide from one of them |
+| `DecisionReadConflictsWithConcurrencyScope` | One source has both a decision read and an explicit concurrency scope | Remove the explicit scope, or do not decision-read that source |
+| `DeclaredRoutingNotCoveredByExplicitScope` | An explicit scope is narrower than the concurrency the event source declares | Widen the scope or remove the declared concurrency |
+| `DecisionReadRequiresUnitOfWork` | A decision read ran with no ambient unit of work | Read inside the command or an owned unit |
 
 ## Related skills
 
 - Validate command input (`cratis-arc-validate-command` skill in `cratis/arc/csharp`)
-- [Reserve a unique value](../../cratis-chronicle-constrain-append/SKILL.md)
+- Reserve a unique value (`cratis-chronicle-constrain-append`)
 
 ## Validators outside On
 

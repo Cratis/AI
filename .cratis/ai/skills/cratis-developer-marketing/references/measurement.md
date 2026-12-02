@@ -8,16 +8,7 @@
 - A UTM convention
 - Scorecard template
 - Small-sample experiments
-
-How to tell whether developer content helped, without claiming more than the data shows.
-Check the analytics tool’s current documentation before relying on a report;
-definitions and attribution scopes can change.
-
-The unit worth measuring is a progression. A relevant engineer meets one specific idea,
-reaches the right page, reads or runs something, and comes back with a real question or a
-working setup. No public source gives a conversion rate for that sequence, and none will
-give you one for your product. What you can do is observe each stage honestly and keep them
-apart.
+- Sources
 
 ## The stages
 
@@ -44,11 +35,18 @@ often of the same person.
 | GitHub stars | GitHub describes starring as a way to find a repository again later | Installation or use |
 | Registrations for an event | People who signed up | Attendance, or demand beyond that event |
 | UTM-tagged visit | An arrival through a link carrying source, medium and campaign tags | Everything that influenced the visitor before that click |
-| GA4 channel groups | Event-scoped groups use the property's attribution model; session-scoped groups use last click. The two can credit the same visit differently | Interchangeable numbers. Say which scope a figure uses |
-| Direct traffic | Google defines it as arrival through a saved link or a typed URL | Proof that no earlier content played a part |
+| GA4 session acquisition | In Traffic acquisition, `Session default channel group` describes where new sessions came from, using paid and organic last click at session scope | Credit for the key event across the user's path |
+| GA4 first-user acquisition | In User acquisition, `First user default channel group` describes where users were first acquired | Where a returning session came from |
+| GA4 key-event attribution | Event-scoped channel dimensions assign credit to touchpoints leading to a named key event, using the model for that report | A count of arrivals, or proof of what persuaded someone |
+| Direct traffic | GA4 reports `(direct) / (none)` when there's no clear source. That includes typed URLs and bookmarks, but also visits with missing source or referral information | Proof of a typed URL, a bookmark, or the absence of earlier influence |
 | Search Console data | Google Search impressions and clicks by query, page and country | Task success on the page |
-| AI assistant referrals | Visits whose referrer identifies an AI tool; some visits arrive as Direct | A complete count of AI-driven discovery |
-| Last click | The final tagged or referred step before a visit | The reason anyone chose to try the product |
+| AI assistant referrals | Visits whose referrer identifies an AI tool. One vendor sample of 3,000 sites put them at 0.17% of the average site's traffic (Audience and adoption surveys in [the evidence ledger](playbook-evidence.md)); some visits arrive as Direct | A complete count of AI-driven discovery |
+
+Under paid and organic last click, the last eligible channel gets all the key-event credit
+(a click-through or a qualifying YouTube engaged view). Direct is ignored unless the whole
+path is Direct. For example, a path of Email → Direct ending in a signup credits Email; a
+Direct-only path credits Direct. Name the report, scope, key event and model when reporting
+that credit. Report session arrivals separately, and give the denominator for rates.
 
 ## Self-reported attribution
 
@@ -90,8 +88,9 @@ guessing. Keep raw exports, identifiers and personal data out of content reposit
 | Effort | Author, review and asset hours |
 | Attention | Impressions; substantive comments and questions (count, with categories) |
 | Replies | Author replies, and questions left open |
-| Arrival | Tagged sessions to the canonical page; engaged or next-page sessions |
+| Arrival | Traffic acquisition, session-scoped: tagged sessions to the canonical page; engaged or next-page sessions |
 | Evaluation | Visits to examples, limits or migration pages; useful questions in the discussion venue |
+| Key-event credit, if reported | Key-event name and credited count by channel; report and attribution model, separate from sessions |
 | Adoption | First-task or return-use events if measured; otherwise "not measured" |
 | Self-reported | Mentions of this piece or channel, with how many people answered |
 | Notes | Anything that confounds the week: a release, an outage, a holiday |
@@ -123,8 +122,25 @@ comparison and avoid fooling itself.
 
 One post doing well is not a finding. One developer-tools company's handbook makes the same
 point about a single successful video. A large scheduling vendor suggests starting at a
-sustainable frequency and trying a higher one for a month while tracking the change. Treat
+sustainable frequency and trying a higher one for a month while tracking the change (Distribution, frequency and replies in [the evidence ledger](playbook-evidence.md)); that is an observed association, not a target. Treat
 that as a pilot you run and measure, not a result you can borrow.
 
 Call the result a local observational pilot unless you had a real holdout, and never promise
 a causal growth effect from it.
+
+## Sources
+
+Official definitions. Recheck the live page before relying on a definition.
+
+- [Google Analytics, campaign URL parameters](https://support.google.com/analytics/answer/10917952)
+- [Google Analytics, default channel groups](https://support.google.com/analytics/answer/9756891) and [traffic-source dimension scopes](https://support.google.com/analytics/answer/11080067)
+- [Google Analytics, Direct traffic](https://support.google.com/analytics/answer/15258820)
+- [Google Analytics, attribution models](https://support.google.com/analytics/answer/10596866)
+- [Google Search Console overview](https://developers.google.com/search/docs/monitor-debug/search-console-start)
+- [GitHub Docs, saving repositories with stars](https://docs.github.com/en/get-started/exploring-projects-on-github/saving-repositories-with-stars): stars are a bookmark, not adoption
+- [GitHub Docs, about Discussions](https://docs.github.com/en/discussions/collaborating-with-your-community-using-discussions/about-discussions)
+- [LinkedIn Help, Page analytics](https://www.linkedin.com/help/linkedin/answer/a547077)
+
+Vendor observations used for planning (Ahrefs referral share, Buffer cadence and replies) are in
+[the evidence ledger](playbook-evidence.md); they are associations
+in the vendors' samples.

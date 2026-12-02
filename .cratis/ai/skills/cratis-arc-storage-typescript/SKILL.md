@@ -1,103 +1,71 @@
 ---
 name: cratis-arc-storage-typescript
-description: Use when an Arc Node.js server must read or observe read models in MongoDB or a SQL database through Drizzle. Not for defining a query (use cratis-arc-expose-query).
+description: Use when an Arc Node server needs tenant-scoped MongoDB or Drizzle access to read, page or observe existing read models. Not for defining the query endpoint (use cratis-arc-expose-query).
 license: MIT
 ---
 
-# MongoDB and SQL storage for an Arc Node.js server
+# Read and observe stored models
 
-Two optional packages connect read models to a database. Importing the package
-adds its method to the builder. Both pick the database from the resolved tenant
-(see `cratis-arc-tenancy-typescript`), never from a query argument, and both
-need the model's `@field` declarations.
+Storage adapters bind a declared model to an existing collection or table. They resolve the store from the execution context, not from a query parameter. Resolving a handle in a singleton defeats this isolation. For tenant resolution itself use `cratis-arc-tenancy-typescript`.
 
-| Package | Builder method | Peer | Use for |
-| --- | --- | --- | --- |
-| `@cratis/arc.mongodb` | `withMongoDB` | `mongodb@^6.21.0` | documents, change-stream observation |
-| `@cratis/arc.drizzle` | `withDrizzle` | `drizzle-orm` `^0.45.0`, `rxjs` | PostgreSQL, MySQL, SQLite tables |
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-For query methods and argument binding, use `cratis-arc-expose-query`.
+## Default path
 
-## Query the existing store
+1. Use the adapter for the store that owns the data. Declare the model fields and key to match the stored representation. For SQL, register the table mapping and deploy the schema separately; registration does not migrate it.
+2. Register the adapter and models at startup. Resolve the model reader inside the current tenant scope; supply a tenant even in background work.
+3. Build the filter on the server from typed input and the verified principal. Pass Arc paging and sorting to the reader: the database counts the matching records before slicing, and the key breaks sort ties. Do not accept arbitrary database filters or slice a materialized list.
+4. Test against the actual store with matching data in two tenants. Check isolation, the total before paging, and stable page boundaries. A query-shape test (`cratis-arc-testing-typescript`) does not prove isolation. Add observation only if callers need replacement snapshots after writes.
 
-Use MongoDB for a document read model. Choose [SQL with Drizzle](references/drizzle.md) when the model lives in a SQL table.
+## MongoDB capabilities
 
-This excerpt assumes an Arc application `builder`, a MongoDB `client`, and
-a tenancy setup that supplies a tenant. Use `default` for the base database.
+- `withMongoDB`, `readModels` — register each model to enable scoped collection injection and keyed lookup for commands.
+- `client` — reuse an application-supplied driver client; choose exactly one client, server URI or server resolver.
+- `server` — let the adapter manage clients for a fixed URI. Server and database may come from Cratis MongoDB configuration.
+- `serverResolver` — select a URI from tenant and context when tenants use different servers.
+- `database` — use the base name for the default tenant and the base plus `+` and tenant ID for others. A database name or a database name resolver is required.
+- `databaseNameResolver` — override database selection from tenant and context for existing naming schemes.
+- `mongoClientFactory` — resolve a client for the current context when native client access is needed.
+- `mongoCollection` — inject a registered model’s scoped collection; `native` exposes driver operations including writes.
+- Field and key metadata — map declared fields; an explicit key maps to `_id`, otherwise use the conventional identity field. A model with no declared fields, no identity, or multiple keys is rejected at registration of its collection. No global BSON conventions or class maps are installed.
+- `namingPolicy` — preserve property names and pluralize collection names by default; choose camel case or supply property and collection naming rules to match existing data.
+- `collectionName` — override just the collection name; `resolveMongoCollectionName` applies the same resolution outside registration.
+- `ignoreConventions` — opt out of conventional document conversion only for a deliberately driver-shaped model.
+- `codec` — serialize, deserialize, translate a field name or encode an identity for native operations. GUIDs use standard UUID binary, concepts their underlying value, dates BSON dates, date-only noon UTC, time-only the Unix epoch date, durations strings; nested models embed and derived types carry `_derivedTypeId`.
+- GeoJSON — encode or decode points, line strings and polygons with longitude first; the application owns spatial indexes and filters.
+- `find` — materialize matching models, optionally with driver find options; it is not bounded by the page cap, so limit it yourself.
+- `findById` — read one converted key or return null if absent.
+- `queryPage` — count, sort and page in MongoDB; sort requests use declared fields and an unknown field is answered as a bad request before the store is queried. Supply driver find options for additional server-side constraints.
+- `maxPageSize` — bound a page (default 100, configurable from 1 to 10000); an oversized page or unpaged result is answered as a bad request and requires explicit paging.
+- `maxObservableItems` — bound a full observation snapshot (default 1000, configurable from 1 to 10000); narrow the filter rather than emitting a truncated result.
+- `observe` — stream replacement lists for a filter. Change streams require a replica set or sharded cluster, including for the initial read.
+- `observeById` — stream one model, including null on deletion.
+- `observeIterable`, `observeByIdIterable` — consume list or keyed snapshots by asynchronous iteration instead of subscription.
+- `current` — obtain the observation snapshot without maintaining a subscription; release observation resources when finished.
+- `mongoDBWatcher`, `changes` — consume scoped collection change events rather than rereading snapshots. A non-resumable stream error terminates every subscriber rather than silently skipping an interval; resubscribe and re-read state. This is not durable delivery.
+- Watcher `observe`, `join`, `select` — filter each collection, join a second and optionally third, then project their replacement lists whenever any changes. Direct selection accepts collections, filters and a selector. All collections must belong to the watcher’s scope.
+- `MongoReadModels` — choose the raw reader instead of model conversion for driver-shaped documents: supply a client, collection name, tenant database resolver and input/context filter factory.
+- Raw `find`, `findById` — retain the application filter even for an identity lookup; accept only a primitive identity or BSON object ID.
+- Raw `queryPage`, `page` — use Arc query options or an explicit page request with driver options; set a page cap (any positive integer, default 100) and allowlist sortable fields for Arc sorting.
+- Raw `readModel`, `subjectFor` — mark complete documents for typed release; projections are not supported here. The subject is the document's string `__subject` field, otherwise its string or finite-number `_id`; supply a subject extractor only with a model.
 
-```typescript
-import { field, Guid } from '@cratis/fundamentals';
-import { query, queryOptions, readModel, service, type QueryOptions } from '@cratis/arc.core';
-import { mongoCollection, type MongoCollection } from '@cratis/arc.mongodb';
+## SQL capabilities
 
-export class TaskRecord {
-    @field(Guid) id!: Guid;
-    @field(String) title!: string;
-}
-const tasks = mongoCollection(TaskRecord);
-
-@readModel()
-export class TaskQueries {
-    @query(service(tasks), queryOptions())
-    static page(items: MongoCollection<TaskRecord>, options: QueryOptions) {
-        return items.queryPage({}, options);
-    }
-}
-builder.add(TaskQueries).withMongoDB({ client, database: 'tasks', readModels: [TaskRecord] });
-```
-
-- `@key()` marks the field stored as `_id`; without it a field named `id` is
-  used (or `_id`). Multiple explicit keys are rejected. With conventions
-  enabled a key is required and only `@field` properties are mapped.
-  Use `ignoreConventions` only when deliberately opting out of BSON mapping.
-- List every injected model in `readModels`. `mongoCollection(Type)` resolves to
-  the collection in the current tenant's database.
-- Options: `client` or `server` (URI), `database` (default; other tenants use
-  `<database>+<tenantId>`), `databaseNameResolver(tenant, context)`,
-  `serverResolver`, `namingPolicy`, `collectionName(model)`,
-  `ignoreConventions`, `maxObservableItems` (1000), `maxPageSize` (100, at most
-  10 000). `withMongoDB` also reads `Cratis:MongoDB:{Server,Database}`.
-- Build owner filters from the verified principal
-  (`items.find({ owner: principal.id })`), never from a caller-supplied filter.
-- **Naming.** `defaultMongoNamingPolicy` keeps declared property names and
-  pluralizes the class name (`TaskRecords`); `camelCaseMongoNamingPolicy`
-  camel-cases both. To read documents a .NET service wrote with the default
-  policy, spell fields as .NET does (`Title`).
-- **Storage format.** `Guid` is standard UUID binary (subtype 4); a concept is
-  its underlying value; `Date` a BSON date; `DateOnly` a date at 12:00 UTC;
-  `TimeOnly` a date on 1970-01-01 UTC; `TimeSpan` a string; nested decorated
-  models embed; `@derivedType('id')` adds `_derivedTypeId`. No global BSON
-  conventions or class maps are installed.
-- **Geospatial.** Declare `@field(Point)` (also `LineString`, `Polygon`) from
-  `@cratis/fundamentals/geospatial`; longitude comes first. Stored as GeoJSON;
-  creating `2dsphere` indexes and `$near` filters is the application's job.
-- **Paging.** `queryPage(filter, options)` pushes count, sort, skip and limit
-  into MongoDB. Only declared fields may sort (an unknown field, including
-  `$where`, answers 400); an `_id` tiebreaker keeps order stable.
-- **Observing.** `observe(filter?)` emits full lists, `observeById(id)` one
-  document or `null`, `observeIterable(filter?)` an async iterable without RxJS.
-  All use change streams, which need a replica set or sharded cluster; a
-  standalone server fails before the initial read.
-- **Watcher and joins.** Resolve `mongoDBWatcher` in the same scope as the
-  collections: `watcher.changes(books)` streams change events;
-  `watcher.observe(books, filter).join(authors, filter).select((a, b) => ...)`
-  recomputes a combined result when either changes. Join only collections from
-  the same scope. A non-resumable error terminates subscribers; resubscribe,
-  because the watcher never silently skips an interval. It is not a durable
-  event consumer.
-
-## Pitfalls
-
-- A singleton holding a collection or connection keeps the first tenant; keep
-  handles in scoped services or resolve through the tokens.
-- Do not slice arrays in memory to page a database result; use `queryPage`.
-- A read model class used for storage needs `@field` metadata; a missing one
-  fails with `MongoDB model <Type> requires @field metadata`.
-
-## Verify
-
-Run a query against the real store with records in two tenants. Verify the
-result contains only the selected tenant’s rows and reports the total before
-paging. For an observation, write a matching row and check the replacement
-snapshot; MongoDB needs a replica set or sharded cluster. Use
-`cratis-arc-testing-typescript` for query shape, not as proof of isolation.
+- `withDrizzle`, `dialect` — register the adapter for PostgreSQL, MySQL or SQLite when the model lives in a table.
+- `database` — supply a database for default-tenant access only; configure exactly one database or factory.
+- `databaseFactory` — resolve a database synchronously or asynchronously per tenant and context; the application owns database lifetime.
+- `readModels` — register model/table pairs once. Match each declared field to a table property (not necessarily its physical column name). The table must have a primary key; it is the sort tiebreaker.
+- `drizzleReadModel` — inject the scoped reader. Command read-model lookup requires one primary key mapped to a declared field.
+- `drizzleDatabase`, `native` — obtain the scoped native database for writes or custom statements.
+- `find` — read filtered rows up to `maxPageSize` with optional model sorting; a larger result fails and requires `queryPage`.
+- `findOne` — read the first match, or no value.
+- `findById` — resolve a single mapped primary key from a string, or return null for a missing row.
+- `queryPage`, `maxPageSize` — push count, sort, limit and offset into SQL; cap page size (default 100, configurable from 1 to 10000).
+- Column codecs — convert driver values in both directions: dialect-specific GUIDs, string/number/GUID concepts, date-only, time-only, duration, or validated JSON. MySQL string concepts can specify a varchar length (1–65535).
+- Column builders — apply a codec through the PostgreSQL, MySQL or SQLite column builder matching the table dialect.
+- `observation` — omit for ordinary reads; enable in-process notifications for local announced writes, or PostgreSQL notifications for changes from other writers.
+- `notifyChanged` — announce changed tables or registered models to local observers after writes.
+- `observe`, `observePage`, `observeById` — subscribe to replacement lists, counted pages or a single row. A list is bounded by `maxPageSize` and a larger result fails; use a page for large lists.
+- `current`, `close` — fetch a lazy observation’s current value or release its sessions.
+- `listener` — supply a dedicated PostgreSQL listener for the same tenant database as the reader; it is a factory called with tenant and context, and the context provides cancellation. The node-postgres adapter accepts a fresh, unconnected, dedicated client or a factory for one.
+- `postgresqlChangeTrigger`, `schema` — generate trigger SQL for a migration on each observed base table; specify its actual schema if not declared on the table. The adapter does not install triggers, and notifications do not replay missed writes.

@@ -1,0 +1,8 @@
+[
+  {"query":"Our Getting started with Reactors page opens with an abstract definition, walks a newcomer through their first success, and then lists every API option. What kind of page should it be and what should we move?","shouldTrigger":true},
+  {"query":"Readers keep asking how to rebuild a projection even though the instructions exist. How should I repair the journey and check whether the repair works?","shouldTrigger":true},
+  {"query":"We added another backend to a six-chapter tutorial. Some operations are unsupported and the first setup steps differ. How should we organize the variants and update discovery?","shouldTrigger":true},
+  {"query":"What frontmatter, relative links and toc.yml changes do I need to add this already-written product page?","shouldTrigger":false,"notes":"cratis-engineering-docs-authoring"},
+  {"query":"Verify the signatures in this runnable snippet and extract it from a compiling sample.","shouldTrigger":false,"notes":"cratis-technical-examples"},
+  {"query":"Our area full-text export is too large for a support assistant. Find the best bounded retrieval entry point and verify canonical citations.","shouldTrigger":false,"notes":"cratis-llm-friendly-documentation"}
+]

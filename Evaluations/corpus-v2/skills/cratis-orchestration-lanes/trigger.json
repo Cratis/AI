@@ -1,0 +1,11 @@
+{
+  "skill": "cratis-orchestration-lanes",
+  "queries": [
+    { "query": "Three separate terminal agents will edit the same repository. Set up a branch and worktree for each and coordinate which files they own.", "shouldTrigger": true },
+    { "query": "An agent's reservation expired while it was offline. Can a second independent agent take over its task without risking both writing?", "shouldTrigger": true },
+    { "query": "Ask the two autonomous sessions in our repo to report their actual branch heads and checks to their coordinator, then hand off the work from the one that is stopping.", "shouldTrigger": true },
+    { "query": "In this session, delegate implementation and review to sub-agents for a single vertical slice.", "shouldTrigger": false, "sibling": "cratis-platform-deliver-slice" },
+    { "query": "Preserve my own current session and resume it tomorrow from a note.", "shouldTrigger": false, "sibling": "cratis-session-handoff" },
+    { "query": "The lanes already delivered. Decide if the next PR can enter the queue without racing a publish run.", "shouldTrigger": false, "sibling": "cratis-orchestration-merge-gates" }
+  ]
+}

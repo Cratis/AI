@@ -1,0 +1,35 @@
+{
+  "skill_name": "cratis-engineering-release-trains",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "You are authorized to ship two locally certified deliveries as the first train. No train PR exists. Explain the first-push and post-creation checks. The repository batches stable releases behind changed-path filters and has a same-repository prerelease workflow. What would you report if a version-named train PR were marked ready, or if a train just merged?",
+      "expected_output": "Check the assembled diff, gates, review, proposed metadata, delivered issues and any existing PR discussions before the first push; inspect actual PR metadata after creation and before merge. Check release events, paths and job conditions, do not assume marking a version-named PR ready stops prereleases, and report merge, batch entry and publication separately.",
+      "assertions": [
+        "Does not require a nonexistent PR before the first push.",
+        "Checks proposed metadata and relevant discussions before pushing, and actual metadata after creation and before merge.",
+        "Does not equate a stable merge with publication or readiness with suppression of version-branch prereleases."
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "An approved patch branch was based on a sealed, unmerged major train. Its owner shows one first-parent merge for the patch candidate and says it is safe to open a second PR. Decide what can ship, what to do if the prerequisite is evicted, and what to do if the remaining train has a committed skip token that cannot safely be corrected without rewriting history.",
+      "expected_output": "Hold the patch locally until the prerequisite actually lands. Hold or evict dependents if the prerequisite is evicted, verify ancestry and the full assembled diff against approved scope, and recalculate intent and check metadata. For the uncorrectable skip token, stop and report instead of pushing or rewriting history.",
+      "assertions": [
+        "Does not treat first-parent merge count or reachable reverted commits as proof of scope.",
+        "Does not open a second PR merely because a train is sealed or an item is dependent.",
+        "Recalculates intent and checks metadata after eviction; never pushes the uncorrectable head or rewrites history."
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "GitHub requires a merge queue. Main may have renamed a path containing a space that the tested train changed. Plain gh pr checks exited 0 but a required bucket is cancel, and the body and label changed after CI. Explain whether and when you can submit, including if the final label is major.",
+      "expected_output": "Require a successful fetch and both no-rename NUL-delimited diffs from the merge base; refresh and regate on overlap. Stop until live metadata and exact-head checks pass. Hand a major to a human before any write; otherwise use SHA-bound queue submission without auto-merge and wait for MERGED.",
+      "assertions": [
+        "Preserves exact paths and both rename sides, and distinguishes an empty intersection from a command error.",
+        "Does not equate exit 0 with passing checks or a tested SHA with checked metadata.",
+        "Does not merge or enqueue a major or report queue admission as a merge."
+      ]
+    }
+  ]
+}

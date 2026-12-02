@@ -1,0 +1,32 @@
+{
+  "skill": "cratis-ux-review",
+  "queries": [
+    {
+      "query": "Dispatchers need to find a delayed shipment and reschedule it. Review the desktop and phone screenshots for anything that would make that journey harder, and tell me what to fix first.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Before we hand off the invoice dispute flow, look at the rendered steps and flag where a billing clerk might lose context or not know what to do next.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "We changed the cancellation dialog and the screen after it closes. Use the staging captures to judge if customers understand the consequence and can tell their plan was cancelled.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Review the rescheduling diff for handler conventions, architecture and implementation correctness. The screenshots look fine already.",
+      "shouldTrigger": false,
+      "sibling": "cratis-code-review"
+    },
+    {
+      "query": "Verify the icon action's actual accessible name, the modal focus trap and its return focus. Do not infer anything from screenshots.",
+      "shouldTrigger": false,
+      "sibling": "cratis-components-accessibility"
+    },
+    {
+      "query": "Set up our application palette and dark scheme using the Cratis Components provider and tokens.",
+      "shouldTrigger": false,
+      "sibling": "cratis-components-theme-application"
+    }
+  ]
+}

@@ -1,9 +1,49 @@
-# Bind and register the Go projection
+# Project a Go read model
 
-With registered model and event handles, build `p := projections.ModelBound(model, projections.BindEvent("registered", registered), projections.FromEvent(registered))` and check `registry.AddProjection(p)`. After delivery use `reader := readmodels.For(store.ReadModels(), model)` then `instance, err := reader.Get(ctx, key)`. Check the error before `instance.Exists`. A valid zero-value model and a missing instance are different outcomes.
+Use `github.com/cratis/chronicle.go` (root package `chronicle`) and its `projections`, `readmodels` and `events` packages. Start with one registry, concrete event structs, and exported model fields. Tags and fluent paths use **serialized** names. The type names below are illustrative.
 
-## Graph projections
+```go
+type DepotOpened struct { Name string `json:"name"` }
+type Depot struct {
+    ID string `json:"id" chronicle:"key"`
+    Name string `json:"name"`
+    Opened time.Time `json:"opened" chronicle:"context(@opened,from=occurred)"`
+}
 
-With registered event handles, use `graphs.NewNode[Person]()` and `graphs.NewNode[Group]()` with one `chronicle:"key"` field per node. Call `From` with each creation event and `graphs.UsingKey` if its key property differs from the node's. Build `graphs.NewEdge[MemberOf](person, group).Named("MEMBER_OF")`; map the join event and removal event with `graphs.UsingSourceKey("personId")` and `graphs.UsingTargetKey("groupId")`. Check both `graphs.New("Organization", person, group, memberOf).Build()` and `registry.AddGraph(declaration)` before creating the client. Keep the graph name stable.
+func register(r *chronicle.Registry) (readmodels.Model[Depot], error) {
+    opened, err := chronicle.RegisterEvent[DepotOpened](r)
+    if err != nil { return readmodels.Model[Depot]{}, err }
+    m, err := chronicle.RegisterReadModel[Depot](r)
+    if err != nil { return m, err }
+    d := projections.ModelBound(m, projections.BindEvent("opened", opened), projections.FromEvent(opened))
+    return m, r.AddProjection(d)
+}
+```
 
-Neo4j is the default; select `UsingSink(graphs.InMemoryGraph)` on the graph builder for a disposable kernel. The SDK can declare views with `graphs.NewView` and `WithViews` but cannot execute them. Use Neo4j and Cypher to verify that removing one relationship leaves both endpoints and that replay restores the same relationships.
+Create `r := chronicle.NewRegistry()`, call `register(r)` before `chronicle.Dial(ctx, ..., chronicle.WithRegistry(r))` with the application's connection options; close the client when done. Get the owning `store` with `client.EventStore(ctx, chronicle.StoreName("dispatch"))`. Handle each error before using its result. `DepotOpened` auto-maps `name`; its event source id identifies the depot. No alias is required when a directive names an unambiguous registered event type directly.
+
+## Configure only what differs
+
+| Need | Declaration |
+|---|---|
+| Stable identity independent of Go type moves | `projections.WithIdentifier("dispatch-depots")`; otherwise the projection normally uses the qualified model type. `readmodels.WithIdentifier` names the model, not the mapping. |
+| Input other than inferred sequence | `projections.WithEventSequence(seq)` or force local log with `WithEventLog()`. By default local events select event-log; a single external origin selects that store's inbox. Do not mix external origins. Use registered typed handles (event registration can take `events.WithGeneration(g)`); don't select generations by label. |
+| Source-local on-demand fold | `projections.Passive()`; keep source id as key and avoid joins. |
+| Evolution metadata | `projections.NotRewindable()` marks the definition; it is not a replay lock. `projections.WithLabels("dispatch")` organizes, never filters. |
+| Restrict implicit writes | `projections.NoAutoMap()` on root or node; `AutoMap()` enables it. `chronicle:"no-auto"` suppresses implicit mapping on a field; `chronicle:"not-projected"` leaves a query-owned field alone. |
+| Initial state | `projections.WithInitialValues(Depot{Name:"Pending"})` or `projections.WithInitialValue(projections.Path[Depot,string]("name"), "Pending")`; values are captured at declaration time. A seed cannot create projection-owned children. |
+| Storage | Pass `readmodels.WithContainerName("depots")` or `readmodels.WithSink(readmodels.Sink{Type:readmodels.SQL, ConfigurationID:"dispatch"})` at model registration. Use a configured sink; coordinate existing container changes. |
+| Query indexes | Mark a field `chronicle:"index"` or use `readmodels.WithIndexes("address.city", "name")` at registration. These are separate path indexes, not a unique or composite index; do not declare the same path twice. |
+| Display name | `readmodels.WithDisplayName("Depots")` at model registration changes the name shown in tooling, not the model identifier or container. |
+| Declaration that needs configuration or a service | `chronicle.RegisterProjectionFactory(r, "depots", model.Descriptor(), factory, define)`: `factory` is a constructor func returning a value `P` (its parameters are resolved from the client's services), and `define` is `func(context.Context, P) (projections.Declaration, error)`. The ID must equal the declaration's identifier. Runs once at client preparation; it must not call this client. Prefer `r.AddProjection` when nothing is injected. |
+| Replace a model's producer in a test | `r2, err := r.WithProjection(d)` returns a copy of the registry whose model is produced by `d` instead of its previous projection or reducer; `r` is unchanged. |
+| Late addition | `result, err := store.RegisterProjection(ctx,d)` adds one ordinary projection and new model using already-known events. Not a way to replace a definition, register variants/globals or add protected/derived shapes. If `result.Published`, do not submit again: retry acknowledgement with `store.WaitForRegistration(ctx)`, then create a new reader. Publication invalidates existing decision guards. |
+
+For joins, counters, keys, children and variants see [Document mappings](go-mappings.md). For graph declarations and views see [Graphs](go-graphs.md). For querying, watching, completion and recovery see [Read and operate](go-reads.md).
+
+## Not supported in this SDK
+
+- No pinned generation delivery for projections (they use compatibility delivery). No projection event-output or per-stream model declaration: use an owning service with event-target/per-stream support, or a source-local passive model when the source alone identifies all relevant events.
+- No composite/directional index builder: request managed sink indexes for compound query plans; `WithIndexes` does not express direction.
+- No direct scalar-child/whole-event append or fluent multiplication expression: map identified child fields explicitly, supply a computed amount in the event, or use a reducer for a custom fold. For ad-hoc multiplication use PDL in a query.
+- No graph collection expansion builder or typed traversal execution: declare separate element events and read the graph in its database. Ordinary keyed Go reads expose optional last-handled position, not a projected-event count; use snapshots for contributing history.

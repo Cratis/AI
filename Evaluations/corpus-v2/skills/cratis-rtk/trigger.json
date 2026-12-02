@@ -1,0 +1,32 @@
+{
+  "skill": "cratis-rtk",
+  "queries": [
+    {
+      "query": "My agent adds rtk to git status. I need a reliable list of staged paths to feed to another tool. Can I parse what I see?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "A compact test log gave me an rtk recall hash, but the matching line still isn't there. What should I check?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "The formatter reported violations but didn't fix them after the shell hook rewrote dotnet format. How can I diagnose that?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Which repository check proves this scoped code change, and what exit status and evidence do I report to the reviewer?",
+      "shouldTrigger": false,
+      "sibling": "cratis-engineering-ci-gates"
+    },
+    {
+      "query": "The event log shows two stores and three namespaces. How do I keep the Cratis workbench and its evidence commands scoped to the store I selected?",
+      "shouldTrigger": false,
+      "sibling": "cratis-cli-terminal-workbench"
+    },
+    {
+      "query": "Before merging this new service command, review its authorization boundary, membership policy and secret handling.",
+      "shouldTrigger": false,
+      "sibling": "cratis-security-review"
+    }
+  ]
+}
