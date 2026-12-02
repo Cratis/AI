@@ -199,7 +199,7 @@ Without `UsingParentKey` the event source id selects the parent. Two child opera
 | `RemovedWith<TEvent>(r => r.UsingKey(e => e.Id))` | Key from the event; also `UsingKeyFromContext`, `UsingCompositeKey`, `UsingConstantKey` and the parent-key methods. |
 | `RemovedWithJoin<TEvent>()` in a child scope | Remove the matching child from every parent, for an event of the child's own source. Accepts the key methods. |
 
-`RemovedWithJoin` at root removes nothing; the client and kernel log a warning. To remove a root on an event of another source, use `RemovedWith<TEvent>` with `UsingKey` on the event property that holds the root's key.
+`RemovedWithJoin` at root removes nothing: the client logs a warning and leaves it out of the definition it sends. To remove a root on an event of another source, use `RemovedWith<TEvent>` with `UsingKey` on the event property that holds the root's key.
 
 ## Every handled event and all events
 

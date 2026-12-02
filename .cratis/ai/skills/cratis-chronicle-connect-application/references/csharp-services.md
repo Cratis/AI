@@ -8,6 +8,7 @@ Names are illustrative.
 - Everything on the event store
 - Who and why: identity, correlation and causation
 - Connection failures
+- Artifact discovery and registration failures
 - Federation management
 
 ## Services you can inject
@@ -66,6 +67,19 @@ The client reconnects by itself. Do not write a reconnect loop; decide only what
 | `CertificateDoesNotExist`, `InvalidCertificateOrPassword`, `CertificateAuthorityDoesNotExist`, `InvalidCertificateAuthority` | A configured certificate file is missing or unreadable | Fix the deployment secret |
 
 On first start the client waits for a kernel that is not up yet instead of failing, so a host can boot before its kernel; readiness belongs to the health check. All these exceptions are in `Cratis.Chronicle.Connections`.
+
+## Artifact discovery and registration failures
+
+These are mistakes in the application's own types, not connection problems: fix the code, never retry.
+
+| Exception | Cause | Fix |
+| --- | --- | --- |
+| `TypeImplementsMultipleProjectionInterfaces` | Discovery found a class implementing `IProjectionFor<>` for more than one read model; the message lists them | One projection class per read model |
+| `TypeMustImplementOnlyOneReducer` | Discovery found a class implementing more than one `IReducerFor<>` | One reducer class per read model |
+| `VariantReadModelsCannotBeRegisteredExplicitly` | `Projections.Register<T>()` was called for a model-bound variant or a global handler of one, or the callback of `Projections.Register<T>(define)` declares a variant | Let discovery register variants; they are wired together with their siblings |
+| `TypeBasedArtifactRegistrationNotSupported` | A custom `IReactors` or `IReducers` implementation was called through a `Type` overload it does not implement: `Register`, `GetStateFor` or `Replay` on either, or `GetHandlerFor` on `IReactors` | Implement the `Type` overloads on the custom registry, or use the built-in one |
+
+Analyzer CHR0057 warns about the first two at build time; treat it as an error.
 
 ## Federation management
 

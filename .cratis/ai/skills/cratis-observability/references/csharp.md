@@ -152,7 +152,7 @@ builder.AddCratis(configureChronicleBuilder: chronicle => chronicle.WithTelemetr
 | `Legacy` (default) | `client.event_sequence.append`, `client.reactor.handle`, ... | Legacy keys only: `event_store_name`, `namespace_name`, `event_sequence_id`, `event_source_type`, `event_source_id`, `reactor_id`, `reducer_id`, `correlation_id` |
 | `Convention` | `cratis.chronicle.client.*` (constants on `WellKnownClientSpanNames`, namespace `Cratis.Chronicle.Diagnostics`) | Legacy keys plus `cratis.event_store.name`, `cratis.event_store.namespace`, `cratis.event_sequence.id`, `cratis.event_source.type`, `cratis.event_source.id`, `cratis.observer.id`, `cratis.observer.type`, `cratis.correlation_id` (constants on `WellKnownTelemetryAttributes`) |
 
-Choose `Convention` for new dashboards; it keeps the `Legacy` keys too, so existing queries keep matching. Configuration alternative: `Cratis:Chronicle:Telemetry:SpanNames`.
+The callback receives `ChronicleTelemetryOptions`, the same object as `ChronicleOptions.Telemetry`. Choose `Convention` for new dashboards; it keeps the `Legacy` keys too, so existing queries keep matching. Configuration alternative: `Cratis:Chronicle:Telemetry:SpanNames`.
 
 - Append spans carry `cratis.chronicle.append.outcome`: `success`, `error`, `concurrency_violation` or `constraint_violation`.
 - Failures set Error status and `error.type` (exception type or a short code), never a message. Reactor and reducer spans cover one delivery.
