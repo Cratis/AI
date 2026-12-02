@@ -17,7 +17,7 @@ public class and_the_credential_cannot_run_the_harness : Specification
     {
         var readModels = Substitute.For<IReadModels>();
         readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_providerId)
-            .Returns(new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, "sk-ant-oat01-subscription"));
+            .Returns(new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, "sk-ant-oat01-subscription").AsBound());
         _validator = new(readModels, new Cratis.Types.KnownInstancesOf<IHarnessSupport>(new AnthropicHarnessSupport()));
     }
 

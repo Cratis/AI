@@ -8,7 +8,7 @@ public class with_an_unknown_tier : Specification
     ModelName _result;
 
     void Because() => _result = TierModelResolution.Resolve(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test"), (ModelTier)999);
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test").AsBound(), (ModelTier)999);
 
     [Fact] void should_not_invent_a_model() => _result.ShouldEqual(ModelName.NotSet);
 }

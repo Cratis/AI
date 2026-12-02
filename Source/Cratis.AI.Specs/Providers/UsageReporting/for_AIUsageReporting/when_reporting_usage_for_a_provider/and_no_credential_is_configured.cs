@@ -11,7 +11,7 @@ public class and_no_credential_is_configured : given.all_dependencies
 
     AIProviderUsageReport _result;
 
-    void Establish() => ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "completions-key"));
+    void Establish() => ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "completions-key").AsBound());
 
     async Task Because() => _result = await _usageReporting.For(_provider);
 

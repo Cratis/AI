@@ -13,7 +13,7 @@ public class and_the_vendor_surface_does_not_apply : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(new(_provider, AIProviderType.ZAI, "zai-key"));
+        ProviderIs(new ConfiguredAIProvider(_provider, AIProviderType.ZAI, "zai-key").AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(true);
         _reporter.Report(Arg.Any<ConfiguredAIProvider>(), Arg.Any<CancellationToken>())
             .Returns(AIProviderCapacityReport.NotApplicable("The Z.AI key reports no coding plan quota"));

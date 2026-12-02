@@ -22,7 +22,7 @@ public class and_a_named_provider_serves_the_purpose : given.all_dependencies
     void Establish()
     {
         AgentIs(new(AgentId.For((LanguageModelPurpose)Purpose), (LanguageModelPurpose)Purpose, "Scout", "Classifies issues.", ModelTier.Balanced, _provider, null));
-        ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "sk-ant-test"));
+        ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-test").AsBound());
     }
 
     async Task Because() => _result = await _model.Complete("prompt", (LanguageModelPurpose)Purpose);

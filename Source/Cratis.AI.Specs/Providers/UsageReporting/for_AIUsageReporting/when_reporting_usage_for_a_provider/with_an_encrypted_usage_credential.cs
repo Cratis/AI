@@ -8,7 +8,7 @@ public class with_an_encrypted_usage_credential : given.all_dependencies
     readonly AIProviderId _provider = AIProviderId.New();
     Exception? _error;
 
-    void Establish() => ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "valid-key") { UsageApiKey = "enc:v1:secret" });
+    void Establish() => ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "valid-key") { StoredUsageApiKey = "enc:v1:secret" }.AsBound());
 
     async Task Because() => _error = await Catch.Exception(() => _usageReporting.For(_provider));
 

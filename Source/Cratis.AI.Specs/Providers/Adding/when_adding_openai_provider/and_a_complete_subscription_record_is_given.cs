@@ -19,5 +19,13 @@ public class and_a_complete_subscription_record_is_given : Specification
     async Task Because() => _result = await _scenario.Execute(
         new AddOpenAIProvider("Subscription", """{"type":"oauth","access":"at","refresh":"rt","expires":4102444800000}""", MaxConcurrentJobs.NotSet));
 
+    [Fact] void should_append_the_credential_and_binding()
+    {
+        var credential = _scenario.AppendedEvents.Single(entry => entry.Event.Content is OpenAIProviderAdded);
+        var binding = _scenario.AppendedEvents.Single(entry => entry.Event.Content is AIProviderCredentialBound);
+        binding.Event.Context.EventSourceId.ShouldEqual(credential.Event.Context.EventSourceId);
+        ((AIProviderCredentialBound)binding.Event.Content).Binding.ShouldEqual("OpenAI|Subscription|https://chatgpt.com:443");
+    }
+
     [Fact] void should_succeed() => _result.ShouldBeSuccessful();
 }

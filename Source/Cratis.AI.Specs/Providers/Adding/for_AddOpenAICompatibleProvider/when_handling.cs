@@ -20,7 +20,13 @@ public class when_handling : Specification
         _command = new AddOpenAICompatibleProvider(_name, _endpoint, AIProviderApiKey.NotSet, MaxConcurrentJobs.NotSet);
     }
 
-    void Because() => _result = _command.Handle();
+    void Because()
+    {
+        var result = _command.Handle(BoundCredentialFixtures.Policy());
+        result.IsSuccess.ShouldBeTrue();
+        result.TryGetResult(out var response);
+        _result = (response.Item1, response.Item2.Events.Select(@event => @event.Event).OfType<OpenAICompatibleProviderAdded>().Single());
+    }
 
     [Fact] void should_carry_the_endpoint() => _result.Event.Endpoint.ShouldEqual(_endpoint);
     [Fact] void should_have_no_api_key() => _result.Event.ApiKey.ShouldEqual(AIProviderApiKey.NotSet);

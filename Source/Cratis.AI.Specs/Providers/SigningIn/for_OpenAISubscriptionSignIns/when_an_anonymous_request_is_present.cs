@@ -20,7 +20,7 @@ public class when_an_anonymous_request_is_present : given.a_sign_in
 
     [Fact] void should_deny_the_request_principal_management_access() => _denied.ShouldBeTrue();
     [Fact] void should_record_the_credential() => _events[0].Event.ShouldEqual(new OpenAISubscriptionCredentialRefreshed(_credential.ToApiKey()));
-    [Fact] void should_complete_the_sign_in() => _events[2].Event.ShouldBeOfExactType<OpenAISubscriptionSignInCompleted>();
+    [Fact] void should_complete_the_sign_in() => _events[3].Event.ShouldBeOfExactType<OpenAISubscriptionSignInCompleted>();
     [Fact] void should_use_the_default_namespace() => _destinations.TrueForAll(destination => destination.Namespace == EventStoreNamespaceName.Default).ShouldBeTrue();
     [Fact] void should_not_inherit_the_request() => _requestDuringRecording.ShouldBeNull();
     [Fact] void should_not_promote_the_request_principal() => _request.User.ShouldEqual(_principal);

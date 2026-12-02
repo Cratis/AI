@@ -8,11 +8,11 @@ public class after_a_fallback_replaces_vendor_capacity : given.a_snapshot_cache
     AIProviderCapacitySnapshot _snapshot;
     async Task Establish()
     {
-        Configure(new(_provider, AIProviderType.Anthropic, new("account-one")));
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, new("account-one")).AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(true);
         _reporter.Report(Arg.Any<ConfiguredAIProvider>(), Arg.Any<CancellationToken>()).Returns(AIProviderCapacityReport.Subscription([new(UsageWindowKind.Weekly, "old vendor", 0.8, null)]));
         await _capacities.For(_provider);
-        Configure(new(_provider, AIProviderType.OpenAI, new("account-two")));
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, new("account-two")).AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(false);
         _clock.Now += TimeSpan.FromMinutes(1);
         await _capacities.For(_provider);

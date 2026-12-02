@@ -8,12 +8,12 @@ public class and_a_later_catalog_read_failed : Specification
     TierModelResolved _resolution;
 
     void Because() => _resolution = TierModelResolution.Explain(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
         {
             TierModels = new(ModelName.NotSet, "retired-sonnet", ModelName.NotSet, ModelName.NotSet),
             AvailableModels = [new("claude-sonnet-4-5")],
             ModelDiscoveryFailure = "The latest refresh failed."
-        },
+        }.AsBound(),
         ModelTier.Balanced);
 
     [Fact] void should_still_refuse_against_the_last_successful_catalog() => _resolution.Source.ShouldEqual(TierModelSource.Unsatisfied);

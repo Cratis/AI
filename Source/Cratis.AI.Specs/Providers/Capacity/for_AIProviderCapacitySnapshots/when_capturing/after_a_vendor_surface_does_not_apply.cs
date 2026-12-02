@@ -10,7 +10,7 @@ public class after_a_vendor_surface_does_not_apply : given.a_snapshot_cache
     AIProviderCapacitySnapshot _snapshot;
     async Task Establish()
     {
-        Configure(new(_provider, AIProviderType.Anthropic, new("key")) { UsageCapacity = new(1000) });
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, new("key")) { UsageCapacity = new(1000) }.AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(true);
         _reporter.Report(Arg.Any<ConfiguredAIProvider>(), Arg.Any<CancellationToken>()).Returns(AIProviderCapacityReport.NotApplicable("not this plan"));
         _levels.RefreshMany(Arg.Any<IReadOnlyCollection<AIProviderId>>(), Arg.Any<CancellationToken>()).Returns(new Dictionary<AIProviderId, ProviderUsageLevel> { [_provider] = new(AIUsageReportAvailability.NoCredentialConfigured, 250, true, new(1000)) });

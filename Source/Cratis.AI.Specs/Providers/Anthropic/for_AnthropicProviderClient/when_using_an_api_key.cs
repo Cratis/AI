@@ -25,7 +25,7 @@ public class when_using_an_api_key : Specification
         var factory = Substitute.For<Func<HttpClient>>();
         factory().Returns(_client);
         _result = await new AnthropicProviderClient(factory, Substitute.For<IAIProviderQuotaTracker>(), _claude, Substitute.For<ILogger<AnthropicProviderClient>>())
-            .Complete("Analyze", new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "sk-ant-api-test"), "claude-sonnet-4-6", Effort.Low);
+            .Complete("Analyze", new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "sk-ant-api-test").AsBound(), "claude-sonnet-4-6", Effort.Low);
     }
 
     [Fact] void should_use_the_messages_api() => _result.Text.ShouldEqual("Analyzed");

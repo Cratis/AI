@@ -28,7 +28,7 @@ public class and_the_credential_is_a_subscription_token : Specification
         .Complete(new(
             "Analyze this",
             [new(new byte[] { 1, 2, 3 }, "image/png")],
-            new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, " sk-ant-oat-test "),
+            new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, " sk-ant-oat-test ").AsBound(),
             "claude-sonnet-4-6",
             Effort.High));
 

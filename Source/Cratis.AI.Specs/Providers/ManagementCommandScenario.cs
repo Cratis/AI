@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers;
 using Cratis.Arc.Authorization;
 using Cratis.Arc.Http;
@@ -17,6 +18,10 @@ public class ManagementCommandScenario<TCommand> : CommandScenario<TCommand>
 
     public ManagementCommandScenario()
     {
+        Services.AddKeyedSingleton<Func<Uri, bool>>(OutboundHttpRegistration.Name, (_, _) =>
+            address => string.Equals(address.Host, "api.openai.com", StringComparison.Ordinal) ||
+                string.Equals(address.Host, "chatgpt.com", StringComparison.Ordinal) ||
+                string.Equals(address.Host, "gateway.test", StringComparison.Ordinal));
         Services.AddTransient<IAIAdministrators, DenyAIAdministrators>();
         Services.AddArcAuthorizationPolicy<AIManagementAuthorization>(AIManagementPolicy.Name);
         _systemExecution = new SystemExecution(new CurrentPrincipalAccessor(_requests));

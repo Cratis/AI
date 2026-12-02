@@ -34,6 +34,10 @@ public class OpenAIProviderClient([FromKeyedServices(OutboundHttpRegistration.Na
     public async Task<LanguageModelResult> Complete(ImageCompletionRequest request, CancellationToken cancellationToken = default)
     {
         var provider = request.Provider;
+        if (provider.Type != Type || !provider.CanUseCredential)
+        {
+            return LanguageModelResult.Failure("Reconfigure the provider credential before using it");
+        }
 
         // A ChatGPT subscription authenticates against the ChatGPT backend a Codex-style harness
         // provider talks to, not against api.openai.com - which answers 401 to it. That is the same

@@ -23,7 +23,7 @@ public class when_using_a_subscription : Specification
     }
 
     async Task Because() => _result = await new AnthropicProviderClient(_http, Substitute.For<IAIProviderQuotaTracker>(), _claude, Substitute.For<ILogger<AnthropicProviderClient>>())
-        .Complete("Analyze this", new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, " sk-ant-oat-test "), "claude-sonnet-4-6", Effort.High);
+        .Complete("Analyze this", new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, " sk-ant-oat-test ").AsBound(), "claude-sonnet-4-6", Effort.High);
 
     [Fact] void should_receive_an_analysis() => _result.Text.ShouldEqual("Analyzed");
     [Fact] void should_not_send_a_raw_messages_request() => _http.DidNotReceive()();

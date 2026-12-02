@@ -34,11 +34,17 @@ public class ConfiguredDecisionEngineResolver(
     {
         var configured = await readModels.GetInstanceById<ConfiguredDecisionEngine>((EventSourceId)DecisionEngineId.Default);
 
-        if (configured is { Type: DecisionEngineType.Jev } jev && !string.IsNullOrWhiteSpace(jev.ApiKey.Value))
+        if (configured is { Type: DecisionEngineType.Jev } jev)
         {
+            var endpoint = string.IsNullOrWhiteSpace(jev.Endpoint.Value) ? JevDefaults.Endpoint : jev.Endpoint;
+            if (string.IsNullOrWhiteSpace(jev.ApiKey.Value) || !JevCredentialBinding.Matches(jev.CredentialOrigin, endpoint))
+            {
+                return null;
+            }
+
             return new(
                 DecisionEngineType.Jev,
-                string.IsNullOrWhiteSpace(jev.Endpoint.Value) ? JevDefaults.Endpoint : jev.Endpoint,
+                endpoint,
                 jev.ApiKey,
                 string.IsNullOrWhiteSpace(jev.Model.Value) ? JevDefaults.Model : jev.Model);
         }

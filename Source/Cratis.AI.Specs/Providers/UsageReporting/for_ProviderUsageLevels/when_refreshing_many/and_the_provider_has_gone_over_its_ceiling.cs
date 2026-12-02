@@ -21,7 +21,7 @@ public class and_the_provider_has_gone_over_its_ceiling : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "sk-ant-test") { UsageCapacity = 1_000 });
+        ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-test") { UsageCapacity = 1_000 }.AsBound());
         _usageReporting.ForMany(Arg.Any<IReadOnlyCollection<PackageAIProviderId>>(), Arg.Any<TimeSpan>())
             .Returns(new Dictionary<PackageAIProviderId, AIProviderUsageReport>
             {

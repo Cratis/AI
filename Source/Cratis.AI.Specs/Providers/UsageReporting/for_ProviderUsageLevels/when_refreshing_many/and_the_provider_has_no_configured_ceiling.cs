@@ -21,7 +21,7 @@ public class and_the_provider_has_no_configured_ceiling : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "sk-ant-test"));
+        ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-test").AsBound());
         _usageReporting.ForMany(Arg.Any<IReadOnlyCollection<PackageAIProviderId>>(), Arg.Any<TimeSpan>())
             .Returns(new Dictionary<PackageAIProviderId, AIProviderUsageReport>
             {

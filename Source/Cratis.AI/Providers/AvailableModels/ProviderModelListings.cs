@@ -73,7 +73,7 @@ public class OpenAIModelListing(IModelCatalogReader reader) : ICanListAvailableM
 
     /// <inheritdoc/>
     public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider) =>
-        ProviderCatalogs.HasValue(provider.ApiKey)
+        ProviderCatalogs.HasValue(provider.ApiKey) && !OpenAI.OpenAICredential.IsSubscriptionCredential(provider.ApiKey)
             ? reader.Read("https://api.openai.com/v1/models", [ProviderCatalogs.Bearer(provider.ApiKey)])
             : throw new ModelCatalogUnavailable("OpenAI", "the provider has no credential to ask with");
 }
@@ -157,12 +157,19 @@ public class OpenAICompatibleModelListing(IModelCatalogReader reader) : ICanList
     public AIProviderType Type => AIProviderType.OpenAICompatible;
 
     /// <inheritdoc/>
-    public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider) =>
-        ProviderCatalogs.HasValue(provider.Endpoint)
+    public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider)
+    {
+        if (!provider.CanUseCredential)
+        {
+            throw new ModelCatalogUnavailable("the gateway", "reconfigure the credentials for this endpoint before requesting its model catalog");
+        }
+
+        return ProviderCatalogs.HasValue(provider.Endpoint)
             ? reader.Read(
                 $"{ProviderCatalogs.OpenAICompatibleBase(provider.Endpoint)}/models",
                 ProviderCatalogs.HasValue(provider.ApiKey) ? [ProviderCatalogs.Bearer(provider.ApiKey)] : [])
             : throw new ModelCatalogUnavailable("the gateway", "the provider has no endpoint to ask at");
+    }
 }
 
 /// <summary>

@@ -26,7 +26,7 @@ public class cached_readings : Specification
         _cache.Record(_visible, new(AIUsageReportAvailability.Available, 42, false, null));
         _cache.Record(_hidden, new(AIUsageReportAvailability.Available, 999, false, null));
         _readModels = Substitute.For<IReadModels>();
-        _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_visible).Returns(new ConfiguredAIProvider(_visible, AIProviderType.Anthropic, AIProviderApiKey.NotSet));
+        _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_visible).Returns(new ConfiguredAIProvider(_visible, AIProviderType.Anthropic, AIProviderApiKey.NotSet).AsBound());
         _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_hidden).Returns((ConfiguredAIProvider)null!);
     }
 

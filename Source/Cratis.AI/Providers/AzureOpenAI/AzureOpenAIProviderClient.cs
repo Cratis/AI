@@ -35,6 +35,11 @@ public class AzureOpenAIProviderClient([FromKeyedServices(OutboundHttpRegistrati
     public async Task<LanguageModelResult> Complete(ImageCompletionRequest request, CancellationToken cancellationToken = default)
     {
         var provider = request.Provider;
+        if (provider.Type != Type || !provider.CanUseCredential)
+        {
+            return LanguageModelResult.Failure("Reconfigure the provider credential before using it");
+        }
+
         var endpoint = provider.Endpoint?.Value.TrimEnd('/') ?? string.Empty;
         var requestUri = new Uri($"{endpoint}/openai/deployments/{Uri.EscapeDataString(request.Model.Value)}/chat/completions?api-version={ApiVersion}");
 

@@ -9,7 +9,7 @@ public class and_the_provider_is_rate_limited : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, "sk-test") { RateLimitedUntil = _now.AddHours(3) });
+        ProviderIs(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, "sk-test") { RateLimitedUntil = _now.AddHours(3) }.AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(false);
     }
 

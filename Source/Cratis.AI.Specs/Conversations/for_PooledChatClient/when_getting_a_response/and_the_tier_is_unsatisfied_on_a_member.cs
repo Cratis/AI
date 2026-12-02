@@ -22,7 +22,7 @@ public class and_the_tier_is_unsatisfied_on_a_member : given.a_pooled_chat_clien
         {
             TierModels = new(ModelName.NotSet, "retired-sonnet", ModelName.NotSet, ModelName.NotSet),
             AvailableModels = [new("claude-sonnet-4-5")]
-        });
+        }.AsBound());
         ProviderIs(_second, AIProviderType.OpenAI);
         _openAIChat.GetResponseAsync(Arg.Any<IEnumerable<ChatMessage>>(), Arg.Any<ChatOptions>(), Arg.Any<CancellationToken>())
             .Returns(new ChatResponse(new ChatMessage(ChatRole.Assistant, "from-openai")));

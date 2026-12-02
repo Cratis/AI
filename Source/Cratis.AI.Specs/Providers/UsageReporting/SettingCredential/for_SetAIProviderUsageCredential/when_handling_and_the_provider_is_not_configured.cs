@@ -7,9 +7,9 @@ namespace Cratis.AI.Providers.UsageReporting.SettingCredential.for_SetAIProvider
 
 public class when_handling_and_the_provider_is_not_configured : Specification
 {
-    Result<AIProviderUsageCredentialSet, Cratis.Arc.Validation.ValidationResult> _result;
+    Result<EventsWithConcurrencyScopes, Cratis.Arc.Validation.ValidationResult> _result;
 
-    void Because() => _result = new SetAIProviderUsageCredential(AIProviderId.New(), new AIProviderApiKey("sk-ant-admin01-test")).Handle(null);
+    async Task Because() => _result = await new SetAIProviderUsageCredential(AIProviderId.New(), new AIProviderApiKey("sk-ant-admin01-test")).Handle(BoundCredentialFixtures.Store(null), BoundCredentialFixtures.Policy());
 
     [Fact] void should_not_succeed() => _result.IsSuccess.ShouldBeFalse();
 

@@ -18,7 +18,7 @@ public class and_the_named_providers_tier_is_unsatisfied : given.a_pooled_chat_c
         {
             TierModels = new(ModelName.NotSet, "retired-sonnet", ModelName.NotSet, ModelName.NotSet),
             AvailableModels = [new("claude-sonnet-4-5")]
-        });
+        }.AsBound());
     }
 
     async Task Because() => _error = await Catch.Exception(() => _client.GetResponseAsync([new(ChatRole.User, "hi")]));

@@ -8,7 +8,7 @@ public class after_forgetting_a_fallback : given.a_snapshot_cache
     AIProviderCapacitySnapshot _snapshot;
     async Task Establish()
     {
-        Configure(new(_provider, AIProviderType.OpenAI, new("key")));
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, new("key")).AsBound());
         await _capacities.For(_provider);
         _clock.Now += TimeSpan.FromMinutes(1);
         _observations.Forget(_provider);

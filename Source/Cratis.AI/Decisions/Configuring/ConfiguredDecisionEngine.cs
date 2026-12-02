@@ -2,7 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.AI.Common;
-
 using Cratis.AI.Providers;
 using Cratis.Arc.Authorization;
 
@@ -20,8 +19,8 @@ namespace Cratis.AI.Decisions.Configuring;
 /// a time.
 /// </para>
 /// <para>
-/// Choosing the built-in engine leaves the Jev settings in place rather than clearing them, so
-/// switching back to Jev does not ask for the key a second time.
+/// Choosing the built-in engine retains the old Jev settings for display but invalidates the key.
+/// Switching back to Jev requires entering the key again.
 /// </para>
 /// </remarks>
 [ReadModel]
@@ -56,4 +55,12 @@ public record ConfiguredDecisionEngine(
     /// </summary>
     [SetFrom<JevDecisionEngineSelected>(nameof(JevDecisionEngineSelected.Endpoint))]
     public DecisionEngineEndpoint Endpoint { get; init; } = DecisionEngineEndpoint.NotSet;
+
+    /// <summary>
+    /// Gets the origin approved for the current Jev credential revision, or an empty value when there is no proof.
+    /// </summary>
+    [SetFrom<JevCredentialBound>(nameof(JevCredentialBound.Origin))]
+    [SetValue<JevDecisionEngineSelected>("")]
+    [SetValue<BuiltInDecisionEngineSelected>("")]
+    public string CredentialOrigin { get; init; } = string.Empty;
 }

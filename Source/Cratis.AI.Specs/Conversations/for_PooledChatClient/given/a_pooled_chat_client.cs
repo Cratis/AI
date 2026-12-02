@@ -112,7 +112,7 @@ public class a_pooled_chat_client : Specification
 
     protected void ProviderIs(AIProviderId id, AIProviderType type)
     {
-        var provider = new ConfiguredAIProvider(id, type, type == AIProviderType.Anthropic ? "sk-ant" : "sk-openai");
+        var provider = new ConfiguredAIProvider(id, type, type == AIProviderType.Anthropic ? "sk-ant" : "sk-openai").AsBound();
         _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)id).Returns(provider with { AvailableModels = PublishedCatalogs.For(type) });
     }
 }

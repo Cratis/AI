@@ -4,6 +4,8 @@
 using Cratis.AI.Abstractions;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Monads;
 
 namespace Cratis.AI.Providers.Reconfiguring;
@@ -13,7 +15,7 @@ namespace Cratis.AI.Providers.Reconfiguring;
 /// recorded.
 /// </summary>
 /// <param name="Provider">The provider to reconfigure.</param>
-/// <param name="ApiKey">The new API key - blank keeps the current one.</param>
+/// <param name="ApiKey">The new API key. Leave blank to keep a credential already approved for the same destination.</param>
 [Command]
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record ReconfigureOpenAIProvider(AIProviderId Provider, AIProviderApiKey ApiKey)
@@ -22,7 +24,8 @@ public record ReconfigureOpenAIProvider(AIProviderId Provider, AIProviderApiKey 
     /// Handles the command by appending an <see cref="OpenAIProviderReconfigured"/> event, and what
     /// kind of credential it was given.
     /// </summary>
-    /// <param name="current">The provider as configured so far - <see langword="null"/> when there is none.</param>
+    /// <param name="eventStore">Provides the authoritative provider stream and its passive read models.</param>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>The events, or a validation error when the provider is not configured.</returns>
     /// <remarks>
     /// An OpenAI provider can be authenticated either by an API key or by a ChatGPT subscription
@@ -30,25 +33,24 @@ public record ReconfigureOpenAIProvider(AIProviderId Provider, AIProviderApiKey 
     /// refreshed before it is used. Recording which kind arrived is what lets the rest of the system
     /// tell them apart later without re-parsing the credential.
     /// </remarks>
-    public Result<IEnumerable<object>, ValidationResult> Handle(ConfiguredAIProvider? current)
+    public async Task<Result<EventsWithConcurrencyScopes, ValidationResult>> Handle(
+        IEventStore eventStore, IServiceProvider services)
     {
+        var (scope, current) = await CredentialBinding.Read(Provider, eventStore.EventLog, eventStore.ReadModels);
         if (current is null)
         {
             return ValidationResult.Error("The provider is not configured");
         }
 
-        // A blank key means "leave the credential alone", so there is no new credential kind to
-        // record either - re-deriving it from the untouched key would say nothing new.
-        if (ApiKey.Equals(AIProviderApiKey.NotSet))
+        if (!(current.Type == AIProviderType.OpenAI || (current.Type == AIProviderType.OpenAICodex && OpenAICredential.IsUsableSubscriptionCredential(ApiKey))))
         {
-            return Result<IEnumerable<object>, ValidationResult>.Success([new OpenAIProviderReconfigured(current.ApiKey)]);
+            return ValidationResult.Error("The provider has a different type");
         }
 
-        return Result<IEnumerable<object>, ValidationResult>.Success(
-        [
-            new OpenAIProviderReconfigured(ApiKey),
-            OpenAICredentialKind.EventFor(ApiKey)
-        ]);
+        return CredentialBinding.Set(Provider, current.Type, AIProviderEndpoint.NotSet, ApiKey, current, scope, services, key =>
+            string.IsNullOrWhiteSpace(ApiKey?.Value)
+                ? [new OpenAIProviderReconfigured(key)]
+                : [new OpenAIProviderReconfigured(key), OpenAICredentialKind.EventFor(key)]);
     }
 }
 

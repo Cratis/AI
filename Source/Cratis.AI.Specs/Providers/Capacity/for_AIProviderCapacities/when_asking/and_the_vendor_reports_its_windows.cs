@@ -9,7 +9,7 @@ public class and_the_vendor_reports_its_windows : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(new(_provider, AIProviderType.Anthropic, "sk-ant-oat-token"));
+        ProviderIs(new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-oat-token").AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(true);
         _reporter.Report(Arg.Any<ConfiguredAIProvider>(), Arg.Any<CancellationToken>())
             .Returns(AIProviderCapacityReport.Subscription([new(UsageWindowKind.Weekly, "Weekly", 0.8, _now.AddDays(2))]));

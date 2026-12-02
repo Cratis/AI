@@ -22,7 +22,7 @@ public class and_the_provider_uses_a_claude_setup_token : Specification
         await listing.List(new ConfiguredAIProvider(
             AIProviderId.New(),
             AIProviderType.Anthropic,
-            "sk-ant-oat01-subscription"));
+            "sk-ant-oat01-subscription").AsBound());
     });
 
     [Fact] void should_report_that_the_catalog_cannot_be_read() => _result.ShouldBeOfExactType<ModelCatalogUnavailable>();

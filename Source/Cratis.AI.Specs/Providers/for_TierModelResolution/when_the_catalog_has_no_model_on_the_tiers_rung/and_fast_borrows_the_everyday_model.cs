@@ -8,10 +8,10 @@ public class and_fast_borrows_the_everyday_model : Specification
     TierModelResolved _resolution;
 
     void Because() => _resolution = TierModelResolution.Explain(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-test")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-test")
         {
             AvailableModels = [new("claude-sonnet-4-5"), new("claude-opus-4-5")]
-        },
+        }.AsBound(),
         ModelTier.Fast);
 
     [Fact] void should_preserve_the_borrowing_order() => _resolution.Model.ShouldEqual((ModelName)"claude-sonnet-4-5");

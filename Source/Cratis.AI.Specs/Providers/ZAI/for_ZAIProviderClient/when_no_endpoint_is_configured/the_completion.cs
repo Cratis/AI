@@ -9,7 +9,7 @@ public class the_completion : given.a_client_with_a_stubbed_endpoint
 {
     LanguageModelResult _result;
 
-    void Establish() => _provider = _provider with { Endpoint = AIProviderEndpoint.NotSet };
+    void Establish() => _provider = (_provider with { Endpoint = AIProviderEndpoint.NotSet }).AsBound();
 
     async Task Because() => _result = await PerformCompletion();
 

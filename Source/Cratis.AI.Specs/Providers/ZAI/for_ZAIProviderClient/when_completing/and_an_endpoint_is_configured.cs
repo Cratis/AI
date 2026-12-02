@@ -19,7 +19,7 @@ public class and_an_endpoint_is_configured : given.a_stub_message_server
         new AIProviderApiKey("zai-key"))
     {
         Endpoint = new AIProviderEndpoint("https://zai.example.com/")
-    };
+    }.AsBound();
 
     async Task Because() => await Client.Complete("prompt", _provider, new ModelName("glm-4.6"), Effort.Medium);
 

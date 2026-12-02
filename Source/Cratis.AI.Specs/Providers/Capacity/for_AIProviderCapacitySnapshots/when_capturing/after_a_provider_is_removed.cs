@@ -10,7 +10,7 @@ public class after_a_provider_is_removed : given.a_snapshot_cache
     AIProviderCapacitySnapshot _snapshot;
     async Task Establish()
     {
-        Configure(new(_provider, AIProviderType.OpenAI, new("key")));
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, new("key")).AsBound());
         await _capacities.For(_provider);
         _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_provider).Returns((ConfiguredAIProvider)null!);
         await _capacities.For(_provider);

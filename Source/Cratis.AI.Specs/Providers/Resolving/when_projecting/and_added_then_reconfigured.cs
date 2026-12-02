@@ -26,6 +26,7 @@ public class and_added_then_reconfigured : Specification
                 new CratisAIReconfiguring.AnthropicProviderReconfigured("enc:v1:reconfigured-cipher"));
 
     [Fact] void should_be_anthropic() => _scenario.Instance.Type.ShouldEqual(AIProviderType.Anthropic);
-    [Fact] void should_hold_the_reconfigured_api_key() => _scenario.Instance.ApiKey.ShouldEqual((AIProviderApiKey)"enc:v1:reconfigured-cipher");
+    [Fact] void should_not_expose_the_legacy_key_for_use() => _scenario.Instance.ApiKey.ShouldEqual(AIProviderApiKey.NotSet);
+    [Fact] void should_record_the_reconfigured_api_key() => _scenario.Instance.StoredApiKey.ShouldEqual((AIProviderApiKey)"enc:v1:reconfigured-cipher");
     [Fact] void should_resolve_by_id() => _scenario.Instance.Id.ShouldEqual(_id);
 }

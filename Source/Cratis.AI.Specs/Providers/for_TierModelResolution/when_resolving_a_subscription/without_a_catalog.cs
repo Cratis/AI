@@ -8,7 +8,7 @@ public class without_a_catalog : Specification
     ConfiguredAIProvider _provider;
     Dictionary<ModelTier, ModelName> _models;
 
-    void Establish() => _provider = new(AIProviderId.New(), AIProviderType.Anthropic, " sk-ant-oat-test\n");
+    void Establish() => _provider = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, " sk-ant-oat-test\n").AsBound();
     void Because() => _models = Enum.GetValues<ModelTier>().ToDictionary(tier => tier, tier => TierModelResolution.Resolve(_provider, tier));
 
     [Fact] void should_use_haiku_for_fast() => _models[ModelTier.Fast].Value.ShouldEqual("haiku");

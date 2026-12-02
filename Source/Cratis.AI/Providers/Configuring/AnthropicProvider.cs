@@ -4,6 +4,8 @@
 using Cratis.AI.Abstractions;
 using Cratis.AI.Common;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Monads;
 
 namespace Cratis.AI.Providers.Configuring;
@@ -26,9 +28,10 @@ public record AddAnthropicProvider(AIProviderName Name, AIProviderApiKey ApiKey)
     /// Handles the command by generating an identifier and appending an
     /// <see cref="AnthropicModelConfigured"/> event.
     /// </summary>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>A tuple of the provider identity (event source) and the event.</returns>
-    public (AIProviderId, AnthropicModelConfigured) Handle() =>
-        (AIProviderId.New(), new(Name, ApiKey, ModelName.NotSet));
+    public Result<(AIProviderId, EventsWithConcurrencyScopes), ValidationResult> Handle(IServiceProvider services) =>
+        CredentialBinding.Add(AIProviderType.Anthropic, AIProviderEndpoint.NotSet, ApiKey, services, key => [new AnthropicModelConfigured(Name, key, ModelName.NotSet)]);
 }
 
 /// <summary>
@@ -57,7 +60,7 @@ public class AddAnthropicProviderValidator : CommandValidator<AddAnthropicProvid
 /// </summary>
 /// <param name="Id">The identifier of the provider to reconfigure.</param>
 /// <param name="Name">The name the organization knows the provider by.</param>
-/// <param name="ApiKey">The new API key - blank keeps the current one.</param>
+/// <param name="ApiKey">The new API key. Leave blank to keep a credential already approved for the same destination.</param>
 [Command]
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record ReconfigureAnthropicProvider(AIProviderId Id, AIProviderName Name, AIProviderApiKey ApiKey)
@@ -65,17 +68,25 @@ public record ReconfigureAnthropicProvider(AIProviderId Id, AIProviderName Name,
     /// <summary>
     /// Handles the command by appending an <see cref="AnthropicModelConfigured"/> event.
     /// </summary>
-    /// <param name="current">The provider as configured so far - <see langword="null"/> when there is none.</param>
+    /// <param name="eventStore">Provides the authoritative provider stream and its passive read models.</param>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>The event, or a validation error when the provider is not configured.</returns>
-    public Result<AnthropicModelConfigured, ValidationResult> Handle(ConfiguredAIProvider? current)
+    public async Task<Result<EventsWithConcurrencyScopes, ValidationResult>> Handle(
+        IEventStore eventStore, IServiceProvider services)
     {
+        var (scope, current) = await CredentialBinding.Read(Id, eventStore.EventLog, eventStore.ReadModels);
         if (current is null)
         {
             return ValidationResult.Error("The provider is not configured");
         }
 
-        var apiKey = ApiKey.Equals(AIProviderApiKey.NotSet) ? current.ApiKey : ApiKey;
-        return new AnthropicModelConfigured(Name, apiKey, ModelName.NotSet);
+        if (current.Type != AIProviderType.Anthropic)
+        {
+            return ValidationResult.Error("The provider has a different type");
+        }
+
+        return CredentialBinding.Set(Id, AIProviderType.Anthropic, AIProviderEndpoint.NotSet, ApiKey, current, scope, services, key =>
+            [new AnthropicModelConfigured(Name, key, ModelName.NotSet)]);
     }
 }
 

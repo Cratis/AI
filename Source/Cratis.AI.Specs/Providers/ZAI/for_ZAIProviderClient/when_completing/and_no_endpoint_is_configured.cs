@@ -16,7 +16,7 @@ public class and_no_endpoint_is_configured : given.a_stub_message_server
     ConfiguredAIProvider _provider;
     LanguageModelResult _result;
 
-    void Establish() => _provider = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.ZAI, new AIProviderApiKey("zai-key"));
+    void Establish() => _provider = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.ZAI, new AIProviderApiKey("zai-key")).AsBound();
 
     async Task Because() => _result = await Client.Complete("prompt", _provider, new ModelName("glm-4.6"), Effort.Medium);
 

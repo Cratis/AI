@@ -20,7 +20,7 @@ public class with_a_subscription_without_a_catalog : Specification
         readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_providerId).Returns(new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, "sk-ant-oat01-test")
         {
             TierModels = new("old-fast", "old-balanced", "old-powerful", "old-premier")
-        });
+        }.AsBound());
     }
 
     async Task Because() => _rows = (await ProviderTierResolution.PreviewProviderTierModels(

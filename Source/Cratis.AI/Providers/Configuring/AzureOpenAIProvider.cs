@@ -4,6 +4,8 @@
 using Cratis.AI.Abstractions;
 using Cratis.AI.Common;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Monads;
 
 namespace Cratis.AI.Providers.Configuring;
@@ -26,9 +28,10 @@ public record AddAzureOpenAIProvider(AIProviderName Name, AIProviderEndpoint End
     /// Handles the command by generating an identifier and appending an
     /// <see cref="AzureOpenAIModelConfigured"/> event.
     /// </summary>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>A tuple of the provider identity (event source) and the event.</returns>
-    public (AIProviderId, AzureOpenAIModelConfigured) Handle() =>
-        (AIProviderId.New(), new(Name, Endpoint, ApiKey, ModelName.NotSet));
+    public Result<(AIProviderId, EventsWithConcurrencyScopes), ValidationResult> Handle(IServiceProvider services) =>
+        CredentialBinding.Add(AIProviderType.AzureOpenAI, Endpoint, ApiKey, services, key => [new AzureOpenAIModelConfigured(Name, Endpoint, key, ModelName.NotSet)]);
 }
 
 /// <summary>
@@ -62,7 +65,7 @@ public class AddAzureOpenAIProviderValidator : CommandValidator<AddAzureOpenAIPr
 /// <param name="Id">The identifier of the provider to reconfigure.</param>
 /// <param name="Name">The name the organization knows the provider by.</param>
 /// <param name="Endpoint">The new endpoint.</param>
-/// <param name="ApiKey">The new API key - blank keeps the current one.</param>
+/// <param name="ApiKey">The new API key. Leave blank to keep a credential already approved for the same destination.</param>
 [Command]
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record ReconfigureAzureOpenAIProvider(AIProviderId Id, AIProviderName Name, AIProviderEndpoint Endpoint, AIProviderApiKey ApiKey)
@@ -70,17 +73,25 @@ public record ReconfigureAzureOpenAIProvider(AIProviderId Id, AIProviderName Nam
     /// <summary>
     /// Handles the command by appending an <see cref="AzureOpenAIModelConfigured"/> event.
     /// </summary>
-    /// <param name="current">The provider as configured so far - <see langword="null"/> when there is none.</param>
+    /// <param name="eventStore">Provides the authoritative provider stream and its passive read models.</param>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>The event, or a validation error when the provider is not configured.</returns>
-    public Result<AzureOpenAIModelConfigured, ValidationResult> Handle(ConfiguredAIProvider? current)
+    public async Task<Result<EventsWithConcurrencyScopes, ValidationResult>> Handle(
+        IEventStore eventStore, IServiceProvider services)
     {
+        var (scope, current) = await CredentialBinding.Read(Id, eventStore.EventLog, eventStore.ReadModels);
         if (current is null)
         {
             return ValidationResult.Error("The provider is not configured");
         }
 
-        var apiKey = ApiKey.Equals(AIProviderApiKey.NotSet) ? current.ApiKey : ApiKey;
-        return new AzureOpenAIModelConfigured(Name, Endpoint, apiKey, ModelName.NotSet);
+        if (current.Type != AIProviderType.AzureOpenAI)
+        {
+            return ValidationResult.Error("The provider has a different type");
+        }
+
+        return CredentialBinding.Set(Id, AIProviderType.AzureOpenAI, Endpoint, ApiKey, current, scope, services, key =>
+            [new AzureOpenAIModelConfigured(Name, Endpoint, key, ModelName.NotSet)]);
     }
 }
 

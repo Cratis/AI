@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Text.Json.Serialization;
 using Cratis.AI.Common;
 using Cratis.AI.Harnesses;
 using Cratis.AI.Providers.Adding;
@@ -46,7 +47,7 @@ namespace Cratis.AI.Providers;
 /// </remarks>
 /// <param name="Id">The provider's identity.</param>
 /// <param name="Type">The vendor the provider talks to.</param>
-/// <param name="ApiKey">The credential completions are authenticated with.</param>
+/// <param name="StoredApiKey">The credential recorded for completions, including credentials that cannot be used.</param>
 [ReadModel]
 [Authorize(Policy = AIManagementPolicy.Name)]
 [Passive]
@@ -103,8 +104,51 @@ public record ConfiguredAIProvider(
     [SetFrom<CopilotProviderAdded>(nameof(CopilotProviderAdded.ApiKey))]
     [SetFrom<CopilotProviderConnected>(nameof(CopilotProviderConnected.ApiKey))]
     [SetFrom<CopilotProviderDisconnected>(nameof(CopilotProviderDisconnected.ApiKey))]
-    AIProviderApiKey ApiKey)
+    AIProviderApiKey StoredApiKey)
 {
+    // Copilot's connection fact is specific to GitHub and does not accept an endpoint.
+    const string CopilotCredentialProvenance = "Copilot GitHub";
+
+    /// <summary>
+    /// Gets the completion credential only when its revision is bound to the current destination.
+    /// </summary>
+    [JsonIgnore]
+    public AIProviderApiKey ApiKey => CanUseCredential ? StoredApiKey : AIProviderApiKey.NotSet;
+
+    /// <summary>
+    /// Gets whether the current credential revision is usable, including a deliberately keyless gateway.
+    /// </summary>
+    [JsonIgnore]
+    public bool CanUseCredential => Type == AIProviderType.Copilot
+        ? string.Equals(CompletionCredentialBinding, CopilotCredentialProvenance, StringComparison.Ordinal)
+        : CredentialBinding.Matches(this, Endpoint);
+
+    /// <summary>
+    /// Gets the proof accompanying the last credential revision. Every credential writer clears earlier proof.
+    /// </summary>
+    [SetFrom<AIProviderCredentialBound>(nameof(AIProviderCredentialBound.Binding))]
+    [SetValue<AnthropicProviderAdded>("")]
+    [SetValue<OpenAIProviderAdded>("")]
+    [SetValue<AzureOpenAIProviderAdded>("")]
+    [SetValue<OpenAICompatibleProviderAdded>("")]
+    [SetValue<ZAIProviderAdded>("")]
+    [SetValue<AnthropicProviderReconfigured>("")]
+    [SetValue<OpenAIProviderReconfigured>("")]
+    [SetValue<AzureOpenAIProviderReconfigured>("")]
+    [SetValue<OpenAICompatibleProviderReconfigured>("")]
+    [SetValue<ZAIProviderReconfigured>("")]
+    [SetValue<AnthropicModelConfigured>("")]
+    [SetValue<OpenAIModelConfigured>("")]
+    [SetValue<AzureOpenAIModelConfigured>("")]
+    [SetValue<OpenAICompatibleModelConfigured>("")]
+    [SetValue<OpenAISubscriptionCredentialRefreshed>("")]
+    [SetValue<OpenAICodexProviderDisconnected>("")]
+    [SetValue<CopilotProviderAdded>("")]
+    [SetValue<CopilotProviderConnected>(CopilotCredentialProvenance)]
+    [SetValue<CopilotProviderDisconnected>("")]
+    [SetValue<OpenAICodexProviderAdded>("")]
+    public string CompletionCredentialBinding { get; init; } = string.Empty;
+
     /// <summary>
     /// Gets where the provider is reached, for the vendors that are not at a fixed address.
     /// </summary>
@@ -149,7 +193,32 @@ public record ConfiguredAIProvider(
     /// </remarks>
     [SetFrom<AIProviderUsageCredentialSet>(nameof(AIProviderUsageCredentialSet.UsageApiKey))]
     [SetValue<AIProviderUsageCredentialCleared>("")]
-    public AIProviderApiKey UsageApiKey { get; init; } = AIProviderApiKey.NotSet;
+    public AIProviderApiKey StoredUsageApiKey { get; init; } = AIProviderApiKey.NotSet;
+
+    /// <summary>
+    /// Gets the separate usage credential only when bound to the current provider's reporting destination.
+    /// </summary>
+    [JsonIgnore]
+    public AIProviderApiKey UsageApiKey => CredentialBinding.MatchesUsage(this) ? StoredUsageApiKey : AIProviderApiKey.NotSet;
+
+    /// <summary>
+    /// Gets the proof accompanying the last usage credential revision.
+    /// </summary>
+    [SetFrom<AIProviderUsageCredentialBound>(nameof(AIProviderUsageCredentialBound.Binding))]
+    [SetValue<AIProviderUsageCredentialSet>("")]
+    [SetValue<AIProviderUsageCredentialCleared>("")]
+    [SetValue<AnthropicProviderAdded>("")]
+    [SetValue<OpenAIProviderAdded>("")]
+    [SetValue<AzureOpenAIProviderAdded>("")]
+    [SetValue<OpenAICompatibleProviderAdded>("")]
+    [SetValue<ZAIProviderAdded>("")]
+    [SetValue<OpenAICodexProviderAdded>("")]
+    [SetValue<CopilotProviderAdded>("")]
+    [SetValue<AnthropicModelConfigured>("")]
+    [SetValue<OpenAIModelConfigured>("")]
+    [SetValue<AzureOpenAIModelConfigured>("")]
+    [SetValue<OpenAICompatibleModelConfigured>("")]
+    public string UsageCredentialBinding { get; init; } = string.Empty;
 
     /// <summary>
     /// Gets the moment the vendor said it would accept work again.

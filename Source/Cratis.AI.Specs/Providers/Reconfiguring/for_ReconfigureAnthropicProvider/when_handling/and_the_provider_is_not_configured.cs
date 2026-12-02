@@ -7,9 +7,9 @@ namespace Cratis.AI.Providers.Reconfiguring.for_ReconfigureAnthropicProvider.whe
 
 public class and_the_provider_is_not_configured : Specification
 {
-    Result<AnthropicProviderReconfigured, Cratis.Arc.Validation.ValidationResult> _result;
+    Result<EventsWithConcurrencyScopes, Cratis.Arc.Validation.ValidationResult> _result;
 
-    void Because() => _result = new ReconfigureAnthropicProvider(AIProviderId.New(), new AIProviderApiKey("sk-ant-new")).Handle(null);
+    async Task Because() => _result = await new ReconfigureAnthropicProvider(AIProviderId.New(), new AIProviderApiKey("sk-ant-new")).Handle(BoundCredentialFixtures.Store(null), BoundCredentialFixtures.Policy());
 
     [Fact] void should_not_succeed() => _result.IsSuccess.ShouldBeFalse();
 

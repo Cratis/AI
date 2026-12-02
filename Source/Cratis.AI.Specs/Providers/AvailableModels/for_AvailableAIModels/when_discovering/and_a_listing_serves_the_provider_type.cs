@@ -16,7 +16,7 @@ public class and_a_listing_serves_the_provider_type : given.all_dependencies
     AIModelDiscoveryResult _result;
 
     void Establish() =>
-        ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "sk-ant-test"));
+        ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-test").AsBound());
 
     async Task Because() => _result = await _availableModels.Discover(_provider);
 

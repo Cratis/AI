@@ -4,6 +4,8 @@
 using Cratis.AI.Abstractions;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle.EventSequences;
+using Cratis.Monads;
 
 namespace Cratis.AI.Providers.Adding;
 
@@ -27,9 +29,10 @@ public record AddOpenAIProvider(AIProviderName Name, AIProviderApiKey ApiKey, Ma
     /// Handles the command by opening a new provider stream and appending an
     /// <see cref="OpenAIProviderAdded"/> event, with the API key protected at rest.
     /// </summary>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>A tuple of the provider identity (event source) and the event.</returns>
-    public (AIProviderId, OpenAIProviderAdded) Handle() =>
-        (AIProviderId.New(), new(Name, ApiKey, MaxConcurrentJobs));
+    public Result<(AIProviderId, EventsWithConcurrencyScopes), ValidationResult> Handle(IServiceProvider services) =>
+        CredentialBinding.Add(AIProviderType.OpenAI, AIProviderEndpoint.NotSet, ApiKey, services, key => [new OpenAIProviderAdded(Name, key, MaxConcurrentJobs), OpenAICredentialKind.EventFor(key)]);
 }
 
 /// <summary>

@@ -46,13 +46,15 @@ public interface IOpenAISubscriptionSignIns
 /// <param name="options">The configured event store.</param>
 /// <param name="tenants">The tenant to capture before detaching.</param>
 /// <param name="logger">The logger.</param>
+/// <param name="services">Provides the deployment destination policy.</param>
 [Singleton]
 public class OpenAISubscriptionSignIns(
     IOpenAISubscriptionTokens tokens,
     IChronicleClient client,
     IOptions<ChronicleClientOptions> options,
     ITenantIdAccessor tenants,
-    ILogger<OpenAISubscriptionSignIns> logger) : IOpenAISubscriptionSignIns
+    ILogger<OpenAISubscriptionSignIns> logger,
+    IServiceProvider services) : IOpenAISubscriptionSignIns
 {
     /// <summary>
     /// How long OpenAI keeps a user code alive - matching the CLI's own ceiling.
@@ -148,11 +150,10 @@ public class OpenAISubscriptionSignIns(
     async Task<bool> RecordCredential(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
     {
         var store = await target.GetEventStore(client);
-        var current = await store.ReadModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)provider);
-        var result = new RecordRefreshedOpenAISubscription(provider, credential).Handle(current);
+        var result = await new RecordRefreshedOpenAISubscription(provider, credential).Handle(store, services);
         if (result.TryGetResult(out var events))
         {
-            var appended = await store.EventLog.AppendMany((EventSourceId)provider, events);
+            var appended = await store.EventLog.AppendMany(events.Events, concurrencyScopes: events.ConcurrencyScopes.ToDictionary());
             return Report(appended.ToCommandResult(), nameof(RecordRefreshedOpenAISubscription));
         }
 

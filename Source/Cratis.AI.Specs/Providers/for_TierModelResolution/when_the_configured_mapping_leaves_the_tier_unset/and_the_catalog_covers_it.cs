@@ -19,11 +19,11 @@ public class and_the_catalog_covers_it : Specification
     ];
 
     [Fact] void should_report_a_derived_source() => TierModelResolution.Explain(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "test-key")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "test-key")
         {
             TierModels = new("configured-fast", ModelName.NotSet, ModelName.NotSet, ModelName.NotSet),
             AvailableModels = _catalog
-        },
+        }.AsBound(),
         ModelTier.Balanced).Source.ShouldEqual(TierModelSource.Derived);
 
     [Fact]

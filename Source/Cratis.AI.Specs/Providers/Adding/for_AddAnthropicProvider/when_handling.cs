@@ -17,7 +17,13 @@ public class when_handling : Specification
         _command = new AddAnthropicProvider(_name, _apiKey, _maxConcurrentJobs);
     }
 
-    void Because() => _result = _command.Handle();
+    void Because()
+    {
+        var result = _command.Handle(BoundCredentialFixtures.Policy());
+        result.IsSuccess.ShouldBeTrue();
+        result.TryGetResult(out var response);
+        _result = (response.Item1, response.Item2.Events.Select(@event => @event.Event).OfType<AnthropicProviderAdded>().Single());
+    }
 
     [Fact] void should_generate_a_new_provider_identity() => _result.Id.Value.ShouldNotBeNull();
     [Fact] void should_carry_the_name() => _result.Event.Name.ShouldEqual(_name);

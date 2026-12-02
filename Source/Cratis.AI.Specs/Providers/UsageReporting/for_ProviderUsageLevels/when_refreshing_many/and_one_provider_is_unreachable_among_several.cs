@@ -22,8 +22,8 @@ public class and_one_provider_is_unreachable_among_several : given.all_dependenc
 
     void Establish()
     {
-        ProviderIs(_healthy, new(_healthy, AIProviderType.Anthropic, "sk-ant-test"));
-        ProviderIs(_unreachable, new(_unreachable, AIProviderType.Anthropic, "sk-ant-test-2"));
+        ProviderIs(_healthy, new ConfiguredAIProvider(_healthy, AIProviderType.Anthropic, "sk-ant-test").AsBound());
+        ProviderIs(_unreachable, new ConfiguredAIProvider(_unreachable, AIProviderType.Anthropic, "sk-ant-test-2").AsBound());
         RecentBurnIs(_unreachable, 50);
 
         _usageReporting.ForMany(Arg.Any<IReadOnlyCollection<PackageAIProviderId>>(), Arg.Any<TimeSpan>())

@@ -3,6 +3,7 @@
 
 using Cratis.AI.Common;
 using Cratis.AI.Providers;
+using Cratis.AI.Providers.OpenAI;
 using Microsoft.Extensions.AI;
 
 namespace Cratis.AI.Conversations;
@@ -15,9 +16,11 @@ public class ProviderChatClientFactory(AIChatClientFactory chatClients) : IProvi
 {
     /// <inheritdoc/>
     public bool CanServe(ConfiguredAIProvider provider, ModelName model) =>
+        provider.CanUseCredential &&
+        (provider.Type != AIProviderType.OpenAI || !OpenAICredential.IsSubscriptionCredential(provider.ApiKey)) &&
         AIChatClientFactory.CanServe(provider.Type, provider.ApiKey, provider.Endpoint, model);
 
     /// <inheritdoc/>
     public Task<IChatClient?> Create(ConfiguredAIProvider provider, ModelName model) =>
-        Task.FromResult(chatClients.Create(provider.Type, provider.ApiKey, provider.Endpoint, model.Value)?.Client);
+        Task.FromResult(CanServe(provider, model) ? chatClients.Create(provider.Type, provider.ApiKey, provider.Endpoint, model.Value)?.Client : null);
 }

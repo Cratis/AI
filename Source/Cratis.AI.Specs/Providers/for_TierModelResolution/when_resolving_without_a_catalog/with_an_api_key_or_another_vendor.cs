@@ -9,9 +9,9 @@ public class with_an_api_key_or_another_vendor : Specification
 
     void Because() => _models =
     [
-        TierModelResolution.Resolve(new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-api-test"), ModelTier.Balanced),
-        TierModelResolution.Resolve(new(AIProviderId.New(), AIProviderType.OpenAI, "sk-ant-oat-test"), ModelTier.Balanced),
-        TierModelResolution.Resolve(new(AIProviderId.New(), AIProviderType.Anthropic, AIProviderApiKey.NotSet), ModelTier.Balanced)
+        TierModelResolution.Resolve(new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-api-test").AsBound(), ModelTier.Balanced),
+        TierModelResolution.Resolve(new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.OpenAI, "sk-ant-oat-test").AsBound(), ModelTier.Balanced),
+        TierModelResolution.Resolve(new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, AIProviderApiKey.NotSet).AsBound(), ModelTier.Balanced)
     ];
 
     [Fact] void should_not_send_cli_aliases_to_api_transports() => _models.All(model => model.Equals(ModelName.NotSet)).ShouldBeTrue();

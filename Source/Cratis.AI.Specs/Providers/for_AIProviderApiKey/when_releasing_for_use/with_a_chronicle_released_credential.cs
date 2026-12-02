@@ -14,8 +14,8 @@ public class with_a_chronicle_released_credential : Specification
     void Establish()
     {
         _readModels = Substitute.For<IReadModels>();
-        _stored = new(AIProviderId.New(), AIProviderType.Anthropic, "encrypted-at-rest");
-        _readModels.Release(_stored).Returns(_stored with { ApiKey = "sk-ant-api-released" });
+        _stored = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "encrypted-at-rest").AsBound();
+        _readModels.Release(_stored).Returns(_stored with { StoredApiKey = "sk-ant-api-released" });
     }
 
     async Task Because() => _released = (await _readModels.Release(_stored)).ApiKey.ForUse();

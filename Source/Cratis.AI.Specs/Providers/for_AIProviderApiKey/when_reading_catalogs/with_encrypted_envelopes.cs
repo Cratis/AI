@@ -18,7 +18,7 @@ public class with_encrypted_envelopes : Specification
     }
 
     async Task Because() => _errors = await Task.WhenAll(_listings.SelectMany(listing => new[] { "enc:v1:secret", "enc:v99:secret" }.Select(envelope =>
-        Catch.Exception(() => listing.List(new ConfiguredAIProvider(AIProviderId.New(), listing.Type, envelope) { Endpoint = "https://example.test" })))));
+        Catch.Exception(() => listing.List(new ConfiguredAIProvider(AIProviderId.New(), listing.Type, envelope) { Endpoint = "https://example.test" }.AsBound())))));
 
     [Fact] void should_refuse_every_encrypted_envelope() => _errors.All(error => error is AIProviderRequiresReconfiguration).ShouldBeTrue();
     [Fact] void should_not_call_the_catalog_reader() => _reader.ReceivedCalls().ShouldBeEmpty();

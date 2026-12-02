@@ -8,11 +8,11 @@ public class when_the_mapping_names_a_model_the_catalog_lists : Specification
     TierModelResolved _resolution;
 
     void Because() => _resolution = TierModelResolution.Explain(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-test")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-test")
         {
             TierModels = new(ModelName.NotSet, "claude-haiku-4-5", ModelName.NotSet, ModelName.NotSet),
             AvailableModels = [new("claude-haiku-4-5"), new("claude-sonnet-4-5")]
-        },
+        }.AsBound(),
         ModelTier.Balanced);
 
     [Fact] void should_keep_the_deliberately_mapped_model() => _resolution.Model.ShouldEqual((ModelName)"claude-haiku-4-5");

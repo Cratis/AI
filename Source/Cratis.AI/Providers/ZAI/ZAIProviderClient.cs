@@ -49,6 +49,10 @@ public class ZAIProviderClient([FromKeyedServices(OutboundHttpRegistration.Name)
     public async Task<LanguageModelResult> Complete(ImageCompletionRequest request, CancellationToken cancellationToken = default)
     {
         var (prompt, images, provider, model, effort) = request;
+        if (provider.Type != Type || !provider.CanUseCredential)
+        {
+            return LanguageModelResult.Failure("Reconfigure the provider credential before using it");
+        }
 
         var endpoint = (provider.Endpoint is { } configured && configured != AIProviderEndpoint.NotSet
             ? configured.Value

@@ -30,7 +30,7 @@ public class a_client_with_a_stubbed_endpoint : Specification
             new AIProviderApiKey("a-zai-key"))
         {
             Endpoint = new AIProviderEndpoint("https://z.example/api/anthropic"),
-        };
+        }.AsBound();
 
         var factory = Substitute.For<Func<HttpClient>>();
         factory().Returns(_ => new HttpClient(new StubHandler(this)));

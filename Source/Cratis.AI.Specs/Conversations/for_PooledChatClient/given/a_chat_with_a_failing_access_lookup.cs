@@ -17,7 +17,7 @@ public class a_chat_with_a_failing_access_lookup : a_pooled_chat_client
         var provider = new ConfiguredAIProvider(id, AIProviderType.Anthropic, "test")
         {
             AvailableModels = PublishedCatalogs.For(AIProviderType.Anthropic)
-        };
+        }.AsBound();
         var reads = 0;
 
         // Configuration and initial access resolve normally; the fresh lookup while holding the slot fails.

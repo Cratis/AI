@@ -13,7 +13,7 @@ public class with_an_encrypted_usage_fallback : Specification
     void Establish() => _reader = Substitute.For<IModelCatalogReader>();
 
     async Task Because() => _error = await Catch.Exception(() => new AnthropicModelListing(_reader).List(
-        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat01-valid") { UsageApiKey = "enc:v1:secret" }));
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat01-valid") { StoredUsageApiKey = "enc:v1:secret" }.AsBound()));
 
     [Fact] void should_require_reconfiguration() => _error.ShouldBeOfExactType<AIProviderRequiresReconfiguration>();
     [Fact] void should_not_send_the_usage_envelope_to_the_catalog() => _reader.ReceivedCalls().ShouldBeEmpty();

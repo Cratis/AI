@@ -25,7 +25,7 @@ public class when_the_destination_is_denied : an_in_process_client
         var origin = $"http://127.0.0.1:{port}";
         await using var services = Services(origin, new(IPAddress.Loopback, port), () => [permitted ? IPAddress.Loopback : IPAddress.Parse("127.0.0.2")]);
         var client = ActivatorUtilities.CreateInstance<OpenAICompatibleProviderClient>(services, Substitute.For<IAIProviderQuotaTracker>());
-        var provider = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.OpenAICompatible, "fixture-key") { Endpoint = origin };
+        var provider = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.OpenAICompatible, "fixture-key") { Endpoint = origin }.AsBound();
         _refused = await client.Complete("Hello", provider, "fixture-model", Effort.Low);
         permitted = true;
         _approved = await client.Complete("Hello", provider, "fixture-model", Effort.Low);

@@ -7,6 +7,7 @@ using Cratis.Arc.Authorization;
 using Cratis.Arc.Http;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences.Concurrency;
 using Cratis.Chronicle.ReadModels;
 using Cratis.Execution;
 using Microsoft.Extensions.Options;
@@ -35,6 +36,7 @@ public class a_detached_sign_in : Specification
     protected string? _ambientDuringRecording;
     protected bool _throwOnFirstFailure;
     protected bool _refuseCredentialAppend;
+    protected ConcurrencyScope? _credentialScope;
     protected int _failureAttempts;
     protected TenantId _tenant = new("sign-in-tenant");
     static readonly AppendError[] _credentialAppendErrors = [new("Refused")];
@@ -60,14 +62,16 @@ public class a_detached_sign_in : Specification
         _store.ReadModels.GetInstanceById<ConfiguredAIProvider>(Arg.Any<ReadModelKey>()).Returns(_ => Task.FromResult(_current!));
         _store.EventLog.Append(Arg.Any<EventSourceId>(), Arg.Any<object>()).Returns(call =>
             Task.FromResult(Append(call.Arg<EventSourceId>(), call.Arg<object>())));
-        _store.EventLog.AppendMany(Arg.Any<EventSourceId>(), Arg.Any<IEnumerable<object>>()).Returns(call =>
+        _store.EventLog.GetTailSequenceNumber(Arg.Any<EventSourceId>()).Returns(new EventSequenceNumber(17));
+        _store.EventLog.AppendMany(Arg.Any<IEnumerable<EventForEventSourceId>>(), concurrencyScopes: Arg.Any<IDictionary<EventSourceId, ConcurrencyScope>>()).Returns(call =>
         {
             if (_refuseCredentialAppend)
             {
                 return Task.FromResult(AppendManyResult.Failed(CorrelationId.New(), _credentialAppendErrors));
             }
 
-            _events.AddRange(call.Arg<IEnumerable<object>>().Select(@event => (call.Arg<EventSourceId>(), @event)));
+            _credentialScope = call.Arg<IDictionary<EventSourceId, ConcurrencyScope>>()[(EventSourceId)_provider];
+            _events.AddRange(call.Arg<IEnumerable<EventForEventSourceId>>().Select(@event => (@event.EventSourceId, @event.Event)));
             return Task.FromResult(new AppendManyResult());
         });
     }

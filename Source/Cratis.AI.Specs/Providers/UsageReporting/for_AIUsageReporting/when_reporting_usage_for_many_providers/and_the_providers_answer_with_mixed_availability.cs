@@ -22,9 +22,9 @@ public class and_the_providers_answer_with_mixed_availability : given.all_depend
 
     void Establish()
     {
-        ProviderIs(_available, new(_available, AIProviderType.Anthropic, "completions-key") { UsageApiKey = "sk-ant-admin01-available" });
-        ProviderIs(_unreachable, new(_unreachable, AIProviderType.Anthropic, "completions-key") { UsageApiKey = "sk-ant-admin01-unreachable" });
-        ProviderIs(_noCredential, new(_noCredential, AIProviderType.Anthropic, "completions-key"));
+        ProviderIs(_available, new ConfiguredAIProvider(_available, AIProviderType.Anthropic, "completions-key") { StoredUsageApiKey = "sk-ant-admin01-available" }.AsBound());
+        ProviderIs(_unreachable, new ConfiguredAIProvider(_unreachable, AIProviderType.Anthropic, "completions-key") { StoredUsageApiKey = "sk-ant-admin01-unreachable" }.AsBound());
+        ProviderIs(_noCredential, new ConfiguredAIProvider(_noCredential, AIProviderType.Anthropic, "completions-key").AsBound());
 
         _anthropicReporter.ReportFor(Arg.Is<ConfiguredAIProvider>(provider => provider.Id == _available))
             .Returns(new AIProviderUsageData([_usageDay], []));

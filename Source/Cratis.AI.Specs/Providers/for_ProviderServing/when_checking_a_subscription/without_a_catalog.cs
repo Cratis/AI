@@ -8,6 +8,7 @@ public class without_a_catalog : Specification
     bool _serves;
 
     void Because() => _serves = new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
+        .AsBound()
         .CanServe(DateTimeOffset.UtcNow);
 
     [Fact] void should_serve_completions_using_cli_defaults() => _serves.ShouldBeTrue();

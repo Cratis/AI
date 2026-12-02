@@ -25,8 +25,8 @@ public class and_a_subscription_token_has_a_usage_key_beside_it : Specification
         AIProviderType.Anthropic,
         "sk-ant-oat01-subscription")
     {
-        UsageApiKey = "sk-ant-admin01-organization",
-    });
+        StoredUsageApiKey = "sk-ant-admin01-organization",
+    }.AsBound());
 
     [Fact] void should_answer_with_what_anthropic_listed() => _result.ShouldContainOnly(new ModelName("claude-sonnet-4-5"));
 

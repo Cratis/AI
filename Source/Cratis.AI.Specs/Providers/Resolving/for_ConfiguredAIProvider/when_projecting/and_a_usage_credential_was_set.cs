@@ -20,7 +20,9 @@ public class and_a_usage_credential_was_set : Specification
 
     async Task Because() => await _scenario.Given.ForEventSource(_providerId).Events(
         new AnthropicProviderAdded("Einars Claude", "sk-ant-oat01-subscription", 4),
-        new AIProviderUsageCredentialSet("sk-ant-admin01-organization"));
+        new AIProviderCredentialBound("Anthropic|Subscription|https://api.anthropic.com:443"),
+        new AIProviderUsageCredentialSet("sk-ant-admin01-organization"),
+        new AIProviderUsageCredentialBound("Anthropic|Usage|https://api.anthropic.com:443"));
 
     [Fact] void should_keep_the_completions_credential() => _scenario.Instance.ApiKey.Value.ShouldEqual("sk-ant-oat01-subscription");
 

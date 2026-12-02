@@ -13,7 +13,8 @@ public class and_jev_has_been_chosen : given.a_resolver
     {
         ApiKey = "jv_live_key",
         Model = "jev-1.13.0",
-        Endpoint = "https://openrouter.ai/api"
+        Endpoint = "https://openrouter.ai/api",
+        CredentialOrigin = "https://openrouter.ai:443"
     });
 
     async Task Because() => _result = await _resolver.Resolve();

@@ -12,7 +12,7 @@ public class and_the_provider_has_a_configured_ceiling : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, "sk-test") { UsageCapacity = 1000 });
+        ProviderIs(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, "sk-test") { UsageCapacity = 1000 }.AsBound());
         ConsumedTokensAre(750, 1000);
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(false);
     }

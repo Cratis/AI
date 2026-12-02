@@ -3,6 +3,8 @@
 
 using Cratis.AI.Abstractions;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Monads;
 
 namespace Cratis.AI.Providers.Reconfiguring;
@@ -14,7 +16,7 @@ namespace Cratis.AI.Providers.Reconfiguring;
 /// </summary>
 /// <param name="Provider">The provider to reconfigure.</param>
 /// <param name="Endpoint">The new endpoint.</param>
-/// <param name="ApiKey">The new API key - blank keeps the current one.</param>
+/// <param name="ApiKey">The new API key. Leave blank to keep a credential already approved for the same destination.</param>
 [Command]
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record ReconfigureAzureOpenAIProvider(AIProviderId Provider, AIProviderEndpoint Endpoint, AIProviderApiKey ApiKey)
@@ -22,18 +24,25 @@ public record ReconfigureAzureOpenAIProvider(AIProviderId Provider, AIProviderEn
     /// <summary>
     /// Handles the command by appending an <see cref="AzureOpenAIProviderReconfigured"/> event.
     /// </summary>
-    /// <param name="current">The provider as configured so far - <see langword="null"/> when there is none.</param>
+    /// <param name="eventStore">Provides the authoritative provider stream and its passive read models.</param>
+    /// <param name="services">Provides the deployment destination policy.</param>
     /// <returns>The event, or a validation error when the provider is not configured.</returns>
-    public Result<AzureOpenAIProviderReconfigured, ValidationResult> Handle(ConfiguredAIProvider? current)
+    public async Task<Result<EventsWithConcurrencyScopes, ValidationResult>> Handle(
+        IEventStore eventStore, IServiceProvider services)
     {
+        var (scope, current) = await CredentialBinding.Read(Provider, eventStore.EventLog, eventStore.ReadModels);
         if (current is null)
         {
             return ValidationResult.Error("The provider is not configured");
         }
 
-        return new AzureOpenAIProviderReconfigured(
-            Endpoint,
-            ApiKey.Equals(AIProviderApiKey.NotSet) ? current.ApiKey : ApiKey);
+        if (current.Type != AIProviderType.AzureOpenAI)
+        {
+            return ValidationResult.Error("The provider has a different type");
+        }
+
+        return CredentialBinding.Set(Provider, current.Type, Endpoint, ApiKey, current, scope, services, key =>
+            [new AzureOpenAIProviderReconfigured(Endpoint, key)]);
     }
 }
 

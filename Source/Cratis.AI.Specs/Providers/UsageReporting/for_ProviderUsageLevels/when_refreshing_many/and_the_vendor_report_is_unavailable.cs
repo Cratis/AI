@@ -20,7 +20,7 @@ public class and_the_vendor_report_is_unavailable : given.all_dependencies
 
     void Establish()
     {
-        ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "sk-ant-test") { UsageCapacity = 1_000 });
+        ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-test") { UsageCapacity = 1_000 }.AsBound());
         RecentBurnIs(_provider, 300);
         _usageReporting.ForMany(Arg.Any<IReadOnlyCollection<PackageAIProviderId>>(), Arg.Any<TimeSpan>())
             .Returns(new Dictionary<PackageAIProviderId, AIProviderUsageReport>

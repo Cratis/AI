@@ -8,10 +8,10 @@ public class with_a_discovered_catalog : Specification
     ModelName _result;
 
     void Because() => _result = TierModelResolution.Resolve(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
         {
             AvailableModels = [(ModelName)"claude-discovered"]
-        },
+        }.AsBound(),
         ModelTier.Balanced);
 
     [Fact] void should_use_the_discovered_model_before_an_alias() => _result.Value.ShouldEqual("claude-discovered");

@@ -3,6 +3,8 @@
 
 using Cratis.AI.Abstractions;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Monads;
 
 namespace Cratis.AI.Providers.UsageReporting.SettingCredential;
@@ -31,16 +33,19 @@ public record SetAIProviderUsageCredential(AIProviderId Provider, AIProviderApiK
     /// <summary>
     /// Handles the command by appending an <see cref="AIProviderUsageCredentialSet"/> event.
     /// </summary>
-    /// <param name="current">The provider as configured so far - <see langword="null"/> when there is none.</param>
-    /// <returns>The event, or a validation error when the provider is not configured.</returns>
-    public Result<AIProviderUsageCredentialSet, ValidationResult> Handle(ConfiguredAIProvider? current)
+    /// <param name="eventStore">Provides the authoritative provider stream and its passive read models.</param>
+    /// <param name="services">Provides the deployment destination policy.</param>
+    /// <returns>The events, or a validation error when the credential cannot be bound.</returns>
+    public async Task<Result<EventsWithConcurrencyScopes, ValidationResult>> Handle(
+        IEventStore eventStore, IServiceProvider services)
     {
+        var (scope, current) = await CredentialBinding.Read(Provider, eventStore.EventLog, eventStore.ReadModels);
         if (current is null)
         {
             return ValidationResult.Error("The provider is not configured");
         }
 
-        return new AIProviderUsageCredentialSet(UsageApiKey);
+        return CredentialBinding.SetUsage(Provider, current.Type, UsageApiKey, scope, services, new AIProviderUsageCredentialSet(UsageApiKey));
     }
 }
 

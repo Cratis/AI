@@ -9,7 +9,7 @@ public class and_no_reporter_serves_the_provider_type : given.all_dependencies
 
     AIProviderUsageReport _result;
 
-    void Establish() => ProviderIs(_provider, new(_provider, AIProviderType.AzureOpenAI, "api-key"));
+    void Establish() => ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.AzureOpenAI, "api-key").AsBound());
 
     async Task Because() => _result = await _usageReporting.For(_provider);
 

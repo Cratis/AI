@@ -16,7 +16,7 @@ public class and_a_ceiling_is_configured_and_the_vendor_report_is_available : gi
 
     void Establish()
     {
-        ProviderIs(_provider, new(_provider, AIProviderType.Anthropic, "sk-ant-test") { UsageCapacity = 1_000 });
+        ProviderIs(_provider, new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-test") { UsageCapacity = 1_000 }.AsBound());
         _usageReporting.ForMany(Arg.Is<IReadOnlyCollection<PackageAIProviderId>>(ids => ids.Contains((PackageAIProviderId)_provider.Value)), Arg.Any<TimeSpan>())
             .Returns(new Dictionary<PackageAIProviderId, AIProviderUsageReport>
             {

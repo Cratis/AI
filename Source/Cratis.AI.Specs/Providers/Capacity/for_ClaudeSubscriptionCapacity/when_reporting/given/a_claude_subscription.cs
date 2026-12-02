@@ -22,7 +22,7 @@ public class a_claude_subscription : Specification
     }
 
     protected async Task Report() =>
-        _report = await _capacity.Report(new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "sk-ant-oat01-test"), CancellationToken.None);
+        _report = await _capacity.Report(new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "sk-ant-oat01-test").AsBound(), CancellationToken.None);
 
     protected static HttpResponseMessage Answer(HttpStatusCode status, string body = "{}", params (string Name, string Value)[] headers)
     {

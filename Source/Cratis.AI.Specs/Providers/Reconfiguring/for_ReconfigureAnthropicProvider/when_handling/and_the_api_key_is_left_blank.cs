@@ -15,19 +15,20 @@ public class and_the_api_key_is_left_blank : Specification
     static readonly AIProviderApiKey _existingApiKey = new("sk-ant-existing");
 
     ConfiguredAIProvider _current;
-    Result<AnthropicProviderReconfigured, Cratis.Arc.Validation.ValidationResult> _result;
+    Result<EventsWithConcurrencyScopes, Cratis.Arc.Validation.ValidationResult> _result;
 
     void Establish()
     {
-        _current = new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, _existingApiKey);
+        _current = new ConfiguredAIProvider(_providerId, AIProviderType.Anthropic, _existingApiKey).AsBound();
     }
 
-    void Because() => _result = new ReconfigureAnthropicProvider(_providerId, AIProviderApiKey.NotSet).Handle(_current);
+    async Task Because() => _result = await new ReconfigureAnthropicProvider(_providerId, AIProviderApiKey.NotSet).Handle(BoundCredentialFixtures.Store(_current), BoundCredentialFixtures.Policy());
 
     [Fact]
     void should_keep_the_existing_key()
     {
-        _result.TryGetResult(out var evt);
+        _result.TryGetResult(out var response).ShouldBeTrue();
+        var evt = response.Events.Select(entry => entry.Event).OfType<AnthropicProviderReconfigured>().Single();
         evt.ApiKey.ShouldEqual(_existingApiKey);
     }
 }

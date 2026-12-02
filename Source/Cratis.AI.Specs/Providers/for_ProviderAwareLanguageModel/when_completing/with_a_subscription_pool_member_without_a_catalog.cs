@@ -22,7 +22,7 @@ public class with_a_subscription_pool_member_without_a_catalog : given.all_depen
 
         // Do not use ProviderIs: that helper supplies a catalog, masking this regression.
         _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_provider)
-            .Returns(new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-oat-test"));
+            .Returns(new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, "sk-ant-oat-test").AsBound());
     }
 
     async Task Because() => _result = await _model.Complete("prompt", (LanguageModelPurpose)Purpose);

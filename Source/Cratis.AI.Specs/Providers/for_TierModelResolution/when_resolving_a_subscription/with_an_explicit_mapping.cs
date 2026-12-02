@@ -8,11 +8,11 @@ public class with_an_explicit_mapping : Specification
     ModelName _result;
 
     void Because() => _result = TierModelResolution.Resolve(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
         {
             TierModels = new(ModelName.NotSet, "claude-configured", ModelName.NotSet, ModelName.NotSet),
             AvailableModels = [(ModelName)"claude-configured", (ModelName)"claude-discovered"]
-        },
+        }.AsBound(),
         ModelTier.Balanced);
 
     [Fact] void should_keep_the_explicit_choice() => _result.Value.ShouldEqual("claude-configured");

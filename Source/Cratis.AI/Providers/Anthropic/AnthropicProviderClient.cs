@@ -39,6 +39,10 @@ public class AnthropicProviderClient(
     public async Task<LanguageModelResult> Complete(ImageCompletionRequest request, CancellationToken cancellationToken = default)
     {
         var (prompt, images, provider, model, effort) = request;
+        if (provider.Type != Type || !provider.CanUseCredential)
+        {
+            return LanguageModelResult.Failure("Reconfigure the provider credential before using it");
+        }
 
         // A Claude subscription authenticates with an OAuth token that the messages API rejects
         // outright - it is only accepted by the Claude Code transport, so the credential decides

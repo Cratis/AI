@@ -28,7 +28,7 @@ public class a_sign_in : SigningIn.given.a_detached_sign_in
 
             return (OpenAISubscriptionCredential?)_credential;
         });
-        _signIns = new(tokens, _client, _options, _tenants, Substitute.For<ILogger<OpenAISubscriptionSignIns>>());
+        _signIns = new(tokens, _client, _options, _tenants, Substitute.For<ILogger<OpenAISubscriptionSignIns>>(), BoundCredentialFixtures.Policy());
     }
 
     protected Task CompleteSignIn() => _signIns.CompleteSignIn(new(_options.Value.EventStore, _tenant), _provider, _credential.ToApiKey());

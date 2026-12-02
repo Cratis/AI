@@ -10,14 +10,14 @@ public class after_a_no_reporter_query_supersedes_a_read : given.a_snapshot_cach
     AIProviderCapacitySnapshot _snapshot;
     void Establish()
     {
-        Configure(new(_provider, AIProviderType.Anthropic, new("old-account")));
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.Anthropic, new("old-account")).AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(true);
         _reporter.Report(Arg.Any<ConfiguredAIProvider>(), Arg.Any<CancellationToken>()).Returns(_pending.Task);
         _oldQuery = _capacities.For(_provider);
     }
     async Task Because()
     {
-        Configure(new(_provider, AIProviderType.OpenAI, new("new-account")));
+        Configure(new ConfiguredAIProvider(_provider, AIProviderType.OpenAI, new("new-account")).AsBound());
         _reporter.CanReport(Arg.Any<ConfiguredAIProvider>()).Returns(false);
         await _capacities.For(_provider);
         _pending.SetResult(AIProviderCapacityReport.Subscription([new(UsageWindowKind.Weekly, "old-account", 0.5, null)]));

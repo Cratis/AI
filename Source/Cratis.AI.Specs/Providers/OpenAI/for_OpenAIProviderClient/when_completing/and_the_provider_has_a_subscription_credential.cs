@@ -27,7 +27,7 @@ public class and_the_provider_has_a_subscription_credential : Specification
         _provider = new ConfiguredAIProvider(
             AIProviderId.New(),
             AIProviderType.OpenAI,
-            new AIProviderApiKey("""{"type":"oauth","access":"tok","refresh":"rt","expires":4102444800000}"""));
+            new AIProviderApiKey("""{"type":"oauth","access":"tok","refresh":"rt","expires":4102444800000}""")).AsBound();
     }
 
     async Task Because() => _result = await _client.Complete("prompt", _provider, new ModelName("gpt-4o"), Effort.Medium);

@@ -13,7 +13,7 @@ public class with_no_conversational_catalog_models : Specification
         {
             AvailableModels = [(ModelName)"text-embedding-3-small"],
             ModelsDiscoveredAt = new(2026, 9, 24, 12, 0, 0, TimeSpan.Zero)
-        };
+        }.AsBound();
         _resolutions = Enum.GetValues<ModelTier>().ToDictionary(tier => tier, tier => TierModelResolution.Explain(provider, tier));
     }
 

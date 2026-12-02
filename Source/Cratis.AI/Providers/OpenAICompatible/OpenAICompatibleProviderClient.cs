@@ -34,6 +34,11 @@ public class OpenAICompatibleProviderClient([FromKeyedServices(OutboundHttpRegis
     public async Task<LanguageModelResult> Complete(ImageCompletionRequest request, CancellationToken cancellationToken = default)
     {
         var provider = request.Provider;
+        if (provider.Type != Type || !provider.CanUseCredential)
+        {
+            return LanguageModelResult.Failure("Reconfigure the provider credential before using it");
+        }
+
         var endpoint = provider.Endpoint?.Value.TrimEnd('/') ?? string.Empty;
         var requestUri = new Uri($"{endpoint}/v1/chat/completions");
         var apiKey = provider.ApiKey.ForUse();

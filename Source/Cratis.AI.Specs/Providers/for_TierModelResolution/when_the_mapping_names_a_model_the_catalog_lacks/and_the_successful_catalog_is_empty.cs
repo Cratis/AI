@@ -8,11 +8,11 @@ public class and_the_successful_catalog_is_empty : Specification
     TierModelResolved _resolution;
 
     void Because() => _resolution = TierModelResolution.Explain(
-        new(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
+        new ConfiguredAIProvider(AIProviderId.New(), AIProviderType.Anthropic, "sk-ant-oat-test")
         {
             TierModels = new(ModelName.NotSet, "retired-sonnet", ModelName.NotSet, ModelName.NotSet),
             ModelsDiscoveredAt = new(2026, 9, 24, 12, 0, 0, TimeSpan.Zero)
-        },
+        }.AsBound(),
         ModelTier.Balanced);
 
     [Fact] void should_refuse_the_configured_model() => _resolution.Source.ShouldEqual(TierModelSource.Unsatisfied);

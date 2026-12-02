@@ -24,8 +24,8 @@ public class and_the_usage_key_is_refused_too : Specification
             AIProviderType.Anthropic,
             "sk-ant-oat01-subscription")
         {
-            UsageApiKey = "sk-ant-admin01-organization",
-        }));
+            StoredUsageApiKey = "sk-ant-admin01-organization",
+        }.AsBound()));
 
     [Fact] void should_report_that_the_catalog_cannot_be_read() => _result.ShouldBeOfExactType<ModelCatalogUnavailable>();
 

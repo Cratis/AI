@@ -16,6 +16,6 @@ public class a_subscription_without_a_catalog : a_pooled_chat_client
         AgentDrawsFromPool(pool);
         PoolIs(pool, Subscription);
         _readModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)Subscription)
-            .Returns(new ConfiguredAIProvider(Subscription, AIProviderType.Anthropic, "sk-ant-oat01-test"));
+            .Returns(new ConfiguredAIProvider(Subscription, AIProviderType.Anthropic, "sk-ant-oat01-test").AsBound());
     }
 }
