@@ -27,6 +27,7 @@ public sealed class ClaudeCodeCompletion(
     /// <summary>Explains why a subscription child cannot be started for this deployment.</summary>
     internal const string OriginDeniedReason = "Claude Code requires https://api.anthropic.com to be allowed by the AI egress policy.";
 
+    readonly OutboundOriginPolicy _originPolicy = new(isOriginAllowed);
     readonly SemaphoreSlim _slot = new(1, 1);
 
     /// <summary>Gets the fixed vendor origin required for the Claude Code child process.</summary>
@@ -35,7 +36,7 @@ public sealed class ClaudeCodeCompletion(
     /// <inheritdoc/>
     public async Task<LanguageModelResult> Complete(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CancellationToken cancellationToken)
     {
-        if (!isOriginAllowed(VendorOrigin))
+        if (!_originPolicy.IsAllowed(VendorOrigin))
         {
             return LanguageModelResult.Failure(OriginDeniedReason);
         }

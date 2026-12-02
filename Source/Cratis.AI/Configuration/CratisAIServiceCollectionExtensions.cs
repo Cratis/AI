@@ -49,6 +49,8 @@ public static class CratisAIServiceCollectionExtensions
     public static IServiceCollection AddCratisAI(this IServiceCollection services, Action<CratisAIBuilder> configure)
     {
         OutboundHttpRegistration.Add(services);
+        services.TryAddSingleton(provider => new OutboundOriginPolicy(
+            provider.GetRequiredKeyedService<Func<Uri, bool>>(OutboundHttpRegistration.Name)));
         services.TryAddSingleton<IClaudeCodeStreamingProcess, ClaudeCodeStreamingProcess>();
         services.TryAddSingleton<AIChatClientFactory>();
         var builder = new CratisAIBuilder(services);

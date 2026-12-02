@@ -25,6 +25,12 @@ Call `services.AddCratisAIModelDiscovery()` and resolve `ModelDiscovery` from de
 
 Prefer HTTPS. To allow an HTTP endpoint or a private or local destination, add the exact origin and pin the permitted addresses using the entry's `Destinations` list. Pins accept exact IPs or CIDRs no broader than `/24` for IPv4 or `/64` for IPv6; some special-use ranges, including link-local addresses, are never permitted.
 
+### Hand off an endpoint to a child process
+
+After `AddCratisAI`, resolve `Cratis.AI.Egress.OutboundOriginPolicy` from dependency injection. Before handing off an endpoint and its credential to a child process, have the host call `IsAllowed(uri)` on the exact URI the child will use. Refuse the hand-off if the URI cannot be parsed or the check returns `false`. The policy compares the canonical scheme, host, and port; it denies invalid URIs and denies all origins when no allowlist is configured.
+
+This check does not bind a credential to the endpoint, resolve DNS, or enforce destination pins on the child's traffic. Use a network policy to restrict the child's own sockets.
+
 ### Claude subscription transport
 
 Claude subscriptions use the official Claude Code CLI. Allow the exact `https://api.anthropic.com` origin in the deployment configuration to enable this transport. The CLI runs in a child process: its sockets are not checked by the guarded HTTP transport, even when the origin has destination pins. Apply host network policy to the child process if you need to restrict its destinations.

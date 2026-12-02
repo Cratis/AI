@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using Cratis.AI.Agents;
+using Cratis.AI.Egress;
 using Microsoft.Extensions.AI;
 
 namespace Cratis.AI.Providers.Anthropic;
@@ -31,6 +32,8 @@ public sealed class ClaudeCodeChatClient(
     string modelId,
     Effort effort = Effort.High) : IChatClient
 {
+    readonly OutboundOriginPolicy _originPolicy = new(isOriginAllowed);
+
     /// <summary>
     /// Gets whether generic factory preferences are normalized to vendor defaults.
     /// </summary>
@@ -142,7 +145,7 @@ public sealed class ClaudeCodeChatClient(
 
     void RequireAllowedVendor()
     {
-        if (!isOriginAllowed(ClaudeCodeCompletion.VendorOrigin))
+        if (!_originPolicy.IsAllowed(ClaudeCodeCompletion.VendorOrigin))
         {
             throw new ClaudeCodeConversationFailed(ClaudeCodeCompletion.OriginDeniedReason);
         }
