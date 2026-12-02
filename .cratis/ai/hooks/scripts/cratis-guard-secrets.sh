@@ -808,8 +808,19 @@ function note_link_dirs(    d) {
     for (d = 1; d <= nlink_possible; d++) add_link_dir(LINK_POSSIBLE[d])
     nlink_wrap = 0
 }
-function link_redirection(A, k, len) {
-    return A[k] ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)/ && substr(A[k], 1, len) ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)$/ && length(WM[k]) == length(A[k]) && tolower(substr(WM[k], 1, len)) ~ /^u+$/
+# The first unquoted redirection operator in a word (set LINK_OP_AT and LINK_OP_LEN); quoted characters
+# before it, such as a quoted digit, stay a separate argument while the operator still redirects.
+function link_operator(w, m,    i, c) {
+    if (length(m) != length(w)) return 0
+    for (i = 1; i <= length(w); i++) {
+        c = substr(w, i, 1)
+        if ((c != "<" && c != ">" && c != "&") || tolower(substr(m, i, 1)) != "u") continue
+        if (!match(substr(w, i), /^(<>|>>|>\||&>>|&>|<|>)/)) continue
+        if (tolower(substr(m, i, RLENGTH)) !~ /^u+$/) continue
+        LINK_OP_AT = i; LINK_OP_LEN = RLENGTH
+        return 1
+    }
+    return 0
 }
 function add_link_word(OP, ABS, nop, w) {
     if (relative_link_word(w)) OP[++nop] = w
@@ -825,21 +836,27 @@ function relative_link_word(w) {
 # directories reached so far. Command operands resolve where the command runs: with env -C, each
 # value on its own and the chain, since implementations differ on whether repeated values chain or
 # the last one wins. Absolute operands resolve the same everywhere and are checked once.
-function check_links(A, n,    d, j, k, w, redirect, chained, nabs, nop, nredir, ABS, OP, REDIR, ncall, CALLER, CALLER_SEEN, nrun, RUN, RUN_SEEN) {
+function check_links(A, n,    d, j, k, w, m, before, pending_redirect, chained, nabs, nop, nredir, ABS, OP, REDIR, ncall, CALLER, CALLER_SEEN, nrun, RUN, RUN_SEEN) {
     if (ENVIRON["GS_CWD"] == "") return
     # A plain command name is found on PATH, not in the working directory. Every other word is an
     # operand of the run directory; one that follows an unquoted redirection operator is opened by
     # the shell in the caller's directory as well.
     k = (A[1] ~ /^[[:alnum:]_.+-]+$/ && A[1] !~ /^-/) ? 2 : 1
     for (; k <= n; k++) {
-        w = A[k]; redirect = 0
-        if (k > 1 && link_redirection(A, k - 1, length(A[k - 1]))) redirect = 1
-        else if (match(w, /^[0-9]*(<|>|>>|<>|>\||&>|&>>)/) && RLENGTH < length(w) && link_redirection(A, k, RLENGTH)) {
-            redirect = 1; w = substr(w, RLENGTH + 1)
-            nop = add_link_word(OP, ABS, nop, A[k])
+        nop = add_link_word(OP, ABS, nop, A[k])
+        if (k > 1 && pending_redirect && relative_link_word(A[k])) REDIR[++nredir] = A[k]
+        pending_redirect = 0
+        # Split the word at each unquoted operator: the text before it is an argument (or a file
+        # descriptor), the text after it is opened by the shell in the caller's directory.
+        w = A[k]; m = WM[k]
+        while (link_operator(w, m)) {
+            before = substr(w, 1, LINK_OP_AT - 1)
+            if (before != "" && before !~ /^[0-9]+$/) nop = add_link_word(OP, ABS, nop, before)
+            w = substr(w, LINK_OP_AT + LINK_OP_LEN); m = substr(m, LINK_OP_AT + LINK_OP_LEN)
+            if (w == "") { pending_redirect = 1; break }
+            nop = add_link_word(OP, ABS, nop, w)
+            if (relative_link_word(w)) REDIR[++nredir] = w
         }
-        if (redirect && relative_link_word(w)) REDIR[++nredir] = w
-        nop = add_link_word(OP, ABS, nop, w)
     }
     nabs = ABS[0] + 0; delete ABS[0]
     if (nabs > 0) check_links_in(ABS, nabs, LINK_DIR[1])

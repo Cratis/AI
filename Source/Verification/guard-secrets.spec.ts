@@ -2573,6 +2573,9 @@ test('classifies mixed directory and file links without reading their targets', 
             [BLOCK, 'cd visible && env -u < missing-link.txt DUMMY cat'],
             [BLOCK, "env -C actual/nested cat '>' up.txt"],
             [ALLOW, "printf '%s\\n' '>/tmp/none'"],
+            [BLOCK, "env -C actual/nested printf '%s\\n' '2'>alias.txt"],
+            [BLOCK, "env -C actual/nested printf '%s\\n' x\"y\">alias.txt"],
+            [ALLOW, "env -C actual/nested printf '%s\\n' a'>'alias.txt"],
         ], {}, { cwd: directory });
 
         const inaccessible = join(directory, 'inaccessible');
