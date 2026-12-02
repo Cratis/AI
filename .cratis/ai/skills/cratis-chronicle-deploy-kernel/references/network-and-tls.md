@@ -4,6 +4,7 @@
 
 - Ports
 - TLS on the kernel port
+- Certificate renewal
 - Run behind an HTTPS proxy
 - Trust forwarded headers
 - Health probes
@@ -44,6 +45,31 @@ and REST, chosen per connection. Publish only 35000 from a single-node kernel.
 - Mount the PFX read-only and supply the password from a secret. Clients must
   trust the issuing certificate authority; connecting with TLS validation
   switched off is for local development only.
+
+## Certificate renewal
+
+Renew the TLS certificate by replacing the file at `tls.certificatePath`; no
+restart is needed. The kernel checks the file on a TLS handshake, at most once
+every 30 seconds, and logs `TLS certificate reloaded from disk` with the
+subject, thumbprint and expiry. New connections get the new certificate; open
+connections keep the one they started with.
+
+- Keep the same password. `tls.certificatePassword` is read only at startup,
+  so a new password needs a restart.
+- Keep the `serverAuth` and `clientAuth` usages. A renewal that drops
+  `clientAuth` loads without complaint and then breaks cluster connections.
+- A bad file never replaces a good one; the current certificate stays in use.
+  A file that cannot be read (missing, no permission) is retried silently. A
+  file that reads but is not a valid PFX for the password (half written, wrong
+  password) logs one error for that content; the next change is tried again.
+- In Kubernetes, mount the whole Secret as a directory, or select keys with
+  `items`. A Secret mounted with `subPath` is never updated, so the renewal
+  never reaches the kernel. Allow about a minute for the kubelet to sync.
+- Kernels before 19.172.11 do not detect a renewal delivered through a
+  symbolic link, which is how a Secret volume updates; Kubernetes updates the
+  volume, but those kernels need a restart to serve it.
+- Only the TLS certificate reloads. The encryption certificate never does;
+  see Encryption certificate below.
 
 ## Run behind an HTTPS proxy
 
@@ -127,7 +153,8 @@ development image works without one; a production image requires it while the
 kernel issues its own tokens. A configured path that does not exist stops
 startup. Every node needs
 the same certificate ring (the active certificate and its `previous` list); the
-ring loads at startup, so any change needs a restart. Back every certificate up
+ring loads at startup and, unlike the TLS certificate, is never reloaded, so
+any change to it needs a restart. Back every certificate up
 with the data; losing one makes what it protected unreadable.
 
 Overwriting the file at `certificatePath` with a new key pair is not a

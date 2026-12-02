@@ -63,6 +63,15 @@ public class PublishLane : IProjectionFor<ParcelCleared>
 
 For a code-based fold use `class FoldLane : IReducerFor<ParcelCleared>` with `public ParcelCleared On(ParcelInspected inspection, ParcelCleared? current) => new(inspection.Lane);`. Neither requires a sink declaration. Only for output other than cross-store publication, put `[PublishTo("clearance-feed")]` on the **target** or configure `e.PublishTo("clearance-feed")`. It does not grant public eligibility. The default output is the outbox; the event log is not an allowed override.
 
+The client validates an event target when it registers it. The kernel refuses a competing publisher at registration, and a compliance-bearing target later, when it first sets up publishing for it:
+
+| Exception | Cause | Fix |
+| --- | --- | --- |
+| `PrivateEventTypeCannotBePublishedToOutbox` (client) | The target goes to the outbox but is not public for the connected store | Put `[Public]` on the target, or declare it with `[EventStore("dispatch")]` on the type or its contracts assembly |
+| `EventLogIsNotAPublicationTarget` (client) | The target's `PublishTo` names the event log | Remove the override to use the outbox, or name another sequence |
+| `EventPublisherConflict` (kernel, at registration) | A second projection or reducer publishes the same event type ID to the same sequence; the generation makes no difference | Keep one publisher; give an independent fold its own target type or destination |
+| `EventSequenceTargetCarriesCompliance` (kernel, after registration succeeded) | The target's schema carries compliance metadata such as `[PII]` | Publish a target without protected members; never strip the marker to get past the refusal |
+
 ## Manage a filtered route explicitly
 
 Use this **instead of** implicit forwarding when independent identity, tag filtering or fixed generations are required. Put `[EventSequence("inbox-dispatch")]` on the consuming reactor, not `[EventStore]`. On producer append, surround the write with `using var audience = EventTags.Audience("tracking");` and `using var region = EventTags.Scope("region", "north");` (keep retry metadata identical). Alternatively a `[property: Audience]` string contract property supplies its audience value. To pass the tags on the call rather than ambiently, use `outbox.AppendWithNamedTags(parcelId, fact, [new NamedTag("region", "north")])`, or `AppendOnceWithNamedTags` with the idempotency key before the tags.

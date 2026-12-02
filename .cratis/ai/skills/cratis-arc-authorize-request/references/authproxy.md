@@ -77,6 +77,10 @@ A bearer route admits two kinds of credential and treats them differently. It do
 - `PassCallerAuthorizationPaths` forwards the caller's `Authorization` header unchanged on a path that is also listed in `AnonymousPaths`; an entry missing from `AnonymousPaths` stops AuthProxy at startup. AuthProxy does not validate that header, so the application becomes the only check. Reserve it for a request that proves itself with its own scheme; prefer a bearer route for tokens.
 - An entry that is not a rooted path of literal segments is discarded with a startup warning, and the path stays authenticated.
 
+## Sign-in providers
+
+Declare the identity providers in one place only. For a Screenplay deployment, list them as `Kind` and `Identity` pairs under `Cratis:AuthProxy:Application:Providers` and supply their values per environment (`cratis-environments-and-secrets` skill). Only a standalone AuthProxy without that list configures them directly under `Cratis:AuthProxy:Authentication` (`OidcProviders`, `OAuthProviders`). With both present AuthProxy exits with code 78 before it listens, reporting that `Cratis:AuthProxy:Application:Providers` cannot be combined with providers configured under `Cratis:AuthProxy:Authentication`. Remove one of the two; do not split the providers between them.
+
 ## Sessions across tenant hosts
 
 `Session:CookieDomain` shares one sign-in across hosts under a parent domain. It cannot be combined with `SubHost` tenant resolution: AuthProxy refuses to start, because one session would then be valid on every tenant's host. With a tenant per sub-host, leave `CookieDomain` empty so each tenant host keeps its own session.

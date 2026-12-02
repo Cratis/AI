@@ -4,6 +4,7 @@
 
 - Default path
 - Common mistakes
+- Definition diagnostics
 - Projection-level options
 - Registration and identity
 - Indexes
@@ -45,6 +46,14 @@ Read it with `IReadModels` (`eventStore.ReadModels`): `GetInstanceById<Order>(or
 
 - Put model-bound mappings on the read model; do not also register a separate builder for it.
 - Use a materialized projection for joins across sources, not a passive projection.
+
+## Definition diagnostics
+
+| Signal | Cause | Fix |
+| --- | --- | --- |
+| `DuplicatePropertyInProjection` while a fluent definition is built | One `From`, `Join`, `FromEvery` or composite-key block defines the same read-model property or dictionary entry twice | One operation per property in each block |
+| CHR0042 (warning) at build | A property is written both locally and by a join. The joined value is re-applied after local mappings and always wins, so the local write cannot reset it once a joined event exists | Give each fact its own property and derive the outcome from both. Suppress only when the join is meant to keep the property fresh |
+| A client log warning that remove via join at the root is not supported; nothing is removed | `RemovedWithJoin` declared at the root. The client drops it from the definition it sends, so the kernel never sees it | `RemovedWith` at the root; `RemovedWithJoin` only in a child scope |
 
 ## Projection-level options
 
