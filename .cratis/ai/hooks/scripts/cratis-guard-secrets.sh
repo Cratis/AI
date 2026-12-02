@@ -795,7 +795,7 @@ function add_link_dir(dir) {
 }
 function add_link_candidate(CAND, CAND_SEEN, count, dir) {
     if (dir in CAND_SEEN) return count
-    if (count >= 16) { link_overflow = 1; return count }
+    if (count >= 16) { link_candidates_overflow = 1; return count }
     CAND_SEEN[dir] = 1; CAND[++count] = dir
     return count
 }
@@ -808,29 +808,56 @@ function note_link_dirs(    d) {
     for (d = 1; d <= nlink_possible; d++) add_link_dir(LINK_POSSIBLE[d])
     nlink_wrap = 0
 }
-function check_links(A, n,    d, j, chained, count, CAND, CAND_SEEN) {
+function relative_link_word(w) {
+    if (w ~ /^--/) return 0
+    if (w ~ /^-./) w = substr(w, 3)
+    return w != "" && w !~ /^\//
+}
+# Redirections open in the caller's directory before env changes it, so they resolve against the
+# directories reached so far. Command operands resolve where the command runs: with env -C, each
+# value on its own and the chain, since implementations differ on whether repeated values chain or
+# the last one wins. Absolute operands resolve the same everywhere and are checked once.
+function check_links(A, n,    d, j, k, w, chained, nabs, nop, nredir, ABS, OP, REDIR, ncall, CALLER, CALLER_SEEN, nrun, RUN, RUN_SEEN) {
     if (ENVIRON["GS_CWD"] == "") return
+    # A command name without a slash is found on PATH, not in the working directory; so are env's
+    # options and the command it runs.
+    k = 1
+    if (base(A[1]) == "env") {
+        k = 2
+        while (k <= n && (A[k] ~ /^-/ || is_assign(A[k]))) k += (A[k] ~ /^(-C|--chdir|-u|--unset|-S|--split-string)$/) ? 2 : 1
+    }
+    if (k <= n && A[k] ~ /^[[:alnum:]_.+-]+$/ && A[k] !~ /^-/) k++
+    for (; k <= n; k++) {
+        w = A[k]
+        if (w ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)$/) continue
+        if (w ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)[^<>&|]/) { sub(/^[0-9]*(<|>|>>|<>|>\||&>|&>>)/, "", w); if (relative_link_word(w)) REDIR[++nredir] = w; else ABS[++nabs] = w; continue }
+        if (k > 1 && A[k - 1] ~ /^[0-9]*(<|>|>>|<>|>\||&>|&>>)$/) { if (relative_link_word(w)) REDIR[++nredir] = w; else ABS[++nabs] = w; continue }
+        if (relative_link_word(w)) OP[++nop] = w; else ABS[++nabs] = w
+    }
+    if (nabs > 0) check_links_in(ABS, nabs, LINK_DIR[1])
+    if (nop + nredir == 0) return
     if (link_physical) {
         report("a physical directory change hides where symbolic links resolve", "run the read from its own directory with literal paths, without cd -P, set -P or env -C ..")
         return
     }
-    # Redirections open in the caller's directory, env implementations differ on whether repeated
-    # -C values chain or the last one wins, so the unwrapped directory, each value on its own and
-    # the chain are all candidates.
-    for (d = 1; d <= nlink_dir && !link_overflow; d++) {
+    link_candidates_overflow = link_overflow
+    for (d = 1; d <= nlink_dir && !link_candidates_overflow; d++) {
+        if (nredir > 0) ncall = add_link_candidate(CALLER, CALLER_SEEN, ncall, LINK_DIR[d])
+        if (nop == 0) continue
+        if (nlink_wrap == 0) { nrun = add_link_candidate(RUN, RUN_SEEN, nrun, LINK_DIR[d]); continue }
         chained = LINK_DIR[d]
-        count = add_link_candidate(CAND, CAND_SEEN, count, chained)
         for (j = 1; j <= nlink_wrap; j++) {
-            count = add_link_candidate(CAND, CAND_SEEN, count, literal_directory(LINK_WRAP[j], LINK_DIR[d]))
+            nrun = add_link_candidate(RUN, RUN_SEEN, nrun, literal_directory(LINK_WRAP[j], LINK_DIR[d]))
             chained = literal_directory(LINK_WRAP[j], chained)
-            count = add_link_candidate(CAND, CAND_SEEN, count, chained)
+            nrun = add_link_candidate(RUN, RUN_SEEN, nrun, chained)
         }
     }
-    if (link_overflow) {
+    if (link_candidates_overflow) {
         report("too many possible working directories to check symbolic links", "run the read from its own directory with literal paths, without chained cd, pushd or env -C")
         return
     }
-    for (d = 1; d <= count; d++) check_links_in(A, n, CAND[d])
+    for (d = 1; d <= ncall; d++) check_links_in(REDIR, nredir, CALLER[d])
+    for (d = 1; d <= nrun; d++) check_links_in(OP, nop, RUN[d])
 }
 function check_links_in(A, n, dir,    k, cmd, line, kind) {
     cmd = "bash -c " shell_quote(ENVIRON["GS_LINK_PROGRAM"]) " guard-links " shell_quote(dir)

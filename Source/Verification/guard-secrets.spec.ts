@@ -2565,6 +2565,9 @@ test('classifies mixed directory and file links without reading their targets', 
             [BLOCK, 'env -C actual -C visible cat up.txt'],
             [BLOCK, 'export CDPATH=actual; cd nested && cat up.txt'],
             [ALLOW, "cd actual && printf '%s\\n' CDPATH"],
+            [ALLOW, `cd visible && env -C ${tmpdir()} printf '%s\\n' missing-link.txt`],
+            [BLOCK, `cd visible && env -C ${tmpdir()} cat < missing-link.txt`],
+            [ALLOW, 'cd actual && cd nested && cd a && cd b && env -C /tmp cat /dev/null'],
             [ALLOW, `${'env -C visible true; '.repeat(18)}cat ok.txt`],
         ], {}, { cwd: directory });
 
