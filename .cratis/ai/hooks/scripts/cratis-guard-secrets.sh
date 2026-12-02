@@ -200,6 +200,12 @@ function enqueue(text,    k) {
     queue[++queued] = text
     QUEUE_COUNT[queued] = ncd
     for (k = 1; k <= ncd; k++) QUEUE_DIR[queued, k] = cwd_at(k)
+    for (k = 1; k <= nlink_possible; k++) QUEUE_LINK[queued, k] = wrapped_link_dir(LINK_POSSIBLE[k])
+    QUEUE_LINKS[queued] = nlink_possible
+}
+function wrapped_link_dir(dir,    j) {
+    for (j = 1; j <= nwrap; j++) dir = literal_directory(WRAP_DIR[j], dir)
+    return dir
 }
 function base(word) { word = tolower(word); sub(/.*\//, "", word); return word }
 
@@ -779,40 +785,41 @@ function nonreader(A, M, n,    i, w, first, read, nexti) {
     return 1
 }
 # Relative operands resolve against every directory the command may run in. A cd or pushd that
-# fails leaves the shell where it was, so every directory reached so far stays a candidate, and
-# each env -C value is applied on its own, chained, lexically and physically.
+# fails leaves the shell where it was, so every directory reached so far stays a candidate. The
+# candidates are tracked lexically, as the shell's logical cd does; a physical directory change
+# (cd -P, set -P, an env -C value with ..) can diverge from that, so it is not modeled but refused.
 function add_link_dir(dir) {
     if (dir !~ /^\// || (dir in LINK_SEEN)) return
+    if (nlink_dir >= 17) { link_overflow = 1; return }
     LINK_SEEN[dir] = 1; LINK_DIR[++nlink_dir] = dir
 }
-function raw_directory(w, dir) {
-    if (w ~ /^~(\/|$)/) w = ENVIRON["HOME"] substr(w, 2)
-    if (w == "" || w ~ /[$`*?\[{}]/ || w ~ /^[-+~]/ || w ~ /[\001\003]/) return dir
-    return w ~ /^\// ? w : dir "/" w
+function note_link_wrap(w) {
+    LINK_WRAP[++nlink_wrap] = w
+    if (w ~ /(^|\/)\.\.(\/|$)/) link_physical = 1
 }
 function note_link_dirs(    d) {
     for (d = 1; d <= ncd; d++) add_link_dir(CWD[d])
     for (d = 1; d <= nlink_possible; d++) add_link_dir(LINK_POSSIBLE[d])
     nlink_wrap = 0
 }
-function check_links(A, n,    d, j, dir, count, chained, k) {
+function check_links(A, n,    d, j, chained, count, CAND, CAND_SEEN) {
     if (ENVIRON["GS_CWD"] == "") return
-    count = nlink_dir
-    for (k = 1; k <= count; k++) DIRS[k] = LINK_DIR[k]
-    for (d = 1; d <= count; d++) {
-        chained = DIRS[d]
-        for (j = 1; j <= nlink_wrap; j++) {
-            add_link_dir(literal_directory(LINK_WRAP[j], DIRS[d]))
-            add_link_dir(raw_directory(LINK_WRAP[j], DIRS[d]))
-            chained = literal_directory(LINK_WRAP[j], chained)
-            add_link_dir(chained)
-        }
+    if (link_physical) {
+        report("a physical directory change hides where symbolic links resolve", "run the read from its own directory with literal paths, without cd -P, set -P or env -C ..")
+        return
     }
-    if (nlink_dir > 16 || link_overflow) {
+    for (d = 1; d <= nlink_dir && !link_overflow; d++) {
+        chained = LINK_DIR[d]
+        for (j = 1; j <= nlink_wrap; j++) chained = literal_directory(LINK_WRAP[j], chained)
+        if (chained in CAND_SEEN) continue
+        if (count >= 16) link_overflow = 1
+        else { CAND_SEEN[chained] = 1; CAND[++count] = chained }
+    }
+    if (link_overflow) {
         report("too many possible working directories to check symbolic links", "run the read from its own directory with literal paths, without chained cd, pushd or env -C")
         return
     }
-    for (d = 1; d <= nlink_dir; d++) check_links_in(A, n, LINK_DIR[d])
+    for (d = 1; d <= count; d++) check_links_in(A, n, CAND[d])
 }
 function check_links_in(A, n, dir,    k, cmd, line, kind) {
     cmd = "bash -c " shell_quote(ENVIRON["GS_LINK_PROGRAM"]) " guard-links " shell_quote(dir)
@@ -982,6 +989,8 @@ function read_heredocs(s, i, n,    h, e, line, cmp, body) {
 function tokenize(s,    i, n, c, c2, j, dash, delim) {
     delete CWD; ncd = QUEUE_COUNT[qi]
     for (i = 1; i <= ncd; i++) CWD[i] = QUEUE_DIR[qi, i]
+    for (i = 1; i <= ncd; i++) add_link_possible(CWD[i])
+    for (i = 1; i <= QUEUE_LINKS[qi]; i++) add_link_possible(QUEUE_LINK[qi, i])
     effective_dir = CWD[1]; cwd_depth = 0; cwd_conditional = 0; nwrap = 0
     clear_pipeline(); pipe_input = 0; filter_compound = 0
     n = length(s); i = 1; nw = 0; word = ""; wmask = ""; inword = 0; wquoted = 0; wplain = 0; wunquoted = 0; wtranslated = 0; nheredoc = 0; hd_shell = 0; hd_interp = 0; quote_boundary = 0
@@ -2052,12 +2061,15 @@ function pop_cwd_scope(    k) {
 function change_directory(A, s, n, b,    k, j, w, dir, count, nextdir, seen) {
     if (b == "popd") return
     k = s + 1
-    while (k <= n && A[k] ~ /^(-[LP]|--)$/) k++
+    while (k <= n && A[k] ~ /^-[[:alnum:]@]+$/ && A[k] !~ /^-[0-9]+$/) { if (A[k] !~ /^-[L]+$/) link_physical = 1; k++ }
+    if (k <= n && A[k] == "--") k++
     w = k <= n ? A[k] : ENVIRON["HOME"]
+    if (w !~ /^(\/|\.\.?(\/|$)|~|[-+])/ && (ENVIRON["CDPATH"] != "" || cdpath_set)) link_physical = 1
     for (k = 1; k <= ncd; k++) {
         if (cwd_conditional && !(CWD[k] in seen)) { seen[CWD[k]] = 1; nextdir[++count] = CWD[k] }
         dir = literal_directory(w, CWD[k])
         if (!(dir in seen)) { seen[dir] = 1; nextdir[++count] = dir }
+        if (count >= 64) { report("too many possible working directories", "run the command from its own directory without chained cd or pushd"); break }
     }
     delete CWD; ncd = count
     for (j = 1; j <= ncd; j++) CWD[j] = nextdir[j]
@@ -2359,9 +2371,9 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
                 w = A[s]
                 if (is_assign(w)) { if (protected_config(w)) config_report(); s++ }
                 else if (w ~ /^[0-9]*[<>]/) s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1
-                else if (w == "-C" || w == "--chdir") { WRAP_DIR[++nwrap] = A[s + 1]; LINK_WRAP[++nlink_wrap] = A[s + 1]; s += 2 }
-                else if (w ~ /^--chdir=/) { WRAP_DIR[++nwrap] = substr(w, 9); LINK_WRAP[++nlink_wrap] = substr(w, 9); s++ }
-                else if (w ~ /^-C./) { WRAP_DIR[++nwrap] = substr(w, 3); LINK_WRAP[++nlink_wrap] = substr(w, 3); s++ }
+                else if (w == "-C" || w == "--chdir") { WRAP_DIR[++nwrap] = A[s + 1]; note_link_wrap(A[s + 1]); s += 2 }
+                else if (w ~ /^--chdir=/) { WRAP_DIR[++nwrap] = substr(w, 9); note_link_wrap(substr(w, 9)); s++ }
+                else if (w ~ /^-C./) { WRAP_DIR[++nwrap] = substr(w, 3); note_link_wrap(substr(w, 3)); s++ }
                 else if (w == "-u" || w == "-S" || w == "--unset" || w == "--split-string") s += 2
                 else if (substr(w, 1, 1) == "-") s++
                 else break
@@ -2478,10 +2490,10 @@ BEGIN {
     nstem = split(".env .pem .key .p12 .pfx .jks .keystore .kdbx id_rsa id_ed25519 id_ecdsa id_dsa .netrc .npmrc .pgpass .pypirc .git-credentials .kube/ kubeconfig credentials credential secrets.yaml secrets.yml .docker/ /environ run/secrets", STEM, " ")
     CMD = ENVIRON["GS_COMMAND"]
     for (pass = 1; pass <= 2; pass++) {
-        delete queue; delete QUEUE_DIR; delete QUEUE_COUNT; queued = 0; qi = 0; delete seen; reports = ""
+        delete queue; delete QUEUE_DIR; delete QUEUE_COUNT; delete QUEUE_LINK; delete QUEUE_LINKS; queued = 0; qi = 0; delete seen; reports = ""
         delete CWD; ncd = 1; nwrap = 0; CWD[1] = ENVIRON["GS_CWD_FALLBACK"]; effective_dir = CWD[1]
         delete LINK_DIR; delete LINK_SEEN; nlink_dir = 0; nlink_wrap = 0
-        delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; add_link_possible(CWD[1])
+        delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; link_physical = 0; cdpath_set = CMD ~ /CDPATH/; add_link_possible(CWD[1])
         nheredoc = 0; hd_shell = 0; hd_interp = 0; INLINE = 0; INLINE_HIT = interpreter_hit(CMD) != ""; commands = 0; complex = 0; simple_ok = 1; TAINT = ""
         enqueue(CMD)
         while (qi < queued) { qi++; tokenize(queue[qi]) }
