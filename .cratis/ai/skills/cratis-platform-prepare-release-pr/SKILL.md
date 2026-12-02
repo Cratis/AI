@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-prepare-release-pr
-description: Use when a finished change to a Cratis library, tool or AI corpus needs a pull request title, release note and release intent, or when a merged change appears unreleased. Not for implementing changes (use cratis-platform-contribute-change), repairing releases or writing upgrade guides (use cratis-release-notes), or coordinating repositories (use cratis-engineering-release-trains).
+description: Use when a finished change to a Cratis library, tool or AI corpus needs a pull request title, release note and release intent, when a merged change appears unreleased, when a pull request build should publish a prerelease, or for product release rules (Go v0.x labels, a fix for an older major line, Studio, MCP artifacts). Not for implementing changes (use cratis-platform-contribute-change), repairing releases or writing upgrade guides (use cratis-release-notes), or coordinating repositories (use cratis-engineering-release-trains).
 ---
 
 # Prepare a platform release pull request
@@ -50,19 +50,19 @@ Choose by what a consumer observes after upgrading, not by which folder changed.
 
 | Label | The consumer, after upgrading... |
 | --- | --- |
-| `major` | must change something. Examples: a removed or renamed public type or member, a changed wire, persisted or event shape, a changed result, a removed CLI option |
-| `minor` | can adopt something new, and nothing existing changes |
+| `major` | must change something. Examples: a removed or renamed public type or member, a changed wire, persisted or event shape, a changed result, a removed CLI option. Exception: the v0.x Go modules (Fundamentals.Go, Arc.Go and Chronicle.Go) use `minor` for a breaking API change |
+| `minor` | can adopt something new, and nothing existing changes. In the v0.x Go modules (Fundamentals.Go, Arc.Go and Chronicle.Go) it also covers a breaking API change, which the note must describe |
 | `patch` | gets a fix or an internal change, with identical contracts |
 | `no-release` | cannot observe any change. Examples: documentation, CI, repository automation, specs and tests, tooling that ships no artifact |
 
 - The PR policy rejects missing or conflicting intent (including `no-release` beside a bump). `no-release` still requires all required checks. Ask when the consumer impact is unclear rather than burning a version.
-- `major` requires explicit human approval of the release and a human merge. For root-module ceilings or nested-module changes, see the [product release checks](references/product-release-checks.md).
+- `major` requires explicit human approval of the release and a human merge. The action applies a label's bump to the highest stable GitHub release. With no stable release, it uses the highest version tag, else `0.0.0`; if the lookup fails, it uses `0.0.0`. In automatic releases, `no-release` leaves out that PR's own bump and notes, but its merge can still publish other pending PRs. For the Go modules (v0.x labels, major ceiling, nested modules) or a fix for an older major line, such as Components 3, see the [product release checks](references/product-release-checks.md).
 - AI corpus: use `patch` for corrections, `minor` for new guidance, and `no-release` for tests, evaluations or CI that do not ship. For hooks, tell consumers to run `cratis ai update`.
 - Dependabot is exempt from the hosted policy check and omitted from action-driven release notes and bumps; use `no-release` for non-shipping maintenance.
 
 ## Writing the title and note
 
-Title the PR with the change a consumer can recognize at a glance. Use a short, specific action phrase and follow the repository's title convention if it has one. Do not use the title to set release intent; the workflow takes it from labels or explicit inputs. Never add a CI skip token to a PR title: it can carry into the merge commit and suppress verification on `main`.
+Title the PR with the change a consumer can recognize at a glance. Use a short, specific action phrase and follow the repository's title convention if it has one. For automatic releases, the title does not set release intent; the workflow takes it from labels or explicit inputs. A Fundamentals.Go nested-module release PR is the exception (see the [product release checks](references/product-release-checks.md)). Never add a CI skip token to a PR title: it can carry into the merge commit and suppress verification on `main`.
 
 Write what changed for the upgrader, not how the change was built. The full body contract is in `cratis-commits-and-pull-requests`.
 
@@ -92,10 +92,10 @@ A label-derived decision checks for an existing release at its target before sel
 
 ### Release intent labels
 
-- `major`: breaking consumer change; requires explicit human approval and a human merge.
-- `minor`: backward-compatible addition; use for new opt-in capabilities.
+- `major`: breaking consumer change; requires explicit human approval and a human merge. The v0.x Go modules use `minor` instead.
+- `minor`: backward-compatible addition; use for new opt-in capabilities. In the v0.x Go modules, also a breaking API change, described in the note.
 - `patch`: compatible fix or improvement; use when existing contracts stay intact.
-- `no-release`: no version or notes for this PR, even if its merge is an ancestor of a later release.
+- `no-release`: in automatic releases, no version or notes for this PR, even if its merge is an ancestor of a later release.
 - `hotfix`: in windowed batching, add beside a bump to skip the wait for the entire pending set; a pending `major` gives `error` on the hotfix's merge run and `batched` on other non-manual runs.
 
 ### Note body

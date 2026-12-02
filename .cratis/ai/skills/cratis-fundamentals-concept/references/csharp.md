@@ -26,6 +26,7 @@ public record PageCount(int Value) : ConceptAs<int>(Value);
 ```
 
 - Declare it as a `record` with exactly one wrapped value; a second property is lost on every surface because only `Value` is serialized.
+- Keep the constructor a plain wrapper. JSON, route and query binding, MongoDB and the EF Core converters from `BaseDbContext`, `ApplyConceptAsConversion` or `.AsConcept()` convert the incoming value to the backing type, call the constructor with it, and then set `Value` back to that converted value if the constructor changed it. The EF Core converter that `AddConceptAsSupport()` installs keeps what the constructor produced instead. A trim or case change in the constructor or base argument therefore applies on some paths and not others; a constructor that throws still rejects the value. To handle non-canonical input, reject it in a `ConceptValidator<>`, which Arc applies when it validates commands, queries and MVC models (reading JSON or storage does not validate), or normalize it in a named factory method that your boundary code calls.
 - Add the `T` to concept implicit operator only when callers benefit; it is not required by any Cratis surface.
 - Model absence as a nullable reference (`CustomerName?`). `ConceptAs<Guid?>` violates the `IComparable` constraint.
 - Add a `NotSet` or `Empty` value only when the domain reserves that backing value.

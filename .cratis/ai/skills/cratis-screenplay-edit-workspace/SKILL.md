@@ -84,7 +84,8 @@ Each proposal result has a one-paragraph `summary` for reporting. Check the deta
 - `orphanedNotes` lists notes whose anchor disappears. A null value with unreadable notes means unknown, not none.
 - `view: "semantic-diff"` shows model-level changes. Read `view: "release-baseline"` when event contracts change and `view: "notes"` for notes proposals.
 - Tool reports: `property.generations`, `moveReport`, `eventRename.mutability` and `eventRename.pinAdded`.
-- `run-specifications` with `proposalId` runs the candidate; `visualize-model` with `proposalId` shows it on the board.
+- `run-specifications` with `proposalId` runs the specifications against the retained candidate. If the candidate does not bind, the tool result has `isError: true`, `outcome: "unbound"`, the candidate's `executableDiagnostics` and `executed: 0`.
+- Optional: if `tools/list` includes `visualize-model`, call it with `proposalId` to show the candidate on the board.
 
 A valid proposal can still change the wrong thing, so check every changed reference.
 

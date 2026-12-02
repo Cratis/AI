@@ -105,6 +105,13 @@ Call these on the `IArcBuilder` passed to `configureBuilder` (`configureArcBuild
 
 ## Compose request services
 
+`AddCratisArc` (and `AddCratis`) and `ArcApplication.CreateBuilder` turn on `ValidateScopes` only when the environment name matches `Development` (case-insensitively), and keep `ValidateOnBuild` off. Under any other name (`Staging`, `Production`, `Local`), a singleton that takes a scoped service (tenant storage, the event log) in its constructor is not rejected and keeps the first instance forever. With `ValidateScopes = true`, Microsoft DI rejects that singleton when it is resolved. It does not detect a reference you capture by hand from a child scope. To turn the check on in every environment, set `ValidateScopes = true` and keep `ValidateOnBuild = false`; turning `ValidateOnBuild` on fails `Build()`. Where you set it depends on the host:
+
+- `WebApplicationBuilder`: call `builder.Host.UseDefaultServiceProvider(o => { o.ValidateScopes = true; o.ValidateOnBuild = false; })` after `AddCratisArc` or `AddCratis`. The last call wins, so a call before them is discarded.
+- `IHostBuilder` with `AddCratisArc`: call `UseDefaultServiceProvider` with the same options on the host builder itself, after `AddCratisArc`.
+- `ArcApplication.CreateBuilder`: call `ConfigureContainer` with a `DefaultServiceProviderFactory` carrying those options. It replaces Arc's defaults whether it comes before or after `AddCratisArc`.
+- `AddCratisArcCore()` on the generic host: Arc does not change the provider options, so the host's own settings apply.
+
 Register dependencies on the host (`builder.Services.AddScoped<IDepotDirectory, DepotDirectory>()`), not in a static handler. Use an Arc policy for shared authorization across host types:
 
 ```csharp

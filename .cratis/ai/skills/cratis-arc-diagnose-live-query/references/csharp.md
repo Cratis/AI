@@ -1,6 +1,6 @@
 # C#: trace a missing delivery run on one subscription
 
-Use the application's ASP.NET Core Arc host (`builder.AddCratisArc()`); for sockets put `app.UseWebSockets()` before `app.UseCratisArc()`. Use the generated proxy's actual route and `queryName`, not a name inferred from the URL. Names below are illustrative. Use a test caller, authorized tenant and non-sensitive data; keep real credentials out of transcripts.
+Use the application's ASP.NET Core Arc host (`builder.AddCratisArc()`); for sockets put `app.UseWebSockets()` before `app.UseCratisArc()`. Use the generated proxy's route for HTTP probes. For hub controls use the query name the server registered (see below); the proxy's `queryName` is only a starting point, and neither is inferred from the URL. Names below are illustrative. Use a test caller, authorized tenant and non-sensitive data; keep real credentials out of transcripts.
 
 ## Establish the baseline
 
@@ -33,18 +33,18 @@ curl -i -X QUERY "$route" -H 'Content-Type: application/json' \
 
 ## Compare the hub subscription
 
-Open `/.cratis/queries/ws` by WebSocket. `Connected.payload` is the physical connection ID, **not** a subscription. For a revision-capable connection (`supportsSubscriptionRevisions`), a pair of client controls looks like this; replace `queryName` with the exact proxy identifier:
+Open `/.cratis/queries/ws` by WebSocket. `Connected.payload` is the physical connection ID, **not** a subscription. For a revision-capable connection (`supportsSubscriptionRevisions`), a pair of client controls looks like this. Set `queryName` to the exact name the server registered for the query, never the HTTP route. For a model-bound query this is usually the read model's full type name (namespace included), then `.` and the method name; generated query metadata can register a different name. For a controller action it is the full type name of the concrete controller that serves the action, then `.` and the method name. The generated proxy's `queryName` usually matches, but not always. For an action inherited from a base controller, the proxy uses the base class name: that name never selects the derived controller's action, and selects the base controller's own action only if that is registered separately. Use the concrete controller's name instead:
 
 ```json
-{"type":"Subscribe","queryId":"trace","revision":1,"payload":{"queryName":"DeliveryRuns.Open","arguments":{"depot":"North"},"page":0,"pageSize":20,"sortBy":"departure","sortDirection":"asc","transferMode":"delta"}}
+{"type":"Subscribe","queryId":"trace","revision":1,"payload":{"queryName":"Dispatch.DeliveryRuns.Open","arguments":{"depot":"North"},"page":0,"pageSize":20,"sortBy":"departure","sortDirection":"asc","transferMode":"delta"}}
 ```
 
-Inspect `QueryResult.payload` on `trace` and revision 1. `Error` or `Unauthorized` is not an empty successful result. When finished send `{"type":"Unsubscribe","queryId":"trace","revision":2}`. A delayed revision 1 subscribe must not reopen `trace`; compare connection as well as query ID and revision after reconnecting.
+Inspect `QueryResult.payload` on `trace` and revision 1. `Error` or `Unauthorized` is not an empty successful result. When finished send `{"type":"Unsubscribe","queryId":"trace","revision":1}`, using the revision you subscribed with. The server ignores a lower unsubscribe revision and accepts an equal or higher one; a higher one also cancels the older work. A subscribe is ignored when its revision is at or below the latest revision the connection still holds for that query ID. A newer active subscription keeps blocking older controls. After an unsubscribe, the connection keeps that record only for a limited time and number of query IDs; once it is dropped and nothing newer has replaced it, a delayed subscribe with an old revision is accepted again. To change arguments, subscribe again on the same `queryId` with a higher revision; it replaces the older subscription. Discard `QueryResult`, `Error` and `Unauthorized` frames whose revision is not current; `Connected`, `Ping` and `Pong` carry no revision, so keep them. After reconnecting, compare connection as well as query ID and revision.
 
 For SSE hub, keep `GET /.cratis/queries/sse` open. Use the same owner credentials for both controls. Example POST bodies (`application/json`), substituting `Connected.payload` for `issued-id`:
 
-- `/.cratis/queries/sse/subscribe`: `{"connectionId":"issued-id","queryId":"trace","revision":1,"request":{"queryName":"DeliveryRuns.Open","arguments":{"depot":"North"}}}`. Read results on the **open stream**, not the POST response.
-- `/.cratis/queries/sse/unsubscribe`: `{"connectionId":"issued-id","queryId":"trace","revision":2}`. Siblings remain subscribed. Invalid control fields can give 400; a missing or unowned connection gives 404.
+- `/.cratis/queries/sse/subscribe`: `{"connectionId":"issued-id","queryId":"trace","revision":1,"request":{"queryName":"Dispatch.DeliveryRuns.Open","arguments":{"depot":"North"}}}`. Read results on the **open stream**, not the POST response.
+- `/.cratis/queries/sse/unsubscribe`: `{"connectionId":"issued-id","queryId":"trace","revision":1}`. Siblings remain subscribed. Invalid control fields can give 400; a missing or unowned connection gives 404.
 
 On hub subject collections, `full` sends snapshots only; omitted mode sends snapshots plus change sets when identity supports them. `delta` starts with a full baseline, then can send only `changeSet`. Look for a stable case-insensitive `Id` property; without identity the server sends data instead. An ordered delta that would not reproduce the new order also falls back to a snapshot. Replace state on a snapshot; don't apply patches against a previous connection's baseline. Async enumerable streams do not use `transferMode`.
 

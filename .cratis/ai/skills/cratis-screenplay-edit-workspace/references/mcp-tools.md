@@ -13,7 +13,7 @@
 
 ## Shared arguments and values
 
-The server exposes 48 tools; `visualize-model` is listed only to hosts that render MCP Apps views. Names, kinds and enumeration values are case-sensitive. Only `apply` and `recover-workspace` write; every other tool is read-only or keeps an in-memory proposal.
+`tools/list` returns 47 tools, or 48 when it also includes `visualize-model`. That tool is listed only when both conditions hold: the server was built with the board, and the client advertises the MCP Apps extension (`io.modelcontextprotocol/ui`) in its `initialize` capabilities, including `text/html;profile=mcp-app` if it supplies `mimeTypes`. Otherwise `tools/list` omits it, and calling it returns JSON-RPC error `-32602` (`Unknown tool 'visualize-model'.`) instead of a tool result. Claude Code does not advertise the extension, and changing its server registration does not add it. Names, kinds and enumeration values are case-sensitive. Only `apply` and `recover-workspace` write; every other tool is read-only or keeps an in-memory proposal.
 
 | Argument | Shape and values |
 | --- | --- |

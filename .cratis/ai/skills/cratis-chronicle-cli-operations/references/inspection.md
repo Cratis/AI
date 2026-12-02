@@ -15,9 +15,17 @@
 There is one output flag, `-o` / `--output`, with values `table`, `plain`,
 `json`, `json-compact`, and `auto`. **There is no `--json` flag.**
 
-- `auto` (the default) resolves to `json-compact` when an AI-agent environment
-  is detected, `plain` when `NO_COLOR` is set, `json` when stdout is redirected,
-  and `table` otherwise.
+- `auto` (the default) resolves, in order, to `json-compact` when an AI-agent
+  environment is detected, `plain` when `NO_COLOR` is nonempty, `json` when
+  stdout is redirected, and `table` otherwise. `-q` overrides the format: it
+  prints identifiers, as a JSON list with `-o json` or `-o json-compact`.
+- Never rely on `auto` in a script: the same command changes format with the
+  environment. Pass `-o` explicitly and pin the CLI version (for example
+  `dotnet tool install -g Cratis.Cli --version <version>`); output formats are
+  not a stable contract across CLI versions.
+- For list output (without `-q`), `plain` prints tab-separated rows with the
+  column headers on the first row. Some commands print their own plain layout
+  instead; `diagnose -o plain` prints `key=value` lines such as `healthy=True`.
 - `-q` / `--quiet` prints identifiers only, one per line — what you want when
   piping one command into another. Combined with a JSON format it yields a JSON
   array of identifiers.

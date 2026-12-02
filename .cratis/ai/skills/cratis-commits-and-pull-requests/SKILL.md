@@ -66,7 +66,7 @@ With `cratis/release-action`, inspect the decision, then confirm the release and
 | `already-released` | A release already exists for this commit; check artifact delivery separately |
 | `batched` | Wait for the window, or a pending `major` is holding a hotfix batch |
 | `nothing-pending` | No eligible changes to release in the range |
-| `no-prerelease-version` | No version for the open pull request |
+| `no-prerelease-version` | Expected for an open, non-draft pull request whose head and base branches are not named after a version; nothing publishes. A version-named head or base branch sets the prerelease version (`cratis-platform-prepare-release-pr`); otherwise a draft gets `<latest release>-pr<number>.<short sha>`, with the latest release read at run time. A pull request event run uses the draft state and head SHA recorded in that event, so a re-run misses a later push or draft change; that needs a new event such as `synchronize`. A branch `push` run does not produce it |
 | `placeholder-version` | Manual trigger with only the placeholder and no release decision |
 
 For label repair and concurrent-tag retries, read [Release labels and publication](references/pr-labels-and-release.md). Route batched or partial publication recovery to `cratis-release-notes`.
@@ -142,13 +142,15 @@ Use `(#n)` only for verified issues fully delivered and authorized to close; nev
 
 ### Release labels
 
+These are the default meanings. The Cratis Go SDKs are still v0.x and label a breaking change `minor`; see [Release labels and publication](references/pr-labels-and-release.md).
+
 - `major` — something a consumer compiles against, runs or relies on breaks; needs a human's explicit confirmation of that release and a human merge, every time.
 - `minor` — a new capability a consumer can adopt; nothing existing changes.
 - `patch` — a fix or internal change with identical contracts.
 - `no-release` — nothing a consumer compiles against, runs or observes changes, such as documentation, CI, tooling or spec-only work; still passes every required check.
 - Exactly one — set it in the creating command; swap it in one `gh pr edit --remove-label <old> --add-label <new>` so the pull request never carries two or none.
-- `hotfix` — in batch mode only, bypasses the window for all eligible pending changes; add beside an intent label. An included `major` blocks automatic hotfix publication: the hotfix merge run fails with `error`, and later non-manual runs can remain `batched`.
-- Batched release — nets reverts and excludes `no-release` and Dependabot before considering hotfix; highest intent wins, unlabeled changes add notes but no bump, and multiple descriptions combine by summary and section while keeping whole bullets and issue references.
+- `hotfix` — in batch mode only, bypasses the window for all eligible pending changes; add beside an intent label. While the pending batch holds both a hotfix and a `major`, automatic publication stops: the hotfix's own merge run fails with `error` naming the major pull request, and other automatic runs warn and stay `batched`. A retry re-evaluates the batch and can end differently, for example `nothing-pending`. A manual Publish run with an empty or `0.0.0` version skips the window and this hold, not the other batch checks.
+- Batched release — nets only recognized reverts of earlier pull requests in the batch, and excludes `no-release` and Dependabot before considering hotfix; highest intent wins; an unlabeled change adds notes but no bump, with a warning naming it (if no pending change has an intent, the reason is `no-label` and the batch stays pending); multiple descriptions combine by summary and section while keeping whole bullets and issue references.
 - Cratis AI corpus — installed guidance is the product: `patch` corrects guidance, `minor` adds guidance or a required step, `no-release` covers tests, evaluations and CI; a release that changes hooks tells consumers to run `cratis ai update`.
 
 ### Local checker
@@ -167,41 +169,6 @@ Run `node .cratis/ai/hooks/scripts/cratis-check-pr.mjs` from the repository root
 - Exit `1` — preflight failed, including invalid input or a strict warning.
 - Exit `3` — unchecked: required rules were unavailable and no usable fallback existed.
 - Rule lookup — fetch from the repository's policy caller; on failure a floating ref can use bundled rules, while a fixed ref generally needs its matching cached rules. The checker refuses a Cratis target with no recognized caller.
-
-### Policy workflow inputs
-
-Check the caller's workflow for which inputs its referenced policy supports.
-
-- `runs-on` — select a different runner when the normal runner cannot run policy.
-- `release-intent` — control the `main` release-label gate; use only when the repository deliberately differs.
-- `extra-allowed` — allow additional root Markdown file names, comma-separated.
-- `extra-allowed-paths` — allow additional documentation directory prefixes, comma-separated.
-- `agent-authors` — list agent logins (comma- or newline-separated) to warn when a valid trace is missing on checked pull requests.
-- `require-agent-trace` — make that warning a failure for listed authors, regardless of label.
-
-### Release-action inputs and outputs
-
-For workflow maintainers; use the repository's existing publication workflow when delivering a pull request.
-
-- `github-token` — supply a token when the workflow token cannot read pull requests or write releases with the required scopes.
-- `version` — use an explicit version for an authorized manual release instead of deriving it from intent.
-- `release-notes` — supply the body for an explicit manual release when no pull request body will be read.
-- `tag-prefix` — align version tags with a repository's naming convention.
-- `major-labels` — map alternate labels to a breaking release.
-- `minor-labels` — map alternate labels to a compatible feature release.
-- `patch-labels` — map alternate labels to a fix release.
-- `no-release-labels` — map alternate labels to intentional non-publication.
-- `release-window` — opt into batching by setting the wait in minutes; use a scheduled trigger and serialize publication across triggers.
-- `hotfix-labels` — map alternate labels to bypass the release window.
-- `close-resolved-issues` — turn off issue closing when the workflow should only publish; enabled closing requires `issues: write`.
-- `should-publish` — gate downstream publication jobs on intent after the release job succeeds.
-- `version` (output) — version to publish under.
-- `tag` — release tag to verify against the intended commit.
-- `prerelease` — select prerelease artifact handling.
-- `isolated-for-pull-request` — select pull-request-only publication when indicated.
-- `previous-version` — identify the predecessor for release comparison, when known.
-- `pull-requests` — inspect the included pull request numbers in a batched decision.
-- `reason` — distinguish unexpected non-publication from an intentional skip or a pending batch.
 
 ### Shell guard
 
@@ -226,3 +193,4 @@ With a policy caller, the installed shell guard runs the partial preflight on li
 - Read [references/commits.md](references/commits.md) when choosing commit boundaries, writing a message, staging, deciding when to commit, or tempted to rewrite history.
 - Read [references/pr-description.md](references/pr-description.md) when writing or repairing a description, placing issue references, or keeping the notes true to the diff.
 - Read [references/pr-labels-and-release.md](references/pr-labels-and-release.md) when choosing or changing the release label, handling a `major`, or grouping work into one pull request.
+- Read [references/workflow-inputs.md](references/workflow-inputs.md) when maintaining a policy caller or publication workflow and choosing its inputs or reading its outputs.

@@ -42,6 +42,8 @@ Keep reviewer information out of the release notes. Post it immediately in a pul
 
 A product change to a review feature can still be a valid note; a report on reviewing this change is not.
 
+When you correct a description without its diff, fix only its form: reword claims as the change a consumer observes, move reviewer material to the review comment, and remove template placeholders. Treat the result as unverified and say so when you return it. Before submission, check every claim against the diff as described in Keep the release note true to the diff, and drop any the diff does not support. Never return a body that contains a placeholder for the author to fill in.
+
 ## Links and markup
 
 Release notes are read off-repository, so a relative link breaks.

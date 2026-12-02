@@ -158,7 +158,13 @@ const price = priceList.prices.get(key);
 | `get(key)` | The value, or `undefined` |
 | `entries()` | Iterates `[key, value]` pairs in insertion order |
 
-Object keys are equal when their JSON is equal, so property order matters: build a lookup key with the same members in the same order as the class declares them. Without `genericArguments` the map is read back empty.
+Every `get` and `set` checks the stored keys in insertion order and uses the first one that equals the given key: strictly equal (`===`), or else, for two objects, the same `JSON.stringify` text. When either of two `Date` keys was read from text with nonzero digits finer than a millisecond, they match only if both have the same instant and the same extra digits, so a `Date` you create never matches such a key; reuse the key from `entries()`. It is not a deep-equality map:
+
+- Decorate every key member with `@field`. Reading fills only declared fields (and keeps any `_derivedTypeId`), so keys that differ only in undecorated members read back equal.
+- Property order is part of the text. Build a lookup key the way reading does: create it with `new` so the class's initializers run, then assign its members in declared order. Or reuse a key from `entries()`.
+- A member that is `undefined` or absent writes no text; a .NET key omits a `null` member only when its serializer options do, as the Cratis defaults do. Reading leaves an absent member at what the constructor or its initializer gives it, except that an absent array member becomes `[]`; a member that is `null` in the text stays `null`. Give each member of a lookup key the value the read key has: leave an absent member unassigned, set an absent array member to `[]`, and set `null` only where the stored key holds `null`. Or reuse a key from `entries()`.
+- Keys are stored by reference, not copied. Changing a key taken from `entries()` changes which lookups find its entry. There is no delete: to re-key an entry, build a new map.
+- Without `genericArguments` the map is read back empty.
 
 ## Geospatial values
 
@@ -199,5 +205,5 @@ A converter is chosen by exact type, and registering one for a type that already
 | A polymorphic member comes back as the base type | The subclass module was not imported, the identifier differs from the backend's, or `derivatives` omits it | Import it, align the identifier, or list it |
 | `Derived type identifier '…' is already registered for '…'` | Two different classes use one identifier under the same base | Give each a unique identifier |
 | `Not a Guid.`, `Invalid DateOnly format`, `Invalid TimeOnly format`, `Invalid TimeSpan format` | The text is not the wire format in the Value types table | Fix the payload or the declared type |
-| A `ValueMap` lookup returns `undefined` for a key that exists | The lookup key's members are in a different order, or the key class has no `@field` members | Build the key like the declared class |
+| A `ValueMap` lookup returns `undefined` for a key that exists, or another key's value | The lookup key's members are in a different order, a member differs from what reading gives it (`null` versus absent, or an array member unset instead of `[]`), a read `Date` key kept sub-millisecond digits, a stored key was changed after insertion, or the key class has no `@field` members | Decorate every key member with `@field`; create lookup keys with `new`, assign members in declared order, give each member the value the read key has (absent stays unassigned, an absent array is `[]`, `null` only where the stored key is `null`), or reuse a key from `entries()`; never change a stored key |
 | A console warning at load about more than one copy of the package | The package was loaded twice: two installs (even of the same release), or one install reached as both ESM and CommonJS. Converters registered on one copy do not reach the other | Deduplicate the dependency and load it through one module format |

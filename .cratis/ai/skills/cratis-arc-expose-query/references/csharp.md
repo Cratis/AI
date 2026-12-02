@@ -226,18 +226,19 @@ A filter runs before the query method, for snapshots and once when a subscriptio
 | `IQueryFilter` | Last | Cross-cutting validation or preconditions |
 
 ```csharp
+using Cratis.Arc.Authorization;
 using Cratis.Arc.Queries;
 
-public class RequireTenant : IAuthorizationQueryFilter
+public class RequireTenant(ICurrentPrincipalAccessor principals) : IAuthorizationQueryFilter
 {
     public Task<QueryResult> OnPerform(QueryContext context) =>
-        Task.FromResult(context.AuthorizedPrincipal?.HasClaim(claim => claim.Type == "tenant") == true
+        Task.FromResult(principals.Current?.HasClaim(claim => claim.Type == "tenant") == true
             ? QueryResult.Success(context.CorrelationId)
             : QueryResult.Unauthorized(context.CorrelationId));
 }
 ```
 
-Return `QueryResult.Success(...)` to continue, `QueryResult.Unauthorized(...)` to deny (403), and `QueryResult.WithValidationError(correlationId, member, message)` to reject input (400). Built-in filters already cover availability, the query's `[Authorize]`/`[Roles]`/`[AllowAnonymous]` declarations, DataAnnotations on parameters, and FluentValidation validators.
+Read the caller through an injected `ICurrentPrincipalAccessor` (`Cratis.Arc.Authorization`). Do not use `QueryContext.AuthorizedPrincipal`: it is set only when scheme authentication selected a different principal and is otherwise `null`, so a check on it denies ordinary callers. Return `QueryResult.Success(...)` to continue, `QueryResult.Unauthorized(...)` to deny (403), and `QueryResult.WithValidationError(correlationId, member, message)` to reject input (400). Built-in filters already cover availability, the query's `[Authorize]`/`[Roles]`/`[AllowAnonymous]` declarations, DataAnnotations on parameters, and FluentValidation validators.
 
 With the availability integration configured, `[Available<PermitServiceOnline>]` gates the read model using an application `AvailabilityBlock`, not an authorization policy. For admission require a policy with `[Authorize(Policy = "permit-read")]`, opt a deliberately public query out with `[AllowAnonymous]`, or restrict the query with `[Roles("PermitInspector")]` from `Cratis.Arc.Authorization`. For local validation put `[StringLength(40)]` on `string text`. For a whole-argument rule on `Search(string text, IMongoCollection<ParkingPermit> collection)`, put this model and validator in the read model assembly:
 
@@ -284,7 +285,7 @@ public class NormalizeZoneName : IInterceptReadModel<ParkingPermit>
 }
 ```
 
-Return a replacement; items in a collection can be intercepted concurrently. Do not rely on the order of several interceptors for one model. A failing interceptor fails the result; the raw value is never sent.
+Return a replacement; items in a collection can be intercepted concurrently, so injected collaborators must be thread-safe. Do not rely on the order of several interceptors for one model. A failing interceptor fails the result; the raw value is never sent. When the hub diffs snapshots, it compares each intercepted item with the same item in the previous admitted snapshot: the same instance is unchanged; otherwise it uses the type's own `Equals` when the type overrides it (records do), else the serialized JSON. A field that changes on every emission, such as a value derived from the clock, makes the item differ each time, so every change set the hub computes lists it as `replaced`; deliver the stable input (such as a timestamp) and derive the changing value on the client. When an emission after the first is an `ObservedCollection<T>` whose `Changes` is set, the change set comes from the items it names instead; with `Changes` null the hub diffs as above. For an ordered query with `transferMode: "delta"`, the hub sends the full snapshot instead whenever the change set cannot reproduce the new order.
 
 Interception runs wherever Arc processes the result: model-bound queries, ordinary controller GET actions Arc wraps, observable snapshots and each live emission.
 
@@ -315,6 +316,8 @@ public class RequireActiveSession(ISessions sessions) : IGuardObservableQueryEmi
 | `Suppress` | Withhold this emission; the subscription stays open. A snapshot answers 202 |
 | `DenyAndTerminate` | Send nothing, report unauthorized, end the subscription. A snapshot answers 403 |
 
+Several guards: the most restrictive verdict wins (`DenyAndTerminate`, then `Suppress`, then `Allow`); discovery order is not a contract, so keep guards independent. `Suppress` does not move the delta baseline: the next allowed emission is diffed against the last admitted snapshot, so its change set carries the net difference since then. A withheld change that has since been reverted is not sent. When the next allowed emission states its changes (`ObservedCollection<T>` with `Changes` set), its change set holds only the items it names, so a withheld change to another item can be lost; combine `Suppress` with stated changes only where that loss is acceptable.
+
 When access depends on mutable state, `StateAwareEmissionGuard<TState>` supplies a fail-closed implementation: override `GetKey(context)`, `Read(key, cancellationToken)` and `Decide(principal, state)`. Missing keys, missing state, read failures and rejection terminate delivery; override `OnDenied` for diagnostics. For a decision tied to the opened subscription, a filter can set `QueryContext.SubscriptionScope`; the guard reads a snapshot via `context.SubscriptionScope`.
 
 `ISessions` is the application's own contract. The context carries `QueryName`, `Arguments`, `Principal`, `ServiceProvider`, `IsFirstEmission` and `IsSnapshot`.
@@ -324,15 +327,15 @@ When access depends on mutable state, `StateAwareEmissionGuard<TState>` supplies
 Row narrowing restricts which rows of a read model a caller can get, inside the provider query, so no query on that model can return a row the caller may not see. Derive from `QueryRowNarrowing<TReadModel, TKey>`:
 
 ```csharp
-public class PermitsInOwnZones(IZoneAccess access) : QueryRowNarrowing<ParkingPermit, ZoneName>
+public class PermitsInOwnZones(IZoneAccess access, ICurrentPrincipalAccessor principals) : QueryRowNarrowing<ParkingPermit, ZoneName>
 {
     protected override Expression<Func<ParkingPermit, ZoneName>> Key => permit => permit.Zone;
 
     protected override bool AppliesTo(QueryContext context) =>
-        context.AuthorizedPrincipal?.IsInRole("inspector") != true;
+        principals.Current?.IsInRole("inspector") != true;
 
     protected override async ValueTask<IEnumerable<ZoneName>> GetAllowedKeys(QueryContext context) =>
-        await access.ZonesFor(context.AuthorizedPrincipal);
+        await access.ZonesFor(principals.Current);
 }
 ```
 

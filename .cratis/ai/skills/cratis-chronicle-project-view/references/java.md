@@ -58,7 +58,7 @@ Thrown while the definition is built or registered; fix the declaration.
 
 | Exception | Cause |
 | --- | --- |
-| `InvalidPropertyForType` | A model-bound annotation names a property that does not exist (names are unchecked strings) |
+| `InvalidPropertyForType` | A validated model-bound path names an event or event-context property whose first path segment (compared case-insensitively) does not exist, including a name defaulted from the annotated property (such as `@Join` without `eventPropertyName` on a Kotlin model property). Not checked: `@Join`'s `on` (a read-model property), `@SetFrom` without an event type, and the payload `property` of `@FromEvery` or `@FromAll` |
 | `UnknownReadModelProperty` | A builder call names a property the target type does not have |
 | `ChildrenOrderingAlreadyDefined`, `ConflictingChildrenOrdering` | A child collection given more than one ordering |
 | `VariantMustDeclareEntersOnEvent` | A variant without the event that activates it |

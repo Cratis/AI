@@ -15,14 +15,12 @@ compatibility: Requires the Screenplay CLI (`screenplay`) or the Cratis CLI (`cr
 - Connect an MCP server
 - Create the first document through MCP
 - Migrate retired source forms
-- Exchange a model with Studio
 - Capability catalog
+- References
 
 Names such as `Greenhouse` and `Watering` are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Workspace onboarding uses the same DSL and tools on every stack; the language reference covers embedding the compiler or a `.play` editor in your own code.
+Onboarding uses the same DSL and tools on every stack; see References for embedding the compiler or a `.play` editor in your own code.
 
 ## How a workspace works
 
@@ -35,12 +33,15 @@ Workspace onboarding uses the same DSL and tools on every stack; the language re
 
 ## Choose the model root
 
-Reuse an existing root rather than starting a second application. Take the first that applies:
+Reuse an existing root rather than starting a second application. Project registrations resolve the root in this order:
 
-1. `mcpServers.screenplay.root` in `.cratis/ai.json`, a project-relative path.
-2. A folder holding `.screenplay/identities.json` or `.screenplay/pending.json`. Existing identity state keeps its root.
-3. The common folder of the project's existing `.play` files, for example `.cratis/screenplay` when it holds them.
-4. For a new model, a `Screenplay` folder at the project root. Both MCP servers pick this folder too. Never pick an ordinary code `src` folder.
+1. `mcpServers.screenplay.root` in `.cratis/ai.json`: exactly that project-relative folder.
+2. `.cratis/screenplay`, when it holds `.play` files.
+3. The deepest folder holding every `.play` file that discovery finds. Discovery does not descend into folders whose names start with `.`, build and package output (`bin`, `obj`, `node_modules`, `dist`, `out`, `artifacts`, `packages`), linked folders or folders more than ten levels deep, and finds nothing after visiting more than 50,000 entries. These limits only choose the root. The server then compiles every `.play` file under that root as one application, skipping only `.git`, `.ai-work`, `.screenplay`, `bin`, `obj` and `node_modules`, so files in `dist` or `out` are loaded too and conflicting declarations are reported. It refuses any symbolic link under the root outside those folders, so replace linked `.play` files with real files. Configure `root` to serve one of several unrelated models.
+4. When discovery finds no `.play` files, a `Source` or `src` folder that already holds `.screenplay` state. An ordinary code folder is never picked.
+5. Otherwise a `Screenplay` folder at the project root, for a new model. The standalone server also falls back to this folder when it resolves a project.
+
+When the bundled server resolves a project (`.cratis/ai.json` present or `--project-root`) without a configured `root`, it checks every folder from the project down to the folder chosen above, both included, for `.screenplay` state (identities or an interrupted write). Only the state folder nearest the project is served, even when it holds just an interrupted write. Startup reports identities in deeper folders and ignores them. To work with one of those folders, start a new `cratis screenplay mcp <folder>` server; `open-workspace` cannot switch a running fixed-root server to it. If any other of those folders holds an interrupted write (`pending.json`), startup fails until that write is recovered. Without `.cratis/ai.json` or `--project-root`, the root is bound at `open-workspace` (see Connect an MCP server).
 
 Done when exactly one root is named and no other `.play` files sit beneath it unintentionally.
 
@@ -79,10 +80,10 @@ The server is the `screenplay` program speaking MCP over stdio. Choose one launc
 - **Native:** command `screenplay`, arguments `mcp` and the absolute model root.
 - **Cratis CLI:** command `cratis`, arguments `screenplay`, `mcp` and the absolute root. This uses the CLI's bundled compiler, so no second tool is needed. Use `--project-root <dir>` or `--project-root-env <variable>` to resolve the root as described in Choose the model root.
 - **Docker:** `docker run -i --rm -v "<absolute host root>:/model" cratis/screenplay mcp /model`. Run `docker pull cratis/screenplay` first so the first start does not time out. On Linux add `--user "$(id -u):$(id -g)"` before the image so that applied files stay writable. Docker silently creates a missing host folder, which shows up as an empty model, so check the host path first.
-- **Project registration:** `cratis ai install` registers the server when the selected profiles include `cratis/screenplay`. In Pi, call `cratis_enable_mcp` with `server: "screenplay"` to make tools available from the next step. Set `mcpServers.screenplay.eager: true` in `.cratis/ai.json` only to register them at session start.
+- **Project registration:** `cratis ai install` registers the server when the selected profiles include `cratis/screenplay`. In Pi, call `cratis_enable_mcp` with `server: "screenplay"` to make tools available from the next step.
 - **Desktop apps:** `cratis screenplay desktop install --clients claude,chatgpt`. Always pass `--clients` when running noninteractively; only an interactive terminal may omit it to pick detected hosts. For ChatGPT, pass `--model-root <existing folder>`. For Claude, name the folder in the conversation. Finish host-owned removal in each host's own UI.
 
-A missing physical workspace folder whose parent exists is created on the first approved write. Standalone `--create-root <dir>` instead creates it at startup. Standalone startup with an existing root configures the editor resolver for that root and can update `screenplay.lock` and the extension cache when `SCREENPLAY_EXTENSION_SOURCE` names a package directory and the model references extensions. Do not assume that a later `open-workspace` restores extensions; restore explicitly if needed.
+A path passed to `cratis screenplay mcp` overrides `.cratis/ai.json` and must exist; without a path, a configured `root` must exist before startup. Other launches (standalone `screenplay mcp <root>`, a root bound at `open-workspace`, or the bundled server's discovered root) admit a missing physical folder whose parent exists and create it on the first approved write. Standalone `--create-root <dir>` instead creates it at startup. Standalone startup with an existing root configures the editor resolver for that root and can update `screenplay.lock` and the extension cache when `SCREENPLAY_EXTENSION_SOURCE` names a package directory and the model references extensions. Do not assume that a later `open-workspace` restores extensions; restore explicitly if needed.
 
 Without a startup root, the server binds one at `open-workspace`:
 
@@ -91,6 +92,8 @@ Without a startup root, the server binds one at `open-workspace`:
 3. otherwise, with no client roots, the working folder if it holds `.play` files or `.screenplay`, otherwise `Documents/Screenplay` in the home folder.
 
 Verify the connection by listing the server's tools. Then ask the assistant to confirm the bound root (`/model` under Docker).
+
+The `visualize-model` board is listed only when the server was built with the board and the client advertises the MCP Apps extension (`io.modelcontextprotocol/ui`) when it connects. Claude Desktop and GitHub Copilot in VS Code advertise it; Claude Code, a terminal client, does not, so it receives every authoring tool except the board. If the client lists `mimeTypes` for that extension, the list must include `text/html;profile=mcp-app`. Reinstalling the registration, `--force` or editing it cannot give a client that capability. In such a client, explore the model through text and view the board in an MCP Apps host or the Screenplay VS Code extension. If a client advertises the extension but the board is missing, first check that its `mimeTypes` include that type; only then suspect a server build without the board.
 
 ## Create the first document through MCP
 
@@ -131,12 +134,6 @@ Use this when a diagnostic names `screenplay migrate`, including `PLAY0890`–`P
 
 For an isolated saved file, VS Code **Screenplay: Migrate document** asks for the source major, replaces the editor text and reports changes and review items in **Screenplay migration** output. Review the edit before saving. Use the CLI for cross-file changes.
 
-## Exchange a model with Studio
-
-- **Import:** In an open board choose Screenplay file, folder or ZIP. Check the preview's diagnostics and omissions before **Accept & Import**. Check the imported slices and any reported sketch, mockup, image or issue-link losses. Cancel rather than treating a lossy preview as a round trip.
-- **Export:** Choose Screenplay folder for a repository or to carry sketches, mockups, images and issue links. Extract the ZIP intact, read export warnings, and compile the exported model; re-import into an empty project and compare when continuity matters.
-- **Git sync:** Choose a dedicated branch/folder destination; Studio commits the board's files there, replacing whatever the folder holds. Studio never overwrites a repository change it has not seen: when the folder changed since its last commit, it stops committing and lists **Files that differ**. Then import the repository's version through import preview, or confirm committing the board's version on top (the repository's change stays in history). Enable the import offer if repository edits should come back. Reconcile elsewhere first if both changes must survive. **Stop syncing** (after confirmation) only stops future commits; nothing already committed is removed.
-
 ## Capability catalog
 
 Toolchain and hosting:
@@ -144,17 +141,10 @@ Toolchain and hosting:
 - `screenplay version` (or `--version`), `screenplay help`: identify the installed compiler; show usage.
 - `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the latest .NET SDK).
 - `cratis/screenplay` Docker image: the same program without a local .NET.
-- Compiler as a library and browser editor support: embed the compiler in your own tool, or host a `.play` editor in a web page (SDK-specific; see the language reference).
 - `cratis version`: the Cratis CLI's bundled compiler version.
-- `cratis screenplay validate [<path>]`: check with the CLI's bundled compiler before Stage delivery; exit `0` valid, `1` invalid input or scope, `5` validation failed. Options belong to `cratis-screenplay-accept-model`.
 - `code --install-extension cratis.screenplay`: VS Code board and diagnostics beside the source.
 - VS Code User settings `screenplay.repairs.enabled`, `.executable`, `.arguments`, `.modelRoot`: opt into typed repairs, choose the approved bridge executable and launch arguments, and bind one physical root. Workspace-level overrides are refused.
-- `screenplay <path>`: compile and gate the model. Gate options belong to `cratis-screenplay-accept-model`.
-- `screenplay test <path>`: run model specifications in process.
-- `screenplay restore <folder>`: pin referenced extensions in `screenplay.lock` and restore their contracts.
-- `screenplay migrate <path> --from <source-major>`: rewrite retired source forms forward.
-- `screenplay contract`: print the language and tool contract, for tooling.
-- See [command selection and flags](references/cli.md) for CLI options, desktop verbs and delivery commands.
+- `screenplay <path>`, `test`, `restore`, `migrate`, `contract` and `cratis screenplay validate`: see References for options and exit codes.
 
 Server launch and registration:
 
@@ -162,29 +152,10 @@ Server launch and registration:
 - `cratis screenplay mcp [<path>] | --project-root <dir> | --project-root-env <variable>`: the server hosted by the CLI. With no argument and `.cratis/ai.json` present, it uses the configured root.
 - `cratis ai install`: project-local registration when the Screenplay profile is selected.
 - `mcpServers.screenplay.enabled: false`: opt out in `.cratis/ai.json`.
-- `mcpServers.screenplay.root`: override discovery with an existing project-relative directory without `..` or symlinks.
-- `mcpServers.screenplay.eager: true`: register Pi tools at session start instead of on demand.
-- `cratis screenplay desktop install`: prepare integration for selected desktop apps; complete setup in the host.
-- `cratis screenplay desktop update`: refresh the owned desktop integration.
-- `cratis screenplay desktop status`: inspect local registration and available updates, not whether a host enabled the integration.
-- `cratis screenplay desktop uninstall`: remove the CLI-owned integration; remove the host-owned plugin or extension in the app.
+- `mcpServers.screenplay.root`: override discovery with a slash-separated project-relative directory such as `models/billing`, without backslashes, `..`, host placeholders or symbolic links. `.` serves the whole project as one model with the bundled CLI server, but the Pi harness rejects it. Set it only here: generated client entries pass just the project folder, and the server reads the root from this file. For an enabled server with at least one supported client registration, a successful `cratis ai install`/`update` creates the folder but no `.play` files; `--dry-run` leaves the project unchanged. When no path is passed, a configured root that does not exist fails server startup, so after changing or moving it run `cratis ai update` or create the folder first.
+- `cratis screenplay desktop install|update|status|uninstall`: manage desktop-app integration (see References).
 
-MCP tools used while onboarding:
-
-- `open-workspace`: bind a disk root or open a portable snapshot; use returned revisions for later operations.
-- `syntax-schema`: discover the language contract before writing typed edits.
-- `workspace-state`: inspect identities, notes, baselines and interrupted writes; page exact identity state when needed.
-- `propose-source`: propose whole-document creates, replacements, moves, key changes or removals.
-- `read-proposal`: review paged changes, exact before/after bytes, diagnostics and identity or contract consequences.
-- `discard-proposal`: drop a reviewed but unwanted plan without writing.
-- `apply`: write an approved proposal against its original base.
-- `read-workspace`: page workspace inventory, diagnostics, identities or portable contracts.
-- `recover-workspace`: roll back the reported interrupted operation with explicit approval.
-- `export-workspace`: page a portable snapshot for transfer or backup; identity continuity on disk does not depend on exporting.
-- `migrate`: preview the migration report and request one document's migrated source without writing.
-- `recommend-layout`: ask for layout advice as the model grows.
-- `expand-layout`: propose a canonical single, module, feature or slice layout (`cratis-screenplay-edit-workspace`).
-- Every other MCP tool (reading, typed edits, renames, specifications, the `visualize-model` board): `cratis-screenplay-edit-workspace`.
+MCP tools used while onboarding: `open-workspace`, `syntax-schema`, `workspace-state`, `propose-source`, `read-proposal`, `discard-proposal`, `apply`, `read-workspace`, `recover-workspace`, `export-workspace`, `migrate`, `recommend-layout` and `expand-layout` (see References). Every other MCP tool (reading, typed edits, renames, specifications, the `visualize-model` board): `cratis-screenplay-edit-workspace`.
 
 Application-root directives (declare each once, in the root document only; a repeat or a non-root placement is an error):
 
@@ -199,3 +170,10 @@ File directives:
 - `import "<path-or-glob>"`: compose documents when using a file entry point; place it in the intended module or feature to place the imported declarations there.
 - `import <Qualified.Contract>`: name an external contract, not a file.
 - `import <Qualified.Event> from "<origin>"`: record a public event contract's origin in source. This form does not bind for execution (`PLAY0268`).
+
+## References
+
+- `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir; only the project's languages are installed): read it to embed the compiler in your own tool or host a `.play` editor in a web page.
+- [Command selection and flags](references/cli.md): read it for standalone and Cratis CLI options, delivery commands and desktop integration verbs.
+- [Workspace request catalog](references/workspace-mcp.md): read it for the arguments, views and paging of each workspace MCP tool.
+- [Exchange a model with Studio](references/studio.md): read it before importing into, exporting from or Git-syncing a Studio board.

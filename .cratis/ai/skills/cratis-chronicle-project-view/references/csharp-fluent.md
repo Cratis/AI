@@ -153,7 +153,7 @@ public class ProductSalesProjection : IProjectionFor<ProductSales>
     .Set(m => m.CustomerName).To(e => e.Name))
 ```
 
-`On` names the read-model member holding the match value; live joins match the joined event’s source ID by default, or its explicit `UsingKey` value. `On` does not rename anything: map each differently named property with `Set`. A join updates existing instances and never creates one. In a child scope, `children.Join<TEvent>()` joins on the child’s identity and takes the same property operations.
+`On` names the read-model member holding the match value; live joins match the joined event’s source ID by default, or its explicit `UsingKey` value; a root join falls back to the source ID when that value is null. `On` does not rename anything: map each differently named property with `Set`. A join-only event updates existing instances and never creates a root; an independent keyed `From` for the same event can create one. In a child scope, `children.Join<TEvent>()` joins on the child’s `IdentifiedBy` member and takes the same property operations; it has no `On`. Call `IdentifiedBy` before `Join`; otherwise building the projection throws `MissingIdentifiedByPropertyExpressionWhenJoiningWithEvent` at startup.
 
 Root backfill looks up earlier joined events by source ID, not by `UsingKey`. Use source IDs for joins that must work in either event order. If the explicit key differs, create the root with its match value before appending the joined event. Backfill runs after local mappings and can overwrite them, so give each field one owner.
 

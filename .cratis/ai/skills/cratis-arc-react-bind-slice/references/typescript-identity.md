@@ -86,9 +86,13 @@ const afterSignOut = () => {               // the session is already ended
 1. Change the credentials first: complete sign-in, end the session, or install the new token where `httpHeadersCallback` reads it.
 2. Update the identity: `refresh()` after a sign-in or a backend change to roles or details (`isLoading` is true until it completes); `clearIdentity()` after a sign-out. `clearIdentity()` only resets the local identity to anonymous; it neither ends the session nor touches queries.
 3. Call `reconnectQueries()` before caller-scoped data renders. It drops every cached result, closes the shared live connections and re-runs mounted queries with the current credentials. It does not keep cached results.
-4. Neither step resets application state: component state, view models, drafts and command values stay. For an account switch, or when that state may hold the previous caller's data, a full page load is the conservative default; it also suits a sign-out that redirects to a sign-in page.
+4. Arc resets no state in components that stay mounted: view models, drafts and command values stay. Two things do discard state: `RequireRole` replaces its children, unmounting them and their local state, with `whileLoading` while `refresh()` runs and with `forbidden` after `clearIdentity()`; and `refresh()` can reload the page (below). For an account switch, or when state may hold the previous caller's data, a full page load is the conservative default; it also suits a sign-out that redirects to a sign-in page.
 
-If `refresh()` finds that a signed-in session has ended, the provider reloads the page itself so the host can redirect to sign-in.
+While `refresh()` runs, the current identity stays in place and `isLoading` is true. Then:
+
+- **Resolved:** the result, set or unset, replaces the identity and every `useIdentity` consumer re-renders. A 401, 403, 500 or other unsuccessful answer resolves to an unset identity. A 404 (no identity endpoint) falls back to a readable legacy identity cookie, so it can still resolve to a set identity.
+- **Reloaded:** when the result is unset and the identity whose `refresh` you called was set, the provider also reloads the page so the host can redirect to sign-in. The promise still resolves, with the unset identity. Call `refresh()` on the current `useIdentity()` value.
+- **Rejected:** a network error, or a response that could not be read even though the request succeeded: no reload, the provider's current identity stays, `isLoading` returns to false and the promise rejects. Catch it and decide what to show.
 
 ## Availability
 
@@ -126,6 +130,6 @@ export const Navigation = () => {
 - Without the provider, everything is available. With it, nothing is reported available until the first decision arrives.
 - `useIsAvailable` returns `isAvailable`, `isKnown`, `isNotAvailable`, `isSuspended` and `reason`. Treat `!isKnown` as pending, not as available. Pass the same argument values the execution will use.
 - `suspended` means an operator paused the part; it lifts without a reload. Report it differently from "not offered" and from "not permitted". On a screen, show it through `RequireAvailable`'s `suspended` slot, which falls back to `unavailable` when omitted.
-- `RequireAvailable` takes `args` for a part whose availability depends on argument values. `useAvailability()` returns the provider's context for custom checks.
+- `RequireAvailable` takes `args` for a part whose availability depends on argument values. `useAvailability()` returns the decision object for custom checks, with `isAvailable(part)`, `availabilityOf(part)` and `filter(items, partOf)`.
 - `useAvailableItems` is the default for navigation and menus. It keeps entries without a part (return `undefined` from the selector) and drops entries whose part is not available, suspended or not yet known, so a gated link never flashes. Declare the entries and the selector outside the component, or memoize them; inline values recompute the filtered list on every render.
 - A command result reports the same refusals as `isNotAvailable` and `isSuspended`.

@@ -63,12 +63,14 @@ return 0;
 
 `ModelComparison.Compare(before, after)` (namespace `Cratis.Screenplay.Comparison`) returns the same `ModelDifference` that `screenplay diff --format json` prints. Build each side with `ComparedModel`:
 
-- `ComparedModel.WithIdentities(workspace)` — match by persisted identity, so renames and moves read as one change.
-- `ComparedModel.WithoutIdentities(workspace)` — force address matching.
+- `ComparedModel.WithIdentities(workspace)` — declares the workspace's identity catalog authoritative for matching.
+- `ComparedModel.WithoutIdentities(workspace)` — matches by address rather than semantic ID, without changing the workspace.
 - `ComparedModel.FromSources(applicationName, sources)` — compile in-memory sources keyed by file path; always address matching.
 - `ComparedModel.FromWorkspaceExport(json)` — a workspace export, with its identities.
 
-Two identity-bearing sides from different applications throw `IncompatibleModelIdentities`.
+Identity matching applies only when both inputs declare persisted identities and belong to the same application. Two such inputs from different applications throw `IncompatibleModelIdentities`. If at least one input does not declare persisted identities, comparison matches by address, even across applications. A renamed or moved declaration is then not recognized as the same declaration: it usually reads as a removal plus an addition, and if another declaration now holds its old address, the two are compared as one. Under identity matching, a declaration that keeps the same semantic ID is recognized as the same declaration, so a rename or move is not reported as a removal plus an addition; a rename combined with a move to another document can still produce separate `DeclarationChangeKind.Renamed` and `DeclarationChangeKind.Moved` entries. Declarations without an assigned ID are compared only by exact kind and authoring address; groups that cannot be compared that way are reported as coverage gaps.
+
+To compare an authored model with one generated from code, build the authored side with `WithIdentities` and the generated side with `WithoutIdentities` or `FromSources`. A generated workspace's automatically allocated catalog does not make its identities authoritative, so this comparison matches by address.
 
 ```csharp
 using Cratis.Screenplay.Comparison;

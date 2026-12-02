@@ -103,7 +103,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### Scenario structure
 
 - `specification <Name>`: in a slice, addressed `<Module>.<Feature>.<Slice>.<Name>`; in a `statemachine` or `workflow`, `<Declaration>.<Name>`; a slice's graph specification, `<Slice>.<Name>`.
-- `description "<text>"`, or a fenced `text` block: states the rule this scenario witnesses. It is report-only: an informational `PLAY0270` that does not affect execution.
+- `description "<text>"`, or a fenced `text` block: states the rule this scenario witnesses. It is report-only (informational `PLAY0270`).
 - `file <path>`: the repository-relative file that realizes the specification.
 - `example <Name> : <Command | Event | ReadModel>`: a named, possibly partial fixture holding property values, an optional `for` and optional `generated` values. Declare it at slice, feature, module or document level.
 - Using an example: put its name where a type name would go in `given`, `given readmodel`, `when`, `when append`, `then` or `then readmodel`. One override can follow on the same line (`when Pottery seats = 0`); further overrides are indented. An override replaces the whole value. Examples cannot supply callers, clocks, query rows, responses, triggers or captures.
@@ -127,7 +127,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `given <System>.<Ability> returns` (with fields), `answers <Outcome>` or `fails "<reason>"`: what an ability call answers while a reaction runs.
 - `given capture <Capture>` with record fields: the record a non-event capture last saw for a key.
 - `given graph <Graph>` with `has node <Label> <key>` and `has edge <TYPE> from <source> to <target> [identified by <value>]`: graph state that exists before the action.
-- `given operation <Name> fails`, `then operation <Name>`, `then compensated <Name>`: operation intent for a command. They parse, but no executable model admits them (`PLAY0268`), so they cannot be part of acceptance.
+- `given operation <Name> fails`, `then operation <Name>`, `then compensated <Name>`: parse, but no executable model admits them (`PLAY0268`); never use them for acceptance.
 
 ### Actions (at most one)
 
@@ -145,7 +145,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 
 ### Event outcomes
 
-- `then <Event | Example>` with `for` and required values: one expected new fact. State the complete count and order. After `when append`, assert only what follows that fact; omitting event assertions skips this comparison.
+- `then <Event | Example>` with `for` and required values: one expected new fact. State the complete count and order. After `when append`, omitting them skips this comparison; which facts stated ones cover is in Comparing outcomes in [scenarios](references/scenarios.md).
 - `tag <value>` (repeatable) or `no tags` under a `then` event: the event's exact tags, or no tags at all. To set a payload property named `tag`, write `@tag`.
 - `stream <Source>.<Stream>`: the route of an occurrence on `given`, `when append`, `then`, an event example or a redelivery locator.
   - A keyed stream takes `streamId = <literal>`. A composite stream takes a bare `streamId` block of part assignments.
@@ -160,10 +160,10 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### State and query outcomes
 
 - `then readmodel <ReadModel | Example> [exactly]` with the key and values: projected state.
-- `then no readmodel <ReadModel> for <key>`: no instance exists for that scalar key.
+- `then no readmodel <ReadModel> for <key>`: no instance exists for that scalar key in the final state. It passes even for a key that never existed, so to prove a removal, establish the instance in the givens, run the removing action, then assert absence. A `then readmodel` asserting `null` for optional properties (the only ones that accept `null`) asserts an instance that still exists, and an empty `then query` is a separate check. One specification cannot assert both presence and absence for the same read model and key, whether presence comes from `then readmodel` or a read-model `then query` `result` (`PLAY0273`).
 - `then no readmodel <ReadModel> for` with an indented block of `<part> = <value>` assignments: no instance exists for that composite key; state every named part.
 - `then query <Query> [exactly]` with an `arguments` block and repeated `result [exactly]` blocks: the rows a caller gets. Without a refusal expectation, no `result` means zero rows. Use one comparison mode for all rows.
-- `then query <GraphQuery> [exactly]`: assert rows against the graph snapshot, rather than running a read-model query action; collected properties take structured values.
+- `then query <GraphQuery> [exactly]`: assert rows against the graph snapshot, not a read-model query; collected properties take structured values.
 - `then result [exactly]` (repeatable) or `then no result`: the rows of a `when query`.
 - `then graph <Graph>` with `has node`, `has edge`, `no node` and `no edge`: graph state. Properties go only under `has`.
 
@@ -202,13 +202,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - `screenplay test [path] [--filter <address>] [--format json]`: a folder is one application; a file runs with its imports only.
 - `--filter` takes one exact, case-sensitive address or semantic id. A table address runs every case; `<Specification>_<Case>` one.
 - Exit codes: `0` all selected passed (possibly zero); `1` at least one failed; `2` invalid input or selection; `3` the model did not bind, or nothing failed but something was unsupported.
-- MCP `run-specifications`: use when working through a model workspace; with no selector it runs all executable specifications.
-- `specification`: select an exact address or semantic id, including a table or an individual case.
-- `scope`: select a module, feature or slice and its descendants; combined selectors intersect.
-- `proposalId`: run the outstanding proposal instead of the current model.
-- `limit`: bound the page size (1–200); totals and overall outcome cover the complete selection.
-- `offset`: for continuation, pass `page.nextOffset` with the same selectors and, if used, the same `proposalId`. Rows are sorted by address; oversize responses are refused, not truncated.
-- `expectedSourceRevision`: required at nonzero `offset`; echo the first response's `sourceRevision` (the candidate revision for a proposal). On `StaleSourceRevision`, restart from the first page. Check for the intended passing addresses across all pages.
+- MCP `run-specifications`: use when working through a model workspace; with no selector it runs all executable specifications. Its selectors and paging are in [running through MCP](references/running-mcp.md).
 
 ## Off the default path
 
@@ -235,6 +229,8 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 ## Avoid
 
 - Writing `then no events` for a refusal. It asserts a successful action.
+- Leaving a slice specification without graph steps and without any `then`. It does not bind. In an ordinary slice specification, write `then no events` to assert that a successful action produced no new facts; after `when append`, it asserts only that no facts followed the appended event.
+- Leaving a graph specification without `then graph` or a graph `then query`, the only outcomes it checks. A `given graph` step (not owning a graph or appending its input event) makes one, and it binds without a `then` but checks nothing.
 - Inferring the destination from a payload field. Assert `for` on the expected event.
 - Asserting another slice's events. Move that assertion to the owning slice, and use `then invokes` here.
 

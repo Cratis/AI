@@ -23,7 +23,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - **Header name:** change it only to match an existing ingress or client contract; handle ambiguous header values before accepting a tenant.
 - **Query parameter:** select by a named query parameter (normally `tenantId`) when the client contract uses a URL selector; authorize it like a header.
 - **Claim type:** select from a verified principal claim (normally `tenant_id`) when the identity provider assigns the active tenant.
-- **Subdomain and base domain:** select the single label immediately before the configured base domain when tenants have dedicated hosts. Protect the fallback header too: a nonmatching host can select through it.
+- **Subdomain and base domain:** select the single label immediately before the configured base domain when tenants have dedicated hosts. Protect the fallback header too: a nonmatching host can select through it. This Arc resolver is separate from Cratis AuthProxy's own tenant resolution: AuthProxy refuses to start when its own tenant resolutions include the `SubHost` strategy and its session cookie domain is set. Read the AuthProxy reference in `cratis-arc-authorize-request` before sharing a sign-in across hosts.
 - **Fixed ID:** select one configured tenant for a single-tenant deployment, independently of the caller; this is not membership evidence.
 - **Development selector:** use a stable local tenant for development without requiring a caller selection.
 - **Custom resolver:** supply trusted selection logic for an application-specific source; validate its result before use.

@@ -24,7 +24,8 @@ A concept names a value; this skill decides **who chooses a new value, how it is
 | --- | --- |
 | A reference to existing state (the order to cancel) | A command input. Never generate a replacement: the caller's choice is the point. |
 | New and owned by the application (the identity of what is being created, a code, a token) | Generate it on the server through the concept's own factory. |
-| Derived from an input, the same every time | A name-based UUID or a digest, never a random value. |
+| Derived from an input, the same every time | A name-based UUID or a digest, never a random value, and only from stable, non-sensitive input: anyone who knows the namespace and the input can recompute it. When the input is personal data or a secret and the value is an event-source identity, allocate an opaque identity once, store it, reuse it for that entity, and keep the input in protected event content (a property marked as personal data). An event-source identity is stored in plain text and is never protected by Chronicle's personal-data handling, even where an SDK accepts a personal-data marker on its type. |
+| The identity of something a retried request creates | The identity chosen on the first attempt, never a fresh value per attempt. Reach it by one of: the caller sends the same identity on every retry; it is derived only from stable, non-sensitive input; or the server allocates an opaque identity once under a caller-supplied operation key and every attempt uses the stored one. For the last, claim the key atomically (for example a conditional insert that, on conflict, rereads the stored identity) and append only with the identity that won; an unchecked read followed by an unconditional write lets overlapping attempts store different identities and both append, because the empty-source check covers only the source being appended to. Append the create requiring the whole event source to be empty, because the automatic guard covers only server-generated values. A retry after an attempt that committed is then rejected with a concurrency violation and appends nothing; a retry after an attempt that did not commit appends. A keyed append (C# only) reports a retry as already appended only when the key and the whole event match (type, generation, content, event source, stream and subject), and as already appended after erasure when that event was since erased; a different event under the same key is refused as a key conflict. Keyed appends are refused inside a unit of work, so they cannot carry the events a command returns or stages: append immediately, supply the empty-source scope on that append yourself, and never put personal data in the key. Add a unique constraint on a natural key only when that key must stay unique across identities. |
 | A gap-free number (invoice numbers) | A coordinated counter. No generator produces consecutive values. |
 
 Whether an identity is an event-source identity or a plain one is a declaration choice (`cratis-fundamentals-concept`); generation is the same for both.
@@ -42,9 +43,9 @@ Whether an identity is an event-source identity or a plain one is a declaration 
 ## Default path
 
 1. Make the identity concept self-generating with a random UUID. Choose another strategy only for a stated need in "Choose a strategy".
-2. Ask for the new value as a server-generated handler parameter and return it as the command response. (C# only; where the SDK has none, call the concept's factory inside the handler and return the value.)
-3. In specs, pin the value by name and assert that the response and the appended event use it. (C# only; where pins do not exist, read the value from the response and assert its format.)
-4. Check: the request contract has no field for the generated value, and the spec asserts the exact value or the format.
+2. Ask for the new value as a server-generated handler parameter and return it as the command response. (C# only; where the SDK has none, call the concept's factory inside the handler and return the value.) When a retry must reach the same identity, do not generate a fresh value per attempt: reach it as "Who chooses the value" describes for retried creates, and take a caller-supplied identity as a command input.
+3. For a generated value, pin it by name in specs and assert that the response and the appended event use it. (C# only; where pins do not exist, read the value from the response and assert its format.) For an identity a retry reuses, send the same request twice without a pin that forces the same identity (allow generation instead where the handler has a generated parameter), and assert that the first appended the expected create on the expected event source and that the second appended nothing.
+4. Check: the request contract has no field for a server-generated value, a caller-supplied identity is a command input the server never replaces, and the spec asserts the exact value or the format.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
@@ -58,7 +59,7 @@ Python has no application SDK: call the owning service's command through its HTT
 | UUID column that should append to indexes | Time-ordered UUID (v7) | Reveals creation time |
 | Sortable string identity | ULID | 80 random bits; reveals creation time |
 | Identity that names its kind in logs and URLs | TypeID with a prefix | Time-ordered; prefix rules apply |
-| Same input must give the same identity | Name-based UUID (v5) | Guessable by anyone who knows namespace and name |
+| Same input must give the same identity | Name-based UUID (v5) | Guessable by anyone who knows namespace and name; only from stable, non-sensitive input. For an event-source identity whose input is personal data or a secret, allocate an opaque identity once and keep the input in protected event content |
 | Compact URL-safe string | NanoID with defaults | 21 characters, 126 random bits |
 | Code people read or type | Pattern, or NanoID with a look-alike-free alphabet | Few random bits: back it with a uniqueness check; never an identity |
 | Numeric ticket | Integer in an inclusive range | Not a sequence, low entropy |
@@ -116,7 +117,7 @@ Not every SDK ships every item below. Your language reference names the exact AP
 
 ## Done when
 
-- Every new identity, code or token is produced by its concept's factory with a strategy chosen from the table above, and no caller-selected reference is generated.
+- Every new identity, code or token the server chooses is produced by its concept's factory with a strategy chosen from the table above; caller-selected references and caller-supplied identities are inputs the server never replaces, and a retried create reuses its first attempt's identity.
 - No value that must be unguessable comes from a non-cryptographic source.
-- Specs fix the generated value (or the clock and tenant) and assert the exact value or its format.
+- Specs fix each generated value (or the clock and tenant) and assert the exact value or its format; a create a retry may repeat is tested, without a pin that forces the reused identity, to append once on the expected source and nothing the second time.
 - Each shared concept sits at the lowest level that contains every slice using its meaning.

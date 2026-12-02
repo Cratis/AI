@@ -91,14 +91,14 @@ end
 | --- | --- |
 | `use ... Capture, name:, id:, start:` | `name` defaults to the module's last segment; `id` defaults to a stable id derived from the module name, so a redeploy addresses the same capture; `start: true` asks the kernel to start it after saving (default `false`: saved but stopped) |
 | `api_source(service_name, route:, poll:)` | Poll a registered external service |
-| `events_source([EventModule, ...])` | Capture from another store's public events arriving in the inbox; use `key("$eventSourceId")`. Takes no poll interval, and every appended event must be a private event type of this store, different from the source events |
+| `events_source([EventModule, ...])` | Capture from another store's public events arriving in this store's inbox; use `key("$eventSourceId")`. Takes no poll interval, and every appended event must be a registered, non-public event type of this store, different from the source events |
 | `webhook_source(path)` | Inbound webhook path. Not runnable, see the kernel limitation below |
 | `key(path)` | Required. Property that identifies an item and is used to detect change |
-| `append Event, when: condition do set(:field, expression) end` | Append `Event` when the condition matches. `set` targets a field of the event struct; the expression is `"$.path"` (a payload property) and, with `events_source` only, `"$eventSourceId"` or `"$context.<property>"` |
+| `append Event, when: condition do set(:field, expression) end` | Append `Event` when the condition matches. `set` targets a field of the event struct; the expression is `"$.path"` (a property of the current item; with `events_source`, of the state merged from every event for the key so far) and, with `events_source` only, `"$eventSourceId"` or `"$context.<property>"` |
 | `map do ... end` | Not runnable. `rename(target, source)`, `template(target, "Hello, ${name}")`, `translate(target, source, [{"from", "to"}])`, `split(source, by: ",", into: [:a, :b])` |
 | `nested :path do ... end`, `children :path, identified_by: :key do ... end` | Not runnable. Scopes holding their own `map` and `append` blocks |
 
-`when:` conditions: `"property"` (it changed), `{:any, [...]}`, `{:all, [...]}`, `{:transition, property, from, to}`, `:added`, `:removed`, `{:expression, "..."}` (raw declaration text; not runnable).
+`when:` conditions: `"property"` (it changed), `{:any, [...]}`, `{:all, [...]}`, `{:transition, property, from, to}`, `:added`, `:removed`, `{:expression, "..."}` (raw declaration text; not runnable). Only `:added` matches the first observation of a key; `"property"`, `:any`, `:all` and `:transition` match only changes to an item already seen.
 
 Rules that fail at compile time: exactly one source (`MissingCaptureSourceConfiguration`); a `key` (`MissingCaptureKey`); a `when:` on every `append` (`MissingAppendCondition`); `set` on a field the event struct lacks (`TargetPropertyMustBeAProperty`); and an appended event type whose **id** does not start with an uppercase letter or contains anything but letters, digits and underscores (`ArgumentError`). Declare such an event with an id like `"InvoiceStatusChanged"`, not `"invoice-status-changed"`.
 

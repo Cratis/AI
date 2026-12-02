@@ -16,11 +16,11 @@
 
 ## Default
 
-Follow the repository's own label scheme. Check whether it calls Cratis policy, runs `cratis/release-action`, or both. Policy checks the intent; it does not publish. When the repository derives releases from pull requests, the label on a merged change tells the action whether and how to bump the version.
+Follow the repository's own label scheme. Check whether it calls Cratis policy, runs `cratis/release-action`, or both. Policy checks the intent; it does not publish. When the repository derives releases from pull requests, the label on a merged change tells the action whether and how to bump the version. The action bumps from the highest stable release; without one, from the highest version tag; without either, or if the lookup fails, from `0.0.0`. The label selects only the bump: `minor` and `patch` stay on that base's major and `major` advances it. No label targets an older major's maintenance line. `no-release` leaves that pull request's bump and notes out of any release, but in batch mode its merge can still trigger a release of other pending changes. Where a product supports an older major, ship the fix through that product's maintenance route; see `cratis-platform-prepare-release-pr` for product-specific release checks.
 
 ## The four labels
 
-Choose by what a consumer observes after upgrading, not by which folder changed.
+Choose by what a consumer observes after upgrading, not by which folder changed. The table gives the default meanings; the Cratis Go SDKs are still v0.x and label a breaking change `minor` (see below).
 
 | Label | Consumer impact |
 | --- | --- |
@@ -30,6 +30,7 @@ Choose by what a consumer observes after upgrading, not by which folder changed.
 | `no-release` | Nothing they compile against, run or observe changes |
 
 - Set **exactly one**. In single-PR mode, conflicting intent stops the release decision with `reason=error`; a merged PR without intent yields `reason=no-label`. A caller can fail its Publish workflow on these reasons; the decision alone need not fail the run. The enabled policy intent check rejects both on applicable pull requests into `main`.
+- The Cratis Go SDKs are still v0.x: label a breaking change `minor` and a compatible fix `patch`, and state the break explicitly in the description. Their `major` check fails while the repository's `GO_RELEASE_MAJOR_CEILING` variable is `0`, the default, because the bump would publish v1.0.0. Approval alone does not pass it: a maintainer sets the ceiling to `1` for an approved v1 launch. See `cratis-platform-prepare-release-pr` for product-specific release checks.
 - `no-release` is a decision, not an omission. It does not excuse the pull request from any required check: a workflow or spec change can break the pipeline for everyone without ever being released.
 - If a consumer could not tell the difference by upgrading, there is nothing to version. An unnecessary `patch` burns a version and buries the releases that matter. When genuinely unsure, ask.
 - Use only `no-release` for Dependabot pull requests. The policy intent check exempts them and the release action skips them. The `major`, `minor` or `patch` Dependabot adds describes the dependency's version, not this product's.
@@ -63,7 +64,7 @@ gh pr create --title "<title>" --body-file <pr-body> --label patch --assignee @m
 gh pr edit 123 --remove-label minor --add-label patch
 ```
 
-Fix a wrong label in one edit. Whether it starts a new policy run depends on the repository's subscribed events. Policy prefers live metadata but can fall back to the event payload. Before merging, require every applicable check on the exact pushed head, not only policy.
+Fix a wrong label in one edit. Whether the edit starts a new policy run depends on the repository's subscribed events. The shared release-notes and release-intent checks read the pull request's current labels, so re-running them after the fix picks up the new label. When they cannot read the pull request, for example because the caller does not grant `pull-requests: read`, they use the triggering event's labels and a re-run does not see the fix. The Go SDKs' separate `major` check differs by repository: Arc.Go and Chronicle.Go use only the triggering event's labels and need a new pull request event, such as the label edit itself; Fundamentals.Go reads the current labels and fails if it cannot. A new event works for all three. Before merging, require every applicable check on the exact pushed head, not only policy.
 
 ## Confirm publication and recover failures
 
@@ -71,7 +72,7 @@ Check the decision reason, then verify the release tag points to the intended co
 
 - Wrong label on a merged single-PR release that did not publish: a `push`-triggered release can pick up the corrected label on retry because it looks up the pull request. A `pull_request` retry replays the original event. Use `cratis-release-notes` for authorized recovery if this is not a clean retry.
 - A concurrent run claimed the tag for a different commit: first confirm who owns the tag and whether the intended change already shipped. Retry a calculated-version run so it can choose a new version. Do not retry with the same fixed manual version; an authorized manual release needs an unused version.
-- Batches net reverts and exclude `no-release` and Dependabot before evaluating `hotfix`. An eligible hotfix bypasses the window for the whole pending batch; a pending `major` causes the hotfix merge run to fail and other automatic runs can leave the batch pending. Hand off major approval and batch or partial publication repair through `cratis-release-notes` rather than treating a label edit as recovery.
+- Batches net a revert only when its description references an earlier pull request in the collected range with GitHub's revert text: a `Reverts Owner/Repo#n` line for this repository, or `This reverts commit <full sha>` naming that pull request's merge commit. A plain inverse change is not netted. Batches then exclude `no-release` and Dependabot before evaluating `hotfix`. An eligible hotfix bypasses the window for the whole pending batch. While the batch holds both a hotfix and a `major`, the hotfix's own merge run fails with `error` naming the major pull request, and other automatic runs warn and leave it `batched`. A retry re-evaluates the current batch, so it can end differently, for example `nothing-pending` once the range is released. A manual Publish run with an empty or `0.0.0` version skips the window and this hold, but the other batch checks still apply, such as `no-label`, `nothing-pending` or `already-released`. Hand off major approval and batch or partial publication repair through `cratis-release-notes` rather than treating a label edit as recovery.
 
 ## Group related work into one pull request
 

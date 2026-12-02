@@ -104,7 +104,7 @@ These are `cratis/release-action` inputs and outputs, not a promise that a repos
 | `release-notes` input | Body and closure references for an explicit-version action release. Supply verified notes for the whole release range. In a PR-derived batch the descriptions supply the notes instead |
 | `version` input | An explicit version overrides label selection; a prerelease suffix creates a GitHub prerelease. With no version, the action works from PRs. On dispatch with batching enabled, empty or `0.0.0` releases the pending batch; without batching the placeholder forces no release |
 | `close-resolved-issues` input | Set to `false` to disable automatic closure; propose verified closures separately |
-| `release-window` input | Positive minutes hold a batch from its oldest pending merge; use with a schedule and one concurrency group shared by all release triggers |
+| `release-window` input | Positive minutes hold a batch from its oldest pending merge; use with a schedule and one concurrency group shared by all release triggers, keeping `queue: max` |
 | `hotfix-labels` input | Bypass the window for the pending batch unless a major is pending. Only the hotfix's own merge run fails (`error`); later runs leave the range pending (`batched`) |
 | `major-labels` input | Names labels that select a major bump; use for the repository's major-release intent |
 | `minor-labels` input | Names labels that select a minor bump; use for the repository's minor-release intent |

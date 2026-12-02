@@ -45,7 +45,7 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Capability | What it gives; when to use it | Reference |
 | --- | --- | --- |
 | Images | `latest-development` (with MongoDB), `latest-development-slim` (bring a database), `latest` (production). The image, not an environment name, decides development behaviour | [Images](references/development-and-production.md) |
-| Storage engines | `MongoDB`, `PostgreSql`, `MsSql`, `Sqlite`, `InMemory`; database naming; PostgreSQL pools | [Storage](references/storage.md) |
+| Storage engines | `MongoDB`, `PostgreSql`, `MsSql`, `Sqlite`, `InMemory`; database naming and MongoDB grants; PostgreSQL pools | [Storage](references/storage.md) |
 | Schema jobs | Run with `--migrate-only` or `--verify-schema` (or `storage.schemaAction`) to migrate or check the schema and exit, when serving nodes must not change it | [Storage](references/storage.md) |
 | Platform-managed databases | `storage.connectionResolution` resolves server, database, schema and identity per store and namespace, when a platform places each tenant's database | [Storage](references/storage.md) |
 | Compliance key store | Keep encryption keys for personal data in HashiCorp Vault or Azure Key Vault instead of the main storage | [Storage](references/storage.md) |
@@ -69,11 +69,12 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Back-pressure | `registration` queues client registrations and answers busy; `overload` reports a degraded node | [Configuration](references/configuration.md) |
 | Occurrences, imports, patterns | Occurrence delivery retry, bulk-import limits, pattern capture per store | [Configuration](references/configuration.md) |
 | Federation | Exchange public events between separate kernels on a dedicated port (35100); off by default | [Configuration](references/configuration.md) |
-| Clustering | Single node (default) or a multi-node cluster through MongoDB or SQL membership | [Configuration](references/configuration.md) |
+| Clustering | Single node (default) or a multi-node cluster through MongoDB or SQL membership; lease standby for platforms that start the replacement first; best-effort node roles | [Configuration](references/configuration.md) |
+| Constraint index repair | Retries and time budgets for keeping constraint indexes in step with the log; startup ranges | [Configuration](references/configuration.md) |
 | Shutdown | Drain time on stop | [Configuration](references/configuration.md) |
 | Alerts | Incidents for observer failure conditions | [Configuration](references/configuration.md) |
 | Webhooks and external services | Where the kernel may call out, delivery retry, quarantine probes, managed identity | [Webhooks](references/webhooks.md) |
-| Upgrade, backup, restore | Single-node, rolling or stop-all upgrades, restore order, System event store | [Upgrade](references/upgrade-and-recovery.md) |
+| Upgrade, backup, restore | Single-node, rolling or stop-all upgrades, crossing major versions, restore order, System event store | [Upgrade](references/upgrade-and-recovery.md) |
 | Troubleshooting | Symptom to setting | [Troubleshooting](references/troubleshooting.md) |
 
 Kernel telemetry export is taught by the `cratis-observability` skill, and the Workbench by the `cratis-chronicle-web-workbench` skill.

@@ -27,7 +27,7 @@ var activity = (row.Type, row.RunningState, row.RunningStateChangedAt, row.Handl
 
 Don't turn a failed read into an empty list. On the registering host, `await eventStore.WaitForRegistration()` (`Cratis.Chronicle.Registrations`) waits for the local registration run: inspect its `IsSuccess`, `Failure` and `Failures` rather than treating a wait timeout as an artifact failure.
 
-`RunningState` is `Active`, `Suspended`, `Replaying`, `Disconnected`, `Quarantined` or `Unknown`; a null transition time means unavailable. `HandledEventCount` measures activity. `next` is expected, not handled. Check `IsActualValue` before displaying or comparing any position: zero is real; `BeforeFirst`, `Max` and `Unavailable` are not. Even `behind == false` does not prove partition success.
+`RunningState` is `Active`, `Suspended`, `Replaying`, `Disconnected`, `Quarantined` or `Unknown`; a null transition time means unavailable. `HandledEventCount` is approximate (it can lag, drift or over-count); never bill from it or use it to prove completion. `next` is expected, not handled. Check `IsActualValue` before displaying or comparing any position: zero is real; `BeforeFirst`, `Max` and `Unavailable` are not. Even `behind == false` does not prove partition success.
 
 ## Inspect subscription and tail
 
@@ -53,7 +53,7 @@ var failures = await eventStore.FailedPartitions.GetFailedPartitionsFor(row.Id);
 foreach (var failure in failures.Where(f => f.Partition.Value == key))
 {
     var identity = (failure.Id, failure.ObserverId, failure.Partition);
-    var flags = (failure.IsResolved, failure.IsQuarantined);
+    var quarantined = failure.IsQuarantined; // null = unknown
     foreach (var attempt in failure.Attempts.OrderBy(a => a.Occurred))
     {
         var evidence = (attempt.Occurred, attempt.SequenceNumber, attempt.Kind);
@@ -62,7 +62,7 @@ foreach (var failure in failures.Where(f => f.Partition.Value == key))
 }
 ```
 
-`IsResolved` separates history from unresolved failures; `IsQuarantined` can be null (unknown). A different partition or attempt position does not identify this write. `Kind` is `Handling`, `Timeout`, `Disconnected` or `Unknown` (default); don't infer rejection from a timeout. With no matching failure, verify the persisted result or external effect independently.
+A returned record is usually unresolved; if `IsResolved` is true, treat it as resolved. It is usually a failure, but a deferred partition (such as a webhook waiting out its target) can have empty `Attempts` or keep earlier ones. Chronicle normally deletes a record when the partition recovers or the observer is fast-forwarded past it; absence means only that the lookup found no match, not recovery. `IsQuarantined` can be null (unknown). A different partition or attempt position does not identify this write. `Kind` is `Handling`, `Timeout`, `Disconnected` or `Unknown` (default); don't infer rejection from a timeout. With no matching failure, verify the persisted result or external effect independently.
 
 - For a cross-observer incident use `await eventStore.FailedPartitions.GetAllFailedPartitions()` in this namespace. For a known reactor or reducer use its collection's `GetFailedPartitionsFor<T>()` or `GetFailedPartitionsFor(typeof(T))`.
 - For projections use `eventStore.Projections.GetFailedPartitionsFor<StockListingProjection>()` or `GetFailedPartitionsForModel<StockListing>()`; the latter accepts a runtime model `Type` too. `GetFailedPartitionsFor(Type)` accepts either projection or model type.
@@ -91,13 +91,14 @@ These are not inspection. Run one only on an explicit, authorized request, after
 
 | Call | Result to check |
 | --- | --- |
-| `await eventStore.Jobs.Stop(jobId)` / `Resume(jobId)` | `JobCommandResult`: `Accepted`, otherwise `Refusal` is `NotFound`, `JobIsCompleted`, `JobIsNotRunning`, `CouldNotPersist` or `NotResumed`. Accepted is not finished |
+| `await eventStore.Jobs.Stop(jobId)` | `JobCommandResult`: `Accepted`, otherwise `Refusal` is `NotFound` (also reported for a `Failed` job), `JobIsCompleted`, `JobIsNotRunning` or `CouldNotPersist`. Accepted is not finished |
+| `await eventStore.Jobs.Resume(jobId)` | `JobCommandResult`: `Accepted`, otherwise `Refusal` is always `NotResumed`, including for a missing or `Failed` job. Resuming a completed job reports `Accepted` while its record is still kept, so read its status before reporting it resumed |
 | `await eventStore.Jobs.Delete(jobId)` | Nothing; a later `GetJob` returning null does not tell success from cleanup |
 | `await eventStore.Observers.Remove(observerId)` | `ObserverRemovalResult`: `IsRemoved`, otherwise `Outcome` is `ObserverNotFound`, `ObserverActive` or `ObserverSubscribed`, and `BlockingNamespace` names where |
 
 - **Job status** is `PreparingJob`, `PreparingSteps`, `StartingSteps`, `Running`, `CompletedSuccessfully`, `CompletedWithFailures`, `Stopped`, `Failed` or `Removing`.
-- **Waiting for a job** (`Cratis.Chronicle.Jobs`): `await eventStore.Jobs.WaitTillJobProgressCompleted(jobId, timeout)` returns the job once its progress is complete, which can include failed steps: check `Status`. `WaitForJobsToDrainSuccessfully(timeout)` waits for no jobs to remain and throws `JobFailedWhileWaiting` (with the failed `Job`) as soon as one fails. The default timeout is the same as for the append-completion wait. An expired wait throws `TaskCanceledException`; a job that was cleaned up before the wait saw it also ends that way.
-- **Removing an observer** is for one whose declaring code is gone and that stays `Disconnected`. It covers every namespace of the store and is refused while the observer runs or has a subscribed client anywhere: stop the declaring application first. Read model data and sink storage are left untouched.
+- **Waiting for a job** (`Cratis.Chronicle.Jobs`): both waits act only on what each poll of the job list returns, and a failed job-storage read can come back as an empty list. `await eventStore.Jobs.WaitTillJobCompletesOrIsDeleted(jobId, timeout)` returns the job once a poll sees it `CompletedSuccessfully`, `CompletedWithFailures` or `Failed`, or `null` once a poll does not find it. `null` means not found, not successful: a job that succeeds is normally removed (replay included), a deleted job is gone, and a `RetryFailedPartition` job that ends `CompletedWithFailures` is removed too (one that ends `Failed` is kept until cleanup). Confirm with the observer's state and failed partitions. A stopped job does not end the wait. Don't use `WaitTillJobProgressCompleted`: it waits for the job's progress to report completed, not for a final status, and times out when the job is already gone. `WaitForJobsToDrainSuccessfully(timeout)` returns once a poll finds no jobs and throws `JobFailedWhileWaiting` (with the `Job`) when a poll sees one `Failed` or `CompletedWithFailures`; a job removed between polls goes unseen, so a drain is not proof of success or that no jobs remain. The default timeout is the same as for the append-completion wait. The timeout cancels only the delay between polls: an expired wait throws `TaskCanceledException` and is inconclusive, and a poll already in progress can still return a result after the deadline.
+- **Removing an observer** is for one whose declaring code is gone and that stays `Disconnected`. It covers every namespace of the store. A reactor or reducer is refused while it runs or has a subscribed client in any namespace; a projection is refused while a connected client is tracked as declaring it, not merely because its kernel subscription is active. Stop the declaring application first. Read model data and sink storage are left untouched.
 - Retry, quarantine clearance, replay and fast-forward for a reactor are in `cratis-chronicle-react-to-fact`.
 
 ## Not supported in this SDK
@@ -122,7 +123,7 @@ public static class Recovery
 }
 ```
 
-`Started` means recovery started; `Accepted` means a job was accepted. Neither proves completion. `PartitionNotFound` means no matching failure; `ObserverQuarantined` and `PartitionQuarantined` identify different fences. Treat `Unknown` and unrecognized values as inconclusive. Re-read `await store.Reactors.GetFailedPartitionsFor<T>()` and inspect `IsResolved`, `IsQuarantined` and `Attempts` on the matching `Partition`.
+`Started` means recovery started; `Accepted` means a job was accepted. Neither proves completion. `PartitionNotFound` means no matching failure; `ObserverQuarantined` and `PartitionQuarantined` identify different fences. Treat `Unknown` and unrecognized values as inconclusive. Re-read `await store.Reactors.GetFailedPartitionsFor<T>()`. A record for the `Partition` with `IsResolved` false means it is still unresolved: inspect `IsQuarantined` and `Attempts`. Absence only means the record is gone; fast-forward also deletes it without delivering anything. Verify the partition's persisted result or external effect before reporting recovery.
 
 With explicit authorization, `await store.Reactors.ClearFailedPartitionQuarantineFor<T>(partition, retryImmediately: false)` requests clearance of only the partition fence, without an immediate retry; automatic retries then resume on the normal retry schedule. The default also requests an immediate retry. Read `Outcome` (`Cleared`, `NotFound`, `NotQuarantined`, `Accepted`, `Unknown`); `Accepted` does not confirm clearance. Examine `RetryOutcome` only for `Cleared` when an immediate retry was requested; it does not prove recovery completed. These extensions require an `IReactors` implementation supporting `IReactorPartitionRecovery`.
 

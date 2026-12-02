@@ -98,10 +98,25 @@ concurrency:
   base branch (for example `refs/heads/main`). A newer merge's pending run then
   replaces the older pending one unless `queue: max` is set. Only a `closed` event
   of an unmerged pull request keeps `refs/pull/N/merge`, a group of its own.
-- A replaced pending run is lost work only when that run alone would have released
-  something. Release tooling that aggregates everything since the last release
-  loses nothing when a pending run is replaced; such a workflow may keep one
-  pending slot, with a comment beside the `concurrency` block saying so.
+- A replaced pending run is lost work unless the run that replaces it covers the
+  dropped run's full range and makes the same release decision. Only then may a
+  workflow keep the single default pending slot, with a comment beside the
+  `concurrency` block saying why. Otherwise keep `queue: max`.
+- Existing `cratis/release-action` workflows that set `release-window` keep
+  `queue: max`; their pending runs are not interchangeable:
+  - A batched run collects the eligible merged pull requests into the default branch on
+    first-parent history after the latest stable release tag (or the latest
+    stable version tag when there is no stable release), up to and including the
+    commit that triggered it.
+  - A manual flush releases at once. A merge run that replaces it releases only
+    when the oldest included merge has reached the window, or when a `hotfix`
+    pull request is included and no `major` one is pending. Publication is
+    delayed; the window does not restart.
+  - A run whose target is already covered by the latest release reports
+    `nothing-pending`. When that tag cannot be reached along first-parent
+    history, or there is no tag and that history exceeds 250 commits, the action
+    falls back to single pull-request selection, which can release nothing.
+- Use one group shared by every trigger so version claims run one at a time.
 - Groups are repository-scoped; this is not an organization-wide release lock.
 - Check the symptom in the report: many cancelled publish runs under one group
   point at a replaced pending slot.

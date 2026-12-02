@@ -84,7 +84,7 @@ public record OrderBalance(
     [SubtractFrom<AmountRefunded>(nameof(AmountRefunded.Amount))] decimal Charged);
 ```
 
-A member with `[ClearWith]` must be nullable; the analyzer reports a non-nullable one and building the projection throws `CannotClearNonNullableMember`.
+A scalar clear (`[ClearWith]` or `[SetValue<TEvent>(null)]` on an ordinary member) needs a nullable member: `string?`, `DateTimeOffset?`. A `[ClearWith]` on a `[Nested]` member is different: it clears the whole nested object and is not subject to this check. On a non-nullable member with a scalar clear the analyzer reports CHR0048, and building the projection throws `CannotClearNonNullableMember` at startup even when CHR0048 is suppressed. A reference type compiled with nullable analysis disabled is not checked, so `#nullable disable` hides the problem for `string`; a value type that is not `Nullable<T>` (`DateTimeOffset`) always fails. Make the member nullable; do not use a placeholder such as `""` for "no value".
 
 ## Every handled event and all events
 

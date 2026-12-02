@@ -63,7 +63,8 @@ public record CustomerName(string Value) : ConceptAs<string>(Value);
 | `null` properties | Omitted | `JsonIgnoreCondition.WhenWritingNull` |
 | Concept | Its wrapped value | `ConceptAsJsonConverterFactory` |
 | Collection of concepts | Array of wrapped values | `EnumerableConceptAsJsonConverterFactory` |
-| Enum | Number when written; a number or a case-insensitive name when read. A number that is not a defined value (or, for a `[Flags]` enum, not a combination of defined values) is rejected | `EnumConverterFactory` |
+| Enum | Number when written. When read, a number must be an integer that fits the enum's backing type and must be a defined value; for a `[Flags]` enum, any combination of declared bits passes, so `1` passes when the only member is `Both = 3`. A string may be a case-insensitive name, comma-separated names or a number, and is not checked against the defined values, so `"99"` binds; check membership in a validator when it matters | `EnumConverterFactory` |
+| Concept wrapping an enum | Number when written. When read, a number must be an integer that fits the enum's backing type but need not be a defined value. A string may be a member name (case-sensitive), comma-separated names, or a number (`"99"`), none checked against the defined values. A string that does not parse throws `ArgumentException` (`OverflowException` for a number out of range), not `JsonException`. Reject undefined values in the concept's validator | `ConceptAsJsonConverterFactory` |
 | `DateOnly`, `TimeOnly` | ISO text (`2025-03-01`, `13:45:00.0000000`) | `DateOnlyJsonConverter`, `TimeOnlyJsonConverter` |
 | `Uri` | Text | `UriJsonConverter` |
 | `Type` | `Full.Type.Name, AssemblyName` | `TypeJsonConverter` |

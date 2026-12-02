@@ -122,8 +122,8 @@ Inject `ITypes` (namespace `Cratis.Types`) for queries that the sets cannot expr
 | `FindMultiple<T>()`, `FindMultiple(Type)` | Implementations of an interface or base class. Pass an open generic definition such as `typeof(IHandle<>)` to match every closed form. |
 | `FindSingle<T>()`, `FindSingle(Type)` | The one implementation, or `null` when there is none. Throws `MultipleTypesFound` when there are several. |
 | `FindTypeByFullName(string)` | A type by namespace-qualified name, without the assembly name. Throws `UnableToResolveTypeByName` when no type has that name. |
-| `All` | Every discovered type. |
-| `Assemblies` | The contributing assemblies. |
+| `All` | Every type a provider defines. Excludes binding-only implementations from referenced `Cratis` assemblies, which contract and full-name lookups still find. |
+| `Assemblies` | The assemblies that providers supplied. An assembly that contributes only binding-only implementations is not listed. |
 | `DiscoveryMode` | `TypeDiscoveryMode.Generated`, `Explicit`, `Reflected` or `Unknown`. |
 
 Outside a container, call `TypesServiceCollectionExtensions.CurrentTypeUniverse()`. It returns the same instance that `AddTypeDiscovery()` registers. Avoid `Types.Instance`, which is a snapshot taken the first time anything touches it, and avoid `new Types()`, which repeats the build.

@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-authorize-request
-description: Use when restricting who may execute an Arc command or query on the server, including writing a custom authorization policy or a command/query filter that denies a request, or a rule that depends on who acts on behalf of a user. Not for selecting a tenant (use cratis-arc-isolate-tenant).
+description: Use when restricting who may execute an Arc command or query on the server, including writing a custom authorization policy or a command/query filter that denies a request, a rule that depends on who acts on behalf of a user, or configuring what Cratis AuthProxy admits (identity verification, bearer routes, anonymous paths, a sign-in shared across hosts). Not for selecting a tenant (use cratis-arc-isolate-tenant).
 compatibility: Requires an Arc backend with a trusted source of caller identity.
 ---
 
@@ -10,13 +10,13 @@ Authorization decides whether the caller may invoke an operation. Authentication
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-When the application runs behind Cratis AuthProxy, read [who authenticates what](references/authproxy.md) before opening a path to anonymous or token-bearing callers.
+When the application runs behind Cratis AuthProxy, read [who authenticates what](references/authproxy.md) before opening a path to anonymous or token-bearing callers, changing how a service takes part in identity verification, or sharing a sign-in across hosts.
 
 ## Default path: require sign-in on the operation
 
 1. Verify that the host supplies an authenticated principal for a real credential and does not accept a caller's assertion of identity. If it cannot distinguish that credential from an anonymous request, fix authentication first.
 2. Declare sign-in on the command or query, not inside its handler. For example, a shift-swap request (names are illustrative) might be open to any signed-in employee **if** the host authenticates only employees. If other callers can sign in, declare the employee role instead. Apply the requirement to the read model only when its queries share the same rule.
-3. Exercise the server pipeline with and without the credential. The denied request must not mutate state, append events or reveal protected rows. For a role or policy, also try a signed-in caller who fails it. Inspect the authorization verdict: an HTTP challenge at the host and an Arc denial need not have the same status. A direct handler test exercises neither gate.
+3. Exercise the server pipeline with and without the credential. The denied request must not mutate state, append events or reveal protected rows. For a role or policy, also try a signed-in caller who fails it. Repeat each case on every transport that reaches the operation (such as direct HTTP, WebSocket and the live-query hub), because they can pass different gates. Inspect the authorization verdict: an HTTP challenge at the host and an Arc denial need not have the same status. A direct handler test exercises neither gate.
 
 ## Capability catalog
 

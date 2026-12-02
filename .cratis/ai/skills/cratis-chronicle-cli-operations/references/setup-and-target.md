@@ -14,7 +14,13 @@ Check the command catalog (`cratis llm-context`) before using a flag.
 
 `cratis` is a .NET tool published as `Cratis.Cli` with the command name
 `cratis`. Install it with `dotnet tool install -g Cratis.Cli`, or through
-Homebrew, or from a release binary. Follow with `cratis completions install`;
+Homebrew, or from a release binary. Native release binaries are self-contained;
+the .NET tool needs the runtimes its package targets, currently the .NET 11
+runtime and the ASP.NET Core 11 shared runtime (the base runtime alone is not
+enough). In CI,
+pin the CLI version and set up a matching SDK (for example `actions/setup-dotnet`
+with `dotnet-version: 11.0.x`) before `dotnet tool install`, or use a pinned
+native release binary. Follow with `cratis completions install`;
 it detects the shell from `$SHELL` (`--shell bash`, `zsh` or `fish` overrides
 it) and `--force` re-adds the line. To manage the shell configuration yourself,
 `cratis completions bash`, `zsh`, `fish` or `powershell` prints the script to
@@ -63,7 +69,7 @@ Use `cratis chronicle login <user>` (`--secret` or prompt), `chronicle logout`
 and `chronicle auth status -o json` (`tokenServer`, `loginMatchesServer`). Login
 refuses multi-host and `chronicle+srv://` targets. If the intended server requires login and no matching token is saved, sign in again. Context values can be changed
 with `context set-value server|event-store|namespace|client-id|client-secret`.
-Keep saved server strings free of credentials: `context list`, `context show` and `auth status` print saved servers verbatim, so do not run them while a saved context may embed credentials. Keep secrets out of logs and committed configuration.
+Keep saved server strings free of credentials: `context list` and `context show` print saved servers verbatim, so do not run them while a saved context may embed credentials. `chronicle auth status` is safe then: it redacts the saved server to scheme, hosts, ports and TLS state and the login binding to host and port (a binding saved as a URL keeps its scheme and TLS state), and replaces a string it cannot parse with a placeholder. `loginMatchesServer` is `true` only when the saved login's token is usable for the selected connection. JSON still shows the saved username and client ID (the readable view shows the username when a login is saved), and only whether a client secret is set; it never shows the token or the secret. Keep secrets out of logs and committed configuration.
 Default development-client credentials are registered only in development builds.
 
 Prefer a named context over repeating a connection string:

@@ -15,7 +15,20 @@ Names are illustrative; the application's own domain language replaces them.
 
 `ReactorScenario<TReactor>` (namespace `Cratis.Chronicle.Testing.Reactors`) activates the reactor from `scenario.Services` and hands it each event once.
 
-- Register fakes in `scenario.Services` before the first event.
+- Register fakes in `scenario.Services` before the first event. `Services` resolves constructor dependencies and service-typed handler parameters, and already includes logging, so `ILogger<T>` needs no registration. If you pass a pre-built `IServiceProvider` to the constructor, `Services` is ignored: register every dependency in that provider instead, or drop it and use `Services`.
+- A reactor class that does not implement `IReactor` must be nominated in the scenario's `Defaults`, together with every event type it handles and every event type it returns, because `InMemoryClientArtifactsProvider` (`Cratis.Chronicle.Testing`) starts empty:
+
+```csharp
+var options = new ChronicleOptions();
+options.ExplicitArtifacts
+    .RegisterEventType<ParcelHeld>()
+    .RegisterEventType<CustomerNotified>()
+    .RegisterReactor<ParcelNotifier>();
+var scenario = new ReactorScenario<ParcelNotifier>(new Defaults(new InMemoryClientArtifactsProvider(), null, options));
+```
+
+  Without the reactor nomination the constructor throws `InvalidExplicitArtifact`; an unregistered event type throws `TypeIsNotAnEventType` on delivery. A public method shaped as a handler (a registered event type, optionally followed by `EventContext` or `ReactorDelivery`) throws `InvalidReactorHandlerReturnType` when its return type is synchronous and unsupported, for example an unregistered event type. `void`, any `Task` (including `Task<T>`), a registered event type, `EventForEventSourceId`, `EventsWithConcurrencyScopes`, sequences of registered events, `EventForEventSourceId` or `object`, and any type a side-effect handler claims all pass. Events returned inside `EventForEventSourceId` are recorded without registration. With the default recorder (no explicit `IReactorSideEffectHandlers` passed to the constructor), a returned bare event whose type is not registered appears in `Produced` but not in `ProducedEvents`, so the ordered and destination assertions do not see it. Create new options and defaults for each independent run and never change `Defaults.Instance`: each scenario store keeps the registrations it had when it was created.
+- A reactor that checks `EventContext.EventStore` or `EventContext.Namespace` sees the identity of the scenario's store, by default `testing` in namespace `default`. Pass `Defaults` built with the expected store and namespace, or an explicit `eventStore` that has them; its identity wins over the defaults. `Redeliver` keeps the occurrence's original context. See [csharp-events.md](csharp-events.md#control-time-and-artifacts).
 - `await scenario.Given.ForEventSource(id).Events(...)` delivers the events. It does **not** build read models.
 - A reactor method that takes a read model needs it declared: `scenario.Given.ForEventSource(id).ReadModel(instance)` or `.NoReadModel<T>()` for a deliberate `null`. Omitting both throws `ReadModelNotSeededForReactorScenario`, for nullable and non-nullable parameters alike; its message lists the keys already seeded for that type. When the reactor implements `ICanResolveReadModelKey`, seed or declare absence under the key it returns, not the triggering event source id.
 - That guard applies to a parameter whose type has a discovered projection or reducer and that resolves to `null`, in the scenario's own store or an `EventStoreForTesting` passed as the constructor's `eventStore`. With any other explicit `IEventStore` the guard is off: the parameter is whatever that store resolves, and a scenario that seeded a read model throws `CannotSeedReadModelWithExplicitEventStore` when it delivers. Do not expect the missing-seed failure there.
@@ -77,7 +90,7 @@ The scenario delivers a given only when it matches the reactor's `[EventSourceTy
 
 ## ReactionSlice
 
-`ReactionSlice<TReactor>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape: `new ReactionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)`, `await Run()`, then chain `Then.ShouldHaveProducedEventsInOrder(...)`, `.ShouldHaveProducedEventsInAnyOrder(...)`, `.ShouldNotHaveProducedEvents()` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReactorScenario<T>` for services, read models or history. Use the scenario directly for redelivery, pages or stream coordinates. Disposing the slice disposes its scenario; later calls throw `SliceDisposed`.
+`ReactionSlice<TReactor>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape: `new ReactionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)`, `await Run()`, then chain `Then.ShouldHaveProducedEventsInOrder(...)`, `.ShouldHaveProducedEventsInAnyOrder(...)`, `.ShouldNotHaveProducedEvents()` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReactorScenario<T>` for services, read models or history. Use the scenario directly for redelivery, pages or stream coordinates. The slice is `IDisposable`, not `IAsyncDisposable` like the command `Slice<TCommand>`: dispose it with `void Destroy() => _slice.Dispose();`. Disposing it disposes its scenario. After that, `GivenEvents`, `Run` and `Then` throw `SliceDisposed`; another `Dispose` does nothing, and `Scenario` still returns the disposed scenario, so do not use it.
 
 ## Occurrence scenario
 

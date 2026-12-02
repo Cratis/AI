@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-react-bind-slice
-description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, coordinates several command editors with one Save/Discard (CommandScope), or reads identity, availability or slice context in React. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
+description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, coordinates several command editors with one Save/Discard (CommandScope), or reads identity, availability or slice context in React, including folder-derived slice locations from the Arc Vite SliceLocationPlugin. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
 compatibility: Requires react, react-dom, reflect-metadata, @cratis/arc, @cratis/arc.react and @cratis/fundamentals, plus proxies generated for React.
 ---
 
@@ -20,7 +20,7 @@ compatibility: Requires react, react-dom, reflect-metadata, @cratis/arc, @cratis
 
 Arc React binds a React screen to backend slices through **generated proxies**: one class per query and per command, emitted by the proxy generator (`cratis-arc-generate-proxies`) for any backend language. A proxy carries the route, argument and result types, client validation rules and typed React hooks; whether it also carries a server part and slice location depends on the backend SDK (see Generated metadata in your language reference). A screen never writes `fetch`, a URL or a hand-made proxy.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. React screens use the typescript reference whatever the backend; the sections named below are there. Names in examples are illustrative.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. React screens use the typescript reference whatever the backend; the sections named below are there.
 
 ## When to use it
 
@@ -31,11 +31,11 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 ## How it behaves at runtime
 
 - **One host**, mounted once, supplies request settings, the query cache, identity, the root messenger, a default command scope and slice context.
-- **Two kinds of query.** A *snapshot* query is request/response and can be re-run; an *observable* query is a live subscription the server pushes to. The backend return type decides the kind. Collection queries add sorting and paging.
-- **Shared, cached entries.** Hooks with the same query, arguments, page, page size and sort order share one cache entry. Observable hooks on it share one subscription. Snapshot hooks share only the last result: each mount sends its own request and `perform()` refreshes its own hook, so give shared snapshot data one owner and pass it down, or use an observable query (see Snapshot query in your language reference). A released entry is kept for the retention window (30 seconds unless configured); returning within it shows cached data at once while a snapshot query fetches again. Other arguments, page or sort select another entry, never the previous key's data.
-- **Delta transfer.** By default an observable collection gets an initial snapshot, then only changes, which the ordinary hook applies.
-- **Arguments are checked before sending.** An invalid query returns a ready, invalid result and sends nothing. A missing required argument sends nothing, and an observable hook never subscribes, so gate it with `when`.
-- **Commands are independent instances**, stable across renders, with the host's settings, change tracking against initial values, and registration in the nearest command scope. Executing returns a result; it never throws for a refusal.
+- **Two kinds of query.** A *snapshot* query is request/response and can be re-run; an *observable* query is a live subscription the server pushes to. The backend return type decides; collection queries add sorting and paging.
+- **Shared, cached entries.** Hooks with the same query, arguments, page, page size and sort order share one cache entry. Observable hooks on it share one subscription. Snapshot hooks share only the last result: each mount sends its own request and `perform()` refreshes its own hook, so give shared snapshot data one owner and pass it down, or use an observable query (see Snapshot query in your language reference). A released entry is kept for the retention window (30 seconds unless configured); returning within it shows cached data at once while a snapshot query fetches again. Other arguments, page or sort use another entry, never the previous key's data.
+- **Delta transfer.** By default a shared-hub subscription asks for an initial snapshot, then only changes, applied by the ordinary hook; direct mode and Polling are outside this. Changes need items with an `Id` property: the .NET backend sends a full snapshot on every change for a collection whose items have none, and for a sorted or paged collection when a change would reorder it.
+- **Arguments are checked before sending.** If the query's client validator reports a finding, Arc returns a ready, invalid result without sending the query; any finding blocks, even one with `withSeverity` Warning or Information (only commands filter by allowed severity). A missing required argument is a separate skip: nothing is sent and an observable hook never subscribes, so gate it with `when`.
+- **Commands are independent instances**, stable across renders, with the host's settings, change tracking against initial values, and registration in the nearest command scope. Expected failures come back as a failed result rather than an exception: a refusal, an unknown route, a network failure and an unreadable response. The last three have `hasExceptions` true and `isRetryable` false. Execution can still reject on an unexpected error (such as a throwing headers callback), so branch on the result and also keep a `catch`.
 - **Reads catch up after writes.** Success means the write was accepted; the read model updates shortly after and an observable query pushes it. Nothing refreshes a snapshot query (neither the command nor a command scope): call its `perform()` after success, and expect it may lag. Prefer an observable query for data the screen's own commands change.
 - **Headers are read per request; caches keep the old caller.** Cached results, open live connections and the identity stay the previous caller's until you update the identity and reconnect (see Identity).
 
@@ -66,12 +66,12 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 | `observableQueryTransferMode` | Delta (default) or Full; global across nested hosts. Set before any subscription. |
 | `queryCacheRetentionMs` | How long a released query entry and its subscription stay cached. Zero evicts immediately. |
 | `eventSourceFactory` | Custom server-sent-events client where the global one is missing or needs credentials. |
-| `sliceMarkers` | Marks slice boundaries in the DOM with `data-cratis-*` attributes for tooling. |
-| `applicationContext` | An application-context store created outside React, for non-React subscribers. |
+| `sliceMarkers` | Off by default. Marks slice scopes and open `useDialog` content with `data-cratis-*` attributes for tooling. |
+| `applicationContext` | A `new ApplicationContext()` created outside React; non-React code reads it with `subscribe` and `getSnapshot`. |
 
 From the Arc context, `reconnectQueries()` drops every cached result (ordinary and Suspense), closes the shared live connections and re-runs mounted queries with current credentials; `observableQueryDiagnostics` serves tooling (`cratis-arc-diagnose-live-query`). Nested hosts do not isolate transport, headers or identity. The live transport must reach the backend through any proxy or gateway, under the API prefix.
 
-**Startup globals** (before rendering): Polling timing, and the snapshot-query HTTP method (a generated per-query method wins, then a global resolver, then GET); `Auto` can retry as GET, so use it only for URL-safe arguments. See Startup globals in your language reference.
+**Startup globals** (before rendering): Polling timing and the snapshot-query HTTP method; `Auto` can retry as GET, so use it only for URL-safe arguments. See Startup globals in your language reference.
 
 ### Query hooks (on each generated query)
 
@@ -92,7 +92,7 @@ From the Arc context, `reconnectQueries()` drops every cached result (ordinary a
 - **Disabled (`when(false)`)**: the hook returns the empty default, ready, though nothing ran; a single-item default is an empty object, so check the condition before `hasData`. A called `perform` still runs. `when` is not authorization.
 - **Suspense:** a failure throws `QueryFailed` (exceptions) or `QueryUnauthorized`; an invalid or unsuccessful result is returned, so check `isValid` and `isSuccess` first. A boundary reset replays a cached failure, so screens needing retry use the ordinary hooks. Suspense keeps its own caches (see Suspense in your language reference).
 - **Suspense with observable collections** replaces `data` per emission without applying deltas, so in Delta mode an update can empty the list. Suspend only snapshot queries, single items, or a Full-mode host.
-- **Change streams** hold the latest change set as state: the server's delta, or a diff of successive results. The first lists every item as added (what later sets list: Change stream in your language reference). `getKey` (stable primitive) lets a diff report replaced instead of removed plus added. Synchronize a collection with it; never announce domain events from it.
+- **Change streams** hold the latest change set as state: the server's when it sends one (even first), otherwise a diff of successive results, where the first and every Full-mode result list all items as added. Diffs ignore order. `getKey` (stable primitive) lets a diff report replaced instead of removed plus added. Sync an external collection's membership with it, never announce domain events (see Change stream in your language reference).
 
 ### Query boundaries and scope
 
@@ -122,9 +122,7 @@ The result has `data` and flags. Check in this order; stop at the first that app
 
 ### Command result
 
-Fields: `isSuccess`, `isAuthorized`, `isValid`, `hasExceptions`, `validationResults`, `exceptionMessages`, `exceptionStackTrace`, `authorizationFailureReason`, `isRetryable`, `errorCode`, `isMissingHandler`, `isNotAvailable`, `isSuspended`, `response` (typed, only on success), `correlationId`. Chainable callbacks: `onSuccess`, `onFailed`, `onException`, `onUnauthorized`, `onValidationFailure`, `onNotAvailable`, `onSuspended`.
-
-Findings carry `severity` (information, warning, error), `message`, `members` (property names, for matching fields), `reason` and `reasonDetail`. Choose copy by `reason` (`rule`, `validatorFailed`, `dependencyUnavailable`, `malformedRequest`, `frameworkFailure`, and with Chronicle `concurrencyViolation` or `constraintViolation`), never by message text; treat an unknown reason as `rule`.
+The result has flags, `validationResults`, a typed `response` (only on success) and chainable callbacks (full list: Commands in your language reference). Findings carry `severity`, `members` (property names), `reason` and `reasonDetail`. Choose copy by `reason`, never by message text; treat an unknown reason as `rule`.
 
 Classify a refusal in this order: suspended, not available, unauthorized, missing handler, concurrency violation, retryable, validation by field, anything else. A `concurrencyViolation` with `reasonDetail` `ReadChanged` or `ReadIncomplete` is a guarded read that changed or could not be completed, whatever `isRetryable` says: nothing was written, so re-read, keep the draft and let the user resubmit explicitly. Always keep the user's input and clear any busy state.
 
@@ -138,7 +136,7 @@ Classify a refusal in this order: suspended, not available, unauthorized, missin
 
 `useIdentity()`: `id`, `name`, `roles`, `details` (typed through `detailsType` or a type argument; may be absent), `isSet`, `isLoading`, `isInRole(role)`, `refresh()`, `clearIdentity()`.
 
-When credentials change, change them first, then `refresh()` the identity (sign-in, new roles) or `clearIdentity()` (sign-out; it only resets the local identity), then `reconnectQueries()` before caller-scoped data renders. None of these resets application state (component state, view models, drafts), so a full page load is the conservative default for an account switch. See Sign-in, sign-out and account switch in your language reference.
+When credentials change, change them first, then `refresh()` the identity (sign-in, new roles) or `clearIdentity()` (sign-out; it only resets the local identity), then `reconnectQueries()` before caller-scoped data renders. Arc resets no state in components that stay mounted, but `RequireRole` unmounts its children and their state for `whileLoading` during `refresh()` and for `forbidden` after `clearIdentity()`, and `refresh()` reloads the page when a signed-in identity resolves to unset. A full page load is the conservative default for an account switch. See Sign-in, sign-out and account switch in your language reference.
 
 `RequireRole` renders children for `roles` (any one) and/or an `allow(details, identity)` predicate (both must pass when given), with `whileLoading` and `forbidden` slots. It forbids anonymous callers, denies when details are missing or the predicate throws, and with no rule denies everyone. It only hides; the server still authorizes every request.
 
@@ -147,18 +145,15 @@ When credentials change, change them first, then `refresh()` the identity (sign-
 Availability says, live, whether a part is offered to this tenant or user at all. Use it only when the backend serves it (see Generated metadata and Availability in your language reference).
 
 - `AvailabilityProvider` goes below the host; without it everything is available, with it nothing is until the first decision.
-- `RequireAvailable`: `part`, optional `args`, slots `whileLoading`, `unavailable`, `suspended` (falls back to `unavailable`).
-- `useIsAvailable(part, args?)`: `isAvailable`, `isNotAvailable`, `isSuspended`, `reason`, `isKnown` (not known is pending).
-- `useAvailableItems(items, partOf)`: the default for navigation and menus; keeps entries without a part and drops those unavailable, suspended or not yet known. Keep items and selector stable.
-- `useAvailability()`: the decision object, with `isAvailable(part)`, `availabilityOf(part)` and `filter`.
+- Gate a screen with `RequireAvailable` (`part`, optional `args`, slots `whileLoading`, `unavailable`, `suspended`), a control with `useIsAvailable(part, args?)` (not `isKnown` is pending), and navigation or menus with `useAvailableItems(items, partOf)` (keep both stable). `useAvailability()` gives the decision object.
 
 A part is a generated proxy (class or instance) carrying its part, or a full server name. Arguments scope the question and grant nothing. Nest `RequireAvailable` outside `RequireRole`. It only hides; the server still refuses an unavailable or suspended part.
 
 ### Messaging, slice, application context and dialogs
 
-- **Messaging:** `MessengerScope`, `useOnMessage`, `useSendMessage` and `useMessenger` pass typed notifications between unrelated components (scoping: `cratis-arc-react-separate-view-model`).
-- **Slice context:** `useSliceContext()` gives the module, feature and slice a component renders in. Generated hooks register their proxy's slice location when it has one; `Slice` and `withSliceLocation` declare it for hand-written components, the Arc Vite slice-location plugin derives it from folders at build time, and `useRegisterSliceLocation(location)` registers it from a custom hook.
-- **Application context:** `useApplicationContext()` snapshots location, active slices, screen, dialogs and contributions; `useContributeApplicationContext(contribution)` or `ApplicationContextContributor` adds a screen description or values (help links, feedback). `useApplicationContextStore()` returns the store; `useRegisterScope(scope)` registers a hand-built slice scope in the current page or dialog layer.
+- **Messaging:** `MessengerScope`, `useOnMessage`, `useSendMessage` and `useMessenger` pass typed notifications (scoping: `cratis-arc-react-separate-view-model`).
+- **Slice context:** `useSliceContext()` gives the module, feature and slice a component renders in. Generated hooks register their proxy's slice location when it has one; `Slice`, `withSliceLocation`, the Arc Vite slice-location plugin (from folders) and `useRegisterSliceLocation` declare it otherwise.
+- **Application context:** `useApplicationContext()` tells shared chrome what the user is viewing; contribute the screen and values with `useContributeApplicationContext` or `ApplicationContextContributor`, since Arc does not track routes. See Slice and application context in your language reference.
 - **Dialogs**, confirmations and busy indicators: `cratis-components-coordinate-feedback`.
 
 ## Avoid

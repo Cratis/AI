@@ -55,6 +55,17 @@ const application = await builder.build();
 override configuration). `builder.withChronicle({...})` is the same after `import '@cratis/arc.chronicle'`.
 Options: `completionTimeoutMs` waits for observers after each append; `readModelNamingPolicy` (Arc-owned
 client only); `activateArtifactsInScopes` resolves reactors/reducers per delivery from Arc's container.
+The wait does not narrow observers by appended event type: it counts every observer on that event log
+in the command's event store and namespace (except kernel-owned reactors not subscribed there) and
+waits for each to reach the tail of the append. One exception: when the append ends at sequence zero
+(the log's first event), a currently subscribed observer with tag, event source type or event stream
+type filters is skipped unless that event matches both its filters and its subscribed event types. A counted observer without a failed partition that stays behind the tail — for
+example one that does not handle the last appended event — holds the wait until the timeout. A failed
+partition ends the wait as soon as no other counted observer is outstanding. A timeout or a failed
+partition makes the command report an exception; the append is not rolled back. Cancelling the command
+after the append stops Arc's wait without reporting an error; the completion request already sent to
+Chronicle is not cancelled. Set it only when every counted observer reaches the tail; otherwise
+let the client tolerate read-model lag.
 
 **Generated metadata is required for idiomatic code.** TypeScript erases parameter types; the generator
 records them so `handle(service: Svc)` and `@query()` bind without explicit descriptors. Arc refuses to
@@ -127,7 +138,9 @@ export class OnePermitPerPlate implements IConstraint {
   key; personal data takes `@pii()` (`@cratis/chronicle/compliance`) instead. Do not rely on
   secret-looking field names being skipped.
 - Command operation: return `tuple(event, new MyOperation())` (`CommandOperation` with `execute` and
-  `compensate`); operations run first and are compensated only on a known rejection of the batch.
+  `compensate`); operations run first. If the command then fails, they are compensated in reverse order
+  unless the append's outcome is unknown. A failed or timed-out completion wait also compensates them,
+  although the events stay appended.
 
 ## Serving
 

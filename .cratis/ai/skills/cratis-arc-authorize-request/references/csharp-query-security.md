@@ -31,15 +31,15 @@ public sealed class StaffCommands(ICurrentPrincipalAccessor callers) : IAuthoriz
 Register `builder.Services.AddScoped<IQueryRowNarrowing, VisibleShifts>();` with a scoped access store. In `Cratis.Arc.Queries`, the typed base builds a membership predicate for the read model; it applies to every query of that model unless `AppliesTo(QueryContext)` is overridden.
 
 ```csharp
-public sealed class VisibleShifts(IShiftAccess access) : QueryRowNarrowing<Shift, Guid>
+public sealed class VisibleShifts(IShiftAccess access, ICurrentPrincipalAccessor callers) : QueryRowNarrowing<Shift, Guid>
 {
     protected override Expression<Func<Shift, Guid>> Key => shift => shift.Id;
     protected override ValueTask<IEnumerable<Guid>> GetAllowedKeys(QueryContext context) =>
-        access.VisibleIds(context.AuthorizedPrincipal, context.CancellationToken);
+        access.VisibleIds(callers.Current, context.CancellationToken);
 }
 ```
 
-Have the store return an empty set for no access and throw on lookup failure. For a different predicate implement `IQueryRowNarrowing.GetPredicate(Type, QueryContext)` returning `ValueTask<LambdaExpression?>`: null means **not applicable**, never “no access”. Test that totals as well as rows exclude another caller's shifts. Scope the underlying producer too, especially for streams; a delivery guard decides on the whole emission, not individual rows.
+Read the caller from `ICurrentPrincipalAccessor.Current`. `QueryContext.AuthorizedPrincipal` is set only when scheme authentication selected a different principal and is `null` otherwise, so do not use it to read the caller. Have the store return an empty set for no access and throw on lookup failure. For a different predicate implement `IQueryRowNarrowing.GetPredicate(Type, QueryContext)` returning `ValueTask<LambdaExpression?>`: null means **not applicable**, never “no access”. Test that totals as well as rows exclude another caller's shifts. Scope the underlying producer too, especially for streams; a delivery guard decides on the whole emission, not individual rows.
 
 ## Recheck access on delivery
 
