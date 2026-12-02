@@ -8,6 +8,7 @@ using Cratis.AI.Common;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Capacity;
+using Cratis.AI.Providers.for_ProviderAwareLanguageModel.given;
 using Cratis.AI.Providers.Pools;
 using Cratis.AI.Providers.Pools.Listing;
 using Cratis.AI.Providers.RateLimiting;
@@ -25,6 +26,8 @@ public class a_pooled_chat_client : Specification
 {
     protected const string Purpose = "Brainstormer";
 
+    readonly CapturingLogger _logger = new();
+
     protected IReadModels _readModels;
     protected IProviderChatClientFactory _factory;
     protected IChatClient _anthropicChat;
@@ -41,6 +44,8 @@ public class a_pooled_chat_client : Specification
     protected IAgentExecution _execution;
     protected ProviderBurn _burn;
     protected WorkInitiation _initiation;
+
+    protected string Logged => string.Join(' ', _logger.All.Concat(_logger.Exceptions.Select(exception => exception.ToString())));
 
     void Establish()
     {
@@ -95,7 +100,7 @@ public class a_pooled_chat_client : Specification
             _recorder = new ProviderRateLimitRecorder(capacities, _commandPipeline, Substitute.For<ISystemExecution>(), new HttpRequestContextAccessor(), TimeProvider.System, options, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance),
             TimeProvider.System,
             options,
-            Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance,
+            _logger,
             initiation: _initiation = new WorkInitiation());
     }
 

@@ -32,6 +32,9 @@ public record AIProviderUsageCredentialBound(string Binding);
 /// </summary>
 internal static class CredentialBinding
 {
+    /// <summary>The fixed origin for Anthropic credentials.</summary>
+    internal const string AnthropicOrigin = "https://api.anthropic.com";
+
     /// <summary>
     /// Checks the completion credential against its current destination.
     /// </summary>
@@ -245,7 +248,7 @@ internal static class CredentialBinding
     {
         AIProviderType.OpenAI or AIProviderType.OpenAICodex when Kind(type, key) == "Subscription" => "https://chatgpt.com",
         AIProviderType.OpenAI => "https://api.openai.com",
-        AIProviderType.Anthropic => "https://api.anthropic.com",
+        AIProviderType.Anthropic => AnthropicOrigin,
         AIProviderType.ZAI when string.IsNullOrWhiteSpace(endpoint.Value) => ZAIProviderClient.DefaultEndpoint,
         AIProviderType.AzureOpenAI or AIProviderType.OpenAICompatible or AIProviderType.ZAI => endpoint.Value,
         _ => string.Empty
@@ -253,7 +256,7 @@ internal static class CredentialBinding
 
     static string UsageTarget(AIProviderType type) => type switch
     {
-        AIProviderType.Anthropic => "https://api.anthropic.com",
+        AIProviderType.Anthropic => AnthropicOrigin,
         AIProviderType.OpenAI => "https://api.openai.com",
         _ => string.Empty
     };

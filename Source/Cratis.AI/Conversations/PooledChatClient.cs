@@ -4,6 +4,7 @@
 using System.ClientModel;
 using System.Net;
 using System.Runtime.CompilerServices;
+using Anthropic.Exceptions;
 using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
 using Cratis.AI.Agents.Skills;
@@ -144,7 +145,7 @@ public sealed class PooledChatClient(
 
                     yield return update;
 
-                    if (!await stream.MoveNext(cancellationToken))
+                    if (!await AdvanceStream(stream, dispatch.ProviderId, cancellationToken))
                     {
                         break;
                     }
@@ -167,6 +168,15 @@ public sealed class PooledChatClient(
     public void Dispose()
     {
     }
+
+    static string? ProviderFailureReason(Exception exception) => exception switch
+    {
+        AnthropicApiException anthropic => $"Provider request failed (HTTP {(int)anthropic.StatusCode}).",
+        ClientResultException { Status: > 0 } clientResult => $"Provider request failed (HTTP {clientResult.Status}).",
+        HttpRequestException { StatusCode: { } status } => $"Provider request failed (HTTP {(int)status}).",
+        AnthropicException or ClientResultException or HttpRequestException => "Provider request failed.",
+        _ => null
+    };
 
     static bool IsTransient(Exception exception) => exception switch
     {
@@ -418,8 +428,6 @@ public sealed class PooledChatClient(
         }
         catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            logger.ChatCallFailed(exception, providerId, purpose);
-
             return await FailedAttempt<T>(exception, provider, model);
         }
         finally
@@ -436,27 +444,38 @@ public sealed class PooledChatClient(
     async Task<PoolAttempt<(T, AIProviderId)>> FailedAttempt<T>(Exception exception, ConfiguredAIProvider provider, ModelName model)
     {
         var providerId = provider.Id;
+        var providerFailure = ProviderFailureReason(exception);
+        if (providerFailure is null)
+        {
+            logger.ChatCallFailed(exception, providerId, purpose);
+        }
+        else
+        {
+            logger.ChatProviderRequestFailed(providerId, purpose, providerFailure);
+        }
+
+        // Vendor text can still guide quota and cooldown decisions, but never becomes a diagnostic.
+        var reason = $"AI provider {providerId} ({provider.Type}, model {model.Value}): {providerFailure ?? exception.Message}";
 
         // A spent quota moves the same messages and options on to the next member and parks this
         // provider until it resets - unless a Claude Code turn may already have run a tool, where
         // replaying the turn elsewhere could repeat its effects.
-        var where = $"AI provider {providerId} ({provider.Type}, model {model.Value})";
         if (IsQuotaExhausted(exception))
         {
             await rateLimitRecorder.Record(providerId, exception.Message);
-            return PoolAttempt<(T, AIProviderId)>.QuotaExhausted($"{where}: {exception.Message}");
+            return PoolAttempt<(T, AIProviderId)>.QuotaExhausted(reason);
         }
 
         // This provider's own credential, plan or model was refused: another member of the pool may well
         // still serve the call, so move on - the reason is kept for when none can.
         if (exception is ClaudeCodeConversationFailed { FunctionInvocationAttempted: false, Kind: ClaudeCodeFailureKind.Authentication or ClaudeCodeFailureKind.Billing or ClaudeCodeFailureKind.InvalidRequest })
         {
-            return PoolAttempt<(T, AIProviderId)>.Rejected(default, $"{where}: {exception.Message}");
+            return PoolAttempt<(T, AIProviderId)>.Rejected(default, reason);
         }
 
         if (!IsTransient(exception))
         {
-            return PoolAttempt<(T, AIProviderId)>.PermanentFailure(default, $"{where}: {exception.Message}");
+            return PoolAttempt<(T, AIProviderId)>.PermanentFailure(default, reason);
         }
 
         if (ProviderRateLimit.IsIndicatedBy(exception.Message) || exception is ClientResultException { Status: (int)HttpStatusCode.TooManyRequests })
@@ -464,7 +483,20 @@ public sealed class PooledChatClient(
             await rateLimitRecorder.Record(providerId, exception.Message);
         }
 
-        return PoolAttempt<(T, AIProviderId)>.TransientFailure($"{where}: {exception.Message}");
+        return PoolAttempt<(T, AIProviderId)>.TransientFailure(reason);
+    }
+
+    async Task<bool> AdvanceStream(StartedStream stream, AIProviderId providerId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await stream.MoveNext(cancellationToken);
+        }
+        catch (Exception exception) when (ProviderFailureReason(exception) is { } reason)
+        {
+            logger.ChatProviderRequestFailed(providerId, purpose, reason);
+            throw new AIChatClientUnavailable(purpose, reason);
+        }
     }
 
     async Task RecordUsage(string? modelId, UsageDetails? usage, AIProviderId providerId)

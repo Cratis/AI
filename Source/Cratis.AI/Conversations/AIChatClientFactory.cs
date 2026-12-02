@@ -195,6 +195,7 @@ public sealed class AIChatClientFactory(
             new AnthropicClient(new ClientOptions
             {
                 ApiKey = credential.Value,
+                BaseUrl = CredentialBinding.AnthropicOrigin,
                 HttpClient = http,
             }).AsIChatClient(),
             modelId));

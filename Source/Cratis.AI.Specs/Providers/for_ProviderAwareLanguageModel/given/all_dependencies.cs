@@ -152,7 +152,7 @@ public class all_dependencies : Specification
 /// </summary>
 public class CapturingLogger : ILogger<ProviderAwareLanguageModel>
 {
-    readonly List<(LogLevel Level, string Message)> _entries = [];
+    readonly List<(LogLevel Level, string Message, Exception? Exception)> _entries = [];
 
     /// <summary>
     /// Gets the fully-formatted messages logged at <see cref="LogLevel.Warning"/> or above.
@@ -166,6 +166,8 @@ public class CapturingLogger : ILogger<ProviderAwareLanguageModel>
     /// </summary>
     public IReadOnlyList<string> All => [.. _entries.Select(entry => entry.Message)];
 
+    public IEnumerable<Exception> Exceptions => _entries.Select(entry => entry.Exception).OfType<Exception>();
+
     /// <inheritdoc/>
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull => null;
@@ -175,5 +177,5 @@ public class CapturingLogger : ILogger<ProviderAwareLanguageModel>
 
     /// <inheritdoc/>
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-        _entries.Add((logLevel, formatter(state, exception)));
+        _entries.Add((logLevel, formatter(state, exception), exception));
 }

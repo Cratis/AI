@@ -30,6 +30,9 @@ internal static partial class PooledChatClientLog
     [LoggerMessage(LogLevel.Warning, "A chat call to AI provider {ProviderId} for the {Purpose} agent failed")]
     internal static partial void ChatCallFailed(this ILogger logger, Exception exception, AIProviderId providerId, LanguageModelPurpose purpose);
 
+    [LoggerMessage(LogLevel.Warning, "A chat call to AI provider {ProviderId} for the {Purpose} agent failed: {Reason}")]
+    internal static partial void ChatProviderRequestFailed(this ILogger logger, AIProviderId providerId, LanguageModelPurpose purpose, string reason);
+
     [LoggerMessage(LogLevel.Warning, "Could not read the capacity of the pool serving the {Purpose} agent - treating every member as available")]
     internal static partial void CouldNotReadChatPoolCapacity(this ILogger logger, Exception exception, LanguageModelPurpose purpose);
 
