@@ -117,7 +117,7 @@ linked_targets_word() {
 }
 unset CDPATH
 cwd_available=1
-cd -- "$1" 2>/dev/null || cwd_available=0
+cd -P -- "$1" 2>/dev/null || cwd_available=0
 physical_cwd="$(pwd -P && printf '.')" || { printf 'E\n'; exit 0; }
 physical_cwd="${physical_cwd%$'\n.'}"
 if [ "$cwd_available" = 0 ]; then
@@ -778,27 +778,41 @@ function nonreader(A, M, n,    i, w, first, read, nexti) {
     }
     return 1
 }
-# Relative operands resolve against every directory the command may run in: each directory an
-# earlier cd or pushd may have left, each also seen through this command's own env -C wrappers.
-function note_link_dirs(    d) {
-    delete LINK_DIR; nlink_dir = 0
-    for (d = 1; d <= ncd; d++) LINK_DIR[++nlink_dir] = CWD[d]
+# Relative operands resolve against every directory the command may run in. A cd or pushd that
+# fails leaves the shell where it was, so every directory reached so far stays a candidate, and
+# each env -C value is applied on its own, chained, lexically and physically.
+function add_link_dir(dir) {
+    if (dir !~ /^\// || (dir in LINK_SEEN)) return
+    LINK_SEEN[dir] = 1; LINK_DIR[++nlink_dir] = dir
 }
-function check_links(A, n,    d, j, dir, seen, count) {
+function raw_directory(w, dir) {
+    if (w ~ /^~(\/|$)/) w = ENVIRON["HOME"] substr(w, 2)
+    if (w == "" || w ~ /[$`*?\[{}]/ || w ~ /^[-+~]/ || w ~ /[\001\003]/) return dir
+    return w ~ /^\// ? w : dir "/" w
+}
+function note_link_dirs(    d) {
+    for (d = 1; d <= ncd; d++) add_link_dir(CWD[d])
+    for (d = 1; d <= nlink_possible; d++) add_link_dir(LINK_POSSIBLE[d])
+    nlink_wrap = 0
+}
+function check_links(A, n,    d, j, dir, count, chained, k) {
     if (ENVIRON["GS_CWD"] == "") return
     count = nlink_dir
+    for (k = 1; k <= count; k++) DIRS[k] = LINK_DIR[k]
     for (d = 1; d <= count; d++) {
-        dir = LINK_DIR[d]
-        for (j = 1; j <= nwrap; j++) dir = literal_directory(WRAP_DIR[j], dir)
-        LINK_DIR[++nlink_dir] = dir
+        chained = DIRS[d]
+        for (j = 1; j <= nlink_wrap; j++) {
+            add_link_dir(literal_directory(LINK_WRAP[j], DIRS[d]))
+            add_link_dir(raw_directory(LINK_WRAP[j], DIRS[d]))
+            chained = literal_directory(LINK_WRAP[j], chained)
+            add_link_dir(chained)
+        }
     }
-    if (nlink_dir == 0) LINK_DIR[++nlink_dir] = ENVIRON["GS_CWD"]
-    for (d = 1; d <= nlink_dir; d++) {
-        dir = LINK_DIR[d]
-        if (dir in seen || dir !~ /^\//) continue
-        seen[dir] = 1
-        check_links_in(A, n, dir)
+    if (nlink_dir > 16 || link_overflow) {
+        report("too many possible working directories to check symbolic links", "run the read from its own directory with literal paths, without chained cd, pushd or env -C")
+        return
     }
+    for (d = 1; d <= nlink_dir; d++) check_links_in(A, n, LINK_DIR[d])
 }
 function check_links_in(A, n, dir,    k, cmd, line, kind) {
     cmd = "bash -c " shell_quote(ENVIRON["GS_LINK_PROGRAM"]) " guard-links " shell_quote(dir)
@@ -2048,6 +2062,15 @@ function change_directory(A, s, n, b,    k, j, w, dir, count, nextdir, seen) {
     delete CWD; ncd = count
     for (j = 1; j <= ncd; j++) CWD[j] = nextdir[j]
     effective_dir = CWD[1]
+    count = nlink_possible
+    for (k = 1; k <= count; k++) add_link_possible(literal_directory(w, LINK_POSSIBLE[k]))
+}
+# Any cd or pushd may fail and leave the shell where it was, so every combination of the
+# changes so far is a directory a later read may run in.
+function add_link_possible(dir) {
+    if (dir in LINK_POSSIBLE_SEEN) return
+    if (nlink_possible >= 17) { link_overflow = 1; return }
+    LINK_POSSIBLE_SEEN[dir] = 1; LINK_POSSIBLE[++nlink_possible] = dir
 }
 function clear_pipeline() {
     if (cwd_depth > 0 && PIPE_SCOPE[cwd_depth]) return
@@ -2336,9 +2359,9 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
                 w = A[s]
                 if (is_assign(w)) { if (protected_config(w)) config_report(); s++ }
                 else if (w ~ /^[0-9]*[<>]/) s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1
-                else if (w == "-C" || w == "--chdir") { WRAP_DIR[++nwrap] = A[s + 1]; s += 2 }
-                else if (w ~ /^--chdir=/) { WRAP_DIR[++nwrap] = substr(w, 9); s++ }
-                else if (w ~ /^-C./) { WRAP_DIR[++nwrap] = substr(w, 3); s++ }
+                else if (w == "-C" || w == "--chdir") { WRAP_DIR[++nwrap] = A[s + 1]; LINK_WRAP[++nlink_wrap] = A[s + 1]; s += 2 }
+                else if (w ~ /^--chdir=/) { WRAP_DIR[++nwrap] = substr(w, 9); LINK_WRAP[++nlink_wrap] = substr(w, 9); s++ }
+                else if (w ~ /^-C./) { WRAP_DIR[++nwrap] = substr(w, 3); LINK_WRAP[++nlink_wrap] = substr(w, 3); s++ }
                 else if (w == "-u" || w == "-S" || w == "--unset" || w == "--split-string") s += 2
                 else if (substr(w, 1, 1) == "-") s++
                 else break
@@ -2457,6 +2480,8 @@ BEGIN {
     for (pass = 1; pass <= 2; pass++) {
         delete queue; delete QUEUE_DIR; delete QUEUE_COUNT; queued = 0; qi = 0; delete seen; reports = ""
         delete CWD; ncd = 1; nwrap = 0; CWD[1] = ENVIRON["GS_CWD_FALLBACK"]; effective_dir = CWD[1]
+        delete LINK_DIR; delete LINK_SEEN; nlink_dir = 0; nlink_wrap = 0
+        delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; add_link_possible(CWD[1])
         nheredoc = 0; hd_shell = 0; hd_interp = 0; INLINE = 0; INLINE_HIT = interpreter_hit(CMD) != ""; commands = 0; complex = 0; simple_ok = 1; TAINT = ""
         enqueue(CMD)
         while (qi < queued) { qi++; tokenize(queue[qi]) }
