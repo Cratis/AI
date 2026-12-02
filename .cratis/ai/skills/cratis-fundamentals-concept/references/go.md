@@ -196,7 +196,7 @@ func (id *CustomerID) UnmarshalText(data []byte) error {
 
 - **SQL (UUID only):** forward `func (id CustomerID) Value() (driver.Value, error) { return concepts.UUID(id).Value() }` and `func (id *CustomerID) Scan(src any) error { return (*concepts.UUID)(id).Scan(src) }`. `Value` writes canonical text, zero included, never NULL. `Scan` accepts dashed text or exactly 16 RFC-order bytes and rejects NULL: use `sql.Null[CustomerID]` or a pointer for a nullable column, and read a SQL Server `uniqueidentifier` as text. The other shared scalars have no SQL codecs.
 - **Other UUID libraries:** a 16-byte RFC-order UUID type converts with a plain type conversion in both directions; no bytes are reordered.
-- **Legacy .NET text:** `concepts.ParseDotNetGUID(text)` accepts the other .NET GUID text forms and returns a `concepts.UUID`. Use it only to import an existing .NET text contract, never from the forwarding codecs, and bound the input length first: it has no length cap.
+- **Legacy .NET text:** `concepts.ParseDotNetGUID(text)` accepts the other .NET GUID text forms and returns a `concepts.UUID`. Use it only to import an existing .NET text contract, never from the forwarding codecs, and bound the input length first: it has no length cap. Empty or rejected input returns `UUID{}` and an error, so check `err` first. A valid all-zero input succeeds with the all-zero UUID, and in the legacy forms some components that hold nothing but a `+` or `0x` prefix read as zero, so then check `IsZero()` as in Validating decoders before you use the result as an identity.
 
 ## Recognize and check
 

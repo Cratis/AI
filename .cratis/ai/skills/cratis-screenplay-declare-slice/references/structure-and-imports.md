@@ -38,7 +38,7 @@ time zone "Europe/Oslo"
 | `module <Name>` | Features, free screens, templates, forms, examples | Sets the first address segment. Accepts `description`, `documentation`, `purpose`, `provide`, `available`, `authorize`, `depends on`. |
 | `feature <Name>` | Slices, nested features, free screens, examples | Features nest to any depth; each level adds an address segment. Same members as a module. |
 | `slice <Type> <Name>` | The declarations of one unit of behavior | `<Type>` is `StateChange`, `StateView`, `Automation` or `Translate`. |
-| `depends on <Module[.Feature]>` | — | Authoring metadata, one target per line. Naming itself, an ancestor or a descendant warns (`PLAY0554`). |
+| `depends on <Module[.Feature]>` | — | Authoring metadata, one target per line. Naming itself, an ancestor, a descendant or a target that does not resolve warns (`PLAY0554`); a target that matches more than one container warns `PLAY0198`. See Declared dependencies below. |
 | `shows event <Path>` / `shows readmodel <Path>` | — | Slice member. Draws a linked copy of another slice's event or read model on this slice of the board. Presentation only. |
 
 Write slices in story order, one whole slice after another, never grouped by kind: the slice that records a fact comes before the slices that project it, react to it or read a view built from it. The compiler reads the model as a timeline (modules in order, a feature's own slices before its sub-features) and reports a consumer placed before its producer as `PLAY0516` (information). Move the slice, or keep the order when the story really runs that way and say why. `PLAY0517` marks a group whose members depend on each other, which no reordering fixes; check whether the group is one slice split in two.
@@ -46,6 +46,24 @@ Write slices in story order, one whole slice after another, never grouped by kin
 An address is `Module.Feature[.SubFeature].Slice.Declaration`. Addresses, not file paths, identify declarations, so moving a file never renames anything.
 
 `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`, design and layout declarations belong to the application root, not to a slice. A `type` inside a slice is an unknown construct (`PLAY0029`).
+
+### Declared dependencies
+
+`depends on` is optional metadata that records intended coupling. It does not control execution or ordering, and it does not change the executable model, its revisions or its identities. It is still source text, so editing it changes the MCP source revision like any other edit.
+
+- **Resolution.** A bare name searches the declaring container's siblings, then each ancestor's siblings, then root modules, and the nearest match wins: a nearer feature with the same name hides a module. A bare name never finds a feature inside another module. A dotted name matches any container whose address ends with it, so write enough segments to name one container: `<Module>.<Feature>`, and more nesting segments when that is still ambiguous (`PLAY0198`). A full address gets no priority over a longer address that ends with it: if `Billing.Invoices` is both a feature's full address and the end of `Sales.Billing.Invoices`, no dotted spelling names the shorter one alone; only a bare `Invoices` written in another feature of `Billing` reaches it. Otherwise rename a container.
+- **Coverage.** The check runs only for a module or feature that declares at least one dependency. That container's own list must then cover every counted reference leaving it, including references from its descendant features:
+  - event triggers;
+  - read-model reads;
+  - events used by projections, reducers, unique constraints and concurrency event lists;
+  - commands invoked by reactions, screen actions and forms;
+  - queries a screen shows or a form populates from, and screens it navigates to.
+
+  Only references written inside slices are counted; forms declared directly on a module are not. References to events owned by an imported bounded context are never counted, whichever construct uses them.
+
+  The `shows event` and `shows readmodel` slice placements are presentation and are not counted. Neither are specifications. References into the container itself or an ancestor's own slices are ignored. A module target covers all its features. Uncovered references whose producer is unambiguous are grouped by producer module, and each group gives one `PLAY0552` at the container header; a reference whose producer is ambiguous stays provisional and does not warn.
+- **Lists are independent.** A parent's list never satisfies a child's list, and a child's never satisfies the parent's. Complete the child's list, or remove it to stop the child's own check. That stops only the child's check: the parent is checked only if it declares its own dependencies (its check already counts the child's references), and every other container with a list is still checked.
+- Removing every `depends on` line from a container stops its check, and also drops the record of intended coupling. Prefer correcting the list.
 
 ## Imports and how a model is loaded
 

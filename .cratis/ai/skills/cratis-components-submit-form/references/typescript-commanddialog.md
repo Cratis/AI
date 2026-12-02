@@ -4,6 +4,7 @@
 
 - Transform before executing
 - Confirm before executing
+- Submit from outside the dialog
 - Yes and No buttons
 - Several steps
 - Stepper layout and styling
@@ -46,6 +47,16 @@ export const SiteDialogs = () => (
 
 In an app that opens dialogs with `useDialog`, render the `useDialog` wrapper inside `DialogComponents`, usually registered once at the app root.
 
+Any answer other than `true` skips execution without calling a result callback. A throw or rejection also skips it and is reported through `onException`, or logged when there is none.
+
+## Submit from outside the dialog
+
+On `CommandDialog` and `StepperCommandDialog`, `formRef.current?.execute()` runs the dialog's own submission, the one its confirm button runs: `onBeforeExecute`, `confirmBeforeExecute`, the command, the result callbacks, and the close on success. Do not close the dialog again afterwards.
+
+The promise resolves with the command result when the command ran. When it did not run (a declined or failed confirmation, values changed while pending, a submission already running, or a close being decided) it resolves with a result whose `isSuccess` is `false` and that carries no errors. Always check `isSuccess`.
+
+On a standalone `CommandStepper`, `formRef` reaches the inner `CommandForm`, so `execute()` skips the stepper's `onBeforeExecute` and `confirmBeforeExecute`. Use the stepper's Submit button instead.
+
 ## Yes and No buttons
 
 Use `buttons={DialogButtons.YesNo}` when the dialog asks a question and has no fields to review; keep the default OK and Cancel for a form.
@@ -85,7 +96,16 @@ Use `StepperCommandDialog` in a dialog and `CommandStepper` on a page. Give each
 </CommandStepper>
 ```
 
-A conditional step is `{needsBilling && <StepperPanel header="Billing">…</StepperPanel>}`; hiding it keeps its values and the command's rules for them. On `CommandStepper`, `showNavigation={false}` hides the whole built-in footer, Submit included, and `showSubmit={false}` hides only Submit; labels fall back to the provider's stepper messages.
+A conditional step is `{needsBilling && <StepperPanel header="Billing">…</StepperPanel>}`; hiding it keeps its values and the command's rules for them.
+
+Step rules:
+
+- Each element child is one step; a fragment around several panels is one step.
+- A step's fields are found in its panel's element tree; a field that a custom component renders internally does not count for that step.
+- Next (or a header, with `linear` off) is refused while the current step shows field errors. These are displayed errors, not missing values: under blur validation an untouched blank field does not block it, unless `validateOnInit` is set.
+- Moving back is always allowed. With `linear` (the default) headers are not clickable. `onChangeStep` reports an accepted move.
+- `StepperCommandDialog` hides Submit until the last step and a valid form, and offers no footer Cancel unless `showCancel` is set.
+- `CommandStepper` shows Submit on the last step, disabled while the form is invalid or busy, or while any step shows field errors. On `CommandStepper`, `showNavigation={false}` hides the whole built-in footer, Submit included, and `showSubmit={false}` hides only Submit; labels fall back to the provider's stepper messages.
 
 ## Stepper layout and styling
 

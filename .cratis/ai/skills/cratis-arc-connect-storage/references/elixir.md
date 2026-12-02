@@ -86,7 +86,7 @@ A watch invalidates the collection, not just matching IDs; rerun the scoped sele
 
 ## Override placement only when necessary
 
-For simple overrides, `database_resolver: Dispatch.Databases` implements `Cratis.Arc.MongoDB.DatabaseNameResolver.resolve(tenant, options)` (handle nil); `server_resolver: Dispatch.Servers` implements `Cratis.Arc.MongoDB.ServerResolver.resolve(options)`. For tenant-specific servers or rotating identities, add this option inside `mongodb:`:
+For simple overrides, `database_resolver: Dispatch.Databases` implements `Cratis.Arc.MongoDB.DatabaseNameResolver.resolve(tenant, options)` and returns the database name. `options` is the `Cratis.Arc.MongoDB.Options` struct, not a keyword list: read `options.database`, and return it unchanged when `Cratis.Arc.Tenancy.default?(tenant)` is true (`nil`, `""`, or `"Default"` or `"[notset]"` in any letter case); `server_resolver: Dispatch.Servers` implements `Cratis.Arc.MongoDB.ServerResolver.resolve(options)`. For tenant-specific servers or rotating identities, add this option inside `mongodb:`:
 
 ```elixir
 connection_resolution: [
@@ -97,7 +97,14 @@ connection_resolution: [
 ]
 ```
 
-Both slots default to `:default`; connection applies first, then identity. A resolved database replaces tenant suffixing. Templates accept `:database` and `:connection_string` with `{tenant}` (`Default` if unset), `{storage}` and `{purpose}`; missing substitutions fail. HTTP POST sends storage `MongoDB`, purpose `Runtime` or `Schema`, and `scope.tenant`; `timeout:` defaults to 10000 ms. Return 200 with the chosen `connectionString`, `database`, `identity` or `expiresAt` fields, or 204 for unchanged. Keep endpoint credentials separate from database credentials. Alternatively implement `Cratis.Arc.MongoDB.ConnectionResolver.resolve/1`, e.g. `def resolve(%{scope: %{"tenant" => t}}), do: {:ok, %Cratis.Arc.MongoDB.ResolvedConnection{database: "dispatch-" <> t}}`. Cache duration defaults to 300 seconds; answers are keyed by purpose and tenant, refreshed ahead of expiry and invalidated on authentication rejection. Schema purpose selects permissions, not a migration.
+Both slots default to `:default`; connection applies first, then identity. A resolved database replaces tenant suffixing. Templates accept `:database` and `:connection_string` with `{tenant}` (`Default` for the default tenant), `{storage}` and `{purpose}`; missing substitutions fail. HTTP POST sends storage `MongoDB`, purpose `Runtime` or `Schema`, and `scope.tenant`; `timeout:` defaults to 10000 ms. Return 200 with the chosen `connectionString`, `database`, `identity` or `expiresAt` fields, or 204 to leave this slot unchanged. Keep endpoint credentials separate from database credentials. For rules a template cannot express, set `connection: Dispatch.Connections` to a module implementing `Cratis.Arc.MongoDB.ConnectionResolver.resolve/1`. It receives `%{storage: "MongoDB", purpose: :runtime | :schema, scope: %{"tenant" => t}}` (`t` is `"Default"` for every default tenant: unset, empty, `Default` or `[NotSet]` in any case) and returns `{:ok, %Cratis.Arc.MongoDB.ResolvedConnection{...}}`, `:unchanged` (this slot changes nothing; the identity slot still runs) or `{:error, reason}`. A resolved database applies to the default tenant too, and a database from the identity slot wins over one from the connection slot. Only when neither slot returns a database does the database-name resolver choose it. So the `:unchanged` clause below keeps the bare `database:` name for the default tenant only if the identity slot returns no database for it and the database-name resolver returns the base name:
+
+```elixir
+def resolve(%{scope: %{"tenant" => "Default"}}), do: :unchanged
+def resolve(%{scope: %{"tenant" => t}}), do: {:ok, %Cratis.Arc.MongoDB.ResolvedConnection{database: "dispatch-" <> t}}
+```
+
+Cache duration defaults to 300 seconds; answers are cached per purpose and tenant. Nothing refreshes in the background. Without a returned expiry, the next lookup resolves again once the cache duration passes. With `expiresAt`, the expiry replaces the cache duration: the next lookup from one minute before the earliest returned expiry resolves again. A MongoDB authorization or authentication error (code 13 or 18) from an Arc write or index call (`insert`, `insert_many`, `save`, `update`, `update_many`, `delete`, `delete_many`, `create_index`) drops the cached answer. Read failures, for example from `find` or `count`, do not drop it, and neither does an unreachable server. Pass `purpose: :schema` to `collection/3` (for example before creating indexes) so a configured resolver can return a more privileged identity; the flag itself grants no permissions and runs no migration.
 
 ## Test against a real server
 

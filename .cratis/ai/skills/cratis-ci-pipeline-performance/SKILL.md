@@ -1,6 +1,6 @@
 ---
 name: cratis-ci-pipeline-performance
-description: Use when a GitHub Actions workflow in a Cratis repository is slow, waits for runners, wastes runner minutes or keeps failing, rerunning or cancelling, or before adding a cache, shard, path filter, concurrency group, runner label or shared Cratis workflow to speed one up. Also when pull-request CI should run only the .NET tests a change can reach with `cratis affected` (rollout, committed coverage maps, full-run triggers and mapped paths). Not for checking whether an expected run passed (use `cratis-engineering-ci-gates`), application runtime performance (use `cratis-performance-review`) or release labels and notes (use `cratis-platform-prepare-release-pr`).
+description: Use when a Cratis GitHub Actions workflow is slow, waits for runners, wastes runner minutes or keeps failing, rerunning or cancelling, or to stop Publish runs cancelling or dropping releases as merges cluster, or before adding a cache, shard, path filter, concurrency group, runner label or shared Cratis workflow. Also when pull-request CI should run only the .NET tests a change can reach with `cratis affected` (rollout, coverage maps, full-run triggers, mapped paths). Not for whether an expected run passed (use `cratis-engineering-ci-gates`), app runtime speed (use `cratis-performance-review`), release labels and notes (use `cratis-platform-prepare-release-pr`) or recovering a failed or missing release (use `cratis-release-notes`).
 license: LICENSE
 ---
 
@@ -31,7 +31,8 @@ Prefer thin callers of shared actions and workflows. Private repositories use sh
 | Did this change's run pass; watch it by head SHA | `cratis-engineering-ci-gates` |
 | The application, not the pipeline, is slow | `cratis-performance-review` |
 | Release label and publishable pull request description | `cratis-platform-prepare-release-pr` |
-| A release ran wrongly or was lost | `cratis-release-notes` |
+| Publish runs cancel or replace each other and drop releases; diagnose and prevent it | This skill |
+| Recover a release that already ran wrongly, failed or went missing | `cratis-release-notes` |
 | Release assurance | `cratis-governed-release-methodology` |
 
 Follow the `github-actions` rule (engineering profile) for timeouts, concurrency,
@@ -132,7 +133,7 @@ The CI mechanisms here are not application SDK APIs. Examples use illustrative n
 | Control | What, when |
 | --- | --- |
 | `concurrency.group` + `cancel-in-progress` | Cancel superseded verification; true only for pull requests |
-| `concurrency.queue: max` | Release and publish groups: keep every pending run in order; omit `cancel-in-progress` |
+| `concurrency.queue: max` | Release and publish groups: keep up to 100 pending runs in order; omit `cancel-in-progress` |
 | `timeout-minutes` | Every job, sized to its tier, so a hang cannot hold a runner for hours |
 | `needs` + `if: always()` | The required aggregator inspects every direct dependency's result |
 | `on.<event>.paths` / `paths-ignore` | Only on workflows that are not required checks; required ones skip jobs instead |

@@ -35,8 +35,8 @@ A successful parse does not show that a kernel is reachable or that the identity
 
 | Field of the frozen `ChronicleConnectionOptions` | Value |
 |---|---|
-| `host` | Host name, IPv4 address, or IPv6 address without its brackets |
-| `port` | Defaults to `DEFAULT_PORT` (`35000`) |
+| `host` | Host name, IPv4 address, or IPv6 address without its brackets. The parser preserves case, a trailing dot, and Unicode or punycode spelling. Comparing `host` strings checks spelling, not DNS equivalence |
+| `port` | An `int`, defaulting to `DEFAULT_PORT` (`35000`). Leading zeros are accepted and dropped: `:035000` gives `35000` |
 | `client_id`, `client_secret` | Percent-decoded. Absent credentials yield `DEVELOPMENT_CLIENT_ID` and `DEVELOPMENT_CLIENT_SECRET` |
 | `tls` | Always `True` |
 | `skip_tls_validation` | `True` unless `skipTlsValidation=false`; the certificate is then accepted unverified |

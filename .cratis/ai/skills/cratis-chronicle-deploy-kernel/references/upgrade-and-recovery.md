@@ -3,6 +3,7 @@
 ## Contents
 
 - Choose the upgrade shape
+- Cross major versions
 - Roll out a multi-node upgrade
 - When a new node does not come up
 - Back up and restore
@@ -37,6 +38,31 @@ cluster.
 Always take a restorable backup first. A starting node may migrate the storage
 schema, and there is no schema downgrade: the only way back is a restore.
 Reverting the image does not undo storage writes.
+
+## Cross major versions
+
+Skipping majors is allowed, but the work is every boundary in between, so
+read each major's upgrade notes in order before starting. Compile-time changes
+accumulate and are fixed once against the target. Stored-state changes are
+ordered and still apply when skipped: 6 → 7 (observer keys), 10 → 11 (job
+state) and 13 → 14 (read-model and event-type layout). Across any of them,
+take a backup you have restored from at least once, and rehearse the whole
+path on a copy of production data, not on an empty database.
+
+- Crossing 10 → 11 leaves in-flight job state unreliable. Let jobs whose
+  completion matters finish first.
+- Do not land on 14.0.0 or 17.0.0. If your target is major 14 or 17, use
+  14.0.1 or 17.0.1; they are not stops you must make on the way past.
+- Compatibility runs one way and only within a major: the release gate checks
+  each kernel's wire contract against the first stable release of every
+  earlier minor of its major. It compares contracts; it does not run old
+  clients. A newer client against an older kernel is not checked, so upgrade
+  the kernel first or with its clients. Excluded releases are not covered: 16.x before
+  16.45.0, 17.0.0 and 18.4.0. Across a major there is no guarantee. One
+  boundary was documented as compatible (8 → 9), but do not rely on that:
+  upgrade the kernel and its clients together across a major. 16 → 17 and
+  17 → 18 change the wire contract. The TypeScript client has its own version
+  line, so test it against the kernel version you run.
 
 ## Roll out a multi-node upgrade
 
@@ -76,7 +102,7 @@ migrated on first access, while the cluster is serving.
 | `DatabaseMigrationIncomplete` | An object already exists but migrations are still pending | Restart once. If it repeats, repair the schema from a backup and verified evidence; do not delete migration history |
 | A startup step reports exhausted retries | The node could not reach its siblings | Check the silo and gateway ports between nodes and that no other node is restarting |
 | A startup step reports an incompatible release, or `Unable to resolve type alias` | Old and new versions cannot share a cluster | Roll the new node back, stop every node, then start the new version |
-| Live but never ready on a single node | Another kernel holds the single-writer lease on the same storage | Stop the other kernel; do not run two single-node kernels on one store |
+| Live but never ready on a single node | Another kernel holds the single-writer lease on the same storage | Stop the other kernel; do not run two single-node kernels on one store. If the platform starts the replacement before stopping the old instance, enable lease standby ([Start-before-stop rollouts](configuration.md#start-before-stop-rollouts-of-a-single-node)) |
 
 ## Back up and restore
 

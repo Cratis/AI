@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-expose-query
-description: Use when exposing a read model through Arc as a snapshot or live query, choosing its result shape, or extending query execution. Not for implementing writes, paging an existing query, writing query specs, or diagnosing a stalled live subscription.
+description: Use when exposing a read model through Arc as a snapshot or live query, choosing its result shape or read-after-write consistency, or extending query execution. Not for writes, paging an existing query, query specs, or a stalled live subscription.
 ---
 
 # Expose a read model as a query

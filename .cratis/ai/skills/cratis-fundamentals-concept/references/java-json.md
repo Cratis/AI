@@ -52,7 +52,7 @@ A concept is written as its bare value and read back through the concept's own c
 - JSON `null` reads as `null`; a list of concepts is a list of bare values, `null` elements kept.
 - Construction order: the canonical constructor of a one-component Java record, then a public static `of(value)`, then a public single-argument constructor. A private constructor with a public static `of(value)` works. In a named Java module, open the concept's package to reflection.
 - A concept used as a map key is written as the value's text. `new ConceptsModule(ConceptKeyFormat.EMBEDDED_JSON)` writes the key as compact JSON instead, as the .NET serializer does for dictionaries (a string key then carries its quotes), and still reads plain keys. Module discovery always uses the plain form.
-- Payloads shared with .NET differ in a few spellings: a `Byte` is signed, whole floating-point numbers keep `.0`, and timestamps keep nanoseconds.
+- Payloads shared with .NET are not identical. A JVM `Byte` holds -128 to 127, a .NET `byte` 0 to 255. Whole floating-point numbers keep `.0`. An `OffsetDateTime` keeps up to nine fraction digits where .NET keeps seven, while `LocalTime` and `TimeSpanModule` `Duration` values are truncated to 100 ns on write. Quotes inside an embedded-JSON key are escaped as `\"` where .NET usually writes `\u0022`. Never compare shared payloads as raw text or as parsed JSON trees: decode both sides into values, embedded-JSON keys included, and compare those under the agreed contract.
 
 ## Module catalog
 
@@ -94,7 +94,8 @@ var shape = mapper.readValue(json, Shape.class);
 - Every superclass of your own is a target too, so a member declared as the base class resolves the same way.
 - Annotate only concrete classes: not an interface, an abstract class, an enum or a concept.
 - One module per mapper: a second `DerivedTypesModule` replaces the first, so put every family in the same registry. `DerivedTypes.EMPTY` registers nothing.
-- A missing `_derivedTypeId` reads as `null`. An unknown, `null` or non-text identifier fails, and so does writing an annotated class that is not in the registry.
+- Reading checks the declared type. When it has a derived class in the registry and no Jackson type information (`@JsonTypeInfo` or default typing) applies, a missing `_derivedTypeId` reads as `null` and an unknown, `null` or non-text identifier fails. Any other declared type gets plain Jackson handling, so reading it as an interface or abstract class fails unless your own Jackson setup handles it.
+- Writing checks the runtime class. A registered class written by runtime value adds `_derivedTypeId` to its object, whatever the declared type, `Object` included; one whose body is not a JSON object fails to write. A writer fixed to an interface type is not covered. An annotated class that is not in the registry fails to write when it is assignable to a type that has a derived class in the registry. Any other class is written by plain Jackson, without `_derivedTypeId`.
 - Property naming, creators and custom serializers of the body stay Jackson's. Serialize by runtime value (`writeValueAsString(value)`).
 - Query the registry with `derivedTypeFor(target, new DerivedTypeId(id))`, `targetTypeFor(type)`, `isDerivedType(type)`, `hasDerivatives(type)` and `getTypesWithDerivatives()`.
 

@@ -218,6 +218,8 @@ if (!completion.isSuccess) throw new Error('Observer did not complete');
 const order = await store.readModels.findInstanceById(Order, orderId);
 ```
 
+In an Arc application these are different tools (see `cratis-arc-expose-query`). `ChronicleReadConsistency.Immediate` is a read mode only for passive model-bound projections; it is rejected for active ones. A command's `completionTimeoutMs` opts it into waiting for observer completion after the append; the wait also blocks on observers that do not handle the appended events.
+
 For a readiness barrier, start consuming the watcher, await `watcher.subscribed` before appending and `watcher.dispose()` in `finally`. `resume: true` reconnects but does not replay missed updates; registering an `onResubscribed` callback also enables resume. `maxBuffered` sets a fail-on-overflow limit rather than default backpressure.
 
 ## Operate

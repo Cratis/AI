@@ -66,9 +66,23 @@ never in the script text.
 Run the [write preflight](command-effects.md#preflight-for-a-write) before any command below that
 changes the store. A prompt or `--yes` is not authority to mutate a live store.
 
-`chronicle jobs stop` and `resume` report kernel refusals and exit nonzero. The terminal Workbench also reports refusals.
-Inspect the job again; resume can be refused for missing, concluded, unpersisted
-or otherwise unresumable work. Do not repeat it without understanding the reason.
+`chronicle jobs stop` and `resume` exit nonzero when the kernel refuses (5, or
+3 when a stop could not be made durable); they never report success for a
+refused request. The terminal Workbench also reports refusals. A job that does
+not exist when the request is validated, including a completed job whose record
+was removed, fails both commands with exit 3 and "Job does not exist." Stop
+names its refusal reason: a job not found (it vanished after validation), a
+concluded job (a `Failed` one is reported as not found) or a job that is not
+running. Resume has one generic refusal, "nothing took the job forward" (exit
+5), and it is not a diagnosis: a never-prepared or `Failed` job, or one that
+vanished after validation, causes it, and so can a pending drain, a refused or
+failed admission check, or a failed state write. Resuming a completed job whose
+record is still retained is accepted and exits 0.
+
+In a script, let these exit codes fail the step; an earlier status read does not
+replace the command's answer. After exit 0, read the status with
+`jobs get <id> -o json` before relying on it. Do not repeat a refused command
+without understanding the reason.
 
 `cratis chronicle jobs delete <JOB_ID>` is destructive
 and irreversible: retained job state is removed. Before confirmation it names

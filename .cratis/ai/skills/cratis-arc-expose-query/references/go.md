@@ -56,7 +56,7 @@ Query options (`queries.Register` and `queries.RegisterObservable`):
 | `WithValidator[A](v)`, `WithScopedValidator[A](factory, keys...)` | Validation of the bound arguments |
 | `WithoutModelValidation[A]()` | Skips the argument model's declared validation |
 | `WithRenderer[A, Q, R](factory, keys...)` | A renderer for this query only |
-| `WithCollectionIdentity[A, T](extract)` | Item identity for delta transfer |
+| `WithCollectionIdentity[A, T](extract)` | Overrides the server's item identity only; the JSON still needs a conventional `id` for the JavaScript client to apply replacements |
 | `WithEnumerable[A]()` | Observable only: reject ordinary snapshots even with a current value |
 | `WithExcludeFromDiscovery[A](true)` | Omits from discovery; not an access control |
 | `WithDescriptor[A](metadata.Query{...})` | A complete explicit descriptor, for migrations |
@@ -135,7 +135,7 @@ Never share caller-specific state across tenants. Treat values as immutable afte
 
 The performer runs once per subscription, after admission. `waitForFirstResult=true` (text `true`, not `1`) with `waitForFirstResultTimeout=<seconds>` waits for the first value; default wait 30 seconds, capped by `MaximumWait`; 408 when it expires. Transports: `Accept: text/event-stream` or a WebSocket upgrade on the route, and the hub at `/.cratis/queries/ws` or `/.cratis/queries/sse`. `Observable.AllowedOrigins` in the host options lists additional exact origins for WebSocket.
 
-See [MongoDB and live hosting](go-live.md) for storage-backed observations, transfer modes and load limits. For delta transfer, give items an identity with an `arc:"identity"` field or `WithCollectionIdentity`; for optional change hints emit `queries.ObservedCollection[T]` from an `observable.Source[queries.ObservedCollection[T]]`.
+See [MongoDB and live hosting](go-live.md) for storage-backed observations, transfer modes and load limits. For delta transfer, the server keys each item by its exported `ID` or `Id` field (declared on the item or promoted from an embedded struct), or by the key `WithCollectionIdentity` extracts; the JavaScript client matches change-set items by the JSON `id` property, so that property must hold the same value. `WithCollectionIdentity` changes only the server's key; it does not rename JSON. For a generated observable collection whose item has a conventional `ID`/`Id`, the generator requires exactly one such field (embedded and JSON-hidden ones count), declared directly on the item and serialized as `id` (tag it `json:"id"`, without `omitempty` or `omitzero`); it rejects any other layout. When it emits TypeScript proxies, that `id` must also be a non-nullable scalar (string, number, UUID or enum). Without an `id` property the client can still drop a removed item whose JSON is unchanged, but cannot match replaced items reliably. A collection without a server identity always receives full snapshots, in every transfer mode. For optional change hints emit `queries.ObservedCollection[T]` from an `observable.Source[queries.ObservedCollection[T]]`.
 
 ## Filters, renderers, interceptors and guards
 

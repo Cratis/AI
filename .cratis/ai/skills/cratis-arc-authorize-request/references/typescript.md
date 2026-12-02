@@ -77,6 +77,8 @@ builder.addAuthorizationCommandFilter(CommandGate).addAuthorizationQueryFilter(Q
 
 Alternatively use discovered classes marked `@authorizationCommandFilter()` or `@authorizationQueryFilter()`. The blanket filters above also deny anonymous operations; explicitly account for any intended exceptions.
 
+To limit a gate to some operations, match `operationName` exactly. It is the declared namespace and the name joined with a dot, skipping an empty part; a model-bound query's name includes its read-model class. Query introspection shows it as `fullyQualifiedName`; command introspection shows `namespace` and `name` separately, so join them. For example, a command without a namespace is `AcknowledgeShift`, and the query `byName` on read model `Item` is `Item.byName`. Deny when `operationName` is absent, as it may be on a manually built context. Never infer the operation from the `command`/`query` input. Register a filter token in one group per operation kind: a token in both the authorization and the pipeline group for commands, or for queries, makes `build()` throw.
+
 ## Guard ongoing delivery
 
 Admission at subscription is not a continuing entitlement. Register a scoped service in the server options and include its token in `query.observableEmissionGuards`. For example, with an application lookup that checks the current entitlement for the indicated query and input:

@@ -66,7 +66,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Event sequence | Read one other sequence instead of the event log (for example an inbox), by exactly the id the appends use. Sequences never merge: append every mapped event type there (the same type appended elsewhere never reaches it), or use one projection per sequence. |
 | Passive | Compute on read, store nothing; event-source-id key only. |
 | NotRewindable | Mark the definition as non-rewindable; this flag alone does not prevent observer replay. |
-| Container name | Store under an explicit collection or table name. Changing it for an existing read model is refused unless done as a coordinated migration. |
+| Container name | Store under an explicit collection or table name. Changing it for an existing read model, even only its casing, makes ordinary registration reject the client's whole read-model batch. To change it on purpose, update the definition with the kernel's `UpdateDefinition` operation, then deploy matching clients; no data is moved or rebuilt. |
 | Initial values | Starting defaults, captured once in the definition, not a callback per event. Every new instance starts from them, also when child events reached it first; event mappings apply on top. Prefer them to a constant set by one creating event, which misses instances other events create. They never fill a Children collection. |
 | AutoMap / NoAutoMap | AutoMap is on and copies same-named properties; NoAutoMap limits a scope or one property to explicit mappings. |
 | NotProjected | The property is filled by the query, not by the projection. |

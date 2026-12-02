@@ -39,7 +39,7 @@ Where proxies carry `part`, pass the proxy (class or instance) to an availabilit
 | `@cratis/arc.react/availability` | `AvailabilityProvider`, `RequireAvailable`, `useIsAvailable`, `useAvailableItems`, `useAvailability`. |
 | `@cratis/arc.react/messaging` | `MessengerScope`, `useMessenger`, `useOnMessage`, `useSendMessage`. |
 | `@cratis/arc.react/slices` | `useSliceContext`, `Slice`, `withSliceLocation`, `useRegisterSliceLocation`, `SliceLocation`. |
-| `@cratis/arc.react/applicationContext` | `useApplicationContext`, `useContributeApplicationContext`, `ApplicationContextContributor`, `useApplicationContextStore`, `useRegisterScope`. |
+| `@cratis/arc.react/applicationContext` | `useApplicationContext`, `useContributeApplicationContext`, `ApplicationContextContributor`, `useApplicationContextStore`, `useRegisterScope`, `ApplicationContext` (store for use outside React), `sliceMarkerAttributes`, `SliceMarker`. |
 | `@cratis/arc.vite/slices` | `SliceLocationPlugin` (build time). |
 | `@cratis/arc` | `Globals`, `ObservableQueryTransferMode`. |
 | `@cratis/arc/queries` | `QueryTransportMethod`, `QueryHttpMethod`, `lengthBasedQueryHttpMethod`, `resetQueryHttpMethodResolution`, `PollingOptions`. |

@@ -37,7 +37,7 @@ On `/.cratis/queries/ws`, `Connected.payload` is the physical connection ID, not
 {"type":"Unsubscribe","queryId":"probe","revision":2}
 ```
 
-Match `QueryResult`, `Unauthorized` or `Error` by `queryId` and `revision`. When `supportsSubscriptionRevisions` is advertised use increasing positive safe integers for each ID; replaying revision 1 after revision 2 must not reopen it. `Ping`/`Pong` carry timestamps, not data; compare idle traffic to `Connected.keepAliveIntervalMs`.
+Match `QueryResult`, `Unauthorized` or `Error` by `queryId` and `revision`. When `supportsSubscriptionRevisions` is advertised use increasing positive safe integers for each ID; replaying revision 1 after revision 2 does not reopen it while the host keeps the cancellation record (up to two minutes and 1024 cancelled IDs per connection); after that, it can. `Ping`/`Pong` carry timestamps, not data; compare idle traffic to `Connected.keepAliveIntervalMs`.
 
 For the SSE hub keep GET `/.cratis/queries/sse` open. POST JSON to its `/subscribe` control, e.g. `{"connectionId":"<Connected.payload>","queryId":"probe","revision":1,"request":{"queryName":"Dispatch.DeliveryRun.Active"}}`. POST `{"connectionId":"<Connected.payload>","queryId":"probe","revision":2}` to `/unsubscribe`. Use the connection owner's credentials. For both hubs the subscription request takes string argument values and optional `page`, `pageSize`, `sortBy`, `sortDirection` (not the QUERY-body shape).
 

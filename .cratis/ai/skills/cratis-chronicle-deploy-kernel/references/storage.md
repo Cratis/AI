@@ -35,7 +35,7 @@ SQL Server storage.
 
 | Other setting | Default | Meaning |
 | --- | --- | --- |
-| `storage.databaseNamePrefix` | empty | Prefix on every MongoDB database name, to share a server between environments. MongoDB only |
+| `storage.databaseNamePrefix` | empty | Prefix on every MongoDB database name the kernel derives (not on a name from connection resolution), to share a server between environments. Decide it before the first start: changing it later selects different databases and moves no data. MongoDB only |
 | `storage.systemDatabaseName` | `_system` | Name of the System event store's MongoDB databases. MongoDB only; same on every node |
 | `storage.schema` | the user's default schema | SQL schema that holds the kernel's tables. PostgreSQL and SQL Server |
 | `storage.createIfMissing` | `true` | Whether the kernel creates missing databases and schemas. Set `false` when the platform provisions them |
@@ -85,6 +85,38 @@ A name too long for the engine is shortened with a hash suffix and recorded;
 the binding is permanent, so adding a namespace never moves an existing
 database. The database user therefore needs the right to create databases
 unless `createIfMissing` is `false` and the platform creates them.
+
+On MongoDB the kernel derives these names, with `storage.databaseNamePrefix`
+in front of each. A database name returned by connection resolution is used
+as is, without the prefix; grant that name. Some access ignores the resolver
+and always uses `storage.connectionDetails` with the prefixed derived name:
+jobs use the namespace database, and Orleans reminders and MongoDB cluster
+membership use `chronicle+main`. When a resolver redirects storage, grant
+those databases on the configured connection as well.
+
+| Holds | Database name |
+| --- | --- |
+| Cluster state, membership and reminders | `chronicle+main` |
+| Event store state shared by its namespaces | `<store>+es` |
+| Events, observer state, jobs and constraints of a namespace | `<store>+es+<namespace>` |
+| Read models of the `Default` namespace | `<store>` |
+| Read models of a named namespace | `<store>+<namespace>` |
+| Global confidentiality keys, only when encryption keys use global scope | `!chronicle-encrypted!+es+!chronicle-encrypted!` |
+
+The kernel's own System event store uses three databases. Their derived
+default names come from `storage.systemDatabaseName` (default `_system`):
+`_system`, `_system+es` and `_system+es+Default`, each with the prefix;
+connection resolution can replace them, and then you grant the resolved names.
+A credential limited to the application's databases fails at startup with
+`not authorized on _system` (or the System name in use). On a server shared with others, grant
+`readWrite` on every database above under its actual names: the cluster
+database, all three System databases, every store and namespace database, and
+the global confidentiality-key database when it applies. MongoDB cannot grant by name prefix, so add the grants for a new event store or
+namespace before creating it. On a server dedicated to Chronicle, grant
+`readWriteAnyDatabase` instead; it covers new databases automatically. With
+either role, removing a namespace also needs `dropDatabase` (for example
+`dbAdmin` on that database): neither `readWrite` nor `readWriteAnyDatabase`
+includes it.
 
 ## Resolve shared database ownership
 

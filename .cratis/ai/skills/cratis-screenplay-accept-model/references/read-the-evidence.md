@@ -25,9 +25,9 @@ A `screenplay.json` at the model root declares the default gate for both CLIs:
 
 ## Diff
 
-`screenplay diff --format json` has `before` and `after` (path, revision, whether persisted identities were used, and the model revision) and `difference`:
+`screenplay diff --format json` has `before` and `after` (`path`, `sourceRevision`, `persistedIdentities` — whether that input supplied a persisted identity catalog, not whether it was used for matching — and `modelRevision`, `null` when that side has no compiled model) and `difference`:
 
-- `matching`: `identity` when both folders hold persisted identities for the same application, so renames and moves read as one change. Otherwise `address`, where a rename reads as a removal plus an addition. Confirm continuity with the owner before calling a removal and addition a rename.
+- `matching`: `identity` when both inputs are folders holding persisted identities for the same application; a declaration that keeps its semantic ID is then recognized as the same declaration rather than a removal plus an addition, though a rename combined with a move to another document can still produce separate `renamed` and `moved` entries. `address` when either input lacks persisted identities, even if the other has them and even across applications; a `.play` file input never has them. A renamed or moved declaration is then not recognized as the same declaration: it usually reads as a removal plus an addition, and if another declaration now holds its old address, the two are compared as one. Two identity folders from different applications do not compare (exit `2`). Confirm continuity with the owner before calling a removal and addition a rename.
 - `complete` and `hasSemanticChange`: `true` means a known change exists. `false` is possible only for a complete comparison. `null` means coverage is incomplete. Address matching is always incomplete, even for identical sources, so read the change lists instead of trusting the verdict.
 - `beforeExecutable` and `afterExecutable`: whether each side binds. With address matching, if either side does not bind, both sides compare by authoring declaration keys only, without property-level matching, and `sections` reports the gap. Identity matching is not reduced this way.
 - `declarations`: added, removed, renamed and moved declarations.

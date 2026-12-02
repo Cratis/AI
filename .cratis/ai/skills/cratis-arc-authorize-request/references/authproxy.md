@@ -1,13 +1,24 @@
 # Behind Cratis AuthProxy: who authenticates what
 
+## Contents
+
+- The boundary
+- Choose how a path is admitted
+- Bearer routes
+- Anonymous paths
+- Sign-in providers
+- Sessions across tenant hosts
+- Verify
+
 Read this when the application is deployed behind Cratis AuthProxy. It is deployment configuration under `Cratis:AuthProxy:Services:<service>` and applies to every backend language. Names below are illustrative.
 
 ## The boundary
 
 - AuthProxy decides who the caller is before the request reaches the application. The application trusts the principal and tenant AuthProxy forwards and authorizes that identity; it does not check passwords, session cookies or issuer tokens itself. The one exception is a personal access token, which AuthProxy passes on unverified (see Bearer routes).
 - The boundary holds only when nothing reaches the application around AuthProxy. Restrict the application's listener to the proxy at the network level. AuthProxy removes caller-supplied identity and tenant headers and writes its own; a route that bypasses it does neither.
-- Forwarded identity is not authorization. The application still declares sign-in, roles and policies on each operation and still checks tenant membership.
+- Forwarded identity is not authorization. The application still declares sign-in, roles and policies on each operation and must still check tenant membership on tenant-scoped operations.
 - Identity verification is `Required` by default for a service with a `Backend`: after sign-in AuthProxy asks the application's `/.cratis/me` and admits a browser caller only on an explicit positive verdict. A refusal, an error, a timeout or an answer without a verdict denies. The application must therefore answer that endpoint with whether this person may use it.
+- To take a service out of verification, set `ResolveIdentityDetails: false` on it, for example a static-file server that cannot answer `/.cratis/me`: AuthProxy then skips only that service's `/.cratis/me`; every other participating service is still asked and can still deny. The supported `IdentityVerification` modes are `Required` (default) and `BestEffort`. A `BestEffort` service causes a denial only when it answers 403, or when AuthProxy is configured to sign the call to it and cannot sign it. A 200 that says "not authorized", an error, a timeout or an unreachable service causes no denial from that service, but another service or a later gate can still deny the request. Use it only for a service that merely adds display details, never for the service that decides who may enter.
 
 ## Choose how a path is admitted
 
@@ -83,14 +94,28 @@ Declare the identity providers in one place only. For a Screenplay deployment, l
 
 ## Sessions across tenant hosts
 
-`Session:CookieDomain` shares one sign-in across hosts under a parent domain. It cannot be combined with `SubHost` tenant resolution: AuthProxy refuses to start, because one session would then be valid on every tenant's host. With a tenant per sub-host, leave `CookieDomain` empty so each tenant host keeps its own session.
+`Session:CookieDomain` shares one sign-in across hosts under a parent domain. With `SubHost` tenant resolution AuthProxy refuses to start, and no setting overrides that: the host-only session cookie is what keeps one tenant's session off the next tenant's host, and AuthProxy's tenant verification only confirms that the tenant exists, not that the person belongs to it. Choose one:
+
+- Keep `SubHost` and leave `CookieDomain` empty, so each tenant host signs in separately.
+- Resolve tenants another way, such as the `Claim` strategy, and then set the cookie domain.
+
+With a cookie domain:
+
+- Use the narrowest domain that covers every service host. AuthProxy refuses to start when a host listed in a service's `Hosts` is outside it, or when the domain is an IP address, a top-level domain, a wildcard or has a port.
+- `SameSite=Lax` does not separate sibling subdomains, so treat every host under the domain as one trust boundary.
+
+Cookie scope only decides what a browser sends. AuthProxy does not bind a session to a host, so a session cookie copied to another host of the same AuthProxy still authenticates there, with or without a cookie domain. Authenticating does not grant that host's tenant; separate gates decide that:
+
+- **Credential binding:** a session bound to another tenant, through a bound tenant-selection cookie or a `Claim` tenant, is refused with 403 before any membership lookup, even for a member of both tenants.
+- **Membership confirmation:** when `Selection` is configured, AuthProxy confirms through the tenants endpoint that the person belongs to a tenant addressed by `Host`, `SubHost` or `Route`, and trusts that confirmation until `Session:TenantRevalidationInterval` passes. A zero or negative interval remembers nothing: AuthProxy skips the check only for a request carrying a bound tenant-selection cookie for that tenant, and confirmation of a `Route` tenant does not issue one, so without it AuthProxy checks membership again. Without `Selection`, AuthProxy leaves membership to the application.
+- **The application:** it must enforce tenant membership on every tenant-scoped operation; Arc's sign-in and role checks do not do that.
 
 ## Verify
 
 1. Without a credential, a bearer-route path answers 401 and an ordinary path does not reach the application.
 2. An issuer token for another tenant, or one missing a required scope, is refused before the application.
 3. Forged `x-cratis-tenant-id` and `x-ms-client-principal*` values never survive. On an authenticated request the application sees AuthProxy's values, not the forged ones. On an anonymous path, and on a personal-access-token request, it sees none of these headers.
-4. A browser caller for whom `/.cratis/me` answers "not authorized", or does not answer, is not admitted.
+4. For a service with `Required` verification, a browser caller whose fresh `/.cratis/me` check answers "not authorized", or gets no answer, is not admitted. A remembered positive answer skips the fresh check only for the same account and tenant, while the set of `Required` services is unchanged and the answer has not expired. Every other gate still applies.
 5. On a route that accepts personal access tokens, the application refuses a well-formed but unknown or revoked token, and a valid token used for another tenant.
 6. A request that skips the proxy cannot reach the application's listener.
 7. No path that serves a credential-bearing endpoint appears in `AnonymousPaths`, and none appears in `PassCallerAuthorizationPaths` unless the application authenticates that credential itself.

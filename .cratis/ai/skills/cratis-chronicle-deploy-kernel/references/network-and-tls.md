@@ -109,10 +109,16 @@ kernel published directly needs none of this.
 | Path | Answers 200 when | Use for |
 | --- | --- | --- |
 | `/health/live` | The listener accepts requests, even during startup | Startup and liveness probes |
-| `/health/ready`, `/health` | Startup completed, storage checks pass and shutdown has not begun; otherwise 503 | Readiness and traffic gating |
+| `/health/ready`, `/health` | No check reports unhealthy. Checks report unhealthy, for example, until startup completes, once shutdown begins, and on MongoDB while no server is connected. A degraded check, such as an overloaded kernel, a recorded storage authorization failure or MongoDB without a writable server, still answers 200 and names the status in the body. An unhealthy check answers 503. With lease standby on, also 200 with the body `Standby` while the kernel waits for the lease and starts, unless another check is unhealthy; it serves nothing yet | Readiness and traffic gating |
 
-`healthCheckEndpoint` (default `/health`) moves all three paths together. Until
-ready, the kernel refuses other traffic with HTTP 503 or gRPC `Unavailable`.
+`healthCheckEndpoint` (default `/health`) moves all three paths together.
+
+The probe status and traffic acceptance are separate. The kernel serves other
+requests once startup has completed and until shutdown begins, whatever the
+readiness status. Before that, and throughout standby, it refuses them with
+HTTP 503 (`Retry-After: 1`) or gRPC `Unavailable`. So a started kernel can
+answer 503 on readiness while it still serves requests, and a standby kernel
+can answer 200 while it refuses them.
 **Ready does not mean observers have caught up**; projections and reactors keep
 catching up in the background.
 
@@ -130,9 +136,11 @@ cluster-internal. gRPC is never served there. The production image contains no
 shell or `curl`; probe from the orchestrator over HTTP, not with an exec
 command.
 
-On a single node with persistent storage, readiness also requires that this
-process holds the single-writer lease; a second kernel on the same storage
-stays not ready.
+On a single node with persistent storage, the kernel finishes startup only
+after it holds the single-writer lease. A second kernel on the same storage
+serves nothing and stays not ready. With lease standby on, it instead reports
+`Standby` with 200 while it waits, unless another check is unhealthy, and
+still serves nothing (see [Clustering](configuration.md#clustering)).
 
 ## Message size limits
 

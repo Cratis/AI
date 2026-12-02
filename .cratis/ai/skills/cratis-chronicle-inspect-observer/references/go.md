@@ -62,7 +62,7 @@ failures, err := obs.FailedPartitions(ctx, id)
 if err != nil { return err }
 for _, f := range failures {
     if f.Observer() != id || f.Partition() != partition { continue }
-    fmt.Printf("record=%s resolved=%t quarantined=%t\n", f.ID(), f.IsResolved(), f.IsQuarantined())
+    fmt.Printf("record=%s resolved=%t reportedQuarantined=%t\n", f.ID(), f.IsResolved(), f.IsQuarantined())
     for _, a := range f.Attempts() {
         if p := a.Position(); p.IsActualValue() {
             fmt.Printf("position=%d at=%v kind=%d\n", p, a.Occurred(), a.Kind())
@@ -71,7 +71,7 @@ for _, f := range failures {
 }
 ```
 
-Attempts retain server order. Correlate their times and positions with the write, including earlier failures blocking the partition. `HandlingFailure`, `TimeoutFailure`, `DisconnectedFailure` and `UnknownFailure` distinguish handler error, timeout, disconnect and unspecified cause; preserve unrecognized numeric kinds. Reserve `a.Messages()` and `a.StackTrace()` for private diagnosis. Clearing quarantine does not imply resolution; resolved history is not a current blocker. No matching failure is not proof of delivery.
+Attempts retain server order. Correlate their times and positions with the write, including earlier failures blocking the partition. `HandlingFailure`, `TimeoutFailure`, `DisconnectedFailure` and `UnknownFailure` distinguish handler error, timeout, disconnect and unspecified cause; preserve unrecognized numeric kinds. Reserve `a.Messages()` and `a.StackTrace()` for private diagnosis. Clearing quarantine does not imply resolution. `IsQuarantined()` returns `false` both when the partition is not quarantined and when the server did not report the flag, so treat `false` as possibly unknown. A returned record is usually unresolved; if `IsResolved()` is true, treat it as resolved. It is usually a failure, but a deferred partition (such as a webhook waiting out its target) can have no attempts or keep earlier ones. Chronicle normally deletes a record once its partition recovers or the observer is fast-forwarded past it; absence means only that the lookup found no match, not recovery. No matching failure is not proof of delivery.
 
 ## Append-completion wait
 

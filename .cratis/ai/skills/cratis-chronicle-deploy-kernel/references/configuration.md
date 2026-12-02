@@ -15,6 +15,7 @@
 - Alerts and telemetry
 - Named sinks and graphs
 - Memory and back-pressure
+- Constraint index repair
 - Occurrences, imports and pattern capture
 - Federation
 - Sections with their own reference
@@ -140,10 +141,8 @@ been subscribed to them in any namespace for `observers.unseenRemovalAfter`
   jobs. Resolve those first.
 - An observer with no recorded last-seen time gets its clock started by the
   first sweep, so it is removed only a full period later.
-- Confirm each removal through its `Information` log (event store, namespace,
-  observer id) and the `chronicle.observers.unseen_removed` metric. Silos
-  sweep without coordinating, so one removal can be logged and counted by
-  more than one silo.
+- Each removal is logged at `Information` and counted in the
+  `chronicle.observers.unseen_removed` metric, possibly by more than one silo.
 
 ## Per-observer retry overrides
 
@@ -300,12 +299,49 @@ is a sound floor); a platform that kills after 10 seconds leaves no margin.
 | `clustering.gatewayEnabled` | `true` | Off when nothing connects through the gateway |
 | `clustering.advertisedIP` | detected | The address other nodes should use, when detection picks the wrong interface |
 | `clustering.responseTimeout` | 30 seconds | Node-to-node call timeout |
+| `clustering.roles.eventSequences`, `clustering.roles.observers` | `true` | `false` makes this node leave itself out when it is the node that places new event sequences or observers. Best-effort only: a node knows just its own roles, so another node can still place that work here. Treat roles as a scheduling hint, never promise that a node will not run the work, and size every node to host any workload |
 | `clustering.defunctSiloCleanupPeriod`, `clustering.defunctSiloExpiration` | 1 hour, 3 hours | Cleanup of dead membership entries only |
 
 `Sql` clustering needs PostgreSQL or SQL Server storage; `MongoDB` clustering
 needs MongoDB storage. SQLite and in-memory storage are single-node. Two
 `Localhost` kernels on the same database do not form a cluster: a single-writer
-lease lets only one of them become ready.
+lease lets only one of them serve. The other stays not ready, or reports
+`Standby` with standby on.
+
+### Start-before-stop rollouts of a single node
+
+Run one `Localhost` replica and keep the lease enabled. Some platforms start
+the replacement and wait for it to be ready before stopping the old instance:
+Azure Container Apps in single-revision mode, Cloud Run, and a one-replica
+Kubernetes rolling update with `maxSurge: 1` and `maxUnavailable: 0`. There
+the replacement waits for the lease, never becomes ready, and the rollout times
+out. Set `clustering.singleWriterLease.standby` to `true`
+(`Cratis__Chronicle__Clustering__SingleWriterLease__Standby=true`). It matters
+only when the readiness probe (on Cloud Run, the startup probe) targets the
+readiness path: `/health` or `/health/ready`, moved by `healthCheckEndpoint`.
+Handover on Cloud Run is unverified; test a rollout first. Do not disable the
+lease or add a replica to get past the timeout. Platforms that stop the old
+instance first (`Recreate`, or `maxSurge: 0`) need no standby. What standby
+costs:
+
+- The replacement answers readiness with 200 and the body `Standby` while it
+  waits for the lease and until its startup completes, unless another
+  readiness check is unhealthy. That 200 does not mean it accepts traffic: it
+  processes nothing until it holds the lease and has started, and application traffic gets HTTP 503 with
+  `Retry-After` or gRPC `Unavailable`. Clients must retry through the whole
+  handover, including the replacement's startup and rehydration, which can
+  take minutes on a large store.
+- Readiness no longer gates the rollout: the old instance stops before the
+  replacement has shown it can start, so a broken release takes the service
+  down. Validate images in staging against a copy of production data, and
+  keep the previous image or revision ready to redeploy.
+- `standbyStartupTimeout` (default 10 minutes) bounds how long readiness
+  reports `Standby` after the lease is taken. Past it, readiness reports
+  `Unhealthy` (503); startup is not aborted and the kernel keeps the lease. Set it above your longest startup, including
+  rehydration of the largest store.
+- `acquireTimeout` (default 2 minutes) still bounds the wait for the lease;
+  the kernel exits when it expires. Set it to cover the platform's time to stop
+  the old instance plus `ttl` (default 30 seconds).
 
 ## Alerts and telemetry
 
@@ -314,10 +350,8 @@ conditions such as a failing partition; `alerts.conditions.<name>.raiseAfter`
 (default 5 minutes) and `.enabled` tune one condition, and
 `alerts.excludeObservers` lists observer ids or `*` / `?` patterns to leave
 out. Open incidents are also exported as a gauge (`chronicle_alerts_open_incidents`
-in Prometheus under the default names). Exporting
-kernel traces, metrics and logs, and writing Prometheus or other backend alert
-rules on observer failure metrics or incidents, is taught by the
-`cratis-observability` skill.
+in Prometheus under the default names). Exporting telemetry and writing alert
+rules are taught by the `cratis-observability` skill.
 
 ## Named sinks and graphs
 
@@ -352,7 +386,7 @@ graph server.
 }
 ```
 
-Names here are illustrative. The environment form is
+The environment form is
 `Cratis__Chronicle__Sinks__Configurations__<name>__Type`.
 
 ## Memory and back-pressure
@@ -367,6 +401,31 @@ All three are on by default; change them only against a measured problem.
 
 A projection observes nothing until its registration has been applied; it
 then receives every event from its own position.
+
+## Constraint index repair
+
+When a constraint-index write fails or runs out of time, the event sequence
+repairs the index from the event log; the committed append is not failed.
+Until the index is repaired, an append of an event type it governs can
+return `ConstraintIndexUnavailable` and write nothing; retry it unchanged.
+Keep the defaults unless storage latency calls for a change.
+
+| Setting | Default | Allowed | Trade-off |
+| --- | --- | --- | --- |
+| `updateAttempts` | 3 | 1–10 | Each retry delays the append; more attempts mean fewer repairs |
+| `attemptTimeout` | 1 second | above zero | How long Chronicle waits for one index write. When it does not finish in time, the attempt is cancelled and the wait abandoned, though storage may still complete the write. Lower for fast storage, raise for slow or distant storage |
+| `postCommitBudget` | 2 seconds | above zero | Time to update indexes after an append commits; the rest is left to repair |
+| `timerTurnBudget` | 2 seconds | at least 500 ms | One timer-driven repair turn; a catch-up turn gets this minus 250 ms |
+| `appendRepairBudget` | 5 seconds | at least 500 ms | Added to the append that triggers the repair; more means faster convergence and slower appends |
+| `appendRepairInterval` | 5 seconds | not negative | Minimum time between repairs started by appends; zero lets every append repair |
+| `poisonThreshold` | 5 | at least 2 | Consecutive identical failures at the same event position before it is settled as poison. Only non-transient failures count, and only in an attempt where another storage call succeeded; lower settles sooner but may settle a failure that would have cleared |
+
+The kernel refuses to start when a value is out of range, and the error names
+the setting, for example `ConstraintIndexRepair.UpdateAttempts`. One append
+turn can take up to about `timerTurnBudget` + 2 × `attemptTimeout` +
+`appendRepairBudget` + 2 × `postCommitBudget` + 4 seconds: 17 seconds with the
+defaults. Keep it well below `clustering.responseTimeout` (30 seconds).
+Startup does not check the sum; recompute it before changing either.
 
 ## Occurrences, imports and pattern capture
 
@@ -386,7 +445,7 @@ inbound port. It is off by default and never uses the main port.
 | --- | --- |
 | `federation.enabled` | Opens the federation listener and runs consumer bindings. `false` stops every link |
 | `federation.port` | Listener port, default 35100. Must differ from the main and health ports |
-| `federation.certificatePath`, `certificatePasswordPath` | PKCS#12 certificate for the listener and a **file** holding its password. Required; the main TLS certificate is not reused |
+| `federation.certificatePath`, `certificatePasswordPath` | PKCS#12 certificate for the listener and a **file** holding its password. Required for pinned federation; with `federation.hosted.enabled` and no path, the kernel issues its own listener certificate. The main TLS certificate is never reused |
 | `federation.grants.<name>` | Producer side: which peer (`clientPin`) may read which `eventStore` and `namespaces`, and either `allPublic` or a list of `eventTypes` |
 | `federation.certificates.<name>` | Consumer side: a named client certificate, `path` and `passwordPath` |
 | `federation.bindings.<name>` | Consumer side: maps the `logicalSource` name application code uses to an `endpoint` (HTTPS), the peer's `serverPin`, the name of a `clientCertificate`, `remoteEventStore` / `remoteNamespace` and `targetEventStore` / `targetNamespace` |
@@ -397,15 +456,26 @@ inbound port. It is off by default and never uses the main port.
 - Peers are identified by a pin, `sha256:<base64 of the SHA-256 of the
   certificate's public key>`, not by a shared certificate authority. The
   listener requires a client certificate.
-- A grant never delivers private event types, whatever it lists.
+- A grant never delivers private event types, whatever it lists, nor any
+  event whose schema declares personal-data or `[Encrypted]` properties: the
+  producer skips it and moves on. Undeclared personal data is not detected.
+- The consumer's `targetEventStore` must have a different name from the
+  producer's store: an event whose origin is the receiving store is rejected.
 - The kernel refuses to start when federation is enabled without a
-  certificate or when the port collides with another listener.
+  certificate (unless hosted federation issues one) or when the port collides
+  with another listener.
 - Grants and bindings can also be changed at runtime from the Workbench
-  Federation page or the CLI; revoking a link stops delivery at once.
+  Federation page. A revoked grant no longer authorizes later pulls, but
+  another active grant that covers the same peer, store and namespace still
+  does. A pull already authorized is not checked again. Runtime
+  state wins: configuration only seeds a grant or binding whose name has no
+  history yet. Once it has any (its first seeding, a runtime change, removal or
+  revocation), editing configuration and restarting changes nothing and never
+  brings back a removed or revoked entry; change it at runtime.
 - `federation.hosted`, `federation.enrollment` and `federation.dial` serve
   hosted federation, where one kernel is the certificate authority for many
-  customer kernels and enrols each with a one-time code instead of a pin. Their options are listed in the
-  [option index](kernel-options.md).
+  customer kernels and enrols each with a one-time code instead of a pin. See
+  the [option index](kernel-options.md).
 
 ## Sections with their own reference
 

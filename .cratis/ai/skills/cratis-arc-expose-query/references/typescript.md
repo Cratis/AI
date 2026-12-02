@@ -225,7 +225,9 @@ static allPermits(models: ChronicleReadModels): Observable<ParkingPermit[]> {
 | `watch(Type)` / `watchIterable(Type)` | Individual changesets |
 | `getStore()` | The tenant's event store |
 
-An append acknowledges persistence, not projection catch-up; an active projection is eventually consistent. Pass `ChronicleReadConsistency.Immediate` to `getById`, `findInstanceById` or `getAll` only for a passive projection, which the kernel computes on demand. When the application also uses the MongoDB integration, a read model listed in its `readModels` is stored in the collection that integration reads, so `MongoCollection.queryPage` and `observe` work on it directly.
+An append acknowledges persistence, not projection catch-up; an active projection is eventually consistent. Pass `ChronicleReadConsistency.Immediate` to `getById`, `findInstanceById` or `getAll` only for a `@passive` model-bound projection, which the kernel computes on demand; for an active projection the read throws. To make a write visible to the next query instead, set `completionTimeoutMs` on a `defineChronicleCommand` definition (which uses only its own value), or on `withChronicle` for events a command returns from `handle()` or applies through a command aggregate, which Arc appends as one batch after the command succeeds. An SDK `eventLog.append(...)` called inside `handle()` bypasses that batch and does not wait. After a successful append the command waits until the event log's observers have caught up to the appended tail. The wait does not name the appended event types, so an observer included in it that does not handle those types can hold it to the timeout; the command then reports an exception although its events are stored. Enable it only where you have confirmed no such observer delays the wait; otherwise let the client tolerate the lag.
+
+When the application also uses `withMongoDB`, a projected read model can be read through `MongoCollection.queryPage` and `observe` only if Chronicle writes it where that integration reads. Arc aligns the collection name automatically only when `withChronicle` creates the Chronicle client from a `connectionString`, you pass no `readModelNamingPolicy`, and the model class is listed in `withMongoDB`'s `readModels`. The database must match as well: set `withMongoDB`'s `database` to the event store name, and append each tenant's events to the Chronicle namespace named by its tenant id, as `withChronicle` does (a `defineChronicleCommand` `namespaceForContext` must return the same). With your own Chronicle `client` or your own naming policy, align the collection names yourself (`resolveMongoCollectionName` from `@cratis/arc.mongodb` gives the name Arc reads).
 
 ## Protected MongoDB results
 
@@ -253,7 +255,8 @@ class TenantGate implements AuthorizationQueryFilter {
 @queryPipelineFilter()
 class RequireTerm implements QueryPipelineFilter {
     onPerform(context: QueryContext): QueryResult | void {
-        if (context.operationName?.endsWith('.search') && !(typeof context.query === 'object' && context.query && 'term' in context.query && context.query.term)) {
+        const name = context.operationName;
+        if ((name === 'search' || name?.endsWith('.search')) && !(typeof context.query === 'object' && context.query && 'term' in context.query && context.query.term)) {
             return queryFilterResult(context, { validationResults: [validation('Term is required', ['term'])] });
         }
     }
@@ -262,7 +265,7 @@ class RequireTerm implements QueryPipelineFilter {
 builder.add(TenantGate, RequireTerm);
 ```
 
-Authorization filters run first, before validators and the query method are constructed; pipeline filters run next. A denial answers 403 with no data. Tokens can be registered instead with `builder.addAuthorizationQueryFilter(token)` and `builder.addQueryPipelineFilter(token)`. A thrown filter fails closed with 500. There is no availability filter in this SDK.
+Arc first checks the query's declared authorization and parses its arguments; authorization filters run next (they see the raw input when parsing failed), then pipeline filters, all before validators and the query method are constructed. Over HTTP (a snapshot or a direct SSE request) a denial answers 403 with no data and a thrown filter answers 500; a subscription through the query hub receives an unauthorized or error frame instead. `operationName` is the namespace-qualified declaration name, or the bare name when the declaration has no namespace, so match both forms (or one exact name); `RequireTerm` may skip a context with no name, but a filter that gates access by name must deny when it is absent. Tokens can be registered instead with `builder.addAuthorizationQueryFilter(token)` and `builder.addQueryPipelineFilter(token)`; a token in both groups fails at `build()`. A thrown filter fails closed. There is no availability filter in this SDK.
 
 ## Renderers
 

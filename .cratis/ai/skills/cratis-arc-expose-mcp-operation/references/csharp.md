@@ -136,6 +136,8 @@ public record CancelDelivery(Guid DeliveryId)
 
 For a command the attribute is read from the command type and its `Handle` method; for a query from the read model, the performer type and the query method. Add each such scope to `PatOptions.AllowedScopes`, or startup logs warning `5103` and no PAT can use the tool.
 
+`AllowedScopes` can never hold a blank scope, a scope with `*` or a scope with an `admin` or `approve` segment (any letter case; segments split on `:`, `.`, `/` and `-`): adding one throws when PAT support is configured. A blank `[RequiresScope]` fails startup. A tool may require a `*`, `admin` or `approve` scope, but no PAT can then satisfy it; with PAT support installed, startup logs warning `5103` for each scope of a tool that has no required or alternative set fully on the allowed list. Holding every scope is necessary, not sufficient: the operation's own authorization and validation and any tool authorizers still run.
+
 ## Check the scope boundary
 
 Pass the token on standard input so it stays out of the process list and shell history:
@@ -276,7 +278,7 @@ public class PlanAuthorizer(IPlans plans) : IMcpToolAuthorizer
 arc.WithMcp(mcp => mcp.AddToolAuthorizer<PlanAuthorizer>());
 ```
 
-Authorizers are scoped services. `McpToolAuthorization` carries `Tool`, `Caller`, `Services`, `CancellationToken` and `Operation` (`McpToolOperation.List` or `Call`). They run only for a caller whose scopes already satisfy the tool, for every catalog tool on each `tools/list` and twice per call, so keep them cheap. All must return `true`; `false` or an exception hides the tool from the list or refuses the call with 403 `forbidden`.
+Authorizers are scoped services. `McpToolAuthorization` carries `Tool`, `Caller`, `Services`, `CancellationToken` and `Operation` (`McpToolOperation.List` or `Call`). They run only for a caller whose scopes already satisfy the tool: on `tools/list` for each listed catalog tool, and on a call at admission and again at dispatch if admission allows it. Keep them cheap. All must return `true`. An exception thrown by `IsAllowed` counts as `false`, except an `OperationCanceledException` while the request is cancelled, which propagates with no audit record. For `List`, `false` only hides the tool; hiding does not stop a direct call. For `Call`, admission checks first: `false` refuses the request with HTTP 403 and body `{"error":"forbidden"}`, with no `WWW-Authenticate` challenge and no reason, before the MCP server reads it. If admission allows the call, the dispatcher checks again before it runs the tool; a refusal there is a tool error (`isError: true`), not a 403.
 
 ## Inspect the catalog
 

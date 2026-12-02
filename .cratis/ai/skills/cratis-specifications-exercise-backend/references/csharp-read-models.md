@@ -47,7 +47,7 @@ Compare every mapped field against a distinguishing input; default values alone 
 | `InstanceForEventSourceId(id)` / `InstanceForKey(keyParts)` | One instance, or `null` |
 | `ReadModels` | The seeded and materialized models through the client's read-model API |
 | `ShouldPartiallyMatchReadModel(id, expected)` / `ShouldExactlyMatchReadModel(id, expected)` / `ShouldHaveNoReadModel(id)` | Listed properties match / every public property matches / nothing exists at that key |
-| `CollectEventsFor(id, events)` / `await ProcessEventsFor(id, events)` | Accumulate events for a source until the next read / feed them now |
+| `CollectEventsFor(id, events)` / `await ProcessEventsFor(id, events)` | Accumulate events for a source; both are folded on the next read |
 | `CollectReadModelFor(id, instance)` | Seed the fold for that key and expose it through `ReadModels`; a model with no projection or reducer is only registered for keyed lookups |
 | `ProcessAppendedEvents(events)` | Apply captured `AppendedEvent` envelopes with their context |
 | `ClientArtifactsProvider` | The artifacts the scenario discovered |
@@ -69,6 +69,8 @@ A green scenario proves the mapping in process. When `Substitutions` is not empt
 An empty list still does not cover storage or observer delivery. Because the check reads the model's shape, `WithStrictFidelity()` makes reading a result throw `ReadModelDependsOnSubstitutedLayer` even when nothing was seeded.
 
 ## Failures that name the cause
+
+Seeding never folds: `Given...Events(...)`, `ProcessEventsFor` and `ProcessAppendedEvents` only collect events. The projection or reducer runs on the first read: `Instance`, `Instances`, `InstanceForEventSourceId` or a `Should...ReadModel` assertion. `InstanceForKey` reads only keys seeded by name: before any named seed it returns `null`; after one, key parts that do not match the named key throw `InvalidReadModelSeedKey`, and a valid key that was not seeded returns `null`. Getting `ReadModels` does not fold. Its single-key `GetInstanceById(key)` folds the scenario's input first only when model instances were seeded; the stream overload `GetInstanceById(eventSourceId, eventStreamId)` skips that step and folds the stream's events from the log on each read. Fold failures such as `ReducerFailed` and `ReducerDeferred` are thrown from that read, so wrap the read, not the seed, in `Catch.Exception` in `Because`.
 
 | Thrown | Means | Do |
 | --- | --- | --- |
@@ -93,4 +95,4 @@ An empty list still does not cover storage or observer delivery. Because the che
 
 ## ProjectionSlice
 
-`ProjectionSlice<TReadModel>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape over the same engine: `new ProjectionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)` per source, `await Run()`, then chain `Then.ShouldPartiallyMatchReadModel(id, expected)`, `.ShouldExactlyMatchReadModel(id, expected)`, `.ShouldHaveNoReadModel(id)` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReadModelScenario<T>` for routing, seeded state or strictness. Choose it when the spec reads as "given these events, then this row"; use the scenario directly for streams, tags or seeded state. Await `Run()`, not the assertions: they synchronously return a chainable outcome. Keep direct reducer transition specs separate from this wiring check. Disposing the slice disposes its scenario; later calls throw `SliceDisposed`.
+`ProjectionSlice<TReadModel>` (namespace `Cratis.Chronicle.Testing.Slices`) is the given/run/then shape over the same engine: `new ProjectionSlice<T>()` (or with `Defaults`), `.GivenEvents(id, events)` per source, `await Run()`, then chain `Then.ShouldPartiallyMatchReadModel(id, expected)`, `.ShouldExactlyMatchReadModel(id, expected)`, `.ShouldHaveNoReadModel(id)` or `.Should(scenario => ...)`. `Scenario` exposes the underlying `ReadModelScenario<T>` for routing, seeded state or strictness. Choose it when the spec reads as "given these events, then this row"; use the scenario directly for streams, tags or seeded state. Await `Run()`, not the assertions: they synchronously return a chainable outcome. Keep direct reducer transition specs separate from this wiring check. Disposing the slice disposes its scenario. After that, `GivenEvents`, `Run` and `Then` throw `SliceDisposed`; another `Dispose` does nothing, and `Scenario` still returns the disposed scenario, so do not use it.

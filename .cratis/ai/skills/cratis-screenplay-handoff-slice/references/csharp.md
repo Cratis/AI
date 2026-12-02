@@ -10,9 +10,10 @@
 - Capability manifest
 - Read ESM documents strictly
 - Read newer minor versions while preserving unknowns
+- Evaluate command date comparisons in your own host
 - Direct Stage planning
 
-Use these in-process APIs only when a .NET tool or test must build handoff artifacts itself. The `screenplay` CLI stays the default. The export APIs are in `Cratis.Screenplay`. Names in the examples are illustrative.
+Use the in-process export APIs only when a .NET tool or test must build handoff artifacts itself; the `screenplay` CLI stays the default for export. The export APIs are in `Cratis.Screenplay`. Names in the examples are illustrative.
 
 ## Open the model
 
@@ -99,6 +100,17 @@ The whole document is refused for:
 - An unknown member name, including names inside opaque objects, that does not start with a lower-case ASCII letter followed by ASCII letters and digits, or that is longer than 64 characters.
 
 Breaches refuse; nothing is truncated to pass. Admission grants no trust, execution or rendering authority. Check the target's own admission separately, and report any degradation or refusal.
+
+## Evaluate command date comparisons in your own host
+
+When your host executes Screenplay commands itself, reuse the reference evaluator's date behaviour from `Cratis.Screenplay.Semantics`. Do not compare date text or copy the logic. These helpers have no clock. `SemanticConditionEvaluator.Evaluate` throws `InvalidSemanticContract` when it reaches a comparison that uses `today`, `now` or `date of` (`and` and `or` can short-circuit past one), and `SemanticDateComparisons.Check` cannot resolve a validation rule's clock operand. Execute any command that declares a `calendar`, or uses `today`, `now` or `date of` anywhere, with `SemanticEvaluator` (namespace `Cratis.Screenplay.Semantics.Execution`) instead. This includes a property-only `date of` reduction such as `date of occurred == dueDate`, and a branch that might be skipped.
+
+1. Authorize the caller first, so an unauthorized caller never sees a property-specific error. Then, before command validation rules and conditions run, call `SemanticDateComparisons.CheckInputs(application, command, inputs)`. It checks participating `DateTime` properties in declaration order and returns `null` or an `Error` `SemanticValidationFailure` (namespace `Cratis.Screenplay.Semantics.Execution`) for the first property whose text value is not an accepted instant. It checks only the first supplied entry for each property, so a valid entry can hide an invalid duplicate; keep your duplicate-input validation. That covers a missing offset or `Z`, an invalid calendar value such as `2026-02-30T00:00Z`, and any other unaccepted spelling. Absent and non-text values are not checked, so keep your general input type validation. The message is `DateTime command property '<name>' requires an explicit offset or Z.` Reject on that failure even if a condition would short-circuit. Check the original text before a deserializer can attach a local offset; never assume UTC.
+2. Call `SemanticDateComparisons.Participants(application, command)` once and reuse the map as `dateTypes`.
+3. Check each command validation rule with `SemanticDateComparisons.Check(rule, value, dateTypes.GetValueOrDefault(rule.Property))`. Date comparison rules compare chronologically; other rules fall back to the ordinary value-rule check.
+4. Evaluate `require` and `produces when` conditions with `SemanticConditionEvaluator.Evaluate(condition, values, dateTypes)`. That form is only for conditions without read operands. If the command declares protected reads, resolve every one of them after authorization and successful property validation and before any requirement runs, even when no requirement references it. Reject missing required state with `Validation` and `<ReadModel> does not exist.`, and keep decide/commit conflict protection. Passing the values as the fourth argument, `reads`, keyed by read name and then by view property ID, only supplies operand values; without it, reaching a read operand fails. Read operands are admitted only in non-date comparisons; neither side of a date comparison can be a read path. Without the `dateTypes` map, text equality is ordinal and ordering non-numeric operands throws `InvalidSemanticContract`.
+
+`Date` compares calendar dates without a time zone. `DateTime` compares UTC instants at tick precision, so different offsets for the same instant are equal. Chronological equality applies only to command comparisons. Specification expectations and read-model keys stay ordinal, and constraints keep their own equality rules (a unique constraint can ignore casing). These APIs do not authorize a caller or execute the command.
 
 ## Direct Stage planning
 

@@ -151,7 +151,7 @@ Read [commands](references/commands.md) when writing properties, reads, validati
 - Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. Types, clock operands and operator precedence: see commands.
 - `authorize <policy expression>`: who may call; enclosing module and feature gates also apply.
 - `produces <Event>` with `for <property>`, `tag <value>` and `<property> = <source>` lines: records a fact. Default.
-- `produces when <condition>` with the production beneath: only when the condition holds; each evaluated independently.
+- `produces when <condition>` with the event name and its block beneath: only when the condition holds; each evaluated independently. The condition uses command properties, literals, enum members and clock operands, never read paths.
 - `produces event <Name>` with `<name> <Type> = <source>`: single-producer inline event. Allows a rename-only `id`; extract for `generation` or `public`.
 - `produces operation <Name>`: declared external work (automation).
 - `returns <property>` or a `returns` block of `<name> = <source>`: the response.
@@ -184,7 +184,6 @@ Read [projections](references/projections.md) when building a view from events (
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only, never stored or queried.
-- `sink <Name>` on a read model or graph: stores it in that sink (exact declared spelling).
 - `projection <Name> => <ReadModel>`: the default view builder.
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
@@ -206,14 +205,10 @@ Read [projections](references/projections.md) when building a view from events (
 Read [reducers, graphs and sinks](references/reducers-graphs-sinks.md) when a projection cannot express the view or the question is about paths.
 
 - `reducer <Name> => <ReadModel>` with `on <Event>` rules, each with a body, and an optional `from <Source>[.<Stream>]` filter: code over previous state and event; keyed by event source id.
-- `graph <Name>`: relationship view; each `node` type has one required scalar `key`.
-- `edge <Name> source <Node> target <Node> [identified by <property>]`: directed link; use the extra identity for parallel edges.
-- `projection <Name> => graph <Graph>`: node `from`/`remove with` by `key`; use `every` for shared node mappings. Edge handlers use `source`, `target` and any declared `identified by`.
-- `foreach <collection>` on a graph handler: run once per item of a top-level composite list in the event.
-- `detach` on node `remove with`: delete incident edges; otherwise they may dangle.
-- `query … graph <Graph>`: path `match`, `optional match`, equality `where`, and mapped `return`.
-- `collect` in a graph query `return`: child rows via one hop from a single root-node match; no optional match or nested collect.
-- `sink <Name> for readmodels|graphs`: declare storage; select it with `sink <Name>` on a view or graph.
+- `graph <Name>` with `node` types (one required scalar `key` each) and `edge <Name> source <Node> target <Node> [identified by <property>]`: a relationship view.
+- `projection <Name> => graph <Graph>`: node handlers by `key`, edge handlers by `source`/`target`; add `detach` to node removal or edges dangle.
+- `query … graph <Graph>`: `match`, `optional match`, equality `where`, mapped `return` and one-hop `collect`.
+- `sink <Name> for readmodels|graphs`: declare storage; select it with `sink <Name>` (exact declared spelling) on a read model or graph.
 
 ### Queries
 
@@ -255,6 +250,7 @@ The rest of the language (reactions, systems, workflows, captures, screens, spec
 - Events are past-tense facts with one purpose each.
 - Mappings copy values; accumulate with `add`/`subtract` in the projection or compute in a `handler`.
 - Rules and policies cannot refer to a `generated` property; it does not exist yet.
+- Property names start with an ASCII `a`–`z` or `_`, after any `@` escape (`quantity Int`, `updatedAt DateTime`) in commands, events, types and read models. An uppercase-leading line is not a property and fails to compile (`PLAY0016` outside commands).
 - A key on one `from` does not carry over to another; remove with the same key rule that created the row.
 - One projection or reducer per read model (`PLAY0191`).
 

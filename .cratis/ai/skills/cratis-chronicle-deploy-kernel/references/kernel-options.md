@@ -275,7 +275,7 @@ Each entry is keyed by the full observer key `<observer id>#<event store>#<names
 ## constraintIndexRepair
 
 - `updateAttempts` — The total number of in-turn attempts, the first try included, to write a constraint index update.
-- `attemptTimeout` — The longest a single index write may run before it is abandoned.
+- `attemptTimeout` — How long Chronicle waits for a single index write before it cancels the attempt and abandons the wait; storage may still complete the write.
 - `postCommitBudget` — The time budget for updating the constraint indexes after an append has committed.
 - `timerTurnBudget` — The time budget for one timer-driven repair or catch-up turn.
 - `appendRepairBudget` — The time budget for a repair performed in the turn of an append.
@@ -429,8 +429,8 @@ Each entry is keyed by the full observer key `<observer id>#<event store>#<names
 
 ## clustering.roles
 
-- `eventSequences` — Whether Event Sequences can be placed on this node.
-- `observers` — Whether Observers can be placed on this node.
+- `eventSequences` — When `false`, this node leaves itself out when it places Event Sequences. Best-effort: another node can still place them here.
+- `observers` — When `false`, this node leaves itself out when it places Observers. Best-effort: another node can still place them here.
 
 ## clustering.singleWriterLease
 

@@ -93,14 +93,14 @@ Pass the selection as dialog input: `useDialog<TResponse, TInput>(EditOperator)`
 ## Topic references
 
 - [Fields](typescript-fields.md): every field with an example, nested data, custom fields and generated forms.
-- [Command dialogs and steppers](typescript-commanddialog.md): transforms, confirmation, steppers and their parts, controlled visibility and the dialog footer.
+- [Command dialogs and steppers](typescript-commanddialog.md): transforms, confirmation, submitting through `formRef`, step rules, steppers and their parts, controlled visibility and the dialog footer.
 - [Inline CommandForm](typescript-commandform.md): the inline form, `formRef.execute()` and its result contract, form context operations, validation freshness, display customization and shared defaults.
 
 ## Avoid
 
 - Putting `CommandForm` inside a container; the container already is the form. To generate fields inside one, use `AutoCommandFields`.
 - Executing a second command from a close or click handler; put caller-owned effects in `onSuccess`.
-- Calling `formRef.current?.execute()` from your own button to submit a `CommandDialog` or stepper; that is the inline path, so it skips the container's transform, `confirmBeforeExecute`, the refusal announcement and closing. Keep the container's buttons and relabel them.
+- Calling `formRef.current?.execute()` on a standalone `CommandStepper`; it reaches the inner form and skips the stepper's transform and `confirmBeforeExecute`. Use the stepper's Submit. (On `CommandDialog` and `StepperCommandDialog` it runs the dialog's own submission.)
 - Required values known to the caller in `onBeforeExecute`; validation runs before it, so they belong in `initialValues`.
 - Returning a spread copy (`{ ...command }`) from `onBeforeExecute`; mutate and return the instance you receive.
 - Constructing the `initialValues` object inline when it holds a fresh `Guid.create()`; capture it once with `useState`.

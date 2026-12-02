@@ -55,7 +55,7 @@ public record ApproveReport(ReportId ReportId, string Owner, string Month)
 
 ## Aggregate root
 
-Use it when an entity's rules read best as methods over its own history. Derive from `AggregateRoot` (`Cratis.Arc.Chronicle.Aggregates`), keep state in `On` methods, and take the aggregate as a `Handle` parameter. Arc loads it for the command's event source and replays its handled events first.
+Use it when an entity's rules read best as methods over its own history. Derive from `AggregateRoot` (`Cratis.Arc.Chronicle.Aggregates`), keep state in `On` methods, and take the aggregate as a `Handle` parameter. Arc loads it for the command's event source and replays its handled events first. Every injected aggregate parameter uses the command's event source: a second parameter of the same type is the same instance, with the same state and `Failed` results, not another identity. Load any other identity with `IAggregateRootFactory.Get<T>(…)`.
 
 ```csharp
 using Cratis.Arc.Chronicle.Aggregates;
@@ -122,4 +122,4 @@ A constructor may take registered services. A read model injected there is a dep
 | `StreamDecisionRequiresSpecificRoute` | The read has an unspecified event source ID, every stream type, or the default stream ID | Declare the stream type and stream ID on the command or route. |
 | `EventRoutingContradictsEventSource` | A stream name the event source definition does not declare, or metadata contradicting it | Use a declared stream. |
 | `UnableToResolveAggregateRootFromCommandContext` | The command's event source ID is declared but unusable, for example unspecified | Supply a usable identity before the aggregate is resolved. |
-| `ReadAndAggregateOnSameSource` | Under read protection, a protected read model and an aggregate guard the same source | Decide from the aggregate, or mark an advisory read `[Unprotected("reason")]`. |
+| `ReadAndAggregateOnSameSource` (analyzer `ARCCHR0033`) | Under read protection `On`, a protected read model and an aggregate guard the same source | Decide from the aggregate, or mark an advisory read `[Unprotected("reason")]`. A protected read of a different source is allowed beside the aggregate and adds its own guard. |

@@ -256,6 +256,12 @@ Programmatic planning in your language reference.
 - Source-plan options - preserve identity, placement and scaffold profile; compose shared UI only over installed proxies.
 - Strict and gap policies - enforce acceptance; never treat a gap option as permission to omit behavior.
 
+### Renderer conformance tests
+
+Testing your own renderer's round trip? Gate it on the semantic loss ledger in the renderer
+repository's non-packable specification project, referencing the source adapter's published
+package; read [semantic conformance](references/semantic-conformance.md).
+
 ## Where hand-written code goes
 
 Everything hand-written for a rendered application goes in `Customizations/` at the application root.

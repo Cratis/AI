@@ -28,7 +28,7 @@ Append `TicketOpened("Replace valve")` on source `t1`; after processing, `store.
 
 ## Event and property operations
 
-- On a target field `@Join(TeamNamed::class, on = "teamId", eventPropertyName = "name")` follows the stored team ID. Fluent equivalent: `builder.join(TeamNamed::class) { it.on("teamId").set<String>("teamName").toProperty("name") }`. Join supports `setOnce` as well as `set`.
+- Put `@Join` on a Kotlin property, not with `@field:`, which the reader misses. A join needs the team ID already stored on the ticket. `TicketOpened` above carries none, so declare `@EventType data class TicketAssigned(val teamId: String)`, add `@FromEvent(TicketAssigned::class)` and `val teamId: String = ""` to `Ticket` (matching names auto-map) and append it on the ticket's source. Then `@Join(TeamNamed::class, on = "teamId", eventPropertyName = "name") val teamName: String = ""` follows the stored team ID. `on` names the read-model property that holds the joined source's ID; Chronicle matches it against the joined event's event source ID, so the event payload need not repeat that ID. Every `@Join` for one event type shares a single `on`, taken from the first mapping, so give them all the same `on`. `on` and `eventPropertyName` both default to the annotated property's own name; set `eventPropertyName` whenever the event field you want has a different name. If the defaulted name is missing from the event, registration throws `InvalidPropertyForType`; if the event has a field with that name, that field is mapped without error. Fluent equivalent: `builder.join(TeamNamed::class) { it.on("teamId").set<String>("teamName").toProperty("name") }`; `on`, `set` and `setOnce` also accept property references such as `it.on(Ticket::teamId)`.
 - `@RemovedWith(TicketClosed::class)` deletes by key; `@RemovedWithJoin(TeamDeleted::class)` deletes by join. Fluent `removedWith` accepts `usingKey` and `usingParentKey`; `removedWithJoin` accepts `usingKey`.
 - `@SetValue(TicketClosed::class, "closed")` assigns a literal (write numeric and boolean constants as text); `clear = true` instead of a value clears a nullable field. `@SetFromContext(TicketOpened::class, "occurred")` copies context. Add `setOnce = true` to `SetFrom` or `SetFromContext` for first nonempty assignment.
 - In a `from` block use `it.set(Ticket::id).toEventSourceId()`; other assignment sources include `toValue("open")`, `toProperty("subject")`, `toEventContextProperty("occurred")`, and `toCausedBy(CausedByProperty.SUBJECT)` (`NAME` and `USER_NAME` are for display). Use `setOnce` instead of `set` for first assignment.
@@ -62,8 +62,8 @@ Thrown while the definition is built or registered; fix the declaration.
 
 | Exception | Cause |
 | --- | --- |
-| `InvalidPropertyForType` | A model-bound annotation names a property that does not exist (names are unchecked strings) |
-| `UnknownReadModelProperty` | A builder call names a property the target type does not have |
+| `InvalidPropertyForType` | A validated model-bound path names an event or event-context property whose first path segment (compared case-insensitively) does not exist, including a name defaulted from the annotated property (such as `@Join` without `eventPropertyName`). Not checked: `@Join`'s `on` (a read-model property), `@SetFrom` without an event type, and the payload `property` of `@FromEvery` or `@FromAll` |
+| `UnknownReadModelProperty` | A builder call names a property the target type does not have, or `@ChildrenFrom`'s `orderBy` or `orderByDescending` names a property the child type does not have |
 | `ChildrenOrderingAlreadyDefined`, `ConflictingChildrenOrdering` | A child collection given more than one ordering |
 | `VariantMustDeclareEntersOnEvent` | A variant without the event that activates it |
 | `GlobalHandlerPropertyNotOnVariant` | A shared (global) handler maps a property one variant lacks |

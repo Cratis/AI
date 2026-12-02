@@ -116,7 +116,7 @@ module Rentals
 
 Check it:
 
-1. `screenplay <model-folder> --warnaserror` compiles the whole application; require exit 0.
+1. `screenplay <model-folder> --warnaserror` with no scope in effect: pass no `--scope`, and confirm with `--print-gate` that the validation gate sets no scope (or pass `--no-gate-file` to bypass the gate deliberately). Only then is it a whole-application check; require exit 0.
 2. `screenplay test <model-folder>` runs every specification in the in-memory reference evaluator; require exit 0 with every specification executed and none unsupported. `--format json` gives a machine-readable report; `--filter <specification-address>` runs one.
 
 In an MCP session, use the Screenplay server's read-only `run-specifications` instead of step 2; see Review, compare and apply in `cratis-screenplay-edit-workspace`. Non-event `source` blocks are metadata (`PLAY0270`); specifications supply records without contacting a provider.

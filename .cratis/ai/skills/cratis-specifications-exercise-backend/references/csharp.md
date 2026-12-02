@@ -113,7 +113,7 @@ Awaited assertions on the scenario: `ShouldHaveAppendedEvent<TCommand, TEvent>(i
 
 ## Seeding before the act
 
-`Given.ForEventSource(id)[.OnRoute(route)].Events(...)` and `.ReadModel(instance)`; `EventRoutes` resolves a route; `EventScenario.Given` seeds the log that constraints see. Guarded reads, uniqueness, competing writers (`AppendConcurrently`) and `DecisionReadAdmissions`: [csharp-decision-reads.md](csharp-decision-reads.md).
+`Given.ForEventSource(id)[.OnRoute(route)].Events(...)` and `.ReadModel(instance)`; `EventRoutes` resolves a route; in an ordinary scenario, `EventScenario.Given` seeds the log that constraints see; routed seeds need decision mode, which commands with decision dependencies use automatically; there `Given` seeds one shared log and `EventScenario` throws. Guarded reads, uniqueness, competing writers (`AppendConcurrently`) and `DecisionReadAdmissions`: [csharp-decision-reads.md](csharp-decision-reads.md).
 
 ## Slice
 

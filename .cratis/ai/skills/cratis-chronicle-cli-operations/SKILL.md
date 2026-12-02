@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-cli-operations
-description: Use when inspecting a running Chronicle store, gating a deployment or release, or performing an authorized store operation through the cratis CLI; includes the complete `cratis chronicle` command catalog. Not for choosing MCP tools (use cratis-chronicle-mcp-inspection) or configuring the kernel (use cratis-chronicle-deploy-kernel).
+description: Use when inspecting a live Chronicle store, gating a release or deploy, running an authorized store operation or installing/updating AI guidance (`cratis ai`) via the cratis CLI; lists every `cratis chronicle` command. Not for picking MCP tools (use cratis-chronicle-mcp-inspection) or kernel configuration (use cratis-chronicle-deploy-kernel).
 license: MIT
 ---
 
@@ -26,7 +26,7 @@ license: MIT
 ## How it behaves
 
 - **Target.** The server is `--server`, then `CHRONICLE_CONNECTION_STRING`, then the active context, then `chronicle://localhost:35000`. The store and namespace are `-e`/`-n`, then the active context, then `default` and `Default`. `--debug` prints the resolved, redacted target on stderr. In an interactive terminal without `-e` or `--yes`, a store-scoped command whose context has no store, or names one the server no longer has, prompts for a store and saves the choice as the context default before it runs, even for a read. Pass `-e` and `-n` explicitly.
-- **Output.** `-o auto` gives `json-compact` to a detected AI agent, `plain` under `NO_COLOR`, `json` when stdout is redirected and `table` otherwise.
+- **Output.** `-o auto` gives, in order: `json-compact` to a detected AI agent, `plain` when `NO_COLOR` is nonempty, `json` when stdout is redirected, and `table` otherwise. `-q` overrides any `-o` value except `json` and `json-compact`, which it turns into a JSON list of identifiers. In scripts and CI pass `-o` explicitly and pin the CLI version the parser was written against; output formats can change between CLI versions.
 - **Confirmation.** A command with `requiresConfirmation` prompts in a terminal and fails with exit 5 in a non-interactive session unless `--yes` is given. `--yes` confirms; it never authorizes.
 - **Exit codes.** 0 success, 1 not found, 2 unreachable, 3 server error or unhealthy, 4 authentication, 5 invalid input, refusal or missing confirmation, 10 internal failure. Branch on the code, not the text.
 - **Accepted is not done.** Recovery commands often return once the server accepts the request and finish in the background. Re-read the state to learn the outcome.
@@ -35,7 +35,7 @@ license: MIT
 
 Start with an installed CLI, a trusted server endpoint, read access and the exact event store and namespace.
 
-1. Establish the intended server, store and namespace. If the target or credentials are unclear, read [setup and target](references/setup-and-target.md#reach-the-right-server). Do not run `cratis context list`, `context show` or `chronicle auth status` while a saved context might contain embedded credentials; they print saved servers verbatim, and none shows the effective target.
+1. Establish the intended server, store and namespace. If the target or credentials are unclear, read [setup and target](references/setup-and-target.md#reach-the-right-server). Do not run `cratis context list` or `context show` while a saved context might contain embedded credentials: they print saved servers verbatim. `chronicle auth status` redacts the saved server to scheme, hosts, ports and TLS state, and the login binding to host and port (or, for a binding saved as a URL, the same as the server); it can still show the saved username and client ID, never the token or client secret. None of them shows the effective target.
 2. Pick the command from the catalog below. Run `cratis llm-context` to confirm the command, flags, `effect` and `requiresConfirmation` before relying on them. Use only `read-only` commands for diagnosis, never `report-error`; treat unknown effects as changes. Use `cratis llm-context --schema` for the catalog schema or `cratis <group> --help` for one group.
 3. Read the smallest relevant scope and verify the effective target from the redacted `--debug` output on stderr. For example, inspect one observer:
 
@@ -91,7 +91,7 @@ Every command starts with `cratis chronicle`. Effect is the strongest change the
 | `users list`, `users add <name> <email> <password>`, `users remove <user-id>` | read, mutating, destructive | Manage the users who sign in to the Workbench and the CLI |
 | `applications list`, `applications add <client-id> <client-secret>`, `applications remove <app-id>` | read, mutating, destructive | Manage the client-credential applications that SDK clients connect as |
 | `login <user>`, `logout` | local | Cache or clear a user session for the target server. `--secret <password>` signs in without a prompt |
-| `auth status` | read | Show the active context's saved login or client credentials and whether the login matches the target server. Reads local configuration only and prints the saved server verbatim |
+| `auth status` | read | Show the active context's saved login and client credentials: username, client ID and whether a secret is set, never the token or secret. JSON includes both identifiers; the readable view shows the username when a login is saved, otherwise the client ID. `loginMatchesServer` says whether the saved login's token is usable for the selected connection. Reads local configuration only. Redacts the saved server to scheme, host, port and TLS state, and the login binding to host and port (a binding saved as a URL keeps its scheme and TLS state) |
 | `workbench` | destructive, interactive | Open the terminal dashboard (`--interval <seconds>` sets the refresh). See the `cratis-cli-terminal-workbench` skill |
 | `report-error` | external | Open a prefilled public issue form in the browser (`--title`, `--body`; it prompts for both unless `-q`). The catalog calls it read-only, but the text leaves this machine: never use it for diagnosis, and keep identifiers, payloads and credentials out of it |
 
@@ -122,6 +122,6 @@ These commands outside `cratis chronicle` set the target, set up the tool and co
 - **Reading results:** [Inspection results](references/inspection.md) covers output formats, every exit code, which command answers which question, and the `diagnose` readiness gate.
 - **Release gate or model comparison:** [Recovery outcomes and comparison](references/recovery-and-comparison.md) covers `check-release` before a deploy and the read-only Screenplay namespace comparison after one.
 - **Authorized recovery:** Check [command effects and write preflight](references/command-effects.md#preflight-for-a-write), then [recovery outcomes](references/recovery-and-comparison.md) for the exact operation. A diagnosis request does not authorize changes. Re-read after an accepted request and verify the actual outcome.
-- **CLI upgrades, templates and managed AI installation:** [Project tooling](references/project-tooling.md).
+- **CLI upgrades, templates and managed AI installation:** [Project tooling](references/project-tooling.md) covers `cratis ai install`/`update` in unattended setups and pinning a reviewed corpus revision.
 
 Leave mutating interactive keys in the terminal Workbench to an operator.

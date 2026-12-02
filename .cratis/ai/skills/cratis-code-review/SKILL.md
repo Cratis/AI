@@ -121,8 +121,12 @@ Skip this section for platform or library code.
 - **Commands** (contract; `cratis-arc-declare-command`): the decision
   lives with the command. A business refusal is returned as a validation result,
   comes from a validator, or is an error the SDK marks as a validation failure;
-  any other thrown error becomes an unexpected-error outcome, not a refusal. Data the decision needs is loaded in the command's provide
-  step, not fetched inline in the handler.
+  any other thrown error becomes an unexpected-error outcome, not a refusal.
+  By default, data the decision needs arrives before the handler runs: as a
+  read-model parameter, as an aggregate the SDK injects, or from the command's
+  provide step. A handler may still call services or load state itself; the
+  language reference says what that leaves unguarded and which reads are
+  findings.
 - **Validation** (convention; `cratis-arc-validate-command`): validation
   rejects malformed or disallowed input; it does not make the business
   decision.

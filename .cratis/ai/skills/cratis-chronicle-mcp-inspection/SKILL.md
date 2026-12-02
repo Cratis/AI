@@ -155,7 +155,7 @@ Configure a server only when setup is the task; `cratis ai` does not register it
 | `ModelCatalog.Roots` | none | Map aliases to read-only directories of Screenplay models (up to 16) |
 | `ModelCatalog.Models` | none | Publish up to 64 manifests as an indexed array, each with `Name`, `Root`, `Entry` and `Files` (1–16 `.play` paths). Needs Linux with `openat2` and operator-controlled read-only roots; every audit caller can select every published name |
 
-- `--config /absolute/path.json` or `CHRONICLE_MCP_CONFIG` — select one JSON configuration file; environment options override it.
+- `--config /absolute/path.json`, or `CHRONICLE_MCP_CONFIG` set to an absolute path — select one existing, valid JSON configuration file; the flag wins if both are set. An environment variable overrides only the matching file key; lists merge by index rather than being replaced, so define each authorization list in one source. Any other server argument fails startup.
 - `CHRONICLE_CONNECTION_STRING` — destination used when no `ConnectionString` option is set.
 - `CHRONICLE_CONNECT_TIMEOUT_SECONDS` — connect timeout for a slow server (5 seconds unless set).
 

@@ -105,6 +105,7 @@ Options and conditions need a preceding rule on the chain.
 - `withState` — attach JSON-serializable data, fixed or derived from the model, to the last rule's finding.
 - Generated proxies — a statement is copied only when it selects one declared member (a concept validator's rule is copied onto each command or arguments-model field of that concept) and uses only `notNull`, `notEmpty`, `minLength`, `maxLength`, `length`, `emailAddress`, `phone`, `url`, `matches` (flagless pattern, no message argument), `greaterThan`, `greaterThanOrEqual`, `lessThan` or `lessThanOrEqual` with literal finite arguments, plus a literal `withMessage`. Any other call in the statement (`when`, `unless`, `withSeverity`, `withState`, `must`, `mustAsync`, a computed message or argument) keeps the whole statement server-only and produces a generator diagnostic. Commands and queries with an explicit arguments model are covered.
 - `treatWarningsAsErrors` — operation option that only sets the same-named flag on the generated proxy; it changes no server filtering.
+- Browser-side checks — the allowed-severity rules in this skill are the server's. In the browser, any finding from a query's client validator blocks the query, whatever its severity; only a command's client checks are filtered by allowed severity. See `cratis-arc-react-bind-slice` for client behaviour.
 
 ## State, rejection and severity
 
