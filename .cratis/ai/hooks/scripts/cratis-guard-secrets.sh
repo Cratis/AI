@@ -793,6 +793,12 @@ function add_link_dir(dir) {
     if (nlink_dir >= 17) { link_overflow = 1; return }
     LINK_SEEN[dir] = 1; LINK_DIR[++nlink_dir] = dir
 }
+function add_link_candidate(CAND, CAND_SEEN, count, dir) {
+    if (dir in CAND_SEEN) return count
+    if (count >= 16) { link_overflow = 1; return count }
+    CAND_SEEN[dir] = 1; CAND[++count] = dir
+    return count
+}
 function note_link_wrap(w) {
     LINK_WRAP[++nlink_wrap] = w
     if (w ~ /(^|\/)\.\.(\/|$)/) link_physical = 1
@@ -808,12 +814,17 @@ function check_links(A, n,    d, j, chained, count, CAND, CAND_SEEN) {
         report("a physical directory change hides where symbolic links resolve", "run the read from its own directory with literal paths, without cd -P, set -P or env -C ..")
         return
     }
+    # Redirections open in the caller's directory, env implementations differ on whether repeated
+    # -C values chain or the last one wins, so the unwrapped directory, each value on its own and
+    # the chain are all candidates.
     for (d = 1; d <= nlink_dir && !link_overflow; d++) {
         chained = LINK_DIR[d]
-        for (j = 1; j <= nlink_wrap; j++) chained = literal_directory(LINK_WRAP[j], chained)
-        if (chained in CAND_SEEN) continue
-        if (count >= 16) link_overflow = 1
-        else { CAND_SEEN[chained] = 1; CAND[++count] = chained }
+        count = add_link_candidate(CAND, CAND_SEEN, count, chained)
+        for (j = 1; j <= nlink_wrap; j++) {
+            count = add_link_candidate(CAND, CAND_SEEN, count, literal_directory(LINK_WRAP[j], LINK_DIR[d]))
+            chained = literal_directory(LINK_WRAP[j], chained)
+            count = add_link_candidate(CAND, CAND_SEEN, count, chained)
+        }
     }
     if (link_overflow) {
         report("too many possible working directories to check symbolic links", "run the read from its own directory with literal paths, without chained cd, pushd or env -C")
@@ -2493,7 +2504,7 @@ BEGIN {
         delete queue; delete QUEUE_DIR; delete QUEUE_COUNT; delete QUEUE_LINK; delete QUEUE_LINKS; queued = 0; qi = 0; delete seen; reports = ""
         delete CWD; ncd = 1; nwrap = 0; CWD[1] = ENVIRON["GS_CWD_FALLBACK"]; effective_dir = CWD[1]
         delete LINK_DIR; delete LINK_SEEN; nlink_dir = 0; nlink_wrap = 0
-        delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; link_physical = 0; cdpath_set = CMD ~ /CDPATH/; add_link_possible(CWD[1])
+        delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; link_physical = 0; cdpath_set = CMD ~ /CDPATH=/ || CMD ~ /(export|declare|typeset|readonly|local|read|printf[ \t]+-v)[^;&|\n]*CDPATH/; add_link_possible(CWD[1])
         nheredoc = 0; hd_shell = 0; hd_interp = 0; INLINE = 0; INLINE_HIT = interpreter_hit(CMD) != ""; commands = 0; complex = 0; simple_ok = 1; TAINT = ""
         enqueue(CMD)
         while (qi < queued) { qi++; tokenize(queue[qi]) }

@@ -2561,6 +2561,10 @@ test('classifies mixed directory and file links without reading their targets', 
             [BLOCK, "cd not-created; env -C actual sh -c 'cd nested && cat up.txt'"],
             [BLOCK, 'cd a && cd b && cd c && cd d && cd e && cd f && cd g && cd h && cat ok.txt'],
             [ALLOW, 'cd visible && cat ok.txt'],
+            [BLOCK, 'env -C actual cat < alias.txt'],
+            [BLOCK, 'env -C actual -C visible cat up.txt'],
+            [BLOCK, 'export CDPATH=actual; cd nested && cat up.txt'],
+            [ALLOW, "cd actual && printf '%s\\n' CDPATH"],
             [ALLOW, `${'env -C visible true; '.repeat(18)}cat ok.txt`],
         ], {}, { cwd: directory });
 
