@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-upgrade-application
-description: Use when moving an existing Cratis application to newer Cratis packages, tools or images, pinning Cratis package and image versions before a first production deployment, planning or reviewing a Cratis dependency upgrade (which package versions pair, and the order of the steps), or when a build or run breaks after such an update. Not for the PrimeReact codemods and the renderer and CSS migration of a Components major (`cratis-components-theme-application`), upgrading the Chronicle kernel itself (`cratis-chronicle-deploy-kernel`) or scaffolding a new application (`cratis-platform-start-application`).
+description: Use when moving an existing Cratis application to newer Cratis packages, tools or images, pinning Cratis package and image versions before a first production deployment, planning or reviewing a Cratis dependency upgrade (which package versions pair, and the order of the steps), or when a build or run breaks after such an update. Not for the codemods and the renderer and CSS migration of a Components major (the matching Components migration profile), upgrading the Chronicle kernel itself (`cratis-chronicle-deploy-kernel`) or scaffolding a new application (`cratis-platform-start-application`).
 ---
 
 # Move an application to newer Cratis packages, tools and images
@@ -68,7 +68,7 @@ Compile-time and changed-default steps belong to the application. Stored-state, 
 | Chronicle kernel: order, backup, rollout, majors | `cratis-chronicle-deploy-kernel`, `references/upgrade-and-recovery.md` |
 | Chronicle kernel that holds unique constraint claims | `cratis-chronicle-constrain-append`, `references/operations.md` |
 | Arc on .NET: defaults that changed | `references/csharp.md` in this skill |
-| Components across the major that stopped rendering through PrimeReact | `cratis-components-theme-application`, `references/upgrade-from-previous-major.md` |
+| Components across a major | The matching `cratis/migrate/components-<from>-to-<to>` profile |
 | Specifications across a major | `cratis-specifications-isolate-behavior`, `references/csharp-running.md` |
 | AuthProxy | Read both its upgrade notes and the release notes of every version you cross: a change to what an unchanged configuration does can be described in only one of them. Settings are in `cratis-authproxy-configure` |
 
