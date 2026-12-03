@@ -99,7 +99,7 @@ Use only these. A member a neighbouring scenario has is not implied here: writin
 
 | Source of `IReadModels` | `GetInstanceById` | `GetInstances` | `Observe` |
 | --- | --- | --- | --- |
-| `EventScenario.ReadModels` | Folded from the scenario's log | Folded from the scenario's log | Emits the current collection, then again after each append to that log |
+| `EventScenario.ReadModels` | Folded from the scenario's log | Folded from the scenario's log | Emits the initial collection, then emits changed results after successful append batches |
 | `ReadModelScenario.ReadModels` | Only an instance pinned with `.ReadModel(...)`; `null` for a source that has only events | Throws `GrainNotAvailableInTestScenario` | Throws `ReadModelCannotBeObserved` |
 | Injected into a query run by `QueryScenario` | Folded from the seeds | The query result fails | Emits the folded collection |
 
@@ -183,7 +183,7 @@ Awaited assertions on the scenario: `ShouldHaveAppendedEvent<TCommand, TEvent>(i
 
 ## Seeding before the act
 
-`Given.ForEventSource(id)[.OnRoute(route)].Events(...)` and `.ReadModel(instance)`; `EventRoutes` resolves a route; the scenario runs in decision mode unless the command's read protection is `Off` and it declares no decision dependency: `Given` then seeds one shared log, routed seeds work and `EventScenario` throws. In unprotected mode `Given` seeds injected read models only and `EventScenario.Given` seeds the log that constraints see. The mode table is in [csharp-command-results.md](csharp-command-results.md). Guarded reads, uniqueness, competing writers (`AppendConcurrently`) and `DecisionReadAdmissions`: [csharp-decision-reads.md](csharp-decision-reads.md).
+`Given.ForEventSource(id)[.OnRoute(route)].Events(...)` and `.ReadModel(instance)`; `EventRoutes` resolves a route; the scenario runs in decision mode unless the command's read protection is `Off` and it declares no decision dependency: `Given` then seeds one shared log, routed seeds work and `EventScenario` throws. In legacy mode `Given` seeds injected read models only and `EventScenario.Given` seeds the log that constraints see. The mode table is in [csharp-command-results.md](csharp-command-results.md). Guarded reads, uniqueness, competing writers (`AppendConcurrently`) and `DecisionReadAdmissions`: [csharp-decision-reads.md](csharp-decision-reads.md).
 
 ## Slice
 

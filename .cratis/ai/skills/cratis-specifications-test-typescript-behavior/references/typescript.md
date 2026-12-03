@@ -353,7 +353,7 @@ What the local result covers:
 How the result is shaped:
 
 - **Rules run first.** When a mirrored rule blocks, the result holds only the rule failures; the required-property check has not run. Do not expect `<name> is required` next to a rule failure in the same result.
-- **Only blocking results make it invalid.** A rule with warning or information severity leaves `isValid` and `isSuccess` `true` and is still listed in `validationResults`. Assert `isValid` for a refusal and the member for the field; a non-empty `validationResults` alone is not a refusal.
+- **Only blocking results make it invalid.** A rule with warning or information severity leaves `isValid` and `isSuccess` `true` and is still listed in `validationResults`. Assert `isValid` for a refusal and the member for the field; a non-empty `validationResults` alone is not a refusal. Without a declared blocking severity and with default caller options, only `Error` blocks locally. With a declared floor, findings at or above it and `Unknown` block; caller options cannot weaken that floor. `validateClientSide()` lists advisory findings without marking the draft invalid.
 - **A draft with nothing to report** returns `CommandResult.empty`.
 - **`validate()` merges.** When the request is sent and succeeds, the returned result also lists the local non-blocking results.
 
@@ -361,7 +361,7 @@ Members that do not exist or do something else:
 
 | Tempting | Reality |
 | --- | --- |
-| `command.isValid`, `command.errors`, `command.validationResults` | Not on the proxy. Read them from the result a validation call returns. |
+| `command.isValid`, `command.errors`, `command.validationResults` | None is on the proxy. Read `isValid` and `validationResults` from the returned `CommandResult`; it has no `errors` member. |
 | `command.validation.validate(command)` | Runs only the generated rules and returns a `ValidationResult[]`: no required-property check, no severity filtering. `validation` is `undefined` on a proxy without rules. Call `validateClientSide()` instead. |
 | `validateClientSide(severity)` | Takes no arguments. Only `execute(allowedSeverity?, ignoreWarnings?)` takes the warning arguments. |
 | `query.validateClientSide()`, `query.validate()` | Query proxies have neither. Their local checks run inside `perform` and `subscribe`; see Proxies against a stubbed fetch. |
@@ -383,7 +383,7 @@ const result = await command.execute();
 fetchStub.should.have.been.calledOnce;
 ```
 
-Under the node environment there is no document to take the origin from, so set it on the proxy before the call; without one, building the URL throws. Restore the stub in `afterEach`.
+Under the node environment there is no document to take the origin from, so set it on the proxy before the call. Set a valid origin in Node before testing the request. Without it, URL construction fails before `fetch`: command calls and observable-query `perform()` reject; snapshot-query `perform()` returns an exception result. Restore the stub in `afterEach`.
 
 What the proxy does before it calls `fetch`:
 
@@ -397,7 +397,7 @@ Assert `fetchStub.should.not.have.been.called` to prove a local refusal sent not
 
 What the proxy reads from the answer:
 
-- **The body is the result.** The flags (`isSuccess`, `isAuthorized`, `isValid`, `hasExceptions`) and `validationResults` come from the JSON envelope exactly as written. The proxy derives no flag from the HTTP status code. Two cases read it: a command answered with status `404` resolves a failed result with an exception message, and a query whose method is set to automatic repeats the request with `GET` after a `405` or `501`.
+- **The body is the result.** The flags (`isSuccess`, `isAuthorized`, `isValid`, `hasExceptions`) and `validationResults` come from the JSON envelope exactly as written. For command calls and query `perform()`, model unauthorized outcomes with a complete result envelope containing `isAuthorized: false` and `isSuccess: false`, not a bare `401` or `403`. Polling subscriptions are different: they recognize those statuses and can synthesize an unauthorized result. Commands special-case `404`; queries using Auto can retry `405` or `501` with GET.
 - **A status code alone models nothing.** A stub answering `401` or `403` with an empty body does not produce an unauthorized result. The body cannot be parsed, so a command resolves a failed result with an exception message and a query resolves an unsuccessful result with its default value. For an unauthorized result, put `isAuthorized: false` and `isSuccess: false` in the envelope. Whether a real server answers `401` or `403` is a server-pipeline fact a stub cannot establish.
 - **A rejected `fetch`.** A command resolves `CommandResult.failed` with the error in `exceptionMessages`. A snapshot query's `perform` resolves a result with `hasExceptions` `true` and the default value as data; an abort is rethrown. An observable query's `perform` rejects.
 - **Query HTTP method.** A query is sent with `GET` unless the application configures another method or the spec calls `setHttpMethod`. Assert the method only when the spec set it.

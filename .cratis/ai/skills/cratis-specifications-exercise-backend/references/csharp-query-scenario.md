@@ -63,19 +63,15 @@ foreach (var service in commands.Services) queries.Services.Add(service);
 foreach (var (key, value) in commands.Context) queries.Context[key] = value;
 ```
 
-Then seed once with `queries.Given.ForEventSource(id).Events(...)` and run `await commands.Execute(...)`. How to read the outcome depends on the command scenario's mode, which the command type selects (the mode table is in [csharp-command-results.md](csharp-command-results.md)); `QueryScenario` has no mode switch and follows it:
+Then seed once with `queries.Given.ForEventSource(id).Events(...)` and run `await commands.Execute(...)`. `QueryScenario` has no mode switch and follows the command scenario's store, which the command type selects (the mode table is in [csharp-command-results.md](csharp-command-results.md)).
 
-| Command scenario | Prove that the query reflects the command's append | What fails |
-| --- | --- | --- |
-| Decision mode, read protection `On` (the usual case) | After `Execute`, `await queries.Perform(...)` and assert the returned data | An observation opened before `Execute` does not deliver the change: its next result is unsuccessful with a message that a read happened "while read protection is On", and every later result of that observation fails too |
-| Decision mode, read protection `Measure` | Open `await queries.Observe(...)` before `Execute`, then assert `await observation.Next()` | Nothing |
-| Unprotected mode | Open `await queries.Observe(...)` before `Execute`, then assert `await observation.Next()`; `Perform` of the observable query after `Execute` also includes the append | A query that reads one instance with `GetInstanceById` still returns the seeded state without the command's append |
+Default: after `Execute`, assert the updated content with `await queries.Perform(...)`. To also observe a query backed by `IReadModels.Observe<T>()`, subscribe before executing and await `Next()` only when the append changes the observed result. With effective `On`, a refold that runs inside the command's protected scope can terminate that observation, so verify delivery through the host instead. Do not lower the command's read protection to make the observation pass. Decision mode can also run with rollout `Off`; it still uses the shared log.
 
-With read protection `On`, the push from a command to an open observation is therefore not provable in process. Prove the content with `Perform`, report the push as unproven, and prove it against the HTTP host when it matters. Do not lower the command's read protection to make the observation pass.
+In legacy mode, `Perform` of an observable query after `Execute` also includes the append, but a query that reads one instance with `GetInstanceById` still returns the seeded state without the command's append.
 
 Always assert `IsSuccess` on the result of `Next()` before its data: a failed result has no data, so a cast of `Data` alone hides the reason, which is in `ExceptionMessages`.
 
-State each prior event exactly once. After sharing, `queries.Given` and `commands.Given` write to the same seeds: in decision mode both enter the one shared log, and in unprotected mode the observation folds those seeds plus every successful append to the command's log, including events placed there with `commands.EventScenario.Given`. An event stated through two of those is folded twice, so counts and sums double. `commands.EventScenario` throws in decision mode.
+State each prior event exactly once. After sharing, `queries.Given` and `commands.Given` write to the same seeds: in decision mode both enter the one shared log, and in legacy mode the observation folds those seeds plus every successful append to the command's log, including events placed there with `commands.EventScenario.Given`. An event stated through two of those is folded twice, so counts and sums double. `commands.EventScenario` throws in decision mode.
 
 An observed query merges a row pinned with `.ReadModel(instance)` by its identifier: `[Key]`, then `[Subject]`, then a property named `Id`. A pinned instance without a readable identifier, or with a null one, cannot be merged. `scenario.Observe` does not throw for it: the failure arrives as a failed query result carrying the `PinnedReadModelCannotBeObserved` message. Where it arrives depends on when the instance was pinned:
 

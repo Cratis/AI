@@ -21,9 +21,9 @@ Use the browser frontend's SDK reference regardless of the backend SDK. This ski
 | --- | --- | --- |
 | Story run in the browser test run, with fixtures | The composition's interaction for the fixture's data: activation, the named dialog, input, dismissal, focus return, feedback for a fixture refusal | Any backend rule, real command acceptance, live query delivery, native Tab order |
 | Native browser check on the isolated preview | Real Tab and Shift+Tab order, focus containment, held-key repeat | Backend behavior; anything outside the browsers it ran in |
-| Live application check | That one submitted value reached the same page without a reload in that environment | Which backend rule decided it, the refusal branches, or delivery in another environment |
+| Live application check | The submitted value became visible without a reload. To prove live delivery, also verify that the update came from the live query, not optimistic state, polling or a refetch. | Which backend rule decided it, the refusal branches, or delivery in another environment |
 | Accessibility scan | That the scanned content has no detectable violation | Keyboard usability or focus order |
-| Static story build or story typecheck | That stories bundle and type | That any play function ran or passed |
+| Static story build or story typecheck | A build checks bundling; a typecheck checks types | That any play function ran or passed |
 
 Do not present one as another:
 
@@ -31,7 +31,7 @@ Do not present one as another:
 - **A story against a running backend.** It is neither deterministic nor a live check. Stop the backend for stories; use the live check for delivery.
 - **Simulated traversal as native order.** A play function's simulated Tab does not prove the browser's tab order.
 - **Two key presses as a held key.** Only a second keydown while the key is still down carries the repeat flag.
-- **A reload in a live check.** A row that appears after reloading proves the command was stored, not that the page received the update.
+- **A reload in a live check.** A row visible after reload is evidence about the reloaded page, not live delivery.
 - **A reused value in a live check.** A row left by an earlier run satisfies the wait.
 - **An excluded story as a gate.** A story tagged out of the test run has executed nothing.
 
