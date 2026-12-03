@@ -527,7 +527,11 @@ function directory_operand(w,    path) {
     if (path !~ /^\//) path = ENVIRON["GS_CWD_FALLBACK"] "/" path
     return system("test -d " shell_quote(path)) == 0
 }
-function without_trailing_slashes(w) { if (w ~ /[^\/]/) sub(/\/+$/, "", w); return w }
+function without_trailing_slashes(w) {
+    if (w !~ /[^\/]/) return w
+    sub(/(\/|\/\.)+$/, "", w)
+    return w == "" ? "/" : w
+}
 function bare_token_name(b) { return b ~ /^\.?tokens?$/ }
 # Only probe a literal directory operand of a simple command, not shell-generated paths.
 function token_directory(w,    path, leaf, cmd, status) {
@@ -1076,6 +1080,15 @@ function cmdsub(s, i, n,    start, depth, c, j) {
     enqueue(substr(s, start, i - start))
     return i + 1
 }
+# Only skip a simple process-substitution body. Shell constructs such as comments,
+# here-docs and case arms can make the apparent first closing parenthesis misleading.
+function process_sub_end(s, start,    body, end) {
+    body = substr(s, start)
+    if (!match(body, /^([A-Za-z0-9_.\/@%+,=: \t-]|\047[^\047\n]*\047|"[^"$`\\\n]*"|\\[^\n])*\)/)) return 0
+    end = RLENGTH
+    if (substr(body, 1, end - 1) ~ /(^|[ \t])case([ \t]|$)/) return 0
+    return start + end - 1
+}
 # An unquoted here-document delimiter lets the shell run command and backtick substitutions in the body, so
 # their text is analyzed like any other command. A quoted delimiter makes the body plain data.
 function heredoc_substitutions(body,    i, n, c, j) {
@@ -1227,6 +1240,17 @@ function tokenize(s,    i, n, c, c2, j, dash, delim) {
         # `>&`, `>|` and `&>` are parts of a redirection operator, not command separators.
         if ((c == "&" || c == "|") && inword && !wquoted && word ~ />$/) { addw(c, "u"); wplain++; i++; continue }
         if (c == "&" && substr(s, i + 1, 1) == ">") { flush_word(); addw(c, "u"); inword = 1; wplain = 1; i++; continue }
+        if ((c == "<" || c == ">") && substr(s, i + 1, 1) == "(") {
+            complex = filter_compound = 1
+            j = process_sub_end(s, i + 2)
+            if (!j || inword || !nw || queued >= 64 || substr(s, j + 1, 1) ~ /[^ \t\r\n;&|()<>]/) {
+                report("a process substitution whose operands cannot be checked", "run the nested command and the read separately")
+                return
+            }
+            enqueue(substr(s, i + 2, j - i - 2))
+            # The substitution supplies one descriptor operand, not a shell command separator.
+            addw("/dev/fd/0", "l"); wquoted = inword = 1; i = j + 1; continue
+        }
         if (c == "(" && (j = glob_end(s, i)) > 0 && (inword || nw > 0 || substr(s, j + 1, 1) ~ /^[A-Za-z0-9_.]$/)) {
             inword = 1; addw(substr(s, i, j - i + 1), "u"); i = j + 1; continue
         }
@@ -1877,8 +1901,8 @@ function alt_kind(a,    b, d, kind, k, glob) {
     # Keep the bounded literal-prefix reader probe; it checks real matches rather than guesses.
     if (glob && substr(a, length(a), 1) == "\004") return glob_secret_match(a)
     if (glob && b ~ /[\004-\006]/ && token_glob(b)) {
-        # Common build, public-key and config globs may use the same bounded real-match probe.
-        if (b ~ /\.pub$/ || build_file(tolower(b)) || tolower(b) == "tsconfig\004.json") {
+        # A single star with a fixed suffix can be decided from bounded real matches.
+        if (b ~ /\004.*\.[A-Za-z0-9_+-]+$/) {
             kind = glob_secret_match(a, 1)
             if (kind != "") return kind
         } else return "a token file"
@@ -2509,7 +2533,7 @@ function copy_globs_safe(A, s, n, b,    k, w, m, start, patterns, count) {
     }
     return copy_glob_probe(patterns)
 }
-function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended, m, token_dir) {
+function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended, m, token_dir, normalized) {
     for (k = s + 1; k <= n; k++) if (A[k] ~ /^-./) options = 1
     last = n
     if (b ~ /^(cp|mv|ln)$/ && !options && n == s + 2 && !expands(A[n], mask_of(A, n))) last--
@@ -2521,12 +2545,20 @@ function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended
             if (w ~ /^--/ && eq) off = eq
             else if (!expands(w, mask_of(A, k))) continue
         }
-        m = mask_of(A, k)
-        token_dir = (b == "mv" || (b ~ /^(cp|rsync|scp)$/ && w ~ /\/$/)) && s == 1 && !off && literal_word(w, m) && !expands(w, m) ? token_directory(w) : 0
-        kind = token_dir ? sensitive_path(without_trailing_slashes(w), 1) : operand_kind(A, k, off, 0, 1)
+        m = mask_of(A, k); normalized = without_trailing_slashes(w)
+        token_dir = (b == "mv" || (b ~ /^(cp|rsync|scp)$/ && normalized != w)) && s == 1 && !off && literal_word(w, m) && !expands(w, m) ? token_directory(w) : 0
+        kind = token_dir ? sensitive_path(normalized, 1) : operand_kind(A, k, off, 0, 1)
         if (kind == "" && token_dir == 2) kind = "a token directory"
         if (kind != "") report(b " reads " kind, "name only non-credential source files")
     }
+}
+# A revision can contain punctuation that the shell resolver treats as glob or brace syntax.
+# Recognize only simple refs, ancestry suffixes, reflog selectors and ranges with no runtime text.
+function git_revision(w, m,    ref) {
+    if (m ~ /[cC]/) return 0
+    ref = "[A-Za-z0-9_/][A-Za-z0-9_/-]*([.][A-Za-z0-9_/-]+)*"
+    ref = "(" ref "([~^][0-9]*)*|(" ref ")?@[{]([0-9]+|u|upstream)[}])"
+    return w ~ ("^" ref "([.][.][.]?" ref ")?$")
 }
 # Git grep reuses pattern/file separation; ls-files never reaches this content path.
 function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec, m, local_add, cwd, tree, gitdir, operands, count, d, dir, j, glob) {
@@ -2543,7 +2575,8 @@ function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec,
             w = A[k]; m = mask_of(A, k)
             local_add = start == 1 && subcommand == "add" && literal_word(w, m) && !expands(w, m)
             kind = git_path_kind(w, pathspec, 0, local_add, tree)
-            if (kind == "" && expands(w, m)) kind = operand_kind(A, k, w ~ /^--[^=]*=/ ? index(w, "=") : 0)
+            if (kind == "" && expands(w, m) && (pathspec || !git_revision(w, m)))
+                kind = operand_kind(A, k, w ~ /^--[^=]*=/ ? index(w, "=") : 0)
             # Git also interprets quoted pathspec wildcards. Model a basename pattern without evaluating it.
             if (kind == "" && pathspec && w !~ /^-/ && w ~ /[*?\[]/) {
                 glob = w; gsub(/[^*?\[]/, "l", glob); gsub(/[*?\[]/, "u", glob)

@@ -433,7 +433,11 @@ const guardedPathCases: Array<[string, string]> = [
     [BLOCK, 'mv github_token/ renamed'],
     [BLOCK, 'mv tokens/// renamed'],
     [BLOCK, 'cp -R repo/when_requesting_an_oauth_token/ renamed'],
+    [BLOCK, 'cp -a repo/when_requesting_an_oauth_token/. renamed'],
+    [BLOCK, 'mv repo/when_requesting_an_oauth_token/././ renamed'],
     [BLOCK, 'cat github_toke?'],
+    [BLOCK, 'cat githu?_token'],
+    [BLOCK, 'cat [g]ithub_token'],
     [BLOCK, 'cat oauth_tok[e]n.json'],
     [BLOCK, 'cat *token*.json'],
     [BLOCK, 'cat *token*'],
@@ -442,7 +446,15 @@ const guardedPathCases: Array<[string, string]> = [
     [BLOCK, 'cat $(echo github_token)'],
     [BLOCK, 'cat "`printf %s github_token`"'],
     [BLOCK, 'cat "$input"'],
+    [BLOCK, 'cat <(echo x) github_token'],
+    [BLOCK, 'cat <(echo x) githu?_token'],
+    [BLOCK, 'cat <(echo x) "$input"'],
+    [BLOCK, 'cat <(echo x) $(echo github_token)'],
+    [BLOCK, 'cat <(cat github_token) public.txt'],
+    [BLOCK, 'cat <(echo x # misleading )\necho ok) githu?_token'],
+    [ALLOW, 'cat <(echo x) public.txt'],
     [BLOCK, 'git -C repo add "$input"'],
+    [BLOCK, 'git show $(echo github_token)~1'],
     [BLOCK, 'mv src/ "$destination"'],
     [ALLOW, 'git -C repo status'],
     [ALLOW, 'git -c core.x=y log'],
@@ -450,6 +462,7 @@ const guardedPathCases: Array<[string, string]> = [
     [ALLOW, 'git -C repo add Source/RecordingCredentials.ts'],
     [ALLOW, 'mv safe/when_requesting_an_oauth_token/ renamed'],
     [ALLOW, 'cp -R safe/when_requesting_an_oauth_token/ renamed'],
+    [ALLOW, 'cp -a safe/when_requesting_an_oauth_token/./. renamed'],
     [ALLOW, 'mv src/ dst/'],
     [ALLOW, 'ls *.cs'],
     [ALLOW, 'cat src/**/*.ts'],
@@ -700,6 +713,22 @@ test('literal-prefix trailing globs inspect bounded real matches, never shell in
         for (let index = 0; index < 201; index++) writeFileSync(join(directory, `project-${index}`), 'fixture');
         assert.equal(runGuard('cat project*', {}, directory).code, 2);
     } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test('fixed-suffix reader globs allow ordinary matches but refuse protected matches', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-fixed-suffix-'));
+    try {
+        for (const [pattern, ordinary, protectedName] of [
+            ['*.txt', 'notes.txt', 'oauth_token.txt'],
+            ['*.sql', 'schema.sql', 'oauth_token.sql'],
+            ['package*.json', 'package.json', 'package-token.json'],
+        ]) {
+            writeFileSync(join(cwd, ordinary), 'synthetic fixture');
+            assertVerdicts([[ALLOW, `cat ${pattern}`]], {}, { cwd });
+            writeFileSync(join(cwd, protectedName), 'synthetic fixture');
+            assertVerdicts([[BLOCK, `cat ${pattern}`]], {}, { cwd });
+        }
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
 test('glob probes never trust a preceding command or lose filesystem context', () => {
