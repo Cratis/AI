@@ -613,6 +613,28 @@ test('Git revision exemptions use a strict simple-ref and path allowlist', () =>
     ]);
 });
 
+test('Git refuses credential backups that look like revisions', () => {
+    const cases: Array<[string, string]> = [];
+    for (const [command, operand, rest] of [
+        ['git diff --no-index', 'github_token~', ' x'],
+        ['git show', 'github_token~', ''],
+        ['git log -p', 'github_token~1', ''],
+        ['git diff --no-index', 'token^', ' x'],
+    ]) {
+        for (const quote of ['', '"', "'"]) {
+            cases.push([BLOCK, `${command} ${quote}${operand}${quote}${rest}`]);
+        }
+    }
+    assertVerdicts([
+        ...cases,
+        [BLOCK, "git diff --no-index -- './github_token~' x"],
+        [BLOCK, 'git show github_token~2^1'],
+        [BLOCK, 'git show github_token@{1}'],
+        [BLOCK, 'git log -p github_token~2...HEAD^2'],
+        [BLOCK, 'git log -p HEAD~2...github_token^2'],
+    ]);
+});
+
 test('Git index stages and pathspec magic preserve secret-file classification', () => {
     const paths = [[BLOCK, 'id_rsa'], [BLOCK, '.envrc'], [BLOCK, 'credentials.json'], [BLOCK, '.aws/credentials'],
         [ALLOW, 'CredentialsProvider.cs'], [ALLOW, 'Source/RecordingCredentials.fs']];

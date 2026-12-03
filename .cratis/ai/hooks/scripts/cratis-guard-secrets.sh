@@ -2555,27 +2555,52 @@ function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended
 # A revision can contain punctuation that the shell resolver treats as glob or brace syntax.
 # Recognize only simple refs, ancestry suffixes, reflog selectors and ranges with no runtime text.
 function git_revision(w, m,    ref) {
-    if (m ~ /[cC]/) return 0
+    if (m ~ /[cC]/ || w !~ /[~^]|@[{]|[.][.]/) return 0
     ref = "[A-Za-z0-9_/][A-Za-z0-9_/-]*([.][A-Za-z0-9_/-]+)*"
     ref = "(" ref "([~^][0-9]*)*|(" ref ")?@[{]([0-9]+|u|upstream)[}])"
     return w ~ ("^" ref "([.][.][.]?" ref ")?$")
 }
+# A revision-shaped operand can name a credential backup on disk.
+function git_backup_kind(w,    kind) {
+    do {
+        kind = sensitive_path(w)
+        if (kind != "") return kind
+    } while (sub(/([~^][0-9]*|@[{]([0-9]+|u|upstream)[}])$/, "", w))
+    return ""
+}
+function git_revision_kind(w,    refs, count, k, kind) {
+    if (!index(w, "..")) return git_backup_kind(w)
+    kind = sensitive_path(w)
+    if (kind != "") return kind
+    count = split(w, refs, /[.][.][.]?/)
+    for (k = 1; k <= count; k++) {
+        kind = git_backup_kind(refs[k])
+        if (kind != "") return kind
+    }
+    return ""
+}
 # Git grep reuses pattern/file separation; ls-files never reaches this content path.
-function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec, m, local_add, cwd, tree, gitdir, operands, count, d, dir, j, glob) {
+function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec, m, local_add, cwd, tree, gitdir, operands, count, d, dir, j, glob, no_index, revision) {
     start = s; s = git_options(A, VM, s, n)
     if (!s) {
         report("Git global options or subcommand cannot be resolved", "use an explicit subcommand and literal Git directory options")
         return
     }
     subcommand = A[s]; cwd = GIT_CWD; tree = GIT_ROOT; gitdir = GIT_DIR
+    if (subcommand == "diff")
+        for (k = s + 1; k <= n && A[k] != "--"; k++)
+            if (A[k] == "--no-index") { no_index = 1; break }
     if (subcommand ~ /^(add|checkout|restore|rm|mv|diff|log|show|cat-file)$/) {
         for (k = s + 1; k <= n; k++) {
             if (!ended && A[k] == "--") { ended = 1; continue }
             pathspec = ended || subcommand ~ /^(add|checkout|restore|rm|mv)$/
             w = A[k]; m = mask_of(A, k)
             local_add = start == 1 && subcommand == "add" && literal_word(w, m) && !expands(w, m)
-            kind = git_path_kind(w, pathspec, 0, local_add, tree)
-            if (kind == "" && expands(w, m) && (pathspec || !git_revision(w, m)))
+            revision = !pathspec && !no_index && git_revision(w, m)
+            kind = git_path_kind(w, pathspec || no_index, 0, local_add, tree)
+            if (kind == "" && revision) kind = git_revision_kind(w)
+            if (kind == "" && no_index && (ended || w !~ /^-/) && w ~ /[~^]|@[{]/) kind = git_backup_kind(w)
+            if (kind == "" && !revision && expands(w, m))
                 kind = operand_kind(A, k, w ~ /^--[^=]*=/ ? index(w, "=") : 0)
             # Git also interprets quoted pathspec wildcards. Model a basename pattern without evaluating it.
             if (kind == "" && pathspec && w !~ /^-/ && w ~ /[*?\[]/) {

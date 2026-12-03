@@ -39,6 +39,7 @@ const routine = [
     'git clone https://github.com/Cratis/Cratis.Env.git', 'git commit -m "fix credential and secret handling words"',
     'git diff -- Source/Foo/SecretsProvider.cs', 'git diff --stat', 'git log --oneline -5 -- Source/Foo/Credentials.cs',
     'git show HEAD~1', 'git diff HEAD~1', 'git log HEAD~3..HEAD', 'git diff HEAD^', 'git show HEAD@{1}', 'git diff @{u}',
+    'git show v1.2.3~1', 'git log HEAD~2...HEAD^2', 'git diff --no-index a.txt b.txt',
     "git ls-files '*.sh'", 'git ls-files | grep -i credential', 'git mv Source/A/TokenService.cs Source/A/TokenHandler.cs',
     'git restore Source/A/Credentials.ts', 'git rm Source/A/SecretStore.cs', 'git show HEAD:Source/A/CredentialStore.cs', 'git status',
     // cases.md item 6: the quoted regex is data, not a pathname glob.
