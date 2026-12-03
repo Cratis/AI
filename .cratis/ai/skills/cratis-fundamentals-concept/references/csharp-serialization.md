@@ -27,11 +27,13 @@ var json = JsonSerializer.Serialize(order, Globals.JsonSerializerOptions);
 var roundTrippedOrder = JsonSerializer.Deserialize<Order>(json, Globals.JsonSerializerOptions)!;
 ```
 
+A call without an options argument, `JsonSerializer.Serialize(order)`, uses the `System.Text.Json` defaults and nothing from Cratis or Arc, in any host: property names keep their C# casing, `null` properties are written, a concept becomes an object holding `Value`, and no `_derivedTypeId` is written. Nothing fails; the JSON is just a different shape from the application's HTTP surface. Pass options on every call.
+
 `Globals.JsonSerializerOptions` is built once, on first use, against the discovered application types. To build it against another type universe, call `Globals.Configure(derivedTypes)` before the first read; a later call changes nothing.
 
 Alternatives:
 
-1. Inside an Arc host, use the options Arc itself serializes with (inject `IOptions<ArcOptions>` and read `Value.JsonSerializerOptions`), so hand-written JSON matches the HTTP surface.
+1. Inside an Arc host, when the JSON must match the HTTP surface, use the options Arc itself serializes with: inject `IOptions<ArcOptions>` and read `Value.JsonSerializerOptions`. `Globals.JsonSerializerOptions` is a separate instance and carries none of the converters or resolvers the application added to Arc's options.
 2. For options you own, add the converters you need from the table below, with the derived-type factory after the others, as the defaults do.
 
 ## Host without Arc or Chronicle

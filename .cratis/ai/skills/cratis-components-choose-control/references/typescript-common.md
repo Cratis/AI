@@ -43,7 +43,7 @@ Import everything named here from `@cratis/components/Common` unless stated. "Na
 
 ## Structure and icons
 
-- `Page`: native `div` attributes plus required `title: string`, `showTitle?`, `landmark?`, `panel?`; no ref.
+- `Page`: native `div` attributes plus required `title: string`, `showTitle?`, `landmark?`, `panel?`; no ref. The root and the content region are flex columns with `height: 100%` and `flex: 1`, and the content region (`main`) has `overflow: hidden`. Content taller than the view is clipped, not scrolled, and the page itself never scrolls. Put the scrolling element inside: a child with `flex: 1`, `min-height: 0` and `overflow: auto`. The ancestors need a definite height for `Page` to fill; without one the page grows with its content and nothing is clipped. `className` is added to the root after the layout classes; `style` and the other attributes also land on the root, not on `main`.
 - `Surface`: HTML attributes plus `as?: SurfaceElement` (`'div' | 'section' | 'article'`); ref `HTMLElement`.
 - `FormElement`: required `icon: ReactNode` and `children: ReactNode`.
 - `ErrorBoundary`: required `children`; `fallback?: ReactNode | ((reset: () => void) => ReactNode)`; `onError?: (error: unknown, errorInfo: ErrorInfo) => void`; `onReset?: () => void`.

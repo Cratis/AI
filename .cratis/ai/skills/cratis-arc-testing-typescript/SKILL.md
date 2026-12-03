@@ -35,7 +35,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - **Scoped registration** — use a factory for a dependency shared within one request or subscription scope.
 - **Transient registration** — use a factory for an instance per resolution.
 - **Builder extension** — add generated metadata or integration wiring before lazy construction on the first act.
-- **Trusted principal** — supply identity, roles and authentication state; this tests authorization, not authentication.
+- **Trusted principal** — supply identity, roles and authentication state; this tests authorization, not authentication. The authentication handler never runs, so prove it and the 401 or 403 status over HTTP; the SDK reference lists which status applies.
 - **Trusted tenant** — select the tenant for a direct call; to test how the tenant is resolved, use HTTP.
 - **Correlation and cancellation** — supply known values to verify propagation or termination.
 - **Trusted connection metadata** — exercise direct subscription admission with a known peer instead of treating user input as transport identity.

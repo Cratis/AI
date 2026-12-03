@@ -8,6 +8,9 @@
 - Verify that the tenant exists
 - When no tenant resolves
 - Let a person choose among several tenants
+  - Serve the tenant list
+  - Confirmation and removed access
+  - In-app tenant switcher
 - Anti-patterns
 
 ## How resolution works
@@ -108,28 +111,82 @@ Use `Selection` when one account can belong to several tenants:
 { "Strategy": "Selection", "Options": { "TenantsEndpoint": "https://platform.example.com/api/tenants/selectable" } }
 ```
 
-`TenantsEndpoint` is an absolute URL the application serves. It returns the tenants of the signed-in person as a JSON array of `{ "id": "...", "name": "..." }`.
+`TenantsEndpoint` is an absolute URL the application serves. It answers with the tenants the signed-in person may enter.
 
 | The endpoint answers | Result |
 |---|---|
 | Exactly one tenant | The tenant is selected automatically. No page is shown. |
 | Several tenants | A browser navigation gets the tenant-selection page. Any other caller gets `403`. |
 | An empty list, `401` or `403` | The person has no tenant: see [When no tenant resolves](#when-no-tenant-resolves). |
-| Unreachable, a timeout, another error or unparseable JSON | `503`. The person is not reported as having no tenant. |
+| Unreachable, a timeout, any other status or unparseable JSON | `503`. The person is not reported as having no tenant. |
 
-The selection page links to `/.cratis/select-tenant?tenantId=<id>&returnUrl=<path>`. The proxy validates the chosen tenant against the endpoint before it stores the selection.
+The selection page links to `/.cratis/select-tenant?tenantId=<id>&returnUrl=<path>`. The proxy asks the endpoint again before it stores the selection: a tenant that is not in the answer gets `400`, and an endpoint that cannot answer gets `503`.
 
-**In-app tenant switcher.** For a person with more than one tenant the proxy keeps a `.cratis-tenants` cookie: a URL-encoded JSON array of `{ id, name }` that script on the page can read.
+### Serve the tenant list
+
+The proxy calls the endpoint itself, server to server. The browser never calls it.
+
+- **Request.** A `GET` with no body and no tenant. The person arrives in the same identity headers a proxied request carries: `x-ms-client-principal`, `x-ms-client-principal-id` and `x-ms-client-principal-name`. Derive the person from those headers, never from a query parameter or a body.
+- **Response.** `200` with a JSON array of `{ "id": "...", "name": "..." }`. An entry with a blank `name`, or an `id` outside the tenant-identifier rule above, is dropped. An empty body counts as an empty list.
+- **Answer only what is known.** An empty list, `401` and `403` are all the authoritative answer "this person has no tenant". Return them only when the membership lookup succeeded and found none.
+- **Fail with `5xx`.** When the membership store cannot be read, answer `5xx`. Never answer `[]` or `200` from an error handler: the proxy would treat the person as having no tenant and, at the next confirmation, drop the tenant they had selected.
+
+**The call is not covered by a service's signing.** A `ForwardedIdentity` block on a service signs the requests forwarded to that service and nothing else. Until the tenant-list call is signed on its own, any caller that can reach the endpoint can write the identity headers and list another person's tenants. Do both of the following:
+
+1. Sign the call. Put a `ForwardedIdentity` block in the `Selection` options and verify it in the endpoint:
+
+   ```json
+   {
+     "Strategy": "Selection",
+     "Options": {
+       "TenantsEndpoint": "https://platform.example.com/api/tenants/selectable",
+       "ForwardedIdentity": { "Audience": "tenant-directory", "KeyId": "tenants-2026-01" }
+     }
+   }
+   ```
+
+   Supply `SecretBase64` (32 random bytes, base64) from a secret store: `Cratis__AuthProxy__TenantResolutions__<index>__Options__ForwardedIdentity__SecretBase64`, where `<index>` is the position of the `Selection` entry.
+2. Make the endpoint reachable from the proxy only, like the rest of the backend. See [operations.md](operations.md).
+
+- Give the tenant list its own `Audience`, `KeyId` and secret. The one exception: an endpoint under the `Backend:BaseUrl` of a signed service may repeat that service's `Audience`, `KeyId` and secret exactly.
+- A signed tenant-list call needs an `https://` endpoint and the proxy's client certificate, as every signed hop does. See [operations.md](operations.md).
+- A call the proxy cannot sign is not sent unsigned. It counts as an endpoint that cannot answer.
+- At startup the proxy logs each flow as signed or not signed. Check that the tenant-list row says signed; a signed service does not imply it.
+- Under Aspire, the `WithSelectionTenantResolution` overload that takes a resource signs the call when that backend is paired. See [aspire.md](aspire.md).
+
+For verifying the signature in an Arc backend see `cratis-arc-host-application` (identity reference).
+
+### Confirmation and removed access
+
+The selected tenant is stored in `.cratis-tenant`, a protected cookie tied to the account that selected it. The proxy does not trust it for the whole session. It confirms the selection against `TenantsEndpoint` when `Session:TenantRevalidationInterval` (default 10 minutes) has lapsed, and remembers a successful confirmation in memory for that long.
+
+| At confirmation the endpoint | Result |
+|---|---|
+| Lists the selected tenant | The request proceeds. The next confirmation is one interval away. |
+| Answers without the selected tenant (another list, an empty list, `401` or `403`) | The proxy deletes `.cratis-tenant` and `.cratis-tenants` and redirects to the same URL, so the person selects again or gets the no-tenant response. |
+| Cannot answer | `503`. Both cookies are kept and the tenant is not forwarded until the endpoint confirms it. Anonymous, invitation and registration paths proceed without a tenant. |
+
+- Removed access takes effect within one interval, not on the next request. Lower `TenantRevalidationInterval` to shorten the delay; each confirmation is one call to the endpoint per person and replica.
+- An outage of the endpoint therefore stops tenant-scoped requests within one interval. Keep the endpoint as available as sign-in itself.
+- Zero or a negative interval turns the periodic confirmation off: a selection is trusted until the person changes it. Use it only when access to a tenant is never removed during a session.
+- When a `Host`, `SubHost` or `Route` strategy addresses the tenant and `Selection` is also configured, the addressed tenant is confirmed the same way. A person who is not in it gets `403`.
+
+### In-app tenant switcher
+
+For a person with more than one tenant the proxy keeps a `.cratis-tenants` cookie: a URL-encoded JSON array of `{ id, name }` that script on the page can read.
 
 1. Show the switcher only when the cookie lists more than one tenant. A person with one tenant never gets the cookie.
 2. Switch by navigating the browser to `/.cratis/select-tenant?tenantId=<id>&returnUrl=<current path>`.
 
-Every switch is validated against `TenantsEndpoint` again, so a stale cookie cannot grant a tenant the person has left. The selected tenant is also re-confirmed when `Session:TenantRevalidationInterval` (default 10 minutes) has lapsed.
+- The cookie is a display list, not a grant. Every switch is checked against `TenantsEndpoint`, so a stale entry cannot give access to a tenant the person has left.
+- The proxy deletes the cookie when a confirmation finds the selected tenant gone. Do not cache its content in the frontend.
 
 ## Anti-patterns
 
 - Sending `x-cratis-tenant-id` from the frontend to switch tenant. The proxy removes it. Navigate to `/.cratis/select-tenant`.
 - `SubHost` without tenant verification. Any subdomain then becomes a tenant id.
 - Treating tenant verification as a membership check.
+- Answering the tenant list with `[]` when the membership store is down. Answer `5xx`.
+- Relying on a service's `ForwardedIdentity` block to protect `TenantsEndpoint`. Sign the tenant-list call in the `Selection` options.
 - Putting `Default` or `Specified` before another strategy. They always resolve, so nothing after them runs.
 - Configuring tenant selection in the backend as well. Keep Arc's default header selector and choose the strategy in the proxy only.

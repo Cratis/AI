@@ -8,6 +8,7 @@
 - What the backend receives
 - The caller's Authorization header
 - Machine callers
+  - Client credentials the application verifies
 - Live connections, replicas and gRPC
 - Anti-patterns
 
@@ -92,9 +93,72 @@ With `AccessToken` the proxy obtains a token for the backend's audience and forw
 | Situation | Use |
 |---|---|
 | An authorization server already issues tokens for the callers | A bearer route on the service. The default. See `cratis-arc-authorize-request` (`references/authproxy.md`). |
-| The application owns its client ids and secrets and there is no authorization server | `ClientCredentials` on the service. |
+| The application owns its client ids and secrets and there is no authorization server | `ClientCredentials` on the service: the proxy issues tokens at `POST /.cratis/token`. See below. |
 
-With `ClientCredentials` the proxy exposes `POST /.cratis/token` (`grant_type=client_credentials`, `client_id`, `client_secret`, and `service` when more than one service has client credentials). It sends the credentials to the service's `VerificationPath`; a `2xx` answer issues a bearer token valid on the service's `RoutePrefix` (default `/api`), together with a refresh token. The application stores and verifies the secrets; the proxy only issues and validates the tokens.
+### Client credentials the application verifies
+
+```json
+"Services": {
+  "main": {
+    "Backend": { "BaseUrl": "http://backend:8080/" },
+    "ClientCredentials": { "RoutePrefix": "/api", "VerificationPath": "/.cratis/client-credentials/verify" }
+  }
+}
+```
+
+| Property | Default | Meaning |
+|---|---|---|
+| `RoutePrefix` | `/api` | The paths the issued tokens are valid on. It is matched against the path the client sends, before `StripPathPrefix` applies: a service with `PathPrefix: /reporting` uses `/reporting/api`. |
+| `VerificationPath` | `/.cratis/client-credentials/verify` | The endpoint the application serves to check a client id and secret. A relative value resolves against `Backend:BaseUrl`; an absolute `http` or `https` URL is used as it is. |
+| `RefreshTokenFamilyLifetime` | `30.00:00:00` | How long refresh tokens from one grant keep working. Must be greater than zero. |
+
+The service needs a `Backend`. The application stores and verifies the secrets; the proxy only issues and validates the tokens.
+
+**1. The client asks for a token.** `POST /.cratis/token` with a form-encoded body:
+
+- `grant_type=client_credentials`
+- `client_id` and `client_secret`, in the body. An `Authorization: Basic` header is not read.
+- `service=<service key>`, required only when more than one service has `ClientCredentials`
+
+**2. The proxy asks the application.** It sends `POST` to `VerificationPath` with this JSON body, and the status of the answer decides:
+
+```json
+{ "service": "main", "routePrefix": "/api", "clientId": "orders-importer", "clientSecret": "<secret>" }
+```
+
+| The application answers | The client gets from `/.cratis/token` |
+|---|---|
+| `2xx` | `200` with `access_token`, `token_type: "Bearer"`, `expires_in` and `refresh_token`. |
+| `4xx` | `401` with `error: "invalid_client"`. |
+| `5xx`, or the connection fails (refused, unresolved host) | `502` with `error: "server_error"`. |
+| Nothing within ten seconds | The token request fails as a server error without this body. Do not rely on its exact status. |
+
+- Answer `4xx` only for credentials that are wrong, and `5xx` when the credential store cannot be read. The client then sees an outage as an outage.
+- Answer well within ten seconds, and fail fast with `5xx` when a dependency is slow. A client should treat a `5xx` answer from `/.cratis/token` as an outage and retry later, whatever its body.
+- Compare the secret in constant time against a stored hash, and never log the request body.
+- The endpoint receives secrets. Make it reachable from the proxy only, and list its path in the service's `DeniedPaths` so the proxy never forwards a public request to it.
+
+**3. The client calls the API** with `Authorization: Bearer <access_token>`. The token is valid only on the service and `RoutePrefix` it was issued for, and is refused everywhere else. It expires after one hour, or at the end of `RefreshTokenFamilyLifetime` when that comes first: `expires_in` is then shorter than an hour, so read it instead of assuming 3600.
+
+**4. The client renews** with `POST /.cratis/token`, `grant_type=refresh_token` and `refresh_token=<token>`. The answer has the same shape, with a new refresh token.
+
+- A refresh does not call the application again. Rotating or deleting a client's secret does not stop its refresh tokens, and there is no revocation list. Set `RefreshTokenFamilyLifetime` to the longest time a removed client may keep its access.
+- Refreshing never extends `RefreshTokenFamilyLifetime`, which is counted from the original grant. After it, `/.cratis/token` answers `401` with `error: "invalid_grant"` and the client sends its credentials again.
+- Treat a refresh token as a secret of the same weight as the client secret.
+
+**Tenant.** A machine client has no tenant unless the application names one. Return `{ "tenant": "<value>" }` from the verification endpoint and the token carries it as the claim `cratis/tenant`. Resolve it with a `Claim` strategy:
+
+```json
+"TenantResolutions": [
+  { "Strategy": "Claim", "Options": { "ClaimType": "cratis/tenant" } }
+]
+```
+
+The value is matched against the tenants' `SourceIdentifiers` like every other claim value. See [tenant-resolution.md](tenant-resolution.md).
+
+**More than one replica.** The tokens are protected with the proxy's key ring. Without a shared, persisted key ring a token issued by one replica is refused by another, and every restart invalidates every token. See [operations.md](operations.md).
+
+**Both kinds on one prefix.** A bearer route may share a prefix with client credentials only when its `PathPrefix` is exactly the service's `ClientCredentials:RoutePrefix`. No other overlap is allowed.
 
 ## Live connections, replicas and gRPC
 
