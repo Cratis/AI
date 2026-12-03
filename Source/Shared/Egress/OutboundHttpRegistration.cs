@@ -136,11 +136,11 @@ internal static class OutboundHttpRegistration
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>
             throw new NotSupportedException("AI egress requires asynchronous sending.");
 
+        static bool HasApproval(HttpRequestMessage request, OutboundOrigins origin) =>
+            request.Options.TryGetValue(ApprovedOrigin, out var approved) && approved == origin;
+
         bool IsAllowed(HttpRequestMessage request) =>
             options.TryGetDestinations(request.RequestUri, out var origin, out _) &&
             (!requireApproval || HasApproval(request, origin));
-
-        static bool HasApproval(HttpRequestMessage request, OutboundOrigins origin) =>
-            request.Options.TryGetValue(ApprovedOrigin, out var approved) && approved == origin;
     }
 }

@@ -148,11 +148,11 @@ internal sealed class ProviderEgress(
         return await scope.ServiceProvider.GetRequiredService<IReadModels>().GetInstanceById<ConfiguredAIProvider>((EventSourceId)id);
     }
 
-    bool CanSpendCredential(CredentialSlot? slot, string ns, ConfiguredAIProvider provider, bool hasCredential) =>
-        !bindings.Required || !hasCredential || MatchesProviderSlot(slot, ns, provider);
-
     static bool MatchesProviderSlot(CredentialSlot? slot, string ns, ConfiguredAIProvider provider) =>
         slot is { } value && value.Namespace == ns && value.ProviderId == provider.Id.Value.ToString("D") && value.ProviderType == provider.Type;
+
+    bool CanSpendCredential(CredentialSlot? slot, string ns, ConfiguredAIProvider provider, bool hasCredential) =>
+        !bindings.Required || !hasCredential || MatchesProviderSlot(slot, ns, provider);
 
     string? CurrentNamespace() =>
         services.GetService<ITenantIdAccessor>()?.Current is { } tenant && !string.IsNullOrWhiteSpace(tenant.Value)

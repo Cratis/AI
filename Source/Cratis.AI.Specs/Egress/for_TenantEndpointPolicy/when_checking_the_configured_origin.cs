@@ -37,7 +37,7 @@ public class when_checking_the_configured_origin : Specification
         destination.ShouldEqual(origin);
         if (pin is null)
         {
-            pins.Length.ShouldEqual(0);
+            pins.Count.ShouldEqual(0);
         }
         else
         {
