@@ -25,6 +25,12 @@ Call `services.AddCratisAIModelDiscovery()` and resolve `ModelDiscovery` from de
 
 Prefer HTTPS. To allow an HTTP endpoint or a private or local destination, add the exact origin and pin the permitted addresses using the entry's `Destinations` list. Pins accept exact IPs or CIDRs no broader than `/24` for IPv4 or `/64` for IPv6; some special-use ranges, including link-local addresses, are never permitted.
 
+### Configure provider request timeouts
+
+Set `Cratis:AI:Egress:RequestTimeout` to change the default timeout for guarded HTTP clients, including provider completions. Omit it to keep 100 seconds. Use a `TimeSpan` string such as `"00:06:30"` for six minutes and 30 seconds, or `"-00:00:00.001"` for no HTTP client timeout. Finite values must be positive and no greater than 2,147,483,647 milliseconds. Invalid settings prevent host startup. Restart the host to apply changes.
+
+Caller cancellation and explicit per-operation deadlines, such as the model discovery timeout, still apply. Chat SDK and reverse-proxy streaming timeouts are unchanged.
+
 ### Hand off an endpoint to a child process
 
 After `AddCratisAI`, resolve `Cratis.AI.Egress.OutboundOriginPolicy` from dependency injection. Before handing off an endpoint and its credential to a child process, have the host call `IsAllowed(uri)` on the exact URI the child will use. Refuse the hand-off if the URI cannot be parsed or the check returns `false`. The policy compares the canonical scheme, host, and port; it denies invalid URIs and denies all origins when no allowlist is configured.

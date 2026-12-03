@@ -20,7 +20,7 @@ public class when_using_an_api_key : Specification
     async Task Because()
     {
         _response = new();
-        _client = new(_response);
+        _client = new(_response) { Timeout = Timeout.InfiniteTimeSpan };
         _claude = Substitute.For<IClaudeCodeCompletion>();
         var factory = Substitute.For<Func<HttpClient>>();
         factory().Returns(_client);

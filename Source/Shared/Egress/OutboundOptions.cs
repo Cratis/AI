@@ -12,12 +12,14 @@ namespace Cratis.AI.Egress;
 internal sealed class OutboundOptions
 {
     const string AllowedOriginsKey = "Cratis:AI:Egress:AllowedOrigins";
+    const string RequestTimeoutKey = "Cratis:AI:Egress:RequestTimeout";
     readonly FrozenDictionary<OutboundOrigins, IPNetwork[]> _allowed = FrozenDictionary<OutboundOrigins, IPNetwork[]>.Empty;
 
     /// <summary>Validates and stores the configured origin entries, or denies all if none are provided.</summary>
     /// <param name="configuration">The host configuration, if present.</param>
     internal OutboundOptions(IConfiguration? configuration)
     {
+        RequestTimeout = ReadRequestTimeout(configuration?.GetSection(RequestTimeoutKey));
         if (configuration?.GetSection(AllowedOriginsKey) is not { } section)
         {
             return;
@@ -36,6 +38,9 @@ internal sealed class OutboundOptions
 
         _allowed = allowed.ToFrozenDictionary();
     }
+
+    /// <summary>The default request timeout for guarded HTTP clients.</summary>
+    internal TimeSpan RequestTimeout { get; }
 
     /// <summary>Checks an effective URI against the origin policy before every send.</summary>
     /// <param name="effectiveUri">The URI that would be sent.</param>
@@ -58,6 +63,26 @@ internal sealed class OutboundOptions
         destinations = [];
         return false;
     }
+
+    static TimeSpan ReadRequestTimeout(IConfigurationSection? section)
+    {
+        if (section?.Exists() != true)
+        {
+            return TimeSpan.FromSeconds(100);
+        }
+
+        if (section.GetChildren().Any())
+        {
+            throw InvalidRequestTimeout();
+        }
+
+        return TimeSpan.TryParseExact(section.Value, "c", CultureInfo.InvariantCulture, out var timeout) && IsSupportedRequestTimeout(timeout)
+            ? timeout
+            : throw InvalidRequestTimeout();
+    }
+
+    static bool IsSupportedRequestTimeout(TimeSpan timeout) =>
+        timeout == Timeout.InfiniteTimeSpan || (timeout > TimeSpan.Zero && timeout <= TimeSpan.FromMilliseconds(int.MaxValue));
 
     static OutboundOrigins ReadOrigin(IConfigurationSection entry)
     {
@@ -99,6 +124,8 @@ internal sealed class OutboundOptions
 
     static IPNetwork ReadPin(IConfigurationSection section) =>
         !section.GetChildren().Any() && OutboundDestinations.TryParsePin(section.Value, out var pin) ? pin : throw InvalidPolicy();
+
+    static InvalidOperationException InvalidRequestTimeout() => new($"Invalid AI egress request timeout under {RequestTimeoutKey}.");
 
     static InvalidOperationException InvalidPolicy() => new($"Invalid or conflicting AI egress policy under {AllowedOriginsKey}.");
 }

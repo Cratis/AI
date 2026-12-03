@@ -43,7 +43,8 @@ internal static class OutboundHttpRegistration
         services.AddKeyedSingleton<Func<HttpClient>>(Name, (provider, _) =>
         {
             var handler = provider.GetRequiredKeyedService<HttpMessageHandler>(Name);
-            return () => new HttpClient(handler, disposeHandler: false);
+            var timeout = provider.GetRequiredService<OutboundOptions>().RequestTimeout;
+            return () => new HttpClient(handler, disposeHandler: false) { Timeout = timeout };
         });
     }
 
