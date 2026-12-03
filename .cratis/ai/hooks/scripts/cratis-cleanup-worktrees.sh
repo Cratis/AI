@@ -10,7 +10,8 @@
 #   1. its tip is merged into origin/<default> AND was integrated (it is not simply sitting on the
 #      default branch's first-parent history, which is where a brand-new, empty branch sits), or
 #   2. its tip is merged into origin/<default> and its upstream is gone (the PR branch was deleted), or
-#   3. GitHub reports a merged pull request whose head commit is exactly this tip.
+#   3. GitHub reports a pull request for this exact head ref and tip merged into the default branch,
+#      and its merge commit is reachable from the locally known origin/<default>.
 # Anything else is KEPT and reported with the reason. Nothing is ever forced: a dirty, locked,
 # current or live-held worktree is kept. Ignored/untracked files must be archived or removed first,
 # including .ai-work/. A non-empty .ai-work/ is also preserved when tracked, unless opted in below.
@@ -35,6 +36,8 @@
 # Usage:
 #   cratis-cleanup-worktrees.sh [--dry-run] [--quiet] [--no-fetch] [--no-reclaim] [--include-work-records=<path>]...
 #                                                                 run in the repository (any worktree)
+#   --dry-run                                                   use existing refs without fetching,
+#                                                               pruning or updating worktree metadata
 #   --include-work-records=<path>                                bypass record preservation for this
 #                                                                 exact worktree only; repeatable, manual
 #                                                                 only, ignored in hook mode. It permits
@@ -194,13 +197,15 @@ if [ "$SELFTEST" = 1 ]; then
 fi
 
 # ── Locate the repository ─────────────────────────────────────────────────────
+# Read-only checks must not refresh worktree indexes or fetch missing objects in partial clones.
+if [ "$DRY" = 1 ]; then export GIT_OPTIONAL_LOCKS=0 GIT_NO_LAZY_FETCH=1; fi
 git rev-parse --git-dir >/dev/null 2>&1 || { [ "$QUIET" = 1 ] || echo "cratis-cleanup-worktrees: not in a git repository" >&2; exit "$([ "$HOOK" = 1 ] && echo 0 || echo 2)"; }
 here=$(pwd -P)
 main_wt=$(git worktree list --porcelain | awk 'NR==1 && $1=="worktree"{sub(/^worktree /,""); print; exit}')
 if [ ! -d "$main_wt" ]; then echo "cratis-cleanup-worktrees: cannot find the main worktree" >&2; exit 2; fi
 cd "$main_wt" || exit 2
 
-if [ "$FETCH" = 1 ]; then git fetch --prune --quiet origin >/dev/null 2>&1 || LOG_NOFETCH=1; fi
+if [ "$DRY" = 0 ] && [ "$FETCH" = 1 ]; then git fetch --prune --quiet origin >/dev/null 2>&1 || LOG_NOFETCH=1; fi
 default=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)
 [ -n "$default" ] || { for c in origin/main origin/master; do git rev-parse -q --verify "refs/remotes/$c" >/dev/null && default=$c && break; done; }
 [ -n "$default" ] || { [ "$QUIET" = 1 ] || echo "cratis-cleanup-worktrees: no origin default branch; nothing to compare against" >&2; exit "$([ "$HOOK" = 1 ] && echo 0 || echo 2)"; }
@@ -218,7 +223,10 @@ GH_PULLS=''
 valid_pulls() {
     jq -e -s 'length == 1 and (.[0] | type == "array" and all(.[];
         type == "object" and has("merged_at") and (.merged_at == null or (.merged_at | type == "string")) and
-        (.head | type == "object" and (.ref | type == "string") and (.sha | type == "string"))))' "$1" >/dev/null 2>&1
+        (.head | type == "object" and (.ref | type == "string") and (.sha | type == "string")) and
+        (.base | type == "object" and (.ref | type == "string" and length > 0)) and
+        has("merge_commit_sha") and ((.merged_at == null and .merge_commit_sha == null) or
+            (.merge_commit_sha | type == "string" and test("\\A([a-f0-9]{40}|[a-f0-9]{64})\\z")))))' "$1" >/dev/null 2>&1
 }
 lock_stat() { stat -c '%i %Y' "$1" 2>/dev/null || stat -f '%i %m' "$1" 2>/dev/null; }
 fresh_stamp() {
@@ -308,8 +316,16 @@ ancestry_delivered() {
     return 1
 }
 github_delivered() {
-    printf '%s' "$GH_PULLS" | jq -e --arg br "$1" --arg sha "$2" \
-        'any(.[]; .merged_at != null and .head.ref == $br and .head.sha == $sha)' >/dev/null 2>&1
+    local merges merge
+    merges=$(printf '%s' "$GH_PULLS" | jq -r --arg br "$1" --arg sha "$2" --arg base "$default_local" \
+        '.[] | select(.merged_at != null and .head.ref == $br and .head.sha == $sha and .base.ref == $base)
+             | .merge_commit_sha' 2>/dev/null) || return 2
+    while IFS= read -r merge; do
+        [ -n "$merge" ] || continue
+        [ "$(GIT_NO_LAZY_FETCH=1 git rev-parse --verify "$merge^{commit}" 2>/dev/null)" = "$merge" ] || continue
+        if GIT_NO_LAZY_FETCH=1 git merge-base --is-ancestor "$merge" "refs/remotes/$default" 2>/dev/null; then return 0; fi
+    done <<< "$merges"
+    return 1
 }
 PLAN_KIND=(); PLAN_PATH=(); PLAN_SHA=(); PLAN_BRANCH=(); PLAN_EVIDENCE=(); NEEDS_GH=0
 plan_item() {
@@ -610,7 +626,7 @@ report_branch() {
 }
 
 # ── Execute the resolved plan, rechecking tips and worktree safety ─────────────
-git worktree prune >/dev/null 2>&1
+if [ "$DRY" = 0 ]; then git worktree prune >/dev/null 2>&1; fi
 for ((i=0; i<${#PLAN_KIND[@]}; i++)); do
     kind=${PLAN_KIND[i]}; path=${PLAN_PATH[i]}; sha=${PLAN_SHA[i]}; br=${PLAN_BRANCH[i]}; ev=${PLAN_EVIDENCE[i]}
     if [ "$kind" = branch ]; then report_branch "$br" "$sha" "$ev"; continue; fi

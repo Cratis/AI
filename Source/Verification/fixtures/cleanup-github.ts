@@ -34,14 +34,26 @@ export function cleanupGithubFixture(count = 3) {
     git(repository, 'add', 'base');
     git(repository, 'commit', '-m', 'base');
     git(repository, 'push', 'origin', 'main');
+    const base = git(repository, 'rev-parse', 'main');
     const worktrees = Array.from({ length: count }, (_, index) => join(directory, `worktree-${index}`));
     const pulls = worktrees.map((worktree, index) => {
-        git(repository, 'worktree', 'add', '-b', `topic-${index}`, worktree, 'main');
-        writeFileSync(join(worktree, 'change'), `change ${index}\n`);
-        git(worktree, 'add', 'change');
+        const ref = `topic-${index}`;
+        const file = `change-${index}`;
+        git(repository, 'worktree', 'add', '-b', ref, worktree, base);
+        writeFileSync(join(worktree, file), `change ${index}\n`);
+        git(worktree, 'add', file);
         git(worktree, 'commit', '-m', `change ${index}`);
-        return { merged_at: '2026-01-01T00:00:00Z', head: { ref: `topic-${index}`, sha: git(worktree, 'rev-parse', 'HEAD') } };
+        // Squash delivery reaches main without making the PR head an ancestor of main.
+        git(repository, 'merge', '--squash', ref);
+        git(repository, 'commit', '-m', `squash ${ref}`);
+        return {
+            merged_at: '2026-01-01T00:00:00Z',
+            head: { ref, sha: git(worktree, 'rev-parse', 'HEAD') },
+            base: { ref: 'main' },
+            merge_commit_sha: git(repository, 'rev-parse', 'main'),
+        };
     });
+    git(repository, 'update-ref', 'refs/remotes/origin/main', 'main');
     git(repository, 'remote', 'set-url', 'origin', 'https://github.com/example/cleanup.git');
     writeFileSync(join(directory, 'response'), JSON.stringify(pulls));
     writeFileSync(join(bin, 'gh'), `#!/usr/bin/env bash
