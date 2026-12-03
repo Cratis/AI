@@ -3,6 +3,7 @@
 ## Contents
 
 - Edit form on a page
+- Columns
 - Submit from outside the form
 - The execute() result
 - Inside the form
@@ -28,7 +29,16 @@ Populate from a **single-item** query whose properties match the command by name
 </CommandForm>
 ```
 
-`CommandForm.Column` does not position itself; supply the grid or flex container. `onBeforeExecute` is synchronous here: mutate and return the instance, never a spread copy.
+`onBeforeExecute` is synchronous here: mutate and return the instance, never a spread copy.
+
+## Columns
+
+How `CommandForm.Column` is laid out depends on where it sits.
+
+- **Direct child of the form.** As soon as one direct child is a column, the form wraps all its children in one row with the classes `flex flex-column md:flex-row gap-3`, gives each column `flex flex-column gap-3 flex-1`, and gives every other direct child a full-width row. Those are PrimeFlex utility classes. Neither Arc nor Components ships them and a PrimeReact theme does not include them, so load PrimeFlex or define equivalent rules in the application's CSS. Without them the columns stack and the gaps are missing; nothing fails. With them, columns stack below the `md` breakpoint and sit side by side above it.
+- **Anywhere deeper**, for example inside your own `div` or inside `CommandDialog`: the column is only a full-width vertical stack of its fields. Position it with your own container. Fields in it still bind.
+
+Without utility CSS, skip `CommandForm.Column` and put the fields in a CSS Grid container inside the form, for example `<div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 16rem), 1fr))', gap: '1rem' }}>`. Fields bind at any depth, so the grid needs no column wrapper.
 
 ## Submit from outside the form
 

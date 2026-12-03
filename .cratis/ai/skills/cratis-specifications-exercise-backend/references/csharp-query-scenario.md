@@ -43,6 +43,37 @@ Both `Perform` and `Observe` take optional `paging` (`Paging`) and `sorting` (`S
 
 Events seeded through `Given.ForEventSource(id).Events(...)` run the application's own projection or reducer, including children and joins, so the query is proven against the model production would hold. After `Observe`, seed further events and await `observation.Next()` to prove the query pushes the changed model.
 
+## Observe what a command appends
+
+A query scenario and a command scenario created independently have separate logs, so the observation never sees the command's appends and `Next()` times out. Share the command scenario's services and context with the query scenario before seeding or first using either one:
+
+```csharp
+using Cratis.Arc.Chronicle.Testing.Commands;
+using Cratis.Arc.Chronicle.Testing.Queries;
+using Cratis.Arc.Testing.Commands;
+using Cratis.Arc.Testing.Queries;
+
+await using var commands = new CommandScenario<ChangeBalance>();
+await using var queries = new QueryScenario<AccountBalance>();
+
+foreach (var resource in queries.Context.Values.Distinct().OfType<IDisposable>()) resource.Dispose();
+queries.Context.Clear();
+queries.Services.Clear();
+foreach (var service in commands.Services) queries.Services.Add(service);
+foreach (var (key, value) in commands.Context) queries.Context[key] = value;
+```
+
+Then seed with `queries.Given.ForEventSource(id).Events(...)`, open `await queries.Observe(...)`, run `await commands.Execute(...)` and assert the result of `await observation.Next()`.
+
+State each prior event exactly once. After sharing, `queries.Given` and `commands.Given` write to the same seed store, and the observation also receives every successful append to the command's log, including events placed there with `commands.EventScenario.Given`. An event stated through two of those is folded twice, so counts and sums double.
+
+| Mode | What the observation folds | Where a seed lands |
+| --- | --- | --- |
+| Default | The `Given` seeds plus the command log's successful appends | `Given` seeds feed injected read models and the observation, and never enter the command log |
+| Decision | One log shared by seeds, commands and observation | `Given` seeds enter that log; `commands.EventScenario` throws |
+
+`QueryScenario` has no decision-mode switch: the command scenario selects the mode and the shared query follows it.
+
 An observed query merges a row pinned with `.ReadModel(instance)` by its identifier: `[Key]`, then `[Subject]`, then a property named `Id`. A pinned instance without a readable identifier, or with a null one, cannot be merged. `scenario.Observe` does not throw for it: the failure arrives as a failed query result carrying the `PinnedReadModelCannotBeObserved` message. Where it arrives depends on when the instance was pinned:
 
 | Pinned | Failed result |

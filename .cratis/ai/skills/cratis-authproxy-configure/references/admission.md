@@ -58,6 +58,48 @@ Add the `read:org` scope to the GitHub provider. The proxy then reads the person
 
 Without the scope the claims are absent and every requirement on them refuses.
 
+Admit one team of one organization with the scope on the provider and one requirement:
+
+```json
+{
+  "Cratis": {
+    "AuthProxy": {
+      "Authentication": {
+        "OAuthProviders": [
+          {
+            "Name": "GitHub",
+            "Type": "GitHub",
+            "AuthorizationEndpoint": "https://github.com/login/oauth/authorize",
+            "TokenEndpoint": "https://github.com/login/oauth/access_token",
+            "UserInformationEndpoint": "https://api.github.com/user",
+            "ClientId": "<client-id>",
+            "Scopes": [ "read:user", "user:email", "read:org" ],
+            "ClaimMappings": { "sub": "id", "name": "name", "preferred_username": "login", "email": "email" }
+          }
+        ]
+      },
+      "Authorization": {
+        "RequiredClaims": [
+          { "Claim": "urn:github:team", "AnyOf": [ "Acme/operations" ] }
+        ]
+      }
+    }
+  }
+}
+```
+
+Supply `ClientSecret` from a secret store. See [sign-in-providers.md](sign-in-providers.md) for the provider itself.
+
+- **Team value.** Write `organization/team-slug`. The slug is the last segment of the team's URL, not its display name. A team requirement already names its organization, so a second requirement on the organization adds nothing.
+- **Several teams.** List them in one `AnyOf` to admit a member of any of them. Separate entries in `RequiredClaims` must all be satisfied.
+- **`Type` must be `GitHub`.** It is what makes the proxy read memberships. `ClaimMappings` cannot produce them: GitHub's user endpoint returns nothing about membership.
+- **Read at sign-in, not per request.** The claims live in the session. A person removed from the team keeps access until the session ends, at most `Session:Lifetime` (12 hours by default). Shorten it when removal must take effect sooner.
+- **A failed read refuses.** When GitHub cannot be reached during sign-in the claims are absent, and the requirement refuses the person. Signing in again reads them again.
+- **Organization approval.** GitHub lists only organizations that let the OAuth app see them. An organization that restricts third-party applications must approve the app, or its members are refused.
+- **Limits.** The proxy reads up to 500 organizations and 500 teams per person.
+- **GitHub Enterprise Server.** Point the three endpoints at the server; the membership endpoints follow `UserInformationEndpoint`.
+- **In the backend.** The claims are part of the forwarded principal, so the application can read them without calling GitHub.
+
 ## Narrow one service
 
 The same block on a service applies in addition to the root requirements:
