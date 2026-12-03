@@ -5,6 +5,7 @@
 - The default: a field rule
 - Specify the rule
 - Avoid
+- When a rule throws
 - Reuse a value rule
 - Where each kind of check belongs
 - Severity
@@ -41,7 +42,7 @@ For a relationship rule, take the related model as a typed validator constructor
 
 ## Specify the rule
 
-Give every rule a direct spec: construct the validator, passing any read-model state its constructor takes, and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior`. Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a validator never built because the spec did not seed the read model its constructor takes.
+Give every rule a direct spec: construct the validator, passing any read-model state its constructor takes, and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). These helpers always validate as a command, so they cannot reach a `WhenQuery` or `IsQuery()` branch: for that, build a `ValidationContext<T>`, call `SetQuery()` on it (from `Cratis.Arc.Validation`) and pass it to `Validate` or `ValidateAsync`. No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior`. Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a validator never built because the spec did not seed the read model its constructor takes.
 
 ## Avoid
 
@@ -49,6 +50,20 @@ Give every rule a direct spec: construct the validator, passing any read-model s
 - Do not register a validator per rule. Add operation-specific rules to the existing validator.
 - Do not invent command members: `CommandContext` has `AuthorizedPrincipal`, not `User`. Read host identity from `ICurrentPrincipalAccessor`, and use `IHttpContextAccessor` only for ASP.NET data. Express a refusal as `ValidationResult.Error` or a typed event, not `CommandResult.Forbidden()` or a `CommandResult` returned from `Handle`.
 - Do not substitute a database lookup for a protected model parameter. For uniqueness across writers use an append constraint.
+- Declare exactly one discovered validator per command, concept or model type, and put all rules for that type in it. A second one for the same type makes validator discovery throw, which stops an ASP.NET Core host at start-up, and it fails proxy generation.
+- A plain `AbstractValidator<T>` for a command is worse than unused. When the command has no discovered validator the proxy generator still reads the plain one, so the generated client can enforce any of its rules the generator supports, while the server runs none of them.
+- Give a validator exactly one public constructor. With several, Arc constructs the validator through the public constructor with the most parameters, under read protection `On` as well; outside `On` your own registration supplies the instance instead. Do not depend on that choice: stricter protected activation outside `On` refuses a validator that has more than one public constructor.
+
+## When a rule throws
+
+When a rule throws while Arc's command or query pipeline runs the validator, everything that validator would have reported is replaced by one `Error` with the message "The value could not be validated.", reason `validatorFailed` and no member. The exception is written to the server log only. The usual cause is a rule that reads through a member the request left out.
+
+- In a command validator select the concept itself, `RuleFor(c => c.Code)`, never `RuleFor(c => c.Code.Value)`.
+- In `Must`, handle a missing member explicitly, as a failed or a skipped check, instead of reading through it.
+- Do not catch the exception inside the predicate and return `false`: that reports a fault as a business refusal.
+- On the client, recognize the case by the reason, never by the message text.
+
+Cancellation, a decision read that could not be acquired, an unavailable context value and an unavailable operation snapshot keep their own outcome; they are not turned into `validatorFailed`. Neither is a tenant-membership denial when strict membership is on or the operation's own membership read was denied: it stays an authorization refusal. A validator that MVC model validation runs for a controller body type gets no `validatorFailed` conversion: an ordinary exception propagates as a fault. A tenant-membership denial or an unavailable operation snapshot is still an authorization refusal there, answered with HTTP 403.
 
 ## Reuse a value rule
 
@@ -112,11 +127,17 @@ RuleFor(command => command.Quantity)
 
 Confirmation takes two requests with the unchanged command. The first allows only `Information` (`allowedSeverity: ValidationResultSeverity.Information`, or header value `1`), so the warning blocks and comes back in `ValidationResults` with nothing written. After the caller confirms, the second allows `Warning` (header value `2`); the rules run again, errors still block, and the handler runs. The default threshold already allows warnings, so a first request without the lower threshold executes straight away. The confirmation is a caller convention, not server-enforced consent.
 
-For example, `await pipeline.Validate(command, allowedSeverity: ValidationResultSeverity.Information)` retains warnings and errors but never invokes the handler. Use `pipeline.Execute(command, allowedSeverity: ...)` for the actual decision. Model-bound HTTP exposes `POST <command-route>/validate`; both routes honor the integer header (`0` Unknown, `1` Information, `2` Warning, `3` Error). `[AllowCallerValidationSeverity(ValidationResultSeverity.Error)]` replaces the host `Command.MaximumCallerAllowedSeverity` cap for that command; `Command.IgnoreCallerAllowedSeverity = true` ignores the header even there. The floor on the command (including inherited policy) precedes the assembly floor; any floor also blocks Unknown. MVC `[TreatWarningsAsErrors]` is a controller/action filter policy, not a model-bound command floor.
+For example, `await pipeline.Validate(command, allowedSeverity: ValidationResultSeverity.Information)` retains warnings and errors but never invokes the handler. Use `pipeline.Execute(command, allowedSeverity: ...)` for the actual decision. Model-bound HTTP exposes `POST <command-route>/validate`; both routes honor the integer header (`0` Unknown, `1` Information, `2` Warning, `3` Error). `[AllowCallerValidationSeverity(ValidationResultSeverity.Error)]` replaces the host `Command.MaximumCallerAllowedSeverity` cap for that command; `Command.IgnoreCallerAllowedSeverity = true` ignores the header even there. The floor on the command (including inherited policy) precedes the assembly floor; any floor also blocks Unknown. An undefined enum value in `[BlockOnValidationSeverity]` fails the command, and one in `[AllowCallerValidationSeverity]` fails any request whose `X-Allowed-Severity` header the host honors; neither loosens the policy. The model-bound HTTP endpoint applies the caller cap before it dispatches, so the cap holds for a replacement `ICommandPipeline` too. The blocking floor is enforced by Arc's own command pipeline; a replacement must enforce it itself.
+
+MVC `[TreatWarningsAsErrors]` is a controller/action filter policy, not a model-bound command floor, and not a floor at all: a caller waives it by sending `X-Ignore-Warnings: true`. When a warning must never be waived, use a model-bound command with `[BlockOnValidationSeverity]`. Controller severity handling is in the `cratis-arc-declare-command` skill, `references/csharp-controller.md`.
 
 ## Read models as validator inputs
 
 `[ReadModel]` marks a type; it does not load it. The provider that owns the type does: Chronicle, an EF Core `ReadOnlyDbContext` or MongoDB. Work out which one before debugging a missing instance, and tell apart no instance for a valid key, no provider for the type, and an invalid key. Declare the parameter non-nullable when the rule needs the state, so absence refuses; use a nullable parameter only when the rule handles absence. A missing or removed materialized projection or reducer (including a passive reducer) returns null. A never-created `[Passive]` projection instead returns a default-valued instance, so neither nullability path detects it. Project an explicit existence flag, such as `[SetValue<ShipmentCreated>(true)] bool Exists`, with one assignment per creation event, and check `Exists`. Renumbering an enum does not establish existence. `CommandScenario` returns null for unseeded IDs; also seed a default-valued instance and assert that the decision refuses it.
+
+Attach a state rule to the member the user chose, usually the key: `RuleFor(c => c.LedgerId).Must(_ => balance.Balance > 0)` reports `ledgerId` although it checks the model.
+
+Let Arc construct the validator: discovery registers it as transient. Do not add your own scoped, singleton, factory or instance registration for it; under read protection `On` such a validator is refused and the command fails.
 
 For explicitly protected validators outside `On`, use the "Validators outside On" guidance in `cratis-chronicle-protect-decision` (in `cratis/chronicle`).
 
@@ -129,6 +150,11 @@ Authorization takes precedence in the response, so a caller refused by authoriza
 ## Result details
 
 FluentValidation failures normally carry `ValidationResultReason.Rule`. Where an operation explicitly returns an Arc result, for example `ValidationResult.Error("Choose an available slot", ["slot"], state: new { retryable = true }, reason: ValidationResultReason.Rule, reasonDetail: "slotTaken")`, `Information` and `Warning` take the same arguments. Do not use a handler result to implement a pre-handler rule. Handle `malformedRequest`, `validatorFailed`, `dependencyUnavailable`, `frameworkFailure`, `concurrencyViolation` and `constraintViolation` separately from authored rules; retain a fallback for unknown reasons. Do not expose sensitive state or branch on message text.
+
+- An append constraint refusal arrives as an `Error` with reason `constraintViolation` and the constraint's name in `reasonDetail`; declaring and naming constraints is in the `cratis-chronicle-constrain-append` skill, `references/csharp.md`.
+- A missing required read model is reported with reason `dependencyUnavailable`. Under effective read protection `On`, a missing protected one is reported with reason `rule` instead, like an authored rule. Do not rely on the reason to recognize a missing instance: when the caller must be told, take the parameter as nullable and write the existence rule yourself.
+- FluentValidation's `WithErrorCode` does not reach the caller. Use `WithState` for a machine-readable code on a validator rule, and `reasonDetail` on a `ValidationResult` you return yourself.
+- `Handle()` refuses by returning a `ValidationResult` value. Do not return an array or sequence of them: each returned value is recognized on its own, so separate `ValidationResult` values in a tuple are each reported and merged, while a collection is not recognized as a refusal and may instead end up as ordinary response data or clash with another returned value. Put several findings in the validator. Return types are in the `cratis-arc-declare-command` skill, `references/csharp.md`, "What `Handle` may return".
 
 ## Not supported in this SDK
 

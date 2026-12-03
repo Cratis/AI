@@ -27,6 +27,9 @@ directory.
 - **No template for the chosen backend:** see Not supported in this SDK in your language reference,
   then use `cratis-arc-host-application` to wire the service.
 - **An existing host reads the wrong Chronicle data:** use `cratis-platform-configure-environment`.
+- **The Cratis CLI cannot be installed:** the C# templates are also `dotnet new` templates in the
+  `Cratis.Templates` package. That path writes `.cratis/ai.json` but installs no AI content. See
+  Scaffolding with dotnet new in `references/csharp.md`.
 
 Python has no application SDK: call the owning service through its authenticated HTTP API.
 
@@ -133,6 +136,24 @@ behavior (`SomeModule/SomeFeature/Registration`), with no `Features/` wrapper.
   address than Vite's proxy targets; align them (see Run in your language reference).
 - **The backend cannot reach Chronicle:** confirm the health check, then use
   `cratis-platform-configure-environment`.
+- **A local run breaks without a code change:** applies to the templates that generate a
+  `docker-compose.yml`. It uses the floating `cratis/chronicle:latest-development` tag and pulls it on
+  every `docker compose up`, so the local kernel moves forward independently of the Chronicle client
+  the application builds with. Read the kernel's version with
+  `cratis version --server chronicle://localhost:35000` while the active CLI context is the local
+  one. An explicit `--server` that is not the active context's server is sent without that context's
+  credentials, so with a remote context active a healthy local kernel can look unavailable; switch to
+  a local context or put the local credentials in the connection string. Without `--server` the CLI
+  uses `CHRONICLE_CONNECTION_STRING` when set, otherwise the active context, either of which can be
+  a remote server. It prints no server version when it cannot connect. A different number is not
+  proof by itself: only the .NET client shares the kernel's version, the Kotlin and Java clients are
+  versioned on their own. Confirm with the backend's connection error and the release notes. Then
+  move the application's Cratis packages forward with `cratis-platform-upgrade-application`. Do not
+  just swap in an older tag: a kernel migrates its storage at startup and never downgrades it, so an
+  older kernel needs fresh local storage (disposable data only) or a backup taken before the newer
+  kernel ran. A team that needs identical local kernels sets a fixed
+  `cratis/chronicle:<version>-development` tag
+  from the start and raises it together with the packages.
 
 ## Capability catalog
 

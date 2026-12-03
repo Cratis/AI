@@ -3,6 +3,7 @@
 
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
 using Microsoft.Extensions.Logging;
@@ -25,6 +26,9 @@ public class AzureOpenAIProviderClient(IHttpClientFactory httpClientFactory, IAI
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.AzureOpenAI;
 
+    /// <summary>Gets the checked egress authority for package-managed requests, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public Task<LanguageModelResult> Complete(string prompt, ConfiguredAIProvider provider, ModelName model, Effort effort, CancellationToken cancellationToken = default) =>
         Complete(new(prompt, [], provider, model, effort), cancellationToken);
@@ -36,19 +40,28 @@ public class AzureOpenAIProviderClient(IHttpClientFactory httpClientFactory, IAI
         var endpoint = provider.Endpoint?.Value.TrimEnd('/') ?? string.Empty;
         var requestUri = new Uri($"{endpoint}/openai/deployments/{Uri.EscapeDataString(request.Model.Value)}/chat/completions?api-version={ApiVersion}");
 
-        using var httpClient = httpClientFactory.CreateClient();
-        return await OpenAIChatCompletionsProtocol.Complete(
-            new(
-                httpClient,
-                requestUri,
-                request.Model,
-                headers => headers.Add("api-key", provider.ApiKey.ForUse()),
-                Type,
-                provider.Id,
-                provider.ApiKey,
-                quotaTracker,
-                logger),
-            request,
-            cancellationToken);
+        try
+        {
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+            return await OpenAIChatCompletionsProtocol.Complete(
+                new(
+                    httpClient,
+                    requestUri,
+                    request.Model,
+                    headers => headers.Add("api-key", provider.ApiKey.ForUse()),
+                    Type,
+                    provider.Id,
+                    provider.ApiKey,
+                    quotaTracker,
+                    logger),
+                request,
+                cancellationToken);
+        }
+        catch (HttpRequestException exception) when (Egress is not null)
+        {
+            return LanguageModelResult.Failure(exception.Message);
+        }
     }
 }

@@ -1,8 +1,16 @@
 # Choose the Chronicle dependency in Mix
 
+## Contents
+
+- [Service or worker: application client](#service-or-worker-application-client)
+- [OTP host: supervise the same client](#otp-host-supervise-the-same-client)
+- [Protocol tool: contracts only](#protocol-tool-contracts-only)
+- [Upgrading across the module rename](#upgrading-across-the-module-rename)
+- [Not supported in this SDK](#not-supported-in-this-sdk)
+
 ## Service or worker: application client
 
-In the Mix project that owns the events, add `:cratis_chronicle` to `deps/0` in `mix.exs`, using the dependency tuple from its Hex listing. Use an Elixir toolchain satisfying the package's declared requirement. Run `mix deps.get` and `mix compile`. In `mix deps`, expect `:cratis_chronicle_contracts` as a dependency of the client; do not override it. Compilation checks dependency selection, not connectivity.
+In the Mix project that owns the events, add `:cratis_chronicle` to `deps/0` in `mix.exs`, using the dependency tuple from its Hex listing. The client requires Elixir 1.18 or later. Run `mix deps.get` and `mix compile`. In `mix deps`, expect `:cratis_chronicle_contracts` as a dependency of the client; do not override it. Compilation checks dependency selection, not connectivity.
 
 ## OTP host: supervise the same client
 
@@ -46,6 +54,18 @@ message = %EventType{Id: "parcel-scanned", Generation: 1}
 ```
 
 The match checks local encoding and decoding; it neither opens a connection nor tests kernel acceptance.
+
+## Upgrading across the module rename
+
+Edge case, upgrades only. The major that moved the client's modules under `Cratis.Chronicle` renamed every module from `Chronicle.` to `Cratis.Chronicle.`. The rename itself needs one change in application code; other changes between majors, in behaviour or defaults, are separate, so read the release notes of every major crossed. For the rename, replace `Chronicle.` with `Cratis.Chronicle.` wherever its own code refers to a client module (`use`, `alias`, `import`, `@behaviour`, type specs, function calls and the testing helpers). Rename bare references to the top-level module too: `alias Chronicle` or `Chronicle` passed as a value has no trailing dot, so that replacement misses it, and it must become `Cratis.Chronicle`.
+
+Do not rename anything else. These stay as they were:
+
+- the Hex package and OTP application `:cratis_chronicle`, and every `config :cratis_chronicle` key;
+- the Mix task `mix chronicle.discover`;
+- telemetry event names (`[:chronicle, ...]`);
+- event type ids, observer ids and read model names, so stored events and registered observers keep working without a migration;
+- the application's own modules, including ids that default from their names.
 
 ## Not supported in this SDK
 

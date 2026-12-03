@@ -21,6 +21,8 @@ Module, event and constraint names below (`Rooms.*`, `BookRoom`, `RoomBooked`, `
 
 The harnesses ship inside the `cratis_arc` and `cratis_chronicle` libraries; no separate test package. Every scenario starts a real Chronicle client against Chronicle's in-memory kernel: appends, constraints (`:unique`, `:unique_event_type`), every concurrency-scope dimension and sequence numbers are real; reactors and reducers run synchronously after each committed append.
 
+The in-memory kernel models appends, reads, concurrency scopes and the two uniqueness constraints. An operation it does not model is answered with `{:error, {:not_supported_in_memory, rpc}}`: most prominently read-model and projection queries, and also copying events from one event source to another within a sequence, and compensation. `closes_stream` constraints are the exception: they are dropped without an error, so an append to a closed stream is not rejected by `closes_stream`; the modelled constraints and the concurrency scope can still reject it. Prove those against a running kernel with the integration helper (see Running kernel and HTTP host).
+
 Specs are `.exs` scripts beside the code, named `for_<unit>/when_<behavior>/<and|with|without>_<condition>.exs`, each case `test "should ..."`. Point Mix at them:
 
 ```elixir

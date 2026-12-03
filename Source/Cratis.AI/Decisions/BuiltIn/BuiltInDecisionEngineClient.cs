@@ -35,6 +35,9 @@ public class BuiltInDecisionEngineClient(
     /// <inheritdoc/>
     public DecisionEngineType Type => DecisionEngineType.BuiltIn;
 
+    /// <summary>Gets the client factory restricted to deployment-owned engine origins, if opted in.</summary>
+    internal Func<HttpClient>? CheckedEngineClient { get; init; }
+
     /// <inheritdoc/>
     public async Task<DecisionEngineAnswers> Decide(
         IReadOnlyList<DecisionRequest> requests,
@@ -148,7 +151,7 @@ public class BuiltInDecisionEngineClient(
             throw new DecisionRequestIsNotAnswerable("the built-in decision engine has no endpoint");
         }
 
-        var client = httpClientFactory.CreateClient(HttpClientName);
+        var client = CheckedEngineClient is null ? httpClientFactory.CreateClient(HttpClientName) : CheckedEngineClient();
         client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
 
         return client;

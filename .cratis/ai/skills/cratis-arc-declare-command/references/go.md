@@ -95,7 +95,7 @@ func (c ShipParcel) Handle(ctx context.Context, parcel Parcel) (string, error) {
 err := commands.Register[ShipParcel](builder, commands.WithProvide(ShipParcel.Provide, ShipParcel.Handle))
 ```
 
-`WithProvide` passes one typed payload to `Handle` after authorization and input validation; put several prepared values in one struct. Use `WithPreparation` when `Provide` must return a control: `commands.Provided(value)` continues, `commands.ProvidedWith(value, control)` adds a verdict, and `commands.StopProviding[P](control)` always skips `Handle`. `commands.Prepare` is the `Invocation`-receiving form. Validate-only execution invokes neither stage.
+`WithProvide` passes one typed payload to `Handle` after authorization and input validation; put several prepared values in one struct. Use `WithPreparation` when `Provide` must return a control: `commands.Provided(value)` continues, `commands.ProvidedWith(value, control)` adds a verdict, and `commands.StopProviding[P](control)` always skips `Handle`. Always return one of these three: a zero `commands.Preparation` fails the command with `commands.ErrInvalidPreparation`. `commands.Prepare` is the `Invocation`-receiving form. Validate-only execution invokes neither stage.
 
 ## What `Handle` may return
 

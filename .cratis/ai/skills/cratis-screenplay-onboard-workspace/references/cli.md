@@ -1,6 +1,14 @@
 # Screenplay command selection
 
+## Contents
+
+- Commands
+- Desktop integration
+- VS Code extension
+
 Every command of the standalone `screenplay` tool, with the skill that teaches it. Where a path is optional, it defaults to the current folder. A folder compiles as one application. A file compiles with the documents it imports.
+
+## Commands
 
 Compile the root first, then run the specifications. A successful compile does not prove executable binding or target admission.
 
@@ -23,8 +31,8 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--source <directory>`: choose a package directory instead of `SCREENPLAY_EXTENSION_SOURCE`.
   - `--vendor`: copy restored extension contracts into the model's vendor cache for distribution.
 - **Move source forward across retired forms:** `screenplay migrate <file.play|folder>`.
-  - `--from <source-major>`: required source dialect.
-  - `--to <target-major>`: select the target explicitly only when required by the migration.
+  - `--from <source-major>`: required, because a file does not record the version it was written for. Only the major counts: `5`, `5.11` and `v5.11.0` all mean 5. No step starts before 5, so a model written for Screenplay 4 or earlier uses `--from 5`; `--from 4` is refused.
+  - `--to <target-major>`: defaults to the language major the installed compiler reads, which is not the tool's package version (`screenplay --version`); select the target explicitly only when required by the migration. Migrations only move forward: a `--to` below `--from` is refused.
   - `--dry-run`: compute changes without rewriting the model.
   - `--report <file>`: write the reviewable report, including during a dry run.
 - **Inspect the language and tool contract:** `screenplay contract`; `--output <path>` writes it to a file for tooling.
@@ -86,3 +94,12 @@ Use the `cratis screenplay desktop` branch for user-level integration; the match
 - `install` and `update`: `--clients claude,chatgpt` selects clients; `--model-root <dir>` registers an existing physical folder for ChatGPT; `--dry-run` previews the install or update. For Claude, name the folder in the conversation after approving the extension in the app.
 - `status`: `--clients` selects clients. Inspect registration or handoff and update availability; verify the integration is enabled in the host itself.
 - `uninstall`: `--clients` selects clients; `--dry-run` previews removal. Remove or disable the host-owned extension or plugin in the app as well.
+
+## VS Code extension
+
+For `.play` files, the extension (`cratis.screenplay`) changes two editor defaults, so that suggestions come from the Screenplay language service:
+
+- **GitHub Copilot inline suggestions are off.** To bring them back, add `"github.copilot.enable": { "screenplay": true }` to the VS Code settings.
+- **Word-based suggestions are off.**
+
+In Restricted Mode (an untrusted workspace), the board and local language assistance still work. Typed repairs never run: they need workspace trust and explicit User settings. Until the workspace is trusted, VS Code also ignores workspace overrides of `screenplay.sourceRoot`, the `screenplay.repairs.*` settings and `screenplay.verdicts.onSave`. A source-root override can point outside the workspace, so review it before granting trust.

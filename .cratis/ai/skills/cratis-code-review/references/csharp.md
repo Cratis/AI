@@ -20,7 +20,7 @@ Nothing to install for review: the analyzers arrive with the packages.
 
 - `Cratis.Arc.Core` (and so `Cratis.Arc`) brings the `ARC` analyzers; `Cratis.Arc.Chronicle` brings `ARCCHR`; `Cratis.Chronicle` brings `CHR`; `Cratis.Specifications` brings `CRSPEC`.
 - `CRARCH` runs only where the project references `Cratis.Architecture.CodeAnalysis`.
-- Every id with its default severity, grouped by area: [csharp-diagnostics.md](csharp-diagnostics.md).
+- Every id with its default severity, grouped by area, and the ids that offer an editor fix: [csharp-diagnostics.md](csharp-diagnostics.md).
 
 ## Code analysis
 

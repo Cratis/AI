@@ -3,6 +3,7 @@
 
 using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
+using Cratis.AI.Conversations;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Pools;
 using Cratis.Arc.Authorization;
@@ -64,6 +65,10 @@ public static class CratisAIServiceCollectionExtensions
         services.TryAddTransient<IProviderMemberAccess, ProviderMemberAccess>();
 
         configure(builder);
+        builder.GuardedEgress?.Apply(services);
+
+        // Reflection-based conventions skip the factory when the guarded implementation also exists.
+        services.TryAddTransient<IProviderChatClientFactory, ProviderChatClientFactory>();
 
         // Defaults for what a first host would otherwise have to write. Registered after `configure`
         // with TryAdd so anything the host supplied - WithAgents, or an identity provider of its own - wins.

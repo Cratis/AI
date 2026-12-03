@@ -95,18 +95,18 @@ Stage-rendered repository (which already contains `Source/Composition`).
    outside the AppHost stay harmless.
 4. Keep each service's event-store name and read-model database name in the service's
    own settings, so it behaves the same inside and outside the AppHost.
-5. Before starting two Stage-rendered hosts, assign distinct Orleans silo and gateway
-   ports as well as distinct HTTP ports. The scaffold enables Choreography localhost
-   clustering; each process otherwise binds 11111 and 30000. Alternatively use isolated
-   containers without publishing those ports. Disable Choreography only in a service
-   that does not use its jobs, event-sourced state machines or workflows.
+5. Give every service its own HTTP address before starting two hosts. If a
+   scaffold-generated host still fails because port 11111 or 30000 is taken, that is a
+   scaffold issue, not application configuration: see Avoid host-process port
+   collisions in your SDK reference.
 6. Run the AppHost. Its dependency wait is not a readiness gate without a health check.
    If startup requires a ready kernel, probe `/health/ready` over HTTPS with a certificate
    the AppHost trusts. Verify every service reaches the kernel address Aspire assigned;
    an unexpected `localhost:35000` usually means an override is missing or read from the wrong key.
 
 The AppHost integration is C#-only; see Aspire AppHost in your SDK reference for the
-complete setup, including host-process isolation, readiness, persistence and external storage.
+complete setup, including the AppHost project, host-process isolation, frontends as
+resources, local sign-in through AuthProxy, readiness, persistence and external storage.
 
 Hosts that read `Cratis` configuration from settings files and double-underscore
 variables take these variables as they are; any other service reads them (or names

@@ -54,7 +54,8 @@ using var subscription = eventStore.ReadModels
     });
 ```
 
-- `Watch<T>()` emits a `ReadModelChangeset<T>` per change (`ModelKey`, `ReadModel`, `Removed`, `ChangeType`).
+- `Watch<T>()` emits a `ReadModelChangeset<T>` per change: `Namespace`, `ModelKey`, `ReadModel`, `Removed`, `ChangeType` (`Added`, `Modified`, `Removed`) and `ChangeContext`. `ChangeContext` is an `EventContext` built for the change, not the context of the causing event: it holds the model key as event source id together with the sequence number, correlation id and time of the causing event, and its event type and other identity fields are defaults. A changeset carries no previous state: keep the last value per key to compare. A read model from an active reducer reports changes the same way, including `Added`; for a passive reducer every non-removal is `Modified` and `ChangeContext` holds only the model key.
+- When `RemovedWithJoin` removes a child from several parents, the change for an affected parent carries its full state after the removal, with `ChangeType` `Modified` and `Removed` false. There is no per-child change, and changes are grouped per parent: several removals handled together give at most one change for that parent. A parent that no longer exists gives none, and neither does a parent whose root has not been initialised yet, unless the projection only maps children.
 - `Observe<T>(filter)` emits the whole collection on each change; the filter runs in the client and does not page on the server.
 - `Materialized.ObserveInstances<T>(skip, take)` emits one stored page on each change.
 - Subscribe before appending and keep the subscription for as long as the consumer needs updates.
@@ -94,7 +95,7 @@ Check `result.IsSuccess` before waiting and `completion.IsSuccess` before queryi
 
 | Call on `IProjections` | Effect |
 |---|---|
-| `Replay<TProjection>()`, `Replay(projectionId)` | Rebuild from the start of the sequence; returns a job id. |
+| `Replay<TProjection>()`, `Replay(projectionId)` | Rebuild from the start of the sequence; returns a job id. Call it from code for automation; an operator-driven replay goes through the CLI (`cratis-chronicle-cli-operations`) or the Workbench. |
 | `FastForward<TProjection>()`, `FastForward(projectionId)` | Skip the unhandled backlog and discard failed partitions. Nothing is repaired; use only to abandon that backlog. |
 | `GetStateFor<TProjection>()`, `GetStateForModel<TReadModel>()` | `ProjectionState`: running state, subscribed, next, last handled and tail sequence numbers. |
 | `GetFailedPartitionsFor<TProjection>()`, `GetFailedPartitionsForModel<TReadModel>()` | Partitions that stopped on a failing event. |

@@ -1,5 +1,14 @@
 # Fold read-model state in Kotlin
 
+## Contents
+
+- Registration and routing
+- Passive and bounded reads
+- Batch alternative
+- Operations
+- Definition errors
+- Not supported in this SDK
+
 Use the `io.cratis:chronicle` client with a connected event store. Put the event, model and separate reducer in the application's discovered packages. Names are illustrative.
 
 ```kotlin
@@ -29,7 +38,7 @@ Use public regular or `suspend` member functions; the first parameter's `@EventT
 
 Automatic registration is on by default. Use `options.withArtifactsFrom("example.slots")` to scope discovery, or supply `artifacts = KnownClientArtifacts(SlotReserved::class, ReservationCancelled::class, Slot::class, SlotReducer::class)` in `ChronicleOptions` rather than scan. For a manually wired reducer, with event types registered, call `store.reducers.register(SlotReducer())` from a coroutine; it returns the observation `Job`. Do not also auto-register the reducer. The instance is shared across sources; inject only dependencies safe for concurrent deterministic use. `ChronicleOptions.artifactActivator` creates each discovered reducer once, at registration; replace it to resolve reducers from a dependency container. It is not invoked per delivery.
 
-The observer ID defaults to the reducer class's simple name; the model ID defaults to the model's simple name (override with `@ReadModel(id = "slots")`). Active maintenance reads the event log unless you set `@Reducer(eventSequence = "dispatch")`; a nonempty observation `@EventSequence("dispatch")` takes precedence. All handlers group by event source ID.
+The observer ID defaults to the reducer class's simple name; the model ID defaults to the model's simple name (override with `@ReadModel(id = "slots")`). Active maintenance reads the event log unless you set `@Reducer(eventSequence = "dispatch")`; a nonempty observation `@EventSequence("dispatch")` takes precedence. There is no `@EventLog` or `@EventStore` annotation: a reducer that names no sequence already reads the event log. All handlers group by event source ID. `@ContextKey` has no effect; for a different key use a projection: `@FromEvent(key = …)` on a model-bound projection for a key in the payload, or the key in a projection builder.
 
 Apply observation annotations to the reducer class as needed:
 

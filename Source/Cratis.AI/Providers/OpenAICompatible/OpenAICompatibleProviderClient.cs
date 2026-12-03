@@ -4,6 +4,7 @@
 using System.Net.Http.Headers;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
 using Microsoft.Extensions.Logging;
@@ -24,6 +25,9 @@ public class OpenAICompatibleProviderClient(IHttpClientFactory httpClientFactory
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.OpenAICompatible;
 
+    /// <summary>Gets the checked egress authority for package-managed requests, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public Task<LanguageModelResult> Complete(string prompt, ConfiguredAIProvider provider, ModelName model, Effort effort, CancellationToken cancellationToken = default) =>
         Complete(new(prompt, [], provider, model, effort), cancellationToken);
@@ -36,27 +40,36 @@ public class OpenAICompatibleProviderClient(IHttpClientFactory httpClientFactory
         var requestUri = new Uri($"{endpoint}/v1/chat/completions");
         var apiKey = provider.ApiKey.ForUse();
 
-        using var httpClient = httpClientFactory.CreateClient();
-        return await OpenAIChatCompletionsProtocol.Complete(
-            new(
-                httpClient,
-                requestUri,
-                request.Model,
-                headers =>
-                {
-                    // Many local gateways accept requests unauthenticated - only set the header when
-                    // there is a key, rather than sending an empty Bearer token.
-                    if (!string.IsNullOrEmpty(apiKey))
+        try
+        {
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: !string.IsNullOrEmpty(apiKey));
+            return await OpenAIChatCompletionsProtocol.Complete(
+                new(
+                    httpClient,
+                    requestUri,
+                    request.Model,
+                    headers =>
                     {
-                        headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
-                    }
-                },
-                Type,
-                provider.Id,
-                provider.ApiKey,
-                quotaTracker,
-                logger),
-            request,
-            cancellationToken);
+                        // Many local gateways accept requests unauthenticated - only set the header when
+                        // there is a key, rather than sending an empty Bearer token.
+                        if (!string.IsNullOrEmpty(apiKey))
+                        {
+                            headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+                        }
+                    },
+                    Type,
+                    provider.Id,
+                    provider.ApiKey,
+                    quotaTracker,
+                    logger),
+                request,
+                cancellationToken);
+        }
+        catch (HttpRequestException exception) when (Egress is not null)
+        {
+            return LanguageModelResult.Failure(exception.Message);
+        }
     }
 }

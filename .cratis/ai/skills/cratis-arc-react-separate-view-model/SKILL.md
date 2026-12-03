@@ -135,8 +135,8 @@ Per view unless marked shared.
 
 ### Lint
 
-- `@cratis/eslint-plugin-arc`, recommended config, composed after the project's base config; it skips generated proxy files and enables:
-  - `@cratis/arc/no-hooks-in-view-model` flags bare `use*` calls in classes named `*ViewModel` (member calls such as a generated query's static hook are not flagged); options `classSuffix`, `hookPattern`, `additionalHooks`.
+- `@cratis/eslint-plugin-arc`, recommended config, composed after the project's base config; it skips recognized generated `.ts` proxies and, for `.ts` and `.tsx`, enables:
+  - `@cratis/arc/no-hooks-in-view-model` by default flags bare calls named `^use[A-Z]` whose nearest named class ends in `ViewModel`; bare `use()` and member calls such as `AllRooms.use()` pass, so review them; options `classSuffix`, `hookPattern`, `additionalHooks`.
   - `@cratis/arc/no-direct-mobx-react-import` flags imports from the MobX React packages.
 
 ## Pitfalls
@@ -153,7 +153,7 @@ Per view unless marked shared.
 - **Messages are not state.** Delivery matches the exact class (a subclass does not reach a base-class subscription) and nothing is replayed to a later subscriber. Define each message class once.
 - **Two root messengers.** A shared singleton service gets an application-level messenger that view models and the messaging hooks do not share. Publish from a view model, or pass the view's messenger to the service.
 - **Navigation is coarse.** `onUrlChanged` fires on page changes while the URL differs from the one at startup, so it repeats and reports that startup URL as previous; it cannot navigate or unsubscribe. Prefer route parameters and `handleParams`.
-- **Hooks, markup or browser globals in the class.** Inject the collaborator instead; the lint rule enforces the hook part.
+- **Hooks, markup or browser globals in the class.** Inject the collaborator instead; lint catches only some hooks (see Lint).
 
 ## Related skills
 

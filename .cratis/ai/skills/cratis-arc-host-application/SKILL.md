@@ -33,7 +33,7 @@ Python has no Arc application SDK and cannot host operations: host them in a ser
 - **Plain endpoint:** map a hand-written route such as a health check beside the generated ones, where the SDK offers it; it bypasses the command and query pipelines, so state its authentication requirement explicitly.
 - **Endpoint groups:** bind groups to ports and optional prefixes when operators need separate listeners; decide explicitly whether ungrouped routes may share group ports.
 - **Controllers:** omit conventional controller registration on a host serving only Arc endpoints.
-- **Static assets and fallback:** serve the built frontend if it ships with the backend; use a fallback entry file for browser navigation, not as proof an API route exists.
+- **Static assets and fallback:** serve the built frontend if it ships with the backend (C#: read `references/csharp-deployment.md` when shipping both as one deployable); use a fallback entry file for browser navigation, not as proof an API route exists.
 - **Static file policy:** choose the served directory, mount path, default documents and content types. Keep directory browsing off unless listing files is intentional; allow well-known resources explicitly when needed.
 
 ## Request context and access catalog

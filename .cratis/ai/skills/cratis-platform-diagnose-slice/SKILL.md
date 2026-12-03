@@ -168,7 +168,7 @@ Chronicle reads take `--server`; store-scoped reads use `-e|--event-store`, and 
 **Application (Arc)**
 
 - `cratis arc commands list`: hints from `/.cratis/commands` when checking command discovery on a trusted development endpoint only.
-- `cratis arc queries list`: hints from `/.cratis/queries` for query discovery under the same restriction. The CLI skips TLS certificate validation and sends no credentials. Named groups or operations excluded from discovery can be callable; configured routes can differ. Catalog absence, including `401`, `403` or `404`, is not registration evidence.
+- `cratis arc queries list`: hints from `/.cratis/queries` for query discovery under the same restriction. The CLI sends no credentials and accepts any server certificate: it works against a local development certificate, and a successful call does not prove the certificate is valid. Named groups or operations excluded from discovery can be callable; configured routes can differ. Catalog absence, including `401`, `403` or `404`, is not registration evidence.
 - `--url <app-url>`: point Arc CLI at the specific dev host; otherwise it checks `ARC_URL`, launch settings, then the local default.
 - Command result: read `isSuccess`, then `isAuthorized`/`authorizationFailureReason`, `isValid`/`validationResults`, `hasExceptions`/`exceptionMessages`, and `correlationId`. Correlate effects rather than inferring rollback.
 

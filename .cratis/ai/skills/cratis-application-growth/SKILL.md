@@ -35,7 +35,7 @@ Grow in stages and move only when a stage's pain is real (see [growth stages](re
 1. Feature/slice folders in one backend project and frontend package — start here for one capability.
 2. Module folders with clear ownership; keep peer implementations private.
 3. Separate module projects/packages in one host when build, ownership or access boundaries justify it.
-4. Publish owner contracts at the first cross-module dependency, even if projects are not split yet: service/grain interfaces for same-host requests and public events for notifications. Never read another module's read models or internal sequences.
+4. Publish owner contracts at the first cross-module dependency, even if projects are not split yet: an owner-defined in-process service interface, bound through the host's dependency injection, for same-host requests and public events for notifications. Never read another module's read models or internal sequences.
 
 Extract a separate service and event store only when independent deployment, scaling or ownership pays for the boundary. Replace in-process dependencies with explicit service APIs for requests and outbox → inbox publication for notifications. Read [service extraction and delivery handoffs](references/service-and-delivery.md) before splitting a service or moving modeled/generated work.
 
@@ -77,7 +77,6 @@ Python has no application SDK: call the owning service through its HTTP API.
 - Declare the producer store for contracts consumed across stores; check local versus remote sequence selection in your SDK.
 - Declare private facts for the log and public contracts for the outbox; the kernel refuses the opposite declared visibility at those destinations.
 - Choose a custom publication sequence only when the outbox is not the intended destination. The event log is not a publish target; registration or origin metadata alone does not publish anything.
-- Pin the persisted job type name when renaming a job class; inventory job-step and request types separately (C#).
 
 ### Naming policy (see Naming policy)
 

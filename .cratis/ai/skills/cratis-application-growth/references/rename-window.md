@@ -32,8 +32,6 @@ First check for a supported migration for the affected artifact. If one is unava
 | --- | --- |
 | Reactor, reducer and projection ids, observer state, failed partitions, replay state | the event store's system and per-namespace collections |
 | Read model identifiers and definitions | read-model definitions and materialized storage; verify effective collection names |
-| Grain state type names | the Orleans storage |
-| Job, job step and request type names | job storage |
 
 This repair is for stored names only. If events, event type IDs or stored read-model shapes must change, plan that migration separately.
 
@@ -51,6 +49,6 @@ The repair is a script with:
 2. Scale the application to zero, back up the affected collections, run the dry runs and compare their
    counts with the expected ones.
 3. Have the authorized operator apply the reviewed repair and refresh any cached registrations as required by the deployment plan. The event-store kernel, not only the application, can retain pre-repair registrations: identify which kernel nodes cache the affected ones and document the supported refresh. If the approved plan requires a kernel restart, do it and verify registration before starting the new application. Then start the new application.
-4. Check registration outcomes and compare IDs and positions with the approved mapping. No unexpected observer starts from zero or repeats effects. Confirm read-model rebuild/routing if applicable, test routes and every screen, and verify stored jobs resume.
+4. Check registration outcomes and compare IDs and positions with the approved mapping. No unexpected observer starts from zero or repeats effects. Confirm read-model rebuild/routing if applicable and test routes and every screen.
 
 Rollback is the backup plus the previous release; keep both until the checks pass.

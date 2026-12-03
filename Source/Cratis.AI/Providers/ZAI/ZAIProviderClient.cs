@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.Pools;
@@ -39,6 +40,9 @@ public class ZAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvider
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.ZAI;
 
+    /// <summary>Gets the checked egress authority for package-managed requests, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public Task<LanguageModelResult> Complete(string prompt, ConfiguredAIProvider provider, ModelName model, Effort effort, CancellationToken cancellationToken = default) =>
         Complete(new(prompt, [], provider, model, effort), cancellationToken);
@@ -52,48 +56,57 @@ public class ZAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvider
             ? configured.Value
             : DefaultEndpoint).TrimEnd('/');
 
-        using var httpClient = httpClientFactory.CreateClient();
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/v1/messages")
-        {
-            // Z.ai's Anthropic-compatible surface is the Messages API the Anthropic client already
-            // translates Effort for - one payload shape, one place it lives.
-            Content = new StringContent(AnthropicProviderClient.BuildPayload(model, prompt, images, effort).ToJsonString(), Encoding.UTF8, "application/json"),
-        };
-
-        // Z.ai authenticates its gateway-style keys as a bearer token, the same credential contract
-        // a Claude-style harness honors through ANTHROPIC_AUTH_TOKEN. An x-api-key header, the
-        // Anthropic-native slot, is answered with a 401 that names neither.
-        message.Headers.Add("authorization", $"Bearer {provider.ApiKey.ForUse()}");
-        message.Headers.Add("anthropic-version", "2023-06-01");
-
-        HttpResponseMessage response;
         try
         {
-            response = await VendorResponses.Send(httpClient, message, cancellationToken);
-        }
-        catch (HttpRequestException exception)
-        {
-            logger.NetworkFailure(exception, Type);
-            return LanguageModelResult.TransientFailure($"The language model API could not be reached: {exception.Message}");
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            logger.RequestTimedOut(Type);
-            return LanguageModelResult.TransientFailure("The language model API did not respond in time");
-        }
-
-        using (response)
-        {
-            quotaTracker.Report(provider.Id, Type, response);
-
-            if (!response.IsSuccessStatusCode)
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(new Uri($"{endpoint}/v1/messages"), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+            using var message = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/v1/messages")
             {
-                var failure = await TransientProviderFailures.FromResponse(response, Type, model.Value, provider.Id, provider.ApiKey, cancellationToken);
-                logger.UnexpectedStatusCode(provider.Id, Type, failure.Model, (int)response.StatusCode, failure.ErrorType, failure.ErrorCode, failure.RetryAfter, failure.Result.RetryAfter, failure.Body);
-                return failure.Result;
+                // Z.ai's Anthropic-compatible surface is the Messages API the Anthropic client already
+                // translates Effort for - one payload shape, one place it lives.
+                Content = new StringContent(AnthropicProviderClient.BuildPayload(model, prompt, images, effort).ToJsonString(), Encoding.UTF8, "application/json"),
+            };
+
+            // Z.ai authenticates its gateway-style keys as a bearer token, the same credential contract
+            // a Claude-style harness honors through ANTHROPIC_AUTH_TOKEN. An x-api-key header, the
+            // Anthropic-native slot, is answered with a 401 that names neither.
+            message.Headers.Add("authorization", $"Bearer {provider.ApiKey.ForUse()}");
+            message.Headers.Add("anthropic-version", "2023-06-01");
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await VendorResponses.Send(httpClient, message, cancellationToken);
+            }
+            catch (HttpRequestException exception)
+            {
+                logger.NetworkFailure(exception, Type);
+                return LanguageModelResult.TransientFailure($"The language model API could not be reached: {exception.Message}");
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                logger.RequestTimedOut(Type);
+                return LanguageModelResult.TransientFailure("The language model API did not respond in time");
             }
 
-            return await ReadCompletion(response, model, cancellationToken);
+            using (response)
+            {
+                quotaTracker.Report(provider.Id, Type, response);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var failure = await TransientProviderFailures.FromResponse(response, Type, model.Value, provider.Id, provider.ApiKey, cancellationToken);
+                    logger.UnexpectedStatusCode(provider.Id, Type, failure.Model, (int)response.StatusCode, failure.ErrorType, failure.ErrorCode, failure.RetryAfter, failure.Result.RetryAfter, failure.Body);
+                    return failure.Result;
+                }
+
+                return await ReadCompletion(response, model, cancellationToken);
+            }
+        }
+        catch (HttpRequestException exception) when (Egress is not null)
+        {
+            return LanguageModelResult.Failure(exception.Message);
         }
     }
 

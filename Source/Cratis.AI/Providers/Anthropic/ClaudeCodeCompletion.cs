@@ -5,6 +5,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.DependencyInjection;
 
@@ -21,32 +22,15 @@ public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCo
 {
     readonly SemaphoreSlim _slot = new(1, 1);
 
+    /// <summary>Gets the vendor origin required for a guarded Claude Code launch.</summary>
+    internal static Uri VendorOrigin { get; } = new("https://api.anthropic.com");
+
+    /// <summary>Gets the host's optional guarded egress authority.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
-    public async Task<LanguageModelResult> Complete(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CancellationToken cancellationToken)
-    {
-        await _slot.WaitAsync(cancellationToken);
-        try
-        {
-            var directory = Directory.CreateTempSubdirectory("direct-completion-").FullName;
-            try
-            {
-                var output = await process.Run(StartInfo(directory, credential, model, effort), prompt, cancellationToken);
-                return ClaudeCodeResponse.Read(output, model);
-            }
-            catch (Win32Exception)
-            {
-                return LanguageModelResult.Failure("Claude Code could not start. Verify the packaged subscription-completion runtime.");
-            }
-            finally
-            {
-                Directory.Delete(directory, recursive: true);
-            }
-        }
-        finally
-        {
-            _slot.Release();
-        }
-    }
+    public Task<LanguageModelResult> Complete(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CancellationToken cancellationToken) =>
+        CompleteFor(prompt, credential, model, effort, null, cancellationToken);
 
     /// <inheritdoc/>
     public void Dispose() => _slot.Dispose();
@@ -84,5 +68,54 @@ public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCo
         foreach (var argument in arguments) info.ArgumentList.Add(argument);
 
         return info;
+    }
+
+    /// <summary>Runs a completion with the trusted origin binding for a provider slot.</summary>
+    /// <param name="prompt">The prompt for Claude.</param>
+    /// <param name="credential">The subscription credential sent only to the child.</param>
+    /// <param name="model">The configured model.</param>
+    /// <param name="effort">The requested reasoning effort.</param>
+    /// <param name="slot">The credential slot resolved from the provider and tenant.</param>
+    /// <param name="cancellationToken">Cancels the operation and child.</param>
+    /// <returns>The completion or a refusal before launch.</returns>
+    internal async Task<LanguageModelResult> CompleteFor(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CredentialSlot? slot, CancellationToken cancellationToken)
+    {
+        try
+        {
+            Egress?.RequireIsolatedSubprocess(VendorOrigin, slot);
+        }
+        catch (HttpRequestException error)
+        {
+            return LanguageModelResult.Failure(error.Message);
+        }
+
+        await _slot.WaitAsync(cancellationToken);
+        try
+        {
+            var directory = Directory.CreateTempSubdirectory("direct-completion-").FullName;
+            try
+            {
+                var startInfo = StartInfo(directory, credential, model, effort);
+                if (Egress is not null)
+                {
+                    startInfo.Environment["ANTHROPIC_BASE_URL"] = VendorOrigin.GetLeftPart(UriPartial.Authority);
+                }
+
+                var output = await process.Run(startInfo, prompt, cancellationToken);
+                return ClaudeCodeResponse.Read(output, model);
+            }
+            catch (Win32Exception)
+            {
+                return LanguageModelResult.Failure("Claude Code could not start. Verify the packaged subscription-completion runtime.");
+            }
+            finally
+            {
+                Directory.Delete(directory, recursive: true);
+            }
+        }
+        finally
+        {
+            _slot.Release();
+        }
     }
 }

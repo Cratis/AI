@@ -1,5 +1,13 @@
 # Fold a source's events in Java
 
+## Contents
+
+- Start and read
+- Configure input and storage
+- Batch instead of per-event handlers
+- Operations and boundaries
+- Definition errors
+
 Use `io.cratis:chronicle`. The example names are illustrative. Put the public types below in separate files in the application's discovery package. `EventType` and `EventContext` are in `io.cratis.chronicle.events`, `ReadModel` and `Passive` in `io.cratis.chronicle.readModels`, and the handler annotations and batch types in `io.cratis.chronicle.observation`.
 
 ```java
@@ -42,7 +50,8 @@ SlotState slot = store.getReadModels().getInstanceByKey(SlotState.class, "slot-7
 
 ## Configure input and storage
 
-- IDs default to simple class names. Set stable IDs on the reducer and model to survive renames. `@Reducer(eventSequence = "dispatch-input")` overrides the event-log default; a nonempty `@EventSequence("dispatch-input")` on the class takes precedence.
+- IDs default to simple class names. Set stable IDs on the reducer and model to survive renames. `@Reducer(eventSequence = "dispatch-input")` overrides the event-log default; a nonempty `@EventSequence("dispatch-input")` on the class takes precedence. There is no `@EventLog` or `@EventStore` annotation: a reducer that names no sequence already reads the event log.
+- Every handler groups by event source ID. `@ContextKey` has no effect; for a different key use a projection: `@FromEvent(key = …)` on a model-bound projection for a key in the payload, or the key in a projection builder.
 - `@Tag({"dispatch", "operations"})` labels the reducer without filtering. Repeat `@FilterEventsByTag("confirmed")` with another value to register multiple input tags; `@EventSourceType("slot")` and `@EventStreamType("reservations")` further restrict input. Without these annotations nothing is filtered. **Passive local reads require all configured tags**; use a single tag when the same admission rule must hold on both paths.
 - Active is the default. Mark `SlotState` with `@Passive` or set `@Reducer(isActive = false)` to register without a sink. The same key lookup on the client hosting that registration fetches matching source history and folds from null. No matching state yields null; a fold failure reaches the caller.
 - For a bounded passive report use `ReadModelsJavaBridge.getInstances(store.unwrap().getReadModels(), SlotState.class, 100L)`. The bound is on matching events in sequence order **across sources before grouping**, not rows per source. Omit the count for the full result.

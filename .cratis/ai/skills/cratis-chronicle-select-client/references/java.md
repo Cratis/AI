@@ -1,5 +1,20 @@
 # Select the JVM client from Java
 
+## Contents
+
+- [Requirements](#requirements)
+- [Standalone worker](#standalone-worker)
+- [Spring Boot host](#spring-boot-host)
+- [Specification module](#specification-module)
+- [Wire inspection only](#wire-inspection-only)
+- [Not supported in this SDK](#not-supported-in-this-sdk)
+
+## Requirements
+
+- Java 17 or later, and `kotlinx-coroutines` 1.10.2 or later on the runtime classpath. The client brings a suitable coroutines version, so a Java project declares nothing for it; the requirement matters only when the build pins an older one.
+- The Spring Boot starter requires Spring Boot 4. Its per-request features need the servlet stack (Spring MVC); they do not apply to WebFlux.
+- `io.cratis:chronicle`, `io.cratis:chronicle-spring-boot-starter` and `io.cratis:chronicle-testing` are released together under one version number. Keep every one the build declares on the same version; never mix versions between them.
+
 ## Standalone worker
 
 Resolve `io.cratis:chronicle` from Maven Central. It supplies its matching `chronicle-contracts` dependency; do not select a second contracts version. Specify `io.cratis:chronicle` in the build's dependency catalog and select the latest published artifact. Then declare it in the module that uses it; `libs.cratis.chronicle` is an alias your own catalog defines:

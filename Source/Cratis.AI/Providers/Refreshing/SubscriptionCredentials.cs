@@ -98,7 +98,9 @@ public class SubscriptionCredentials(
             }
 
             logger.RefreshingSubscriptionCredential(provider, credential.ExpiresAt);
-            var refreshed = await tokens.Refresh(credential, cancellationToken);
+            var refreshed = tokens is OpenAISubscriptionTokens { Egress: not null } builtIn
+                ? await builtIn.RefreshFor(provider, credential, cancellationToken)
+                : await tokens.Refresh(credential, cancellationToken);
             if (refreshed is null)
             {
                 // The exchange already logged why. Answering null leaves the work scheduled rather

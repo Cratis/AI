@@ -22,7 +22,7 @@ Install `pixi.js` within the peer range `@cratis/components` declares. Load the 
 @import '@cratis/components/theme'; /* only for the baseline look */
 ```
 
-With per-area stylesheets, import `@cratis/components/styles/base` instead of `styles`, and load `@cratis/components/Canvas/styles` from a CSS file imported by the module that mounts the board. Import every Canvas component, shape, chat-kit part and type from `@cratis/components/Canvas`. Message hooks (`useOnMessage`, `useMessenger`, `MessengerScope`) come from `@cratis/arc.react/messaging`, and `Guid` from `@cratis/fundamentals`.
+With per-area stylesheets, import `@cratis/components/styles/base` instead of `styles`, and load `@cratis/components/Canvas/styles` from a CSS file imported by the module that mounts the board. Add `@cratis/components/FloatingToolbar/styles` there when the board uses `FloatingToolbar`; the Canvas stylesheet does not carry it and the toolbar cannot follow its item without it (the aggregate `styles` already includes it). Import every Canvas component, shape, chat-kit part and type from `@cratis/components/Canvas`. Message hooks (`useOnMessage`, `useMessenger`, `MessengerScope`) come from `@cratis/arc.react/messaging`, and `Guid` from `@cratis/fundamentals`.
 
 ## Default board
 
@@ -106,6 +106,8 @@ const [menuOpen, setMenuOpen] = useState(false);
 
 `AnchoredOverlay` repositions on window resize and scroll, not on pan or zoom, and never dismisses itself: close it from `onTransformChange`, `Escape` and outside clicks in the host.
 
+Actions for one selected item (copy, colour, delete) use `FloatingToolbar` instead, imported from `@cratis/components/FloatingToolbar`. Render it as a direct child of the `CanvasItem`, only while the item is selected and the board is not `readOnly`, and pass `track={canvasTransformActivity.subscribe}` (from `@cratis/components/Canvas`) so it follows pan and zoom. The toolbar sits against the element it is rendered in, so a wrapper between it and the `CanvasItem` becomes the anchor; keep the toolbar a direct child by default. When it must be nested deeper, put a ref on a DOM element you render yourself that bounds the item's content and pass it as `anchor`; `CanvasItem` exposes no ref of its own. Its actions and placement are in the floating toolbar reference of `cratis-components-compose-toolbar` (`references/floating-toolbar.md`).
+
 ## Avoid
 
 - Don't add the camera offset to `x` or `y`; the canvas applies it when it positions the item.
@@ -119,7 +121,7 @@ const [menuOpen, setMenuOpen] = useState(false);
 - **TypeScript rejects a Pixi object passed to the canvas:** two copies of `pixi.js` are resolved; dedupe to one.
 - **The host owns empty-background drag** (rubber-band selection): pass `backgroundDragPans={false}`; wheel, middle-button and touch still pan.
 - **The host supplies its own zoom controls:** pass `showControls={false}` and drive the camera through the handle. To keep the integrated bar clear of a host panel, set `--canvas-viewport-left` or `--canvas-viewport-right` on an ancestor.
-- **View-only board:** pass `readOnly`; content no longer receives pointer or keyboard input. Close any `CanvasOverlay` or `AnchoredOverlay` content (inspectors, pickers, menus) at the same time, because it is portaled outside the blocked layer. `readOnly` only presents the board; the server still authorizes every command.
+- **View-only board:** pass `readOnly`; content no longer receives pointer or keyboard input. Close any `CanvasOverlay` or `AnchoredOverlay` content (inspectors, pickers, menus) and unmount any `FloatingToolbar` at the same time, because they are portaled outside the blocked layer and stay clickable even when selection survives the switch. `readOnly` only presents the board; the server still authorizes every command.
 - **A jsdom spec renders a `CanvasItem`:** jsdom has no `ResizeObserver`; install a no-op substitute before rendering:
 
   ```tsx

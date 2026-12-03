@@ -1,5 +1,13 @@
 # Generate clients from a Node backend
 
+## Contents
+
+- Generate before compiling the client
+- Align routes and output
+- Inspect the published contract
+- Integrate with custom tooling
+- Not supported in this SDK
+
 Use source mode for decorated commands and queries. It reads the backend TypeScript program, not a running server. Names below are illustrative.
 
 ## Generate before compiling the client
@@ -66,5 +74,6 @@ For low-level `defineCommand` / `defineQuery` registrations, describe outputs wi
 - No endpoint-group selector, namespace-root folder map, independent layout trim, source-file bundling, or custom header: select the correct artifacts and output roots; use generated imports as written.
 - No package-wide mapping, type/namespace exclusion filters or extra model roots: map shared types individually and publish other shared contracts in a separate package.
 - No response-override option or target-client compatibility profile: give the backend a statically resolvable return type and type-check against the installed client packages.
+- No client validation mode: there is no switch that stops the generator emitting client validators so that only the server evaluates the rules (the C# build has one, `CratisProxiesClientValidation`). Server validation stays authoritative either way.
 - No full proxy check or validation projection report: regenerate in a clean checkout and check generated changes (including new files); inspect diagnostics and generated validators. Metadata check alone does not verify clients.
 - No availability manifest, adapter generator, endpoint-options resource, generated slice-location API, or OpenAPI/Screenplay companion output: register artifacts on the host, match routing explicitly and obtain any separate tooling contract from its owner.

@@ -9,6 +9,7 @@
 - Claims on a forwarded principal
 - Identity details
 - Development users and tenants
+- Simulate a user locally
 - Read the caller in code
 - Avoid
 
@@ -43,6 +44,24 @@ builder.Services.AddAuthorization();
 ```
 
 The scheme is named `MicrosoftIdentityPlatform`; pass a string to use another name. `AddCratis()` registers this scheme for you, but it stays inert until the trust option is on.
+
+When the host validates JWT bearer tokens itself, keep the token's own claim names and tell ASP.NET Core which of them carry the name and the roles:
+
+```csharp
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.Authority = builder.Configuration["Authentication:Authority"];
+        options.Audience = builder.Configuration["Authentication:Audience"];
+        options.MapInboundClaims = false;
+        options.TokenValidationParameters.NameClaimType = "preferred_username";
+        options.TokenValidationParameters.RoleClaimType = "roles";
+    });
+```
+
+- The two claim names are examples: use the names in the tokens your issuer sends.
+- Role checks ask the principal whether it is in a role, and that answer uses `RoleClaimType`. When it does not name the claim that carries the roles, every role requirement fails for every caller.
+- `MapInboundClaims = false` keeps `sub` as `sub`, which is the claim Arc reads as the identity id for identity details. With the mapping on, ASP.NET Core renames `sub` and that id becomes `unknown`.
 
 ## Self-hosted listener
 
@@ -138,7 +157,10 @@ public class StaffDetailsProvider(IStaffDirectory directory) : IProvideIdentityD
 - `IdentityProviderContext` carries `Id` (the `sub` claim, `unknown` when absent), `Name` and `Claims`.
 - `Claims` is an `IEnumerable<KeyValuePair<string, string>>`: the key is the claim type and the value the claim value. Read `.Key` and `.Value`; these are not `System.Security.Claims.Claim` objects, so there is no `.Type`. `KeyValuePair` is a struct: `FirstOrDefault(...)` never returns null, so write `.Value`, not `?.Value`, and treat a null `Value` as "claim absent".
 - The type argument declares the shape of the details. When discovery exposes `/.cratis/identity-details/schema`, that endpoint describes the shape. Import the generated TypeScript type instead of declaring a frontend copy. The non-generic `IProvideIdentityDetails` has the same `Provide` method but gives the frontend no generated type.
-- `IdentityDetails(IsUserAuthorized, Details)`: `false` makes `/.cratis/me` answer 403. That gates application entry in the frontend only; it adds no claims and protects no command or query.
+- `IdentityDetails(IsUserAuthorized, Details)`: `false` makes `/.cratis/me` answer 403. It adds no claims and protects no command or query. What it gates depends on what is in front of the host:
+  - **Arc alone:** application entry in the frontend only.
+  - **Behind Cratis AuthProxy:** the proxy asks `/.cratis/me` too, and with its default verification the answer is also the proxy's admission verdict. Only a positive answer admits. A `false` is a refusal: by default the person gets the proxy's forbidden page (403) instead of the application; an OIDC provider configured in the proxy to answer a denial as a failed sign-in ends the session and sends the person back to sign-in instead. A failure is not a refusal: when the proxy needs a fresh answer and the provider throws, the host answers with another error or the answer comes too late, the proxy answers 503 Service Unavailable and keeps the person's session, so they are let back in when the host recovers. People whose earlier positive answer the proxy still holds keep getting in meanwhile. Return `true` for everyone who may enter, including people who still need onboarding (say that in `Details`), and keep the provider fast and dependable: while it fails, nobody who needs a fresh answer gets in, which includes everyone signing in. The proxy settings that change this are in `cratis-authproxy-configure`.
+- Roles come from the principal the host authenticated. The details provider cannot add a role: nothing it returns satisfies `[Roles]` or a policy.
 - Arc picks the provider whenever a DI scope first resolves it, not when the host builds. Arc's endpoint mapping does not resolve it. When discovery finds more than one implementation (a referenced project or package can contribute one), the host still starts, but every resolution throws `MultipleIdentityDetailsProvidersFound`, including your own startup code that resolves it from a scope. In requests that means a signed-in `/.cratis/me`, `IIdentityProvider.Get()` for a signed-in caller, and a `/.cratis/identity-details/schema` request that passes discovery access (anonymous callers included only where anonymous discovery is allowed, by default in Development). Anonymous `/.cratis/me` still answers 401 and `Get()` outside a request returns anonymous, so the conflict can go unnoticed until someone signs in or requests the schema. Pin one with `options.IdentityDetailsProvider = typeof(StaffDetailsProvider)` in `AddCratisArc`, or call `builder.Services.AddIdentityProvider<StaffDetailsProvider>()` after `AddCratisArc`; use the latter in a trimmed or NativeAOT host.
 - `/.cratis/me` returns 401 without an authenticated principal. Arc's handlers for `/.cratis/me` (including the 401 and 403 it returns), `/.cratis/users` and `/.cratis/tenants` set `Cache-Control: no-store, private` and add `Cookie` to `Vary`; an existing `Vary: *` is kept. When a response is produced before the handler runs, such as a roster request that authorization refuses, the handler does not add these headers. `/.cratis/me` is specific to the caller; the rosters may be the same for every caller but list development users and tenants. A shared cache such as a CDN or gateway must bypass these routes or honour those headers. One that overrides them risks serving one user's identity to another, or a stale 401 to someone who has just signed in.
 - Without a custom provider, authenticated callers pass with empty details.
@@ -178,6 +200,60 @@ public class DevelopmentTenants : ICanProvideTenants
 
 Both endpoints are anonymous in Development and need authentication elsewhere; `Introspection:IdentityDiscovery = false` removes them. Keep development providers out of deployed hosts.
 
+## Simulate a user locally
+
+To try the application as a given user before sign-in exists, send the forwarded identity headers yourself. Do this only in Development, on a host bound to loopback.
+
+1. Register the header scheme and turn the trust on for Development only:
+   - A host built with `AddCratis()` already has the header scheme as its default.
+   - When the deployed host uses another scheme, make the two registrations mutually exclusive, so the header scheme is the only one in Development:
+
+     ```csharp
+     if (builder.Environment.IsDevelopment())
+     {
+         builder.Services.AddMicrosoftIdentityPlatformIdentityAuthentication();
+     }
+     else
+     {
+         builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+             .AddJwtBearer(options => { /* as in the ASP.NET Core host section */ });
+     }
+     ```
+
+     Registering the header scheme next to the other one is not enough. Each registration sets the default scheme and the last one wins, and an explicit `DefaultAuthenticateScheme` wins over both; the test request is then authenticated by the other scheme and stays anonymous.
+   - Set `Cratis:Arc:TrustForwardedIdentityHeaders` to `true` in `appsettings.Development.json`. Do not set it in the `AddCratisArc` callback as the ASP.NET Core host example does: the callback runs after configuration is bound and turns the trust on in every environment.
+2. Write the test user as JSON. `userRoles` become the role claims:
+
+   ```json
+   {
+     "identityProvider": "aad",
+     "userId": "e7f664ca-4ecc-45be-84cf-74b6240d049a",
+     "userDetails": "dana@example.test",
+     "userRoles": ["dispatcher"],
+     "claims": [{ "typ": "name", "val": "Dana Dispatcher" }]
+   }
+   ```
+
+3. Base64-encode it on your own machine, on one line. Never paste an identity into an online encoder.
+
+   ```bash
+   python3 -c 'import base64,pathlib; print(base64.b64encode(pathlib.Path("principal.json").read_bytes()).decode())'
+   ```
+
+4. Send all three headers; a request that lacks one of them is not authenticated.
+
+   | Header | Value |
+   | --- | --- |
+   | `x-ms-client-principal` | The Base64 text. |
+   | `x-ms-client-principal-id` | The user id. |
+   | `x-ms-client-principal-name` | The user name. |
+
+In a browser, set the headers with a header extension. Add a URL filter for the local address (for example `^http://localhost:5173/.*$`) before enabling the profile, never "all requests", and disable the profile afterwards. Use one profile per test user.
+
+Check three cases: no headers (a protected operation refuses the caller as unauthenticated), a user without the required role (refused as unauthorized) and a user with it (the operation runs).
+
+Base64 is not a signature: whoever can send these headers chooses who they are. This loopback-only Development host is the one case where the trust is on without an ingress in front. Never turn the trust on for a host other machines can reach; a `localhost` URL in the browser does not prove the host is bound to loopback only. This checks authorization, not the sign-in the deployed host will use.
+
 ## Read the caller in code
 
 Inject `ICurrentPrincipalAccessor` (`Cratis.Arc.Authorization`) and read `Current`, a `ClaimsPrincipal?`. Use it, not identity details, for decisions about the caller.
@@ -193,6 +269,11 @@ if (principals.Current is { } principal && principal.GetActor() is { } actor)
 
 `audit` stands for an application service. A request carrying the on-behalf headers (`OnBehalfOfHeaders.ActorHeader`, `OnBehalfOfHeaders.AssertionHeader`) fails authentication unless `OnBehalfOf:Enabled` and `TrustForwardedIdentityHeaders` are both on and the assertion verifies.
 
+Two small helpers exist for edge cases; prefer `Current` and its claims:
+
+- `identity.GetUserIdAsGuid()` (on `IIdentity`, namespace `System.Security.Principal`) parses the `ClaimTypes.NameIdentifier` claim as a `Guid`. It returns `Guid.Empty` when the claim is absent and throws `FormatException` when the value is not a Guid. A forwarded principal has that claim; a JWT principal with `MapInboundClaims = false` has `sub` instead.
+- `request.GetClientPrincipal()` (`Cratis.Arc.Identity`, on `HttpRequest`) decodes the `x-ms-client-principal` header into a `ClientPrincipal`, or returns null without the header. It only decodes: it checks neither the trust option nor a signature, and throws on text that is not Base64. Use it in custom middleware only behind the same ingress boundary, never to authenticate.
+
 Inject `IIdentityProvider` (`Cratis.Arc.Identity`) when backend code needs the same identity result the frontend receives.
 
 - `Get()` and `Get<TDetails>()` build it from the current principal and the details provider. With no request context or no authenticated principal the result is anonymous.
@@ -202,8 +283,9 @@ Inject `IIdentityProvider` (`Cratis.Arc.Identity`) when backend code needs the s
 
 ## Avoid
 
-- Do not enable `TrustForwardedIdentityHeaders` without the ingress boundary; anyone who reaches the backend could then name themselves.
+- Do not enable `TrustForwardedIdentityHeaders` without the ingress boundary; anyone who reaches the backend could then name themselves. The only exception is the loopback-bound Development host in "Simulate a user locally".
 - Do not accept custom headers such as a user id or role header without the same boundary.
 - Do not authorize from `IdentityDetails`, the development rosters or a tenant header.
+- Do not read or write the `.cratis-identity` cookie in application code. The Arc frontend reads identity from `/.cratis/me`; on the server use `IIdentityProvider` for presentation data and `ICurrentPrincipalAccessor` for the principal.
 - Do not normalize claim types when reading reserved claims, and do not persist the provider claim as a durable key.
 - Do not test only the valid token: cover missing, malformed, expired, wrong-issuer and wrong-audience credentials, and forged forwarded headers.

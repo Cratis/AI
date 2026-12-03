@@ -72,6 +72,7 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Clustering | Single node (default) or a multi-node cluster through MongoDB or SQL membership; lease standby for platforms that start the replacement first; best-effort node roles | [Configuration](references/configuration.md) |
 | Constraint index repair | Retries and time budgets for keeping constraint indexes in step with the log; startup ranges | [Configuration](references/configuration.md) |
 | Shutdown | Drain time on stop | [Configuration](references/configuration.md) |
+| Containers and Kubernetes | Memory and CPU sizing, StatefulSet shape with probes and disruption budget, crash dumps. Read when sizing a kernel container, running it on Kubernetes or capturing a crash | [Container and Kubernetes](references/container-and-kubernetes.md) |
 | Alerts | Incidents for observer failure conditions | [Configuration](references/configuration.md) |
 | Webhooks and external services | Where the kernel may call out, delivery retry, quarantine probes, managed identity | [Webhooks](references/webhooks.md) |
 | Upgrade, backup, restore | Single-node, rolling or stop-all upgrades, crossing major versions, restore order, System event store | [Upgrade](references/upgrade-and-recovery.md) |
@@ -125,6 +126,7 @@ Every bindable setting, grouped by JSON object. Consult the [option index](refer
 - `events`: `queues`, `queueBoundedCapacity`, `queueBoundedEvents`, `statePersistenceInterval`, `constraintsVersionCheckInterval`, `causationPropertyRetention`, `queueDepletionWaitTimeoutMilliseconds`.
 - `shutdown`: `drainTimeout`, `hostShutdownReserve`.
 - `startup`: `busySiloWaitLimit`.
+- `crashDumps`: `retain`.
 - `features`: `api`, `workbench`, `changesetStorage`, `oAuthAuthority`, `projectionGenerations`, `isolatedPartitionReplay`.
 - `storage`: `type`, `connectionDetails`, `connectionDetailsFile`, `databaseNamePrefix`, `systemDatabaseName`, `schema`, `createIfMissing`, `schemaMode`, `schemaAction`.
 - `storage.postgreSqlEntra`: `enabled`, `managedIdentityClientId`.

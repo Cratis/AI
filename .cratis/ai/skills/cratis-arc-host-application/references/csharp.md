@@ -143,6 +143,8 @@ app.UseCratisArc();
 
 `UseStaticFiles(options => ...)` accepts `FileSystemPath` (default `wwwroot`), `RequestPath` (URL prefix, default root), `ServeDefaultFiles`, `DefaultFileNames` and `ContentTypeMappings`. Default documents are tried in order: index.html, index.htm, default.html, default.htm. For example, `app.UseStaticFiles(o => { o.FileSystemPath = "public"; o.RequestPath = "/ui"; o.DefaultFileNames = ["home.html"]; o.ContentTypeMappings[".geojson"] = "application/geo+json"; });` mounts that directory at `/ui`. The fallback path is relative to the first static-file root. Static files bypass command and query authorization, so put only public assets in a served directory.
 
+To ship the host and its frontend as one deployable (build order, environment variables, the ingress in front), read [deployment](csharp-deployment.md).
+
 For Swagger or OpenAPI, extra endpoints on the self-hosted listener and mapping an exception to a status and error code, read [custom endpoints, API description and exception responses](csharp-http.md).
 
 ## Endpoint groups

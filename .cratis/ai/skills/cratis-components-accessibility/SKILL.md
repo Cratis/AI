@@ -13,20 +13,19 @@ license: MIT
 - Capability catalog
 - Verify the screen
 
-Cratis Components ship the roles, keyboard models, focus management, error association and live regions of their own controls. The application still owns every name it supplies, the translation of built-in text, page structure, route-change announcements and the verification of its workflows.
+Cratis Components ship the roles, keyboard models, focus management, error association and live regions of their own controls. The application still owns every name it supplies, translating built-in text the message packs lack, page structure, route-change announcements and the verification of its workflows.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Cratis Components is React-only, so its props, enums and import paths are in the typescript reference. Names in examples are illustrative.
 
 ## How it behaves
 
-- **Name resolution.** A built-in name or label resolves from the instance's own prop, then the matching provider message, then an English default. Translate through provider messages once; use the instance prop only where one occurrence needs a different name.
-- **Messages merge per key.** Supplied messages merge over the English defaults key by key, so a partially translated group speaks English for missing keys instead of failing.
+- **Name resolution.** A built-in name or label resolves key by key: the instance's own prop wins, then the provider message, and a missing key falls back to lower sources ending in English. The localization reference has the full order. Translate through provider messages; use the instance prop only where one occurrence differs.
 - **One owner per surface.** Each dialog, toolbar, picker and panel owns its focus and keys. A second modal, key handler or live region around it competes with it, causing a double focus move or a double announcement.
 - **Announcements are local.** Components announce their own events (a message appearing, a toast, a refused dialog, a failed query) through their own live regions. Route changes, document titles and cross-screen status belong to the application.
 
 ## Default path
 
-1. **Configure once.** Mount the components provider at the application root with the user's locale and a translated message set for every built-in surface the application uses. Done when switching the user's language (locale and message set) changes the spoken names of dialog actions, paginator buttons and toast close buttons.
+1. **Configure once.** Mount the components provider at the root with the user's language and the message packs on (see Provider and localization). For a language without a pack, supply messages for every message group in use. Done when switching the user's language changes the spoken names of dialog actions, paginator buttons and toast close buttons.
 2. **Name every focusable control.** Point a visible label at the control, or pass the component's name prop. For a group control (toggle group, tabs, tag group, segmented date input), reference the visible label by id, because a group has no single labelable element. Icon-only buttons require a name; hide decorative icons from assistive technology. Done when every control in the accessibility tree has a meaningful, translated name and none is named by placeholder text alone.
 3. **Use the built-in command fields.** In a command form or dialog, a field's title is its accessible name, and its validation errors are attached as a hidden description while the invalid state is exposed. Add only your own help text, by id. Done when an invalid submit leaves each field describing its help text and every error, once.
 4. **Choose the dialog's initial focus.** Keep the default (the confirm button) for an ordinary dialog. For an irreversible or destructive confirmation, focus the dismissing button, because a second press of the key that opened the dialog confirms a focused confirm button. For a dialog that must be read first, or one with a custom footer or none, focus the title. Done when opening a destructive dialog by keyboard and pressing Enter again does not perform the action.
@@ -37,11 +36,10 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ### Provider and localization
 
-- **Locale:** the provider's language tag drives date and number formats, date segment order and the spoken strings of React Aria-based controls (step buttons, date segments); an invalid tag falls back to US English. It neither translates provider messages nor sets text direction.
+- **Language, message packs and format:** see `cratis-components-theme-application` (`references/localization.md`). With a message pack on (English and Norwegian Bokmål ship), names in the message groups below are translated; other languages speak English until you supply messages. A name outside the groups (the data page actions menubar) needs its own prop.
+- **Locale:** the UI language tag also sets the spoken strings of React Aria-based controls (step buttons, date segments); an invalid tag falls back to US English. Alone it turns on no message pack and sets no text direction.
 - **Direction:** toolbar and menubar arrow keys follow the layout's CSS direction; set the document direction (`dir`) yourself for right-to-left languages.
-- **Message groups:** one per built-in surface: dialog (shared by every dialog, including the refusal announcement), stepper, paginator, data table, column filter, filter, toolbar, notifications, dropdown and date picker. Translate every group the application renders; your language reference lists each group's keys and per-instance overrides.
-- **English defaults:** the exported default message set; start each translation from it.
-- **Instance overrides:** most of these names also take a per-instance prop (see Name resolution).
+- **Message groups:** dialog, stepper, paginator, data table, column filter, filter, toolbar, notifications, dropdown, date picker, command (validation summary, GUID errors, password toggle), controls (chip, tag removal) and language selector. Your language reference lists their keys and instance overrides.
 - **Component label sets:** the schema, markdown, icon-picker and configuration editors, time machine, pivot viewer, canvas controls and chat take their own labels object instead of provider messages, merged over exported English defaults; pass only translated keys.
 
 ### Naming controls

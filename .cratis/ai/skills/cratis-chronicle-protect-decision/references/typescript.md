@@ -1,5 +1,12 @@
 # Guard the history used by a Node command
 
+## Contents
+
+- Read, decide and append
+- Guard more than one dependency
+- Choose a policy only for writes without explicit evidence
+- Not supported in this SDK
+
 ## Read, decide and append
 
 Use `@cratis/chronicle` on the server. Obtain the event log from the command's configured client, store and namespace. The example assumes registered `@eventType()` classes `BayClaimed` and `BayReleased`; these are the only events that change occupancy, and each is routed to the affected bay. Names are illustrative.

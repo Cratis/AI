@@ -46,10 +46,14 @@ public class CopilotModelListing(IModelCatalogReader reader, ICopilotApiTokens t
             throw new ModelCatalogUnavailable("GitHub Copilot", "the provider is not connected to a GitHub account yet - connect it, or name the models for each tier by hand");
         }
 
-        var token = await tokens.Exchange(provider.ApiKey)
+        var token = (tokens is CopilotApiTokens { Egress: not null } builtIn
+                ? await builtIn.ExchangeFor(provider.ApiKey, provider)
+                : await tokens.Exchange(provider.ApiKey))
             ?? throw new ModelCatalogUnavailable("GitHub Copilot", "GitHub would not issue a Copilot token for this credential - check that the account holds a Copilot seat, or name the models for each tier by hand");
 
-        return await reader.Read(
+        return await ProviderCatalogs.Read(
+            reader,
+            provider,
             CatalogUrl,
             [
                 new("Authorization", $"Bearer {token}"),

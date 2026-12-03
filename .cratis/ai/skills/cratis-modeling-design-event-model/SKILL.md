@@ -89,7 +89,7 @@ Every building block, with when to reach for it. "Code:" names the skill that re
 - **Productions** — none, one fact, several facts, conditional facts (only when a condition holds) or facts on several event sources from one decision.
 - **Stream routing** — a command can direct its facts to a named event source type and stream.
 - **Custom body** — when values or rules cannot be stated declaratively; it fills fact values and does not replace the declared productions.
-- **External system work** — an operation only documents the dependency and never executes; a system ability invoked from a reaction or workflow executes where the target admits it.
+- **External system work** — an operation only documents the dependency and never executes; a system ability invoked from a reaction executes where the target admits it.
 
 ### Consistency choices
 
@@ -97,6 +97,7 @@ Every building block, with when to reach for it. "Code:" names the skill that re
 - **UI that follows changes** — an observable query.
 - **Unique value or once-only fact** — a constraint: a unique value across event sources (one or several properties, shared by several event types, released by a later fact, case-insensitive, custom message) or one occurrence of an event type per source. Code-first only: keeping every value a source claimed, and scoping to a source type, stream type or stream. Code: `cratis-chronicle-constrain-append`.
 - **Rule over prior state while writers race** — a decision read folds decision state from facts and guards the append: a competing matching append makes it fail with nothing written. Code-first only: a concurrency scope narrowing or widening the guard (source, source type, stream type, stream ID, event types). Code: `cratis-chronicle-protect-decision`.
+- **Values that must agree on one screen** — views and instances of a view advance independently; project them into one instance, read once. After a write: `cratis-platform-deliver-slice`, `references/eventual-consistency.md`.
 - **Rule across two keys** (a course's capacity and a student's limit) — one decision read per key and one atomic append with a fact on each history that changes.
 - **Editing conflict** — guard with the version the person saw, not a fresh read that hides the intervening change. Code-first only.
 - **Limit per period or process within one source** — read and guard only that stream (stream type plus stream ID) instead of the whole history; also how to keep a hot, long history cheap. Code-first only.
@@ -121,7 +122,7 @@ Every building block, with when to reach for it. "Code:" names the skill that re
 - **Effects** — record a fact that needs no state read, invoke a command when a decision remains (it can refuse), or ask an outside system's ability and branch on its answer, failure or declared outcome.
 - **Run-as identity** — a reaction that invokes an authorization-gated command states the system identity and roles it acts with.
 - **Refusal handling** — per refusal kind (validation, constraint, a named constraint, authorization, or any validation or constraint refusal): acknowledge and move on, or record a fact.
-- **To-do list** — a read model of pending work the automation drains; an item still listed has not been handled.
+- **To-do list** — a read model of pending work the automation drains. The closing fact removes an item once projected, so the list only nominates candidates; the command rechecks current state before acting.
 - **Repeated delivery** — the same fact can arrive again; the second delivery must not repeat the business effect. Code: `cratis-chronicle-react-to-fact`.
 - **Background work that is not a fact** — an application trigger stores durable work outside the event log, delivered at least once; an effect receipt makes a repeat return its recorded outcome instead of appending. Not a projection input.
 
@@ -133,8 +134,9 @@ Every building block, with when to reach for it. "Code:" names the skill that re
 
 ### Long-running behavior
 
-- **State machine** — shows where one item is in its lifecycle by following its read model: one initial state, final states, transitions on a fact with an optional condition; entering a state can invoke a command or start a workflow (safe to repeat). It never decides whether a command is allowed. Model-first.
-- **Workflow** — a durable process for one subject, started by a fact, a state entry, a schedule or by hand, through actions, decisions, waits, approvals, foreach and join. An unconnected failed, refused, rejected or expired outlet fails the run. Model-first: nodes, what Stage renders and restart recovery are in [model-first](references/model-first.md); call a run durable only after it survives a restart.
+- **Process over time** — Cratis has no saga, process manager or workflow building block for applications. Model a fact per step, reactions between them and a to-do list of open work. A wait for an approval, an answer or a deadline is an open to-do item: the approval, the answer or a recorded expiry is the fact that advances the process and, once projected, removes the item. The list nominates candidates; each command rechecks current state before acting. Code: `cratis-chronicle-react-to-fact`.
+- **Lifecycle status** — show where one item is as a status on its read model, projected from the facts. It never decides whether a command is allowed.
+- **Screenplay state machines and workflows** — tooling behavior, not an application design choice: [model-first](references/model-first.md) says what a model can state and what Stage renders. Prefer the process shape above.
 
 ### Specifications
 
