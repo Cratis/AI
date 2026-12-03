@@ -19,7 +19,16 @@ Applies to `CommandScenario<TCommand>` with `Cratis.Arc.Testing.Commands` and, f
 
 Set everything here before the first `Execute` or `Validate`. The caller and pinned generated values cannot change after that call.
 
-- **History.** `_scenario.Given.ForEventSource(id).Events(first, second)` supplies the events the command's read models are built from. For a per-stream model, add `.OnRoute(route)` before `.Events(...)`, resolving the route from `_scenario.EventRoutes`. Routed seeds need decision mode, which a command declaring a per-stream or other protected decision dependency uses automatically; in ordinary mode `.OnRoute(...)` makes `.Events(...)` throw `RoutedEventSeedingRequiresDecisionReads`. In decision mode one shared log holds the seeds, reads and appends, so seed only through `Given`: `_scenario.EventScenario` throws there. In an ordinary scenario these seeds control the read models injected into the command and are separate from the event log: `_scenario.EventScenario.Given` fills only the log, which the handler's event-log reads and constraints see, and events the command appends never reach these seeds. When the command needs both, seed the same facts in both places. Observable queries combine both histories, so facts seeded in both places are processed twice when observed.
+- **History.** `_scenario.Given.ForEventSource(id).Events(first, second)` supplies the events the command decides on. Where they land depends on the scenario's mode, which the scenario selects from the command type when it is constructed:
+
+  | Mode | The scenario is in it when | `Given...Events(...)` | `_scenario.EventScenario` |
+  | --- | --- | --- | --- |
+  | Decision | The command's read protection is `On` or `Measure`, or it carries `[ProtectedDecision]`, or a `Handle()`/`Provide()` parameter or a discoverable validator's constructor takes `DecisionRead<T>`, `IDecisionReads`, `IStreamReads`, `StreamDecision`, a per-stream read model or a guarded generated value | Enters the one log that injected read models, event-log reads, constraints and the commit all use | Throws `EventScenarioUnavailableInDecisionMode` |
+  | Unprotected | Read protection is `Off` for the command and none of those dependencies is declared | Feeds only the read models injected into the command; never enters the event log | `EventScenario.Given` fills only the log, which event-log reads and constraints see; injected read models do not see it |
+
+  Read protection is `On` for every command in a project that references `Cratis.Arc.Chronicle` and does not set `<CratisReadProtection>`, so decision mode is the usual case: seed once, through `Given`. A command is unprotected only when the project sets `<CratisReadProtection>Off</CratisReadProtection>` or the command carries `[ReadProtection(ReadProtectionMode.Off)]` or `[Unprotected("why")]`. Do not change either to make a spec pass.
+
+  For a per-stream model, add `.OnRoute(route)` before `.Events(...)`, resolving the route from `_scenario.EventRoutes`; in unprotected mode that makes `.Events(...)` throw `RoutedEventSeedingRequiresDecisionReads`. In unprotected mode a command that needs a fact both in an injected read model and in the log needs it seeded in both places, and events the command appends never reach the `Given` seeds. An observable query shared with that scenario combines both histories, so a fact seeded in both is folded twice there.
 - **A fixed read model.** `_scenario.Given.ForEventSource(id).ReadModel(instance)` pins the instance the command receives. A pin wins over seeded events for that model and key. It cannot back a `DecisionRead<T>` parameter (`PinnedReadModelCannotProvideDecisionToken`) or a per-stream model; seed events for those.
 - **The caller.** `.WithClaims(new Claim(ClaimTypes.Role, "Dispatcher"))` runs the command as an authenticated caller with those claims, `.WithPrincipal(principal)` uses an existing `ClaimsPrincipal`, and `.Unauthenticated()` runs it anonymously. These set the principal authorization reads; they do not exercise login or token validation.
 - **Server-generated values.** `_scenario.PinGeneratedValue("orderId", id)` fixes a generated parameter so the spec can assert it. When the exact value is irrelevant, call `.AllowGeneration()`. With neither, `Execute` returns a result carrying a `GeneratedValueNotPinned` exception instead of running the command.
@@ -116,6 +125,28 @@ result.ShouldBeAuthorized();
 The check does not evaluate tenant-membership verification: when the provider has tenant membership registered and no earlier check has already stopped the evaluation, the outcome is Unsupported with `tenant-membership`; prove that boundary through the HTTP host.
 
 The result also exposes `Outcome` (`Authorized`, `Denied`, `Unsupported`), `ReasonCode` (set when unsupported) and a `Message` safe to print. Use it for a matrix of roles and policies across commands; keep one pipeline scenario per command to prove authorization actually gates execution.
+
+The check returns Unsupported for the first of these that applies, before any role or policy is evaluated. Most causes lie in the command type or the provider, not in the caller, so one of them turns every cell of a matrix for that command, or for that whole provider, into Unsupported:
+
+| `ReasonCode` | Cause | Scope |
+| --- | --- | --- |
+| `context-invalid` | The supplied context has another command type, no command, another provider, or was already evaluated | This call |
+| `approval-required` | The command carries `[RequiresApproval]`, whether or not an approval flow is registered | Every caller of this command |
+| `host-required` | An HTTP request is active in the provider | Every command |
+| `services-missing` | Arc's authorization services are not registered in the provider | Every command |
+| `runtime-unsupported` | The provider's policy runtime is not Arc's own | Every command |
+| `tenant-membership` | Tenant membership is registered in the provider | Every command |
+| `availability-gate` | An availability gate gates this command | This command |
+| `custom-filter` | The provider discovers any `ICommandFilter` that is not one of Arc's own, whether or not that filter would act on this command | Every command |
+| `principal-unavailable` | The principal override and accessor in the provider do not return the supplied principal | Every command |
+| `host-required` | The declaration names an authentication scheme | This command |
+| `resource-required` | The declaration has a requirement evaluated asynchronously, such as a policy that reads the command, and no command instance or context was passed | This command; pass the instance |
+| `principal-selection` | The runtime selected another authenticated identity than the one supplied | This command |
+| `async-runtime-required` | A requirement needs an asynchronous authorization runtime the provider does not have | This command |
+
+A matrix therefore has two kinds of expected cell, and both are asserted with the verdict helpers, never by comparing `Outcome` or `Message` strings: `ShouldBeAuthorized()` or `ShouldBeDenied()` where the check can evaluate, and `ShouldBeUnsupported()` plus the `ReasonCode` where it cannot. An Unsupported cell is not a pass or a fail of the rule: add a `CommandScenario` or hosted spec for it. Expecting `Authorized` for a `[RequiresApproval]` command, or a role verdict from a provider that discovers a custom filter, is a wrong expectation.
+
+Through the pipeline, a `[RequiresApproval]` command with no approval flow registered is refused by both `Execute` and `Validate` with `IsAuthorized == false`, and its handler does not run. `Validate` runs authorization and the validation filters and then that approval refusal; it never resolves arguments or runs `Provide()` or `Handle()`, so a refusal those raise is proven only with `Execute`.
 
 ## Check wiring across all commands
 

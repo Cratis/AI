@@ -73,6 +73,7 @@ Names in examples across this skill's references are illustrative.
 4. For an accepted event-writing command, assert the event, source and values. For a response-only command or query, assert the promised response fields or rows instead.
 5. Await every assertion that returns a task, future or promise; otherwise the runner can finish before a failing assertion completes.
 6. For delivery against a running kernel, wait on a bounded completion signal for the observer or append under test, not a sleep or polling loop. Without that signal, an append does not prove delivery.
+7. Before combining two scenarios, seeding one fact in two places, or handing a scenario's read surface to the code under test, read what each scenario does not prove and which members it has in your language reference. A member another scenario has is not implied, and a hand-built substitute for the read surface proves no fold.
 
 For a decision or validation rule, the spec should fail if the rule is removed and pass when it is restored. For delivery, require the exact promised observation after the completion signal.
 

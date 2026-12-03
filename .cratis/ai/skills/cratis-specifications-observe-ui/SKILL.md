@@ -15,6 +15,26 @@ Use the browser frontend's SDK reference regardless of the backend SDK. This ski
 - **Native browser check.** Use the existing browser runner for real Tab order, Shift+Tab, or a held key. A play function can test activation after explicitly focusing a trigger, but simulated traversal does not prove native tab order. A browser-mode spec also fits a composition that should not have a story.
 - **Live application check.** Use the running app for a routed page that depends on real identity, commands, or live queries. Do not turn a connected page into a backend-dependent story. When delivery matters, submit a unique value in a disposable namespace and wait for its result on the same page without reloading. See Live submission in your language reference.
 
+## What each observation proves
+
+| Observation | Proves | Does not prove |
+| --- | --- | --- |
+| Story run in the browser test run, with fixtures | The composition's interaction for the fixture's data: activation, the named dialog, input, dismissal, focus return, feedback for a fixture refusal | Any backend rule, real command acceptance, live query delivery, native Tab order |
+| Native browser check on the isolated preview | Real Tab and Shift+Tab order, focus containment, held-key repeat | Backend behavior; anything outside the browsers it ran in |
+| Live application check | That one submitted value reached the same page without a reload in that environment | Which backend rule decided it, the refusal branches, or delivery in another environment |
+| Accessibility scan | That the scanned content has no detectable violation | Keyboard usability or focus order |
+| Static story build or story typecheck | That stories bundle and type | That any play function ran or passed |
+
+Do not present one as another:
+
+- **A fixture refusal as a rule.** A story that shows "name already in use" proves the feedback, not uniqueness. The rule belongs to `cratis-specifications-exercise-backend`.
+- **A story against a running backend.** It is neither deterministic nor a live check. Stop the backend for stories; use the live check for delivery.
+- **Simulated traversal as native order.** A play function's simulated Tab does not prove the browser's tab order.
+- **Two key presses as a held key.** Only a second keydown while the key is still down carries the repeat flag.
+- **A reload in a live check.** A row that appears after reloading proves the command was stored, not that the page received the update.
+- **A reused value in a live check.** A row left by an earlier run satisfies the wait.
+- **An excluded story as a gate.** A story tagged out of the test run has executed nothing.
+
 ## Default path
 
 1. Put the application's relevant providers, router and entry-point styles in the preview. Supply fixed props and data. Before mounting any connected composition, install deterministic identity, query, validation and command fixtures for every path it uses; block unexpected backend traffic. Done when the preview renders correctly with the backend stopped. See Preview in your language reference.

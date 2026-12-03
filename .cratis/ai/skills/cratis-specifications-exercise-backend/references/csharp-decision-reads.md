@@ -32,7 +32,7 @@ public class when_registering_a_carrier_with_a_taken_name : Specification
 
 ## Prove a guarded decision
 
-A command that declares read protection, `[ProtectedDecision]`, a `DecisionRead<T>` parameter or a per-stream read model is run in decision mode automatically. One shared log then supplies seeded history, the guarded read and the commit.
+A command whose read protection is `On` or `Measure` runs in decision mode automatically, and so does one with `[ProtectedDecision]`, a `DecisionRead<T>` parameter or a per-stream read model. Read protection is `On` unless the project or the command turns it off, so this is the usual mode; the exact rule is the mode table in [csharp-command-results.md](csharp-command-results.md). One shared log then supplies seeded history, the guarded read and the commit.
 
 - Seed with `_scenario.Given.ForEventSource(id).Events(...)`. `_scenario.EventScenario` throws in this mode.
 - Give the command state and assert the outcome. Do not invent sequence numbers or decision tokens, and do not simulate a concurrent writer: the guard itself is the framework's behavior, already covered there.

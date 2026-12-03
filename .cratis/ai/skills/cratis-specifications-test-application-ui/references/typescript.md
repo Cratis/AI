@@ -3,6 +3,7 @@
 ## Contents
 
 - Packages and imports
+- What each spec proves
 - Runner and structure
 - View-model spec
 - Command results
@@ -36,6 +37,49 @@ Use this reference for the React frontend regardless of the backend SDK; a React
 | `Dialogs`, `IDialogs`, `BusyIndicator` | `@cratis/arc.react.mvvm/dialogs` |
 | `Navigation`, `INavigation`, `ILocalStorage` | `@cratis/arc.react.mvvm/browser` |
 | `MVVM`, `IHandleProps`, `IHandleParams`, `IHandleQueryParams`, `IPropsChanged`, `IViewModelDetached` | `@cratis/arc.react.mvvm` |
+
+## What each spec proves
+
+Default: a view-model spec with the proxy methods stubbed. Pick another row only for the promise in its second column.
+
+| Spec | Proves | Does not prove |
+| --- | --- | --- |
+| View model with `execute`, `perform` or `subscribe` stubbed | What the screen keeps, closes, navigates to, publishes or shows for that result | That the server returns that result, that the rule behind a refusal exists, local validation, the request |
+| `validateClientSide()` on a real generated proxy | Which drafts are refused before any request | Server-only rules, or how the screen displays the failure |
+| Real `execute` against a stubbed `fetch` | Local validation ahead of the request, the request itself, the change-tracking reset | Anything about the server: the envelope is the spec's own text |
+| Static markup | The initial app-owned markup | Effects, state updates and event handling, which never run |
+| Mounted component under the DOM test environment | Provider-driven gating, routing and the DOM events the component handles | Layout, native Tab order, held keys, and live command-to-row delivery |
+
+Combinations to avoid:
+
+- **A canned refusal as proof of a rule.** A stubbed `execute` or `fetch` that answers "not certified" proves the screen's reaction, not the rule. The rule is proven in a backend spec (`cratis-specifications-exercise-backend`, or `cratis-arc-testing-typescript` for an Arc Node server).
+- **`validate()` or an unstubbed `execute()` in a suite with no backend.** Both send a request for every draft the local checks accept.
+- **The same case at two layers.** Mount only for what the view-model spec cannot show.
+- **A status code as a result.** The client reads flags from the result envelope, never from `401` or `403`. Build the unauthorized result with the envelope helper in Command results.
+
+### Client validation in a UI spec
+
+Use a real proxy and the synchronous call; nothing is stubbed and nothing is sent. This proxy carries a mirrored `notEmpty()` rule for `name`:
+
+```ts
+const command = new RegisterInspector();
+command.name = 'Kari Nordmann';
+command.validateClientSide().isValid.should.be.true;
+
+command.name = '';
+
+const result = command.validateClientSide();
+result.isValid.should.be.false;
+result.validationResults.flatMap(_ => _.members).should.contain('name');
+```
+
+- `validateClientSide()` runs the generated rules, then the required-property check, and returns a `CommandResult` synchronously.
+- `await command.validate()` runs the same local steps and returns without a request only when one of them blocks. For a draft they accept, it POSTs to the command's route with `/validate` appended. It is the wrong call for a spec that must pass with no backend.
+- The required-property check refuses only `null` and `undefined`. A cleared text field holds `''`, which passes it; `''` is refused only when the proxy carries a mirrored rule such as `notEmpty()`. Spec the cleared field and the never-set field as separate cases when both matter.
+- `command.validation.validate(command)` runs the rules alone, without the required-property check. Do not use it in place of `validateClientSide()`.
+- Rules that need the server (`Must`, `MustAsync`, `When`, `Unless`, custom validators, anything that reads state) are not on the proxy. For those, the UI spec stubs `execute` to resolve `CommandResult.validationFailed([...])` and proves only what the screen does next.
+
+The result shape, the severity behaviour and the full list of what is mirrored are in `cratis-specifications-test-typescript-behavior`, Generated command client validation.
 
 ## Runner and structure
 

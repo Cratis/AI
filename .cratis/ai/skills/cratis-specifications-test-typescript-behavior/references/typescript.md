@@ -12,6 +12,7 @@
 - Fake time
 - Arc command decision
 - Generated command client validation
+- Proxies against a stubbed fetch
 - Specs without globals
 - Common mistakes and recovery
 
@@ -345,13 +346,67 @@ Start from a draft the rules accept, prove it passes, then change exactly one fi
 
 What the local result covers:
 
-- **Mirrored rules.** With the default generation setting the proxy carries the backend validator's translatable rules, for example `NotEmpty()` as `notEmpty()` and `LessThanOrEqualTo(12)` as `lessThanOrEqual(12)`. `notEmpty()` rejects `null`, `undefined`, a blank string and an empty array.
-- **Required properties.** A non-optional property fails only when it is `null` or `undefined`. An empty string `''` passes this check but can fail a mirrored rule such as `notEmpty()` or `minLength(1)`.
-- **Not translated.** `Must`, `MustAsync`, custom validators, conditional rules (`When`, `Unless`) and any rule that needs a dependency exist only on the server. A project generated with client validation set to `server` carries no generated rules at all.
+- **Mirrored rules.** With the default generation setting the proxy carries the backend validator's translatable rules, for example `NotEmpty()` as `notEmpty()` and `LessThanOrEqualTo(12)` as `lessThanOrEqual(12)`. Data-annotation attributes such as `[Required]` (as `notEmpty()`), `[StringLength]`, `[Range]` and `[RegularExpression]` are mirrored the same way. `notEmpty()` rejects `null`, `undefined`, a blank string and an empty array.
+- **Required properties.** A non-optional property fails only when it is `null` or `undefined`. An empty string `''` passes this check but can fail a mirrored rule such as `notEmpty()` or `minLength(1)`. A property bound to a route parameter is not checked.
+- **Not translated.** `Must`, `MustAsync`, custom validators, conditional rules (`When`, `Unless`), a rule whose severity is computed per request, and any rule that needs a dependency exist only on the server. A project generated with client validation set to `server` carries no generated rules at all.
+
+How the result is shaped:
+
+- **Rules run first.** When a mirrored rule blocks, the result holds only the rule failures; the required-property check has not run. Do not expect `<name> is required` next to a rule failure in the same result.
+- **Only blocking results make it invalid.** A rule with warning or information severity leaves `isValid` and `isSuccess` `true` and is still listed in `validationResults`. Assert `isValid` for a refusal and the member for the field; a non-empty `validationResults` alone is not a refusal.
+- **A draft with nothing to report** returns `CommandResult.empty`.
+- **`validate()` merges.** When the request is sent and succeeds, the returned result also lists the local non-blocking results.
+
+Members that do not exist or do something else:
+
+| Tempting | Reality |
+| --- | --- |
+| `command.isValid`, `command.errors`, `command.validationResults` | Not on the proxy. Read them from the result a validation call returns. |
+| `command.validation.validate(command)` | Runs only the generated rules and returns a `ValidationResult[]`: no required-property check, no severity filtering. `validation` is `undefined` on a proxy without rules. Call `validateClientSide()` instead. |
+| `validateClientSide(severity)` | Takes no arguments. Only `execute(allowedSeverity?, ignoreWarnings?)` takes the warning arguments. |
+| `query.validateClientSide()`, `query.validate()` | Query proxies have neither. Their local checks run inside `perform` and `subscribe`; see Proxies against a stubbed fetch. |
 
 A passing local result is therefore not proof that the server accepts the command. Prove each server-only rule in a backend spec through the command pipeline (see `cratis-specifications-exercise-backend`). Do not stub `fetch` with a canned failure and call that proof of the rule: it proves only how the caller handles a refusal.
 
 To see which rules a proxy carries, read the generated file; never edit it. How a screen uses the two calls is in `cratis-arc-react-bind-slice`.
+
+## Proxies against a stubbed fetch
+
+Stub `fetch` only to prove what a real proxy sends or how it reads an answer. To prove what a screen does with a result, stub the proxy's `execute`, `perform` or `subscribe` instead (see `cratis-specifications-test-application-ui`); to prove what the server answers, use `cratis-arc-testing-typescript` for an Arc Node server or `cratis-specifications-exercise-backend` for a C# backend.
+
+```typescript
+const fetchStub = sinon.stub(globalThis, 'fetch').resolves({ status: 200, json: async () => envelope } as Response);
+command.setOrigin('http://localhost');
+
+const result = await command.execute();
+
+fetchStub.should.have.been.calledOnce;
+```
+
+Under the node environment there is no document to take the origin from, so set it on the proxy before the call; without one, building the URL throws. Restore the stub in `afterEach`.
+
+What the proxy does before it calls `fetch`:
+
+| Proxy call | Local outcome without a request |
+| --- | --- |
+| `command.execute()`, `command.validate()` | A blocking rule or a missing required property resolves a validation failure. |
+| `query.perform(args)` | A failing generated rule resolves `QueryResult.validationFailed`. A required request parameter that is absent, `null`, `undefined` or `''` resolves an unsuccessful result whose data is the query's default value, and logs a warning. |
+| `observableQuery.subscribe(callback, args)` | A failing generated rule delivers the validation failure to the callback. A missing required parameter delivers a successful empty result holding the default value. No connection opens in either case. |
+
+Assert `fetchStub.should.not.have.been.called` to prove a local refusal sent nothing.
+
+What the proxy reads from the answer:
+
+- **The body is the result.** The flags (`isSuccess`, `isAuthorized`, `isValid`, `hasExceptions`) and `validationResults` come from the JSON envelope exactly as written. The proxy derives no flag from the HTTP status code. Two cases read it: a command answered with status `404` resolves a failed result with an exception message, and a query whose method is set to automatic repeats the request with `GET` after a `405` or `501`.
+- **A status code alone models nothing.** A stub answering `401` or `403` with an empty body does not produce an unauthorized result. The body cannot be parsed, so a command resolves a failed result with an exception message and a query resolves an unsuccessful result with its default value. For an unauthorized result, put `isAuthorized: false` and `isSuccess: false` in the envelope. Whether a real server answers `401` or `403` is a server-pipeline fact a stub cannot establish.
+- **A rejected `fetch`.** A command resolves `CommandResult.failed` with the error in `exceptionMessages`. A snapshot query's `perform` resolves a result with `hasExceptions` `true` and the default value as data; an abort is rethrown. An observable query's `perform` rejects.
+- **Query HTTP method.** A query is sent with `GET` unless the application configures another method or the spec calls `setHttpMethod`. Assert the method only when the spec set it.
+
+What a stubbed `fetch` cannot stand in for:
+
+- **Observable delivery.** `subscribe` receives results over a WebSocket or an event source, not from `fetch`; only the polling transport reads them with `fetch`. Stub `subscribe`, capture its callback and push results through it.
+- **The server's decision.** The envelope is the spec's own text. It shows the client handles that shape, not that any command, validator, policy or route produces it.
+- **Shared transport state.** A spec that lets a query reach the stub leaves module-level state behind; call `resetSharedMultiplexer()` and `resetQueryHttpMethodResolution()` from `@cratis/arc/queries` in `afterEach`.
 
 ## Specs without globals
 
