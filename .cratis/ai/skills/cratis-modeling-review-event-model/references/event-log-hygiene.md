@@ -13,7 +13,7 @@ A fact is something that happened in the domain and that the domain would still 
 - **Non-answers:** `Pending`, "could not decide", "nothing was judged". The previous fact stands; a later attempt answers.
 - **Retry policy:** how often something was tried and when to try again belongs to the retrying process.
 
-Progress that is not a fact belongs to the mechanism that owns it: a durable job (`cratis-orleans-jobs`, .NET with Orleans), provider work inside a command (`cratis-arc-declare-operation`), a command executed from a job or reaction (`cratis-arc-invoke-command`), or a state machine when the lifecycle itself is a sequence of domain facts.
+Progress that is not a fact is never appended; it stays with what already owns it. Redelivery and retry of a failed reaction belong to the reaction's observer (`cratis-chronicle-react-to-fact`). Provider work before commit belongs inside the command (`cratis-arc-declare-operation`). Work that is still open is a view over the facts that opened and closed it, not an event per attempt. When the lifecycle itself is a sequence of domain facts, record those facts and nothing between them. Exception: a team that has deliberately chosen Orleans keeps long-running progress in a durable job (`cratis-orleans-jobs`).
 
 ## Repeats from observation commands
 

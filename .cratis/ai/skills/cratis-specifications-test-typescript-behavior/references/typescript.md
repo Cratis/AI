@@ -11,6 +11,7 @@
 - Test doubles
 - Fake time
 - Arc command decision
+- Generated command client validation
 - Specs without globals
 - Common mistakes and recovery
 
@@ -314,6 +315,43 @@ describe('when pricing an order directly', () => {
 ```
 
 Await `handle()` when it returns a promise. Assert the in-memory `OrderTotal`, not its wire representation. A direct call skips validation, preparation, authorization, service resolution, and response encoding; use `cratis-arc-testing-typescript` to prove that wiring.
+
+## Generated command client validation
+
+A generated command proxy validates in two ways. Pick by whether the spec may reach a server.
+
+| Call | What runs |
+| --- | --- |
+| `command.validateClientSide()` | Synchronous and never sends a request: the generated rules, then the required-property check. |
+| `await command.validate()` | The same two local steps. A blocking local failure returns without a request. Otherwise it POSTs to the command's route with `/validate` appended. |
+
+Use `validateClientSide()` in a spec that must run without a backend. `validate()` and `execute()` send a request for every draft the local rules accept, so they are not network-free.
+
+```typescript
+const command = new ReserveMeetingRoom();
+command.room = 'Fjord';
+command.attendees = 6;
+expect(command.validateClientSide().isValid).toBe(true);
+
+command.attendees = 13;
+
+const result = command.validateClientSide();
+
+expect(result.isValid).toBe(false);
+expect(result.validationResults.flatMap(_ => _.members)).toContain('attendees');
+```
+
+Start from a draft the rules accept, prove it passes, then change exactly one field. Assert the failing member, not only `isValid`: with two fields invalid at once, one rule can pass for another.
+
+What the local result covers:
+
+- **Mirrored rules.** With the default generation setting the proxy carries the backend validator's translatable rules, for example `NotEmpty()` as `notEmpty()` and `LessThanOrEqualTo(12)` as `lessThanOrEqual(12)`. `notEmpty()` rejects `null`, `undefined`, a blank string and an empty array.
+- **Required properties.** A non-optional property fails only when it is `null` or `undefined`. An empty string `''` passes this check but can fail a mirrored rule such as `notEmpty()` or `minLength(1)`.
+- **Not translated.** `Must`, `MustAsync`, custom validators, conditional rules (`When`, `Unless`) and any rule that needs a dependency exist only on the server. A project generated with client validation set to `server` carries no generated rules at all.
+
+A passing local result is therefore not proof that the server accepts the command. Prove each server-only rule in a backend spec through the command pipeline (see `cratis-specifications-exercise-backend`). Do not stub `fetch` with a canned failure and call that proof of the rule: it proves only how the caller handles a refusal.
+
+To see which rules a proxy carries, read the generated file; never edit it. How a screen uses the two calls is in `cratis-arc-react-bind-slice`.
 
 ## Specs without globals
 

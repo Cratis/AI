@@ -1,6 +1,7 @@
 ---
 name: cratis-modeling-trace-existing-behavior
 description: Use when an existing application's code, shipped artifacts, captured runtime signals or stored events must yield a candidate event model, or when its code or a running Chronicle namespace must be compared with an accepted model. Not for recovering intent from a recording or a bounded walk of a running system (use cratis-screenplay-recover-intent), settling a disputed business rule (use cratis-modeling-discover-timeline) or designing a change (use cratis-modeling-design-event-model).
+license: LICENSE
 ---
 
 # Trace existing behavior
@@ -16,9 +17,9 @@ description: Use when an existing application's code, shipped artifacts, capture
 
 ## What tracing produces
 
-Tracing reads what an existing system already does and reports it as labelled evidence: candidate slices and business facts, or a comparison with an accepted model. It never decides what the system should do. A recovered draft, a clean conformance check or a matching screenshot is evidence for the model owner, not acceptance.
+Tracing reads what an existing system does and reports it as labelled evidence: candidate slices and business facts, or a comparison with an accepted model. It never decides what the system should do. A recovered draft, a clean conformance check or a matching screenshot is evidence for the model owner, not acceptance.
 
-Keep intake read-only: do not change legacy code, data or an authored model while tracing. Use synthetic values. No running target is required; do not inspect production by default.
+Keep intake read-only: do not change legacy code, data or an authored model. Use synthetic values. No running target is required; do not inspect production by default.
 
 Label every finding:
 
@@ -29,21 +30,22 @@ Label every finding:
 | **proposed fact** | Candidate business meaning, kept separate from what the code stores. |
 | **unknown** | Not settled; name the check or owner that would settle it. |
 
-A screenshot of a row cannot identify its writer. Static inspection does not show that a request ran. A missing test is not a missing behavior. The names in this skill (a support agent, `OpenTicket`, `TicketOpened`, an Open tickets list) are illustrative.
+A screenshot of a row cannot identify its writer. Static inspection does not show that a request ran. A missing test is not a missing behavior. Names here (a support agent, `OpenTicket`, `TicketOpened`, an Open tickets list) are illustrative.
 
 ## Choose the mode
 
-- **Default: reconstruct current behavior.** No accepted baseline exists. Trace journeys as implemented and propose candidate slices separately from the implementation. Do not claim that anything changed since an earlier revision.
+- **Default: reconstruct current behavior.** No accepted baseline exists. Trace journeys as implemented and propose candidate slices separately from the implementation. Do not claim anything changed since an earlier revision.
 - **Baseline comparison** when an accepted model or accepted examples exist. Identify the model revision and its acceptance status, the code revision inspected and any included uncommitted changes. Compare the same actor, inputs, address and outcome on each side. If the change range is known, use it to focus, then follow callers and consumers beyond the diff. A difference does not decide which side should change. For ambiguous signals, enforcement points and the comparison table, read [compare evidence](references/compare-evidence.md).
-- **Black-box reconstruction** when only shipped artifacts or captured interface evidence are available: read [black-box intake](references/blackbox-intake.md).
+- **Black-box reconstruction** when only shipped artifacts or captured interface evidence exist: read [black-box intake](references/blackbox-intake.md).
 - **Tool-assisted recovery** when static reading leaves a gap and the owner proposes a source generator or a runtime capture: read [recovery inputs](references/recovery-inputs.md) before running either.
-- **A later pass** over a system traced before: read [resuming a trace](references/resuming-a-trace.md).
-- **Incremental replacement** of the legacy system one slice at a time: read [side-car migration](references/side-car-migration.md).
+- **Whole application, or no named journey**: start with [reading lenses](references/reading-lenses.md).
+- **A later pass**, and which differences then count: read [resuming a trace](references/resuming-a-trace.md).
+- **Incremental replacement**, one slice at a time: read [side-car migration](references/side-car-migration.md).
 
 ## How the recovery tools behave
 
-- **Source generation** loads a .NET solution or project through MSBuild with the installed .NET SDK. Packages must already be restored. MSBuild evaluates the project and may write intermediate build files, so run it only on a trusted checkout. It does not start the application or connect to its database or Chronicle. One bundled provider interprets the whole application: Arc, Marten, or Marten with Wolverine (Critter Stack). Auto detection picks the most specific match and reports unrelated matches instead of guessing. It reads only the selection; spec and test projects (`.Specs`, `.Specifications`, `.Tests`, `.Test`, `.IntegrationTests`, `.Specs.AppHost`) are always left out.
-- **Generation output** is `.play` text, reproducible from the same restored checkout, so a draft can be committed and diffed. Diagnostics carry a code, the location and a message, and go to standard error. Codes starting `CLI` concern the run (target, restore, build, framework, provider, an ignored option); the provider's own diagnostics name a construct it left out or weakened. Warnings do not fail the run. On an error, standard output gets nothing; an explicit output file still gets the partial draft, unless no source was produced.
+- **Source generation** loads a .NET solution or project through MSBuild with the installed .NET SDK. Packages must already be restored. MSBuild evaluates the project and may write intermediate build files, so run it only on a trusted checkout. It does not start the application or connect to its database or Chronicle. One bundled provider interprets the whole application: Arc, Marten, or Marten with Wolverine (Critter Stack). Auto detection picks the most specific match and reports unrelated matches instead of guessing. It reads only the selection; spec and test projects (`.Specs`, `.Specifications`, `.Tests`, `.Test`, `.IntegrationTests`, `.Specs.AppHost`) are left out.
+- **Generation output** is `.play` text, reproducible from the same restored checkout, so a draft can be committed and diffed. Diagnostics carry a code, location and message, and go to standard error. Codes starting `CLI` concern the run (target, restore, build, framework, provider, an ignored option); the provider's own diagnostics name a construct it left out or weakened. Warnings do not fail the run. On an error, standard output gets nothing; an explicit output file still gets the partial draft, unless no source was produced.
 - **A draft is partial, and quiet diagnostics are not coverage.** It holds only the framework declarations the provider recognizes, not arbitrary handler logic, and says nothing about projects outside the selection. A construct missing from a draft is a model limit, not evidence that the system lacks it. Reconcile the draft against the code and tests you inspected.
 - **Source conformance** runs the same extraction in memory. It compares the authored model (before) with the recovered one (after) by exact kind and address, so a rename or move reads as a removal plus an addition. It does not run specifications or read opaque code bodies, so a clean result is not behavioral equivalence.
 - **Namespace conformance** reads one Chronicle event store, namespace and event sequence. It captures the tail first, reads the event type registry and the observers, then reads event metadata only, never payloads. Each event is attributed through its causation chain to the innermost command or reactor. Projections and reducers come back as Unknown. It never replays observers, appends events or changes the model.
@@ -55,7 +57,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## Default path: trace one journey through the code
 
-Let the user choose one journey with a start and a visible result, for example a support agent opening a ticket and finding it in the Open tickets list.
+Let the user choose one journey with a start and a visible result, such as a support agent opening a ticket and finding it in the Open tickets list.
 
 1. **Entry.** Start with the actor or trigger and the request contract. Follow the real entry point through validation and authorization to the deciding handler. Trace one success and one meaningful refusal. If no refusal is known, mark that branch unknown rather than inventing a rule.
 2. **Decision and write.** Identify whose state changes and what the handler returns, writes or appends. For an event, separate the addressed event source from the payload. If the handler updates a row, say so: a proposed fact is not an event the system emitted.
@@ -63,7 +65,7 @@ Let the user choose one journey with a start and a visible result, for example a
 4. **Record.** Write one row per finding with its label, its locator (symbol, request, frame or document section) and the candidate slice it supports, such as `OpenTicket` producing `TicketOpened`.
 5. **Ask.** Take one batch of unresolved questions to the requester or their named decision owner. If asked to proceed provisionally, state which outcomes remain unaccepted.
 
-For a whole-application candidate on a trusted, restored .NET checkout, generate a draft into its own folder beside the journey traces: `cratis screenplay generate <solution-or-project> --file <draft-folder>/<Name>.play`. Sort the diagnostics: fix `CLI` blockers and configuration warnings (`CLI0014` means an option was ignored) as run problems, and record each provider diagnostic as a **not expressible** loss. Only if a draft was written, run `cratis screenplay validate <draft-folder> --executable`. Then reconcile the draft with the journeys you traced, as [recovery inputs](references/recovery-inputs.md) describes. Never write a draft over a hand-authored model.
+For a whole-application candidate on a trusted, restored .NET checkout, generate a draft into its own folder beside the journey traces: `cratis screenplay generate <solution-or-project> --file <draft-folder>/<Name>.play`. Sort the diagnostics: fix `CLI` blockers and configuration warnings (`CLI0014` means an option was ignored) as run problems, and record each provider diagnostic as a **not expressible** loss. Only if a draft was written, run `cratis screenplay validate <draft-folder> --executable`. Then reconcile the draft with the traced journeys as [recovery inputs](references/recovery-inputs.md) describes. Never write a draft over a hand-authored model.
 
 Stay within the authorized system and material. A reconstruction from public material is plausible, not proof of the private workflow. Inspect statically before proposing a run; a live write needs separate approval for the target and the action. Do not bypass access controls to fill an evidence gap.
 
@@ -73,8 +75,8 @@ Commands are in the Cratis CLI unless marked as the standalone Screenplay tool (
 
 ### Recover a draft from source: `cratis screenplay generate [PATH]`
 
-- `PATH`: a solution (`.slnx`, `.sln`, `.slnf`), a project (`.csproj`) or a folder. When omitted or a folder, the CLI searches that folder and then each parent, preferring `.slnx`, `.sln`, `.slnf`, then `.csproj`. Use a `.slnf` to pick one application in a repository with several. A `.csproj` selects that project and its transitive project references; spec and test projects never take part.
-- `--file <FILE>`: write the draft to a file, even when generation reports errors; an existing file is overwritten. Without it, standard output receives the document only when there are no errors.
+- `PATH`: a solution (`.slnx`, `.sln`, `.slnf`), a project (`.csproj`) or a folder. When omitted or a folder, the CLI searches that folder and then each parent, preferring `.slnx`, `.sln`, `.slnf`, then `.csproj`. Use a `.slnf` to pick one application in a repository with several. A `.csproj` selects that project and its transitive project references.
+- `--file <FILE>`: write the draft to a file, even when generation reports errors; an existing file is overwritten. Without it, the document goes to standard output.
 - `--provider auto|arc|marten|critter-stack`: choose when unrelated providers match, or pin for reproducible CI. It selects a provider but does not isolate that provider's adapters.
 - `--framework <TFM>`: required when any application project targets several frameworks.
 - `--domain <NAME>`: name the domain when the assembly, root namespace or solution name would be wrong.
@@ -95,7 +97,7 @@ Commands are in the Cratis CLI unless marked as the standalone Screenplay tool (
 - Shared generation options: `--provider`, `--framework`, `--feature-root`, `--module`, `--skip-segments`, `--modules-from-namespace-roots` and `--authoring-only-constructs`. Pass the ones that reproduce the authored module, feature and slice placement; otherwise declarations read as missing. Nothing is written, so there is no `--file`.
 - Findings: `MissingFromModel` (in code only, blocking); `NotRealizedInCode` (in the model only, not blocking); `ShapeMismatch` (blocking for event property, generation contract and other member changes, but not for an authored member extraction did not recover); informational specification and metadata changes; a `sameNameCounterpart` hint for a likely rename.
 - `-o json`: `verdict` (`clean`, `defects-found` or `incomplete`), counts, findings, `notCompared`, `gaps` and provenance.
-- Exit codes: `0` means no blocking finding and no gap that prevented looking; `1` means at least one blocking finding; `2` means the model or project could not be resolved, extraction or comparison failed, or coverage gaps prevented looking.
+- Exit codes: `0`: no blocking finding and no gap that prevented looking; `1`: a blocking finding; `2`: the model or project could not be resolved, extraction or comparison failed, or coverage gaps prevented looking.
 
 ### Check a running namespace against an accepted model: `cratis screenplay conform-namespace <MODEL_ROOT>`
 
@@ -137,7 +139,9 @@ Commands are in the Cratis CLI unless marked as the standalone Screenplay tool (
 
 - Take disputed or unobserved intent to [timeline discovery](../cratis-modeling-discover-timeline/SKILL.md).
 - Take confirmed changes to [slice design](../cratis-modeling-design-event-model/SKILL.md).
-- For a recording or a bounded walk of a running system, use `cratis-screenplay-recover-intent`.
+- A recording or a bounded walk of a running system: `cratis-screenplay-recover-intent`.
+
+Read [provenance](references/provenance.md) when checking attribution.
 - To accept a recovered or compared model, use `cratis-screenplay-accept-model`.
 
 Neither passing examples nor your judgment grant acceptance, and an agreed example is not authorization to execute.

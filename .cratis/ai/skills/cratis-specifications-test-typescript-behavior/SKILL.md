@@ -1,6 +1,6 @@
 ---
 name: cratis-specifications-test-typescript-behavior
-description: Use when writing or repairing an isolated TypeScript spec for a calculation, parser, serializer, view model, or command decision invoked directly in the package's runner. Not for the Arc Node command or query pipeline (use cratis-arc-testing-typescript), mounted UI (use cratis-specifications-test-application-ui), or C# specs (use cratis-specifications-isolate-behavior).
+description: Use when writing or repairing an isolated TypeScript spec for a calculation, parser, serializer, view model, or command decision invoked directly in the package's runner, or the client-side validation of a generated command proxy without a backend. Not for the Arc Node command or query pipeline (use cratis-arc-testing-typescript), mounted UI (use cratis-specifications-test-application-ui), or C# specs (use cratis-specifications-isolate-behavior).
 ---
 
 # Specify isolated behavior in the package's runner
@@ -27,6 +27,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | A calculation, parser, serializer, mapping or value rule | This skill: call the function directly |
 | A view model's decisions without mounting the UI | This skill |
 | The calculation or branch inside a command handler, given explicit inputs | This skill: call the handler on a command instance |
+| What a generated command proxy rejects locally, with no backend | This skill: `validateClientSide()`; see the SDK reference |
 | Validation, authorization, preparation, service binding, or result envelope in the Arc server pipeline | `cratis-arc-testing-typescript` |
 | Which events a command appends, or which read model a projection produces | `cratis-specifications-exercise-backend` |
 | A mounted screen that responds to input, navigates or survives a refusal | `cratis-specifications-test-application-ui` |

@@ -87,7 +87,13 @@ Label a projection or read model with `[Cratis.Chronicle.Tag("shipping")]` or `[
 
 For an active typed projection that must handle a specific event generation, set `options.EventGenerationDelivery = Cratis.Chronicle.Observation.EventGenerationDelivery.Pinned` in the client options and map the CLR event type for that generation. All clauses must agree on one generation per event type. Compatibility delivery is the default; passive and wildcard definitions retain it.
 
-A passive read replays only the stream whose event source id equals the requested key. Do not combine `[Passive]` with `key:`, `UsingKey`, joins or events from other sources: the read returns a default-initialised model while registration and specs still pass. Materialise such a view instead. `[Passive]` alone does not make a type a projection; it needs at least one mapping attribute. `[Projection(eventSequence: ...)]` configures fluent projections only; a model-bound read model uses `[EventSequence]`. `[Passive]` together with `[Sink]` is an analyzer error, because a passive read model has no sink.
+A passive read folds only the events of the event source whose id equals the requested key; registration and specs still pass when the declaration needs more than that. Do not combine `[Passive]` with:
+
+- **A redirected root key (`key:`, `UsingKey`):** a read by the redirected key reaches no events and returns an empty result, not an error.
+- **A join:** the joined event belongs to another event source, so the fold never reads it as an event of its own. The joined values are looked up only when one of the requested source's events sets the joined property, and only from the latest joined event appended before that event. A joined event appended after the last such event is not applied. The result therefore depends on append order: complete in one order, joined properties left at their defaults in the other, and a later change to the joined source does not show.
+- **Events from other sources:** they are not read.
+
+Materialise such a view instead. `[Passive]` alone does not make a type a projection; it needs at least one mapping attribute. `[Projection(eventSequence: ...)]` configures fluent projections only; a model-bound read model uses `[EventSequence]`. `[Passive]` together with `[Sink]` is an analyzer error, because a passive read model has no sink.
 
 Chronicle has no synchronous projection: an append does not wait for a stored read model to be updated, so a read made right after it may still return the earlier state, and "immediate projection" means a passive read, computed from events at read time. To decide how a caller reads its own write, see `references/eventual-consistency.md` in `cratis-platform-deliver-slice`.
 

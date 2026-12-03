@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-upgrade-application
-description: Use when moving an existing Cratis application to newer Cratis packages, tools or images, or when a build or run breaks after such an update. Not for upgrading the Chronicle kernel itself (`cratis-chronicle-deploy-kernel`) or scaffolding a new application (`cratis-platform-start-application`).
+description: Use when moving an existing Cratis application to newer Cratis packages, tools or images, pinning Cratis package and image versions before a first production deployment, planning or reviewing a Cratis dependency upgrade (which package versions pair, and the order of the steps), or when a build or run breaks after such an update. Not for the PrimeReact codemods and the renderer and CSS migration of a Components major (`cratis-components-theme-application`), upgrading the Chronicle kernel itself (`cratis-chronicle-deploy-kernel`) or scaffolding a new application (`cratis-platform-start-application`).
 ---
 
 # Move an application to newer Cratis packages, tools and images

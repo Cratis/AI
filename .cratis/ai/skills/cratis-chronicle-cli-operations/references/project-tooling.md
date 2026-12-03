@@ -6,6 +6,7 @@
 ## Contents
 
 - Inspect the upgrade, not a remembered bundle
+- `cratis new` in CI and scripts
 - Managed AI installation and MCP
 - Deterministic AI checks versus harness behavior
 
@@ -51,14 +52,62 @@ What `cratis update` changes beyond the CLI and the templates, and what it leave
   `cratis version` from the executable you intend to use.
 - **Existing applications.** Newer templates change the default set that the
   next `cratis new` uses. When `cratis new` acquires a template package, its
-  `--version` overrides that pin (`*` requests the latest); `--template-path`
-  uses the local package and bypasses package selection altogether. Newer
-  templates never change an application that is already scaffolded.
+  `--version` overrides that pin for one run; `--template-path` uses the local
+  package and bypasses package selection altogether. `--version '*'` is not
+  "latest": see the next section. Newer templates never change an application
+  that is already scaffolded.
 - **Installed AI guidance.** It does not touch a Cratis-managed AI corpus
   installation in a repository. Run `cratis ai update` from each directory that
   contains `.cratis/ai.json`; it does not search parent directories, so from a
   subdirectory, or without that file, the command fails and asks for
   `cratis ai install`. What `cratis init` wrote is not such an installation.
+
+## `cratis new` in CI and scripts
+
+Creating an application is owned by `cratis-platform-start-application`; this
+section holds what an unattended run must get right.
+
+```bash
+cratis new cratis --language csharp -n <Name> -o <directory> \
+  --version <version> --allow-scripts yes --no-prompts --format json
+```
+
+- **Pin the template version.** Pass an exact `--version` for a reproducible
+  job. `--version '*'` selects the newest stable template package already in the
+  local template cache and does not contact the feed; the feed is asked only
+  when no stable version is cached. On a runner with a restored or shared cache
+  it therefore keeps returning an old version. Run `cratis update` first when
+  the job must move to a newer set, then record the version it used. Quote `*`
+  so the shell does not expand it.
+- **`-o` is the output directory on this command**, not the output format as
+  elsewhere in the CLI. `--format json` selects the JSON result. Creation prints
+  the same human-readable summary for `table` (the default) and `plain`, with
+  no tab-separated form: a script reads the result with `--format json` only.
+- **Pass `--no-prompts`** so the run takes given values and defaults whatever
+  the terminal state, and name `--language`: without a template and a language
+  the command is the wizard, which cannot run unattended.
+- **Choose the script policy.** Frontend dependencies are installed by a script
+  step, and `--allow-scripts` defaults to `no`, which declines it. `prompt` is
+  an error without a terminal.
+- **Exit 0 does not prove every step ran.** A declined script, a step that
+  could not be performed and a failed step the template marks
+  `continueOnError` all leave the exit code at 0. Exit 1 means a post-action
+  the template does not mark `continueOnError` ended `failed` or `unknown`: the
+  files are written, so read the result before retrying. Exit 2 means nothing
+  was created (unknown template, template acquisition, an invalid manifest or
+  template parameters). Exit 5 means an option value was rejected before
+  anything ran: a missing or unsupported `--language`, an invalid
+  `--database`, `--format` or `--allow-scripts` value, or `--template-path`
+  combined with `--package`. Read `postActions` in the JSON: each entry has `description`,
+  `outcome`, `message`, `instructions` and `continueOnError`. Accept
+  `succeeded`, `skipped` (its condition was false, or the run was a dry run:
+  check the top-level `dryRun` before treating the scaffold as written) and
+  `displayed`; treat
+  `denied`, `notperformed`, `failed` and `unknown` as work the job still has to
+  do or report. `aiUpdate.status` (`updated`, `skipped`, `conflicts` or
+  `failed`) never changes the exit code: check it too. Then inspect the
+  generated project for a floating package version before building on it
+  (`cratis-platform-upgrade-application`).
 
 For `cratis render` / `run`, use the `cratis-stage-render-slice` skill. The bundled renderer determines support;
 a CLI upgrade can change admission, generated output and the default container

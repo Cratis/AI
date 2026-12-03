@@ -41,9 +41,17 @@ result.ShouldHaveConstraintViolation("UniqueCarrierName");
 | `Given.ForEventSource(id).Events(...)` | Seed history; awaited. A seeded event the log refuses throws `GivenEventAppendFailed` naming the violations, so a spec never runs against history it did not receive |
 | `When.ForEventSource(id).Events(first, ...)` | The act; returns `AppendResult` |
 | `EventLog` / `EventSequence` | The real client API over the in-memory store, for `Append`, `AppendMany`, `HasEventsFor` and the assertions below |
-| `ReadModels` | Read models materialized from the scenario's events |
+| `ReadModels` | Read models folded from this scenario's own log: `GetInstanceById`, `GetInstances` and `Observe<T>()`. See the note below the table |
 | `Time` | The scenario clock, a `ScenarioTime` |
 | `Dispose()` | Release the scenario; use `using` or `Destroy` |
+
+`scenario.ReadModels` is the surface to hand to code that depends on `IReadModels` and enumerates or observes. It reads only what was seeded or appended through this scenario (`Given`, `When`, `EventLog`).
+
+- `await scenario.ReadModels.GetInstances<T>()` returns the collection folded from the log, and `GetInstanceById<T>(key)` one instance.
+- `scenario.ReadModels.Observe<T>()` (import `System.Reactive.Linq` to subscribe) emits the collection on subscription and again after each successful append that changes it; an unchanged collection does not emit. Await a signal completed by the subscription, for example a `TaskCompletionSource` per expected emission, with a timeout. Never sleep before asserting. Dispose the subscription. Passive read models and event-target projections cannot be observed.
+- To give an existing testing read-model surface this behaviour over a log you already hold, wrap it: `new ReadModelsForTesting(inner, eventLog)` (namespace `Cratis.Chronicle.Testing.ReadModels`). Take `inner` from the testing event store that owns that log, so its artifacts, explicit projections and services are kept.
+
+This proves the fold and what the subscriber is handed. It does not prove kernel delivery or a sink's change notifications.
 
 ## Append-result assertions
 

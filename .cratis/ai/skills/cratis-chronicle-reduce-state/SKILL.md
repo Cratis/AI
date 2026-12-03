@@ -34,6 +34,7 @@ Catch-up, retry and replay must compute the same result from the same history. U
 - **Separate reducer:** keep transitions on a separate artifact for shared model contracts or when an instance is needed.
 - **Registration:** use normal SDK discovery or typed registration; explicitly nominate artifacts in discovery-free hosts.
 - **Observer ID:** specify a durable ID to preserve progress across a rename or move.
+- **Changing between projection and reducer:** not a migration. Events, the model's shape and its queries can stay, but reusing the model's identity under the other kind neither converts nor reliably rebuilds the stored instances. Remove the previous producer so the model has one, stop the old writer before starting the new one, then request an explicit replay and verify it: the job completed, and stored state, query results and personal-data protection match the same history.
 - **Sequence:** select a named event sequence when the input is not the event log.
 - **Source store:** route a foreign store's subscribed events through its inbox; do not also select an unrelated sequence.
 - **Active flag:** disable continuous maintenance when the client should register the definition but not keep a sink current.
