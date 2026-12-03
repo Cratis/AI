@@ -15,6 +15,16 @@ namespace Cratis.AI.ReverseProxy.Transport;
 /// <param name="transport">The <see cref="IModelTransport"/>.</param>
 public class ModelTransportHandler(IModelEndpoints endpoints, IModelTransport transport) : HttpMessageHandler
 {
+    /// <summary>Optional preflight for the selected backend origin prior to transport handoff.</summary>
+    internal Func<Uri, bool>? IsAllowed { get; init; }
+
+    /// <summary>Checks the configured backend address, not the YARP placeholder URI.</summary>
+    /// <param name="endpoint">The selected backend.</param>
+    /// <param name="isAllowed">The origin check.</param>
+    /// <returns>Whether the backend has an allowed HTTP origin.</returns>
+    internal static bool IsBackendAllowed(ModelEndpoint endpoint, Func<Uri, bool> isAllowed) =>
+        Uri.TryCreate(ModelEndpoint.NormalizeBaseAddress(endpoint.BaseUrl), UriKind.Absolute, out var destination) && isAllowed(destination);
+
     /// <inheritdoc/>
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
@@ -22,6 +32,11 @@ public class ModelTransportHandler(IModelEndpoints endpoints, IModelTransport tr
             !selection.IsCurrent(endpoints))
         {
             return new HttpResponseMessage(HttpStatusCode.BadGateway) { RequestMessage = request, ReasonPhrase = "The endpoint is no longer available" };
+        }
+
+        if (IsAllowed is not null && !IsBackendAllowed(selection.Endpoint, IsAllowed))
+        {
+            return Denied(request);
         }
 
         ModelRequests.Sanitize(request);
@@ -33,9 +48,14 @@ public class ModelTransportHandler(IModelEndpoints endpoints, IModelTransport tr
         }
         catch (HttpRequestException exception)
         {
-            return new HttpResponseMessage(HttpStatusCode.BadGateway) { RequestMessage = request, ReasonPhrase = exception.Message.ReplaceLineEndings(" ") };
+            return IsAllowed is null
+                ? new HttpResponseMessage(HttpStatusCode.BadGateway) { RequestMessage = request, ReasonPhrase = exception.Message.ReplaceLineEndings(" ") }
+                : Denied(request);
         }
     }
+
+    static HttpResponseMessage Denied(HttpRequestMessage request) =>
+        new(HttpStatusCode.BadGateway) { RequestMessage = request, ReasonPhrase = "The checked backend connection failed" };
 
     static bool MatchesDestination(Uri? uri, ModelSelection selection) =>
         uri is { IsAbsoluteUri: true } && ModelEndpointHosts.TryGetEndpointId(uri.Host, out var id) && id == selection.Endpoint.Id;

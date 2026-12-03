@@ -49,13 +49,22 @@ public class an_in_memory_proxy : Specification
         Action<ModelProxyOptions>? configure = null,
         bool outputCache = false,
         Action<IEndpointRouteBuilder>? map = null,
-        Action<IServiceCollection>? configureServices = null)
+        Action<IServiceCollection>? configureServices = null,
+        Action<IServiceCollection>? registerProxy = null)
     {
         var builder = WebApplication.CreateSlimBuilder();
-        builder.Services.AddCratisAIReverseProxy(configure);
+        if (registerProxy is null)
+        {
+            builder.Services.AddCratisAIReverseProxy(configure);
+            builder.Services.AddSingleton(_transport);
+        }
+        else
+        {
+            registerProxy(builder.Services);
+        }
+
         builder.Services.AddSingleton<IModelEndpoints>(_endpoints);
         builder.Services.AddSingleton(_access);
-        builder.Services.AddSingleton(_transport);
         configureServices?.Invoke(builder.Services);
         if (outputCache)
         {

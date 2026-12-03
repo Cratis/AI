@@ -11,6 +11,9 @@ namespace Cratis.AI.ReverseProxy.Discovery;
 /// <param name="client">The client used for the probes.</param>
 internal sealed class ModelDiscoveryProbe(HttpClient client)
 {
+    /// <summary>Whether to retain the original authority across all fallback probes.</summary>
+    internal bool Guarded { get; init; }
+
     /// <summary>Discovers the models served at the backend address.</summary>
     /// <param name="root">The normalized backend base URI.</param>
     /// <param name="apiKey">The backend credential, if configured.</param>
@@ -18,17 +21,17 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
     /// <returns>The discovered models or a reason discovery failed.</returns>
     public async Task<DiscoveryResult> Probe(Uri root, string apiKey, CancellationToken cancellationToken)
     {
-        var listUri = new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/v1/models");
+        var listUri = ProbeUri(root, "v1/models");
         var listing = await GetListing(listUri, apiKey, withAnthropicHeaders: false, cancellationToken);
-        if (listing.Result is not null)
+        if (listing.Result is not null || IsGuardedRedirect(listing.Status))
         {
-            return listing.Result;
+            return listing.Result ?? DiscoveryResult.Unreachable("The backend redirected the request");
         }
 
         var anthropic = await GetListing(listUri, apiKey, withAnthropicHeaders: true, cancellationToken);
-        if (anthropic.Result is not null)
+        if (anthropic.Result is not null || IsGuardedRedirect(anthropic.Status))
         {
-            return anthropic.Result;
+            return anthropic.Result ?? DiscoveryResult.Unreachable("The backend redirected the request");
         }
 
         if (!CredentialRefused(listing.Status) && await GetNativeListing(root, apiKey, cancellationToken) is { } native)
@@ -42,7 +45,7 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
         }
 
         return DiscoveryResult.Unreachable(listing.Status is null
-            ? $"Nothing answered at {root}: {listing.Failure}"
+            ? (Guarded ? listing.Failure : $"Nothing answered at {root}: {listing.Failure}")
             : $"It answered {(int)listing.Status.Value}, which is not a model list - check the address and port");
     }
 
@@ -58,9 +61,15 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
 
     async Task<DiscoveryResult?> GetNativeListing(Uri root, string apiKey, CancellationToken cancellationToken)
     {
-        var native = await Get(new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/api/tags"), apiKey, withAnthropicHeaders: false, cancellationToken);
+        var native = await Get(ProbeUri(root, "api/tags"), apiKey, withAnthropicHeaders: false, cancellationToken);
         return native.Status == HttpStatusCode.OK && native.Body is { } tags ? ModelDiscovery.ParseOllamaTags(tags) : null;
     }
+
+    bool IsGuardedRedirect(HttpStatusCode? status) => Guarded && (int?)status is >= 300 and < 400;
+
+    Uri ProbeUri(Uri root, string path) => Guarded
+        ? new Uri($"{root.GetLeftPart(UriPartial.Authority)}{root.AbsolutePath.TrimEnd('/')}/{path}")
+        : new Uri(root, $"{root.AbsolutePath.TrimEnd('/')}/{path}");
 
     async Task<(HttpStatusCode? Status, string? Body, string Failure)> Get(Uri uri, string apiKey, bool withAnthropicHeaders, CancellationToken cancellationToken)
     {
@@ -85,7 +94,7 @@ internal sealed class ModelDiscoveryProbe(HttpClient client)
         }
         catch (HttpRequestException exception)
         {
-            return (null, null, exception.InnerException?.Message ?? exception.Message);
+            return (null, null, Guarded ? "the checked connection failed" : exception.InnerException?.Message ?? exception.Message);
         }
         catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
