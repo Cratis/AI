@@ -10,6 +10,7 @@ using Cratis.AI.Common;
 using Cratis.AI.Egress;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Anthropic;
+using Cratis.DependencyInjection;
 using Microsoft.Extensions.AI;
 using OpenAI;
 
@@ -18,6 +19,7 @@ namespace Cratis.AI.Conversations;
 /// <summary>Builds conversational SDK clients over the checked direct handler.</summary>
 /// <param name="egress">The application provider authority.</param>
 /// <param name="claude">Runs permitted Claude Code turns.</param>
+[IgnoreConvention]
 internal sealed class GuardedChatClients(ProviderEgress egress, IClaudeCodeStreamingProcess claude) : IProviderChatClientFactory
 {
     static readonly TimeSpan _networkTimeout = TimeSpan.FromMinutes(20);

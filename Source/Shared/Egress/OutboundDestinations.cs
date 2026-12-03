@@ -33,6 +33,7 @@ internal static class OutboundDestinations
     static readonly IPNetwork[] _forbiddenIpv6 = Networks("2001::/23", "2001:db8::/32", "2002::/16", "2620:4f:8000::/48", "3ffe::/16", "3fff::/20");
     static readonly IPNetwork[] _localExceptions = Networks("10.0.0.0/8", "127.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "::1/128", "fd00::/8");
     static readonly IPNetwork _globalIpv6 = IPNetwork.Parse("2000::/3");
+    static readonly IPAddress _ipv6Metadata = IPAddress.Parse("fd00:ec2::254");
 
     /// <summary>Represents a mapped address in the IPv4 family before comparing or connecting.</summary>
     /// <param name="address">The numeric address.</param>
@@ -75,6 +76,7 @@ internal static class OutboundDestinations
     static bool CanPin(IPNetwork network)
     {
         return network.PrefixLength == MaxPrefix(network.BaseAddress) &&
+            !network.BaseAddress.Equals(_ipv6Metadata) &&
             (IsPublic(network) || _localExceptions.Any(range => Covers(range, network)));
     }
 
