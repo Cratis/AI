@@ -47,7 +47,11 @@ internal static class OutboundHttpRegistration
             return false;
         }
 
-        services.AddKeyedSingleton<Func<Uri, bool>>(key, options.IsAllowed);
+        if (key != TenantProviders)
+        {
+            services.AddKeyedSingleton<Func<Uri, bool>>(key, options.IsAllowed);
+        }
+
         services.AddKeyedSingleton<HttpMessageHandler>(key, (_, _) => CreateHandler(options, OutboundConnections.Create(options), lifetime, requireApproval: key == TenantProviders));
         return true;
     }

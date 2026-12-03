@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
 import { cleanupGithubFixture } from './fixtures/cleanup-github.ts';
 
 const repositoryRoot = resolve(import.meta.dirname, '..', '..');
@@ -561,9 +562,11 @@ test('git delivery evidence avoids GitHub entirely', () => {
 test('only a merged PR with both the exact head ref and SHA is delivery evidence', () => {
     const fixture = cleanupGithubFixture();
     try {
+        const ancestry = spawnSync('git', ['merge-base', '--is-ancestor', 'topic-0', 'origin/main'], { cwd: fixture.repository });
+        assert.equal(ancestry.status, 1, 'the positive case must rely on the GitHub fallback');
         const pulls = [
             fixture.pulls[0],
-            { ...fixture.pulls[1], merged_at: null },
+            { ...fixture.pulls[1], merged_at: null, merge_commit_sha: null },
             { ...fixture.pulls[2], head: { ...fixture.pulls[2].head, sha: fixture.pulls[0].head.sha } },
             { ...fixture.pulls[2], head: { ...fixture.pulls[2].head, ref: 'other-branch' } },
         ];
@@ -575,6 +578,101 @@ test('only a merged PR with both the exact head ref and SHA is delivery evidence
         assert.ok(existsSync(fixture.worktrees[1]));
         assert.ok(existsSync(fixture.worktrees[2]));
         assert.equal(fixture.calls().length, 1);
+    } finally { fixture.dispose(); }
+});
+
+for (const scenario of ['stacked', 'unreachable', 'wrong base', 'missing base', 'missing merge SHA', 'missing merge object'] as const) {
+    test(`cleanup keeps a PR worktree without delivery to the default branch: ${scenario}`, () => {
+        const fixture = cleanupGithubFixture(1);
+        const { repository, directory, worktrees, git, env } = fixture;
+        const [pull] = fixture.pulls;
+        const { base, merge_commit_sha, ...identity } = pull;
+        try {
+            writeToolStub({ bin: env.PATH.split(':')[0], tool: 'pi-holders', content: clearHolderReport });
+            let response: object = pull;
+            if (scenario === 'stacked' || scenario === 'unreachable') {
+                git(repository, 'update-ref', 'refs/remotes/origin/main', 'main^');
+            }
+            if (scenario === 'stacked') {
+                const parent = git(repository, 'commit-tree', 'main^^{tree}', '-p', 'main^', '-m', 'unmerged parent');
+                const merge = git(repository, 'commit-tree', `${pull.head.sha}^{tree}`, '-p', parent, '-p', pull.head.sha, '-m', 'merge child');
+                git(repository, 'branch', 'parent', merge);
+                response = { ...pull, base: { ref: 'parent' }, merge_commit_sha: merge };
+            } else if (scenario === 'wrong base') {
+                git(repository, 'branch', 'parent', merge_commit_sha);
+                response = { ...pull, base: { ref: 'parent' } };
+            } else if (scenario === 'missing base') {
+                response = { ...identity, merge_commit_sha };
+            } else if (scenario === 'missing merge SHA') {
+                response = { ...identity, base };
+            } else if (scenario === 'missing merge object') {
+                response = { ...pull, merge_commit_sha: 'f'.repeat(40) };
+            }
+            writeFileSync(join(directory, 'response'), JSON.stringify([response]));
+
+            const output = fixture.run(['--no-reclaim']);
+            assert.equal(fixture.calls().length, 1);
+            assert.equal(existsSync(worktrees[0]), true, output);
+            assert.equal(git(repository, 'rev-parse', 'refs/heads/topic-0'), pull.head.sha);
+        } finally { fixture.dispose(); }
+    });
+}
+
+test('a dry run leaves packed and loose refs and worktree metadata unchanged without fetching', () => {
+    const fixture = cleanupGithubFixture(1);
+    const { repository, directory, worktrees, git, env } = fixture;
+    try {
+        const remote = join(directory, 'origin.git');
+        git(repository, 'remote', 'set-url', 'origin', remote);
+        fixture.deliver();
+        git(repository, 'push', 'origin', 'main');
+        git(remote, 'branch', 'gone', 'main');
+        git(repository, 'fetch', 'origin');
+        git(repository, 'pack-refs', '--all');
+        git(remote, 'branch', '-d', 'gone');
+        assert.match(git(repository, 'remote', 'prune', '--dry-run', 'origin'), /origin\/gone/);
+        git(repository, 'branch', 'loose', 'main');
+
+        const stale = join(directory, 'stale');
+        git(repository, 'worktree', 'add', '--detach', stale);
+        rmSync(stale, { recursive: true });
+        const metadata = join(repository, '.git', 'worktrees');
+        const old = new Date(0);
+        utimesSync(join(metadata, 'stale', 'index'), old, old);
+        utimesSync(join(metadata, 'stale', 'gitdir'), old, old);
+        const prune = spawnSync('git', ['worktree', 'prune', '--dry-run'], { cwd: repository, env, encoding: 'utf8' });
+        assert.equal(prune.status, 0, prune.stderr);
+        assert.match(prune.stdout + prune.stderr, /worktrees\/stale/);
+
+        const located = spawnSync('bash', ['-c', 'command -v git'], { cwd: repository, env, encoding: 'utf8' });
+        assert.equal(located.status, 0, located.stderr);
+        const bin = env.PATH.split(':')[0];
+        writeToolStub({ bin, tool: 'pi-holders', content: clearHolderReport });
+        writeToolStub({ bin, tool: 'git', content: `if [ "$1" = fetch ]; then touch "$CLEANUP_FIXTURE/fetched"; fi
+exec ${JSON.stringify(located.stdout.trim())} "$@"` });
+        const snapshot = () => {
+            const refs = spawnSync('git', ['for-each-ref'], { cwd: repository, env });
+            assert.equal(refs.status, 0, refs.stderr.toString());
+            return {
+                refs: refs.stdout,
+                packed: readFileSync(join(repository, '.git', 'packed-refs')),
+                metadata: readdirSync(metadata, { encoding: 'utf8', recursive: true }).sort().map(name => {
+                    const path = join(metadata, name);
+                    return [name, statSync(path).isDirectory() ? null : readFileSync(path)];
+                }),
+            };
+        };
+        const before = snapshot();
+        const result = spawnSync('bash', [script, '--dry-run', '--no-reclaim'], { cwd: repository, env, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stdout + result.stderr);
+        const after = snapshot();
+        assert.deepEqual({
+            refsUnchanged: before.refs.equals(after.refs),
+            packedRefsUnchanged: before.packed.equals(after.packed),
+            metadataUnchanged: isDeepStrictEqual(before.metadata, after.metadata),
+            fetched: existsSync(join(directory, 'fetched')),
+        }, { refsUnchanged: true, packedRefsUnchanged: true, metadataUnchanged: true, fetched: false });
+        assert.ok(existsSync(worktrees[0]));
     } finally { fixture.dispose(); }
 });
 

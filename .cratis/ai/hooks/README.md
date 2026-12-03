@@ -297,13 +297,13 @@ workflows; this slice neither provides full hook parity nor completes Codex inte
 
 ## Cleanup of delivered work
 
-`scripts/cratis-cleanup-worktrees.sh` is the one place that removes linked worktrees and local
-branches after their work shipped; worktrees pile up otherwise (`gh pr merge --delete-branch`
-cannot delete a branch that a worktree still has checked out, so the pair is left behind) and eat disk.
+`scripts/cratis-cleanup-worktrees.sh` removes linked worktrees after their work ships. It reports
+local branches but keeps them because it cannot exclude a concurrent checkout during deletion.
 It removes only on **evidence of delivery**, never on a guess: the tip is merged into `origin/<default>`
 and was integrated rather than merely sitting on the default branch's first-parent history (where a
 brand-new empty branch sits), or it is merged and its upstream is gone, or GitHub reports a merged pull
-request whose head is exactly that tip. It never forces: a dirty, locked, current or live-held worktree
+request with that exact head ref and tip, the default branch as its base, and a merge commit reachable
+from the local `origin/<default>` ref. It never forces: a dirty, locked, current or live-held worktree
 is kept, as is anything undelivered, and every kept item is reported with its reason. Before removal
 (including dry-run), it checks for live processes with a cwd or open file under the worktree, preferring
 validated `pi-holders --json` results with `jq`, falling back to `lsof` when either is unavailable.
@@ -323,7 +323,8 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
   Harnesses with no hook wiring (Copilot, Cursor, OpenCode) rely on the **ship-changes** prompt, whose
   final step runs the same script, and on running it by hand.
 - **By hand.** `bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh [--dry-run]` from any worktree;
-  run from the main checkout to also collect the worktree you are standing in. Add
+  run from the main checkout to also collect the worktree you are standing in. A dry run uses existing
+  refs without fetching, pruning, or changing refs or worktree metadata. Add
   `--include-work-records=<path>` only after preserving any records you still need. It bypasses the
   record-preservation check for that exact worktree only (repeat for multiple paths), permitting clean
   tracked `.ai-work/` content to go with it, never ignored/untracked files. Bare `--include-work-records`
@@ -332,13 +333,14 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
 - **GitHub lookups.** The complete worktree and branch sweep is planned before any removal. Git
   ancestry is checked first; only a plan needing more evidence triggers the single REST batch. It
   reads the latest 100 closed pull requests, so older merged branches absent from that page are simply
-  kept. Only merged entries with the exact branch and head commit qualify. Hook runs share an atomic
-  stamp and cache under the Git common directory, with at most one request per repository every
-  15 minutes, including failed attempts. A fresh successful cache is reused. A failed request, invalid
-  response, or unavailable lock without a fresh successful cache aborts **all** removals in that sweep,
-  including ancestry-proven worktrees and branches, with a one-line notice. Failed attempts are marked
-  for the full window: later plans needing GitHub also abort all removals without retrying, while plans
-  needing only ancestry evidence proceed without GitHub. Locks older than 15 minutes can be reclaimed.
+  kept. A merge commit missing locally or not reachable from the local default ref is not evidence.
+  Hook runs share an atomic stamp and cache under the Git common directory, with at most one request
+  per repository every 15 minutes, including failed attempts. A fresh successful cache is reused.
+  A failed request, invalid response, or unavailable lock without a fresh successful cache aborts
+  **all** removals in that sweep, including ancestry-proven worktrees, with a one-line notice.
+  Failed attempts are marked for the full window: later plans needing GitHub also abort all removals
+  without retrying, while plans needing only ancestry evidence proceed without GitHub. Locks older
+  than 15 minutes can be reclaimed.
   Manual runs are not throttled, but also use at most one request per run and abort all removals if
   that request fails.
 - **Disable GitHub only.** Set `CRATIS_CLEANUP_NO_GH=1` to avoid all GitHub lookups while keeping

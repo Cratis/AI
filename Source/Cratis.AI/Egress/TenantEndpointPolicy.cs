@@ -86,8 +86,8 @@ internal sealed class TenantEndpointPolicy
         var pinned = new Dictionary<OutboundOrigins, FrozenSet<string>>();
         foreach (var entry in OutboundOptions.List(section))
         {
-            var namespaces = OutboundOptions.List(entry.GetSection("Namespaces")).Select(NonBlank).ToFrozenSet(StringComparer.Ordinal);
-            if (!OutboundOrigins.TryParseEntry(OutboundOptions.Scalar(entry, "Origin"), out var origin) || hostOrigins.Contains(origin) || namespaces.Count == 0)
+            var namespaces = ReadNamespaces(entry.GetSection("Namespaces"));
+            if (!OutboundOrigins.TryParseEntry(OutboundOptions.Scalar(entry, "Origin"), out var origin) || hostOrigins.Contains(origin))
             {
                 throw OutboundOptions.Invalid();
             }
@@ -96,6 +96,13 @@ internal sealed class TenantEndpointPolicy
         }
 
         return pinned.ToFrozenDictionary();
+    }
+
+    static FrozenSet<string> ReadNamespaces(IConfigurationSection section)
+    {
+        var entries = OutboundOptions.List(section).Select(NonBlank).ToArray();
+        var namespaces = entries.ToFrozenSet(StringComparer.Ordinal);
+        return namespaces.Count > 0 && namespaces.Count == entries.Length ? namespaces : throw OutboundOptions.Invalid();
     }
 
     static string NonBlank(IConfigurationSection entry) =>
