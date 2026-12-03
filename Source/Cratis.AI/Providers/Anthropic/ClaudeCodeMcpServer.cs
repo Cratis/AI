@@ -25,8 +25,7 @@ public sealed class ClaudeCodeMcpServer : IAsyncDisposable
     readonly List<Task> _requests = [];
     readonly Lock _disposalLock = new();
     readonly byte[] _authorizationHash;
-    HttpListener? _listener;
-    Task? _acceptLoop;
+    Task? _serving;
     Task? _disposal;
 
     /// <summary>
@@ -79,14 +78,14 @@ public sealed class ClaudeCodeMcpServer : IAsyncDisposable
         // that registered a prefix but never started still binds that port and removes the prefix
         // from whichever listener currently serves it. A listener therefore exists only once it is
         // about to start. A failed start disposes it, so another reserved port needs a new one.
+        HttpListener listener;
         for (var attempt = 1; ; attempt++)
         {
-            var listener = new HttpListener();
+            listener = new HttpListener();
             try
             {
                 listener.Prefixes.Add(Endpoint.ToString());
                 listener.Start();
-                _listener = listener;
                 break;
             }
             catch (HttpListenerException) when (attempt < 5)
@@ -102,7 +101,7 @@ public sealed class ClaudeCodeMcpServer : IAsyncDisposable
             }
         }
 
-        _acceptLoop = AcceptLoop(_listener);
+        _serving = ServeRequests(listener);
     }
 
     /// <inheritdoc/>
@@ -111,6 +110,21 @@ public sealed class ClaudeCodeMcpServer : IAsyncDisposable
         lock (_disposalLock)
         {
             return new(_disposal ??= Drain());
+        }
+    }
+
+    static async Task CloseListener(HttpListener listener, Task? accepting)
+    {
+        listener.Close();
+        if (accepting is null) return;
+
+        try
+        {
+            await accepting.ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is HttpListenerException or ObjectDisposedException)
+        {
+            // WaitAsync canceled our wait, not the underlying accept. Closing the listener ends it.
         }
     }
 
@@ -232,9 +246,7 @@ public sealed class ClaudeCodeMcpServer : IAsyncDisposable
                 cancellationFailed = true;
             }
 
-            _listener?.Close();
-            if (_acceptLoop is not null) await _acceptLoop.ConfigureAwait(false);
-            await Task.WhenAll(_requests).ConfigureAwait(false);
+            if (_serving is not null) await _serving.ConfigureAwait(false);
         }
         finally
         {
@@ -245,21 +257,41 @@ public sealed class ClaudeCodeMcpServer : IAsyncDisposable
         if (cancellationFailed) throw new ClaudeCodeConversationFailed("A tool cancellation callback failed during shutdown.");
     }
 
-    async Task AcceptLoop(HttpListener listener)
+    async Task ServeRequests(HttpListener listener)
     {
-        while (!_shutdown.IsCancellationRequested)
+        Task<HttpListenerContext>? accepting = null;
+        try
         {
-            HttpListenerContext context;
-            try
+            while (!_shutdown.IsCancellationRequested)
             {
-                context = await listener.GetContextAsync();
-            }
-            catch (Exception) when (_shutdown.IsCancellationRequested)
-            {
-                return;
-            }
+                accepting = listener.GetContextAsync();
+                var context = await accepting.WaitAsync(_shutdown.Token).ConfigureAwait(false);
+                accepting = null;
+                if (_shutdown.IsCancellationRequested) break;
 
-            AdmitRequest(context);
+                AdmitRequest(context);
+            }
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        {
+            // Stop admitting requests without closing their active responses.
+        }
+        finally
+        {
+            await DrainRequests(listener, accepting).ConfigureAwait(false);
+        }
+    }
+
+    async Task DrainRequests(HttpListener listener, Task? accepting)
+    {
+        try
+        {
+            // Closing the listener can write response headers on the same connections as the handlers.
+            await Task.WhenAll(_requests).ConfigureAwait(false);
+        }
+        finally
+        {
+            await CloseListener(listener, accepting).ConfigureAwait(false);
         }
     }
 
