@@ -104,7 +104,7 @@ Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Ar
 ```tsx
 const components = createCatalogRegistry({
     default: 'en',
-    catalog: [{ nb: () => import('@cratis/components.locale.nb') }, overrideLoaders],
+    catalog: [packLoaders.components, overrideLoaders],
 });
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -120,7 +120,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Register the Components pack directly in the registry as shown, not through `packLoaders.components`: that entry from `cratis-l10n build` currently does not load Components packs (tracked in Cratis/Arc#4079). If no Components pack exists for the language, drop the pack entry and keep your overrides. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
+Prefer the generated `packLoaders.components`, as shown: its loader takes the pack's default export, and `cratis-l10n build` checks the pack's same-minor `coreRange` against the installed `@cratis/components` and omits an incompatible pack. A host that does not use the generated loaders registers the pack directly instead, `{ nb: () => import('@cratis/components.locale.nb') }`. If no Components pack exists for the language, keep only your overrides. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
 
 ## Regional format
 
