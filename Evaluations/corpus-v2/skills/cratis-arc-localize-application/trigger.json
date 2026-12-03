@@ -1,0 +1,8 @@
+[
+  {"query":"Our Arc React app must show screens and command refusals in English and Norwegian, and users should pick the language in the UI. Where do I start?","shouldTrigger":true},
+  {"query":"We want to send locales/en/*.json to our translation service and import the Norwegian files back. What file masks and checks do we need?","shouldTrigger":true},
+  {"query":"After switching language in our Arc app the Norwegian Components labels are still English. How do I find out whether the pack is missing?","shouldTrigger":true},
+  {"query":"Our ASP.NET Core Arc host should only choose the request culture from Accept-Language for validation messages.","shouldTrigger":false,"notes":"cratis-arc-host-application"},
+  {"query":"Our single-language React screen needs a literal tree of translations through defineTranslations.","shouldTrigger":false,"notes":"cratis-arc-react-bind-slice"},
+  {"query":"Restyle the Cratis Components dialogs with our brand tokens and dark mode.","shouldTrigger":false,"notes":"cratis-components-theme-application"}
+]
