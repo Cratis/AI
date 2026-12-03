@@ -230,7 +230,15 @@ if [ -z "$command_cwd" ]; then
     esac
 fi
 
-IFS= read -r -d '' awk_program <<'AWK' || true
+# Never infer a missing hook cwd for filesystem-dependent glob decisions.
+glob_shell_safe=1
+if [[ -n "${BASH_ENV+x}" || -n "${ENV+x}" || -n "${GLOBIGNORE+x}" ]] || shopt -q dotglob || shopt -q nocaseglob; then glob_shell_safe=0; fi
+# Keep the heredoc outside the command substitution for Bash 3.2.
+run_parser() {
+    # The parser exceeds Linux's per-argument limit. Feed its source on a separate descriptor.
+    GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_TOKEN_DIRECTORY_PROGRAM="$token_directory_program" \
+        GS_COMMAND="$command_text" GS_CWD="$command_cwd" GS_CWD_FALLBACK="${command_cwd:-$PWD}" GS_GLOB_SAFE="$glob_shell_safe" \
+        LC_ALL=C awk -f /dev/fd/3 </dev/null 3<<'AWK'
 function report(what, alt) {
     if (what in seen) return
     seen[what] = 1
@@ -2727,13 +2735,9 @@ BEGIN {
     }
 }
 AWK
+}
 
-# Never infer a missing hook cwd for filesystem-dependent glob decisions.
-glob_shell_safe=1
-if [[ -n "${BASH_ENV+x}" || -n "${ENV+x}" || -n "${GLOBIGNORE+x}" ]] || shopt -q dotglob || shopt -q nocaseglob; then glob_shell_safe=0; fi
-findings="$(GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_TOKEN_DIRECTORY_PROGRAM="$token_directory_program" \
-    GS_COMMAND="$command_text" GS_CWD="$command_cwd" GS_CWD_FALLBACK="${command_cwd:-$PWD}" GS_GLOB_SAFE="$glob_shell_safe" \
-    LC_ALL=C awk "$awk_program" </dev/null)" || parser_failed
+findings="$(run_parser)" || parser_failed
 [ -n "$findings" ] || exit 0
 
 {
