@@ -2,6 +2,8 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Net;
+using System.Net.Security;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -81,6 +83,16 @@ internal static class OutboundHttpRegistration
             ConnectTimeout = TimeSpan.FromSeconds(10),
             PooledConnectionLifetime = pooledConnectionLifetime ?? TimeSpan.FromMinutes(2),
             PooledConnectionIdleTimeout = pooledConnectionIdleTimeout ?? TimeSpan.FromSeconds(30),
+
+            // Native chain validation can fetch certificates or revocation data outside ConnectCallback.
+            SslOptions = new SslClientAuthenticationOptions
+            {
+                CertificateChainPolicy = new X509ChainPolicy
+                {
+                    DisableCertificateDownloads = true,
+                    RevocationMode = X509RevocationMode.NoCheck
+                }
+            },
             ConnectCallback = connections.Open
         }
     };

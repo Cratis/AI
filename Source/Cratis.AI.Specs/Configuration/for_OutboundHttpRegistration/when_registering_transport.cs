@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using Cratis.AI.Configuration.for_OutboundHttpRegistration.given;
 using Cratis.AI.Egress;
@@ -54,6 +55,24 @@ public class when_registering_transport : an_outbound_host
         }
 
         ordinary.ReceivedCalls().Count().ShouldEqual(0);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void should_validate_tls_without_network_fetches(bool streaming)
+    {
+        using var provider = new ServiceCollection().AddCratisAI(_ => { }).BuildServiceProvider();
+        using var handler = streaming
+            ? provider.GetRequiredKeyedService<Func<TimeSpan, TimeSpan, HttpMessageHandler>>(OutboundHttpRegistration.Name)(
+                TimeSpan.FromMinutes(5), TimeSpan.FromMinutes(1))
+            : provider.GetRequiredKeyedService<HttpMessageHandler>(OutboundHttpRegistration.Name);
+        var options = ((SocketsHttpHandler)((DelegatingHandler)handler).InnerHandler!).SslOptions;
+
+        options.CertificateChainPolicy!.DisableCertificateDownloads.ShouldBeTrue();
+        options.CertificateChainPolicy.RevocationMode.ShouldEqual(X509RevocationMode.NoCheck);
+        options.CertificateChainPolicy.TrustMode.ShouldEqual(X509ChainTrustMode.System);
+        options.RemoteCertificateValidationCallback.ShouldBeNull();
     }
 
     [Fact]
