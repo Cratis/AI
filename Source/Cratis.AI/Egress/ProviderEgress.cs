@@ -14,11 +14,13 @@ namespace Cratis.AI.Egress;
 /// <param name="bindings">The host-owned binding snapshot.</param>
 /// <param name="origins">The approved provider origins.</param>
 /// <param name="allowsSubprocesses">Whether the host independently isolates child network access.</param>
+/// <param name="tenants">The opt-in tenant endpoint policy.</param>
 internal sealed class ProviderEgress(
     IServiceProvider services,
     CredentialSlotBindings bindings,
     OutboundOptions origins,
-    bool allowsSubprocesses)
+    bool allowsSubprocesses,
+    TenantEndpointPolicy? tenants)
 {
     /// <summary>Gets whether sends carrying a provider credential require a slot.</summary>
     internal bool RequiresBinding => bindings.Required;
@@ -91,6 +93,38 @@ internal sealed class ProviderEgress(
             : new HttpClient(filter, disposeHandler: true);
     }
 
+    /// <summary>Creates a checked client using the host list or the provider's tenant endpoint.</summary>
+    /// <param name="provider">The configured provider.</param>
+    /// <param name="target">The effective request URI.</param>
+    /// <param name="slot">The trusted slot of the credential, if one exists.</param>
+    /// <param name="hasCredential">Whether a credential will be used.</param>
+    /// <param name="useSdkDeadline">Whether the calling SDK supplies the request deadline.</param>
+    /// <returns>The caller-owned client backed by a guarded pool.</returns>
+    /// <exception cref="HttpRequestException">The provider or credential is not allowed at the destination.</exception>
+    internal HttpClient CreateClient(ConfiguredAIProvider provider, Uri target, CredentialSlot? slot, bool hasCredential, bool useSdkDeadline = false)
+    {
+        if (tenants is not { Enabled: true } || origins.IsAllowed(target))
+        {
+            return CreateClient(target, slot, hasCredential, useSdkDeadline);
+        }
+
+        if (CurrentNamespace() is not { } ns || !tenants.TryApprove(provider, target, ns, out var origin) ||
+            !CanSpendCredential(slot, ns, provider, hasCredential))
+        {
+            throw new HttpRequestException("The provider request is not allowed by AI egress policy.");
+        }
+
+        var handler = services.GetRequiredKeyedService<HttpMessageHandler>(OutboundHttpRegistration.TenantProviders);
+
+        // Ownership passes to HttpClient. The filter borrows, but never disposes, the shared handler.
+#pragma warning disable CA2000
+        var filter = new TenantOriginHandler(this, tenants, origin, ns, provider.Id, provider.Type, handler);
+#pragma warning restore CA2000
+        return useSdkDeadline
+            ? new HttpClient(filter, disposeHandler: true) { Timeout = Timeout.InfiniteTimeSpan }
+            : new HttpClient(filter, disposeHandler: true);
+    }
+
     /// <summary>Refuses child launches before any child or local tool server is created.</summary>
     /// <param name="target">The fixed vendor URI used by the child.</param>
     /// <param name="slot">The trusted credential slot.</param>
@@ -112,6 +146,59 @@ internal sealed class ProviderEgress(
     {
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<IReadModels>().GetInstanceById<ConfiguredAIProvider>((EventSourceId)id);
+    }
+
+    static bool MatchesProviderSlot(CredentialSlot? slot, string ns, ConfiguredAIProvider provider) =>
+        slot is { } value && value.Namespace == ns && value.ProviderId == provider.Id.Value.ToString("D") && value.ProviderType == provider.Type;
+
+    bool CanSpendCredential(CredentialSlot? slot, string ns, ConfiguredAIProvider provider, bool hasCredential) =>
+        !bindings.Required || !hasCredential || MatchesProviderSlot(slot, ns, provider);
+
+    string? CurrentNamespace() =>
+        services.GetService<ITenantIdAccessor>()?.Current is { } tenant && !string.IsNullOrWhiteSpace(tenant.Value)
+            ? tenant.IsDefault ? TenantId.Default.Value : tenant.Value
+            : null;
+
+    sealed class TenantOriginHandler(
+        ProviderEgress egress,
+        TenantEndpointPolicy policy,
+        OutboundOrigins origin,
+        string ns,
+        AIProviderId id,
+        AIProviderType type,
+        HttpMessageHandler sharedHandler) : HttpMessageHandler
+    {
+        readonly HttpMessageInvoker _invoker = new(sharedHandler, disposeHandler: false);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            if (request.RequestUri is not { } target || !MatchesScope(target) || !await StillApproved(target))
+            {
+                throw new HttpRequestException("The provider request is not allowed by AI egress policy.");
+            }
+
+            request.Options.Set(OutboundHttpRegistration.ApprovedOrigin, origin);
+            return await _invoker.SendAsync(request, cancellationToken);
+        }
+
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            throw new NotSupportedException("AI egress requires asynchronous sending.");
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _invoker.Dispose();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        bool MatchesScope(Uri target) =>
+            OutboundOrigins.TryParse(target, out var requested) && requested == origin && egress.CurrentNamespace() == ns;
+
+        async Task<bool> StillApproved(Uri target) =>
+            await egress.FindProviderForRefresh(id) is { } stored && stored.Type == type && policy.TryApprove(stored, target, ns, out _);
     }
 
     sealed class ExactOriginHandler(OutboundOrigins origin, HttpMessageHandler sharedHandler) : HttpMessageHandler

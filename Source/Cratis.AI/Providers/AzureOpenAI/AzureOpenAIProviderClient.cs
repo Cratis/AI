@@ -44,7 +44,7 @@ public class AzureOpenAIProviderClient(IHttpClientFactory httpClientFactory, IAI
         {
             using var httpClient = Egress is null
                 ? httpClientFactory.CreateClient()
-                : Egress.CreateClient(requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+                : Egress.CreateClient(provider, requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
             return await OpenAIChatCompletionsProtocol.Complete(
                 new(
                     httpClient,

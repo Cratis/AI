@@ -74,7 +74,7 @@ internal sealed class GuardedChatClients(ProviderEgress egress, IClaudeCodeStrea
         HttpClient? http = null;
         try
         {
-            http = egress.CreateClient(target, slot, !string.IsNullOrWhiteSpace(provider.ApiKey.Value), useSdkDeadline: true);
+            http = egress.CreateClient(provider, target, slot, !string.IsNullOrWhiteSpace(provider.ApiKey.Value), useSdkDeadline: true);
             var owner = new OwnedTransportChatClient(build(http), http);
             http = null;
             return owner;
