@@ -23,7 +23,10 @@ export interface CorpusReport {
     profiles: number;
 }
 
-interface Catalog { publicProfiles?: Profile[]; engineeringProfiles?: Profile[] }
+interface Migration { product?: string; from?: number; to?: number }
+/** A catalog entry. `migration` marks an on-demand upgrade profile. */
+interface CatalogProfile extends Profile { description?: string; featured?: boolean; migration?: Migration }
+interface Catalog { publicProfiles?: CatalogProfile[]; engineeringProfiles?: CatalogProfile[] }
 interface Manifest { profiles?: string[]; profileCatalog?: string; languages?: string[] }
 interface ProfileSelections { profiles: Profile[]; languages: string[] }
 
@@ -59,11 +62,11 @@ async function readJson<T>(corpus: Corpus, path: string, failures: string[]): Pr
     }
 }
 
-function profilesOf(catalog: Catalog | undefined): Profile[] {
+function profilesOf(catalog: Catalog | undefined): CatalogProfile[] {
     return [...catalog?.publicProfiles ?? [], ...catalog?.engineeringProfiles ?? []];
 }
 
-function duplicateProfileProblems(profiles: Profile[]): string[] {
+function duplicateProfileProblems(profiles: CatalogProfile[]): string[] {
     const seen = new Set<string>();
     const problems: string[] = [];
     for (const { id } of profiles) {
@@ -93,6 +96,45 @@ function unreachableSkillProblems(profiles: Profile[], skills: string[]): string
     return skills.filter(skill => !reachable.has(skill)).map(skill => `Skill '${skill}' is not reachable from any profile.`);
 }
 
+const migrationPrefix = 'cratis/migrate/';
+const migrationSkillPrefix = 'cratis-migrate-';
+const migrationId = /^cratis\/migrate\/([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-(\d+)-to-(\d+)$/;
+
+function migrationIdentityProblems(profile: CatalogProfile): string[] {
+    const parts = migrationId.exec(profile.id);
+    if (!parts) return [`Migration profile '${profile.id}' must be named ${migrationPrefix}<product>-<from>-to-<to>.`];
+    const [, product, from, to] = parts;
+    const { migration } = profile;
+    const problems: string[] = [];
+    if (migration === undefined) return [`Migration profile '${profile.id}' requires migration metadata.`];
+    if (migration.product !== product || migration.from !== Number(from) || migration.to !== Number(to)) problems.push(`Migration profile '${profile.id}' has migration metadata that disagrees with its id.`);
+    if (Number(to) <= Number(from)) problems.push(`Migration profile '${profile.id}' must move to a later major than it starts from.`);
+    if (profile.availableTargets?.length !== 1 || profile.availableTargets[0] !== `${migrationSkillPrefix}${product}-${from}-to-${to}`) problems.push(`Migration profile '${profile.id}' must target exactly '${migrationSkillPrefix}${product}-${from}-to-${to}'.`);
+    return problems;
+}
+
+/** A migration profile is selected only explicitly: it composes nothing, nothing composes it, it is never featured and it is public. */
+function migrationProfileProblems(catalog: Catalog): string[] {
+    const profiles = profilesOf(catalog);
+    const publicIds = new Set((catalog.publicProfiles ?? []).map(profile => profile.id));
+    const migrations = new Set(profiles.filter(profile => profile.id.startsWith(migrationPrefix)).map(profile => profile.id));
+    const problems: string[] = [];
+    for (const profile of profiles) {
+        const isMigration = profile.id.startsWith(migrationPrefix);
+        if (!isMigration && profile.migration !== undefined) problems.push(`Profile '${profile.id}' has migration metadata but is not named ${migrationPrefix}<product>-<from>-to-<to>.`);
+        if (!isMigration) {
+            problems.push(...(profile.composes ?? []).filter(child => migrations.has(child)).map(child => `Profile '${profile.id}' composes migration profile '${child}'.`));
+            problems.push(...(profile.availableTargets ?? []).filter(target => target.startsWith(migrationSkillPrefix)).map(target => `Profile '${profile.id}' targets migration skill '${target}'.`));
+            continue;
+        }
+        problems.push(...migrationIdentityProblems(profile));
+        if (!publicIds.has(profile.id)) problems.push(`Migration profile '${profile.id}' must be defined in publicProfiles.`);
+        if ((profile.composes ?? []).length > 0) problems.push(`Migration profile '${profile.id}' must not compose other profiles.`);
+        if (profile.featured === true) problems.push(`Migration profile '${profile.id}' must not be featured.`);
+    }
+    return problems;
+}
+
 /** Manifest and catalog list the same profiles, every edge and target resolves, and every skill is installable. */
 export function catalogProblems(manifest: Manifest, catalog: Catalog, skills: string[]): string[] {
     const profiles = profilesOf(catalog);
@@ -104,6 +146,7 @@ export function catalogProblems(manifest: Manifest, catalog: Catalog, skills: st
         ...manifestProfileProblems(manifest, ids),
         ...profiles.flatMap(profile => profileEdgeProblems(profile, ids, known)),
         ...unreachableSkillProblems(profiles, skills),
+        ...migrationProfileProblems(catalog),
     ];
 }
 
@@ -155,12 +198,12 @@ export const cratisVersion = /(?:\bCratis[\w.]*|@cratis\/[\w.-]+|github\.com\/cr
 
 const checkoutOnlyPath = /(?<![\w.-])(?:Evaluations|\.ai-work|Source[\\/]Verification|Documentation|decisions)[\\/]/;
 
-function contentProblems(path: string, content: string): string[] {
+function contentProblems(path: string, content: string, migration = false): string[] {
     const lines = content.split(/\r?\n/);
     const rules = [
         { pattern: sourceCitation, problem: 'a source citation' },
         { pattern: checkoutOnlyPath, problem: 'a checkout-only path' },
-        ...(path.endsWith('.md') ? [{ pattern: cratisVersion, problem: 'a Cratis package version' }] : []),
+        ...(path.endsWith('.md') && !migration ? [{ pattern: cratisVersion, problem: 'a Cratis package version' }] : []),
     ];
     return rules.flatMap(({ pattern, problem }) => {
         const line = lines.findIndex(text => pattern.test(text));
@@ -171,7 +214,7 @@ function contentProblems(path: string, content: string): string[] {
 async function skillContentProblems(skill: Skill): Promise<string[]> {
     const problems: string[] = [];
     for (const file of skill.files) {
-        problems.push(...contentProblems(relative(skill.root, file), await readFile(file, 'utf8')));
+        problems.push(...contentProblems(relative(skill.root, file), await readFile(file, 'utf8'), skill.name.startsWith(migrationSkillPrefix)));
     }
     return problems;
 }

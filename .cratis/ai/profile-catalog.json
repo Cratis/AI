@@ -1773,6 +1773,31 @@
       "languages": []
     },
     {
+      "id": "cratis/migrate/arc-24-to-25",
+      "description": "Temporary: move a C# application from Arc 24 to Arc 25; remove when the upgrade is merged.",
+      "composes": [],
+      "availableTargets": [
+        "cratis-migrate-arc-24-to-25"
+      ],
+      "languages": [
+        "csharp"
+      ],
+      "migration": {
+        "product": "arc",
+        "from": 24,
+        "to": 25,
+        "packages": {
+          "nuget": [
+            "Cratis.Arc",
+            "Cratis"
+          ],
+          "npm": [
+            "@cratis/arc"
+          ]
+        }
+      }
+    },
+    {
       "id": "cratis/modeling/screenplay-stage",
       "composes": [
         "cratis/screenplay",

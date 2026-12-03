@@ -28,14 +28,41 @@ function pluginHandlers(register: (pi: ExtensionAPI) => void = registerPiPlugin)
     return handlers;
 }
 
-test('Pi exposes every catalog skill when configuration is absent', () => {
+type CatalogProfile = { id: string; availableTargets?: string[] };
+const catalogProfiles = (): CatalogProfile[] => {
+    const catalog = JSON.parse(readFileSync(join(repositoryRoot, '.cratis', 'ai', 'profile-catalog.json'), 'utf8'));
+    return [...catalog.publicProfiles, ...catalog.engineeringProfiles];
+};
+const targetsOf = (profiles: CatalogProfile[]) => new Set<string>(profiles.flatMap(profile => profile.availableTargets ?? []));
+const skillNamesOf = (paths: string[]) => paths.map(path => path.split('/').pop()).sort();
+
+test('Pi exposes every catalog skill except migration targets when configuration is absent', () => {
     const project = mkdtempSync(join(tmpdir(), 'cratis-pi-'));
     try {
-        const catalog = JSON.parse(readFileSync(join(repositoryRoot, '.cratis', 'ai', 'profile-catalog.json'), 'utf8'));
-        const expected = new Set<string>([...catalog.publicProfiles, ...catalog.engineeringProfiles].flatMap((profile: { availableTargets?: string[] }) => profile.availableTargets ?? []));
+        const migration = catalogProfiles().filter(profile => profile.id.startsWith('cratis/migrate/'));
+        const expected = targetsOf(catalogProfiles().filter(profile => !profile.id.startsWith('cratis/migrate/')));
         const actual = selectedSkillPaths(project);
+        assert.ok(migration.length > 0, 'the catalog holds a migration profile');
         assert.equal(actual.length, expected.size);
         assert.ok(actual.every(existsSync));
+        const loaded = new Set(skillNamesOf(actual));
+        for (const target of targetsOf(migration)) assert.ok(!loaded.has(target), `${target} is not loaded by default`);
+    } finally {
+        rmSync(project, { recursive: true, force: true });
+    }
+});
+
+test('Pi loads a migration skill only when the configuration selects its profile', () => {
+    const project = mkdtempSync(join(tmpdir(), 'cratis-pi-'));
+    try {
+        mkdirSync(join(project, '.cratis'));
+        const target = 'cratis-migrate-arc-24-to-25';
+        const select = (profiles: string[]) => {
+            writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify({ profiles, languages: ['csharp'] }));
+            return skillNamesOf(selectedSkillPaths(project));
+        };
+        assert.ok(select(['cratis/application', 'cratis/migrate/arc-24-to-25']).includes(target));
+        assert.ok(!select(['cratis/application']).includes(target));
     } finally {
         rmSync(project, { recursive: true, force: true });
     }

@@ -23,9 +23,11 @@ const digest = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).di
 interface CatalogProfile extends Profile { description?: string; featured?: boolean }
 const catalog = readJson<Record<'publicProfiles' | 'engineeringProfiles', CatalogProfile[]>>(join(root, '.cratis/ai/profile-catalog.json'));
 const profiles = [...catalog.publicProfiles, ...catalog.engineeringProfiles];
+// Migration profiles are on-demand and carry no baseline entry here; verify.ts gates their shape.
+const isMigration = (id: string) => id.startsWith('cratis/migrate/');
 const manifest = readJson<{ profiles: string[]; languages: string[] }>(join(root, '.cratis/ai/manifest.json'));
 // Approved profile composition and language applicability.
-const graph = (['publicProfiles', 'engineeringProfiles'] as const).flatMap(section => catalog[section].map(p =>
+const graph = (['publicProfiles', 'engineeringProfiles'] as const).flatMap(section => catalog[section].filter(p => !isMigration(p.id)).map(p =>
     [section, p.id, sorted(p.composes ?? []), sorted(p.languages ?? [])] as const)).sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
 const ids = graph.map(row => row[1]);
 // Approved direct target hashes in profile-ID order.
@@ -47,13 +49,13 @@ e80c8ab9fd 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 d25
 
 test('catalog and offered targets match the approved plan', () => {
     assert.equal(digest(graph), 'a042bd81ba97534a79952615c1aa5ce6264d2f08608bafc235aa11e0d6c742ff');
-    assert.deepEqual(sorted(manifest.profiles), ids);
+    assert.deepEqual(sorted(manifest.profiles.filter(id => !isMigration(id))), ids);
     assert.equal(digest(sorted(manifest.languages)), '8b7c9f51bc65717ce60954b08ec7bf1314304b48bffa80d61fcde905fbb4b0de');
     assert.deepEqual(ids.filter((id, i) => {
         const direct = byId.get(id)?.availableTargets;
         return (direct?.length ? digest(sorted(direct)).slice(0, 10) : '-') !== targets[i];
     }), []);
-    assert.deepEqual(profiles.filter(p => p.featured || (p.id !== 'cratis/v2/application' && p.description !== undefined)).map(p => p.id), []);
+    assert.deepEqual(profiles.filter(p => p.featured || (p.id !== 'cratis/v2/application' && !isMigration(p.id) && p.description !== undefined)).map(p => p.id), []);
 });
 
 const languages = ['csharp', 'typescript', 'kotlin', 'java', 'go', 'elixir', 'python', 'react', 'language-agnostic'];
@@ -163,7 +165,7 @@ test('explicit roots resolve per language', () => {
     const cwd = scratch('closures');
     try {
         mkdirSync(join(cwd, '.cratis'));
-        const failures = profiles.flatMap(({ id }) => ['', ...languages].flatMap(language => {
+        const failures = profiles.filter(({ id }) => !isMigration(id)).flatMap(({ id }) => ['', ...languages].flatMap(language => {
             const selection = { profiles: [id], languages: language ? [language] : [] };
             writeFileSync(join(cwd, '.cratis/ai.json'), JSON.stringify(selection));
             const expected = skillClosure(byId, selection, 'pi');

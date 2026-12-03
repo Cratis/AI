@@ -512,6 +512,7 @@ test('the skill selection path guidance uses equals the one @cratis/pi loads', (
             { profiles: ['cratis/application/csharp'], languages: ['csharp', 'typescript'] },
             { profiles: ['cratis/engineering/go', 'cratis/chronicle/client-go'], languages: ['go'] },
             { profiles: ['cratis/engineering/go', 'cratis/arc/go'], languages: ['go'] },
+            { profiles: ['cratis/application/csharp', 'cratis/migrate/arc-24-to-25'], languages: ['csharp'] },
         ]) {
             writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify(configuration));
             assert.deepEqual(selectedSkillNames(project), names(selectedSkillPaths(project)), JSON.stringify(configuration));
