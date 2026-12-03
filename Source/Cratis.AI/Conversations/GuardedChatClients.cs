@@ -37,7 +37,7 @@ internal sealed class GuardedChatClients(ProviderEgress egress, IClaudeCodeStrea
             return Task.FromResult<IChatClient?>(new ClaudeCodeChatClient(claude, AnthropicCredential.Normalize(provider.ApiKey), model.Value)
             {
                 UseVendorDefaults = true,
-                CheckEgress = () => egress.RequireIsolatedSubprocess(ClaudeCodeCompletion.VendorOrigin, slot)
+                CheckEgress = () => egress.RequireSubprocess(provider.Type, ClaudeCodeCompletion.VendorOrigin, slot)
             });
         }
 
