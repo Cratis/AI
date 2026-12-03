@@ -32,6 +32,7 @@ Under `<Arc locale>`, `LanguageSelector` from `@cratis/components/Localization` 
 
 - The control has an accessible name. The default comes from the Components `languageSelector.label` message, so it follows the UI language. Set `label`, `pt.root['aria-label']`, `pt.root['aria-labelledby']` or a visible `<label>` for `pt.root.id` when the product words it differently. Keep the name in the catalog, not a literal in code.
 - Each option carries its own `lang` and `dir`, so a screen reader pronounces a language name correctly; keep that on a custom control.
+- The native `select` announces its own change, so no live region is needed; do not add one.
 - Keyboard: the `select` works with the platform keys. `segmented` moves between languages with the arrow keys and keeps focus on the control after a switch.
 - A switch must not move focus away or reload. Do not announce it by stealing focus; the document `lang` updates with the root.
 - Automated results are not certification: check keyboard-only use, a screen reader, zoom reflow and right-to-left layouts by hand. See `cratis-components-accessibility`.

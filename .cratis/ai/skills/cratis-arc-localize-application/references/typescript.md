@@ -12,7 +12,9 @@
 - Register by hand
 - Related references
 
-Prerequisites: `@cratis/arc` and `@cratis/arc.react` in the project, and `resolveJsonModule` enabled in `tsconfig.json` because the catalogs are imported as JSON. Language tags, IDs and names below are illustrative. The backend side is in `csharp.md` or `go.md`; the switcher and its checks are in `typescript-switcher.md`; the optional tool and translation-service handoff are in `typescript-tooling.md`.
+## Prerequisites
+
+`@cratis/arc` and `@cratis/arc.react` in the project, and `resolveJsonModule` enabled in `tsconfig.json` because the catalogs are imported as JSON. Language tags, IDs and names below are illustrative, and the same tags (`en`, `nb`) are used in `csharp.md` and `go.md`. The backend side is in `csharp.md` or `go.md`; the switcher and its checks are in `typescript-switcher.md`; the optional tool and translation-service handoff are in `typescript-tooling.md`.
 
 ## Step 1: declare the languages
 
@@ -59,12 +61,13 @@ Set the same mapping on `CommandFormDefaults` to cover every form. For a dialog 
 
 ## Step 3: mount once
 
-Create one locale store at module level and pass it to the single `<Arc>` root. Render after `ready` resolves, because `t` has no catalog until the first load finishes. Register the open route's feature map (`catalogLoaders.hours`) plus the shared `catalogLoaders.common`, not the whole generated map, so the registry never requests catalogs for unopened routes.
+Create one locale store at module level and pass it to the single `<Arc>` root. Render after `ready` resolves, because `t` has no catalog until the first load finishes. The store's registry holds everything `useLocale().t` translates, and its loaders are lazy per language, not per route: register every feature map the root can show (here `catalogLoaders.hours` and the shared `catalogLoaders.common`). To keep a route's catalog out of the root, give it its own `createCatalogRegistry` and `await registry.load(tag)`; that translator is not bound to `useLocale().t` and you call it yourself.
 
 ```tsx
 import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
 import { createLocale } from '@cratis/arc/localization';
 import { Arc } from '@cratis/arc.react';
+import { createRoot } from 'react-dom/client';
 import policy from './localization.json';
 import { catalogLoaders, overrideLoaders, packLoaders } from './generated/localization-loaders';
 
@@ -79,10 +82,11 @@ export const locale = createLocale({
     storageKey: 'ui-language',
 });
 
+const root = createRoot(document.getElementById('root')!);
 void locale.ready.then(() => root.render(<Arc locale={locale}><App /></Arc>));
 ```
 
-The `generated/` files come from the tool (keep that directory out of version control); without it, see Register by hand. Each language loader runs only when that language is requested, so a French file is not fetched for an English user. `storageKey` remembers the user's choice. Add `detectBrowserLanguage: true` only to start from the browser's language, and `initialLocale` for a language stored in the user's profile. Done when `locale.getSnapshot().locale` is the expected tag and the network panel shows no loader for other languages.
+The `generated/` files come from the tool (keep that directory out of version control); without it, see Register by hand. Each language loader runs only when that language is requested, so a French file is not fetched for an English user. `storageKey` remembers the user's choice. Add `detectBrowserLanguage: true` only to start from the browser's language, and `initialLocale` for a language stored in the user's profile. Done when `locale.getSnapshot().locale` is the expected tag and the network panel shows no request for a language that is not selected.
 
 ## Step 4: add a language
 
@@ -98,7 +102,10 @@ Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the 
 Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Arc>` in place of `CratisComponentsProvider`; never mount both. It follows Arc's UI language and format locale. Give it a catalog for the current language and load a fresh one whenever the language changes:
 
 ```tsx
-const components = createCatalogRegistry({ default: 'en', catalog: [packLoaders.components, overrideLoaders] });
+const components = createCatalogRegistry({
+    default: 'en',
+    catalog: [{ nb: () => import('@cratis/components.locale.nb') }, overrideLoaders],
+});
 
 function Shell({ children }: { children: React.ReactNode }) {
     const language = useLocale()?.locale ?? 'en';
@@ -113,7 +120,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 ```
 
-`ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
+Register the Components pack directly in the registry as shown, not through `packLoaders.components`: that entry from `cratis-l10n build` currently does not load Components packs (tracked in Cratis/Arc#4079). If no Components pack exists for the language, drop the pack entry and keep your overrides. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
 
 ## Regional format
 

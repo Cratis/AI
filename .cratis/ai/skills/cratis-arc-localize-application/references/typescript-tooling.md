@@ -61,7 +61,7 @@ After import: run `cratis-l10n check`, then `cratis-l10n build`. If English chan
 ## Checks to run
 
 1. `cratis-l10n check` (exit code, warnings read).
-2. The project's type check and build, because `MessageId` rejects unknown IDs at compile time.
+2. The project's type check and build, because `MessageId` and `MessageParameters` help only through your own typed wrapper around `t`; `t` itself accepts any string, so a typo is not a compile error.
 3. The switch checks in `typescript-switcher.md` for one language.
 4. On the backend, the culture-selection checks in `csharp.md` or `go.md`.
 
@@ -72,8 +72,8 @@ A pack is optional and never downloaded, so a missing one is not an error: the l
 1. Check that the package is published and installed: `npm ls @cratis/arc.locale.nb`. `@cratis/arc.locale.nb` and `@cratis/components.locale.nb` may not be published yet; if `npm view` finds nothing, the pack does not exist for you yet.
 2. The generator adds a pack to `packLoaders` only when it is installed, listed in the application's `dependencies`, named `@cratis/arc.locale.<tag>` or `@cratis/components.locale.<tag>`, and the tag is a configured language or its parent. Check each.
 3. `build` reports a missing pack as an English fallback. Read its warnings.
-4. Use `packLoaders.arc` in the Arc registry and `packLoaders.components` in the Components registry; the other product's pack in the wrong registry is ignored.
-5. A pack is refused when its manifest range (same minor release) does not include your installed core version, or its template revision differs and reported (pass `onDiagnostic` to read it); upgrade the pack and the library together.
+4. Use `packLoaders.arc` in the Arc registry. Do not rely on `packLoaders.components`: it currently does not load Components packs (tracked in Cratis/Arc#4079). Register the Components pack directly instead, `{ nb: () => import('@cratis/components.locale.nb') }` in a `createCatalogRegistry`, and pass `await registry.load(tag)` as `value.catalog` (see `typescript.md`).
+5. A pack is refused, with an error reported, only when its manifest locale is invalid or its same-minor range excludes your installed core version. A different English template revision only warns and the pack still loads. Pass `onDiagnostic` to read the reports, and upgrade the pack and the library together.
 6. The tag must be in `localization.json`. A pack for an unlisted language is never loaded.
 7. If the pack cannot be installed, put the texts you need in `locales/<tag>/overrides.json`.
 

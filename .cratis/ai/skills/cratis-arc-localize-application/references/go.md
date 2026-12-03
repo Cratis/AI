@@ -1,13 +1,13 @@
 # Localize an Arc.Go backend
 
-The frontend steps are in `typescript.md`. This reference applies to Arc.Go releases that include `arc.Options.Localization` (v0.2.0 does). Tags and IDs below are illustrative.
+The frontend steps are in `typescript.md`. This reference applies to Arc.Go releases that include `arc.Options.Localization`. Tags and IDs below are illustrative.
 
 ## Enable localization
 
 ```go
 b, err := arc.NewBuilder(arc.Options{
     Localization: &arc.LocalizationOptions{
-        Languages: []string{"en", "nb-NO"},
+        Languages: []string{"en", "nb"},
         Default:   "en",
         Aliases:   map[string]string{"no": "nb"},
     },
@@ -41,4 +41,4 @@ On a localized host framework findings keep their English `message` and add `rea
 
 ## Other stacks
 
-Kotlin, Java and Elixir follow the same shared contract (Arc `Specifications/localization/v1/`: tag matching, `Accept-Language`, the `_cratisUiCulture` stream hint, cookie and response headers). Use their API only after the SDK documents it; until then rely on the frontend steps and English server text.
+Kotlin, Java and Elixir follow the same shared contract (the Arc localization specification: tag matching, `Accept-Language`, the `_cratisUiCulture` stream hint, cookie and response headers). Use their API only after the SDK documents it; until then rely on the frontend steps and English server text.
