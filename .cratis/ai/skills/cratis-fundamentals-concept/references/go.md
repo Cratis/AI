@@ -256,6 +256,7 @@ if err == nil {
 - No implicit conversion. The generators are `concepts.NewUUID` and `chronicle.NewEventSourceID`; strategies are in `cratis-fundamentals-name-value`.
 - A concept carries no personal-data or encryption marking of its own: classify the event field with a tag, or the type with `events.WithProtection` when registering the event type.
 - Relational storage is automatic for nothing: only a UUID concept has SQL codecs, and only once forwarded.
+- No codec for map keys written as embedded JSON. A struct that implements the text marshalling methods, such as `concepts.DateOnly`, works as an ordinary text map key, but a C# dictionary with an object key travels as a JSON object whose property names are the keys as JSON text, and Go Fundamentals has nothing that reads or writes that shape. In a contract a Go client reads or writes, expose a list of key and value pairs instead.
 
 ## Done when
 

@@ -76,6 +76,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Cratis.AI.Specs" />
+        <Compile Include="../Shared/Egress/*.cs" Link="Egress/%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

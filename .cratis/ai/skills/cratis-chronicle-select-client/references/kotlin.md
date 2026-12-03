@@ -1,5 +1,20 @@
 # Select the Chronicle dependency for Kotlin
 
+## Contents
+
+- [Requirements](#requirements)
+- [Standalone JVM service or worker](#standalone-jvm-service-or-worker)
+- [Existing Spring Boot host](#existing-spring-boot-host)
+- [Specification module](#specification-module)
+- [Protocol tool only](#protocol-tool-only)
+- [Not supported in this SDK](#not-supported-in-this-sdk)
+
+## Requirements
+
+- Java 17 or later, and `kotlinx-coroutines` 1.10.2 or later on the runtime classpath. The client brings a suitable coroutines version; the requirement matters only when the build pins an older one.
+- The Spring Boot starter requires Spring Boot 4. Its per-request features need the servlet stack (Spring MVC); they do not apply to WebFlux.
+- `io.cratis:chronicle`, `io.cratis:chronicle-spring-boot-starter` and `io.cratis:chronicle-testing` are released together under one version number. Keep every one the build declares on the same version; never mix versions between them.
+
 ## Standalone JVM service or worker
 
 Use a Kotlin/JVM module and Maven Central. Declare `io.cratis:chronicle` in the module that owns the event-store operation. With a Gradle version catalog, define `libs.cratis.chronicle` for that coordinate and use `implementation(libs.cratis.chronicle)`. The client supplies its matching `io.cratis:chronicle-contracts` dependency; do not select a separate contracts version.

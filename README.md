@@ -16,6 +16,8 @@ This repository ships two things from one source of truth:
 | You want to | Start here |
 | --- | --- |
 | Use the backend package in an application | [Backend quick start](./Documentation/backend-quick-start.md), then the [Documentation index](./Documentation/index.md) and [Architecture](./Documentation/architecture.md) |
+| Proxy or discover model backends | [Reverse proxy](./Documentation/reverse-proxy.md) |
+| Restrict outbound AI connections | [Guarded egress for providers](./Documentation/backend-quick-start.md#restrict-outbound-provider-requests), [guarded proxy and discovery](./Documentation/reverse-proxy.md#restrict-which-backends-the-proxy-can-reach) |
 | Give a repository the skills and rules | [Managed installation](#managed-installation) below |
 | Use the corpus from a single harness | [Native plugins](#native-plugins) below |
 

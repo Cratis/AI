@@ -60,6 +60,7 @@ Use only the controls listed in the project reference. The following choices are
 - **Metadata check:** compare the server metadata module to current source without writing proxies.
 - **Proxy check:** compare generated output without writing when checking committed artifacts.
 - **Validation projection report:** inspect which rules travel to the client separately from drift checking.
+- **Client validation mode:** stop emitting generated client rule validators when validation messages must be worded per request by the server's own validation.
 - **Watch:** regenerate after relevant source edits during development.
 - **Watch polling:** tune or disable periodic fallback scans when their cost matters.
 - **Manifest input:** use the lower-level renderer only when build tooling already supplies a validated client description.

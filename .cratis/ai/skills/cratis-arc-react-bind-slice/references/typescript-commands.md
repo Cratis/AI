@@ -43,6 +43,8 @@ export function ScheduleButton({ siteId, date }: { siteId: string; date: Date })
 }
 ```
 
+**Busy state without your own flag:** `const { isExecuting } = useCommandExecutionState(command)` (from `@cratis/arc.react/commands`) is true from the first `execute()` in flight until the last one settles, whether it succeeds or fails; `validate()` does not set it. It reports pending work only, so take success or failure from the result. Outside a `CommandForm`, use it instead of the `busy` state above when the button only needs disabling.
+
 `ScheduleVisit.use({ siteId })` seeds initial values; the returned `setCommandValues(values)` assigns several properties at once and `clearCommandValues()` empties them.
 
 ## Classify a refusal
@@ -73,7 +75,7 @@ export function describeRefusal(result: CommandResult<unknown>): string {
 
 A result has `isSuccess`, `isAuthorized`, `isValid`, `hasExceptions`, `validationResults`, `exceptionMessages`, `exceptionStackTrace`, `authorizationFailureReason`, `isRetryable`, `errorCode`, `isMissingHandler`, `isNotAvailable`, `isSuspended`, `response` (typed, only on success) and `correlationId`. Each finding has `severity`, `message`, `members` (property names, for matching fields), `reason` and `reasonDetail`.
 
-The `reason` of a finding is one of `rule`, `concurrencyViolation`, `constraintViolation`, `validatorFailed`, `dependencyUnavailable`, `malformedRequest` or `frameworkFailure` (`concurrencyViolation` and `constraintViolation` come with Chronicle); `reasonDetail` narrows it. Treat an unknown reason as `rule`. Use them to select application-approved copy. Exception messages and stack traces are diagnostics.
+The `reason` of a finding is one of `rule`, `concurrencyViolation`, `constraintViolation`, `validatorFailed`, `dependencyUnavailable`, `malformedRequest` or `frameworkFailure` (`concurrencyViolation` and `constraintViolation` come with Chronicle); `reasonDetail` narrows it. Treat an unknown reason as `rule`. Use them to select application-approved copy: branch on `reason` and `reasonDetail` (the client's own check for an unset required property gives `rule` with `reasonDetail` `Required`; a rule authored on the server that rejects a missing value need not carry that detail, so match it by `members`), never on the message text, which changes with wording and language. Exception messages and stack traces are diagnostics.
 
 The result also chains callbacks for simple cases:
 
@@ -181,6 +183,8 @@ export function VisitEditor({ initial }: { initial: Draft }) {
 
 For one Save/Discard bar, register all editors in the same nearest scope. Dirty tracking, sequential execution and discard cover only its directly registered commands. Only aggregated failures and exceptions include child scopes; coordinate separate scopes explicitly if they must save together. After reverting, pass each editor’s restored values through its setter to refresh its inputs.
 
+`scope.execute()` runs only the commands that have changes and returns their combined result: `isSuccess`, `isValid` and `isAuthorized` are true only when they are true for every executed command, and `validationResults` and `exceptionMessages` hold the findings of all of them. For a summary that stays on screen after the call, read the scope instead: `hasValidationFailures` with `aggregatedValidationFailures`, and `hasExceptions` with `aggregatedExceptions`.
+
 Use `setHasChanges` and `setIsPerforming` on the scope if its parent needs dirty and busy indicators. `onSuccess` signals one command’s success, not a successful batch. A later failure does not undo earlier saves.
 
 ## Outside React
@@ -192,9 +196,10 @@ command.scheduledFor = date;
 const result = await command.execute();
 ```
 
-A constructed command uses the global configuration only; it does not receive the provider's `httpHeadersCallback` or register with a scope. Prefer the hook inside components.
+A constructed command uses the process-wide configuration, which the host writes when it mounts (service, API prefix, origin and headers callback); it does not register with a scope and does not get the host's `locale`. Prefer the hook inside components; the exception is one instance per gesture when gestures can overlap (see [instant feedback](typescript-instant-feedback.md)).
 
 `execute()` does not throw on a network failure or an unreadable response: it returns a result with `hasExceptions` true and `isRetryable` false, so handle those by branching on the result flags. The server may already have run the command in that case; resend only a command that is safe to repeat. The call can still reject on an unexpected error, such as a headers callback that throws, so keep a `catch` for that, as in the React example above.
 
+- Busy state without React: `getCommandExecutionState(command).isExecuting` reads it, and `subscribeToCommandExecutionState(command, onChange)` calls `onChange` when the first execution starts and when the last one settles; it returns the function that unsubscribes. Both come from `@cratis/arc/commands`.
 - `command.onPropertyChanged(property => ..., this)` notifies when a command property is assigned, for code that must react to edits without React state.
-- `IdentityProvider` from `@cratis/arc/identity` is the non-React identity access: `await IdentityProvider.getCurrent()` (cached), `IdentityProvider.refresh()` and, at sign-out, `IdentityProvider.clearCache()`.
+- `IdentityProvider` from `@cratis/arc/identity` is the non-React identity access; see Outside React in [Identity and availability](typescript-identity.md).

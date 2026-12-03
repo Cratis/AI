@@ -5,11 +5,13 @@
 - Live list with the full state order
 - Snapshot query with arguments and refresh
 - Conditional query
+- Changing arguments, page or sort
 - Sorting
 - Paging
 - Suspense
 - Change stream
 - One busy flag for several queries
+- When the live connection drops
 
 The examples use an illustrative visit-scheduling slice: `AllVisits` (observable collection), `VisitsForSite` (snapshot collection taking `{ siteId }`), `VisitDetails` (observable single item). Replace them with the application's own proxies and import each from the module the generator emitted (`./proxies` below stands for that module).
 
@@ -56,6 +58,33 @@ if (!hasSite) return <p>Choose a site.</p>;
 ```
 
 The hook is still called on every render; the request and subscription start only while the condition is true. `when` offers `use`, `useWithPaging`, `useSuspense` and `useSuspenseWithPaging`. `useChangeStream` has no conditional form.
+
+The condition only stops the hook from running the query by itself. The `perform` the hook returns still sends a request when it is called, so guard manual execution with the same condition (disable the refresh button, or return early).
+
+## Changing arguments, page or sort
+
+Every distinct combination of arguments, page, page size and sort order is its own cache entry, and for an observable query its own subscription, shared by every hook on that entry. When one of them changes, the hook switches entry in the same render:
+
+- A hook disabled with `when` returns the default value as an empty, ready result and starts nothing by itself (a manual `perform()` still sends a request): branch on the condition before the result (see Conditional query).
+- A query with a required argument missing sends no request and opens no subscription until the argument is set.
+- An entry still in the cache shows its result at once, and an observable hook joins the subscription the entry already has.
+- Otherwise the result is the query's default value with `isReady` false and `isPerforming` true. The previous rows are never carried over, so the state order above shows the loading branch; do not keep the old rows in component state to hide it.
+
+**Filter typed by the user:** hold the input value in component state, debounce it, and pass the debounced value as the query argument. Each new value passed straight through is another entry with its own request or subscription; only a value whose entry is still cached is reused.
+
+```tsx
+const [text, setText] = useState('');
+const [filter, setFilter] = useState('');
+
+useEffect(() => {
+    const timer = setTimeout(() => setFilter(text), 300);
+    return () => clearTimeout(timer);
+}, [text]);
+
+const [visits] = VisitsMatching.use({ filter });
+```
+
+`VisitsMatching` is an illustrative observable query whose `filter` argument is optional; the delay is the application's choice. An empty string counts as missing for a required argument, and a query with a missing required argument is not sent, so an empty filter only lists everything when the backend declares the argument optional.
 
 ## Sorting
 
@@ -120,7 +149,7 @@ import { useEffect } from 'react';
 import { AllVisits } from './proxies';
 
 export function VisitMarkers({ layer }: { layer: MarkerLayer }) {
-    const changes = AllVisits.useChangeStream(visit => visit.id.toString());
+    const changes = AllVisits.useChangeStream(visit => visit.id.toString());   // a ChangeSet: added, replaced, removed
 
     useEffect(() => {
         changes.added.forEach(visit => layer.add(visit.id.toString(), visit.location));
@@ -155,3 +184,13 @@ export function VisitsScreen() {
 ```
 
 Inside the scope, `useQueryScope()` returns the same aggregated `isPerforming`.
+
+## When the live connection drops
+
+Arc reconnects on its own and re-subscribes the mounted queries; a screen needs no code for it. The schedule depends on the transport:
+
+- **WebSocket connections and the shared server-sent-events stream:** the first retry comes after one second and each further retry waits half a second longer, up to ten seconds. A successful connection resets the count. After 100 failed attempts in a row Arc stops retrying that connection. Open it again with `reconnectQueries()` from the Arc context or a page reload. A query that subscribes on a shared connection afterwards also reopens it; do not rely on that.
+- **A direct server-sent-events stream:** the browser's `EventSource` reconnects by its own rules; Arc applies no schedule and no attempt limit.
+- **Polling:** there is no connection to restore; failed polls back off within the configured polling options and continue.
+
+When updates stop arriving, diagnose with `cratis-arc-diagnose-live-query`.

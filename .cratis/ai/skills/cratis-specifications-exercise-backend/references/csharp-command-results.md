@@ -111,7 +111,9 @@ result.ShouldBeAuthorized();
 | `CommandAuthorization.For<TCommand>(services, principal, command)` | Evaluate with a command instance, for policies that read it |
 | `CommandAuthorization.ForContext<TCommand>(services, principal, context)` | Evaluate with a prepared `CommandContext` |
 | `ShouldBeAuthorized()` / `ShouldBeDenied()` | The caller satisfies / fails the declaration |
-| `ShouldBeUnsupported()` | The boundary cannot be evaluated standalone, such as a named authentication scheme; prove it through the HTTP host. Unsupported is not a denial |
+| `ShouldBeUnsupported()` | The boundary cannot be evaluated standalone; `ReasonCode` says why. Prove through `CommandScenario`: a command behind an availability gate (`availability-gate`), `[RequiresApproval]` (`approval-required`), a custom command filter (`custom-filter`), and a refusal raised while resolving a read-model key (`read-model-key-resolution`). Prove through the HTTP host: a named authentication scheme or an active request (`host-required`). An unregistered policy (`invalid-configuration`) is a defect: correct the declaration or the policy registration. Unsupported is not a denial |
+
+The check does not evaluate tenant-membership verification: when the provider has tenant membership registered and no earlier check has already stopped the evaluation, the outcome is Unsupported with `tenant-membership`; prove that boundary through the HTTP host.
 
 The result also exposes `Outcome` (`Authorized`, `Denied`, `Unsupported`), `ReasonCode` (set when unsupported) and a `Message` safe to print. Use it for a matrix of roles and policies across commands; keep one pipeline scenario per command to prove authorization actually gates execution.
 

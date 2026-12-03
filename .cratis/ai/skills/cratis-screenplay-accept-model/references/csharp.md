@@ -9,6 +9,7 @@
 - Project the agent allowlist
 - Check generated values against their rules
 - Run one specification
+- Honour the declared gate (edge case)
 
 Use these in-process APIs only when a .NET tool or test must compute acceptance evidence itself. The Screenplay CLI remains the default; it runs the same comparison, baseline check and manifest export. Use `Cratis.Screenplay`; scoped validation also requires `Cratis.Screenplay.Mcp`. Names in the examples are illustrative.
 
@@ -122,3 +123,31 @@ Three neighbouring checks in `Cratis.Screenplay.Semantics` answer different ques
 ## Run one specification
 
 `new SemanticSpecificationRunner().Run(compilation, specificationId)` (namespace `Cratis.Screenplay.Semantics.Execution`) runs one specification in the reference evaluator against a bound `SemanticCompilation` (a workspace's `Compilation.Value`) and returns `Passed`, `Execution` and `Failures`. It does not select, count or classify `unsupported` scenarios or plan issues; gate acceptance on `screenplay test --format json`.
+
+## Honour the declared gate (edge case)
+
+The default is the CLI: a host takes its source evidence from the unscoped text run of `screenplay <root>` and its exit code, and runs `screenplay <root> --format json` when it needs the resolved `gate`, the `refusal` and the source diagnostics as data. The JSON run leaves out the screen visual file check, so it does not replace the text run as source evidence. Neither run accepts the revision; the owner does. Use the gate API in `Cratis.Screenplay.Validation` only when a .NET host runs its own checks in process and must apply `screenplay.json` with the same root search and precedence as the CLIs. Never re-implement either.
+
+```csharp
+using Cratis.Screenplay.Validation;
+
+var root = ValidationGateRoot.Resolve(target);
+var read = noGateFile
+    ? new ValidationGateReadResult(root, Path.Combine(root, "screenplay.json"), null, null)
+    : ScreenplayValidationGate.Read(root);
+var resolution = ValidationGateResolver.Resolve(read, commandLine, noGateFile);
+if (resolution.Failure is { } failure)
+{
+    Console.Error.WriteLine($"{failure.Path}({failure.Line},{failure.Column}): {failure.Kind}: {failure.Reason}");
+    return invalidInput;
+}
+
+var gate = resolution.Gate!;
+```
+
+- `ValidationGateRoot.Resolve(target)` takes a model folder or a file and returns the gate root; with no `screenplay.json` or `.screenplay/` to find, it returns the starting folder.
+- `ScreenplayValidationGate.Read(root)` only reads. An absent file gives a null `Declaration` and a null `Failure`; a refused file gives a `Failure` whose `Kind` is `ValidationGateFailureKind.Invalid` or `Unreadable`. Treat a failure as invalid input with the host's own exit code, never as an absent file.
+- `commandLine` is a `DeclaredValidationGate` holding only what the user passed explicitly: `Checks`, `WarningsAsErrors`, `Scope` and `OpenQuestions` are all nullable, and null means omitted. An omitted flag must stay null, not `false`, or it overrides a file's `warningsAsErrors: true`.
+- Validate each check selection with `CompletenessChecks.TryParse` (namespace `Cratis.Screenplay.Completeness`) before resolving; an unrecognized selection makes `Resolve` throw `InvalidValidationGateSelection`.
+- When bypassing the file, do not read it: build a `ValidationGateReadResult` with the root, the file path, a null declaration and a null failure, then resolve with `noGateFile: true`. That is how both CLIs ignore the file, including a refused one.
+- The `EffectiveValidationGate` has `ModelRoot`, `GateFilePath`, and `Checks`, `WarningsAsErrors`, `Scope` and `OpenQuestions`, each with a `Value` and a `Source` (`CommandLine`, `File` or `Default`). `Checks.Value` holds expanded check names. The gate only states what to check: the host still runs the checks and decides the exit code.

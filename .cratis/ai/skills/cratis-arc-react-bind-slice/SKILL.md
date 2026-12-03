@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-react-bind-slice
-description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, coordinates several command editors with one Save/Discard (CommandScope), or reads identity, availability or slice context in React, including folder-derived slice locations from the Arc Vite SliceLocationPlugin. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
+description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, sets the UI language (locale, translations) of a React application, coordinates several command editors with one Save/Discard (CommandScope), or reads identity, availability or slice context in React, including folder-derived slice locations from the Arc Vite SliceLocationPlugin. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
 compatibility: Requires react, react-dom, reflect-metadata, @cratis/arc, @cratis/arc.react and @cratis/fundamentals, plus proxies generated for React.
 ---
 
@@ -24,7 +24,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## When to use it
 
-- Hand-written binding: a custom view, a live dashboard, a command fired from a button whose inputs are already known, a page-level save bar.
+- Hand-written binding: a custom view, a live dashboard, a button command with known inputs, a page-level save bar.
 - Prefer a Components surface when one fits: `cratis-components-display-list` for a query-backed table, `cratis-components-submit-form` for a form or dialog collecting command input. Never also call the hook for a query such a surface binds.
 - Move presentation logic or collaborators into a class with `cratis-arc-react-separate-view-model`.
 
@@ -36,17 +36,18 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - **Delta transfer.** By default a shared-hub subscription asks for an initial snapshot, then only changes, applied by the ordinary hook; direct mode and Polling are outside this. Changes need items with an `Id` property: the .NET backend sends a full snapshot on every change for a collection whose items have none, and for a sorted or paged collection when a change would reorder it.
 - **Arguments are checked before sending.** If the query's client validator reports a finding, Arc returns a ready, invalid result without sending the query; any finding blocks, even one with `withSeverity` Warning or Information (only commands filter by allowed severity). A missing required argument is a separate skip: nothing is sent and an observable hook never subscribes, so gate it with `when`.
 - **Commands are independent instances**, stable across renders, with the host's settings, change tracking against initial values, and registration in the nearest command scope. Expected failures come back as a failed result rather than an exception: a refusal, an unknown route, a network failure and an unreadable response. The last three have `hasExceptions` true and `isRetryable` false. Execution can still reject on an unexpected error (such as a throwing headers callback), so branch on the result and also keep a `catch`.
-- **Reads catch up after writes.** Success means the write was accepted; the read model updates shortly after and an observable query pushes it. Nothing refreshes a snapshot query (neither the command nor a command scope): call its `perform()` after success, and expect it may lag. Prefer an observable query for data the screen's own commands change.
+- **Reads catch up after writes.** Success means the write was accepted; the read model updates once the event is processed (no upper bound: never wait a fixed time) and an observable query pushes it. After a create, a record screen's ready result without data is pending, not missing (`cratis-platform-deliver-slice`). Nothing refreshes a snapshot query (neither the command nor a command scope): call its `perform()` after success; it may lag. Prefer an observable query for data the screen's own commands change.
 - **Headers are read per request; caches keep the old caller.** Cached results, open live connections and the identity stay the previous caller's until you update the identity and reconnect (see Identity).
 
 ## Default path
 
-1. Import the decorator-metadata polyfill first in the entry module, then mount the Arc host once around the application; a Components provider goes directly inside it, with the MVVM provider and the router inside that.
+0. Place the screen and mount it from the feature's composition page: structure (`references/typescript-structure.md`), routes (`references/typescript-navigation.md`).
+1. Import the decorator-metadata polyfill first in the entry module, then mount the Arc host once; inside it, in order: Components provider, `DialogComponents`, MVVM provider, router.
 2. In the component that shows data, call the generated query's ordinary hook on every render, with `when(condition)` while a required argument is unknown. Branch on the result in Result state order (see Query hooks in your language reference).
 3. For an action whose inputs are known, call the generated command's hook, set values through its setter, execute, and classify the result in Command result order (see Commands in your language reference).
 4. Let the query, not the command, update what is shown.
 
-For a screen specified in an accepted model (`cratis-screenplay-accept-model`), follow [Implementing a screen from an accepted model](references/react-screen-from-model.md).
+For a screen specified in an accepted model (`cratis-screenplay-accept-model`), follow [this guide](references/react-screen-from-model.md).
 
 ## Capability catalog
 
@@ -57,7 +58,8 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 | `microservice` | Backend service the requests address, when an ingress routes by service. |
 | `apiBasePath` | Prefix before every Arc request when served under a sub-path; never repeat the route's `/api`. |
 | `origin` | Backend on another origin. |
-| `httpHeadersCallback` | Extra headers (tenant, locale, bearer), read per request. Event streams and WebSockets carry none, so authenticate live queries with cookies, an `eventSourceFactory` or Polling (see Request configuration in your language reference). Keep the function stable. |
+| `locale` | UI language, sent as `Accept-Language` (details: `references/typescript-localization.md`). |
+| `httpHeadersCallback` | Extra headers (tenant, bearer), read per request; never `Accept-Language`. Event streams and WebSockets carry none, so authenticate live queries with cookies, an `eventSourceFactory` or Polling (see Request configuration in your language reference). Keep the function stable. |
 | `development` | Defers view-model disposal so StrictMode remounts keep their instance. |
 | `detailsType` | Prefer the generated class whose decorated fields type the identity's application details. |
 | `queryTransportMethod` | Server-sent events through a shared hub (default), WebSocket, or Polling (only when long-lived connections are cut or the backend scales to zero; it lags by the interval). |
@@ -81,12 +83,12 @@ From the Arc context, `reconnectQueries()` drops every cached result (ordinary a
 | `useWithPaging(pageSize, args?, sorting?)` | collection queries | the `use` tuple plus setPage, setPageSize | The server pages the collection; never slice on the client. |
 | `useSuspense(...)` | every query | same tuple as `use` | Suspend while loading and throw on failure, under a query boundary. |
 | `useSuspenseWithPaging(pageSize, ...)` | collection queries | same tuple as `useWithPaging` | Paged and suspending. |
-| `useChangeStream(args?, getKey?, sorting?)` | observable collection queries | a change set: added, replaced, removed | Sync an external collection (canvas, map layer) instead of re-rendering a list. |
-| `when(condition)` then any hook above except the change stream | every query | same tuples | Hold the query until a condition holds; hooks cannot be conditional. |
+| `useChangeStream(args?, getKey?, sorting?)` | observable collection queries | a change set: added, replaced, removed | Sync an external collection (canvas, map layer). |
+| `when(condition)` then any hook above except the change stream | every query | same tuples | Hold the query until a condition holds. |
 
 - A query without parameters takes no `args` on its own hooks; through `when`, arguments always come first.
 - **Proxy members:** `sortBy` (collection queries) has ascending and descending per model property, for initial sorting or `setSorting`. `part` and `sliceLocation`, where emitted, identify it for availability and slice context. `route`, `roles` and `defaultValue` describe it.
-- **Paging:** `setPage` is zero-based. `result.paging` reports `page`, `size`, `totalItems` and `totalPages`. Each page or sort order is its own cache entry and subscription.
+- **Paging:** `setPage` is zero-based. `result.paging` reports `page`, `size`, `totalItems` and `totalPages`.
 - **`perform(args?, options?)`** re-runs a snapshot query (the hook's arguments when none are passed); `options.timeoutMs` is a deadline for that run, after which the result is ready, unsuccessful and has exceptions.
 - **Raw hooks** (`useQuery`, `useObservableQuery`, their paging and suspense variants, `useChangeStream`) take the query class first; `useQuery` and `useQueryWithPaging` also accept `{ isEnabled, timeoutMs }`, for a hook-level deadline. There is no paged change stream.
 - **Disabled (`when(false)`)**: the hook returns the empty default, ready, though nothing ran; a single-item default is an empty object, so check the condition before `hasData`. A called `perform` still runs. `when` is not authorization.
@@ -117,7 +119,7 @@ The result has `data` and flags. Check in this order; stop at the first that app
 - **`use(initialValues?)`** returns the command, a values setter and a values clearer. Initial values become the draft and baseline once (key the editor by record identity). Use the setter in input handlers: it re-renders, while direct assignment re-renders only when `hasChanges` flips. The clearer unsets every property.
 - **Instance:** `execute()` sends it; success makes the submitted values the baseline, so edits made during the request stay changes. `validate()` runs server authorization and validation without executing; `validateClientSide()` runs local rules only. `hasChanges`, `setInitialValues(values)`, `revertChanges()` and `clear()` manage the draft; `setInitialValuesFromCurrentValues()` deliberately accepts the current draft, never as a post-save step. `route`, `roles`, `part`, `sliceLocation` (where emitted) and `propertyDescriptors` describe it.
 - **Severity override:** `execute(allowedSeverity, ignoreWarnings)` for "save anyway": execute allowing Information; when only warnings fail, confirm and execute allowing Warning. Generated and server blocking-severity policies cannot be relaxed this way.
-- Construct a command directly only outside React; it gets neither the host's settings nor headers.
+- Use the hook. `new` a command only outside React or per overlapping gesture (instant feedback): process-wide settings, no host `locale`, no scope.
 - **Required inputs:** an unset non-optional property fails client validation (reason `rule`, detail `Required`) and nothing is sent. The hook creates no identifiers.
 
 ### Command result
@@ -128,7 +130,7 @@ Classify a refusal in this order: suspended, not available, unauthorized, missin
 
 ### Command scope
 
-`CommandScope` gathers the commands created below it into one save bar (the host supplies a default). Props: `setHasChanges`, `setIsPerforming`, and per-command callbacks for executions the scope runs: `onBeforeExecute`, `onSuccess`, `onFailed`, `onException`, `onUnauthorized`, `onValidationFailure`. `useCommandScope()` gives `hasChanges`, `isPerforming`, `hasValidationFailures`, `hasExceptions`, `validationFailures`, `exceptions`, `aggregatedValidationFailures`, `aggregatedExceptions`, `execute()` and `revertChanges()`.
+`CommandScope` gathers the commands created below it into one save bar. Props: `setHasChanges`, `setIsPerforming`, and per-command callbacks for executions the scope runs: `onBeforeExecute`, `onSuccess`, `onFailed`, `onException`, `onUnauthorized`, `onValidationFailure`. `useCommandScope()` gives `hasChanges`, `isPerforming`, `hasValidationFailures`, `hasExceptions`, `validationFailures`, `exceptions`, `aggregatedValidationFailures`, `aggregatedExceptions`, `execute()` and `revertChanges()`.
 
 `execute()` runs the scope's own changed commands in sequence; child scopes add only failures and exceptions to the aggregates. It is not a transaction (a failure neither stops nor rolls back the others; report partial saves) and refreshes no query. `revertChanges()` does not re-render inputs; reset each editor through its setter.
 
@@ -136,7 +138,7 @@ Classify a refusal in this order: suspended, not available, unauthorized, missin
 
 `useIdentity()`: `id`, `name`, `roles`, `details` (typed through `detailsType` or a type argument; may be absent), `isSet`, `isLoading`, `isInRole(role)`, `refresh()`, `clearIdentity()`.
 
-When credentials change, change them first, then `refresh()` the identity (sign-in, new roles) or `clearIdentity()` (sign-out; it only resets the local identity), then `reconnectQueries()` before caller-scoped data renders. Arc resets no state in components that stay mounted, but `RequireRole` unmounts its children and their state for `whileLoading` during `refresh()` and for `forbidden` after `clearIdentity()`, and `refresh()` reloads the page when a signed-in identity resolves to unset. A full page load is the conservative default for an account switch. See Sign-in, sign-out and account switch in your language reference.
+When credentials change, change them first, then `refresh()` the identity (sign-in, new roles) or `clearIdentity()` (sign-out; it only resets the local identity), then `reconnectQueries()` before caller-scoped data renders. Arc resets no state in components that stay mounted, but `RequireRole` unmounts its children and their state for `whileLoading` during `refresh()` and for `forbidden` after `clearIdentity()`, and `refresh()` reloads the page when a signed-in identity resolves to unset. See Sign-in, sign-out and account switch in your language reference.
 
 `RequireRole` renders children for `roles` (any one) and/or an `allow(details, identity)` predicate (both must pass when given), with `whileLoading` and `forbidden` slots. It forbids anonymous callers, denies when details are missing or the predicate throws, and with no rule denies everyone. It only hides; the server still authorizes every request.
 
@@ -159,10 +161,10 @@ A part is a generated proxy (class or instance) carrying its part, or a full ser
 ## Avoid
 
 - Calling a hook inside a condition or loop, or reading a disabled query's default as data.
-- Closing a dialog by waiting for a list to grow, or inserting the new row by hand.
-- Sending a caller identifier from a form. The server takes the caller from the real identity.
-- Setting the host's `basePath`: it configures nothing. Use `apiBasePath` for requests and the router's basename for routes.
-- Editing generated proxies: change the backend contract, regenerate, then type-check the client.
+- Closing a dialog by waiting for a list to grow, or inserting the new row by hand (edge case: instant feedback, `references/typescript-instant-feedback.md`).
+- Sending a caller identifier from a form: the server takes the caller from the real identity.
+- Setting the host's `basePath`: it configures nothing. Use `apiBasePath` and the router's basename.
+- Editing generated proxies: change the backend, regenerate, type-check the client.
 
 ## Related skills
 

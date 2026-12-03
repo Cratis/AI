@@ -10,6 +10,7 @@
 - Scopes
 - Check the scope boundary
 - Connect a client
+- Test with MCP Inspector
 - Receiver options
 - Curated tools
 - Tool authorizers
@@ -180,7 +181,54 @@ Visual Studio Code, in `.vscode/mcp.json`:
 }
 ```
 
+Claude Desktop can connect through the `mcp-remote` bridge, which takes the endpoint URL and the header as arguments and reads the token from its environment:
+
+```json
+{
+  "mcpServers": {
+    "dispatch": {
+      "command": "npx",
+      "args": [
+        "mcp-remote",
+        "https://dispatch.example.test:5001/mcp",
+        "--header",
+        "Authorization: Bearer ${PAT}"
+      ],
+      "env": { "PAT": "<your token>" }
+    }
+  }
+}
+```
+
+This file then holds the token: keep it in the user's own Claude Desktop configuration, never in a repository.
+
 A hosted connector, where a service calls the endpoint on a user's behalf, cannot be handed a PAT. It needs OAuth: choose `McpProfile.OAuthOnly` or `Combined` and set the public origin, resource and authorization servers in Receiver options. Arc verifies the grants; your own authorization server issues the tokens.
+
+## Test with MCP Inspector
+
+MCP Inspector is a visual MCP client. Use it to check tool descriptions, input schemas and scope filtering before connecting an agent; use the scripted calls in Check the scope boundary when the check must be repeatable.
+
+1. Start the application with the `PatOnly` or `Combined` profile and PAT verification installed, then issue a PAT holding only the scopes under test through the application's own issuance flow. `OAuthOnly` refuses every PAT, even a valid one, with 401; test that profile with an OAuth grant instead.
+2. Start the Inspector with `npx @modelcontextprotocol/inspector`.
+3. Choose the Streamable HTTP transport, enter the endpoint URL (for example `https://dispatch.example.test:5001/mcp`) and add the header `Authorization` with the value `Bearer <token>`.
+4. Connect and list the tools. With a token holding only the read scope, confirm that command tools are absent.
+5. Call the mapped query `list_deliveries` and read `outcome` and `data` in the result, not just whether the call returned. A curated tool returns whatever its source defines, so it need not carry an `outcome`.
+
+If the Inspector is refused with 403 `origin_not_allowed`, it sent a browser `Origin` header that the receiver does not allow:
+
+- Set the `Cratis.Arc.Mcp` log category to Debug. Event `5101` then logs the refused origin and the reason. Do not assume the Inspector's port.
+- Act on the reason. "Origin is not allowed" means one well-formed origin that is not in the list: add it only if it is the Inspector you started and trust. A malformed origin or multiple `Origin` values is a fault in the request: fix the client or the proxy in front of it rather than adding an entry.
+- The log shows the first value only, without control characters and cut at 200 characters. When it may be cut, read the full `Origin` of the request that reaches the endpoint before adding it, and never allowlist a cut value. The browser developer tools show it only when the browser calls the endpoint directly; when the Inspector's proxy sends or rewrites the header, inspect the request the proxy sends to the endpoint instead.
+- Add that single origin for the test run, and remove it when you finish. Production `AllowedOrigins` stays empty unless a real browser client needs an entry.
+
+```csharp
+mcp.Configure(options => options.AllowedOrigins.Add("<the refused origin>"));
+```
+
+- When the Inspector connects through its own proxy process, the proxy makes the request and may send no `Origin` header. A request without one passes the origin check, so no entry is needed; it must still present a valid credential.
+- The capabilities port is a separate listener. With a local development certificate, make the Inspector's process trust it, or test against an `http` loopback URL.
+
+The rules for an origin value are under Receiver options.
 
 ## Receiver options
 
@@ -309,3 +357,4 @@ When startup fails, a request is refused, a tool is missing from a caller's list
 - Approval-required commands as tools: keep them on their approval path.
 - Streaming or live queries as tools: expose a finite query.
 - A PAT issuance endpoint: write an application endpoint that calls `IPersonalAccessTokens.Issue` for a signed-in person.
+- A Screenplay capability manifest (`screenplay-capability-manifest/1`) as the tool allowlist: Arc does not load one, so the catalog comes only from what the host declares: the explicit or attributed operation exposures and the registered curated tool sources. When a handoff includes a manifest, `cratis-screenplay-accept-model` (`references/capability-consumption.md`) covers validating it and matching each entry to a registered operation.

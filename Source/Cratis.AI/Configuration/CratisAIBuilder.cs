@@ -9,7 +9,9 @@ using Cratis.AI.Decisions.BuiltIn;
 using Cratis.AI.Decisions.Health;
 using Cratis.AI.Decisions.Jev;
 using Cratis.AI.Decisions.Usage;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
@@ -27,6 +29,27 @@ public class CratisAIBuilder(IServiceCollection services)
     /// Gets the underlying <see cref="IServiceCollection"/>.
     /// </summary>
     public IServiceCollection Services { get; } = services;
+
+    /// <summary>Gets the validated guarded egress registration requested by the host, if any.</summary>
+    internal GuardedEgressRegistration? GuardedEgress { get; private set; }
+
+    /// <summary>
+    /// Restricts package-managed outbound requests to host-approved origins and destinations.
+    /// </summary>
+    /// <param name="configuration">Host configuration containing <c>Cratis:AI:Egress</c>.</param>
+    /// <returns>The builder with guarded egress enabled.</returns>
+    /// <exception cref="InvalidOperationException">The policy is invalid or conflicts with an earlier call.</exception>
+    public CratisAIBuilder WithGuardedEgress(IConfiguration configuration)
+    {
+        var requested = new GuardedEgressRegistration(configuration);
+        if (GuardedEgress is not null && GuardedEgress.Identity() != requested.Identity())
+        {
+            throw OutboundOptions.Invalid();
+        }
+
+        GuardedEgress = requested;
+        return this;
+    }
 
     /// <summary>
     /// Supplies the consuming application's AI administrator authority. Without an authority,

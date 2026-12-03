@@ -23,7 +23,7 @@ For each dependency that points up or sideways, pick one fix:
 
 | The dependency is | Fix |
 | --- | --- |
-| A same-host question or request to another module | Grain or service interface in the owner's `.Contracts`; only the owner accesses its read model |
+| A same-host question or request to another module | Owner-defined in-process service interface in the owner's `.Contracts`, bound through the host's dependency injection; after extraction, an explicit service API; only the owner accesses its read model |
 | A request across a service boundary | Explicit service API; no dependency on the other host's implementation or read model |
 | "Tell me when" | Owner-published public event in `.Contracts`; use the outbox → inbox path for cross-store delivery |
 | A module needing an external provider | Port in the module's `.Contracts`; each `Integration.<Provider>` project implements it |
@@ -45,6 +45,5 @@ with contracts); everything else moves into the module that owns it. Delete the 
 | 404 from the frontend or a script after a rename | Convention-based Arc routes can follow the namespace | Regenerate proxies; replace hard-coded routes; update reverse-proxy rewrites |
 | A generated proxy lost members after a split | A project that only references a type emitted a copy over the owner’s proxy | Generate each project into its own package; map referenced assemblies with `AssemblyToPackageMapping`. See the `cratis-arc-generate-proxies` skill (in `cratis/arc/csharp`). |
 | API docs, authorization or Release stripping silently stopped applying | Code keyed on a namespace or path | Replace name keys with explicit declarations or one shared pattern |
-| Stored jobs fail to resume after a namespace or type rename | A persisted job type or state identity no longer resolves | Keep `AssemblyName` where possible. If the type moved to another assembly, the stored job step type is an assembly-qualified name resolved at load, so either add a type forwarder in the old assembly or rewrite the stored names in a verified repair (see the rename window). Choose the forwarder when the old assembly can stay deployed; choose the rewrite when it will be retired. This is separate from the job IDs, which Chronicle keeps |
 | Module B does not compile without module A's internals | Hidden coupling | Contract or lower project; never `InternalsVisibleTo` |
 | Gate baseline keeps growing | Moving and refactoring in one step | Split the commit; fix the dependency, not the baseline |

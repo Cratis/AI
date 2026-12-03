@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Providers.Capacity;
@@ -27,6 +28,9 @@ public class ZAICodingPlanCapacity(IHttpClientFactory httpClientFactory, IOption
     public const string QuotaPath = "/api/monitor/usage/quota/limit";
 
     static readonly string[] _limitTypes = ["TOKENS_LIMIT", "CREDIT_LIMIT"];
+
+    /// <summary>Gets the host egress authority, when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
 
     /// <summary>
     /// Gets the origin the quota is read from - the configured endpoint's scheme and host, since the
@@ -74,9 +78,10 @@ public class ZAICodingPlanCapacity(IHttpClientFactory httpClientFactory, IOption
     /// <inheritdoc/>
     public async Task<AIProviderCapacityReport> Report(ConfiguredAIProvider provider, CancellationToken cancellationToken)
     {
+        var url = $"{BaseFor(provider.Endpoint)}{QuotaPath}";
         var response = await CapacityRequests.Get(
-            httpClientFactory,
-            $"{BaseFor(provider.Endpoint)}{QuotaPath}",
+            () => Egress?.CreateClient(new Uri(url), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
+            url,
             [new("Authorization", $"Bearer {provider.ApiKey.ForUse().Trim()}")],
             options.Value.CapacityReportTimeout,
             cancellationToken);

@@ -9,6 +9,8 @@
 - Dictionaries keyed by an object
 - Geospatial values
 - Concepts by reflection
+- Custom converters
+- Custom naming policy
 - Failures
 
 How Cratis Fundamentals writes concepts and the other typed values to JSON, and what to do when a model is polymorphic, keyed by an object or geospatial.
@@ -71,6 +73,8 @@ public record CustomerName(string Value) : ConceptAs<string>(Value);
 | `Point`, `LineString`, `Polygon` | GeoJSON | `PointJsonConverter`, `LineStringJsonConverter`, `PolygonJsonConverter` |
 | Dictionary with an object key | JSON object whose property names are the key as JSON text | `ComplexKeyDictionaryJsonConverterFactory` |
 | Member declared as an interface or base class | Concrete object plus `_derivedTypeId` | `DerivedTypeJsonConverterFactory` (`Cratis.Serialization`) |
+
+`DateOnly` also reads date-time text that the JSON reader itself accepts as ISO 8601, and keeps only the date as written, silently dropping the time and any offset: `2025-03-01T23:30:00+02:00` reads as `2025-03-01`. Any other text, including ISO-looking text the JSON reader rejects (for example one with more fractional-second digits than it allows), is parsed with the current culture, and when it carries an offset it is shifted to the machine's local time first, so the date can move by a day. Send ISO date-only text, and check upstream when a payload that carries a time must be rejected.
 
 ## Polymorphic members
 
@@ -165,8 +169,74 @@ For generic infrastructure that meets a concept only as `object` or `Type` (`Cra
 | `ConceptFactory.CreateConceptInstance(type, value)` | Build a concept from a raw value, converting it to `T` first |
 | `types.RegisterTypeConvertersForConcepts()`, `assembly.RegisterTypeConvertersForConcepts()` | Register a `TypeConverter` per concept so it binds from text. Arc and Chronicle already do this; call it only in a host that uses neither |
 | `Cratis.Conversion.TypeConverters.Register()` | Register text `TypeConverter`s for `DateOnly` and `TimeOnly` |
+| `"text".ParseTo(type)` | Turn text into a primitive or a concept |
+| `Cratis.Types.TypeConversion.Convert(type, value)` | The loose converter that `CreateConceptInstance` applies to the raw value: turn it into the primitive type `type`, unwrapping a concept first |
 
 Application code should use the concept's own constructor and `Value` instead.
+
+The loose conversions hide bad input, so keep them in infrastructure and never use them to read an identity or a date from untrusted input:
+
+- `ParseTo` turns text that is not a GUID into `Guid.Empty` (or a concept wrapping it) without an error. Every other target goes through `Convert.ChangeType` with the current culture, so it converts only to the targets that method supports for text; a target such as `DateOnly`, `TimeOnly`, `DateTimeOffset` or `TimeSpan` throws `InvalidCastException`.
+- `TypeConversion.Convert`, and therefore `CreateConceptInstance`, first unwraps a concept and turns a `JsonElement` it cannot read as the target type into its text. When the target is `Guid`, a remaining value that is neither a GUID, text nor a byte array becomes `Guid.Empty`, while text that is not a GUID throws `FormatException`. Text that does not parse as `DateTimeOffset`, `DateOnly`, `TimeOnly` or `TimeSpan` becomes that type's default value.
+- `Convert` returns `null` for a `null` value; `CreateConceptInstance` throws `ArgumentNullException` instead.
+
+When the input is untrusted, parse it yourself (`Guid.TryParse`, `DateOnly.TryParseExact`) and construct the concept from the result.
+
+## Custom converters
+
+Edge cases; the defaults above cover concepts, enums, polymorphic members and object-keyed dictionaries without any of these.
+
+- **Text binding for a value type of your own that is not a concept:** derive from `StringTypeConverterBase<T>` (`Cratis.Conversion`), implement `Parse(string)` and `ToString(T)`, and attach it with `[TypeConverter(typeof(PeriodTypeConverter))]` on the type, or with `TypeDescriptor.AddAttributes(typeof(Period), new TypeConverterAttribute(typeof(PeriodTypeConverter)))` at startup for a type you do not own. A concept never needs this.
+- **A dictionary key with its own text form, in JSON you write and read yourself:** derive from `DictionaryJsonConverter<TKey, TValue>` (`Cratis.Json`), override `GetKeyFromString`, and override `GetKeyString` unless the key's `ToString()` is that text. It converts a member declared exactly as `IDictionary<TKey, TValue>`; attach it to that member with `[JsonConverter(typeof(...))]`. Give the key a delimiter that cannot occur inside a component and split on it when reading; slicing at fixed positions misreads a value wider than expected. Do not use it on commands, queries, events or read models: a key text of your own is known only to your converter, and no client reads it back as the key type. There, rely on the default in Dictionaries keyed by an object only where the serializer uses the full Cratis defaults and every client reads keys written as JSON text; anywhere else, such as an ASP.NET minimal API endpoint, which gets the concept converters but not the object-key one, expose a list of key and value pairs instead.
+
+  ```csharp
+  using System.Globalization;
+  using System.Text.Json.Serialization;
+  using Cratis.Json;
+
+  public readonly record struct Period(int Year, int Month)
+  {
+      public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Year}/{Month:D2}");
+  }
+
+  public class RevenueByPeriodConverter : DictionaryJsonConverter<Period, decimal>
+  {
+      protected override Period GetKeyFromString(string key)
+      {
+          var parts = key.Split('/');
+          return new(int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
+      }
+  }
+
+  public record RevenueReport([property: JsonConverter(typeof(RevenueByPeriodConverter))] IDictionary<Period, decimal> Revenue);
+  ```
+
+- **`TypeWithObjectPropertiesJsonConverter<T>`** (with `TypeWithObjectPropertiesJsonConverterFactory<TConverter, T>`) is infrastructure for a type with `object`-typed properties, named by its `ObjectProperties` override. It writes .NET type names into the JSON: `_type` for the object, and `_<name>Type` for each listed property that is serialized and not `null`, where `<name>` is the camel-cased property name. Reading resolves types from those names: an object without `_type`, or whose `_type` no longer resolves, reads as `null`, and a listed property whose tag is missing or no longer resolves is not restored to its original type; it keeps whatever the serializer reads for an `object` member, typically a `JsonElement`. Never use it for JSON from an untrusted source or for a contract a client reads, and expect a renamed or moved type to break stored data. For application models, type the member as an interface and use `[DerivedType]`.
+- **`ICanCreateEnumConverters`** is implemented by the generated type discovery provider when the compilation has enums to generate converters for. Where dynamic code is unavailable (Native AOT), the enum converter factory asks it for the converter first, and constructs one through reflection only when the provider has none for that enum. Application code never implements or calls it.
+
+## Custom naming policy
+
+The naming policy names read-model containers and their properties. Which policy to use and where to set it is in `cratis-application-growth`, `references/csharp.md`, "Naming policy": in an Arc or Chronicle host it is set on their builders. Only the shape of a policy of your own is described here.
+
+```csharp
+using System.Text.Json;
+using Cratis.Serialization;
+
+public class SnakeCaseNamingPolicy : NamingPolicy
+{
+    public override JsonNamingPolicy? JsonPropertyNamingPolicy => JsonNamingPolicy.SnakeCaseLower;
+
+    protected override string GetReadModelNameImplementation(Type readModelType) =>
+        JsonNamingPolicy.SnakeCaseLower.ConvertName(readModelType.Name);
+
+    protected override string GetPropertyNameImplementation(string name) =>
+        JsonNamingPolicy.SnakeCaseLower.ConvertName(name);
+}
+```
+
+- Derive from `NamingPolicy` (`Cratis.Serialization`) and override the three members above. The base returns the name from `[ReadModelName]` (`Cratis.ReadModels`) when the attribute is applied directly to the type, and calls `GetReadModelNameImplementation` when neither the type nor a base class has it. Put the attribute on each read model class itself: a class that only inherits it from a base class makes `GetReadModelName` throw `NullReferenceException`.
+- Implement `INamingPolicy` directly only when `[ReadModelName]` must not take precedence; then `GetReadModelName` and `GetPropertyName` are yours to implement in full.
+- `services.AddDefaultNamingPolicy()`, `AddCamelCaseNamingPolicy()`, `AddNamespaceNamingPolicy(...)` and `AddNamingPolicy<T>()` register a singleton `INamingPolicy` for services of your own to inject in a host that uses neither Arc nor Chronicle. They do not set the policy of the Chronicle or Arc MongoDB builders; in such a host set it on the builder.
 
 ## Failures
 

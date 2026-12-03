@@ -4,6 +4,7 @@
 using System.Net.Http.Headers;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
 using Microsoft.Extensions.Logging;
@@ -23,6 +24,9 @@ public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvi
 
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.OpenAI;
+
+    /// <summary>Gets the checked egress authority for package-managed requests, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
 
     /// <inheritdoc/>
     public Task<LanguageModelResult> Complete(string prompt, ConfiguredAIProvider provider, ModelName model, Effort effort, CancellationToken cancellationToken = default) =>
@@ -46,19 +50,28 @@ public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvi
                 "This OpenAI provider is configured with a ChatGPT subscription, which only a worker session's harness can use. Chat completions need an OpenAI API key - configure one, or point this agent at a provider that has one.");
         }
 
-        using var httpClient = httpClientFactory.CreateClient();
-        return await OpenAIChatCompletionsProtocol.Complete(
-            new(
-                httpClient,
-                new Uri(ChatCompletionsUrl),
-                request.Model,
-                headers => headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.ApiKey.ForUse()),
-                Type,
-                provider.Id,
-                provider.ApiKey,
-                quotaTracker,
-                logger),
-            request,
-            cancellationToken);
+        try
+        {
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(new Uri(ChatCompletionsUrl), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+            return await OpenAIChatCompletionsProtocol.Complete(
+                new(
+                    httpClient,
+                    new Uri(ChatCompletionsUrl),
+                    request.Model,
+                    headers => headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.ApiKey.ForUse()),
+                    Type,
+                    provider.Id,
+                    provider.ApiKey,
+                    quotaTracker,
+                    logger),
+                request,
+                cancellationToken);
+        }
+        catch (HttpRequestException exception) when (Egress is not null)
+        {
+            return LanguageModelResult.Failure(exception.Message);
+        }
     }
 }

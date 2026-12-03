@@ -67,7 +67,7 @@ Choose live delivery only when the view must follow changes. Return the provider
 - **Direct WebSocket:** upgrade the query route for a dedicated connection when supported and enabled by the host.
 - **Multiplexing:** share subscriptions at `/.cratis/queries/ws` or `/.cratis/queries/sse`; SSE uses companion subscribe/unsubscribe requests because the stream is one-way.
 - **Transfer mode:** deliver full snapshots or deltas; added, replaced and removed items require stable identity. A change set between deliveries is not an event log.
-- **Emission guard:** recheck access at delivery when admission at subscription time is insufficient. Allow delivers, suppress skips one emission, deny-and-terminate ends access.
+- **Emission guard:** recheck access at delivery when admission at subscription time is insufficient. Allow delivers, suppress skips one emission, deny-and-terminate ends access, unavailable ends the operation when the check itself could not run. Only a caller the transport can tell to retry sees unavailable as a retryable failure; every other caller sees it as unauthorized, so return it for a transient fault and never as a softer denial.
 - **Subscription lifetime:** bind arguments and caller context at open; scope resources to the subscription and clean up on disconnect, cancellation, failure or completion.
 - **Connection policy:** configure WebSocket enablement, allowed origins, keep-alive, handshake, connection and shutdown timeouts to match the deployment.
 - **Load limits:** bound connections and subscriptions globally, per caller and per connection; bound inbound/outbound frames, bytes, queued emissions and retained removals. Do not enlarge buffers to hide a stalled consumer.
@@ -78,3 +78,5 @@ Choose live delivery only when the view must follow changes. Return the provider
 - **Stored view:** a projection or reducer maintains state; declaring an Arc query does not. Prefer a provider query over that stored view for filtering, sorting and paging.
 - **Keyed read:** ask Chronicle for the instance when the store should remain hidden or the model is computed on demand. Do not assume a keyed model supports listing every instance.
 - **Observe versus watch:** observe the model when the caller needs its current value and updates; watch individual changes only when the consumer understands change sets.
+- **Read after write:** a stored view follows the write with no bound on delay. For data that a screen's own commands change, expose an observable query; do not look for a setting that makes the write wait for the view (Arc C# commands have none). See `cratis-platform-deliver-slice`, `references/eventual-consistency.md`, for the choice by who reads next.
+- **One read model per screen:** a query that joins two stored read models can return them at different positions in the event log. When the facts must agree, project one read model that carries everything the screen needs.

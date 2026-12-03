@@ -7,6 +7,7 @@
 - Enumeration throws
 - A plain injected collection is empty
 - The naming convention bound the wrong class, or none
+- A service has the wrong lifetime
 - The generator fails the build
 - Several hosts or serializers disagree
 
@@ -66,6 +67,10 @@ Binding happens only when all of these hold:
 - exactly one type implements the interface, not counting types marked `[IgnoreConvention]`
 
 With a second implementation there is no binding at all. Either mark the extra implementations `[IgnoreConvention]` or register the intended one explicitly. An existing registration always wins, because the convention skips services that are already registered. Make explicit registrations before the convention setup runs: before `AddCratisArc`, or before `AddBindingsByConvention` in a plain host.
+
+## A service has the wrong lifetime
+
+When a class carries both `[Singleton]` and `[Scoped]`, singleton wins wherever Cratis derives the lifetime from the markers, for convention binding and self binding alike, and nothing reports the conflict at build time or at startup. Keep only the marker you intend, or remove both for a transient service. A hand-written provider's binding records are different: each is registered with the lifetime the record declares, whatever markers the class carries. The markers apply only to registrations Cratis adds: a service type the application has already registered keeps that registration and its lifetime. The markers themselves are in Lifetimes and markers in [csharp.md](csharp.md).
 
 ## The generator fails the build
 

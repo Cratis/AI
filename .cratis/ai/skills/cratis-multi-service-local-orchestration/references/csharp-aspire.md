@@ -3,9 +3,12 @@
 ## Contents
 
 - The AppHost
+- The AppHost project
 - Service settings
 - Avoid host-process port collisions
 - What each line is for
+- Frontends as resources
+- Sign-in and tenancy locally
 - Variations
 - Chronicle hosting API catalog
 
@@ -14,7 +17,7 @@
 The default: one development-image kernel whose bundled MongoDB replica set also serves
 the services' read models. This is the shape Stage renders into `Source/Composition`.
 Install `Cratis.Chronicle.Aspire` in the AppHost only, and reference each service project
-from the AppHost. Resolve HTTP and Orleans port collisions below before running both projects.
+from the AppHost. Resolve port collisions below before running both projects.
 
 ```csharp
 // Source/Composition/Program.cs
@@ -56,6 +59,20 @@ The example declares the services' HTTP endpoints instead of importing launch
 profiles. If existing launch profiles or Kestrel settings already define the
 endpoints, configure those to avoid collisions rather than adding duplicates.
 
+## The AppHost project
+
+The AppHost project declares the Aspire AppHost SDK with an explicit version and
+references `Aspire.Hosting.AppHost`, `Cratis.Chronicle.Aspire` and every service project.
+The `cratis-aspire` template keeps the SDK and `Aspire.Hosting.AppHost` on the same
+Aspire version; do the same. Other `Aspire.Hosting.*` integration packages take a version
+compatible with it, which for some integrations is a prerelease of that version.
+
+- Creating or repairing an AppHost by hand: take the SDK declaration and the Aspire
+  version from a freshly scaffolded AppHost (`dotnet new cratis-aspire`), not from an
+  older repository.
+- Moving to a newer Aspire: change the SDK version and the `Aspire.Hosting.AppHost`
+  version together, then move each integration package to a version compatible with it.
+
 ## Service settings
 
 Each service names its own store and read-model database in its own settings, and keeps
@@ -79,34 +96,16 @@ database stays the store name because the kernel writes the store's read models 
 
 ## Avoid host-process port collisions
 
-`AddProject` launches host processes. Stage's backend scaffold calls
-`AddCratisChoreography` with localhost clustering; Orleans defaults to silo port 11111
-and gateway port 30000 for every service process. Separate HTTP bindings do not isolate
-those ports. Give each service a distinct HTTP address, and in the service's unmanaged
-`Customizations/Program.cs` implement the scaffold's `ConfigureServices` partial hook to
-assign distinct silo and gateway ports. For Billing, for example (Ordering can keep
-its default pair if free):
+`AddProject` launches host processes on the machine, so they share its ports. Give each
+service a distinct HTTP address in its launch profile or `applicationUrl`; two services
+left on the same address fail on the second start.
 
-```csharp
-using Orleans.Configuration;
-
-public partial class Program
-{
-    static partial void ConfigureServices(WebApplicationBuilder builder) =>
-        builder.Services.PostConfigure<EndpointOptions>(endpoints =>
-        {
-            endpoints.SiloPort = 11112;
-            endpoints.GatewayPort = 30001;
-        });
-}
-```
-
-Use other free pairs for additional hosts, including any other silos running on the
-machine. Alternatively, use isolated service containers with their silo and gateway
-ports unpublished. Set `CratisChoreographyOptions.Enabled` to `false` in a service's
-host registration only if it uses no Choreography jobs, event-sourced state machines or
-workflows; do not leave dependent registrations active. Preserve scaffold customizations
-before a full re-render.
+An application built on Arc, Chronicle and Components needs no other listening port. If
+a scaffold-generated host still reports port 11111 or 30000 in use when a second host
+starts, the scaffold registered infrastructure the application does not configure. Treat
+it as a scaffold issue and report it; do not add port settings for it to the application.
+Until it is resolved, run those services as isolated containers, each with its own
+network namespace and without publishing those ports, as in the Compose reference.
 
 ## What each line is for
 
@@ -133,6 +132,90 @@ before a full re-render.
   `AddCratisChronicle` adds an endpoint, not a health check. The client reconnects on its own.
 - **Non-.NET services** are added as containers or executables with the same two
   variables and `WaitFor(chronicle)`.
+
+## Frontends as resources
+
+The default for a system with several frontends or an ingress: the AppHost starts each
+service's Vite dev server too, so one command runs everything. A single service can
+keep running its dev server by hand.
+
+Add the `Aspire.Hosting.JavaScript` package to the AppHost, then one resource per frontend:
+
+```csharp
+var orderingFrontend = builder.AddViteApp("ordering-frontend", "../Ordering")
+    .WithYarn()
+    .WithViteConfig(".frontend/vite.config.ts")
+    .WithEndpoint("http", endpoint => endpoint.Port = 9000);
+```
+
+- **The directory** is the folder holding the frontend's `package.json`, relative to the
+  AppHost project. Aspire runs its `dev` script.
+- **`WithYarn()`** selects the package manager and installs packages before the dev
+  server starts; without it Aspire uses npm. Use the package manager the repository uses.
+- **`WithViteConfig`** names the configuration file whenever Vite would not find it on
+  its own: a file in another folder, or one in the root of that directory under a
+  non-default name. The path is relative to that directory.
+- **`AddViteApp` already declares the `http` endpoint** and starts the dev server on the
+  port Aspire assigns, by appending `--port` (and `--config`) to the `dev` script. The
+  script must therefore forward the appended arguments to Vite: it ends in the `vite`
+  command, or in another script that does. That port replaces any `server.port` in the
+  Vite configuration.
+- **Pin the port** with `WithEndpoint("http", ...)` when the frontend's address must be
+  the same on every run; give every frontend a distinct port.
+- **Point the dev server's API proxy at its own service.** The Vite configuration's
+  proxy targets are separate from Aspire, and the Stage scaffold writes
+  `http://localhost:5000` for all of them. With the ports in The AppHost (5101, 5102),
+  API requests then reach nothing or the wrong service. Keep the service's resource in a
+  variable, pass its endpoint to the frontend, and read it in the Vite configuration:
+
+  ```csharp
+  orderingFrontend.WithEnvironment("ORDERING_URL", ordering.GetEndpoint("http"));
+  ```
+
+  ```typescript
+  const serviceUrl = process.env.ORDERING_URL ?? 'http://localhost:5000';
+  // use serviceUrl as the target of every proxy entry
+  ```
+
+  The fallback keeps the dev server usable when started by hand. Done when a query from
+  the frontend at its Aspire address returns that service's data.
+
+## Sign-in and tenancy locally
+
+Add Cratis AuthProxy to the AppHost when local runs need real sign-in or tenant
+resolution; until then, run the services without it. The `cratis-authproxy-configure`
+skill owns the wiring: read its `references/aspire.md` for the AppHost methods and
+`references/sign-in-providers.md` for the identity provider.
+
+What this topology adds:
+
+- Pass the resources already declared here: the service's project resource to
+  `WithBackend` and its Vite resource to `WithFrontend`, under the same service name.
+  AuthProxy then takes both addresses from Aspire.
+- AuthProxy runs as a container, so the frontend address it receives uses the name
+  Aspire gives containers for the host machine, not `localhost`. Vite refuses requests
+  for host names it does not know: add `host.docker.internal` and `aspire.dev.internal`
+  to `server.allowedHosts` in each fronted Vite configuration, and set `server.host` to
+  `true` so the dev server accepts connections from outside the loopback interface.
+- Add `WaitFor` on the proxy for each backend and frontend it fronts, and for an identity
+  provider that runs as a container resource in the AppHost.
+- Declare how the browser selects a service. Pairing resources does not route
+  navigation: AuthProxy sends unrouted requests to a service only when it is the sole
+  service and declares neither hosts nor a path prefix, or when one unrouted service is
+  marked as the default. With Ordering and Billing behind one proxy, give each its own
+  host with `WithHosts`, for example `ordering.localhost` and `billing.localhost`; a
+  host declared without a port matches every port. Each frontend then stays
+  at the root of its origin, where its assets, router and generated Arc proxies already
+  expect to be.
+- `WithPathPrefix` is not a drop-in alternative. The frontend as scaffolded still requests
+  `/api/...` at the root of the origin, which misses the service's prefix. Use it only
+  when all of these match the prefix: the frontend's asset base, the router's base name,
+  `apiBasePath` on the Arc provider, and the backend, which either serves itself under
+  the prefix or has the proxy strip it (`stripPathPrefix: true`).
+- Open the application through AuthProxy at the host or path declared for the service
+  (the proxy's plain address only for a sole or default service). Requests sent straight
+  to the frontend's or the service's own address do not pass through sign-in or tenant
+  resolution.
 
 ## Variations
 
@@ -161,6 +244,10 @@ before a full re-render.
       .WithHttpsEndpoint(targetPort: 8080, name: "readiness")
       .WithHttpsHealthCheck("/health/ready", endpointName: "readiness");
   ```
+
+  The PFX must exist when the AppHost starts: a missing file stops the AppHost with
+  `CertificateFileDoesNotExist`, which names the configured path and the path it resolved
+  to. A relative path resolves against the AppHost project directory.
 
   Keep `WaitFor(chronicle)` on the services. Use a dedicated HTTPS endpoint rather than
   probing the `grpc` endpoint as HTTP: its Aspire metadata is HTTP but the kernel listener
@@ -197,6 +284,7 @@ before a full re-render.
 - `WithSqlite(connectionString)`: select SQLite kernel storage; mount its file location if it must persist.
 - `WithTlsCertificate(path, password)`: mount a server PFX for a trusted TLS listener; omit the password for an unprotected PFX.
 - `WithEncryptionCertificate(path, password)`: mount a PFX for the kernel's encryption certificate configuration; omit the password for an unprotected PFX.
+- Both certificate methods resolve a relative path against the AppHost project directory and stop the AppHost with `CertificateFileDoesNotExist` when no file is there.
 - `WithHashiCorpVault(endpoint, token)`: use a Vault resource endpoint for compliance encryption keys, with a token provided securely.
 - `WithAzureKeyVault(uri)`: use Azure Key Vault for compliance encryption keys with the kernel's Azure identity.
 - `IChronicleAspireBuilder.ResourceBuilder`: use the underlying Aspire builder when the callback has no wrapper for a container setting.

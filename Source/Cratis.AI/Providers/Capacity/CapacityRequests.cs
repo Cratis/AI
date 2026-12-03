@@ -38,7 +38,7 @@ internal static class CapacityRequests
     /// <summary>
     /// Sends a GET to a vendor usage surface.
     /// </summary>
-    /// <param name="httpClientFactory">Creates the <see cref="HttpClient"/>.</param>
+    /// <param name="createClient">Creates the <see cref="HttpClient"/>.</param>
     /// <param name="url">Where to send it.</param>
     /// <param name="headers">The headers - including the credential.</param>
     /// <param name="timeout">How long the vendor may take.</param>
@@ -46,13 +46,13 @@ internal static class CapacityRequests
     /// <returns>What the vendor answered.</returns>
     /// <exception cref="HttpRequestException">Thrown when the vendor could not be reached or did not answer within <paramref name="timeout"/>.</exception>
     public static async Task<CapacityResponse> Get(
-        IHttpClientFactory httpClientFactory,
+        Func<HttpClient> createClient,
         string url,
         IEnumerable<KeyValuePair<string, string>> headers,
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
         foreach (var (name, value) in headers)
         {
@@ -79,19 +79,19 @@ internal static class CapacityRequests
     /// <summary>
     /// Sends a request and answers with its status, body and every response header.
     /// </summary>
-    /// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> the request is sent with.</param>
+    /// <param name="createClient">Creates the <see cref="HttpClient"/> the request is sent with.</param>
     /// <param name="request">The request.</param>
     /// <param name="timeout">How long the vendor has to answer.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The status, body and headers.</returns>
     /// <exception cref="HttpRequestException">Thrown when the vendor did not answer within the timeout.</exception>
     public static async Task<(HttpStatusCode Status, string Body, IReadOnlyDictionary<string, string> Headers)> Send(
-        IHttpClientFactory httpClientFactory,
+        Func<HttpClient> createClient,
         HttpRequestMessage request,
         TimeSpan timeout,
         CancellationToken cancellationToken)
     {
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = createClient();
         request.Headers.TryAddWithoutValidation("User-Agent", "Cratis.AI");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeout);

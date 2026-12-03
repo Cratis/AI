@@ -7,6 +7,7 @@
 - events
 - shutdown
 - startup
+- crashDumps
 - features
 - storage
 - storage.postgreSqlEntra
@@ -107,6 +108,10 @@ Paths are relative to the root of `chronicle.json`. `[]` denotes each array elem
 ## startup
 
 - `busySiloWaitLimit` — How long a required startup step keeps waiting for a silo that is up but not answering before the server treats it as a real failure and stops.
+
+## crashDumps
+
+- `retain` — How many crash dump files to keep. At each start the kernel tries to delete the oldest matching dumps beyond that number; `0` (default) deletes nothing. Best effort, not a guaranteed bound: see [Crash dumps](container-and-kubernetes.md#crash-dumps).
 
 ## features
 
@@ -229,19 +234,19 @@ Paths are relative to the root of `chronicle.json`. `[]` denotes each array elem
 - `maxEventsPerPage` — The most events in one page handed to a client reactor or reducer that declared page delivery, on every path.
 - `maxBytesPerSubscriberCall` — The most bytes of event content, and for a reducer of the states it reduces from, handed to a client reactor or reducer that declared page delivery, in one call, on every path.
 - `subscriptionReadyTimeout` — The timeout in seconds to wait for an event store subscription to become ready before returning to the client.
-- `maxRetryAttempts` — The maximum number of retries that can be attempted on a failed observer partition.
+- `maxRetryAttempts` — The maximum number of retries that can be attempted on a failed observer partition. Default `10`; `0` turns off this attempt limit only: the observer quarantine thresholds below still apply. These settings govern reactors, reducers and projections; webhooks read `webhooks.retry` instead, which has its own defaults. The limit counts per retry budget: a retry that fails at a later event than the previous one, or clearing the partition's quarantine, starts a new budget, so only a partition that keeps failing at the same event uses it up and is quarantined.
 - `backoffDelay` — The delay for attempting to retry a failed partition in seconds.
 - `exponentialBackoffDelayFactor` — The retry delay exponential factor.
 - `maximumBackoffDelay` — The max delay time in seconds for retrying a failed partition.
-- `backoffScheduleSeconds` — The webhook retry delays in seconds.
-- `retryBudget` — The webhook retry budget from the first attempt since quarantine was cleared.
-- `quarantineOnFailedPartitionCount` — The threshold for quarantining an observer based on the number of failed partitions.
-- `quarantineOnFailedPartitionPercentage` — The threshold for quarantining an observer based on the percentage of failed partitions.
+- `backoffScheduleSeconds` — The webhook retry delays in seconds. Used by webhooks only, from `webhooks.retry`.
+- `retryBudget` — The webhook retry budget from the first attempt since quarantine was cleared. Used by webhooks only, from `webhooks.retry`.
+- `quarantineOnFailedPartitionCount` — The threshold for quarantining an observer based on the number of failed partitions. Default `0`: never quarantine the observer on this count. A partition whose last attempt timed out is not counted.
+- `quarantineOnFailedPartitionPercentage` — The threshold for quarantining an observer based on the share of failed partitions, written as a fraction (`0.5` is half). Default `0`: never quarantine the observer on this share. The share is not of every partition the observer has processed: failed partitions are counted as for `quarantineOnFailedPartitionCount`, and divided by the distinct partitions that are failing now or are among the last 100 that failed and recovered.
 - `definitionEvolution` — The policy for evolving read models when a projection or reducer definition changes: `Automatic`, `PartialOnly` or `Manual`.
 - `generationPromotion` — The promotion gate for projection generations.
 - `deploymentConditionGracePeriod` — How long the deployment condition must hold before promotion.
 - `pendingGenerationAlertAfter` — How long a generation may remain pending before an alert is raised.
-- `replayOnDefinitionChange` — Whether reactors and webhooks should automatically replay when their definition changes.
+- `replayOnDefinitionChange` — Whether reactors and webhooks should automatically replay when their definition changes. Default `false`: a changed reactor or webhook does not replay; the development images set `true`. Projection and reducer changes follow `definitionEvolution` instead.
 - `watchdogInterval` — The interval in seconds between watchdog checks on each observer.
 - `stallWindow` — How long an observer's position must stay put while events it observes are waiting, and the end of the event sequence keeps advancing, before its measured progress is reported as stalled.
 - `idleDeactivationAfter` — How many seconds an observer that has no subscription and no pending work stays resident before it is released.
@@ -375,6 +380,8 @@ Each entry is keyed by the full observer key `<observer id>#<event store>#<names
 - `allowSystemAssigned` — Whether an empty client id may use the system-assigned identity or the workload identity environment default.
 
 ## webhooks.retry
+
+The retry, parking and quarantine policy for webhooks. It has the same settings as `observers` but is read independently of it, with its own defaults: `maxRetryAttempts` `0` (no attempt limit; `retryBudget` bounds the retries instead), `quarantineOnFailedPartitionCount` `5` and `quarantineOnFailedPartitionPercentage` `0.5`. For a webhook, only quarantined partitions count towards those two thresholds.
 
 - `maxConcurrentPartitions` — The upper bound on how many job steps run in parallel.
 - `maxConcurrentRegistrations` — The maximum number of gRPC reactor and reducer registrations running concurrently on a silo.

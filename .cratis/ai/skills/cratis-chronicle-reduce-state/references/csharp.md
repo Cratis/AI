@@ -90,6 +90,8 @@ public class AccountBalanceReducer : IReducerFor<AccountBalance>
 
 Same rules as above, except that methods are instance methods, the class may take constructor dependencies, and a method returning bare `Task` removes the instance. A model built by an `IReducerFor<T>` must not also declare static `Reduce` methods.
 
+One read model per reducer class. A non-generic class that implements `IReducerFor<>` for two read models, including through a base class, fails default discovery with `TypeMustImplementOnlyOneReducer`; discovery skips generic classes. Analyzer CHR0057 reports the same shape at build time, inherited interfaces included. Split it into one reducer class per read model.
+
 ## Redacted events
 
 When an event is redacted, a reducer class that handles its type can also handle `EventRedacted` (`Cratis.Chronicle.Events`) to sanitize the derived state, or return `null` to remove it:
@@ -127,7 +129,7 @@ public record AccountBalance(decimal Balance, int RejectedWithdrawals) { /* Redu
 
 For an ordinary typed read use `var balance = await eventStore.ReadModels.GetInstanceById<AccountBalance>("account-1");`. The same call reads a materialized reducer or folds a passive reducer on demand. Handle missing state.
 
-Use it for state read to make a decision (`cratis-chronicle-protect-decision`) or read rarely. It costs an event read per call and does not create a queryable collection. For explicit reconstruction:
+Use it for state that is read rarely or must be current when read. It costs an event read per call and does not create a queryable collection. A passive read does not guard a later append: another writer can append between the read and the write. When the state gates a write, read it as a decision read (`cratis-chronicle-protect-decision`). Check `eventStore.GetDecisionReads().Admit<AccountBalance>()` first and act on `IsAdmitted` and `Reason`. Refusals include a reducer that observes another sequence than the event log, filters its events, is a separate reducer class with a constructor dependency other than `ILogger<T>`, handles more than one generation of an event type, or is asked for a single stream; the list is not exhaustive. On refusal, do not fall back to the unguarded read. Guard a history read only when the append targets the same sequence that read covered, because the concurrency check runs against the sequence being appended to. Otherwise use a constraint, and only one that actually expresses the invariant (`cratis-chronicle-constrain-append`). For explicit reconstruction:
 
 ```csharp
 var reducers = eventStore.Reducers;

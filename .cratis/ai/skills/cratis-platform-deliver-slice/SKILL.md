@@ -19,8 +19,8 @@ description: Use when implementing one accepted slice by hand in a Cratis applic
 ## What a slice is
 
 A slice is one behaviour of the event model delivered as one vertical unit: the backend that decides or
-serves it, the specifications that prove it, and any client or screen that uses it. Its type decides
-what you build.
+serves it, the specifications that prove it, and any client or screen that uses it. Its type, chosen
+in the model (`cratis-modeling-design-event-model`), decides what you build.
 
 | Type | At runtime | You build | Skills |
 | --- | --- | --- | --- |
@@ -54,7 +54,8 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
   earlier batches can stay committed after a later failure; verify what committed before retrying.
 - **Read model.** Projections and reducers are observers. They update the stored read model after the
   append, so a query made immediately afterwards can return older state. An observable query pushes the
-  change to an open screen when it lands.
+  change to an open screen when it lands. What each kind of reader can rely on after a write is in
+  [eventual consistency](references/eventual-consistency.md).
 - **Reactor.** It runs after commit and can receive the same event again. Report unexpected handler
   or follow-up failures so the observer can recover, and make effects idempotent for redelivery and
   replay. Follow-up commands go through the same authorization and validation as a caller's; see Reactions
@@ -104,9 +105,13 @@ compilation when the SDK needs them.
    follow the order in your language reference. **Gate:** the generated commands and queries match
    the backend's names and shapes; run the SDK's drift check where available.
 4. **Frontend, if present.** Submit the command once and show the state from the query rather than also
-   inserting the row into local state. Wire the screen using the project's stack (`cratis-arc-react-bind-slice`
-   for React) and register it in its composition page and route. **Gate:** applicable frontend lint and
-   build checks pass, plus frontend specifications where screen behaviour changed.
+   inserting the row into local state; the one exception, a gesture that must show its result in the same
+   frame, is in `cratis-arc-react-bind-slice`, `references/typescript-instant-feedback.md`. Wire the screen
+   using the project's stack. For React (`cratis-arc-react-bind-slice`): export the screen from the slice
+   folder, mount it in the feature's composition page, and add a route for the feature only when it has
+   none yet, as with a new feature or one getting its first screen. Where each React file goes is in that
+   skill's `references/typescript-structure.md`. Another stack follows its own language reference. **Gate:** applicable
+   frontend lint and build checks pass, plus frontend specifications where screen behaviour changed.
 5. **See it work.** In the bound running application, exercise the slice once with fresh data as an
    authorized caller. Check exact appends for a State Change, fresh query results for a State View, and
    the start-up check below for a reactor. If the slice has a live screen, observe the change without
@@ -128,8 +133,9 @@ its SDK does not support.
   slice sit together or mirror the same path, as Layout in your language reference shows.
 - Shared concept — an identifier or value type that several slices use lives at feature level, not inside
   one slice.
-- Composition page — the feature page that mounts each slice's screen and its route; it is the only code
-  that knows every slice of the feature.
+- Composition page (React) — the feature page that mounts each slice's screen; it is the only code that
+  knows every slice of the feature, and the feature, not the slice, has the route. Another stack places
+  screens and routes as its own language reference shows.
 
 **Deciding (State Change)**
 

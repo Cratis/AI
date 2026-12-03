@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using Anthropic;
 using Anthropic.Core;
 using Cratis.AI.Common;
@@ -165,57 +166,6 @@ public static class AIChatClientFactory
             _ => null,
         };
 
-    static IChatClient AnthropicChat(string modelId, AIProviderApiKey apiKey)
-    {
-        // A subscription token never reaches the Messages API SDK - it authenticates only through
-        // the Claude Code CLI transport (Providers.Anthropic.ClaudeCodeChatClient), which shells
-        // out to the unmodified official `claude` binary per call rather than forging CLI identity
-        // headers onto a raw Messages request.
-        if (AnthropicCredential.IsOAuthToken(apiKey))
-        {
-            return new ClaudeCodeChatClient(new ClaudeCodeStreamingProcess(), AnthropicCredential.Normalize(apiKey), modelId) { UseVendorDefaults = true };
-        }
-
-        // AnthropicClient's own disposal is handed to the IChatClient wrapper AsIChatClient()
-        // returns - the caller disposes the returned client, not this one, exactly as Studio's
-        // own original code already assumed. CA2000 cannot trace ownership through the wrapping
-        // extension method, so it reads this as a leak; it is not one.
-#pragma warning disable CA2000
-        return new TemperatureOmittingChatClient(
-            new AnthropicClient(new ClientOptions
-            {
-                ApiKey = AnthropicCredential.Normalize(apiKey).Value,
-            }).AsIChatClient(),
-            modelId);
-#pragma warning restore CA2000
-    }
-
-    static TemperatureOmittingChatClient OpenAIChat(string modelId, ApiKeyCredential credential, Uri? endpoint)
-    {
-        var chatCompletions = new OpenAI.Chat.ChatClient(
-            modelId,
-            credential,
-            new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout }).AsIChatClient();
-
-        // ForOpenAI returns a delegating client that owns and disposes the fallback client.
-#pragma warning disable CA2000
-        var fallback = new ResponsesFallbackChatClient(chatCompletions, () => OpenAIResponses(modelId, credential, endpoint));
-#pragma warning restore CA2000
-        return TemperatureOmittingChatClient.ForOpenAI(fallback, modelId);
-    }
-
-    // The Responses client is marked experimental by the OpenAI SDK, and is the only API a model that reasons will serve
-    // function tools over; ResponsesFallbackChatClient builds it only when a model has said so.
-#pragma warning disable OPENAI001
-    static IChatClient OpenAIResponses(string modelId, ApiKeyCredential credential, Uri? endpoint) =>
-        new OpenAI.Responses.ResponsesClient(
-            credential,
-            endpoint is null ? new OpenAI.Responses.ResponsesClientOptions { NetworkTimeout = _networkTimeout } : new OpenAI.Responses.ResponsesClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout })
-            .AsIChatClient(modelId);
-#pragma warning restore OPENAI001
-
-    static bool HasValue(Cratis.Concepts.ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
-
     /// <summary>
     /// Normalizes an Azure OpenAI resource endpoint to the versioned base URL the OpenAI SDK's
     /// Azure-compatible client needs.
@@ -252,4 +202,88 @@ public static class AIChatClientFactory
 
         return alreadyNamesVersion ? normalized : $"{normalized}/v1";
     }
+
+    /// <summary>Builds an Anthropic Messages SDK client with the supplied checked HTTP transport when guarded.</summary>
+    /// <param name="modelId">The model to use.</param>
+    /// <param name="apiKey">The provider's credential.</param>
+    /// <param name="http">The checked transport, or null to use the existing SDK behavior.</param>
+    /// <returns>The SDK chat client.</returns>
+    internal static TemperatureOmittingChatClient AnthropicSdkChat(string modelId, AIProviderApiKey apiKey, HttpClient? http = null)
+    {
+        var options = http is null
+            ? new ClientOptions { ApiKey = AnthropicCredential.Normalize(apiKey).Value }
+            : new ClientOptions
+            {
+                ApiKey = AnthropicCredential.Normalize(apiKey).Value,
+                AuthToken = null,
+                BaseUrl = ClaudeCodeCompletion.VendorOrigin.GetLeftPart(UriPartial.Authority),
+                HttpClient = http
+            };
+
+        // AnthropicClient's own disposal is handed to the IChatClient wrapper AsIChatClient()
+        // returns - the caller disposes the returned client, not this one, exactly as Studio's
+        // own original code already assumed. CA2000 cannot trace ownership through the wrapping
+        // extension method, so it reads this as a leak; it is not one.
+#pragma warning disable CA2000
+        return new TemperatureOmittingChatClient(
+            new AnthropicClient(options).AsIChatClient(),
+            modelId);
+#pragma warning restore CA2000
+    }
+
+    /// <summary>Builds an OpenAI chat SDK client and its Responses fallback with the same checked transport.</summary>
+    /// <param name="modelId">The model to use.</param>
+    /// <param name="credential">The provider's credential.</param>
+    /// <param name="endpoint">The vendor endpoint, or null for the public API default.</param>
+    /// <param name="transport">The checked transport, or null to keep the SDK's default.</param>
+    /// <returns>The chat client.</returns>
+    internal static TemperatureOmittingChatClient OpenAIChat(string modelId, ApiKeyCredential credential, Uri? endpoint, HttpClientPipelineTransport? transport = null)
+    {
+        var options = new OpenAIClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout };
+        if (transport is not null)
+        {
+            options.Transport = transport;
+        }
+
+        var chatCompletions = new OpenAI.Chat.ChatClient(modelId, credential, options).AsIChatClient();
+
+        // ForOpenAI returns a delegating client that owns and disposes the fallback client.
+#pragma warning disable CA2000
+        var fallback = new ResponsesFallbackChatClient(chatCompletions, () => OpenAIResponses(modelId, credential, endpoint, transport));
+#pragma warning restore CA2000
+        return TemperatureOmittingChatClient.ForOpenAI(fallback, modelId);
+    }
+
+    static IChatClient AnthropicChat(string modelId, AIProviderApiKey apiKey)
+    {
+        // A subscription token never reaches the Messages API SDK - it authenticates only through
+        // the Claude Code CLI transport (Providers.Anthropic.ClaudeCodeChatClient), which shells
+        // out to the unmodified official `claude` binary per call rather than forging CLI identity
+        // headers onto a raw Messages request.
+        if (AnthropicCredential.IsOAuthToken(apiKey))
+        {
+            return new ClaudeCodeChatClient(new ClaudeCodeStreamingProcess(), AnthropicCredential.Normalize(apiKey), modelId) { UseVendorDefaults = true };
+        }
+
+        return AnthropicSdkChat(modelId, apiKey);
+    }
+
+    // The Responses client is marked experimental by the OpenAI SDK, and is the only API a model that reasons will serve
+    // function tools over; ResponsesFallbackChatClient builds it only when a model has said so.
+#pragma warning disable OPENAI001
+    static IChatClient OpenAIResponses(string modelId, ApiKeyCredential credential, Uri? endpoint, HttpClientPipelineTransport? transport)
+    {
+        var options = endpoint is null
+            ? new OpenAI.Responses.ResponsesClientOptions { NetworkTimeout = _networkTimeout }
+            : new OpenAI.Responses.ResponsesClientOptions { Endpoint = endpoint, NetworkTimeout = _networkTimeout };
+        if (transport is not null)
+        {
+            options.Transport = transport;
+        }
+
+        return new OpenAI.Responses.ResponsesClient(credential, options).AsIChatClient(modelId);
+    }
+#pragma warning restore OPENAI001
+
+    static bool HasValue(Cratis.Concepts.ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
 }

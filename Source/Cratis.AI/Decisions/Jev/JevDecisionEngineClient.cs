@@ -49,6 +49,9 @@ public class JevDecisionEngineClient(
     /// <inheritdoc/>
     public DecisionEngineType Type => DecisionEngineType.Jev;
 
+    /// <summary>Gets the client factory restricted to deployment-owned engine origins, if opted in.</summary>
+    internal Func<Uri, HttpClient>? CheckedEngineClient { get; init; }
+
     /// <inheritdoc/>
     public async Task<DecisionEngineAnswers> Decide(
         IReadOnlyList<DecisionRequest> requests,
@@ -194,7 +197,9 @@ public class JevDecisionEngineClient(
         }
 
         var endpoint = string.IsNullOrWhiteSpace(connection.Endpoint.Value) ? JevDefaults.Endpoint.Value : connection.Endpoint.Value;
-        var client = httpClientFactory.CreateClient(HttpClientName);
+        var client = CheckedEngineClient is null
+            ? httpClientFactory.CreateClient(HttpClientName)
+            : CheckedEngineClient(new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/"));
         client.BaseAddress = new Uri(endpoint.EndsWith('/') ? endpoint : endpoint + "/");
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", connection.ApiKey.Value);
 

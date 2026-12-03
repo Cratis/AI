@@ -6,10 +6,14 @@ Arc React (`@cratis/arc.react`, on top of `@cratis/arc`) is the only frontend bi
 
 Read the one that matches the task:
 
-- [Host setup](typescript-host.md): packages, compiler settings, the entry point, provider order, request configuration and headers per transport, observable transport, startup globals (Polling timing, the snapshot-query HTTP method), slice and application context.
-- [Query hooks](typescript-queries.md): the result-state order, arguments and refresh, `when`, sorting, paging, raw hooks with a deadline, refreshing after a write, Suspense, change streams and one busy flag for several queries.
+- [Where frontend files go](typescript-structure.md): read when adding a screen, slice or feature, or when a screen grows: placement, screen names, exports, the composition page.
+- [Routes, layout and menu](typescript-navigation.md): read when adding a route, the shell, a menu entry or a record screen addressed by URL.
+- [Host setup](typescript-host.md): packages, compiler settings, the entry point, provider order, the development proxy, build and lint, request configuration and headers per transport, observable transport, startup globals (Polling timing, the snapshot-query HTTP method), slice and application context.
+- [Query hooks](typescript-queries.md): the result-state order, arguments and refresh, `when`, changing arguments and debounced filters, sorting, paging, raw hooks with a deadline, refreshing after a write, Suspense, change streams, one busy flag for several queries and what happens when the live connection drops.
 - [Commands](typescript-commands.md): executing an action, classifying a refusal (including guarded reads), editing against a baseline, the "save anyway" severity flow, validating without executing, `CommandScope` and commands outside React.
-- [Identity and availability](typescript-identity.md): the current user, typed identity details, role gates, sign-in, sign-out and account switch, and availability gates.
+- [Identity and availability](typescript-identity.md): the current user, typed identity details, role gates, sign-in, sign-out and account switch, sign-out and tenant switching behind Cratis AuthProxy, identity outside React, and availability gates.
+- [UI language](typescript-localization.md): read when the screens need more than one language, a language selector, or translated validation text.
+- [Instant feedback](typescript-instant-feedback.md): edge case; read only when a gesture (drag, paste, canvas) must show its result before the read model has it.
 
 ## Generated metadata
 

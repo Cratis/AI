@@ -5,6 +5,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 
 namespace Cratis.AI.Providers.UsageReporting;
 
@@ -27,11 +28,17 @@ public class AnthropicUsageReporting(IHttpClientFactory httpClientFactory, TimeP
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.Anthropic;
 
+    /// <summary>Gets the host egress authority, when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public async Task<AIProviderUsageData> ReportFor(ConfiguredAIProvider provider)
     {
         var startingAt = timeProvider.GetUtcNow().AddDays(-30).ToString("yyyy-MM-ddT00:00:00Z", CultureInfo.InvariantCulture);
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = Egress?.CreateClient(
+            new Uri("https://api.anthropic.com"),
+            Egress.SlotFor(provider.Id.Value.ToString("D"), provider.Type, CredentialPurpose.Usage, CredentialKind.ApiKey),
+            hasCredential: !string.IsNullOrWhiteSpace(provider.UsageApiKey.Value)) ?? httpClientFactory.CreateClient();
 
         var usage = await ReadUsage(httpClient, provider, startingAt);
         var costs = await ReadCosts(httpClient, provider, startingAt);

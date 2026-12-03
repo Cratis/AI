@@ -10,6 +10,7 @@
 - Maps keyed by an object
 - Geospatial values
 - Custom converters
+- Selecting a property with a callback
 - Failures
 
 How `@cratis/fundamentals` turns JSON into class instances and back: field metadata, the value types it ships, polymorphic members, maps keyed by an object and geospatial shapes.
@@ -94,6 +95,7 @@ Never compare these with `===`: two instances with the same value are different 
 - **`Guid.equals(other)`** compares canonical text: a `Guid` is used as-is, any other argument is converted with `toString()`, so GUID text matches and non-GUID text returns `false`. It throws on `null` or `undefined`, so guard nullable values first. The parameter is typed `object`, so turn text you hold into a `Guid` with `Guid.as(text)` (or declare a typed `@field(Guid)` member) before comparing. `Guid.as` and `Guid.parse` throw on non-GUID text, so check untrusted text with `Guid.isGuid` first.
 - **`TimeSpan` components and totals:** `days`, `hours`, `minutes`, `seconds` (and `milliseconds`, `microseconds`, `nanoseconds`) are components: `hours` is 0 to 23 and whole days sit in `days`. Components other than `days` are unsigned, so read the sign from `ticks` or a total. `ticks`, `totalDays`, `totalHours`, `totalMinutes`, `totalSeconds` and the other totals are signed aggregates, so compare and threshold on them. `parse` rejects hours above 23 and minutes or seconds above 59, so a duration of a day or more is written with a day part (`1.02:30:00`).
 - **`TimeSpan` fields are plain and writable:** assigning one recalculates nothing, and the text (`toString()`, `toJSON()`) is formatted from `ticks`. Build a changed duration by parsing new text, never by assigning a field.
+- **A value type of your own:** `IEquatable` (exported from `@cratis/fundamentals`) declares `equals(other: object): boolean`; `Guid` implements it. Implement it on a value type of your own that needs value equality. Nothing calls `equals` for you: `===`, `Array.includes`, `Set`, `Map` and `ValueMap` do not use it, so call it explicitly.
 
 ## Polymorphic members
 
@@ -196,6 +198,37 @@ JsonSerializer.registerConverter(new MoneyJsonConverter());
 ```
 
 A converter is chosen by exact type, and registering one for a type that already has one replaces it. Converters for the value types and geospatial shapes above are registered already. A concept is never offered to a converter: it is unwrapped to its value first.
+
+## Selecting a property with a callback
+
+Edge case, for a component or helper of your own that lets the caller name a field. Default to a string when the path is fixed.
+
+`PropertyAccessor<T>` is the type of a callback from an instance to one of its properties: `(instance: T) => any`. It checks the property names the caller writes, not the property's type. To learn which property the callback reads, call it with a proxy and read the path from the handler:
+
+```typescript
+import { PropertyPathResolverProxyHandler } from '@cratis/fundamentals';
+import type { PropertyAccessor } from '@cratis/fundamentals';
+
+interface Customer {
+    name: string;
+}
+
+interface Invoice {
+    customer: Customer;
+}
+
+export function pathOf<T>(accessor: PropertyAccessor<T>): string {
+    const handler = new PropertyPathResolverProxyHandler();
+    accessor(new Proxy({}, handler) as T);
+    return handler.path;
+}
+
+pathOf<Invoice>(invoice => invoice.customer.name); // 'customer.name'
+```
+
+- `handler.path` is the dotted path, `handler.segments` the names in order and `handler.property` the first name (`customer` above); take the last entry of `segments` for the leaf name.
+- Create a new handler for every callback: segments accumulate on the handler.
+- The callback must be a plain chain of property reads. The proxy holds no values, so a callback that computes, calls a method or branches on a value does not give a usable path.
 
 ## Failures
 

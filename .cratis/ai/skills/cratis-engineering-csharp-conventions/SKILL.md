@@ -25,6 +25,8 @@ Example names are illustrative.
 4. Put expected outcomes in the signature; throw a named domain exception for an invariant breach or unrecoverable fault. Log through generated structured messages on the consuming type's logger. If both logging-container and static-class naming diagnostics apply, use the escalation in Logging; no compliant name satisfies both.
 5. Document the public contract and verify a warning-free Release build for every declared target and passing affected specifications. Stop and report if applying a convention would break a published contract, such as renaming a public type or changing an event or concept shape.
 
+In C#, read `references/csharp-fundamentals-helpers.md` when about to write a small utility (exception messages, casing, correlation, async gates, reflection, JSON nodes) or when unsure whether a `Cratis.Fundamentals` helper belongs in application code.
+
 Use `cratis-platform-deliver-slice` for end-to-end slice placement, `cratis-fundamentals-concept` for typed domain values, `cratis-fundamentals-type-discovery` for discovered sets, `cratis-fundamentals-telemetry` for generated metrics and spans, or `cratis-observability` for service-wide observability.
 
 ## Capability catalog

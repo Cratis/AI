@@ -107,7 +107,7 @@ These commands outside `cratis chronicle` set the target, set up the tool and co
 | `cratis context set-value <key> <value>` | local | Change one value of the active context |
 | `cratis context rename <old> <new>`, `context delete <name>` | local | Rename or remove a saved context |
 | `cratis version` | read | Inventory: the CLI, Screenplay and server versions, the server commit and newer releases. Its `compatible` field only means the server answered, and it exits 0 when the server is unreachable; gate a deployment with `check-release` |
-| `cratis get-started` | read | Show the active context, its authentication state, whether the server is reachable, and starter commands; `-o json` reports `canConnect` |
+| `cratis get-started` | read | Show the active context, its authentication state, whether connection setup succeeded, and starter commands; `-o json` reports that as `canConnect`. A guide, not a health check: `canConnect: true` does not prove the server answered, and it exits 0 when setup fails (4 only when the CLI would reuse a matching saved login whose token is unusable: missing, without a readable expiry, expired, or expiring within a minute), and with no CLI configuration it exits 0 with setup instructions (`-o json` returns only `configured: false`) |
 | `cratis llm-context` | read | Print the command catalog with each command's flags, `effect` and `requiresConfirmation` (`--schema` prints its JSON Schema) |
 | `cratis init` | local | Write `CHRONICLE.md` and configure the project's AI tools. `--tool claude`, `copilot`, `cursor`, `windsurf` or `pi` targets one tool instead of detecting them; `--force` overwrites existing files; `--no-commands` skips slash commands and prompt files; `--no-context` leaves the tool's instruction file alone; `--refresh` only re-captures the catalog snapshot |
 | `cratis completions bash`, `zsh`, `fish`, `powershell` | read | Print that shell's completion script to stdout |
@@ -122,6 +122,6 @@ These commands outside `cratis chronicle` set the target, set up the tool and co
 - **Reading results:** [Inspection results](references/inspection.md) covers output formats, every exit code, which command answers which question, and the `diagnose` readiness gate.
 - **Release gate or model comparison:** [Recovery outcomes and comparison](references/recovery-and-comparison.md) covers `check-release` before a deploy and the read-only Screenplay namespace comparison after one.
 - **Authorized recovery:** Check [command effects and write preflight](references/command-effects.md#preflight-for-a-write), then [recovery outcomes](references/recovery-and-comparison.md) for the exact operation. A diagnosis request does not authorize changes. Re-read after an accepted request and verify the actual outcome.
-- **CLI upgrades, templates and managed AI installation:** [Project tooling](references/project-tooling.md) covers `cratis ai install`/`update` in unattended setups and pinning a reviewed corpus revision.
+- **CLI upgrades, templates and managed AI installation:** [Project tooling](references/project-tooling.md) covers what `cratis update` changes and leaves alone, `cratis ai install`/`update` in unattended setups and pinning a reviewed corpus revision.
 
 Leave mutating interactive keys in the terminal Workbench to an operator.

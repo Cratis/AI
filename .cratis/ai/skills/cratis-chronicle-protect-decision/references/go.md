@@ -1,6 +1,14 @@
 # Guard a decision in Go
 
-The Go client's model-based decision reader requires a successful preflight with an exact server **and** protocol match. The current kernel is outside that allowlist. Send the intent to a compatible writer that both decides and commits, or use an explicit history-based guard if it covers every fact. `WithSkipCompatibilityCheck` does not enable model reads. An Arc command reads through the same reader, so the same admission applies there. Names below are illustrative; SDK subpackages are under `github.com/cratis/chronicle.go` (root import `chronicle`).
+## Contents
+
+- Guard a decision made from source history
+- Model reads on a preflight-admitted deployment only
+- Arc command decisions
+- Diagnose refusal versus conflict
+- Not supported in this SDK
+
+The Go client's model-based decision reader requires a successful preflight with an exact server **and** protocol match, and a model shape that passes admission. The match is an allowlist of exact versions, not a minimum: a newer kernel is refused as well. A read can fail in three distinct ways. Model shape admission runs first, locally and without contacting the server: an inadmissible model returns a `*readmodels.DecisionReadRefused` carrying the model and a reason. An admitted model then needs the connection: a failed preflight returns its own compatibility or transport error. When preflight succeeds but the server and protocol pair is not on the allowlist, the error wraps `chronicle.ErrUnsupported`. Match each with `errors.As` or `errors.Is`; do not treat them as one condition. The current kernel is outside that allowlist. Send the intent to a compatible writer that both decides and commits, or use an explicit history-based guard if it covers every fact. `WithSkipCompatibilityCheck` does not enable model reads. An Arc command reads through the same reader, so the same admission applies there. Names below are illustrative; SDK subpackages are under `github.com/cratis/chronicle.go` (root import `chronicle`).
 
 ## Guard a decision made from source history
 

@@ -94,20 +94,22 @@ Pass the selection as dialog input: `useDialog<TResponse, TInput>(EditOperator)`
 
 - [Fields](typescript-fields.md): every field with an example, nested data, custom fields and generated forms.
 - [Command dialogs and steppers](typescript-commanddialog.md): transforms, confirmation, submitting through `formRef`, step rules, steppers and their parts, controlled visibility and the dialog footer.
-- [Inline CommandForm](typescript-commandform.md): the inline form, `formRef.execute()` and its result contract, form context operations, validation freshness, display customization and shared defaults.
+- [Inline CommandForm](typescript-commandform.md): the inline form, `formRef.execute()` and its result contract, form context operations, computed displays, dependent dropdowns, autosave, validation freshness, display customization and shared defaults.
 
 ## Avoid
 
 - Putting `CommandForm` inside a container; the container already is the form. To generate fields inside one, use `AutoCommandFields`.
 - Executing a second command from a close or click handler; put caller-owned effects in `onSuccess`.
 - Calling `formRef.current?.execute()` on a standalone `CommandStepper`; it reaches the inner form and skips the stepper's transform and `confirmBeforeExecute`. Use the stepper's Submit. (On `CommandDialog` and `StepperCommandDialog` it runs the dialog's own submission.)
-- Required values known to the caller in `onBeforeExecute`; validation runs before it, so they belong in `initialValues`.
+- Required values known to the caller in `onBeforeExecute`; a dialog or stepper keeps Submit disabled while the form is invalid, and that gate is evaluated before the transform runs (the command's own validation at execution runs after it), so they belong in `initialValues`.
 - Returning a spread copy (`{ ...command }`) from `onBeforeExecute`; mutate and return the instance you receive.
 - Constructing the `initialValues` object inline when it holds a fresh `Guid.create()`; capture it once with `useState`.
+- Calling the generated command's `use()` (or `useCommand`) for the command a form already edits; that is a second instance and it can submit different values from those on screen. Read and submit through the form: see [Inline CommandForm](typescript-commandform.md), "Extend the form".
+- Passing a command instance, or a spread of one, as `initialValues`; spreading a generated command does not copy its properties. Pass a plain object of values.
 
 ## When it goes off the usual path
 
-- **Server-translated rule messages:** send the locale through `<Arc httpHeadersCallback={() => ({ 'Accept-Language': locale })}>` and make the backend honor it. Rule messages name the affected member so they land beside the field. Client-side messages and dialog labels are not translated by this.
+- **UI language and translated validation text:** see `cratis-arc-react-bind-slice`, `references/typescript-localization.md`. Do not send `Accept-Language` yourself.
 - **Initial focus or Enter safety:** see `cratis-components-accessibility`.
 - **Choosing a control or runtime-defined fields:** see `cratis-components-choose-control` and `cratis-components-edit-schema-data`.
 - **Shared confirmation and busy dialogs:** see `cratis-components-coordinate-feedback`.

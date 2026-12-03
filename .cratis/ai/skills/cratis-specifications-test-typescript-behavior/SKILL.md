@@ -63,7 +63,7 @@ The syntax for every item is in your language reference.
 
 ### Runner and discovery
 
-- **Package or workspace test project**: use the owning configuration so the existing environment and setup apply.
+- **Package or workspace test project**: use the owning configuration so the existing environment and setup apply; in a workspace, run the owning package's test script from its folder when that script starts the runner, or the configured root runner with a project or path filter when the package has none. Read the script before passing it a filter: only a script that forwards its arguments to the runner accepts one.
 - **Global or imported suite functions**: match neighboring specs; binding these functions is independent of file discovery.
 - **Include and exclude patterns**: use the configured single-file form for one outcome or a directory for several; check extensions, suffixes, and fixture exclusions separately.
 - **Environment**: use the project's default; select a file-level environment only when that file needs browser facilities.
@@ -72,6 +72,7 @@ The syntax for every item is in your language reference.
 - **Spec type configuration**: include the declarations for the assertions and any globals the project uses; runtime setup alone does not declare types.
 - **File isolation**: keep files isolated when mocking imports, so one file cannot depend on a module evaluation from another.
 - **Focused run**: select the owning project and the file or folder; check the collected cases when filtering by name.
+- **Coverage exclusions**: keep spec folders, build output, and declaration files out of the coverage report.
 
 ### Structure
 
