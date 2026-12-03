@@ -478,6 +478,16 @@ function directory_operand(w,    path) {
     if (path !~ /^\//) path = ENVIRON["GS_CWD_FALLBACK"] "/" path
     return system("test -d " shell_quote(path)) == 0
 }
+# Only probe a literal directory operand of a simple command, not shell-generated paths.
+function token_directory(w,    path, leaf) {
+    if (filter_compound || nwrap || qi != 1 || w !~ /^[A-Za-z0-9_.\/-]+$/) return 0
+    path = w; sub(/\/+$/, "", path); leaf = base(path)
+    if (!token_name(leaf) || token_ok(tolower(path), leaf)) return 0
+    if (w !~ /^\// && (ENVIRON["GS_CWD"] !~ /^\// || ncd != 1 || cwd_at(1) != ENVIRON["GS_CWD"])) return 0
+    if (!directory_operand(path)) return 0
+    # Bare token directories can themselves be credential stores.
+    return leaf ~ /^\.?tokens?$/ ? 2 : 1
+}
 function metadata_shape(A, M, n,    k, j, c, mk) {
     if (A[1] != "ls" && A[1] != "stat") return 0
     for (k = 1; k <= n; k++) for (j = 1; j <= length(A[k]); j++) {
@@ -510,7 +520,7 @@ function git_metadata(words, count,    subcommand, k, w, ended, summary) {
 # Path-only Git operations do not turn credential vocabulary into a secret filename.
 # Exempt only plain relative paths or one-colon object specs with a simple ref.
 # Never interpret complex Git grammar; keep the original operand for conservative checks.
-function git_path_kind(w, pathspec, repo_only,    parts, count, k, kind, path, allowed, option, directory) {
+function git_path_kind(w, pathspec, repo_only, local_add,    parts, count, k, kind, path, allowed, option, directory, token_dir, source_leaf, plain_path) {
     option = w ~ /^-/
     if (option) {
         kind = sensitive_path(w)
@@ -529,15 +539,21 @@ function git_path_kind(w, pathspec, repo_only,    parts, count, k, kind, path, a
     if (repo_only && !allowed) return "an operand outside the Git path allowlist"
     if (allowed) w = path
     directory = allowed && tolower(base(w)) == "credentials" && tolower(w) !~ /(^|\/)\.aws\/credentials$/ && directory_operand(w)
-    kind = sensitive_path(w)
+    plain_path = !option && w ~ /^[A-Za-z0-9_.\/-]+$/
+    if (local_add && plain_path) token_dir = token_directory(w)
+    kind = sensitive_path(w, token_dir)
     if (kind != "" && !(directory && kind == "a credentials file")) return kind
+    source_leaf = plain_path && (code_file(base(w)) || build_file(base(w)))
     # Inspect every component without guessing where unsupported revision/pathspec syntax ends.
     count = split(w, parts, /[\/:]/)
     for (k = 1; k <= count; k++) {
         if ((k == count && index(w, ":") == 0) || (k < count && tolower(parts[k]) == "credentials")) continue
-        kind = sensitive_path(parts[k])
+        kind = sensitive_path(parts[k], k < count && (source_leaf || token_dir == 1))
+        # Preserve the conservative Git check for non-source content in token directories.
+        if (kind == "a token file" && k < count && plain_path) return "a token directory"
         if (kind != "") return kind
     }
+    if (token_dir == 2) return "a token directory"
     if (!allowed && stem_scan(w, "raw") != "") return "a protected Git operand"
     return ""
 }
@@ -550,7 +566,7 @@ function git_paths(A, M, n,    k, ended, pathspec) {
         if (!ended && A[2] == "diff" && A[k] ~ /^--no-index($|=)/) return 0
         pathspec = ended || A[2] ~ /^(add|checkout|restore|rm|mv)$/
         # Options are checked for sensitive values but are never positional path exemptions.
-        if (git_path_kind(A[k], pathspec, A[k] !~ /^-/) != "") return 0
+        if (git_path_kind(A[k], pathspec, A[k] !~ /^-/, A[2] == "add") != "") return 0
     }
     return 1
 }
@@ -1336,7 +1352,8 @@ function mount_ancestor(w, m, dir,    path, mount, parent, k, paths, count, home
     }
     return 0
 }
-function sensitive_path(w,    l, b, mount, normalized, k) {
+function token_name(b) { return b ~ /(^|[._-])tokens?($|[._-])/ }
+function sensitive_path(w, non_token_file,    l, b, mount, normalized, k) {
     l = tolower(w); b = l; sub(/.*\//, "", b)
     if (l ~ /(^|\/)\.kube\// || b == "kubeconfig" || b ~ /\.kubeconfig$/) return "a kubeconfig"
     # Every name starting with .env stays protected (.env2, .envprod, .envrc.local, .env-prod); only the
@@ -1348,7 +1365,7 @@ function sensitive_path(w,    l, b, mount, normalized, k) {
     # such as Signing.Key.cs are source unless the credential extension is final.
     if (b ~ /\.(pem|p12|pfx)([.]|$)/ || b ~ /\.(key|jks|keystore|kdbx)[.]*$/) return "a key or certificate file"
     if (b == "id_rsa" || b == "id_ed25519" || b == "id_ecdsa" || b == "id_dsa") return "a private key"
-    if (b ~ /(^|[._-])tokens?($|[._-])/ && !code_file(b) && !token_ok(l, b)) return "a token file"
+    if (!non_token_file && token_name(b) && !code_file(b) && !token_ok(l, b)) return "a token file"
     if (b == ".netrc" || b == ".npmrc" || b == ".pgpass" || b == ".pypirc" || b == ".git-credentials") return "a credentials file"
     if (b == "credentials" || b ~ /credential.*\.json([.]|$)/ ||
         b ~ /credentials.*\.(yaml|yml|xml|ini|toml|txt|conf|properties|config)([.]|$)/ ||
@@ -2377,7 +2394,7 @@ function copy_globs_safe(A, s, n, b,    k, w, m, start, patterns, count) {
     }
     return copy_glob_probe(patterns)
 }
-function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended) {
+function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended, m, token_dir) {
     for (k = s + 1; k <= n; k++) if (A[k] ~ /^-./) options = 1
     last = n
     if (b ~ /^(cp|mv|ln)$/ && !options && n == s + 2) last--
@@ -2389,18 +2406,23 @@ function transfer_files(A, s, n, b,    k, last, options, kind, w, eq, off, ended
             if (w !~ /^--/ || !eq) continue
             off = eq
         }
-        kind = operand_kind(A, k, off)
+        m = mask_of(A, k)
+        token_dir = b == "mv" && s == 1 && !off && literal_word(w, m) && !expands(w, m) ? token_directory(w) : 0
+        kind = token_dir ? sensitive_path(w, 1) : operand_kind(A, k, off)
+        if (kind == "" && token_dir == 2) kind = "a token directory"
         if (kind != "") report(b " reads " kind, "name only non-credential source files")
     }
 }
 # Git grep reuses pattern/file separation; ls-files never reaches this content path.
-function git_content(A, s, n,    subcommand, k, w, kind, ended, pathspec) {
+function git_content(A, s, n,    subcommand, k, w, kind, ended, pathspec, m, local_add) {
     subcommand = A[s + 1]
     if (subcommand ~ /^(add|checkout|restore|rm|mv|diff|log|show)$/) {
         for (k = s + 2; k <= n; k++) {
             if (!ended && A[k] == "--") { ended = 1; continue }
             pathspec = ended || subcommand ~ /^(add|checkout|restore|rm|mv)$/
-            kind = git_path_kind(A[k], pathspec)
+            w = A[k]; m = mask_of(A, k)
+            local_add = s == 1 && subcommand == "add" && literal_word(w, m) && !expands(w, m)
+            kind = git_path_kind(w, pathspec, 0, local_add)
             if (kind != "") report("git " subcommand " names " kind, "name only non-credential source files; list filenames with git ls-files")
         }
     }

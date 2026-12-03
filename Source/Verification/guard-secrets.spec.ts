@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { pathWithout } from './fixtures/path-without-tool.ts';
@@ -341,6 +341,66 @@ test('path-only Git operations permit non-secret repository paths in both guards
         `git add ${path}`, `git checkout --theirs -- ${path}`, `git restore -- ${path}`, `git rm -- ${path}`,
         `git mv -- ${path} x.ts`, `git diff -- ${path}`, `git log -- ${path}`, `git show HEAD:${path}`,
     ]).map(command => [BLOCK, command] as [string, string]));
+});
+
+const tokenSpecDirectory = 'Specs/X/Connection/for_X/when_requesting_an_oauth_token';
+const tokenSpecFile = `${tokenSpecDirectory}/and_the_endpoint_responds_directly.cs`;
+const tokenBuildFile = `${tokenSpecDirectory}/Specs.csproj`;
+
+for (const command of [
+    `git add ${tokenSpecFile}`,
+    `cat ${tokenSpecFile}`,
+    `mv ${tokenSpecFile} renamed.cs`,
+    `git add ${tokenBuildFile}`,
+    `git add ${tokenSpecDirectory}`,
+    `git add ${tokenSpecDirectory}/`,
+    `mv ${tokenSpecDirectory} renamed`,
+]) {
+    test(`a token-named spec directory permits ${command}`, () => {
+        const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+        try {
+            mkdirSync(join(cwd, tokenSpecDirectory), { recursive: true });
+            writeFileSync(join(cwd, tokenSpecFile), '');
+            writeFileSync(join(cwd, tokenBuildFile), '');
+            assertVerdicts([[ALLOW, command]], {}, { cwd });
+        } finally { rmSync(cwd, { recursive: true, force: true }); }
+    });
+}
+
+test('token files are refused at the root and inside token-named spec directories', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+    try {
+        const cases: Array<[string, string]> = [];
+        for (const directory of ['.', tokenSpecDirectory]) {
+            mkdirSync(join(cwd, directory, 'x'), { recursive: true });
+            for (const file of ['token', '.token', 'github_token', 'oauth-token.json', 'tokens.txt', 'x/token']) {
+                const path = `${directory}/${file}`;
+                writeFileSync(join(cwd, path), '');
+                cases.push([BLOCK, `git add ${path}`], [BLOCK, `cat ${path}`], [BLOCK, `mv ${path} renamed`]);
+            }
+        }
+        assertVerdicts(cases, {}, { cwd });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('the directory exemption does not allow credential directories or paths that resolve to files', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+    try {
+        mkdirSync(join(cwd, 'tokens'));
+        writeFileSync(join(cwd, 'tokens', 'data.json'), '');
+        mkdirSync(join(cwd, tokenSpecDirectory), { recursive: true });
+        mkdirSync(dirname(join(cwd, 'other', tokenSpecDirectory)), { recursive: true });
+        writeFileSync(join(cwd, 'other', tokenSpecDirectory), '');
+        assertVerdicts([
+            [BLOCK, 'git add tokens/'],
+            [BLOCK, 'git add tokens/data.json'],
+            [BLOCK, 'mv tokens renamed'],
+            [BLOCK, `cd other && git add ${tokenSpecDirectory}`],
+            [BLOCK, `cd other && mv ${tokenSpecDirectory} renamed`],
+            [BLOCK, `git add ${tokenSpecDirectory}/copied.pem.cs`],
+            [BLOCK, `git add ${tokenSpecDirectory}/certificate.pem/spec.cs`],
+        ], {}, { cwd });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
 test('Git option values never receive positional path exemptions', () => {
