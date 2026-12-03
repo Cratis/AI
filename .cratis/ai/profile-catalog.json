@@ -1773,6 +1773,62 @@
       "languages": []
     },
     {
+      "id": "cratis/migrate/arc-22-to-23",
+      "description": "Temporary: move a C# application from Arc 22 to Arc 23; remove when the upgrade is merged.",
+      "composes": [],
+      "availableTargets": [
+        "cratis-migrate-arc-22-to-23"
+      ],
+      "languages": [
+        "csharp"
+      ],
+      "migration": {
+        "product": "arc",
+        "from": 22,
+        "to": 23,
+        "packages": {
+          "nuget": [
+            "Cratis",
+            "Cratis.Arc",
+            "Cratis.Arc.Core",
+            "Cratis.Arc.Chronicle",
+            "Cratis.Arc.Mcp"
+          ],
+          "npm": [
+            "@cratis/arc",
+            "@cratis/arc.react"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cratis/migrate/arc-23-to-24",
+      "description": "Temporary: move a C# or TypeScript application from Arc 23 to Arc 24; remove when the upgrade is merged.",
+      "composes": [],
+      "availableTargets": [
+        "cratis-migrate-arc-23-to-24"
+      ],
+      "languages": [
+        "csharp",
+        "typescript"
+      ],
+      "migration": {
+        "product": "arc",
+        "from": 23,
+        "to": 24,
+        "packages": {
+          "nuget": [
+            "Cratis.Arc",
+            "Cratis",
+            "Cratis.Arc.Availability"
+          ],
+          "npm": [
+            "@cratis/arc"
+          ]
+        }
+      }
+    },
+    {
       "id": "cratis/migrate/arc-24-to-25",
       "description": "Temporary: move a C# application from Arc 24 to Arc 25; remove when the upgrade is merged.",
       "composes": [],
@@ -1793,6 +1849,28 @@
           ],
           "npm": [
             "@cratis/arc"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cratis/migrate/components-3-to-4",
+      "description": "Temporary: move a TypeScript application from Components 3 to Components 4; remove when the upgrade is merged.",
+      "composes": [],
+      "availableTargets": [
+        "cratis-migrate-components-3-to-4"
+      ],
+      "languages": [
+        "typescript"
+      ],
+      "migration": {
+        "product": "components",
+        "from": 3,
+        "to": 4,
+        "packages": {
+          "npm": [
+            "@cratis/components",
+            "@cratis/components.migrator"
           ]
         }
       }

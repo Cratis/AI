@@ -1,6 +1,6 @@
 ---
 name: cratis-components-theme-application
-description: Use when wiring Cratis Components CSS (tokens, structural styles, baseline theme, per-area sheets, Designsystemet bridge), branding or replacing the palette through `--cratis-*` tokens, switching light/dark or theming a subtree, styling component parts, configuring `CratisComponentsProvider` (locale, messages, icons, router, dialog header actions, toaster, overlay container) selecting a renderer adapter, authoring one for another design system, or upgrading an application from the PrimeReact-based Components major (which codemods to run and in what order). Not for keyboard and ARIA semantics (`cratis-components-accessibility`), raising toasts or busy feedback (`cratis-components-coordinate-feedback`), or choosing which control to render (`cratis-components-choose-control`).
+description: Use when wiring Cratis Components CSS (tokens, structural styles, baseline theme, per-area sheets, Designsystemet bridge), branding or replacing the palette through `--cratis-*` tokens, switching light/dark or theming a subtree, styling component parts, configuring `CratisComponentsProvider` (locale, messages, icons, router, dialog header actions, toaster, overlay container) selecting a renderer adapter, or authoring one for another design system. Not for keyboard and ARIA semantics (`cratis-components-accessibility`), raising toasts or busy feedback (`cratis-components-coordinate-feedback`), choosing which control to render (`cratis-components-choose-control`), or upgrading an application across a Components major (`cratis-platform-upgrade-application`).
 compatibility: Requires @cratis/components and a CSS bundler that resolves package imports.
 ---
 
@@ -18,7 +18,9 @@ compatibility: Requires @cratis/components and a CSS bundler that resolves packa
 
 Cratis Components splits appearance into three package stylesheets and one runtime provider. `tokens` declares the semantic `--cratis-*` CSS variables with light defaults. `styles` holds component structure and interaction-state rules. The optional `theme` adds document colors, dark mode, forced-colors values and themed subtrees. `CratisComponentsProvider` carries locale, labels, icons, routing, dialog header actions, the toast region and renderer selection. It loads no CSS. Product styling goes through tokens and stable parts, never through internal markup.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Cratis Components is React-only, so its imports and examples are in the typescript reference whatever SDK the backend uses. Language-neutral references: [tokens](references/tokens.md) (every `--cratis-*` variable), [palette](references/palette.md) (selector blocks for palette overrides), [parts](references/parts.md) (every stable part and its states), [renderer adapters](references/renderer-adapters.md) (adapter coverage and setup), [localization](references/localization.md) (read for UI language, label translations and formats) and [upgrade from the previous major](references/upgrade-from-previous-major.md) (read when the app imports component namespaces from the package root). Names in examples are illustrative.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Cratis Components is React-only, so its imports and examples are in the typescript reference whatever SDK the backend uses. Language-neutral references: [tokens](references/tokens.md) (every `--cratis-*` variable), [palette](references/palette.md) (selector blocks for palette overrides), [parts](references/parts.md) (every stable part and its states), [renderer adapters](references/renderer-adapters.md) (adapter coverage and setup) and [localization](references/localization.md) (read for UI language, label translations and formats). Names in examples are illustrative.
+
+Major upgrades: see `cratis-platform-upgrade-application` for the migration profile.
 
 ## How it works
 
@@ -145,3 +147,4 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - `cratis-components-accessibility`
 - `cratis-components-coordinate-feedback`
 - `cratis-components-choose-control`
+- `cratis-platform-upgrade-application`
