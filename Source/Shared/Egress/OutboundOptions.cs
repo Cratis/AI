@@ -42,7 +42,13 @@ internal sealed class OutboundOptions
             }
 
             var pins = List(entry.GetSection("Destinations")).Select(ReadPin).ToArray();
-            if (((permitsUnlisted || origin.Scheme == "http") && pins.Length == 0) || pins.Distinct().Count() != pins.Length || !entries.TryAdd(origin, pins))
+            var requiresPins = permitsUnlisted || origin.Scheme == "http";
+            if (requiresPins && pins.Length == 0)
+            {
+                throw Invalid();
+            }
+
+            if (pins.Distinct().Count() != pins.Length || !entries.TryAdd(origin, pins))
             {
                 throw Invalid();
             }

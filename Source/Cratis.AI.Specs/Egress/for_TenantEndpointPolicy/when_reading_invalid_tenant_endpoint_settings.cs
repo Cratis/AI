@@ -43,7 +43,7 @@ public class when_reading_invalid_tenant_endpoint_settings : Specification
 
         var egress = new ConfigurationBuilder().AddInMemoryCollection(settings.Select(setting =>
             new KeyValuePair<string, string?>($"Egress:{setting.Key}", setting.Value))).Build().GetSection("Egress");
-        var exception = Catch.Exception(() => new TenantEndpointPolicy(egress, new OutboundOptions(egress.GetSection("AllowedOrigins"))));
+        var exception = Catch.Exception(() => _ = new TenantEndpointPolicy(egress, new OutboundOptions(egress.GetSection("AllowedOrigins"))));
 
         exception.ShouldBeOfExactType<InvalidOperationException>();
     }

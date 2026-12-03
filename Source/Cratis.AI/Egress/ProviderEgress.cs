@@ -100,6 +100,7 @@ internal sealed class ProviderEgress(
     /// <param name="hasCredential">Whether a credential will be used.</param>
     /// <param name="useSdkDeadline">Whether the calling SDK supplies the request deadline.</param>
     /// <returns>The caller-owned client backed by a guarded pool.</returns>
+    /// <exception cref="HttpRequestException">The provider or credential is not allowed at the destination.</exception>
     internal HttpClient CreateClient(ConfiguredAIProvider provider, Uri target, CredentialSlot? slot, bool hasCredential, bool useSdkDeadline = false)
     {
         if (tenants is not { Enabled: true } || origins.IsAllowed(target))
@@ -108,12 +109,13 @@ internal sealed class ProviderEgress(
         }
 
         if (CurrentNamespace() is not { } ns || !tenants.TryApprove(provider, target, ns, out var origin) ||
-            (bindings.Required && hasCredential && !MatchesProviderSlot(slot, ns, provider)))
+            !CanSpendCredential(slot, ns, provider, hasCredential))
         {
             throw new HttpRequestException("The provider request is not allowed by AI egress policy.");
         }
 
         var handler = services.GetRequiredKeyedService<HttpMessageHandler>(OutboundHttpRegistration.TenantProviders);
+
         // Ownership passes to HttpClient. The filter borrows, but never disposes, the shared handler.
 #pragma warning disable CA2000
         var filter = new TenantOriginHandler(this, tenants, origin, ns, provider.Id, provider.Type, handler);
@@ -146,6 +148,9 @@ internal sealed class ProviderEgress(
         return await scope.ServiceProvider.GetRequiredService<IReadModels>().GetInstanceById<ConfiguredAIProvider>((EventSourceId)id);
     }
 
+    bool CanSpendCredential(CredentialSlot? slot, string ns, ConfiguredAIProvider provider, bool hasCredential) =>
+        !bindings.Required || !hasCredential || MatchesProviderSlot(slot, ns, provider);
+
     static bool MatchesProviderSlot(CredentialSlot? slot, string ns, ConfiguredAIProvider provider) =>
         slot is { } value && value.Namespace == ns && value.ProviderId == provider.Id.Value.ToString("D") && value.ProviderType == provider.Type;
 
@@ -167,9 +172,7 @@ internal sealed class ProviderEgress(
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (request.RequestUri is not { } target || !OutboundOrigins.TryParse(target, out var requested) || requested != origin ||
-                egress.CurrentNamespace() != ns || await egress.FindProviderForRefresh(id) is not { } stored ||
-                stored.Type != type || !policy.TryApprove(stored, target, ns, out _))
+            if (request.RequestUri is not { } target || !MatchesScope(target) || !await StillApproved(target))
             {
                 throw new HttpRequestException("The provider request is not allowed by AI egress policy.");
             }
@@ -190,6 +193,12 @@ internal sealed class ProviderEgress(
 
             base.Dispose(disposing);
         }
+
+        bool MatchesScope(Uri target) =>
+            OutboundOrigins.TryParse(target, out var requested) && requested == origin && egress.CurrentNamespace() == ns;
+
+        async Task<bool> StillApproved(Uri target) =>
+            await egress.FindProviderForRefresh(id) is { } stored && stored.Type == type && policy.TryApprove(stored, target, ns, out _);
     }
 
     sealed class ExactOriginHandler(OutboundOrigins origin, HttpMessageHandler sharedHandler) : HttpMessageHandler

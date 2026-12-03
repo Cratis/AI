@@ -17,6 +17,6 @@ public class when_connecting_to_an_unlisted_tenant_origin : an_outbound_host
         var failure = await Catch.Exception(() => client.SendAsync(request, TestContext.Current.CancellationToken));
 
         failure.ShouldBeOfExactType<HttpRequestException>();
-        Connected.ShouldEqual(new[] { new IPEndPoint(PublicAddress, 443) });
+        Connected.Single().ShouldEqual(new IPEndPoint(PublicAddress, 443));
     }
 }

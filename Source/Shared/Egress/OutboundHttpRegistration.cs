@@ -119,9 +119,7 @@ internal static class OutboundHttpRegistration
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (!options.TryGetDestinations(request.RequestUri, out var origin, out _) ||
-                (requireApproval && (!request.Options.TryGetValue(ApprovedOrigin, out var approved) || approved != origin)) ||
-                request.Headers.Contains("Host") || request.Version > HttpVersion.Version20)
+            if (!IsAllowed(request) || request.Headers.Contains("Host") || request.Version > HttpVersion.Version20)
             {
                 throw new HttpRequestException("AI egress request is not allowed.");
             }
@@ -137,5 +135,12 @@ internal static class OutboundHttpRegistration
 
         protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>
             throw new NotSupportedException("AI egress requires asynchronous sending.");
+
+        bool IsAllowed(HttpRequestMessage request) =>
+            options.TryGetDestinations(request.RequestUri, out var origin, out _) &&
+            (!requireApproval || HasApproval(request, origin));
+
+        static bool HasApproval(HttpRequestMessage request, OutboundOrigins origin) =>
+            request.Options.TryGetValue(ApprovedOrigin, out var approved) && approved == origin;
     }
 }

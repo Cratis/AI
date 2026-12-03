@@ -17,7 +17,7 @@ public class when_a_tenant_origin_rebinds : an_outbound_host
         await Send();
 
         Resolved.Count.ShouldEqual(2);
-        Connected.ShouldEqual(new[] { new IPEndPoint(PublicAddress, 443) });
+        Connected.Single().ShouldEqual(new IPEndPoint(PublicAddress, 443));
 
         async Task Send()
         {

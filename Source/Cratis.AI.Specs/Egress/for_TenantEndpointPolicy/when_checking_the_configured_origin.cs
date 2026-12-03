@@ -35,7 +35,14 @@ public class when_checking_the_configured_origin : Specification
         _policy.TryApprove(Provider(AIProviderType.OpenAICompatible, endpoint), target, "org-a", out var origin).ShouldBeTrue();
         _policy.Destinations.TryGetDestinations(target, out var destination, out var pins).ShouldBeTrue();
         destination.ShouldEqual(origin);
-        pins.ShouldEqual(pin is null ? [] : new[] { IPNetwork.Parse(pin) });
+        if (pin is null)
+        {
+            pins.Length.ShouldEqual(0);
+        }
+        else
+        {
+            pins.Single().ShouldEqual(IPNetwork.Parse(pin));
+        }
     }
 
     [Theory]
