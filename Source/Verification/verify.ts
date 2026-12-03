@@ -106,7 +106,7 @@ function migrationIdentityProblems(profile: CatalogProfile): string[] {
     const [, product, from, to] = parts;
     const { migration } = profile;
     const problems: string[] = [];
-    if (migration === undefined) return [`Migration profile '${profile.id}' requires migration metadata.`];
+    if (migration === undefined || migration === null || typeof migration !== 'object') return [`Migration profile '${profile.id}' requires migration metadata.`];
     if (migration.product !== product || migration.from !== Number(from) || migration.to !== Number(to)) problems.push(`Migration profile '${profile.id}' has migration metadata that disagrees with its id.`);
     if (Number(to) <= Number(from)) problems.push(`Migration profile '${profile.id}' must move to a later major than it starts from.`);
     if (profile.availableTargets?.length !== 1 || profile.availableTargets[0] !== `${migrationSkillPrefix}${product}-${from}-to-${to}`) problems.push(`Migration profile '${profile.id}' must target exactly '${migrationSkillPrefix}${product}-${from}-to-${to}'.`);

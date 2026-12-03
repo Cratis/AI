@@ -158,6 +158,7 @@ describe('verify corpus', () => {
 
     const migrationDefects: Array<[string, (files: Record<string, string | undefined>) => void, RegExp]> = [
         ['a malformed migration profile id', editMigration({ id: 'cratis/migrate/arc-24' }), /must be named cratis\/migrate/],
+        ['null migration metadata', editMigration({ migration: null }), /requires migration metadata/],
         ['migration metadata that disagrees with the id', editMigration({ migration: { product: 'arc', from: 23, to: 25 } }), /metadata that disagrees with its id/],
         ['a migration that does not move to a later major', editMigration({ id: 'cratis/migrate/arc-25-to-25', availableTargets: ['cratis-migrate-arc-25-to-25'], migration: { product: 'arc', from: 25, to: 25 } }), /later major/],
         ['a migration profile that composes another profile', editMigration({ composes: ['cratis/application'] }), /must not compose/],
