@@ -4,6 +4,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 
 namespace Cratis.AI.Providers.UsageReporting;
 
@@ -25,11 +26,17 @@ public class OpenAIUsageReporting(IHttpClientFactory httpClientFactory, TimeProv
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.OpenAI;
 
+    /// <summary>Gets the host egress authority, when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public async Task<AIProviderUsageData> ReportFor(ConfiguredAIProvider provider)
     {
         var startTime = timeProvider.GetUtcNow().AddDays(-30).ToUnixTimeSeconds();
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = Egress?.CreateClient(
+            new Uri("https://api.openai.com"),
+            Egress.SlotFor(provider.Id.Value.ToString("D"), provider.Type, CredentialPurpose.Usage, CredentialKind.ApiKey),
+            hasCredential: !string.IsNullOrWhiteSpace(provider.UsageApiKey.Value)) ?? httpClientFactory.CreateClient();
 
         var usage = await ReadUsage(httpClient, provider, startTime);
         var costs = await ReadCosts(httpClient, provider, startTime);

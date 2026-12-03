@@ -3,6 +3,7 @@
 
 using System.Text;
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers.OpenAI;
 using Microsoft.Extensions.Options;
 
@@ -29,6 +30,9 @@ public class ChatGPTSubscriptionCapacity(IHttpClientFactory httpClientFactory, T
     public const string UsageUrl = "https://chatgpt.com/backend-api/wham/usage";
 
     const string AuthClaim = "https://api.openai.com/auth";
+
+    /// <summary>Gets the host egress authority, when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
 
     /// <summary>
     /// Reads the usage windows out of ChatGPT's usage response - <c>rate_limit.primary_window</c> and
@@ -68,7 +72,7 @@ public class ChatGPTSubscriptionCapacity(IHttpClientFactory httpClientFactory, T
             headers.Add(new("ChatGPT-Account-Id", accountId));
         }
 
-        var response = await CapacityRequests.Get(httpClientFactory, UsageUrl, headers, options.Value.CapacityReportTimeout, cancellationToken);
+        var response = await CapacityRequests.Get(() => Egress?.CreateClient(new Uri(UsageUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(), UsageUrl, headers, options.Value.CapacityReportTimeout, cancellationToken);
         return response.Succeeded
             ? AIProviderCapacityReport.Subscription(Parse(response.Body, timeProvider.GetUtcNow()))
             : AIProviderCapacityReport.Unavailable(response.Describe("ChatGPT"));

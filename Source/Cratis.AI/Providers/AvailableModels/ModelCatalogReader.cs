@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -38,16 +39,39 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
 {
     static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>Gets the host egress authority when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
-    public async Task<IEnumerable<ModelName>> Read(string url, IEnumerable<KeyValuePair<string, string>> headers)
+    public Task<IEnumerable<ModelName>> Read(string url, IEnumerable<KeyValuePair<string, string>> headers) =>
+        ReadFor(url, headers, null);
+
+    /// <summary>Reads a catalog using the provider slot when binding is enabled.</summary>
+    /// <param name="url">The catalog address.</param>
+    /// <param name="headers">The headers sent to the catalog.</param>
+    /// <param name="provider">The configured provider, if known.</param>
+    /// <returns>The vendor model names.</returns>
+    /// <exception cref="ModelCatalogUnavailable">The catalog was not accessible.</exception>
+    internal async Task<IEnumerable<ModelName>> ReadFor(string url, IEnumerable<KeyValuePair<string, string>> headers, ConfiguredAIProvider? provider)
     {
+        var display = Egress is null ? url : "the configured provider";
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            var sendHeaders = Egress is null ? headers : headers.ToArray();
+            var slot = Egress is null || provider is null
+                ? null
+                : Egress.SlotFor(
+                    provider.Id.Value.ToString("D"),
+                    provider.Type,
+                    CredentialPurpose.Listing,
+                    provider.Type == AIProviderType.Copilot ? CredentialKind.Subscription : CredentialKind.ApiKey);
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(new Uri(url), slot, hasCredential: sendHeaders.Any());
             httpClient.Timeout = _timeout;
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            foreach (var header in headers)
+            foreach (var header in sendHeaders)
             {
                 request.Headers.TryAddWithoutValidation(header.Key, header.Value);
             }
@@ -55,8 +79,8 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             using var response = await httpClient.SendAsync(request);
             if (!response.IsSuccessStatusCode)
             {
-                logger.CatalogAnsweredWithStatus(url, (int)response.StatusCode);
-                throw new ModelCatalogUnavailable(url, (int)response.StatusCode);
+                logger.CatalogAnsweredWithStatus(display, (int)response.StatusCode);
+                throw new ModelCatalogUnavailable(display, (int)response.StatusCode);
             }
 
             var catalog = JsonSerializer.Deserialize<Catalog>(
@@ -74,8 +98,8 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             or InvalidOperationException
             or UriFormatException)
         {
-            logger.CouldNotReadCatalog(exception, url);
-            throw new ModelCatalogUnavailable(url, exception);
+            logger.CouldNotReadCatalog(exception, display);
+            throw new ModelCatalogUnavailable(display, exception);
         }
     }
 

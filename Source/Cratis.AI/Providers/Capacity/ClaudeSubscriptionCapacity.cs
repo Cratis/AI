@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers.Anthropic;
 using Microsoft.Extensions.Options;
 
@@ -61,6 +62,9 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
         ("seven_day_sonnet", UsageWindowKind.Weekly, "Weekly (Sonnet)"),
     ];
 
+    /// <summary>Gets the host egress authority, when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <summary>
     /// Reads the usage windows out of Claude's usage response, where <c>utilization</c> is a percentage.
     /// </summary>
@@ -119,7 +123,7 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
     {
         var token = AnthropicCredential.Normalize(provider.ApiKey).Value;
         var response = await CapacityRequests.Get(
-            httpClientFactory,
+            () => Egress?.CreateClient(new Uri(UsageUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
             UsageUrl,
             [new("Authorization", $"Bearer {token}"), new("anthropic-beta", "oauth-2025-04-20")],
             options.Value.CapacityReportTimeout,
@@ -131,11 +135,11 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
         }
 
         return response.Status == System.Net.HttpStatusCode.Forbidden
-            ? await ReportFromHeaders(token, cancellationToken)
+            ? await ReportFromHeaders(token, provider, cancellationToken)
             : AIProviderCapacityReport.Unavailable(response.Describe("Claude"));
     }
 
-    async Task<AIProviderCapacityReport> ReportFromHeaders(string token, CancellationToken cancellationToken)
+    async Task<AIProviderCapacityReport> ReportFromHeaders(string token, ConfiguredAIProvider provider, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, MessagesUrl)
         {
@@ -150,7 +154,11 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
 
         // A subscription over its limit answers the probe 429 - with the same headers, which is exactly when they
         // matter most - so the windows are read whatever the status.
-        var (status, _, headers) = await CapacityRequests.Send(httpClientFactory, request, options.Value.CapacityReportTimeout, cancellationToken);
+        var (status, _, headers) = await CapacityRequests.Send(
+            () => Egress?.CreateClient(new Uri(MessagesUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
+            request,
+            options.Value.CapacityReportTimeout,
+            cancellationToken);
         var windows = ParseHeaders(headers);
         return windows.Count > 0
             ? AIProviderCapacityReport.Subscription(windows)

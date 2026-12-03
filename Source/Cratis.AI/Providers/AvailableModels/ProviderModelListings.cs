@@ -50,7 +50,7 @@ public class AnthropicModelListing(IModelCatalogReader reader) : ICanListAvailab
         try
         {
             var headers = AnthropicCredential.HeadersFor(credential).Append(new("anthropic-version", ApiVersion));
-            return await reader.Read("https://api.anthropic.com/v1/models?limit=100", headers);
+            return await ProviderCatalogs.Read(reader, provider, "https://api.anthropic.com/v1/models?limit=100", headers);
         }
         catch (ModelCatalogUnavailable exception) when (subscriptionToken)
         {
@@ -74,7 +74,7 @@ public class OpenAIModelListing(IModelCatalogReader reader) : ICanListAvailableM
     /// <inheritdoc/>
     public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider) =>
         ProviderCatalogs.HasValue(provider.ApiKey)
-            ? reader.Read("https://api.openai.com/v1/models", [ProviderCatalogs.Bearer(provider.ApiKey)])
+            ? ProviderCatalogs.Read(reader, provider, "https://api.openai.com/v1/models", [ProviderCatalogs.Bearer(provider.ApiKey)])
             : throw new ModelCatalogUnavailable("OpenAI", "the provider has no credential to ask with");
 }
 
@@ -118,7 +118,9 @@ public class ZAIModelListing(IModelCatalogReader reader) : ICanListAvailableMode
     /// <inheritdoc/>
     public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider) =>
         ProviderCatalogs.HasValue(provider.Endpoint) && ProviderCatalogs.HasValue(provider.ApiKey)
-            ? reader.Read(
+            ? ProviderCatalogs.Read(
+                reader,
+                provider,
                 $"{provider.Endpoint.Value.TrimEnd('/')}/v1/models",
                 [new("x-api-key", provider.ApiKey.ForUse()), new("anthropic-version", ApiVersion)])
             : throw new ModelCatalogUnavailable("Z.ai", "the provider has no endpoint and credential to ask with");
@@ -140,7 +142,7 @@ public class AzureOpenAIModelListing(IModelCatalogReader reader) : ICanListAvail
     /// <inheritdoc/>
     public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider) =>
         ProviderCatalogs.HasValue(provider.ApiKey) && ProviderCatalogs.HasValue(provider.Endpoint)
-            ? reader.Read($"{provider.Endpoint.Value.TrimEnd('/')}/openai/deployments?api-version={ApiVersion}", [new("api-key", provider.ApiKey.ForUse())])
+            ? ProviderCatalogs.Read(reader, provider, $"{provider.Endpoint.Value.TrimEnd('/')}/openai/deployments?api-version={ApiVersion}", [new("api-key", provider.ApiKey.ForUse())])
             : throw new ModelCatalogUnavailable("Azure OpenAI", "the provider has no endpoint and credential to ask with");
 }
 
@@ -159,7 +161,9 @@ public class OpenAICompatibleModelListing(IModelCatalogReader reader) : ICanList
     /// <inheritdoc/>
     public Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider) =>
         ProviderCatalogs.HasValue(provider.Endpoint)
-            ? reader.Read(
+            ? ProviderCatalogs.Read(
+                reader,
+                provider,
                 $"{ProviderCatalogs.OpenAICompatibleBase(provider.Endpoint)}/models",
                 ProviderCatalogs.HasValue(provider.ApiKey) ? [ProviderCatalogs.Bearer(provider.ApiKey)] : [])
             : throw new ModelCatalogUnavailable("the gateway", "the provider has no endpoint to ask at");
@@ -170,6 +174,15 @@ public class OpenAICompatibleModelListing(IModelCatalogReader reader) : ICanList
 /// </summary>
 static class ProviderCatalogs
 {
+    /// <summary>Preserves the provider slot when using the guarded catalog reader.</summary>
+    /// <param name="reader">The catalog reader registered by the host.</param>
+    /// <param name="provider">The provider whose models are being listed.</param>
+    /// <param name="url">The vendor catalog URI.</param>
+    /// <param name="headers">The headers sent to the catalog.</param>
+    /// <returns>The vendor model names.</returns>
+    public static Task<IEnumerable<ModelName>> Read(IModelCatalogReader reader, ConfiguredAIProvider provider, string url, IEnumerable<KeyValuePair<string, string>> headers) =>
+        reader is ModelCatalogReader { Egress: not null } builtIn ? builtIn.ReadFor(url, headers, provider) : reader.Read(url, headers);
+
     /// <summary>
     /// Whether a concept value carries anything to authenticate or address with.
     /// </summary>

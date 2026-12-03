@@ -3,6 +3,7 @@
 
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -41,8 +42,19 @@ public class CopilotApiTokens(IHttpClientFactory httpClientFactory, ILogger<Copi
 {
     const string ExchangeUrl = "https://api.github.com/copilot_internal/v2/token";
 
+    /// <summary>Gets the guarded provider authority, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
-    public async Task<string?> Exchange(AIProviderApiKey apiKey, CancellationToken cancellationToken = default)
+    public Task<string?> Exchange(AIProviderApiKey apiKey, CancellationToken cancellationToken = default) =>
+        ExchangeFor(apiKey, null, cancellationToken);
+
+    /// <summary>Exchanges a stored GitHub credential in its approved provider slot.</summary>
+    /// <param name="apiKey">The stored GitHub credential.</param>
+    /// <param name="provider">The provider that owns the credential, if known.</param>
+    /// <param name="cancellationToken">Cancels the exchange.</param>
+    /// <returns>A Copilot API token, or null if the exchange was refused.</returns>
+    internal async Task<string?> ExchangeFor(AIProviderApiKey apiKey, ConfiguredAIProvider? provider, CancellationToken cancellationToken = default)
     {
         var credential = CopilotCredential.AccessTokenFor(apiKey);
         if (string.IsNullOrWhiteSpace(credential))
@@ -52,7 +64,9 @@ public class CopilotApiTokens(IHttpClientFactory httpClientFactory, ILogger<Copi
 
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(new Uri(ExchangeUrl), provider is null ? null : Egress.SlotFor(provider, CredentialPurpose.Exchange), hasCredential: true);
             httpClient.Timeout = TimeSpan.FromSeconds(10);
 
             using var request = new HttpRequestMessage(HttpMethod.Get, ExchangeUrl);

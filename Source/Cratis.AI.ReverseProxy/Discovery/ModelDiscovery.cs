@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.ReverseProxy.Endpoints;
 using Cratis.AI.ReverseProxy.Protocols;
 
@@ -14,6 +15,9 @@ namespace Cratis.AI.ReverseProxy.Discovery;
 /// <param name="client">The <see cref="HttpClient"/> to probe with. Give it a short timeout.</param>
 public class ModelDiscovery(HttpClient client)
 {
+    /// <summary>Whether the probe client is configured for checked egress.</summary>
+    internal bool Guarded { get; init; }
+
     /// <summary>
     /// Probes a backend.
     /// </summary>
@@ -23,12 +27,18 @@ public class ModelDiscovery(HttpClient client)
     /// <returns>What was found.</returns>
     public async Task<DiscoveryResult> Probe(string baseUrl, string apiKey, CancellationToken cancellationToken)
     {
+        if (Guarded && (!Uri.TryCreate(ModelEndpoint.NormalizeBaseAddress(baseUrl), UriKind.Absolute, out var candidate) ||
+            !OutboundOrigins.TryParse(candidate, out _)))
+        {
+            return DiscoveryResult.Unreachable("The backend address is not allowed by AI egress policy");
+        }
+
         if (!Uri.TryCreate(ModelEndpoint.NormalizeBaseAddress(baseUrl), UriKind.Absolute, out var root) || root.Scheme is not ("http" or "https"))
         {
             return DiscoveryResult.Unreachable($"'{baseUrl}' is not an http or https address");
         }
 
-        return await new ModelDiscoveryProbe(client).Probe(root, apiKey, cancellationToken);
+        return await new ModelDiscoveryProbe(client) { Guarded = Guarded }.Probe(root, apiKey, cancellationToken);
     }
 
     /// <summary>
