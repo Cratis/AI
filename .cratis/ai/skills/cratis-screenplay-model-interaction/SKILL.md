@@ -1,6 +1,7 @@
 ---
 name: cratis-screenplay-model-interaction
 description: Use when modeling a Screenplay UI - screens over queries and commands, forms, toolbars, navigation, interactions, behaviors, templates, layouts, outlets, UI profiles, design systems, themes, sample data and strings. Not for command, event or query shape (cratis-screenplay-declare-slice), audience gates (cratis-screenplay-availability) or React implementation (cratis-arc-react-bind-slice).
+license: LICENSE
 compatibility: Requires the Screenplay CLI.
 ---
 
@@ -45,11 +46,13 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 
 ## Default path
 
-1. Put the list screen in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, a `table` with its columns, and `on row-click navigate to <Detail> by <key>`.
+Plan the flow first: [Screen design](references/screen-design.md).
+
+1. Put the list screen in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, a `table` with columns, and `on row-click navigate to <Detail> by <key>`.
 2. For a command that needs no selection (create), add `action <Command> for screen` with a `label`.
 3. Put the item action on the list. Use `presentation placement "row-menu"` so the one table supplies the row without triggering navigation. Put a keyed query and a read-only `summary` on the detail screen.
 4. Add a `form` only for what the defaults get wrong, such as labels or opening the new item after submit.
-5. Compile, inspect the UI contract, and check ESM admission (see Tools and SDK surfaces). Check the list-to-detail navigation and run each action in the intended renderer.
+5. Compile, inspect the UI contract, and check ESM admission. Check the list-to-detail navigation and run each action in the intended renderer.
 
 ```play
 module Facilities
@@ -81,25 +84,25 @@ module Facilities
           field location label "Location"
 ```
 
-`ReportFault` returns `id`, so `with id from id` in `on submit` reads the new identifier.
+`ReportFault` returns `id`; `with id from id` in `on submit` reads it.
 
 ## Capability catalog
 
 ### Screens and data
 
-- `screen <Name>` — declared in a slice (owned) or at document, module or feature level (free, reusable).
+- `screen <Name>` — owned by a slice, or free at document, module or feature level.
 - `title "…"|$strings.<key>`; `description "…"` (one per screen).
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
 - `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. An unadopted screen is design-only (`PLAY1164`); an unprovided need warns (`PLAY1155`).
 - Name resolution runs inside-out (slice, feature, module, document). Qualify with a trailing scope (`Queue.All`) when ambiguous.
-- `sketch|mockup|image <path>` — authoring visuals kept beside the model, never executed.
+- `sketch|mockup|image <path>` — authoring visuals beside the model, never executed.
 - `file <path>` — an external file realizes the whole screen; a fenced `react|typescript|html|csharp` block in a section or slot realizes that part inline.
 
 ### Actions and subjects
 
-- `action <Command> [for item|screen]` — offer a command; children: `label "…"`, `with <input> from <binding>`, `navigate to <Screen>` (after success).
+- `action <Command> [for item|screen]` — offer a command; children: `label "…"`, `with <input> from <binding>`, `navigate to <Screen>`.
 - `presentation <key> "…"` — renderer hints for a plain `action <Command> for item`. With `placement "row-menu"`, Stage moves the action into each row’s menu only if the composed screen has exactly one table. Otherwise it stays inline and needs one selected row.
 - `action "<label>" [for item|screen]` + `when <cond> execute <Command>` (with nested `with`) … + `otherwise hidden` | `otherwise execute <Command>` — a guarded action; at most one `navigate to`.
 - Conditions: `item.<path>` `== != > >= < <= contains` or `starts with` a literal, combined with `and`, `or` and parentheses.
@@ -127,7 +130,7 @@ module Facilities
 
 ### Forms
 
-Use [Decision inputs](references/decision-inputs.md) to separate user input from server-owned values.
+[Decision inputs](references/decision-inputs.md) separates user input from server-owned values.
 
 - `form <Name> for <Command>` (module level) — found through the action that runs the command.
 - `description "…"`; `generation auto` (fields generated from command metadata) | `generation manual` (the authored fields are the contract).
@@ -167,23 +170,24 @@ See [Shell and design](references/shell-and-data.md) for the shell skeleton, `ar
 
 ### Profiles, design, sample data and strings
 
-See [Localized strings](references/localized-strings.md) for companion file rules.
+Companion file rules: [Localized strings](references/localized-strings.md).
 
 - `ui profile <Name>` (top level; several allowed) — `target platform`, `target size compact|regular|expanded`, `theme`, `root template [blueprint <Bp>] <Name> [version "<range>"]` with `option <n> <v>`, `identity` (`name`, `logo initials|icon|image`, `show name`), `appearance` → `color scheme light|dark|system`, `new screens use template …`, `packages` (in priority order, `core` as fallback), `icons` and `sample data` (`active <Pack>`, `shape <S> maps to <ReadModel>`, `bind <ReadModel> to <Pack>`). A screen never names a profile.
 - `design system <Name>` (top level, once) — `modes`, `default theme` (required), `tokens` by category (color, space, size, radius, border, shadow, font, type, motion, opacity, z), `components` with `parts`, `variant` and `state`, `words` (`voice`, `naming`) and `rules contrast <part> on <part> at least <ratio>`.
 - `theme <Name>` (top level) — `implements <DesignSystem>`, `compatible with <Package>`, `palette`, `values`, and per-mode blocks. Every color token needs a value in every mode. A profile's theme must implement the design system.
 - `sample data <Name>` (top level) — `title`, `locale`, and `shape <ReadModel>` with `row` and `<field> = <literal>` (nested rows for collections). Activate it from a profile.
-- `<base>.<locale>.strings` companion files with `key = "value"` — use `$strings.<key>` for screen and section titles, labels (action, column, summary field, form field, contribution), toolbar button titles, notify and confirm messages, and validation messages.
+- `<base>.<locale>.strings` companion files with `key = "value"` — use `$strings.<key>` for screen and section titles, labels (action, column, summary field, form field, contribution), toolbar button titles, notify, confirm and validation messages.
 
 ### Tools and SDK surfaces
 
 - `screenplay <root>` — compile; `screenplay export <root> --format ui [--scope <scope>] --output screens.json` — export the source UI contract.
-- `screenplay export <root> --screens [--scope <scope>] --output model.esm.json` — admit screens into ESM (the default export format); `--screens` is ESM-only. Both accept module, nested feature or slice scopes.
+- `screenplay export <root> --screens [--scope <scope>] --output model.esm.json` — admit screens into ESM (the default export format); `--screens` is ESM-only. Both take module, nested feature or slice scopes.
 - MCP `read-workspace`: `view: "ui-contract"` reads the source contract; `view: "executable-model"` needs `screens: true` to admit screens. `ui-profiles` reads shell, design system and themes; optionally select `name`.
 - In-process UI-contract and admission APIs and Stage query performer bodies are C#-only.
-- Studio Design: read the active catalogue and template set, then use checked edits or offer choices without applying them. See [Design in Studio](references/shell-and-data.md) for the operation catalog and refusal workflow.
+- Studio Design: read the active catalogue and template set, then use checked edits or offer choices without applying them. Operation catalog and refusal workflow: [Design in Studio](references/shell-and-data.md).
 
 ## References and hand-offs
 
 - Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-- Command, query and read-model shape: `cratis-screenplay-declare-slice`. Audience gates: `cratis-screenplay-availability` (a module gate covers its forms, screens, commands and queries). Stage output: `cratis-stage-render-slice`. Implementing the accepted screen: `cratis-arc-react-bind-slice`.
+- Command, query and read-model shape: `cratis-screenplay-declare-slice`. Audience gates: `cratis-screenplay-availability` (a module gate covers its forms, screens, commands and queries). Stage output: `cratis-stage-render-slice`. React implementation: `cratis-arc-react-bind-slice`.
+- Read [provenance](references/provenance.md) when checking attribution.

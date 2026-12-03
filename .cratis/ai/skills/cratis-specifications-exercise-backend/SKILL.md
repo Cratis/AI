@@ -210,3 +210,5 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - `references/csharp-colocated.md`: read when a C# application project compiles its specs beside its slices instead of in a separate spec project (project setup, Release exclusion, how to run them).
 
 Python has no Cratis application SDK or testing kit: write the spec in the service that owns the command, query or event, and reach that behavior from Python only through the service's HTTP API.
+
+Read [provenance](references/provenance.md) when checking attribution.

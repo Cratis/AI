@@ -1,6 +1,7 @@
 ---
 name: cratis-modeling-discover-timeline
 description: Use when a business request, story, workshop or document package must become an agreed, ordered timeline of triggers, actors, facts, views and owned open questions before slices are designed, including capturing it on a Studio brainstorming board. Not for cutting an agreed timeline into slices (use cratis-modeling-design-event-model), for behaviour that already runs in code (use cratis-modeling-trace-existing-behavior) or for a screen recording (use cratis-screenplay-recover-intent).
+license: LICENSE
 ---
 
 # Discover the business timeline
@@ -144,7 +145,9 @@ and the open branches. For example:
 > collection" on the repair status page, and the clerk records *bike collected* when she picks it up.
 > Open: what happens if Mia does not answer the quote within three days? (owner: shop manager)
 
-Ask the decision owner which parts they confirm. Batch the remaining questions. Use the discovery
+When work passes between several roles, first retell it as numbered sentences
+([Retelling the story](references/story-retelling.md)). Ask the decision owner which parts they confirm.
+Batch the remaining questions. Use the discovery
 questions reference when a missing decision would change the story. Leave disputed branches open. If you
 are asked to proceed provisionally, name the assumptions and what is still unaccepted. A draft, or your
 own judgement, is not agreement.
@@ -272,8 +275,11 @@ Off the default path; use them once a model exists.
 ## References
 
 - [Discovery questions](references/discovery-questions.md): the questions to ask for each kind of missing
-  decision.
+  decision, which question fits which step, and how to pace a round. Read it before you send questions.
+- [Retelling the story](references/story-retelling.md): read it when work passes between roles, when a
+  branch may be a separate story, or when an outside party hands something over.
 - [Group and document intake](references/group-and-document-intake.md): workshop roles and rounds, and
   the fact ledger for document packages.
 - [Discovery in Studio](references/studio.md): every brainstorming board operation with its MCP tool or
   command, region order, handover, chats and agents, guided and voice modeling, and import.
+- Read [provenance](references/provenance.md) when checking attribution.
