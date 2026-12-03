@@ -2,11 +2,14 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Net;
+using System.Text;
 using Cratis.AI.Configuration;
+using Cratis.AI.Conversations;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Anthropic;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle.ReadModels;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,7 +29,14 @@ public class a_guarded_provider : Specification
     protected Uri? SeenUri { get; private set; }
     protected bool SawApproval { get; private set; }
 
-    void Establish() => Tenant.Current.Returns((TenantId)Namespace);
+    protected static StringContent Json(string body) => new(body, Encoding.UTF8, "application/json");
+
+    protected async Task<ChatResponse> Complete(Func<HttpResponseMessage> respond)
+    {
+        await using var services = Services(respond: _ => respond());
+        using var client = (await services.GetRequiredService<IProviderChatClientFactory>().Create(Provider, "fixture"))!;
+        return await client.GetResponseAsync([new(ChatRole.User, "hello")], cancellationToken: TestContext.Current.CancellationToken);
+    }
 
     protected async Task<Exception?> Send(ServiceProvider services, bool hasCredential = true, string? slot = "correct", Action? beforeSend = null)
     {
@@ -97,6 +107,8 @@ public class a_guarded_provider : Specification
     }
 
     protected void Store(ConfiguredAIProvider provider) => ReadModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)Provider.Id).Returns(provider);
+
+    void Establish() => Tenant.Current.Returns((TenantId)Namespace);
 
     sealed class VendorStub(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler
     {
