@@ -30,7 +30,7 @@ public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCo
 
     /// <inheritdoc/>
     public Task<LanguageModelResult> Complete(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CancellationToken cancellationToken) =>
-        CompleteFor(prompt, credential, model, effort, null, cancellationToken);
+        CompleteFor(AIProviderType.Anthropic, prompt, credential, model, effort, null, cancellationToken);
 
     /// <inheritdoc/>
     public void Dispose() => _slot.Dispose();
@@ -71,6 +71,7 @@ public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCo
     }
 
     /// <summary>Runs a completion with the trusted origin binding for a provider slot.</summary>
+    /// <param name="providerType">The type of the provider record the credential belongs to.</param>
     /// <param name="prompt">The prompt for Claude.</param>
     /// <param name="credential">The subscription credential sent only to the child.</param>
     /// <param name="model">The configured model.</param>
@@ -78,11 +79,11 @@ public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCo
     /// <param name="slot">The credential slot resolved from the provider and tenant.</param>
     /// <param name="cancellationToken">Cancels the operation and child.</param>
     /// <returns>The completion or a refusal before launch.</returns>
-    internal async Task<LanguageModelResult> CompleteFor(string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CredentialSlot? slot, CancellationToken cancellationToken)
+    internal async Task<LanguageModelResult> CompleteFor(AIProviderType providerType, string prompt, AIProviderApiKey credential, ModelName model, Effort effort, CredentialSlot? slot, CancellationToken cancellationToken)
     {
         try
         {
-            Egress?.RequireSubprocess(AIProviderType.Anthropic, VendorOrigin, slot);
+            Egress?.RequireSubprocess(providerType, VendorOrigin, slot);
         }
         catch (HttpRequestException error)
         {

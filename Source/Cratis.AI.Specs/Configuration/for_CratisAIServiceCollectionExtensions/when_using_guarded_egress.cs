@@ -106,8 +106,9 @@ public class when_using_guarded_egress : Specification
     [InlineData(false, true, false, true, true)]
     [InlineData(false, false, false, true, false)]
     [InlineData(false, true, true, true, true)]
+    [InlineData(false, true, false, true, false, AIProviderType.OpenAI)]
     public async Task should_only_launch_a_child_for_an_approved_origin_with_isolation_or_an_exemption(
-        bool streaming, bool approvedOrigin, bool isolated, bool exempt, bool shouldStart)
+        bool streaming, bool approvedOrigin, bool isolated, bool exempt, bool shouldStart, AIProviderType providerType = AIProviderType.Anthropic)
     {
         var settings = new Dictionary<string, string?>
         {
@@ -133,7 +134,7 @@ public class when_using_guarded_egress : Specification
             .AddSingleton(streamingProcess).AddSingleton(completionProcess)
             .AddCratisAI(ai => ai.WithGuardedEgress(configuration));
         await using var services = registrations.BuildServiceProvider();
-        var provider = new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "sk-ant-oat01-fixture");
+        var provider = new ConfiguredAIProvider(Guid.NewGuid(), providerType, "sk-ant-oat01-fixture");
         var cancellation = TestContext.Current.CancellationToken;
 
         if (streaming)
