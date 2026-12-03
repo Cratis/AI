@@ -1,7 +1,5 @@
 # C#: what the connected client gives you
 
-Names are illustrative.
-
 ## Contents
 
 - Services you can inject
@@ -10,6 +8,8 @@ Names are illustrative.
 - Connection failures
 - Artifact discovery and registration failures
 - Federation management
+
+Names are illustrative.
 
 ## Services you can inject
 
@@ -52,6 +52,17 @@ Every appended event records who caused it, the operation it belongs to and the 
 - **Keep `Subject` stable.** It identifies the actor; `Name` is only for display. When a person's name changes, call `await store.Identities.Rename(subject, newName)`: existing events and read models show the new name because they refer to the identity, not a copy.
 - **Correlation:** one ID per logical operation, read from `ICorrelationIdAccessor.Current` (`Cratis.Execution`). To start a new one for a background job, register `new CorrelationIdAccessor()` yourself with `configure: b => b.WithCorrelationIdAccessor(accessor)` and call `accessor.Modify(CorrelationId.New())` at the start of the job; the value flows with the async call.
 - **Causation:** an ASP.NET Core request (its route) and an Arc command are recorded for you. For your own unit of work use `using var scope = client.CausationManager.BeginScope("ImportBatch", properties)`; disposing it removes the link. `Add(type, properties)` leaves the link on the chain for every later append in the same flow, so prefer the scope. `properties` is an `IDictionary<string, string>`: never put secrets or personal data in it.
+- **Reading who caused an event:** `GetMetadataAt` returns `CausedBy` as a `ResolvedIdentity` (`Subject`, `Name`, `UserName`, `Resolution`, `OnBehalfOf`). The name is looked up at read time, so a rename shows on the next read, also for events appended before it. `OnBehalfOf` is the next link of the chain and is resolved separately. Check `Resolution` (`IdentityResolution` in `Cratis.Chronicle.EventSequences`) before showing a name:
+
+  | `Resolution` | Meaning | `Name` |
+  | --- | --- | --- |
+  | `Resolved` | The identity exists and has a display name | The current name |
+  | `NameUnavailable` | The identity exists but its display name is empty | `null` |
+  | `Missing` | The stored identity no longer resolves | `null` |
+  | `NotSet` | No identity was recorded | `null` |
+  | `System` | Chronicle's own system identity | `null` |
+
+  The read never substitutes the subject for a name it cannot give: choose your own placeholder for a `null` name. A `Resolved` name is whatever was recorded, and that can itself equal the subject, for example when a caller was recorded without a display name, so do not treat `Name` as proof of a human-readable name. `InitiatorType` on the metadata classifies the first link: `Agent` when it acts on behalf of another identity, otherwise `User`; `System` for Chronicle's system identity; `Unknown` when it is missing, not set or the well-known unknown identity. An application's own service identity is **not** `System`: it classifies as `User` or `Agent`, so recognise service identities by their subject, never by display name. `cratis-chronicle-record-event` (`references/csharp-history.md`) owns the metadata read itself.
 
 ## Connection failures
 

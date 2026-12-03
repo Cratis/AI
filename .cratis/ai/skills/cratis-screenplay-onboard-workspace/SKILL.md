@@ -49,7 +49,7 @@ Done when exactly one root is named and no other `.play` files sit beneath it un
 
 Use this when the root has no `.play` files. If it already has some, the application exists. Skip to the next task (`cratis-screenplay-declare-slice` for new behaviour).
 
-1. Run `screenplay version`. If the command is missing, install it with `dotnet tool install --global Cratis.Screenplay.Tool`, which needs a .NET SDK compatible with the tool and the global .NET tool folder on `PATH`. Without .NET, use the Docker image or the Cratis CLI (see Connect an MCP server).
+1. Run `screenplay version`. If the command is missing, install it with `dotnet tool install --global Cratis.Screenplay.Tool`, which needs the .NET 11 SDK and the global .NET tool folder on `PATH`. Without .NET, use the Docker image or the Cratis CLI (see Connect an MCP server).
 2. Create `<root>/application.play` with this content:
 
    ```play
@@ -62,7 +62,7 @@ Use this when the root has no `.play` files. If it already has some, the applica
 4. Run `screenplay test <root>`. With no specifications yet, expect `passed: 0 discovered` and exit `0`. Exit `3` means the model did not bind (or execution was unsupported): read the diagnostics before going on. This only proves that the workspace loads. It says nothing about business behaviour.
 
    Without the .NET tool, run the same checks through Docker: `docker run --rm -v "<absolute root>:/work:ro" cratis/screenplay /work`, and `... cratis/screenplay test /work`.
-5. Commit `application.play`. Next, declare the first slice from the agreed timeline (`cratis-screenplay-declare-slice`).
+5. Commit `application.play`. Next, declare the first slice from the agreed timeline (`cratis-screenplay-declare-slice`); see the [smallest complete model](references/smallest-model.md).
 
 If systems reference extensions, run `screenplay restore <root>` before standalone validation, tests or export. Those commands reject unpinned or unrestored contracts.
 
@@ -139,7 +139,7 @@ For an isolated saved file, VS Code **Screenplay: Migrate document** asks for th
 Toolchain and hosting:
 
 - `screenplay version` (or `--version`), `screenplay help`: identify the installed compiler; show usage.
-- `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the latest .NET SDK).
+- `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the .NET 11 SDK).
 - `cratis/screenplay` Docker image: the same program without a local .NET.
 - `cratis version`: the Cratis CLI's bundled compiler version.
 - `code --install-extension cratis.screenplay`: VS Code board and diagnostics beside the source.
@@ -174,6 +174,7 @@ File directives:
 ## References
 
 - `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir; only the project's languages are installed): read it to embed the compiler in your own tool or host a `.play` editor in a web page.
-- [Command selection and flags](references/cli.md): read it for standalone and Cratis CLI options, delivery commands and desktop integration verbs.
+- [Command selection and flags](references/cli.md): read it for standalone and Cratis CLI options, migration versions, delivery commands, desktop integration verbs and VS Code editor defaults.
+- [Smallest complete model](references/smallest-model.md): read it for one slice that compiles and passes its specifications.
 - [Workspace request catalog](references/workspace-mcp.md): read it for the arguments, views and paging of each workspace MCP tool.
 - [Exchange a model with Studio](references/studio.md): read it before importing into, exporting from or Git-syncing a Studio board.

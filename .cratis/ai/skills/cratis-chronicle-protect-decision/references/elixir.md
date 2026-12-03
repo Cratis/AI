@@ -1,5 +1,12 @@
 # Read and stage the Elixir decision in the same process
 
+## Contents
+
+- Admission and stream reads
+- Detached evidence and ownership
+- Explicit append predicates
+- Not supported in this SDK
+
 Start the configured `Cratis.Chronicle.Client` against the target store, with the event modules registered and `read_models: [Bay]`. Names are illustrative. Let `Bay` project `BayAssigned` and remove the instance on `BayReleased`, both keyed by bay source ID. Use a binary ID and the same client, namespace and event log throughout.
 
 ```elixir

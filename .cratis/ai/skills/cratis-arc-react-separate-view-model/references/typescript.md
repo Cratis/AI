@@ -607,17 +607,38 @@ import arc from '@cratis/eslint-plugin-arc';
 export default [...cratis.configs.consumer, ...arc.configs.recommended];
 ```
 
-The recommended config skips generated proxy files and enables both rules as errors. To forbid more call names in view models, or change which classes count as view models (`classSuffix`) or which names count as hooks (`hookPattern`, a regular expression string):
+The recommended config skips recognized generated `.ts` proxy files and enables both rules as errors for `.ts` and `.tsx` files. A proxy is recognized by the generated marker in its first four lines; one whose marker sits further down, or a generated `.tsx` file, is linted like hand-written code. Keep `no-hooks-in-view-model` at its defaults; they flag a bare call whose name matches `^use[A-Z]` inside a class whose name ends with `ViewModel`. The rule goes by name only, so a member call such as `React.useState()` is missed.
+
+The rule reports a call when all of these hold:
+
+- The call is a bare name, such as `useState(...)`. A member call, such as `this.useDefaults()` or `AllRooms.use()`, is never reported, so keep generated query hooks in the view by review.
+- The name matches `hookPattern` or is listed in `additionalHooks`.
+- The nearest enclosing class is a view model: a named class whose name ends with `classSuffix`. Calls nested in callbacks inside that class count. When the nearest class has no name of its own, or its name does not end with `classSuffix`, the call is not checked, even inside a view model; a nested class whose name does end with `classSuffix` is checked.
+
+| Option | Default | Set it when |
+| --- | --- | --- |
+| `additionalHooks` | none | A view model must also not call some functions whose names do not look like hooks, for example a project helper that wraps one. Exact names, forbidden in addition to the pattern. |
+| `classSuffix` | `ViewModel` | The project names its view models with another suffix. Case-sensitive; one suffix per rule entry. |
+| `hookPattern` | `^use[A-Z]` | The project's hooks follow another naming scheme. A regular expression as a string, matched against the called name; a nonempty string replaces the default; an empty string leaves the default in place. |
+
+A custom `hookPattern` is not anchored for you. To keep the default match and add to it, keep the `^` anchor, for example `^(?:use[A-Z]|projectHook$)`; without the anchor, `use[A-Z]` also matches unrelated names such as `reuseCache`.
+
+Options not given keep their defaults. Add the entry after the recommended config, with the same `files`:
 
 ```js
-{
-    rules: {
-        '@cratis/arc/no-hooks-in-view-model': ['error', { additionalHooks: ['injectQuery'] }]
+export default [
+    ...cratis.configs.consumer,
+    ...arc.configs.recommended,
+    {
+        files: ['**/*.ts', '**/*.tsx'],
+        rules: {
+            '@cratis/arc/no-hooks-in-view-model': ['error', { additionalHooks: ['injectQuery'] }]
+        }
     }
-}
+];
 ```
 
-Only bare calls such as `useState(...)` are flagged; a member call such as `AllRooms.use()` inside a view model is not, so keep generated query hooks in the view by review.
+Do not switch the rule off for a file to let a hook through; inject the collaborator or call the hook in the bound view.
 
 Specify a view model as a plain class: construct it with fakes for its constructor parameters, call its methods and assert its fields and getters. No React, container or MobX setup is needed; see `cratis-specifications-test-typescript-behavior` for the spec style.
 

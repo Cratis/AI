@@ -2,17 +2,29 @@
 
 ## Contents
 
+- Designing the read model
 - Default path
 - Common mistakes
 - Definition diagnostics
 - Projection-level options
 - Registration and identity
+- Reads during a replay
 - Indexes
 - Choose a sink
 - Not supported in this SDK
 - Where the rest is
 
 Names in every example (`Order`, `OrderPlaced`, `LineAdded`, `CustomerRegistered`) are illustrative; use the application's own domain language and its own value types instead of the primitives shown.
+
+## Designing the read model
+
+Design the read model from the read it serves, before choosing attributes or the fluent builder.
+
+- **One read model per read task.** A list gets a flat row per item, a detail view one document with its children embedded, a dashboard pre-aggregated values. Build them as separate read models from the same events. Share one read model only when its consumers need the same fields and the same freshness.
+- **One read model per screen that needs facts to agree.** Projections advance independently, so two stored read models need not reflect the same position in the event sequence. Do not combine two of them in a query and assume they agree: project one read model that carries everything the screen needs.
+- **No normalising in a constructor or property initializer.** A read through `IReadModels` and a read through the storage driver (`IMongoCollection<T>`) do not construct the type the same way, and the stored value can replace an initializer's result. Put defaults in the projection (`[SetValue]`, `WithInitialValues`) and validate before the event is appended.
+- **A missing child collection.** Creating the root never writes a child collection: the field is absent until the first child is added, and holds `[]` after the last child is removed. When no value is stored, `IReadModels` returns an empty collection for a non-nullable member of a supported collection type and null for a nullable one; a stored `[]` is returned as `[]` for both. Strings, dictionaries and custom collection types the reader cannot construct are not filled. Declare the member non-nullable unless "never had children" must differ from "now empty". Arc's MongoDB conventions give a supported non-nullable collection on a `[ReadModel]` type read through `IMongoCollection<T>` the same empty collection, unless the type opts out of that convention or the member declares its own default; a filter that runs in the sink must still match both the absent field and `[]`.
+- **A type used only as a child or nested object has no lookup of its own.** It is part of its parent's document. Read the parent and select the child, or declare a separate read model.
 
 ## Default path
 
@@ -69,11 +81,15 @@ Read it with `IReadModels` (`eventStore.ReadModels`): `GetInstanceById<Order>(or
 | No AutoMap | `[NoAutoMap]` on the type, or on one member | `.NoAutoMap()`; `.AutoMap()` re-enables it in a nested scope |
 | Leave a member to the query that serves the model | `[NotProjected]` on the member | not applicable: do not map it |
 
+**Source sequence.** Without an explicit sequence a projection reads the event log, unless its source event types carry `[EventStore]`. A model-bound read model then reads the named store's inbox, or stays on the event log when the named store is the client's own. A fluent projection reads the named store's inbox in every case, also when it is the client's own store: set its sequence explicitly to keep it on the event log. An explicit sequence turns the inference off: `[EventLog]` (`Cratis.Chronicle.EventSequences`) on a model-bound read model selects the event log, and `[EventSequence]` or `FromEventSequence` selects the named sequence. While the sequence is inferred, source event types naming more than one event store are rejected with `MultipleEventStoresDefined`; with an explicit sequence that check does not run.
+
 Label a projection or read model with `[Cratis.Chronicle.Tag("shipping")]` or `[Cratis.Chronicle.Tags("shipping", "operations")]` for discovery, not event filtering.
 
 For an active typed projection that must handle a specific event generation, set `options.EventGenerationDelivery = Cratis.Chronicle.Observation.EventGenerationDelivery.Pinned` in the client options and map the CLR event type for that generation. All clauses must agree on one generation per event type. Compatibility delivery is the default; passive and wildcard definitions retain it.
 
 A passive read replays only the stream whose event source id equals the requested key. Do not combine `[Passive]` with `key:`, `UsingKey`, joins or events from other sources: the read returns a default-initialised model while registration and specs still pass. Materialise such a view instead. `[Passive]` alone does not make a type a projection; it needs at least one mapping attribute. `[Projection(eventSequence: ...)]` configures fluent projections only; a model-bound read model uses `[EventSequence]`. `[Passive]` together with `[Sink]` is an analyzer error, because a passive read model has no sink.
+
+Chronicle has no synchronous projection: an append does not wait for a stored read model to be updated, so a read made right after it may still return the earlier state, and "immediate projection" means a passive read, computed from events at read time. To decide how a caller reads its own write, see `references/eventual-consistency.md` in `cratis-platform-deliver-slice`.
 
 ## Registration and identity
 
@@ -84,6 +100,12 @@ A passive read replays only the stream whose event source id equals the requeste
 - Registration is not catch-up. For history-changing mappings, check Workbench replay progress or recommendations under the kernel’s `definitionEvolution` policy. If a retired projection shared the successor’s container, check the recommendation to rebuild that container from the successor alone.
 - Release version: the client registers projections under `ChronicleOptions.SoftwareVersion`, which the version guard compares. It defaults to the entry assembly's informational version, so stamp each release with a real `<Version>` in the build. A project that never sets one reports `1.0.0`, which gives no protection, and the client logs a startup warning. To override, set `options.SoftwareVersion` in code or, when registered with `AddCratisChronicle`, the configuration key `Cratis:Chronicle:SoftwareVersion`, or the environment variable `Cratis__Chronicle__SoftwareVersion`. Pre-release versions sort before their release (`2.4.0-rc.1` < `2.4.0`).
 - Check `eventStore.Registration.IsSuccess` and `IsRegistering` before relying on startup registration. Inspect `Failures` for artifacts that did not register and `Failure` for an error that stopped the run. One failed definition does not roll back successful ones; fix local build failures before retrying.
+
+- A read model's container name is fixed once it is registered. A registration that gives the same read model another container name, also one differing only in case, is refused, and none of the read models in that registration are changed. The usual cause is a client with a different naming policy: use one naming policy and one container mapping in every client of an event store. To move a read model on purpose, coordinate every client and direct reader, update its definition explicitly (saving the read model in the Workbench does this), deploy matching clients, then rebuild. The explicit update changes routing only; it moves no data.
+
+## Reads during a replay
+
+On the MongoDB, SQL and in-memory sinks a replay rebuilds a materialized read model in a shadow container and promotes it when the replay completes. Until promotion a read by key returns the state from before the replay, and a key that exists only in the rebuilt state reads as missing. The rebuilt state becomes visible for all keys at promotion. Do not treat missing or older data during a replay as a failure; check the projection's state (see [reading and operating](csharp-reading.md)). On MongoDB a read that overlaps the promotion itself can still succeed. When it cannot tell a missing key from a replaced container, it is retried a few times, and only if the promotion still prevents a reliable answer does it fail with an error instead of reporting the instance as missing: retry it after the promotion. A projection that publishes to an event sequence has no shadow container: events it publishes during a replay are readable at once.
 
 ## Indexes
 
@@ -133,6 +155,7 @@ Read the notices from the outbox. For a different destination put `[Cratis.Chron
 - Filtering projection input by event metadata (`[FilterEventsByTag]` is for reactors and reducers) — select declared event types, or give the filtered subset its own producer.
 - Event-target preview or enumeration as documents — consume the destination sequence instead.
 - Per-stream materialization or collection reads of a stream-scoped model — query a specific source and stream, or design a separate materialized collection.
+- A global (cross-namespace) projection — a projection declared with this SDK is namespace-scoped: each namespace has its own instances, and no attribute or builder method changes that. A `Global` definition already stored in an event store writes one instance shared by all namespaces; a graph target stays in the observing namespace. On the MongoDB sink the shared instance is protected against concurrent namespaces only when the read model is keyed by the event source id and maps event properties alone (a counter, a latest value); with another key, a join, children or removal, updates can be lost and the kernel logs a warning. Neither a `Global` nor a `Both` definition can be replayed from a namespace (see Replay in `SKILL.md`). Separately, when a changed `Global` definition needs a rebuild, the kernel records a replay recommendation instead of scheduling the replay; a change that needs no rebuild gives no recommendation.
 - Model-bound equivalents of every fluent operation — use the fluent builder for the exceptions in the model-bound reference.
 
 ## Where the rest is

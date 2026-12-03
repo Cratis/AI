@@ -140,6 +140,16 @@ metadata empty
 
 A block whose first line is `item` is a list; otherwise it is an object. `none` is an empty list and `empty` is an object without members.
 
+A header without an inline value must open an indented block or end in `none` or `empty`. A bare header with nothing under it is an error, not an empty value: `PLAY0291` where a structured value is expected, such as a member inside a block, and the surrounding construct's own error elsewhere (`PLAY0044` for a bare line under `produces`).
+
+An empty list, an object without members and `null` are three different values; write the one the target type accepts.
+
+| Line | Value |
+| --- | --- |
+| `tags none` | An empty list. |
+| `metadata empty` | An object without members. |
+| `note = null` | Explicitly assigns `null`; does not omit the member. |
+
 ## Seed data and named examples
 
 `seed` at the application root lists starting facts grouped by event source. It is operational metadata, not behavior in the executable model. Stage replay-checks each group before appending anything, warns and omits the entire group on refusal, and skips a source that already has events.

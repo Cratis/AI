@@ -30,6 +30,14 @@ public record PageCount(int Value) : ConceptAs<int>(Value);
 - Add the `T` to concept implicit operator only when callers benefit; it is not required by any Cratis surface.
 - Model absence as a nullable reference (`CustomerName?`). `ConceptAs<Guid?>` violates the `IComparable` constraint.
 - Add a `NotSet` or `Empty` value only when the domain reserves that backing value.
+- `ToString()` is sealed on the base, so a concept cannot override it. Format for display in the caller.
+- Concepts order by their wrapped value: `<`, `>`, `CompareTo` and `OrderBy` work directly, and a null concept sorts before every value. `<=` and `>=` throw `NullReferenceException` when the left operand is null, so guard or compare `.Value` when a concept may be null. The non-generic `CompareTo(object)` takes a concept with the same wrapped type; a raw value such as a `string` throws `InvalidCastException`.
+- Edge case, a nullable primitive assigned to an optional concept: the operator above throws `ArgumentNullException` for a null input. Declare it nullable-returning instead (it replaces the plain operator; a type cannot declare both) so null yields a null concept. Keep `[return: NotNullIfNotNull]`; without it every assignment of a non-null primitive to a non-nullable concept gets a nullable warning:
+
+  ```csharp
+  [return: NotNullIfNotNull(nameof(value))] // System.Diagnostics.CodeAnalysis
+  public static implicit operator CustomerName?(string? value) => value is null ? null : new(value);
+  ```
 
 ## Event-source identity
 

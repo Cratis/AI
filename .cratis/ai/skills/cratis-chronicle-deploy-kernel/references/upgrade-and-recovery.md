@@ -51,6 +51,15 @@ path on a copy of production data, not on an empty database.
 
 - Crossing 10 → 11 leaves in-flight job state unreliable. Let jobs whose
   completion matters finish first.
+- A major can break the .NET client's binary interface while changing
+  nothing on the wire or in storage. Rebuild every .NET assembly that
+  references the client against the target release, even when its source
+  compiles unchanged. The rebuild can be the first time Chronicle's code
+  analysis rules run in the build; fix what they report.
+- A major can change the cluster so that the target cannot share a cluster
+  with the running release. Then stop every node and start them all on the
+  target together; never roll nodes one at a time across such a boundary.
+  Clients, their wire contract and stored data are unaffected by that alone.
 - Do not land on 14.0.0 or 17.0.0. If your target is major 14 or 17, use
   14.0.1 or 17.0.1; they are not stops you must make on the way past.
 - Compatibility runs one way and only within a major: the release gate checks

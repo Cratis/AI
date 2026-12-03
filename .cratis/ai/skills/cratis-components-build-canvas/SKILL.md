@@ -17,7 +17,7 @@ compatibility: Requires react, @cratis/components, @cratis/arc.react, @cratis/fu
 
 ## What a Canvas is
 
-`Canvas` is the Cratis Components infinite board: a surface the user pans and zooms, with content placed at world coordinates. World coordinates are positions on the board before pan and zoom; a world point appears on screen at `world × zoom + pan`, measured from the canvas's top-left corner. Everything comes from the `@cratis/components/Canvas` subpath, which also exports the board shapes (`Note`, `Region`) and the on-board conversation kit (`Chat`, `ChatBubble` and their parts).
+`Canvas` is the Cratis Components infinite board: a surface the user pans and zooms, with content placed at world coordinates. World coordinates are positions on the board before pan and zoom; a world point appears on screen at `world × zoom + pan`, measured from the canvas's top-left corner. The board's own parts come from the `@cratis/components/Canvas` subpath, which also exports the board shapes (`Note`, `Region`) and the on-board conversation kit (`Chat`, `ChatBubble` and their parts).
 
 The canvas owns the camera, gestures, controls and minimap. The application owns the content: item data, positions, sizes, text, selection, membership and persistence. Panning and zooming never change item data, and no shape saves anything or synchronizes it between users.
 
@@ -35,6 +35,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | A conversation pinned beside a board item | `Chat` in a `CanvasItem`, with `ChatBubble` as its marker |
 | Chat with topics, outside a board, or without Pixi | `cratis-components-host-chat` |
 | Tools or modes beside the board | `cratis-components-compose-toolbar` |
+| Contextual actions for one selected item | `FloatingToolbar` from `@cratis/components/FloatingToolbar`, directly inside the item (`cratis-components-compose-toolbar`) |
 | Chrome that stays put, or popups that escape the canvas clip | `CanvasOverlay`, `AnchoredOverlay` |
 
 ## How it behaves at runtime
@@ -71,7 +72,7 @@ Containment is a center-point test, inclusive on all edges, over every `CanvasIt
 
 ## Default path
 
-1. Install the `pixi.js` peer within the range Components declares. Load `@cratis/components/tokens` and `@cratis/components/styles` once at the application root (plus `@cratis/components/theme` for the baseline look). With per-area stylesheets, load `@cratis/components/styles/base` once and `@cratis/components/Canvas/styles` (shapes and chat kit included) with the board's code instead; never both. The board needs no `CratisComponentsProvider`.
+1. Install the `pixi.js` peer within the range Components declares. Load `@cratis/components/tokens` and `@cratis/components/styles` once at the application root (plus `@cratis/components/theme` for the baseline look). With per-area stylesheets, load `@cratis/components/styles/base` once and `@cratis/components/Canvas/styles` (shapes and chat kit included; add `@cratis/components/FloatingToolbar/styles` for `FloatingToolbar`) with the board's code instead; never both. The board needs no `CratisComponentsProvider`.
 2. Put the board in the owning feature's slice. Give its wrapper a height, and size the canvas to fill the wrapper.
 3. Keep the items in application state, each with a stable id and world `x`/`y`. Render each as a `CanvasItem` with that id as `id` and list key, plus `x` and `y`, containing ordinary controls whose handlers receive the item's id, never its screen position.
 4. Keep the integrated controls. Add `showMinimap` when the board outgrows the viewport, and `controlsLabels` in a localized application.
@@ -101,7 +102,7 @@ Containment is a center-point test, inclusive on all edges, over every `CanvasIt
 - `controlsFollowViewportInsets` — on by default: the bar steps inward by `--canvas-viewport-left`/`--canvas-viewport-right`, set on an ancestor when a host panel overlaps the board; turn off when the host already shifts the canvas.
 - `controlsGlassSurface` — a product-owned surface behind the bar; `disableControlsGlass` forces the plain CSS pill when that glass would re-render board content every frame.
 - `captureAttributes` (`CanvasCaptureAttributes`) — attribute names (`layer`, `content`, `transformHost`) for a product capture or compositor pipeline.
-- `readOnly` — a view-only board: pan and zoom still work, pointer input to content is blocked, and the content layer is inert, so the keyboard cannot reach it either. Portaled content (`CanvasOverlay`, `AnchoredOverlay`) lies outside that layer and stays operable: close or disable it when entering read-only. It is presentation, not write authorization; the server still authorizes every command.
+- `readOnly` — a view-only board: pan and zoom still work, pointer input to content is blocked, and the content layer is inert, so the keyboard cannot reach it either. Portaled content (`CanvasOverlay`, `AnchoredOverlay`, `FloatingToolbar`) lies outside that layer and stays operable: close, disable or unmount it when entering read-only. It is presentation, not write authorization; the server still authorizes every command.
 - `backgroundDragPans` — on by default; turn off when the host claims empty-background drag, for example for rubber-band selection. Wheel, middle-button and touch still pan.
 - `className`, `style` — size and style the root.
 - `--cratis-canvas-minimap-grid-color`, `--cratis-canvas-minimap-item-color` — recolor the minimap grid and items without their own color.

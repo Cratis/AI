@@ -98,6 +98,8 @@ public record AddItemToOrder(OrderId OrderId, ProductId Product, Quantity Quanti
 - `Commit()` commits the whole command transaction. Return straight after it; a later failure cannot undo it.
 - Never call `Commit()` in a command whose `Handle` can return a command operation: it throws `InvalidCommandOperation`. The pipeline commits there after the operation ran, and that deferred commit does not see `Failed` results, so make the refusal in the handler before returning the operation (`cratis-arc-declare-operation`).
 - The aggregate guards its own history: a concurrent append to it rejects the commit. It does not guard read models or other aggregates the command uses.
+- Without `[EventSource<TSource>]`, an existing aggregate guards only the event types it handles. A new aggregate, or one with no handler methods, guards every event type on its event source ID, so two competing creations cannot both commit.
+- A subject declared on or returned by the command does not reach events the aggregate applies. Those events take their subject from the event's own subject metadata; see "Subject and tags" in `references/csharp-chronicle.md`.
 - There are no snapshots: every command replays the handled history, so keep it bounded.
 
 ## Aggregate root catalog
@@ -113,7 +115,7 @@ public record AddItemToOrder(OrderId OrderId, ProductId Product, Quantity Quanti
 | `[EventSource<TSource>]`, optionally with a stream name | Binds the aggregate to one event source definition and stream: only that stream's events are replayed and guarded. Without it, every handled event for the event source ID in any stream is replayed. |
 | `IAggregateRootFactory.Get<T>(id, streamId, eventSourceType)` | Load an aggregate for another identity, or outside a command. Loading two aggregates does not make one decision over both: collect every `Commit()` result. |
 
-A constructor may take registered services. A read model injected there is a dependency, not replayed state, and is not updated by `Apply`.
+A constructor may take registered services. A read model injected there is a dependency, not replayed state, and is not updated by `Apply`. It is resolved from the command's context: loading the aggregate through `IAggregateRootFactory` with another ID does not rekey it.
 
 ## Failures
 
@@ -122,4 +124,5 @@ A constructor may take registered services. A read model injected there is a dep
 | `StreamDecisionRequiresSpecificRoute` | The read has an unspecified event source ID, every stream type, or the default stream ID | Declare the stream type and stream ID on the command or route. |
 | `EventRoutingContradictsEventSource` | A stream name the event source definition does not declare, or metadata contradicting it | Use a declared stream. |
 | `UnableToResolveAggregateRootFromCommandContext` | The command's event source ID is declared but unusable, for example unspecified | Supply a usable identity before the aggregate is resolved. |
+| `AggregateRootContradictsEventSource` | An aggregate with `[EventSource<TSource>]` names a stream the definition does not declare, is loaded through `Get<T>` with another event source type, or carries an `[EventStreamType]` that differs from the declared stream's | Make the declaration, the `Get<T>` arguments and the attribute agree with the event source definition. |
 | `ReadAndAggregateOnSameSource` (analyzer `ARCCHR0033`) | Under read protection `On`, a protected read model and an aggregate guard the same source | Decide from the aggregate, or mark an advisory read `[Unprotected("reason")]`. A protected read of a different source is allowed beside the aggregate and adds its own guard. |

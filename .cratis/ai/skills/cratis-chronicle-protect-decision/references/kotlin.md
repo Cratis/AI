@@ -1,5 +1,14 @@
 # Guard an append with the history used by a Kotlin decision
 
+## Contents
+
+- Default: read, decide, append with an explicit predicate
+- Several events or dependencies
+- Routing-derived checks
+- Staging a guarded append in a unit of work
+- Inspecting the result
+- Not supported in this SDK
+
 Use the connected store's `eventLog` (or the same `IEventSequence` for both operations) from a suspending command. Register the event types in that store. Names are illustrative.
 
 ## Default: read, decide, append with an explicit predicate

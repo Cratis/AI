@@ -1,5 +1,12 @@
 # Connect a .NET workload to Chronicle
 
+## Contents
+
+- Host setup (below)
+- Select a partition and prove readiness
+- Edge cases: readiness of another store, Arc host deployment
+- Not supported in this SDK
+
 Names are illustrative. For a standalone ASP.NET Core service reference `Cratis.Chronicle.AspNetCore`; for a generic host or owned client reference `Cratis.Chronicle`. Supply `Cratis:Chronicle:ConnectionString` from deployment secrets, including `skipTlsValidation=false` for a shared endpoint. Make the kernel reachable and its certificate trusted before diagnosing registration.
 
 ```csharp
@@ -72,6 +79,11 @@ Use `await client.GetEventStores(ct)` and `await store.GetNamespaces(ct)` for ro
 - [Registration and workload policy](csharp-workload.md) — discovery, delivery, transaction and operational defaults.
 - [Client services](csharp-services.md) — injectable services, the event store's members, identity and causation, connection failures and federation management.
 - [Behavior patterns](csharp-patterns.md) — ask what a user or scope usually does.
+
+## Edge cases
+
+- **Readiness of a store the health check does not cover.** The `chronicle` health check is the default and reports the configured store only. For another store the application opens itself, read `client.GetStartupStatus("orders", EventStoreNamespaceName.Default, RegistrationMode.Inline)` in your own readiness endpoint and answer ready only when `State` is `EventStoreStartupState.Completed`. The other states are `NotStarted`, `Connecting`, `Registering` and `Failed`; `PendingArtifacts` lists the kinds of registration work still outstanding and is empty outside registration. The call is local: it neither opens the store nor contacts the kernel, so open the store on the normal startup path. Pass exactly the store name, namespace and registration mode the store was opened with (`options.RegistrationMode` unless a mode was passed to `GetEventStore`); no namespace is resolved for you, and a combination the client has not opened answers `NotStarted`. `Completed` means registration finished on the current connection, not that an observer has caught up.
+- **Arc host deployment.** Deploy a current Arc integration, Chronicle client and kernel together, and upgrade them together. Arc command features such as completing a stream scoped to one event source, several concurrency guards for one event source ID in the same command, and the generated-ID freshness check on staged events rely on all three; do not work around a mismatch in the command.
 
 ## Not supported in this SDK
 

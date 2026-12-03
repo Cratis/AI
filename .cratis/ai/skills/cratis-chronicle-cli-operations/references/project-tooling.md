@@ -32,6 +32,34 @@ fails; `--no-templates` skips it. CLI and template versions are separate. Do not
 silently enable scaffold scripts; preserve the template's `--allow-scripts`
 choice. Multi-service orchestration still needs explicit per-store settings.
 
+What `cratis update` changes beyond the CLI and the templates, and what it leaves alone:
+
+- **Container images.** It pulls a newer Stage image or builder image only for a
+  supported repository that already has an image with a numeric version tag on
+  the machine, wherever that image came from. A repository with no local image,
+  or with no tag that parses as a numeric version, is skipped.
+- **Installation method.** The running .NET global tool installation and a
+  detected Homebrew installation on macOS are updated by the command itself; a
+  .NET local tool is not. `--version <version>` works only for the .NET global
+  tool; on a detected macOS Homebrew installation it exits 5 and updates
+  nothing. Any other native installation, including a Homebrew installation on
+  Linux, is not updated: the command ignores `--version`, prints how to update
+  it, still attempts the image and template refreshes, reports `updated: false`
+  in `-o json`, and exits 0. Exit 0
+  therefore does not prove a newer CLI, and on the automatic paths `updated` can
+  reflect the expected version rather than a verified one. Confirm with
+  `cratis version` from the executable you intend to use.
+- **Existing applications.** Newer templates change the default set that the
+  next `cratis new` uses. When `cratis new` acquires a template package, its
+  `--version` overrides that pin (`*` requests the latest); `--template-path`
+  uses the local package and bypasses package selection altogether. Newer
+  templates never change an application that is already scaffolded.
+- **Installed AI guidance.** It does not touch a Cratis-managed AI corpus
+  installation in a repository. Run `cratis ai update` from each directory that
+  contains `.cratis/ai.json`; it does not search parent directories, so from a
+  subdirectory, or without that file, the command fails and asks for
+  `cratis ai install`. What `cratis init` wrote is not such an installation.
+
 For `cratis render` / `run`, use the `cratis-stage-render-slice` skill. The bundled renderer determines support;
 a CLI upgrade can change admission, generated output and the default container
 without changing the model. Never infer support from the ESM version alone or

@@ -3,6 +3,7 @@
 ## Contents
 
 - Choose a storage engine
+- MongoDB-compatible services
 - Resolve connections per tenant
 - Database names
 - Resolve shared database ownership
@@ -13,6 +14,7 @@
 - Separate SQL schema and runtime identities
 - Gate a MongoDB rollout on required indexes
 - Cut over to a dedicated compliance key store
+- Upgrade keys stored under earlier names
 
 ## Choose a storage engine
 
@@ -42,6 +44,34 @@ SQL Server storage.
 | `storage.schemaMode` | `Migrate` | `Verify` checks the schema at startup instead of migrating it |
 | `storage.schemaAction` | `None` | `MigrateAndExit` or `VerifyAndExit` run a one-off schema job and exit. Never set on a serving node |
 | `storage.connectionResolution` | unset | Resolve server, database, schema and identity per event store, namespace and purpose on a platform-managed database |
+
+## MongoDB-compatible services
+
+Use MongoDB itself, as a replica set. A service that only speaks the MongoDB
+API must at least implement **change streams** and **index collation**. Both
+are required, and neither wire compatibility nor having both proves that the
+service can run the kernel. DocumentDB is not
+supported: its open-source build lacks both, and the managed Azure DocumentDB
+service is untested. Prove any service on a non-production endpoint before
+choosing it.
+
+With MongoDB storage the kernel probes both features once at startup:
+
+| Probe outcome | Kernel behaviour |
+| --- | --- |
+| The service answers that a feature is not supported | Startup stops with a message naming the missing features |
+| The probe fails for permissions, connectivity, a timeout or a standalone server | A warning, and startup continues. That is not a pass; a standalone server still cannot run the kernel |
+
+- With `storage.schemaMode` `Migrate`, the collation probe creates and drops
+  a temporary collection in the System database, named
+  `chronicle_capability_probe_` followed by a generated identifier. When
+  cleanup fails the kernel warns. A later probe removes leftovers more than a
+  day old by itself. Do not drop collections on the prefix alone: another
+  kernel starting against the same database may be using one right now. Drop
+  one by hand only after confirming it is stale, with no kernel starting.
+- With `Verify`, the probe only reads. A service can accept collation on a
+  read and reject it when creating an index, so a passing probe does not prove
+  index collation.
 
 ## Resolve connections per tenant
 
@@ -189,7 +219,7 @@ MongoDB drops the namespace database; SQL and in-memory providers retain namespa
 
 ## Choose cluster membership
 
-For multiple active nodes, use `clustering.type: Sql` with PostgreSQL or SQL Server, or `MongoDB` with MongoDB storage. Share the cluster database, `clusterId`, `serviceId` and compatible certificates across nodes. Make silo ports reachable between nodes and enabled gateway ports reachable by trusted Orleans clients. `Sql` with SQLite or non-SQL storage fails at startup; sharing a database under `Localhost` does not form a cluster.
+For multiple active nodes, use `clustering.type: Sql` with PostgreSQL or SQL Server, or `MongoDB` with MongoDB storage. Share the cluster database, `clusterId`, `serviceId` and compatible certificates across nodes. Make silo ports reachable between nodes only; applications connect on the client port, never through the gateway. `Sql` with SQLite or non-SQL storage fails at startup; sharing a database under `Localhost` does not form a cluster.
 
 ## Separate SQL schema and runtime identities
 
@@ -215,3 +245,63 @@ The environment form is `Cratis__Chronicle__Compliance__Encryption__Storage__Typ
 Set `compliance.encryption.migrateFromDefaultStorage` before enabling the dedicated store. Chronicle then serves existing keys from the default store if necessary and migrates them on read. Without it, empty released fields can look like successful erasure. In an isolated rehearsal, release a synthetic subject before and after the switch and confirm it still decrypts. Then erase that subject and confirm release withholds the protected value. Keep the fallback until you verify that the dedicated store holds every key, including those for subjects never read during the rollout. Retiring the old store is a separate cleanup decision.
 
 For Azure Key Vault, grant the Chronicle identity purge permission and use a vault without purge protection. Every key revision must be purged, not just soft-deleted. Treat a refused or incomplete purge as unfinished erasure.
+
+## Upgrade keys stored under earlier names
+
+Applies only when the compliance key store is HashiCorp Vault or Azure Key
+Vault. An earlier kernel release may have stored a key under a name the
+current release does not use. Where such a name cannot be tied to one
+address, the kernel refuses to read, create, save or rotate that key rather
+than guess, and logs a count of such keys at startup. Such a name does not
+by itself stop an erasure from being recorded; a key store whose layout
+conflicts or cannot be verified does.
+
+Run the kernel image with one of these options instead of starting it. Each
+prints counts only, never names or key material, and exits.
+
+| Option | Does | Exit codes |
+| --- | --- | --- |
+| `--verify-encryption-keys` | Counts what is stored under earlier names; changes nothing | `0` nothing under earlier names still needs the upgrade (originals already copied, verified and kept may remain), `2` keys, erasure records or entries that cannot be tied to one address still need attention, `4` the key store could not be inspected, or its layout conflicts or could not be verified |
+| `--migrate-encryption-keys` | Copies those keys to their current names, verifies each copy, and keeps the originals | `0` everything copied and verified, `2` entries left for review, `4` layout conflict and nothing done, `5` a copy failed or the run stopped (run it again), `6` another migration holds the lock |
+| `--migrate-encryption-keys --dry-run` | Counts what would be copied; writes nothing | `2` when something would be copied |
+| `--migrate-encryption-keys --remove-migrated-legacy-keys` | Also removes originals whose copies are verified; removes nothing when any copy failed or conflicts | as for the migration |
+
+`--dry-run` and `--remove-migrated-legacy-keys` cannot be combined with each
+other, and none of these options combine with the schema options.
+
+1. Prove the run on a restored copy of the key store first.
+2. Stop every kernel node, of every release, and every other writer of keys
+   or erasures. The migration is not safe against concurrent writers.
+3. Run `--verify-encryption-keys`; exit `2` means there is work to do.
+4. Run the dry run, then `--migrate-encryption-keys`. The migration is safe
+   to run again and resumes where it stopped.
+5. Start the nodes only after `--verify-encryption-keys` exits `0`.
+6. Keeping the originals preserves the keys as they were before the
+   migration, nothing more. Keys and erasures written afterwards exist only
+   under the current names, so do not treat the originals as a way back to an
+   earlier release once the nodes have written again.
+7. To remove them later, stop every node and every other writer of keys or
+   erasures again, run the migration with `--remove-migrated-legacy-keys`,
+   and start the nodes only after `--verify-encryption-keys` exits `0`.
+   Removal is never safe while anything writes.
+
+- **Azure Key Vault:** earlier names do not reveal their event store and
+  namespace. List each affected pair, spelled exactly, under
+  `compliance.encryption.legacyKeyScopes` (`eventStore`, `namespace`).
+  Entries outside the listed scopes are reported as unresolved and left
+  alone. Removal deletes the earlier secrets and purges them when the vault
+  allows it; without purge permission, or with purge protection, they stay
+  recoverable and the report counts them. Deleted is not purged.
+- **HashiCorp Vault:** a migration that crashes leaves its lock behind and
+  the next run exits `6`. Confirm that no migration is running before removing
+  the lock.
+- `compliance.encryption.legacyKeyHandling`: `Warn` (default) logs the counts
+  and starts while keys still need the upgrade. `Refuse` inspects the whole
+  key store at every start, which is slower on a large one, and exits with
+  code 2 while a key still needs the upgrade. Under either value a start
+  exits with code 4 when the key store cannot be inspected or its layout
+  conflicts or cannot be verified.
+- Removing an original is not erasure of a person's key. HashiCorp Vault
+  soft-deletes only the version that was copied. Azure Key Vault deletes the
+  secret and purges it when the vault allows; the report counts the ones the
+  vault still holds as recoverable.

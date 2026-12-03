@@ -6,6 +6,8 @@
 - Typed identity details
 - Gate by role
 - Sign-in, sign-out and account switch
+- Behind Cratis AuthProxy
+- Outside React
 - Availability
 
 Role names, detail properties and proxies are illustrative. Client-side checks only hide what the server would refuse; the server authorizes every query and command.
@@ -18,12 +20,12 @@ import { useIdentity } from '@cratis/arc.react/identity';
 export function UserBadge() {
     const identity = useIdentity();
     if (identity.isLoading) return <span>…</span>;
-    if (!identity.isSet) return <a href="/login">Sign in</a>;
+    if (!identity.isSet) return <span>Not signed in</span>;
     return <span>{identity.name}{identity.isInRole('Planner') && ' (planner)'}</span>;
 }
 ```
 
-The identity exposes `id`, `name`, `roles`, `details`, `isSet`, `isLoading`, `isInRole(role)`, `refresh()` and `clearIdentity()`. Keep the loading branch: deciding access from a not-yet-loaded identity flashes the wrong UI.
+The identity exposes `id`, `name`, `roles`, `details`, `isSet`, `isLoading`, `isInRole(role)`, `refresh()` and `clearIdentity()`. Keep the loading branch: deciding access from a not-yet-loaded identity flashes the wrong UI. What the not-signed-in branch offers depends on what signs the user in: the application's own sign-in screen, or nothing at all behind Cratis AuthProxy (below).
 
 ## Typed identity details
 
@@ -93,6 +95,24 @@ While `refresh()` runs, the current identity stays in place and `isLoading` is t
 - **Resolved:** the result, set or unset, replaces the identity and every `useIdentity` consumer re-renders. A 401, 403, 500 or other unsuccessful answer resolves to an unset identity. A 404 (no identity endpoint) falls back to a readable legacy identity cookie, so it can still resolve to a set identity.
 - **Reloaded:** when the result is unset and the identity whose `refresh` you called was set, the provider also reloads the page so the host can redirect to sign-in. The promise still resolves, with the unset identity. Call `refresh()` on the current `useIdentity()` value.
 - **Rejected:** a network error, or a response that could not be read even though the request succeeded: no reload, the provider's current identity stays, `isLoading` returns to false and the promise rejects. Catch it and decide what to show.
+
+## Behind Cratis AuthProxy
+
+When Cratis AuthProxy fronts the application (`cratis-authproxy-configure`), the proxy owns sign-in, sign-out and tenant selection; the application has no login route and no login screen.
+
+- **Sign-in.** An unset identity is not proof that the proxy refused the caller: any unsuccessful identity request resolves to unset as well (see Resolved above). Show the not-signed-in element and let the proxy decide on the next page navigation. A page navigation to a protected path starts sign-in; a background request such as `fetch` is refused with a status code instead and never shows a sign-in page. Never link to an application `/login`.
+- **Sign-out.** Navigate the whole page: `window.location.href = '/.cratis/logout'`. The proxy ends the session and returns the browser to the application root. Never call the endpoint with `fetch`, and no `clearIdentity()` or `reconnectQueries()` is needed, because the page is replaced. To land elsewhere, add `?redirect=` with either a path on the same site (starting with a single `/`) or an absolute `http` or `https` URL whose origin the proxy allows (the site the user is on always is). A missing or disallowed target falls back to the root.
+- **Tenant switcher.** Offer one only when the `.cratis-tenants` cookie lists more than one tenant. Its value is a URL-encoded JSON array of `{ id, name }`; a user with a single tenant has no such cookie. Switch with a page navigation to `/.cratis/select-tenant?tenantId=<id>&returnUrl=<current path>`.
+
+## Outside React
+
+`IdentityProvider` from `@cratis/arc/identity` serves code with no component, such as a route guard or a startup module:
+
+- `await IdentityProvider.getCurrent(StaffDetails)` returns the identity. A set identity is kept in memory and returned without another request. An unset identity or a failed request is not kept, so the next call asks the server again. The details class is optional.
+- `await IdentityProvider.refresh(StaffDetails)` asks the server again.
+- `IdentityProvider.clearCache()` forgets the cached identity after a sign-out. `clearIdentityCookie()` is deprecated and does the same; use `clearCache()`.
+
+Inside a component, use `useIdentity()`.
 
 ## Availability
 

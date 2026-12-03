@@ -148,7 +148,7 @@ Analyzers ship with the library and run by default. Fix the cause; lower one rul
 
 ### Project, runner and run options (see `references/csharp-running.md`)
 
-- **Framework adapter:** exactly one package for xUnit (the default for a new project), NUnit or TUnit. Match the runner the project already uses. The adapter generates the framework registration; a hand-written one conflicts.
+- **Framework adapter:** exactly one package for xUnit (the default for a new project), NUnit or TUnit; xUnit and NUnit have a separate package per major. Match the runner and major the project already uses. xUnit generates its framework registration; remove a hand-written duplicate.
 - **Native runner:** no third-party framework, with compile-time discovery, facts found by name, parallel classes and concurrent facts. Choose it for a new suite that needs fast startup or documentation reports. It does not support parameterized cases, framework fixtures, traits or categories, or a per-fact lifecycle.
 - **Select by tree path (native):** the assembly, namespace, class and fact code names, with wildcards.
 - **Select by identifier (native):** one class or fact by its stable identifier; unsupported filter types fail instead of running everything.

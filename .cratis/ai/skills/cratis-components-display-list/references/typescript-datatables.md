@@ -34,17 +34,12 @@ Import from `@cratis/components/DataTables` unless noted. Names are illustrative
 
 ## DataTableCore with TablePaginator
 
-Use this when the host runs the query itself, for example with another page size. A snapshot query's paged hook returns the result, perform, set-sorting, set-page and set-page-size delegates in that order; an observable query's has no perform, so set-page is third. Map the result to `DataTableStatus` in the same order the query tables do, ending with the unsuccessful check so a settled failure never renders as an empty success. A snapshot query that was not sent because a required argument is missing also settles as unsuccessful; show it as waiting (for example `emptyMessage` with Ready) rather than failed. `TablePaginator` only reports page requests; the current page and totals come from the result.
+Use this when the host runs the query itself, for example with another page size. A snapshot query's paged hook returns the result, perform, set-sorting, set-page and set-page-size delegates in that order; an observable query's has no perform, so set-page is third. Derive `status` with `resolveDataTableStatus(result)`, the mapping the query tables use, so a settled failure never renders as an empty success (the order is in [typescript-custom-panel.md](typescript-custom-panel.md)). A snapshot query that was not sent because a required argument is missing also settles as unsuccessful; show it as waiting (for example `emptyMessage` with Ready) rather than failed. `TablePaginator` only reports page requests; the current page and totals come from the result.
 
 ```tsx
 const [result, , , setPage] = AllReadings.useWithPaging(50);
-const status = result.isAuthorized === false ? DataTableStatus.Unauthorized
-    : result.hasExceptions || result.isValid === false ? DataTableStatus.Failed
-    : result.isPerforming || !result.isReady ? DataTableStatus.Loading
-    : !result.isSuccess ? DataTableStatus.Failed
-    : DataTableStatus.Ready;
 
-<DataTableCore<Reading> data={result.data} dataKey="id" emptyMessage="No readings" status={status}
+<DataTableCore<Reading> data={result.data} dataKey="id" emptyMessage="No readings" status={resolveDataTableStatus(result)}
     pt={{ table: { 'aria-label': 'Readings' } }}>
     <Column field="sensor" header="Sensor" sortable />
     <Column field="value" header="Value" dataType="numeric" filter />

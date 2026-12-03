@@ -19,7 +19,7 @@ Names (`AllShipments`, `Shipment`, `SearchShipments`, host callbacks) and genera
 
 ```tsx
 import { DataPage, Column, type DataPageSelection, type IDetailsComponentProps } from '@cratis/components/DataPage';
-import { DataTableForQuery, DataTableForObservableQuery, DataTableCore, TablePaginator, DataTableStatus } from '@cratis/components/DataTables';
+import { DataTableForQuery, DataTableForObservableQuery, DataTableCore, TablePaginator, DataTableStatus, resolveDataTableStatus } from '@cratis/components/DataTables';
 import { CratisComponentsProvider } from '@cratis/components';
 ```
 
@@ -197,8 +197,9 @@ A `sortFields` value (or the column `field` when unlisted) is sent as the server
 
 From `@cratis/components/DataPage`: `DataPageProps`, `MenuItemProps`, `MenuItemsProps`, `ColumnsProps`, `IDetailsComponentProps`, `DataPageSelection`, `ColumnProps`.
 
-From `@cratis/components/DataTables`: `ColumnProps`, `DataTableCoreProps`, `DataTableForQueryProps`, `DataTableForObservableQueryProps`, `DataTableMobileLayoutProps`, `DataTableServerQuery`, `DataTableServerQueryState`, `DataTableFilterMeta`, `DataTableFilterEntry`, `DataTableFilterConstraint`, `DataTableOperatorFilterConstraint`, `DataTableFilterMatchMode` (a constant object and its type), `DataTableFilterMatcher`, `DataTableCustomFilterMatchMode`, `DataTableFilterMatcherRegistration`, `ColumnFilterDataType` (`'text' | 'numeric' | 'date' | 'boolean'`), `ColumnFilterOption`, `ColumnFilterElement`, `ColumnFilterElementOptions`, `ColumnFilterMenuProps`, `ColumnFilterMenuLabels`, `ColumnFilterMenuParts`, `TablePaginatorProps`, `TablePaginatorParts`, `PaginatorPageItem`, `DataTableParts`, `DataTableSort`, `DataTableSelectionChangeEvent`, `DataTableRowClickEvent`. Enums: `DataTableStatus`, `DataTableRowProcessing`, `DataTableSortDirection`.
+From `@cratis/components/DataTables`: `ColumnProps`, `DataTableCoreProps`, `DataTableForQueryProps`, `DataTableForObservableQueryProps`, `DataTableMobileLayoutProps`, `DataTableServerQuery`, `DataTableServerQueryState`, `DataTableFilterMeta`, `DataTableFilterEntry`, `DataTableFilterConstraint`, `DataTableOperatorFilterConstraint`, `DataTableFilterMatchMode` (a constant object and its type), `DataTableFilterMatcher`, `DataTableCustomFilterMatchMode`, `DataTableFilterMatcherRegistration`, `ColumnFilterDataType` (`'text' | 'numeric' | 'date' | 'boolean'`), `ColumnFilterOption`, `ColumnFilterElement`, `ColumnFilterElementOptions`, `ColumnFilterMenuProps`, `ColumnFilterMenuLabels`, `ColumnFilterMenuParts`, `TablePaginatorProps`, `TablePaginatorParts`, `PaginatorPageItem`, `DataTableParts`, `DataTableSort`, `DataTableSelectionChangeEvent`, `DataTableRowClickEvent`, `QueryStatusFlags`. Enums: `DataTableStatus`, `DataTableRowProcessing`, `DataTableSortDirection`.
 
 ## Topic references
 
 - [typescript-datatables.md](typescript-datatables.md): query tables, `DataTableCore` with `TablePaginator`, rows from a view model, server-driven `DataTableCore`, column filters, `ColumnFilterMenu`, custom matchers, mobile cards, and provider texts and icons.
+- [typescript-custom-panel.md](typescript-custom-panel.md): read when the screen needs a query's values rather than a table (a count, a summary, custom cards) and must show the same unauthorized, failed, loading and ready states as the tables.

@@ -10,44 +10,62 @@
 - Status and announcements
 - Page structure and visuals
 
-Sections match the capability catalog in the skill. Import from the `@cratis/components/<Area>` subpath named in each section. Names in examples are illustrative.
+Sections match the capability catalog in the skill. Import components from the `@cratis/components/<Area>` subpath named in each section, and the setup APIs (`CratisComponentsProvider`, `cratisDefaults`, the configuration types) from the package root, `@cratis/components`. Names in examples are illustrative.
 
 ## Provider and localization
 
-Mount `CratisComponentsProvider` (`@cratis/components/Common`) once at the root. `value.locale` is a BCP 47 tag; `value.messages` takes partial groups that deep-merge over `cratisDefaults` (also exported from `Common`). Pass `toaster` to mount the built-in toaster.
+Language, message packs and regional format are set up in `cratis-components-theme-application` (`references/localization.md`): `ArcComponentsProvider` when the application uses Arc localization, otherwise `CratisComponentsProvider` with `messagePacks="builtin"`. Either way the provider is mounted once at the root, and the shipped English and Norwegian Bokmål packs translate every group below, so those languages need no `value.messages`.
+
+For any other language the English pack applies; translate it through `value.messages`. Groups are partial and merge key by key over the pack, or over `cratisDefaults` when no pack is on. Function-valued keys stay functions. Supplied messages win over the pack in every language, so select them by language together with `locale`. A key you leave out follows the rest of the order: the pack's text (English here), or the component's own fallback where the pack leaves the key unset. Leave `filter.searchAriaLabel` unset when the localized search placeholder should name the search input; setting it replaces the placeholder as the name on every filter search.
 
 ```tsx
-import { CratisComponentsProvider } from '@cratis/components/Common';
+import { CratisComponentsProvider, type CratisComponentsMessages } from '@cratis/components';
+
+// Abbreviated: translate the keys of every group the application renders.
+const swedish: CratisComponentsMessages = {
+    dialog: { ok: 'OK', cancel: 'Avbryt', yes: 'Ja', no: 'Nej', close: 'Stäng', refused: 'Åtgärden slutfördes inte.' },
+    paginator: {
+        navigation: 'Sidnavigering',
+        first: 'Första sidan',
+        previous: 'Föregående sida',
+        next: 'Nästa sida',
+        last: 'Sista sidan',
+        page: (page) => `Sida ${page}`,
+    },
+    notifications: { dismiss: 'Stäng', region: 'Aviseringar' },
+};
+
+// Keyed by language subtag; `language` is the user's valid BCP 47 tag, in any casing.
+const messagesByLanguage: Record<string, CratisComponentsMessages> = { sv: swedish };
 
 <CratisComponentsProvider
-    value={{
-        locale: 'nb-NO',
-        messages: {
-            dialog: { ok: 'OK', cancel: 'Avbryt', yes: 'Ja', no: 'Nei', close: 'Lukk', refused: 'Handlingen ble ikke fullført.' },
-            paginator: { navigation: 'Sider', page: (page) => `Side ${page}` },
-            notifications: { dismiss: 'Lukk', region: 'Varsler' },
-        },
-    }}
+    messagePacks="builtin"
+    value={{ locale: language, messages: messagesByLanguage[new Intl.Locale(language).language] }}
     toaster
 >
     <App />
 </CratisComponentsProvider>
 ```
 
-Switch language (locale and `messages` together) and confirm the dialog buttons, paginator and toast close button speak the new text. If they stay English, the provider is not above the component or the group key is misspelled.
+Switch language and confirm the dialog buttons, the paginator (its navigation name, its first, previous, next and last actions and, when the table turns them on, its numbered page links) and the toast close button speak the new text. If a label keeps the previous language, check for a fixed instance prop on that component (an `okLabel` wins even when the messages change), then check that `value.messages` changes with `locale`. If they stay English, the message packs are not on, the language has no pack and no `messages`, the provider is not above the component, or the group key is misspelled.
 
 | Group (`value.messages.*`) | Keys | Instance override |
 | --- | --- | --- |
-| `dialog` | `ok`, `cancel`, `yes`, `no`, `close`, `refused` | `Dialog`/`CommandDialog`: `okLabel`, `cancelLabel`, `yesLabel`, `noLabel`, `closeAriaLabel`; per refusal: `Dialog.refusalFeedback`, `CommandDialog.validationAnnouncement` |
+| `dialog` | `ok`, `cancel`, `yes`, `no`, `close`, `refused` | `Dialog`/`CommandDialog`: `okLabel`, `cancelLabel`, `yesLabel`, `noLabel`, `closeAriaLabel`; per refusal: `Dialog.refusalFeedback` |
 | `stepper` | `next`, `previous`, `submit` | `CommandStepper`/`StepperCommandDialog`: `nextLabel`, `previousLabel`, `okLabel`; `StepperCommandDialog` footer: `cancelLabel` (with `showCancel`) |
 | `paginator` | `navigation`, `first`, `previous`, `next`, `last`, `page(page)`, `pages`, `range(start, end, total)` | `DataTableForQuery`, `DataTableForObservableQuery`, `DataPage`: `paginatorAriaLabels`; `TablePaginator`: `ariaLabels` |
 | `dataTable` | `selectRow`, `selectAllRows`, `sortAscending`, `sortDescending`, `search`, `searchAriaLabel`, `loading`, `failed`, `unauthorized`, `filteredEmpty`, `filteredEmptyServer` | query tables and `DataPage`: `loadingMessage`, `failureMessage`, `unauthorizedMessage`, `filteredEmptyMessage`, `globalSearchAriaLabel` |
 | `columnFilter` | `filterTriggerAriaLabel(field)`, `valueAriaLabel(field)`, `matchModeAriaLabel`, `matchModeLabel(mode, defaultLabel)`, `clear`, `apply`, `true`, `false` | `Column`: `filterLabels` (partial; defaults in `defaultColumnFilterMenuLabels`) |
-| `filter` | `label`, `searchAriaLabel` | `FilterPanel`: `aria-label`, `searchAriaLabel`; `FilterDefinition.searchAriaLabel`; `CheckboxListFilter`: `searchAriaLabel` |
+| `filter` | `label`, `searchAriaLabel`, `searchPlaceholder`, `searchFallback`, `empty`, `noMatches`, `clearFilter`, `clearRange`, `minimum`, `maximum`, `items` | `FilterPanel`: `aria-label`, `searchAriaLabel`, `searchPlaceholder`, `clearFilterAriaLabel`, `clearRangeAriaLabel`; `FilterDefinition`: `searchAriaLabel`, `searchPlaceholder`; `CheckboxListFilter`: `searchAriaLabel`, `searchPlaceholder`, `emptyMessage`, `noMatchesMessage`; `RangeHistogramFilter`: `minimumAriaLabel`, `maximumAriaLabel`, `itemsLabel` |
 | `toolbar` | `label`, `closeDrawer` | `Toolbar`: `aria-label`, `aria-labelledby`; `ToolbarFolder`: `closeLabel` |
 | `notifications` | `dismiss`, `region` | `Toaster`: `dismissAriaLabel`, `regionAriaLabel` |
 | `dropdown` | `showOptions`, `clearSelection` | `Dropdown`: `pt.trigger['aria-label']` for a filtered dropdown's options button, `pt.clear['aria-label']` for the clear action |
 | `datePicker` | `today`, `clear`, `openCalendar`, `previousMonth`, `nextMonth`, `label` | `DatePickerInput`: `todayLabel`, `clearLabel`, `openCalendarLabel`; `CalendarField`: `openCalendarLabel` |
+| `command` | `validationAnnouncement(count, firstMessage)`, `guidFormat`, `guidRequired`, `showPassword`, `hidePassword` | `CommandDialog`: `validationAnnouncement`; `GuidField`: `formatErrorMessage`, `requiredErrorMessage`; `PasswordField`: `showLabel`, `hideLabel` |
+| `controls` | `remove`, `removeItem(item)` | `Chip`: `removeAriaLabel`; `TagGroup`: `removeLabel`; `ChipsField`: `removeAriaLabel` |
+| `languageSelector` | `label` | `LanguageSelector`: `label` |
+
+The groups do not cover every built-in name: the `DataPage` actions menubar is named `'Actions'` until `actionsAriaLabel` is set.
 
 Component label sets take a `labels` prop instead, merged key by key over English defaults, so pass only the translated keys: `SchemaEditor` (keys in `defaultSchemaEditorLabels`), `MarkdownEditor` (`defaultMarkdownEditorLabels`), `IconPicker` (`defaultIconPickerLabels`), `TimeMachine` (`defaultTimeMachineLabels`), the configuration editor (`defaultOrderedItemLabels`, `defaultPropertyControlsLabels`), `PivotViewer` (`PivotViewerLabels`; `loadingLabel` wins over `labels.loading`), `Canvas` (`controlsLabels`, type `CanvasControlsLabels`), the canvas chat (`ChatLabels` and related `*Labels` types from `Canvas`) and the chat sidebar (`ChatSidebarLabels`, which nests `conversation` and `topicList` labels, from `Chat`).
 

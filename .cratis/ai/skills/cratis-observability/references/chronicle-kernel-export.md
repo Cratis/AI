@@ -8,6 +8,8 @@
 - Kernel spans
 - Metric names
 - Kernel metrics
+- Memory metrics
+- Open incident queries
 - Federation metrics
 - Observer failure logs
 - Local viewer
@@ -132,6 +134,50 @@ Abnormal-only gauges report an observer only while it needs attention, report ze
 - **Gaps in your monitoring data raise false alerts.** The absent-at-window-start branch fires for every series that has ever failed after any gap in your own data: a Prometheus or collector restart, a scrape outage, or series dropped by retention. A `for:` clause does not help, because the condition stays true for the whole window. Inhibit these alerts while monitoring recovers, for example with an alert on the Prometheus job's `time() - process_start_time_seconds < 1800` used as an Alertmanager inhibit source.
 - **For current state, use the open-incidents gauge**: `chronicle-alerts-open-incidents` under the default `Legacy` names (Prometheus: `chronicle_alerts_open_incidents`), `alert.open_incidents` under `Convention`. Filter on the incident's severity tag (`Severity` under `Legacy`, values `Warning` or `Critical`); it is not the `severity` label of your alert rule. Page only on `Critical`; treat `Warning` as a warning. Aggregate with `max`, never `sum`, because more than one instance can briefly report the same series. Only the instance that owns the snapshot reports the availability gauge, so evaluate it across all instances: fire when `max(chronicle_alerts_open_incidents_available) == 0 or absent(chronicle_alerts_open_incidents_available)`. An empty incidents gauge does not mean no incidents.
 - **Look up the exported names in the backend before writing rules.** Legacy names gain `_total` through the Prometheus translation, and a name-prefix selector such as `{__name__=~"chronicle_observer_partitions_quarantined.*"}` also matches older kernels' long names.
+
+## Memory metrics
+
+The kernel reports its own memory under `cratis.chronicle.memory.*` on the `Cratis.Chronicle` meter, whatever `MetricNames` says. The process instruments register when the kernel starts. The `budget.*` instruments register only when the kernel first uses the memory budget, so their absence on a kernel that has not yet needed the budget is not a fault. As with every kernel metric, they are exported only when a metrics OTLP endpoint is configured. Use them, together with `observer.resident`, to size the kernel container from its measured peak; the sizing procedure is in `cratis-chronicle-deploy-kernel`, `references/container-and-kubernetes.md`. Names below drop the `cratis.chronicle.memory.` prefix; sizes are bytes.
+
+| Name | Meaning |
+| --- | --- |
+| `working_set` | Physical memory of the process, managed and unmanaged |
+| `available` | Memory the garbage collector considers available to the process, as limited by the machine, the container or a heap hard limit; it is not necessarily the container limit |
+| `load` | Memory in use on the machine or in the container, as the garbage collector sees it |
+| `committed` | Memory the garbage collector holds from the system |
+| `heap_size`, `fragmentation` | Managed heap size and its fragmented bytes after the last collection |
+| `generation_size`, `generation_fragmentation` | The same two per heap generation; attribute `generation` is `gen0`, `gen1`, `gen2`, `loh` or `poh` |
+| `allocated` | Counter of bytes allocated on the managed heap; its rate is the allocation rate |
+| `collections`, `gen2_collections` | Counters of garbage collections per `generation` (`gen0`, `gen1`, `gen2`), and of full collections |
+| `pause_duration`, `pause_time_ratio` | Counter of seconds paused for garbage collection (its rate is pause time per second); percentage of time paused |
+| `budget.capacity`, `budget.reserved` | Total bytes the memory budget allows at the moment, before reservations are subtracted, and bytes reserved. `reserved` can exceed `capacity` (capacity follows memory pressure and can drop, and a reservation is let through after the maximum wait); there is then no room left, not negative room |
+| `budget.waiting`, `budget.queued`, `budget.overcommitted` | Reservations waiting now; counters of reservations that had to wait, and of those let through after the maximum wait |
+| `budget.wait_time` | Histogram of how long a reservation waited before it was let through, milliseconds; recorded when the wait ends, so it says nothing about reservations still waiting |
+
+- **Live against retained memory**: `committed` is what the collector holds for the whole heap, every generation including `loh` and `poh`. Compare it with `heap_size` minus `fragmentation`, read after full collections (`gen2_collections` advancing): that difference approximates memory the collector holds beyond live objects. Do not compare `committed` with `gen2` alone, because live objects in the large-object or pinned-object heap would then look like retained memory. To find where growth is, watch `generation_size` per generation across full collections; a generation that keeps growing points to a leak.
+- **Queuing for memory**: `budget.waiting` is the current queue; staying above zero means large reductions are waiting for room now. `budget.wait_time` covers only waits that ended in the reservation being let through, so rising values show how long past reductions queued, and a rising `budget.overcommitted` shows waits that hit the maximum. Raise the container memory limit, or tune the memory budget (options in `cratis-chronicle-deploy-kernel`, `references/configuration.md`).
+
+## Open incident queries
+
+The open-incidents gauge is the default for alert rules. Use the kernel's alert incident queries when a dashboard or paging tool needs the incidents themselves: which observer and partition, which condition, since when. They are read-only queries on the kernel's HTTP API. When kernel authentication is disabled, they are open to any caller that can reach the API. When it is enabled, the caller must be authenticated, and for an ordinary event store the `chronicle.alerts.read` capability is evaluated for the event store, and the namespace when given, that the query asks about. By default a missing grant on an ordinary event store is audited, not refused; it is refused once store entitlements are enforced. Queries against the System event store do not use this capability; they follow the kernel's separate access policy for that store. The same three queries exist on the kernel's gRPC alerts service; the Go client's helpers for them are in `cratis-chronicle-inspect-observer`.
+
+| Route | Arguments | Fields in `data` |
+| --- | --- | --- |
+| `/api/alerts/get-open-incidents` | `eventStore` (required); optional `namespace`, `observerId`, `condition`, `minimumSeverity`, `limit`, `afterRaisedSequenceNumber`, `afterIncidentId` | `status`, `items`, `next` |
+| `/api/alerts/get-open-incident` | `eventStore` and `incidentId` (required); optional `namespace` | `status`, `incident` |
+| `/api/alerts/get-open-incident-counts` | `eventStore` (required); optional `namespace` | `status`, `counts` |
+
+The HTTP response is the Arc query result envelope; the fields in the last column are inside its `data`, not at the top level.
+
+- **Scope**: `eventStore` is the affected event store and is always required; there is no query across stores. Omitting `namespace` covers every namespace of that store. Over HTTP, names match case-sensitively; the gRPC service first resolves a supplied namespace to its stored casing.
+- **Filters**: `minimumSeverity` keeps incidents at or above that severity (`Critical` ranks above `Warning`). `condition` takes the condition name, for example `partition-retries-exhausted`.
+- **Incident**: its id, target (including the partition for partition conditions), condition, severity, evidence, raise and last-change times, and raise and last-transition sequence numbers.
+- **Counts** cover every matching open incident, grouped by namespace, condition and severity; they are not counts of a page.
+- **Read `status` first.** Only with `Ready` does an empty result, or an absent `incident`, mean that no matching incident was materialized when the query ran; a cleared incident is also absent. Readiness is sampled and tolerates work in flight, so an incident raised a moment ago can still be missing. `CatchingUp` and `Degraded` results can be partial or stale. A storage failure fails the query; it never returns an empty result.
+- **Paging**: pages are ordered by raise sequence number, then incident id. `limit` defaults to 100 (also when `0`), is capped at 500, and a negative value is rejected. When `next` is present, send its `raisedSequenceNumber` as `afterRaisedSequenceNumber` and its `incidentId` as `afterIncidentId`, with scope and filters unchanged. Always send both: without `afterIncidentId` the sequence number is ignored and paging starts over.
+- **No snapshot** spans pages, or a page and the counts. An incident raised again after clearing gets a new raise position, so it can appear again or disappear during a traversal; treat a full traversal as approximate.
+
+Anti-patterns: polling these queries instead of alerting on the gauge; treating an empty non-`Ready` result as "no incidents"; using them as a history of failures, since cleared incidents are not returned and the kernel sends no notification.
 
 ## Federation metrics
 

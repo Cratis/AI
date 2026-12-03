@@ -4,6 +4,7 @@
 
 - Ports
 - TLS on the kernel port
+- Your own certificate in development
 - Certificate renewal
 - Run behind an HTTPS proxy
 - Trust forwarded headers
@@ -45,6 +46,32 @@ and REST, chosen per connection. Publish only 35000 from a single-node kernel.
 - Mount the PFX read-only and supply the password from a secret. Clients must
   trust the issuing certificate authority; connecting with TLS validation
   switched off is for local development only.
+
+## Your own certificate in development
+
+Keep the certificate the development image generates. Supply your own only to
+test certificate trust or to connect through a custom host name.
+
+1. Create a PFX with a private key and a password.
+   `dotnet dev-certs https -ep ./chronicle-dev.pfx -p <password>` exports the
+   .NET development certificate, which is for `localhost`. For any other host
+   name, create a self-signed certificate that lists every name and address
+   clients connect with as subject alternative names, and export it to PFX.
+2. Mount the file read-only into the container, and set `tls.certificatePath`
+   to the path inside the container and `tls.certificatePassword`.
+3. Trust the certificate on every machine, and in every container, whose
+   clients must validate it. Exporting does not establish trust:
+   `dotnet dev-certs https --trust` trusts the .NET development certificate on
+   that one machine; import any other certificate into the operating system's
+   trust store.
+
+- A custom host name must also resolve to the kernel; the certificate does not
+  configure name resolution.
+- A client validation error after this means a host name missing from the
+  certificate, expired dates or a missing trust entry; re-exporting the PFX
+  fixes none of them.
+- Never use such a certificate, or its password, outside development, and keep
+  both out of source control.
 
 ## Certificate renewal
 
@@ -112,6 +139,24 @@ kernel published directly needs none of this.
 | `/health/ready`, `/health` | No check reports unhealthy. Checks report unhealthy, for example, until startup completes, once shutdown begins, and on MongoDB while no server is connected. A degraded check, such as an overloaded kernel, a recorded storage authorization failure or MongoDB without a writable server, still answers 200 and names the status in the body. An unhealthy check answers 503. With lease standby on, also 200 with the body `Standby` while the kernel waits for the lease and starts, unless another check is unhealthy; it serves nothing yet | Readiness and traffic gating |
 
 `healthCheckEndpoint` (default `/health`) moves all three paths together.
+
+The readiness body is plain text with the combined status only: `Healthy`,
+`Degraded`, `Unhealthy` or `Standby`. It does not name the check behind it;
+only an overloaded kernel adds its reason on a second line. The HTTP code
+follows that combined status, not one check: 503 when any check is unhealthy,
+otherwise 200. Two checks gate the kernel's lifecycle, `kernel-ready` and
+`startup`: they are unhealthy until startup completes and once shutdown
+begins, except on a node waiting in standby, which reports `Standby` instead.
+`kernel-projections-registration` never takes a node out of rotation: it is
+healthy, or degraded (200) while the kernel's own projections are still being
+registered in the background. These checks report an operating condition:
+
+| Check | Reports | Then |
+| --- | --- | --- |
+| `kernel-overload` | Degraded (200) while the node is over an `overload` limit and until it has stayed under them for the recovery period | Read the reason in the body. Do not take the node out of rotation; the other nodes are probably as busy |
+| `storage-authorization` | Degraded (200) while a storage permission failure is recorded | The kernel log names the database, collection and refused operation. Fix the grant; the status clears when the kernel next reconciles the indexes on that collection successfully |
+| `mongodb` | Degraded (200) with no writable server connected; unhealthy (503) with no server connected | Check the replica set and the network path to it |
+| `single-writer-lease` | Unhealthy (503) once this kernel no longer holds the lease or cannot confirm its renewal in time; the kernel then shuts down. Registered only for `Localhost` clustering on persistent storage with the lease enabled | Find the other kernel on the same storage; see [Clustering](configuration.md#clustering) |
 
 The probe status and traffic acceptance are separate. The kernel serves other
 requests once startup has completed and until shutdown begins, whatever the

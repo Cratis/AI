@@ -31,6 +31,7 @@
         "cratis-arc-page-query",
         "cratis-arc-select-backend-sdk",
         "cratis-arc-validate-command",
+        "cratis-authproxy-configure",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",
@@ -54,6 +55,7 @@
         "cratis-platform-build-application",
         "cratis-platform-deliver-slice",
         "cratis-platform-diagnose-slice",
+        "cratis-platform-upgrade-application",
         "cratis-platform-verify-service-handoff",
         "cratis-specifications-exercise-backend"
       ],
@@ -207,6 +209,7 @@
         "cratis-arc-isolate-tenant",
         "cratis-arc-page-query",
         "cratis-arc-validate-command",
+        "cratis-authproxy-configure",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",
@@ -254,6 +257,7 @@
         "cratis-arc-isolate-tenant",
         "cratis-arc-page-query",
         "cratis-arc-validate-command",
+        "cratis-authproxy-configure",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",
@@ -335,6 +339,7 @@
         "cratis-arc-isolate-tenant",
         "cratis-arc-page-query",
         "cratis-arc-validate-command",
+        "cratis-authproxy-configure",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",
@@ -350,6 +355,7 @@
         "cratis-observability",
         "cratis-platform-deliver-slice",
         "cratis-platform-start-application",
+        "cratis-platform-upgrade-application",
         "cratis-specifications-exercise-backend"
       ],
       "languages": [
@@ -437,6 +443,7 @@
         "cratis-observability",
         "cratis-platform-deliver-slice",
         "cratis-platform-start-application",
+        "cratis-platform-upgrade-application",
         "cratis-specifications-exercise-backend"
       ],
       "languages": [
@@ -480,6 +487,7 @@
         "cratis-observability",
         "cratis-platform-deliver-slice",
         "cratis-platform-start-application",
+        "cratis-platform-upgrade-application",
         "cratis-specifications-exercise-backend"
       ],
       "languages": [
@@ -779,6 +787,7 @@
       "availableTargets": [
         "cratis-arc-authorize-request",
         "cratis-arc-isolate-tenant",
+        "cratis-authproxy-configure",
         "cratis-code-review",
         "cratis-performance-review",
         "cratis-security-review"
@@ -1326,6 +1335,7 @@
         "cratis-components-choose-control",
         "cratis-components-compose-toolbar",
         "cratis-components-coordinate-feedback",
+        "cratis-components-diagnose-screen",
         "cratis-components-display-list",
         "cratis-components-edit-schema-data",
         "cratis-components-explore-data",
@@ -1926,6 +1936,7 @@
         "cratis-arc-react-bind-slice",
         "cratis-arc-react-separate-view-model",
         "cratis-arc-validate-command",
+        "cratis-authproxy-configure",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-deploy-kernel",
@@ -1943,6 +1954,7 @@
         "cratis-components-choose-control",
         "cratis-components-compose-toolbar",
         "cratis-components-coordinate-feedback",
+        "cratis-components-diagnose-screen",
         "cratis-components-display-list",
         "cratis-components-edit-schema-data",
         "cratis-components-explore-data",
@@ -1961,6 +1973,7 @@
         "cratis-platform-deliver-slice",
         "cratis-platform-diagnose-slice",
         "cratis-platform-start-application",
+        "cratis-platform-upgrade-application",
         "cratis-platform-verify-service-handoff",
         "cratis-screenplay-accept-model",
         "cratis-screenplay-author-extension",
@@ -2076,6 +2089,7 @@
         "cratis/engineering/dotnet"
       ],
       "availableTargets": [
+        "cratis-choreography-run-workflow",
         "cratis-engineering-csharp-conventions",
         "cratis-fundamentals-concept",
         "cratis-fundamentals-name-value",
@@ -2267,6 +2281,7 @@
         "cratis-arc-invoke-command",
         "cratis-arc-page-query",
         "cratis-arc-validate-command",
+        "cratis-choreography-run-workflow",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",
