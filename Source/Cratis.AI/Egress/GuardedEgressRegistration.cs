@@ -29,6 +29,7 @@ internal sealed class GuardedEgressRegistration
     readonly OutboundOptions _providers;
     readonly OutboundOptions _engines;
     readonly CredentialSlotBindings _bindings;
+    readonly TenantEndpointPolicy _tenants;
     readonly bool _isolatedSubprocesses;
 
     /// <summary>Validates configuration and takes immutable snapshots of the two authorities.</summary>
@@ -39,12 +40,13 @@ internal sealed class GuardedEgressRegistration
         _providers = new(section.GetSection("AllowedOrigins"));
         _engines = new(section.GetSection("DecisionEngineOrigins"));
         _bindings = new(section, _providers);
+        _tenants = new(section, _providers);
         _isolatedSubprocesses = OutboundOptions.Switch(section, "AllowNetworkIsolatedSubprocesses");
     }
 
     /// <summary>Returns the canonical policy identity.</summary>
     /// <returns>The registration identity.</returns>
-    internal string Identity() => $"{_providers.Identity()}\n\n{_engines.Identity()}\n\n{_bindings.Identity()}\n\n{_isolatedSubprocesses}";
+    internal string Identity() => $"{_providers.Identity()}\n\n{_engines.Identity()}\n\n{_bindings.Identity()}\n\n{_isolatedSubprocesses}\n\n{_tenants.Identity()}";
 
     /// <summary>Installs guarded services once the builder callback is complete.</summary>
     /// <param name="services">The host's service registrations.</param>
@@ -57,8 +59,13 @@ internal sealed class GuardedEgressRegistration
 
         OutboundHttpRegistration.Add(services, OutboundHttpRegistration.Providers, _providers);
         OutboundHttpRegistration.Add(services, OutboundHttpRegistration.Engines, _engines);
+        if (_tenants.Enabled)
+        {
+            OutboundHttpRegistration.Add(services, OutboundHttpRegistration.TenantProviders, _tenants.Destinations);
+        }
+
         services.AddSingleton(new OutboundOriginPolicy(_providers));
-        services.AddSingleton(provider => new ProviderEgress(provider, _bindings, _providers, _isolatedSubprocesses));
+        services.AddSingleton(provider => new ProviderEgress(provider, _bindings, _providers, _isolatedSubprocesses, _tenants.Enabled ? _tenants : null));
         RegisterDecisions(services);
         RegisterCompletions(services);
         GuardedUsageRegistration.Apply(services);

@@ -55,6 +55,41 @@ public class an_outbound_host : Specification
         Func<IPEndPoint, CancellationToken, ValueTask<Stream>>? connect = null)
     {
         var policy = new OutboundOptions(OutboundOptions.ReadSection(configuration).GetSection("AllowedOrigins"));
+        return Handler(policy, resolve, connect, requireApproval: false);
+    }
+
+    protected static HttpRequestMessage TenantRequest(string? approvedHost = "tenant-models.invalid")
+    {
+        var request = new HttpRequestMessage(HttpMethod.Get, "https://tenant-models.invalid/v1");
+        if (approvedHost is not null)
+        {
+            request.Options.Set(OutboundHttpRegistration.ApprovedOrigin, new("https", approvedHost, 443));
+        }
+
+        return request;
+    }
+
+    protected DelegatingHandler TenantHandler(
+        Func<CancellationToken, Task<IPAddress[]>> resolve,
+        string? pin = null)
+    {
+        var entries = new Dictionary<string, string?>();
+        if (pin is not null)
+        {
+            entries["PinnedOrigins:0:Origin"] = "https://tenant-models.invalid";
+            entries["PinnedOrigins:0:Destinations:0"] = pin;
+        }
+
+        var pins = new ConfigurationBuilder().AddInMemoryCollection(entries).Build().GetSection("PinnedOrigins");
+        return Handler(new OutboundOptions(pins, permitsUnlisted: true), resolve, (_, _) => throw new HttpRequestException("End of fake connection"), requireApproval: true);
+    }
+
+    DelegatingHandler Handler(
+        OutboundOptions policy,
+        Func<CancellationToken, Task<IPAddress[]>> resolve,
+        Func<IPEndPoint, CancellationToken, ValueTask<Stream>>? connect,
+        bool requireApproval)
+    {
         var connections = new OutboundConnections(
             policy,
             (host, cancellationToken) =>
@@ -67,6 +102,6 @@ public class an_outbound_host : Specification
                 _connected.Enqueue(endpoint);
                 return connect is null ? throw new InvalidOperationException("Unexpected connect in a denial spec") : connect(endpoint, cancellationToken);
             });
-        return OutboundHttpRegistration.CreateHandler(policy, connections);
+        return OutboundHttpRegistration.CreateHandler(policy, connections, requireApproval: requireApproval);
     }
 }

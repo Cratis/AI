@@ -60,7 +60,7 @@ public class ZAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvider
         {
             using var httpClient = Egress is null
                 ? httpClientFactory.CreateClient()
-                : Egress.CreateClient(new Uri($"{endpoint}/v1/messages"), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+                : Egress.CreateClient(provider, new Uri($"{endpoint}/v1/messages"), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
             using var message = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/v1/messages")
             {
                 // Z.ai's Anthropic-compatible surface is the Messages API the Anthropic client already

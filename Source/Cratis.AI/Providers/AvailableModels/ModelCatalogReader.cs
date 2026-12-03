@@ -67,7 +67,9 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
                     provider.Type == AIProviderType.Copilot ? CredentialKind.Subscription : CredentialKind.ApiKey);
             using var httpClient = Egress is null
                 ? httpClientFactory.CreateClient()
-                : Egress.CreateClient(new Uri(url), slot, hasCredential: sendHeaders.Any());
+                : provider is null
+                    ? Egress.CreateClient(new Uri(url), slot, hasCredential: sendHeaders.Any())
+                    : Egress.CreateClient(provider, new Uri(url), slot, hasCredential: sendHeaders.Any());
             httpClient.Timeout = _timeout;
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);

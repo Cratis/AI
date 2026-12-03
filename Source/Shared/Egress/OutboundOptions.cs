@@ -14,23 +14,41 @@ internal sealed class OutboundOptions
     /// <summary>The configuration root for the opt-in egress settings.</summary>
     internal const string SectionName = "Cratis:AI:Egress";
     readonly FrozenDictionary<OutboundOrigins, IPNetwork[]> _origins;
+    readonly bool _permitsUnlisted;
 
     /// <summary>Validates and snapshots the configured origins and optional address pins.</summary>
     /// <param name="section">The origin entries for this authority.</param>
     /// <exception cref="InvalidOperationException">An origin, pin or field is invalid.</exception>
     internal OutboundOptions(IConfigurationSection section)
+        : this(section, false)
     {
+    }
+
+    /// <summary>Snapshots origins using host-list or tenant endpoint rules.</summary>
+    /// <param name="section">The origin entries for this authority.</param>
+    /// <param name="permitsUnlisted">Whether unlisted HTTPS origins may use public addresses.</param>
+    /// <param name="extraEntryFields">Additional permitted field names on each entry.</param>
+    internal OutboundOptions(IConfigurationSection section, bool permitsUnlisted, params string[] extraEntryFields)
+    {
+        _permitsUnlisted = permitsUnlisted;
+        string[] fields = ["Origin", "Destinations", .. extraEntryFields];
         var entries = new Dictionary<OutboundOrigins, IPNetwork[]>();
         foreach (var entry in List(section))
         {
-            RequireFields(entry, "Origin", "Destinations");
+            RequireFields(entry, fields);
             if (!OutboundOrigins.TryParseEntry(Scalar(entry, "Origin"), out var origin))
             {
                 throw Invalid();
             }
 
             var pins = List(entry.GetSection("Destinations")).Select(ReadPin).ToArray();
-            if ((origin.Scheme == "http" && pins.Length == 0) || pins.Distinct().Count() != pins.Length || !entries.TryAdd(origin, pins))
+            var requiresPins = permitsUnlisted || origin.Scheme == "http";
+            if (requiresPins && pins.Length == 0)
+            {
+                throw Invalid();
+            }
+
+            if (pins.Distinct().Count() != pins.Length || !entries.TryAdd(origin, pins))
             {
                 throw Invalid();
             }
@@ -46,7 +64,7 @@ internal sealed class OutboundOptions
     internal static IConfigurationSection ReadSection(IConfiguration configuration)
     {
         var section = configuration.GetSection(SectionName);
-        RequireFields(section, "AllowedOrigins", "DecisionEngineOrigins", "RequireCredentialBinding", "CredentialBindings", "AllowNetworkIsolatedSubprocesses");
+        RequireFields(section, "AllowedOrigins", "DecisionEngineOrigins", "RequireCredentialBinding", "CredentialBindings", "AllowNetworkIsolatedSubprocesses", "TenantEndpoints");
         return section;
     }
 
@@ -132,12 +150,12 @@ internal sealed class OutboundOptions
         }
 
         destinations = [];
-        return false;
+        return _permitsUnlisted && origin.Scheme == "https";
     }
 
     /// <summary>Returns an order-independent identity for comparing registrations.</summary>
     /// <returns>A canonical identity for the snapshot.</returns>
-    internal string Identity() => string.Join('\n', _origins.Select(entry =>
+    internal string Identity() => (_permitsUnlisted ? "unlisted-https\n" : string.Empty) + string.Join('\n', _origins.Select(entry =>
         string.Create(CultureInfo.InvariantCulture, $"{entry.Key.Scheme} {entry.Key.Host} {entry.Key.Port} {string.Join(',', entry.Value.Select(pin => pin.ToString()).Order(StringComparer.Ordinal))}")).Order(StringComparer.Ordinal));
 
     static IPNetwork ReadPin(IConfigurationSection section) =>
