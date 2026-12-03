@@ -6,6 +6,7 @@ using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Tenancy;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Egress;
 
@@ -14,12 +15,14 @@ namespace Cratis.AI.Egress;
 /// <param name="bindings">The host-owned binding snapshot.</param>
 /// <param name="origins">The approved provider origins.</param>
 /// <param name="allowsSubprocesses">Whether the host independently isolates child network access.</param>
+/// <param name="unguardedSubprocessProviders">Providers exempt from the isolation requirement.</param>
 /// <param name="tenants">The opt-in tenant endpoint policy.</param>
 internal sealed class ProviderEgress(
     IServiceProvider services,
     CredentialSlotBindings bindings,
     OutboundOptions origins,
     bool allowsSubprocesses,
+    IReadOnlySet<AIProviderType> unguardedSubprocessProviders,
     TenantEndpointPolicy? tenants)
 {
     /// <summary>Gets whether sends carrying a provider credential require a slot.</summary>
@@ -126,17 +129,22 @@ internal sealed class ProviderEgress(
     }
 
     /// <summary>Refuses child launches before any child or local tool server is created.</summary>
+    /// <param name="providerType">The provider protocol using the child.</param>
     /// <param name="target">The fixed vendor URI used by the child.</param>
     /// <param name="slot">The trusted credential slot.</param>
-    /// <exception cref="HttpRequestException">Isolation was not attested or the vendor is not approved.</exception>
-    internal void RequireIsolatedSubprocess(Uri target, CredentialSlot? slot)
+    /// <exception cref="HttpRequestException">Isolation was neither attested nor exempted, or the handoff is not approved.</exception>
+    internal void RequireSubprocess(AIProviderType providerType, Uri target, CredentialSlot? slot)
     {
-        if (!allowsSubprocesses)
+        if (!allowsSubprocesses && !unguardedSubprocessProviders.Contains(providerType))
         {
             throw new HttpRequestException("AI egress policy requires independently isolated subprocesses.");
         }
 
         Require(target, slot, hasCredential: true);
+        if (!allowsSubprocesses)
+        {
+            SubprocessEgressWarnings.AllowUnguardedLaunch(services.GetRequiredService<ILogger<SubprocessEgressWarnings>>(), providerType);
+        }
     }
 
     /// <summary>Reads the provider type for an ID-only refresh in the current caller's tenant scope.</summary>
