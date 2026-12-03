@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Json.Nodes;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
+using Cratis.AI.Egress;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
 using Microsoft.Extensions.Logging;
@@ -29,6 +30,9 @@ public class AnthropicProviderClient(
     /// <inheritdoc/>
     public AIProviderType Type => AIProviderType.Anthropic;
 
+    /// <summary>Gets the checked egress authority for package-managed requests, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public Task<LanguageModelResult> Complete(string prompt, ConfiguredAIProvider provider, ModelName model, Effort effort, CancellationToken cancellationToken = default) =>
         Complete(new(prompt, [], provider, model, effort), cancellationToken);
@@ -48,49 +52,61 @@ public class AnthropicProviderClient(
                 return LanguageModelResult.Failure("Image completions need an Anthropic API key - a Claude subscription cannot take images");
             }
 
-            return await claudeCode.Complete(prompt, provider.ApiKey, model, effort, cancellationToken);
+            return Egress is null
+                ? await claudeCode.Complete(prompt, provider.ApiKey, model, effort, cancellationToken)
+                : await ((ClaudeCodeCompletion)claudeCode).CompleteFor(
+                    prompt, provider.ApiKey, model, effort, Egress.SlotFor(provider, CredentialPurpose.Completion), cancellationToken);
         }
 
-        using var httpClient = httpClientFactory.CreateClient();
-        var payload = BuildPayload(model, prompt, images, effort).ToJsonString();
-
-        using var message = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/v1/messages")
-        {
-            Content = new StringContent(payload, Encoding.UTF8, "application/json"),
-        };
-        AddCredential(message, provider.ApiKey);
-        message.Headers.Add("anthropic-version", "2023-06-01");
-
-        HttpResponseMessage response;
         try
         {
-            response = await VendorResponses.Send(httpClient, message, cancellationToken);
-        }
-        catch (HttpRequestException exception)
-        {
-            logger.NetworkFailure(exception, Type);
-            return LanguageModelResult.TransientFailure($"The language model API could not be reached: {exception.Message}");
-        }
-        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // The HttpClient's own request timeout, not the caller's cancellation - a slow vendor is
-            // exactly the kind of thing worth another attempt at, possibly against a less-loaded one.
-            logger.RequestTimedOut(Type);
-            return LanguageModelResult.TransientFailure("The language model API did not respond in time");
-        }
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(new Uri($"{BaseUrl}/v1/messages"), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+            var payload = BuildPayload(model, prompt, images, effort).ToJsonString();
 
-        using (response)
-        {
-            quotaTracker.Report(provider.Id, Type, response);
-
-            if (!response.IsSuccessStatusCode)
+            using var message = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}/v1/messages")
             {
-                var failure = await TransientProviderFailures.FromResponse(response, Type, model.Value, provider.Id, provider.ApiKey, cancellationToken);
-                logger.UnexpectedStatusCode(provider.Id, Type, failure.Model, (int)response.StatusCode, failure.ErrorType, failure.ErrorCode, failure.RetryAfter, failure.Result.RetryAfter, failure.Body);
-                return failure.Result;
+                Content = new StringContent(payload, Encoding.UTF8, "application/json"),
+            };
+            AddCredential(message, provider.ApiKey);
+            message.Headers.Add("anthropic-version", "2023-06-01");
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await VendorResponses.Send(httpClient, message, cancellationToken);
+            }
+            catch (HttpRequestException exception)
+            {
+                logger.NetworkFailure(exception, Type);
+                return LanguageModelResult.TransientFailure($"The language model API could not be reached: {exception.Message}");
+            }
+            catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // The HttpClient's own request timeout, not the caller's cancellation - a slow vendor is
+                // exactly the kind of thing worth another attempt at, possibly against a less-loaded one.
+                logger.RequestTimedOut(Type);
+                return LanguageModelResult.TransientFailure("The language model API did not respond in time");
             }
 
-            return await ReadCompletion(response, model, cancellationToken);
+            using (response)
+            {
+                quotaTracker.Report(provider.Id, Type, response);
+
+                if (!response.IsSuccessStatusCode)
+                {
+                    var failure = await TransientProviderFailures.FromResponse(response, Type, model.Value, provider.Id, provider.ApiKey, cancellationToken);
+                    logger.UnexpectedStatusCode(provider.Id, Type, failure.Model, (int)response.StatusCode, failure.ErrorType, failure.ErrorCode, failure.RetryAfter, failure.Result.RetryAfter, failure.Body);
+                    return failure.Result;
+                }
+
+                return await ReadCompletion(response, model, cancellationToken);
+            }
+        }
+        catch (HttpRequestException exception) when (Egress is not null)
+        {
+            return LanguageModelResult.Failure(exception.Message);
         }
     }
 

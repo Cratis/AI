@@ -64,6 +64,7 @@ public static class CratisAIServiceCollectionExtensions
         services.TryAddTransient<IProviderMemberAccess, ProviderMemberAccess>();
 
         configure(builder);
+        builder.GuardedEgress?.Apply(services);
 
         // Defaults for what a first host would otherwise have to write. Registered after `configure`
         // with TryAdd so anything the host supplied - WithAgents, or an identity provider of its own - wins.

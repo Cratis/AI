@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Text.Json.Nodes;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
 using Microsoft.Extensions.Logging;
 namespace Cratis.AI.Providers.OpenAI;
@@ -76,12 +77,19 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     const string DeviceTokenUrl = "https://auth.openai.com/api/accounts/deviceauth/token";
     const string DeviceRedirectUrl = "https://auth.openai.com/deviceauth/callback";
 
+    /// <summary>Gets the guarded provider authority, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
+    CredentialSlot? RefreshSlot { get; init; }
+
     /// <inheritdoc/>
     public async Task<OpenAISubscriptionCredential?> Refresh(OpenAISubscriptionCredential credential, CancellationToken cancellationToken = default)
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(new Uri(TokenUrl), RefreshSlot, hasCredential: true);
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["grant_type"] = "refresh_token",
@@ -123,7 +131,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = DeviceExchangeClient(DeviceUserCodeUrl);
             using var content = JsonContent(new JsonObject { ["client_id"] = ClientId });
             using var response = await httpClient.PostAsync(DeviceUserCodeUrl, content, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -159,7 +167,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     {
         try
         {
-            using var httpClient = httpClientFactory.CreateClient();
+            using var httpClient = DeviceExchangeClient(DeviceTokenUrl);
             using var content = JsonContent(new JsonObject
             {
                 ["device_auth_id"] = authorization.DeviceAuthId,
@@ -199,11 +207,41 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
         }
     }
 
+    /// <summary>Refreshes a stored subscription credential in its trusted provider slot.</summary>
+    /// <param name="provider">The stable ID of the provider that owns the credential.</param>
+    /// <param name="credential">The stored subscription credential.</param>
+    /// <param name="cancellationToken">Cancels the refresh.</param>
+    /// <returns>A replacement credential, or null if not refreshed.</returns>
+    internal async Task<OpenAISubscriptionCredential?> RefreshFor(AIProviderId provider, OpenAISubscriptionCredential credential, CancellationToken cancellationToken)
+    {
+        if (Egress?.RequiresBinding != true)
+        {
+            return await Refresh(credential, cancellationToken);
+        }
+
+        var configured = await Egress.FindProviderForRefresh(provider);
+        if (configured is null || configured.Type is not (AIProviderType.OpenAI or AIProviderType.OpenAICodex))
+        {
+            return null;
+        }
+
+        return await new OpenAISubscriptionTokens(httpClientFactory, logger)
+        {
+            Egress = Egress,
+            RefreshSlot = Egress.SlotFor(provider.Value.ToString("D"), configured.Type, CredentialPurpose.Exchange, CredentialKind.Subscription)
+        }.Refresh(credential, cancellationToken);
+    }
+
     static StringContent JsonContent(JsonObject body) => new(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
+
+    // Device-flow codes predate a provider slot and are sent only to fixed, product-owned URLs.
+    HttpClient DeviceExchangeClient(string fixedProtocolUrl) => Egress is null
+        ? httpClientFactory.CreateClient()
+        : Egress.CreateClient(new Uri(fixedProtocolUrl), null, hasCredential: false);
 
     async Task<OpenAISubscriptionCredential?> ExchangeAuthorizationCode(string code, string verifier, CancellationToken cancellationToken)
     {
-        using var httpClient = httpClientFactory.CreateClient();
+        using var httpClient = DeviceExchangeClient(TokenUrl);
         using var content = new FormUrlEncodedContent(new Dictionary<string, string>
         {
             ["grant_type"] = "authorization_code",

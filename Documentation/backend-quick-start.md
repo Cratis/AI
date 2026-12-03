@@ -179,3 +179,61 @@ The call prints the model's one-sentence greeting.
 - [Abstractions](./abstractions.md) covers the seams a consumer implements, including
   `IAIAgents` and `IAgentExecution`.
 - [Provider capacity](./provider-capacity.md) explains pools and how they choose a provider.
+
+## Restrict outbound provider requests
+
+Guarded egress is opt-in. Add `WithGuardedEgress` to your existing registration before registering Arc or Chronicle:
+
+```csharp
+builder.Services.AddCratisAI(ai => ai
+    .WithGuardedEgress(builder.Configuration)
+    .WithDecisions());
+```
+
+Configure policy in host-owned settings that tenants cannot edit:
+
+```json
+{
+  "Cratis": {
+    "AI": {
+      "Egress": {
+        "AllowedOrigins": [ { "Origin": "https://api.openai.com" } ],
+        "DecisionEngineOrigins": [
+          { "Origin": "http://decisions.internal:8080", "Destinations": ["10.10.12.4"] }
+        ],
+        "RequireCredentialBinding": false,
+        "AllowNetworkIsolatedSubprocesses": false
+      }
+    }
+  }
+}
+```
+
+Specify the scheme, host, and port without a path. HTTPS entries without pins can reach only public addresses. HTTP requires exact IP pins. Link-local, metadata, and other special destinations that cannot be safely pinned remain blocked. The built-in engine uses only `DecisionEngineOrigins`; a tenant-configured Jev endpoint uses `AllowedOrigins`. An empty list denies every destination for that authority. Include all the vendor endpoints you use, such as token exchanges and usage APIs, not just completion endpoints.
+
+Guarded HTTP connections check every DNS answer and connect directly to a checked numeric address. Normal TLS hostname and certificate validation still apply. Guarded requests do not follow redirects, use environment proxies, or download certificates during validation. Do not point a guarded registration at an HTTP redirect in place of the final service URL. Without `WithGuardedEgress`, existing requests, credentials, and worker launches are unchanged.
+
+### Bind credentials to their intended origins
+
+An approved network origin is not authorization to send a provider's credential there. To enforce that authorization, inventory your provider slots first, then turn on `RequireCredentialBinding` and add entries to `CredentialBindings`:
+
+```json
+{
+  "Namespace": "Example",
+  "ProviderId": "46f38157-9011-446b-9faa-e818fc618a73",
+  "ProviderType": "OpenAI",
+  "Purpose": "Completion",
+  "CredentialKind": "ApiKey",
+  "Origin": "https://api.openai.com"
+}
+```
+
+Use the actual tenant namespace and provider ID, including for seeded providers. For Jev, use its decision configuration ID `decision-engine`, provider type `DecisionEngine`, and purpose `Completion`. Choose `Completion`, `Listing`, `Usage`, or `Exchange` for each permitted use, and `ApiKey` or `Subscription` for the credential kind. These entries contain no secrets. A key may rotate in the same approved slot and origin; this is not approval for an individual key revision. Changing a provider's endpoint does not move its binding. A credentialed request without an approved slot fails; keyless requests still need an approved network destination. Pre-provider device sign-in uses only fixed vendor protocol endpoints.
+
+### Enforce policy outside the HTTP clients
+
+By default, guarded Claude Code calls cannot launch a child. Set `AllowNetworkIsolatedSubprocesses` only after enforcing and verifying the child's network restrictions independently. The package checks the fixed vendor origin and any applicable binding before launch; it cannot validate the addresses dialed by the child. The `OutboundOriginPolicy` service exposes provider origin preflight for host-owned launchers. Its `IsAllowed` method is not a network or credential check.
+
+Workers, host-owned clients, direct constructors, and legacy static SDK helpers do not inherit this policy. Guard or isolate their actual network paths separately. To use guarded reverse-proxy or discovery clients, follow [the reverse proxy guide](reverse-proxy.md#restrict-which-backends-the-proxy-can-reach). A tunneled connection also needs enforcement at the remote exit.
+
+Studio and Direct can opt in independently. In Studio, add `WithGuardedEgress` to the existing `AddCratisAI` configuration and pin the built-in decision service separately from provider origins. In Direct, configure the AI builder the same way and select the guarded proxy and discovery registrations where used. Verify any tunnel's remote dialer and worker isolation separately. Before requiring bindings in either host, inventory tenant namespaces and provider IDs, including seeded providers, and approve each required origin and purpose. No provider needs to re-enter its stored credential to opt in.

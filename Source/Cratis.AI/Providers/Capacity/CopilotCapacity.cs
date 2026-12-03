@@ -3,6 +3,7 @@
 
 using System.Globalization;
 using System.Text.Json;
+using Cratis.AI.Egress;
 using Cratis.AI.Providers.Copilot;
 using Microsoft.Extensions.Options;
 
@@ -26,6 +27,9 @@ public class CopilotCapacity(IHttpClientFactory httpClientFactory, IOptions<AIPr
     /// The label for Copilot's premium request window.
     /// </summary>
     public const string PremiumRequests = "Monthly premium requests";
+
+    /// <summary>Gets the host egress authority, when the package is opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
 
     /// <summary>
     /// Reads the premium request allowance out of Copilot's user response -
@@ -70,7 +74,7 @@ public class CopilotCapacity(IHttpClientFactory httpClientFactory, IOptions<AIPr
     public async Task<AIProviderCapacityReport> Report(ConfiguredAIProvider provider, CancellationToken cancellationToken)
     {
         var response = await CapacityRequests.Get(
-            httpClientFactory,
+            () => Egress?.CreateClient(new Uri(UserUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
             UserUrl,
             [new("Authorization", $"token {CopilotCredential.AccessTokenFor(provider.ApiKey)}")],
             options.Value.CapacityReportTimeout,

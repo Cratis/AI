@@ -3,6 +3,7 @@
 
 using System.Net.Http.Headers;
 using System.Text.Json.Nodes;
+using Cratis.AI.Egress;
 using Cratis.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -90,6 +91,9 @@ public class CopilotDeviceTokens(
     /// </summary>
     const int DefaultIntervalSeconds = 5;
 
+    /// <summary>Gets the guarded provider authority, if opted in.</summary>
+    internal ProviderEgress? Egress { get; init; }
+
     /// <inheritdoc/>
     public async Task<CopilotDeviceAuthorization?> Begin(CancellationToken cancellationToken = default)
     {
@@ -101,7 +105,7 @@ public class CopilotDeviceTokens(
 
         try
         {
-            using var httpClient = CreateClient();
+            using var httpClient = CreateClient(DeviceCodeUrl);
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["client_id"] = options.Value.ClientId,
@@ -141,7 +145,7 @@ public class CopilotDeviceTokens(
     {
         try
         {
-            using var httpClient = CreateClient();
+            using var httpClient = CreateClient(TokenUrl);
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["client_id"] = options.Value.ClientId,
@@ -208,9 +212,12 @@ public class CopilotDeviceTokens(
         }.ToJsonString();
     }
 
-    HttpClient CreateClient()
+    // These transaction codes predate a provider slot and only go to fixed vendor URLs.
+    HttpClient CreateClient(string fixedProtocolUrl)
     {
-        var httpClient = httpClientFactory.CreateClient();
+        var httpClient = Egress is null
+            ? httpClientFactory.CreateClient()
+            : Egress.CreateClient(new Uri(fixedProtocolUrl), null, hasCredential: false);
         httpClient.Timeout = TimeSpan.FromSeconds(15);
 
         // Without this GitHub answers the device endpoints as form-encoded text, which parses as

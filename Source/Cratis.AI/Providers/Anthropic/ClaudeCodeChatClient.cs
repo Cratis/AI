@@ -30,6 +30,9 @@ public sealed class ClaudeCodeChatClient(IClaudeCodeStreamingProcess process, AI
     /// </summary>
     internal bool UseVendorDefaults { get; init; }
 
+    /// <summary>Gets the guarded launch check for this provider slot, if opted in.</summary>
+    internal Action? CheckEgress { get; init; }
+
     /// <inheritdoc/>
     public async Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default) =>
         await GetStreamingResponseAsync(messages, options, cancellationToken).ToChatResponseAsync(cancellationToken);
@@ -149,6 +152,8 @@ public sealed class ClaudeCodeChatClient(IClaudeCodeStreamingProcess process, AI
 
     async IAsyncEnumerable<ChatResponseUpdate> RunTurnCore(TurnRequest request, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
+        CheckEgress?.Invoke();
+
         var (messages, options, _, invocationStarting) = request;
         var tools = ToolsFor(options);
 
@@ -161,6 +166,11 @@ public sealed class ClaudeCodeChatClient(IClaudeCodeStreamingProcess process, AI
             await using var server = tools.Count > 0 ? new ClaudeCodeMcpServer(tools, cancellationToken: cancellationToken) { InvocationStarting = invocationStarting } : null;
             server?.Start();
             var startInfo = StartInfo(directory, credential, options?.ModelId ?? modelId, effort, systemPrompt, server);
+            if (CheckEgress is not null)
+            {
+                startInfo.Environment["ANTHROPIC_BASE_URL"] = ClaudeCodeCompletion.VendorOrigin.GetLeftPart(UriPartial.Authority);
+            }
+
             ApplyResponseSchema(startInfo, options);
             var stream = new TurnStream(server, options);
 
