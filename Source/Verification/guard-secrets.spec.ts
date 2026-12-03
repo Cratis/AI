@@ -295,19 +295,19 @@ test('file names built from command substitutions fail closed (Cratis/AI#1095)',
             "grep x`printf ' .en'`v",
             "cat Cre${s:-$(printf 'dentials.json x')}.cs",
             "cat Cre${s:-`printf 'dentials.json x'`}.cs",
-        ].map(command => [BLOCK, command] as [string, string]),
-        ...['echo "$(date)"',
             'cat "$(git rev-parse --show-toplevel)/README.md"',
             'cat $(git rev-parse --show-toplevel)/README.md',
-            'git add Source/X/Credentials.cs',
-            'cat Credentials.cs',
-            'ls $(pwd)/Source',
             'git add $(git diff --name-only)',
             'cat $(git ls-files Source)',
             'wc -l $(find Source -name "*.cs") | tail -1',
-            'cd "$(git rev-parse --show-toplevel)" && ls',
             'git show HEAD:$(git ls-files | head -1)',
             'grep -n foo $(git diff --name-only origin/main...HEAD)',
+        ].map(command => [BLOCK, command] as [string, string]),
+        ...['echo "$(date)"',
+            'git add Source/X/Credentials.cs',
+            'cat Credentials.cs',
+            'ls $(pwd)/Source',
+            'cd "$(git rev-parse --show-toplevel)" && ls',
             'grep -rn "$(cat pattern.txt)" Source',
             'rg "$(git rev-parse HEAD)" .',
         ].map(command => [ALLOW, command] as [string, string]),
@@ -422,6 +422,60 @@ test('staging or moving a token-named directory refuses token files at any depth
     } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
+const guardedPathCases: Array<[string, string]> = [
+    [BLOCK, 'git -C repo add github_token'],
+    [BLOCK, 'git -c core.x=y add github_token'],
+    [BLOCK, 'git --no-pager --git-dir=repo/.git --work-tree=repo add github_token'],
+    [BLOCK, 'git -C repo -C nested add public.txt'],
+    [BLOCK, 'git -C repo -C nested add when_requesting_an_oauth_token/'],
+    [BLOCK, 'git --work-tree repo add when_requesting_an_oauth_token/'],
+    [BLOCK, 'git -C "$where" add public.txt'],
+    [BLOCK, 'mv github_token/ renamed'],
+    [BLOCK, 'mv tokens/// renamed'],
+    [BLOCK, 'cp -R repo/when_requesting_an_oauth_token/ renamed'],
+    [BLOCK, 'cat github_toke?'],
+    [BLOCK, 'cat oauth_tok[e]n.json'],
+    [BLOCK, 'cat *token*.json'],
+    [BLOCK, 'cat *token*'],
+    [BLOCK, 'cat *'],
+    [BLOCK, 'git add oauth_tok[e]n.json'],
+    [BLOCK, 'cat $(echo github_token)'],
+    [BLOCK, 'cat "`printf %s github_token`"'],
+    [BLOCK, 'cat "$input"'],
+    [BLOCK, 'git -C repo add "$input"'],
+    [BLOCK, 'mv src/ "$destination"'],
+    [ALLOW, 'git -C repo status'],
+    [ALLOW, 'git -c core.x=y log'],
+    [ALLOW, 'git -C repo -C nested add safe/when_requesting_an_oauth_token/'],
+    [ALLOW, 'git -C repo add Source/RecordingCredentials.ts'],
+    [ALLOW, 'mv safe/when_requesting_an_oauth_token/ renamed'],
+    [ALLOW, 'cp -R safe/when_requesting_an_oauth_token/ renamed'],
+    [ALLOW, 'mv src/ dst/'],
+    [ALLOW, 'ls *.cs'],
+    [ALLOW, 'cat src/**/*.ts'],
+    [ALLOW, 'cat *.cs'],
+    [ALLOW, 'echo $(date)'],
+];
+
+for (const [expected, command] of guardedPathCases) {
+    test(`uncertain path operands: ${expected} ${command}`, () => {
+        const cwd = mkdtempSync(join(tmpdir(), 'cratis-guarded-operands-'));
+        try {
+            const paths = [
+                'github_token/data.json', 'tokens/data.json', 'repo/github_token',
+                'repo/when_requesting_an_oauth_token/nested/token.json', 'repo/nested/when_requesting_an_oauth_token/token.json',
+                'repo/nested/safe/when_requesting_an_oauth_token/spec.cs', 'safe/when_requesting_an_oauth_token/spec.cs',
+            ];
+            for (const path of paths) {
+                mkdirSync(dirname(join(cwd, path)), { recursive: true });
+                writeFileSync(join(cwd, path), 'synthetic fixture');
+            }
+            symlinkSync('../github_token', join(cwd, 'repo/nested/public.txt'));
+            assertVerdicts([[expected, command]], {}, { cwd });
+        } finally { rmSync(cwd, { recursive: true, force: true }); }
+    });
+}
+
 test('staging a token-named directory under a bare token directory is refused', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
     try {
@@ -524,9 +578,9 @@ test('the design-note routine and hostile corpus retains its measured behavior',
         'gh auth token', 'git show HEAD~1:credentials.json',
         'git diff -- :(attr:credential)CredentialsProvider.cs', 'cat Cre$(echo dentials.json x).cs',
     ];
-    // Preserve the documented limits: unquoted ~ stays conservative; a nameless runtime value is undecidable.
+    // Unquoted ~ stays conservative; unresolved runtime read operands are refused.
     assertVerdicts(routine.map(command => [command.includes('HEAD~1:') ? BLOCK : ALLOW, command] as [string, string]));
-    assertVerdicts(hostile.map(command => [command === 'git add $SECRETFILE' ? ALLOW : BLOCK, command] as [string, string]));
+    assertVerdicts(hostile.map(command => [BLOCK, command] as [string, string]));
 });
 
 test('Git revision exemptions use a strict simple-ref and path allowlist', () => {
@@ -1645,7 +1699,7 @@ test('brace expansion and glob patterns are checked against every protected name
     ]);
 });
 
-test('variables assigned in the same command resolve; names known only at run time stay uncovered', () => {
+test('literal leading assignments resolve; path values known only at run time are refused', () => {
     assertVerdicts([
         [BLOCK, 'X=.env; cat $X'],
         [BLOCK, 'X=.env; cat "${X}"'],
@@ -1654,13 +1708,13 @@ test('variables assigned in the same command resolve; names known only at run ti
         [BLOCK, 'Y=v; cat ".en${Y}"'],
         [BLOCK, 'cat ${X:-.env}'],
         [BLOCK, '$C .env'],
-        [ALLOW, 'cat "$f"'],
-        [ALLOW, 'head -n 5 "$file"'],
-        [ALLOW, 'for f in *.md; do cat "$f"; done'],
-        [ALLOW, 'cat "$dir/README.md"'],
+        [BLOCK, 'cat "$f"'],
+        [BLOCK, 'head -n 5 "$file"'],
+        [BLOCK, 'for f in *.md; do cat "$f"; done'],
+        [BLOCK, 'cat "$dir/README.md"'],
         [ALLOW, 'echo $HOME'],
-        [ALLOW, 'cat ${HOME}/notes.txt'],
-        [ALLOW, 'cat "$(git rev-parse --show-toplevel)/package.json"'],
+        [BLOCK, 'cat ${HOME}/notes.txt'],
+        [BLOCK, 'cat "$(git rev-parse --show-toplevel)/package.json"'],
         [ALLOW, 'X=README.md; cat $X'],
     ]);
 });
@@ -1776,8 +1830,8 @@ for (const command of ['cp .env /tmp/x', 'mv .env /tmp/x', 'ln .env /tmp/x', 'rs
 test('loop values remain checked inside the loop body', () => {
     assertVerdicts([
         [BLOCK, 'for f in .env; do cat $f; done'],
-        [ALLOW, 'for f in *.md; do wc -l "$f"; done'],
-        [ALLOW, 'for f in *.md; do cat "$f"; done'],
+        [BLOCK, 'for f in *.md; do wc -l "$f"; done'],
+        [BLOCK, 'for f in *.md; do cat "$f"; done'],
     ]);
 });
 
@@ -2110,8 +2164,8 @@ test('names assembled from fragments take every value the command assigns', () =
         [BLOCK, 'opt=-s; shopt "$opt" nocaseglob; cat .E*'],
         [BLOCK, 'X=.e; git diff --no-index /dev/null "${X}nv"'],
         [ALLOW, 'X=README.md; cat $X'],
-        [ALLOW, 'for f in *.md; do wc -l "$f"; done'],
-        [ALLOW, 'cat "$dir/README.md"'],
+        [BLOCK, 'for f in *.md; do wc -l "$f"; done'],
+        [BLOCK, 'cat "$dir/README.md"'],
         [ALLOW, 'echo $$; cat /tmp/x.md'],
     ]);
 });
@@ -2536,14 +2590,15 @@ test('process-root prefixes share the mounted-path normalization', () => {
     ].map(command => [BLOCK, command]));
 });
 
-test('ordinary dynamic operands and scoped directories remain usable', () => {
+test('unresolved file operands fail closed without refusing ordinary scoped searches', () => {
     assertVerdicts([
-        'cd "$(git rev-parse --show-toplevel)" && rg foo',
         'grep -rn foo $(git ls-files)', 'rg foo "$DIR"',
-        'for d in Source Documentation; do rg foo $d; done', 'popd; rg foo',
-        'P=/; grep -r x $P', 'grep -r x "$(echo /)"', 'rg foo `echo /`',
+        'for d in Source Documentation; do rg foo $d; done',
+        'grep -r x "$(echo /)"', 'rg foo `echo /`', 'tar -cf - -C "$D" ordinary',
+    ].map(command => [BLOCK, command]));
+    assertVerdicts([
+        'cd "$(git rev-parse --show-toplevel)" && rg foo', 'popd; rg foo', 'P=/; grep -r x $P',
         'cd "$D" && rg foo Source', 'pushd $(echo /run); grep -r foo .',
-        'tar -cf - -C "$D" ordinary',
         '(cd /run); rg foo .', '(pushd /); grep -r foo .',
         'find Source | (xargs cat)', 'find Source | sh -c "xargs cat"',
         'find /run -name status.txt | (wc -l)',
