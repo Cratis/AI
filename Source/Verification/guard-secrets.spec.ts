@@ -362,6 +362,7 @@ for (const command of [
             mkdirSync(join(cwd, tokenSpecDirectory), { recursive: true });
             writeFileSync(join(cwd, tokenSpecFile), '');
             writeFileSync(join(cwd, tokenBuildFile), '');
+            writeFileSync(join(cwd, tokenSpecDirectory, 'request_token.cs'), '');
             assertVerdicts([[ALLOW, command]], {}, { cwd });
         } finally { rmSync(cwd, { recursive: true, force: true }); }
     });
@@ -399,6 +400,64 @@ test('the directory exemption does not allow credential directories or paths tha
             [BLOCK, `cd other && mv ${tokenSpecDirectory} renamed`],
             [BLOCK, `git add ${tokenSpecDirectory}/copied.pem.cs`],
             [BLOCK, `git add ${tokenSpecDirectory}/certificate.pem/spec.cs`],
+        ], {}, { cwd });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('staging or moving a token-named directory refuses token files at any depth', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+    try {
+        for (const child of ['token.json', 'nested/token.json']) {
+            const path = join(cwd, tokenSpecDirectory, child);
+            mkdirSync(dirname(path), { recursive: true });
+            writeFileSync(path, '');
+            assertVerdicts([
+                [BLOCK, `git add ${tokenSpecDirectory}`],
+                [BLOCK, `git add ${tokenSpecDirectory}/`],
+                [BLOCK, `mv ${tokenSpecDirectory} renamed`],
+                [BLOCK, `mv ${tokenSpecDirectory}/ renamed`],
+            ], {}, { cwd });
+            rmSync(path);
+        }
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('staging a token-named directory under a bare token directory is refused', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+    try {
+        for (const parent of ['tokens', 'token', '.token', '.tokens']) {
+            const directory = `${parent}/${tokenSpecDirectory}`;
+            mkdirSync(join(cwd, directory), { recursive: true });
+            writeFileSync(join(cwd, parent, tokenSpecFile), '');
+            assertVerdicts([[BLOCK, `git add ${directory}`], [ALLOW, `git add ${parent}/${tokenSpecFile}`]], {}, { cwd });
+        }
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('staging or moving a token-named directory does not follow symlinks', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+    try {
+        mkdirSync(join(cwd, 'target'));
+        writeFileSync(join(cwd, 'target/token.json'), '');
+        symlinkSync('target', join(cwd, 'linked_token'), 'dir');
+        mkdirSync(join(cwd, 'real_token'));
+        symlinkSync('../target', join(cwd, 'real_token/linked'), 'dir');
+        assertVerdicts([
+            [BLOCK, 'git add linked_token'],
+            [BLOCK, 'mv linked_token/ renamed'],
+            [ALLOW, 'git add real_token'],
+            [ALLOW, 'mv real_token renamed'],
+        ], {}, { cwd });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('staging or moving a token-named directory is refused when its scan cannot finish within bounds', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-token-paths-'));
+    try {
+        mkdirSync(join(cwd, tokenSpecDirectory, ...Array<string>(64).fill('nested')), { recursive: true });
+        assertVerdicts([
+            [BLOCK, `git add ${tokenSpecDirectory}`],
+            [BLOCK, `mv ${tokenSpecDirectory} renamed`],
         ], {}, { cwd });
     } finally { rmSync(cwd, { recursive: true, force: true }); }
 });

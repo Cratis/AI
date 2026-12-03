@@ -171,6 +171,47 @@ try {
 }
 COPY_GLOB
 
+# Directory exemptions are based on names only: do not read files or descend into symlinks.
+# Exit 1 for a non-directory; any incomplete or unsafe directory scan denies the exemption.
+IFS= read -r -d '' token_directory_program <<'TOKEN_DIRECTORY' || true
+const { lstatSync, opendirSync, realpathSync } = require('node:fs');
+const { join } = require('node:path');
+const [cwd, operand, tokenPattern, codePattern] = process.argv.slice(1);
+const tokenName = new RegExp(tokenPattern);
+const codeName = new RegExp(codePattern);
+let remaining = 5000;
+
+function clean(path, depth) {
+    if (depth > 32 || !lstatSync(path).isDirectory()) return false;
+    const directory = opendirSync(path);
+    try {
+        for (let entry; (entry = directory.readSync()) !== null;) {
+            if (--remaining < 0 || entry.name.includes('\uFFFD')) return false;
+            const name = entry.name.toLowerCase();
+            if (tokenName.test(name) && (!codeName.test(name) || entry.isDirectory())) return false;
+            if (entry.isDirectory() && !clean(join(path, entry.name), depth + 1)) return false;
+        }
+        return true;
+    } finally {
+        directory.closeSync();
+    }
+}
+
+try {
+    let path = operand.startsWith('/') ? '/' : realpathSync(cwd);
+    for (const part of operand.split('/')) {
+        if (!part) continue;
+        path = join(path, part);
+        const entry = lstatSync(path, { throwIfNoEntry: false });
+        if (entry?.isSymbolicLink()) process.exit(3);
+        if (!entry?.isDirectory()) process.exit(1);
+    }
+    if (!clean(path, 0)) process.exitCode = 3;
+} catch {
+    process.exitCode = 3;
+}
+TOKEN_DIRECTORY
+
 # Without a supplied working directory there are no literal links to resolve. Keep the cheap textual
 # pre-filter, but always parse bulk-reader families: even a root operand can cover mounted secrets.
 command_cwd="$(jq -r '.cwd // empty' <<<"$input")" || parser_failed
@@ -478,15 +519,24 @@ function directory_operand(w,    path) {
     if (path !~ /^\//) path = ENVIRON["GS_CWD_FALLBACK"] "/" path
     return system("test -d " shell_quote(path)) == 0
 }
+function bare_token_name(b) { return b ~ /^\.?tokens?$/ }
 # Only probe a literal directory operand of a simple command, not shell-generated paths.
-function token_directory(w,    path, leaf) {
+function token_directory(w,    path, leaf, cmd, status) {
     if (filter_compound || nwrap || qi != 1 || w !~ /^[A-Za-z0-9_.\/-]+$/) return 0
     path = w; sub(/\/+$/, "", path); leaf = base(path)
     if (!token_name(leaf) || token_ok(tolower(path), leaf)) return 0
     if (w !~ /^\// && (ENVIRON["GS_CWD"] !~ /^\// || ncd != 1 || cwd_at(1) != ENVIRON["GS_CWD"])) return 0
-    if (!directory_operand(path)) return 0
+    if (!(path in TOKEN_DIRECTORY_PROBES)) {
+        if (++token_directory_probes > 16) return 2
+        cmd = "NODE_OPTIONS= NODE_PATH= node -e " shell_quote(ENVIRON["GS_TOKEN_DIRECTORY_PROGRAM"]) " -- " \
+            shell_quote(ENVIRON["GS_CWD"]) " " shell_quote(path) " " shell_quote(token_name_pattern()) " " \
+            shell_quote(code_name_pattern()) " >/dev/null 2>&1"
+        TOKEN_DIRECTORY_PROBES[path] = system(cmd)
+    }
+    status = TOKEN_DIRECTORY_PROBES[path]
+    if (status == 1) return 0
     # Bare token directories can themselves be credential stores.
-    return leaf ~ /^\.?tokens?$/ ? 2 : 1
+    return status != 0 || bare_token_name(leaf) ? 2 : 1
 }
 function metadata_shape(A, M, n,    k, j, c, mk) {
     if (A[1] != "ls" && A[1] != "stat") return 0
@@ -548,7 +598,7 @@ function git_path_kind(w, pathspec, repo_only, local_add,    parts, count, k, ki
     count = split(w, parts, /[\/:]/)
     for (k = 1; k <= count; k++) {
         if ((k == count && index(w, ":") == 0) || (k < count && tolower(parts[k]) == "credentials")) continue
-        kind = sensitive_path(parts[k], k < count && (source_leaf || token_dir == 1))
+        kind = sensitive_path(parts[k], k < count && (source_leaf || (token_dir == 1 && !bare_token_name(base(parts[k])))))
         # Preserve the conservative Git check for non-source content in token directories.
         if (kind == "a token file" && k < count && plain_path) return "a token directory"
         if (kind != "") return kind
@@ -1301,7 +1351,8 @@ function skipopts(A, s, n, vals) {
 function is_assign(w) { return w ~ /^[A-Za-z_][A-Za-z0-9_]*(\[[^]]*\])?\+?=/ }
 
 # ── file classification for the reader commands ──
-function code_file(b) { return b ~ /\.(cs|fs|vb|ts|tsx|js|jsx|mjs|cjs|go|py|java|kt|kts|ex|exs|rb|rs|swift|md|mdx)$/ }
+function code_name_pattern() { return "[.](cs|fs|vb|ts|tsx|js|jsx|mjs|cjs|go|py|java|kt|kts|ex|exs|rb|rs|swift|md|mdx)$" }
+function code_file(b) { return b ~ code_name_pattern() }
 # Build and markup files cannot hold values, so a dotted Env segment in their names (Cratis.Env.Tool.csproj) is not an env copy.
 function build_file(b) { return b ~ /\.(csproj|fsproj|vbproj|sln|slnx|props|targets|css|scss|less|html|htm|razor|cshtml|resx|xaml)$/ }
 # A design-token file is not a credential: a stylesheet, or a file under a design, theme or style directory, is
@@ -1352,7 +1403,8 @@ function mount_ancestor(w, m, dir,    path, mount, parent, k, paths, count, home
     }
     return 0
 }
-function token_name(b) { return b ~ /(^|[._-])tokens?($|[._-])/ }
+function token_name_pattern() { return "(^|[._-])tokens?($|[._-])" }
+function token_name(b) { return b ~ token_name_pattern() }
 function sensitive_path(w, non_token_file,    l, b, mount, normalized, k) {
     l = tolower(w); b = l; sub(/.*\//, "", b)
     if (l ~ /(^|\/)\.kube\// || b == "kubeconfig" || b ~ /\.kubeconfig$/) return "a kubeconfig"
@@ -2599,7 +2651,9 @@ AWK
 # Never infer a missing hook cwd for filesystem-dependent glob decisions.
 glob_shell_safe=1
 if [[ -n "${BASH_ENV+x}" || -n "${ENV+x}" || -n "${GLOBIGNORE+x}" ]] || shopt -q dotglob || shopt -q nocaseglob; then glob_shell_safe=0; fi
-findings="$(GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_COMMAND="$command_text" GS_CWD="$command_cwd" GS_CWD_FALLBACK="${command_cwd:-$PWD}" GS_GLOB_SAFE="$glob_shell_safe" LC_ALL=C awk "$awk_program" </dev/null)" || parser_failed
+findings="$(GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_TOKEN_DIRECTORY_PROGRAM="$token_directory_program" \
+    GS_COMMAND="$command_text" GS_CWD="$command_cwd" GS_CWD_FALLBACK="${command_cwd:-$PWD}" GS_GLOB_SAFE="$glob_shell_safe" \
+    LC_ALL=C awk "$awk_program" </dev/null)" || parser_failed
 [ -n "$findings" ] || exit 0
 
 {
