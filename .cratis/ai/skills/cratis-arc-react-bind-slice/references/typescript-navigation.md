@@ -47,7 +47,11 @@ const location = useLocation();
 </main>
 ```
 
+- **Use the Components `ErrorBoundary`.** It already covers reporting, a fallback and retry, so do not write your own boundary class. Its full prop contract is in `cratis-components-choose-control`.
 - **Key the boundary by the path.** A boundary that has caught an error keeps showing its fallback until it is reset. Without the key, choosing another menu entry would still show the fallback; with it, a new path mounts a fresh boundary.
+- **Report with `onError`.** `onError={(error, errorInfo) => report(error, errorInfo.componentStack)}` receives each caught render error and React's component stack. Supplying it replaces the default `console.error`, so the handler must log or report the error itself. Keep it free of state updates in the failed subtree.
+- **Recover with `fallback` and `onReset`.** `fallback` is a node, or a function `reset => <RetryPanel onRetry={reset} />` that receives the reset callback. Omitted, the boundary shows a generic message with a "Try again" button. `reset` calls `onReset` and then renders the children again. Clear whatever made the render fail in `onReset`, for example a cached value or a selection; otherwise the same error is thrown again at once.
+- **Key and reset differ.** A changed `key` remounts the boundary and everything in it and does not call `onReset`. `reset` keeps the boundary mounted, but the failed children still mount fresh, because the fallback replaced them.
 - `ErrorBoundary` catches errors thrown while rendering, not errors in event handlers or asynchronous work. Expected command and query failures arrive as results, but a call can still reject, so keep a `catch` in the handler and show the failure there (see [Commands](typescript-commands.md)).
 
 ## Menu

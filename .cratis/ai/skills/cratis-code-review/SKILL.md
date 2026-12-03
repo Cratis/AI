@@ -44,6 +44,7 @@ in the findings that matter:
 | A focused Chronicle, database, backend or frontend scalability analysis | `cratis-performance-review`; the performance items here are only those visible in passing, so do not duplicate its findings when both ran |
 | Scheduling review passes, rounds and re-reviews | `cratis-engineering-review-rounds` |
 | Reviewing the model itself | `cratis-modeling-review-event-model` |
+| The change raises or pins Cratis packages, tools or images | Also read `cratis-platform-upgrade-application` for version pairing, pinning and upgrade order, and `cratis-components-theme-application` (`references/upgrade-from-previous-major.md`) when it crosses the Components major that left PrimeReact |
 
 ## How gates and review divide the work
 

@@ -122,6 +122,6 @@ These commands outside `cratis chronicle` set the target, set up the tool and co
 - **Reading results:** [Inspection results](references/inspection.md) covers output formats, every exit code, which command answers which question, and the `diagnose` readiness gate.
 - **Release gate or model comparison:** [Recovery outcomes and comparison](references/recovery-and-comparison.md) covers `check-release` before a deploy and the read-only Screenplay namespace comparison after one.
 - **Authorized recovery:** Check [command effects and write preflight](references/command-effects.md#preflight-for-a-write), then [recovery outcomes](references/recovery-and-comparison.md) for the exact operation. A diagnosis request does not authorize changes. Re-read after an accepted request and verify the actual outcome.
-- **CLI upgrades, templates and managed AI installation:** [Project tooling](references/project-tooling.md) covers what `cratis update` changes and leaves alone, `cratis ai install`/`update` in unattended setups and pinning a reviewed corpus revision.
+- **CLI upgrades, templates and managed AI installation:** [Project tooling](references/project-tooling.md) covers what `cratis update` changes and leaves alone, running `cratis new` unattended (template version, JSON result, step outcomes), `cratis ai install`/`update` in unattended setups and pinning a reviewed corpus revision.
 
 Leave mutating interactive keys in the terminal Workbench to an operator.

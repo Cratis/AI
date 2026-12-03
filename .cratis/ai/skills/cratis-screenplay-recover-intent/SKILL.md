@@ -1,6 +1,7 @@
 ---
 name: cratis-screenplay-recover-intent
 description: Use when recovering candidate intent for an inherited application from a recording, screenshots, an authorized bounded walk or product documentation without treating the evidence as accepted intent. Not for recovering a model from source code, captured requests or shipped artifacts (use cratis-modeling-trace-existing-behavior), deciding an unsupported rule (use cratis-modeling-discover-timeline) or accepting the model (use cratis-screenplay-accept-model).
+license: LICENSE
 compatibility: Requires the Screenplay CLI. The Cratis CLI is needed for namespace comparison and the Stage sandbox; the Screenplay MCP server is needed to edit model notes.
 ---
 
@@ -174,3 +175,5 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - `cratis-modeling-discover-timeline`: settle open questions with the domain owner before encoding new rules.
 - `cratis-screenplay-edit-workspace`: notes proposals, identity state and workspace editing.
 - `cratis-chronicle-cli-operations`: operator-side reading of event stores and namespaces.
+
+Read [provenance](references/provenance.md) when checking attribution.

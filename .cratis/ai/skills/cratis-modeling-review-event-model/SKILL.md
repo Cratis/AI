@@ -1,6 +1,7 @@
 ---
 name: cratis-modeling-review-event-model
 description: Use when critiquing an existing event model or its implementation (a sketch, code, a Screenplay model or a running Chronicle store) for event-modeling and event-sourcing mistakes, and reporting consequence-ranked findings without changing anything. Not for designing slices or tracing the impact of a changed rule (use cratis-modeling-design-event-model), reconstructing what existing code does (cratis-modeling-trace-existing-behavior) or deciding whether a Screenplay revision is accepted (cratis-screenplay-accept-model).
+license: LICENSE
 ---
 
 # Review an event model or its implementation
@@ -134,9 +135,19 @@ Read [event-log hygiene](references/event-log-hygiene.md) when the log is large,
 | Change names that do not change | A `…Changed` event can be appended with nothing changed, or one broad event restates several facts |
 | Volume above budget | Measured events per lifecycle or per day far exceed what the modeled facts explain |
 
+### Structural shapes
+
+Read [structural shapes](references/structural-shapes.md) after the model questions when the examined part spans several slices, to check counts: commands per submission, facts per command, facts per view, specifications per slice and facts two entities share.
+
+### Business-language review
+
+Read [business-language review](references/business-review.md) when the report's reader is a business owner: each finding becomes a question free of modeling terms.
+
 ### Resilience review
 
 Use this off-path review only when the question is what still works when a dependency or business condition changes. Run the [read-only resilience review](references/resilience-review.md).
+
+Read [provenance](references/provenance.md) when checking attribution.
 
 ### Screenplay evidence
 

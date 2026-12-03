@@ -46,7 +46,7 @@ Always declare `direction`. A `Translate` slice without one is treated as inboun
 
 Declare an inbound slice, its private events and a capture keyed by stable provider identity. Translate values in `map`, guard appends by the change that matters, and specify first observation, unchanged redelivery and meaningful changes.
 
-Before appending, the adapter must verify source authenticity and tenant/entity ownership, and validate shape, business preconditions and nonblank identities. Test unauthorized and malformed inputs at the adapter and assert no append. Source metadata and record fixtures do not enforce this boundary. Map provider time from a validated input field, not `$context.occurred` (observation time for records).
+Before appending, the adapter must verify source authenticity and tenant/entity ownership, and validate shape, business preconditions and nonblank identities. Test unauthorized and malformed inputs at the adapter and assert no append. Source metadata and record fixtures do not enforce this boundary. For `source webhook`, verify the provider's own signature and publish the [endpoint contract](references/webhook-contract.md). Map provider time from a validated input field, not `$context.occurred` (observation time for records).
 
 ```play
 module Rentals
@@ -291,3 +291,5 @@ Model authoring is SDK-independent; this skill has no SDK-specific steps. Use `c
 - **Raw data:** exclude provider-only detail unless a local consumer needs it.
 - **Reusable provider packages** belong in `cratis-screenplay-author-extension`; declarations do not activate a backend.
 - **Specification shape** beyond these steps: see `cratis-screenplay-specify-outcome`.
+
+Read [provenance](references/provenance.md) when checking attribution.
