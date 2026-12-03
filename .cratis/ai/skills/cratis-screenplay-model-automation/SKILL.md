@@ -1,6 +1,7 @@
 ---
 name: cratis-screenplay-model-automation
-description: Use when a Screenplay model needs system-initiated work - a reaction to a local fact, a clock schedule or a host signal, a call to an external system's abilities, an entity lifecycle (state machine) or a durable multi-step process with waits, approvals or retries (workflow). Not for importing external records or another application's public events (use cratis-screenplay-model-translation), and not for the decision a user's command makes (use cratis-screenplay-declare-slice).
+description: Use when a Screenplay model needs system-initiated work - a reaction to a local fact, a clock schedule or a host signal, a call to an external system's abilities, a process over time with waits, approvals, deadlines or retries (facts, reactions and a to-do list by default), or a deliberately modeled state machine or workflow. Not for importing external records or another application's public events (use cratis-screenplay-model-translation), and not for the decision a user's command makes (use cratis-screenplay-declare-slice).
+license: LICENSE
 compatibility: Requires the Screenplay CLI.
 ---
 
@@ -26,8 +27,9 @@ A state machine tracks one entity per read-model key. Only a transition runs ent
 ## Choose the mechanism
 
 - Follow up on a local fact with a reaction, not a second user action. Use a clock reaction for a schedule or a typed trigger for an application signal only where the target admits it; use the extension contract for a provider signal.
-- Track entity state with a state machine rather than setting flags in reactions. Use a workflow for steps with waits, deadlines, approvals, retries or per-item work, not a chain of reactions.
-- Ask an external system via an ability; prefer a workflow for a durable call or delayed answer. An operation records intent only. For external records or another application's public events, use `cratis-screenplay-model-translation` instead.
+- **Process over time** (waits, approvals, deadlines, retries, per-item work): default to facts, reactions and a [to-do list](references/to-do-lists.md). A fact opens an item, a reaction invokes a command that rechecks state, a closing fact removes it.
+- **State machine or workflow:** only when the owner deliberately models one or a construct requires it: an `answers later` ability (workflow action only), a Stage Host ability call (workflow action or state entry), or iterating a collection (workflow `foreach`).
+- Ask an external system via an ability. An operation records intent only. For external records or another application's public events, use `cratis-screenplay-model-translation` instead.
 
 ## Default path: react to a fact by invoking a command
 
@@ -73,7 +75,7 @@ A reaction may have several triggers; each is handled separately, in authored or
 ### Under a trigger
 
 - `<value>` lines: select event or trigger values by name (selection, not declaration). Escape a value named like a keyword with `@`, such as `@reads` or `@file`. Clock triggers carry no values.
-- `invokes <Command>` + `<input> = <source>` lines: ask a command to decide. Map every required request input, never generated inputs. Authoring type-checks nested paths, but that does not guarantee target support. A list path never fans out; use a workflow for per-item work.
+- `invokes <Command>` + `<input> = <source>` lines: ask a command to decide. Map every required request input, never generated inputs. Authoring type-checks nested paths, but that does not guarantee target support. A list path never fans out; record a fact per item.
 - `invokes <System>.<Ability>` + inputs + answer branches: model an external call with scripted reference answers; Stage refuses reaction ability calls (see Systems and abilities).
 - `produces <Event>` + mappings: append a declared event. `for` takes a required scalar trigger value or nonblank text; omit only for an event trigger to reuse its source. `produces ... when` is the command form; a reaction narrows with `where`.
 - Production `tag <tag>` lines: literal append metadata, before the payload mappings.
@@ -200,3 +202,5 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - [Reaction boundaries](references/reaction-boundaries.md): whose authority, whose decision and what commits together.
 - [Systems, abilities and external effects](references/external-effects.md): choosing the effect class and handling lost replies.
 - [State machines and workflows](references/statemachines-and-workflows.md): examples, node semantics and specifications.
+
+Read [provenance](references/provenance.md) when checking attribution.

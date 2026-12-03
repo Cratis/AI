@@ -182,3 +182,5 @@ Under Mermaid's `themeVariables`, override only the colors the site needs:
 - A cross-module flow appears in the system overview, in the source module's diagram and in the target module's diagram.
 
 Deciding what the model should be, rather than drawing it, belongs to `cratis-modeling-design-event-model`.
+
+Read [provenance](references/provenance.md) when checking attribution.

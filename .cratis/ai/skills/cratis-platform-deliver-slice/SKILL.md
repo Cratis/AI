@@ -249,3 +249,5 @@ appended.
   form or the projection.
 
 Report the observed result against the accepted outcome, not a list of files.
+
+Read [provenance](references/provenance.md) when checking attribution.
