@@ -172,6 +172,23 @@ try {
 - `handle(request)` — send a `Request` through HTTP routing and authentication; `null` means not handled. Assert the response status and serialized contract. For a native host adapter or transport framing, test the actual adapter.
 - `dispose()` — close the server; dispose a separately supplied `ServiceRegistry` yourself.
 
+### Authentication handlers and status codes
+
+A trusted principal in a scenario context bypasses the application's authentication handlers. A case that sets no principal therefore proves only the anonymous authorization rule, whatever credential the spec meant to represent. Use two kinds of spec:
+
+- **Authorization rule** (roles, policies): vary the trusted principal with `withContext` or the per-call context, and assert `isAuthorized` on the result.
+- **Authentication handler and status code**: build the server with the application's `authentication` handlers and send a `Request` through `handle(request)`. Assert `response.status`.
+
+| Request | Status |
+| --- | --- |
+| A handler returns `Failed` (a wrong credential), whatever the operation requires | 401 |
+| Anonymous caller on a protected operation, when the server can authenticate it: a default `authentication` handler is configured, the operation selects a named scheme, or `nativePrincipal` is on | 401 |
+| Anonymous caller on a protected operation in any other configuration (for example, named schemes registered but not selected by the operation) | 403 |
+| Authenticated caller without a required role, or a policy returned `false` | 403 |
+| `provide()` or `handle()` returned `denied(reason)` | 403 |
+
+The body of every row is an Arc result with `isAuthorized: false`. A protected operation is one that requires authentication, a role, a policy or a scheme and is not marked anonymous. Do not assume an anonymous caller always gets 401: without one of the three configurations above, the Arc authorization result is 403. Arc on .NET differs: every result Arc itself refuses as unauthorized, an anonymous caller included, maps to 403 with `isAuthorized: false`. The host's authentication middleware can still challenge an anonymous caller with 401 before Arc runs, and that response is the middleware's own, without an Arc result body.
+
 Session consumers can inspect `rejection` for any unsuccessful opening result; `current()` obtains a rendered current value without starting the iterator, or returns `undefined` when unavailable. `results()` returns a single-consumer async generator; calling it twice throws. If consumed despite an opening rejection, it yields the redacted rejection and ends. Always await `close()` in `finally` to abort, release the iterator and dispose the scope; cleanup can fail. Use the caller's `signal` to cancel a direct open or stream. Arc's internal `cancel()` aborts without cleanup; consumers should use `close()` instead. `reportTransportFailure(error)` forwards transport or serialization failures to the configured logger; it is for transport adapters, not ordinary result assertions. Leave transaction coordination and other internal shutdown methods to Arc.
 
 Direct opening throws for an already canceled request, disposed server or registry, an unknown or non-observable query, or exhausted capacity (`ObservableSubscriptionLimitError`, not a pipeline rejection). The limit error is internal, not a package import. Configure `query.maxObservableSubscriptions` for the total and `query.maxObservableSubscriptionsPerCaller` to test per-caller admission; close the first session before proving another can enter. Pipeline failures are exposed as `session.rejection`, not as that admission error. See `cratis-arc-host-application` for host configuration, `cratis-arc-authorize-request` for authentication and authorization, and `cratis-arc-expose-query` for transport settings.

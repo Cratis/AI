@@ -105,7 +105,7 @@ Step rules:
 - Next (or a header, with `linear` off) is refused while the current step shows field errors. These are displayed errors, not missing values: under blur validation an untouched blank field does not block it, unless `validateOnInit` is set.
 - Moving back is always allowed. With `linear` (the default) headers are not clickable. `onChangeStep` reports an accepted move.
 - `StepperCommandDialog` hides Submit until the last step and a valid form, and offers no footer Cancel unless `showCancel` is set.
-- `CommandStepper` shows Submit on the last step, disabled while the form is invalid or busy, or while any step shows field errors. On `CommandStepper`, `showNavigation={false}` hides the whole built-in footer, Submit included, and `showSubmit={false}` hides only Submit; labels fall back to the provider's stepper messages.
+- `CommandStepper` shows Submit on the last step, disabled while the form is invalid or busy, or while any step shows field errors. While `onBeforeExecute`, confirmation or the command is pending, Next and Submit are disabled and Submit shows a spinner; Previous stays enabled. `isBusy` is for work the page owns: it disables Previous, Next and Submit and sets `data-busy` on the stepper parts. It does not disable step headers (clickable with `linear={false}`) or the fields, and shows no spinner. To lock the fields during host work, disable them yourself, for example with a `<fieldset disabled>` around the fields inside each panel. On `CommandStepper`, `showNavigation={false}` hides the whole built-in footer, Submit included, and `showSubmit={false}` hides only Submit; labels fall back to the provider's stepper messages.
 
 ## Stepper layout and styling
 
@@ -152,7 +152,7 @@ Conditional rendering gives a fresh form per opening; keeping it mounted and tog
 
 ## Layout, footer and announcements
 
-- **Columns:** wrap fields in `CommandDialog.Column` (the same as `CommandForm.Column`) inside your own grid or flex container; it does not position itself, and fields inside still bind.
+- **Columns:** wrap fields in `CommandDialog.Column` inside your own grid or flex container. In a dialog a column is only a vertical stack of its fields; the form's automatic side-by-side row applies to direct children of `CommandForm` alone. Fields inside still bind.
 - **Footer:** `buttons={DialogButtons.YesNo}` relabels the predefined footer; custom footer content does not run the command, and `buttons={null}` removes it. Both custom and no footer turn off X, Escape and backdrop dismissal unless you set `dismissable`.
 - **Validation announcement (`CommandDialog` only; the steppers have no such option):** `validationAnnouncement={results => …}` receives the refused validation results and returns the text a screen reader announces when an execution is refused for validation; the built-in text is English.
 - **Values from the caller:** use `initialValues` for seeds and `currentValues` for a reactive overlay; `AutoCommandFields` inside a `CommandDialog` follows the dialog's own `currentValues`.

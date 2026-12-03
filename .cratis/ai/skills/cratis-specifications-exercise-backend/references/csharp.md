@@ -4,6 +4,7 @@
 
 - Setup
 - What to prove per slice type
+- What a scenario does not prove
 - Default path: refuse an invalid command
 - Common mistakes
 - Command scenario
@@ -67,6 +68,20 @@ Each row lists the proofs a slice of that type needs; follow the link for how to
 | Screen | Each decision the screen makes. | `cratis-specifications-test-application-ui` |
 
 A reactor that calls the command pipeline is not failed by an unsuccessful result unless its own code throws on it, so which results it throws on and which it tolerates is behaviour to prove.
+
+## What a scenario does not prove
+
+Every scenario here runs in process. None of them proves observer delivery, storage in a real sink, transport or HTTP: those need a running kernel or the HTTP host ([csharp-integration.md](csharp-integration.md)). Beyond that, each scenario has its own limit and one combination to avoid.
+
+| Scenario | It does not prove | Do not combine |
+| --- | --- | --- |
+| `CommandScenario` | That a query or subscription sees what the command appended. That needs a query scenario sharing its services and context: [csharp-query-scenario.md](csharp-query-scenario.md). | Seeds in two places for one fact. In default mode `Given` supplies injected read-model state and `EventScenario.Given` supplies log history. |
+| `QueryScenario` | Anything about a command scenario created independently: the two have separate state, so waiting for the next emission times out. | The same event seeded through both `commands.Given` and `queries.Given` once the scenarios are shared: they write to one seed store and the observation folds both copies. Seed each event once. |
+| `EventScenario` | That a projection, reducer or reactor was delivered the event by an observer. `ReadModels` folds the scenario's own log on each read. | Appends through `Defaults.Instance.EventStore` or another store: that is a different log, which this scenario's `ReadModels` never reads. |
+| `ReadModelScenario` | Collection reads and subscriptions. It collects its input instead of appending it to a log, so its `ReadModels` serves only `GetInstanceById` for seeded instances. | `ReadModels.GetInstances` or `ReadModels.Observe` expecting the scenario's output: `Observe` throws `ReadModelCannotBeObserved` and `GetInstances` needs a running Chronicle. Assert through `Instance`, `Instances` or `InstanceForEventSourceId`. Hand code that enumerates or observes through `IReadModels` the `ReadModels` of an `EventScenario` instead ([csharp-events.md](csharp-events.md)). |
+| `ReactorScenario` | That anything was sent, appended or executed. The default recorder records what the reactor returned; it does not append events, execute commands or call a registered `IReactorSideEffectHandler`. | An assertion on a gateway or a substitute behind a side-effect handler after a default-recorder run: it was never called. Assert `Produced` or `ShouldHaveProduced<T>`, and prove the effect in a spec of the handler or against a running kernel. |
+
+A reactor that returns a custom type still needs an `IReactorSideEffectHandler` claiming that type registered in `scenario.Services`; without one, the scenario throws `InvalidReactorHandlerReturnType`. The registration only makes the return type legal: the recorder keeps the value and the handler does not handle it.
 
 ## Default path: refuse an invalid command
 
