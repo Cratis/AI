@@ -64,7 +64,7 @@ internal sealed class OutboundOptions
     internal static IConfigurationSection ReadSection(IConfiguration configuration)
     {
         var section = configuration.GetSection(SectionName);
-        RequireFields(section, "AllowedOrigins", "DecisionEngineOrigins", "RequireCredentialBinding", "CredentialBindings", "AllowNetworkIsolatedSubprocesses", "TenantEndpoints");
+        RequireFields(section, "AllowedOrigins", "DecisionEngineOrigins", "RequireCredentialBinding", "CredentialBindings", "AllowNetworkIsolatedSubprocesses", "UnguardedSubprocessProviders", "TenantEndpoints");
         return section;
     }
 

@@ -17,6 +17,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Configuration.for_CratisAIServiceCollectionExtensions;
@@ -94,25 +95,41 @@ public class when_using_guarded_egress : Specification
     }
 
     [Theory]
-    [InlineData(false, false, false, false)]
-    [InlineData(true, false, true, false)]
-    [InlineData(true, true, false, false)]
-    [InlineData(true, true, true, true)]
-    [InlineData(false, false, true, false)]
-    [InlineData(false, true, false, false)]
-    [InlineData(false, true, true, true)]
-    public async Task should_only_launch_a_child_for_an_approved_origin_with_independent_isolation(bool streaming, bool approvedOrigin, bool isolated, bool shouldStart)
+    [InlineData(false, false, false, false, false)]
+    [InlineData(true, false, true, false, false)]
+    [InlineData(true, true, false, false, false)]
+    [InlineData(true, true, true, false, true)]
+    [InlineData(false, false, true, false, false)]
+    [InlineData(false, true, false, false, false)]
+    [InlineData(false, true, true, false, true)]
+    [InlineData(true, true, false, true, true)]
+    [InlineData(false, true, false, true, true)]
+    [InlineData(false, false, false, true, false)]
+    [InlineData(false, true, true, true, true)]
+    public async Task should_only_launch_a_child_for_an_approved_origin_with_isolation_or_an_exemption(
+        bool streaming, bool approvedOrigin, bool isolated, bool exempt, bool shouldStart)
     {
-        var configuration = Configuration(new Dictionary<string, string?>
+        var settings = new Dictionary<string, string?>
         {
-            [Policy + "AllowNetworkIsolatedSubprocesses"] = isolated.ToString(),
             [Policy + "AllowedOrigins:0:Origin"] = approvedOrigin ? "https://api.anthropic.com" : "https://example.invalid"
-        });
+        };
+        if (isolated)
+        {
+            settings[Policy + "AllowNetworkIsolatedSubprocesses"] = "true";
+        }
+
+        if (exempt)
+        {
+            settings[Policy + "UnguardedSubprocessProviders:0"] = "Anthropic";
+        }
+
+        var configuration = Configuration(settings);
+        using var log = new ProviderWarnings();
         var streamingProcess = Substitute.For<IClaudeCodeStreamingProcess>();
         var completionProcess = Substitute.For<IClaudeCodeProcess>();
         completionProcess.Run(Arg.Any<ProcessStartInfo>(), Arg.Any<string>(), Arg.Any<CancellationToken>())
             .Returns(new ClaudeCodeOutput(0, "{\"is_error\":false,\"subtype\":\"success\",\"result\":\"fixture\"}"));
-        var registrations = Services(configuration).AddSingleton(TimeProvider.System)
+        var registrations = Services(configuration).AddLogging(logging => logging.AddProvider(log)).AddSingleton(TimeProvider.System)
             .AddSingleton(streamingProcess).AddSingleton(completionProcess)
             .AddCratisAI(ai => ai.WithGuardedEgress(configuration));
         await using var services = registrations.BuildServiceProvider();
@@ -122,7 +139,11 @@ public class when_using_guarded_egress : Specification
         if (streaming)
         {
             using var client = await services.GetRequiredService<IProviderChatClientFactory>().Create(provider, "claude-fixture");
-            _ = await Catch.Exception(() => client!.GetResponseAsync([new ChatMessage(ChatRole.User, "fixture")], cancellationToken: cancellation));
+            var failure = await Catch.Exception(() => client!.GetResponseAsync([new ChatMessage(ChatRole.User, "fixture")], cancellationToken: cancellation));
+            if (!shouldStart)
+            {
+                failure.ShouldBeOfExactType<HttpRequestException>();
+            }
         }
         else
         {
@@ -133,10 +154,78 @@ public class when_using_guarded_egress : Specification
         var starts = streamingProcess.ReceivedCalls().Concat(completionProcess.ReceivedCalls())
             .Select(call => (ProcessStartInfo)call.GetArguments()[0]!).ToArray();
         starts.Length.ShouldEqual(shouldStart ? 1 : 0);
+        log.Providers.ShouldEqual(shouldStart && exempt && !isolated ? [AIProviderType.Anthropic] : Array.Empty<AIProviderType>());
         if (shouldStart)
         {
             starts[0].Environment["ANTHROPIC_BASE_URL"].ShouldEqual("https://api.anthropic.com");
             starts[0].Environment.ContainsKey("HTTPS_PROXY").ShouldBeFalse();
+        }
+    }
+
+    [Fact]
+    public async Task should_warn_about_the_exemption_at_host_startup()
+    {
+        using var log = new ProviderWarnings();
+        var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
+        {
+            DisableDefaults = true,
+            EnvironmentName = Environments.Production
+        });
+        builder.Logging.ClearProviders().AddProvider(log);
+        builder.Configuration[Policy + "UnguardedSubprocessProviders:0"] = "Anthropic";
+        builder.Services.AddCratisAI(ai => ai.WithGuardedEgress(builder.Configuration));
+        using var host = builder.Build();
+        var cancellation = TestContext.Current.CancellationToken;
+
+        await host.StartAsync(cancellation);
+
+        log.Providers.ShouldEqual([AIProviderType.Anthropic]);
+        await host.StopAsync(cancellation);
+    }
+
+    [Theory]
+    [InlineData("Unknown")]
+    [InlineData("OpenAI")]
+    [InlineData("0")]
+    public void should_reject_names_that_do_not_identify_a_supported_subprocess_provider(string name)
+    {
+        var configuration = Configuration(new Dictionary<string, string?> { [Policy + "UnguardedSubprocessProviders:0"] = name });
+
+        var failure = Catch.Exception(() => Services(configuration).AddCratisAI(ai => ai.WithGuardedEgress(configuration)));
+
+        failure.ShouldBeOfExactType<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task should_refuse_anthropic_http_requests_to_a_disallowed_origin_while_subprocesses_are_exempt(bool chat)
+    {
+        var configuration = Configuration(new Dictionary<string, string?> { [Policy + "UnguardedSubprocessProviders:0"] = "Anthropic" });
+        var unguardedHttp = Substitute.For<IHttpClientFactory>();
+        unguardedHttp.CreateClient(Arg.Any<string>()).Returns(_ => throw new InvalidOperationException("Unexpected unguarded HTTP transport."));
+        await using var services = Services(configuration).AddSingleton(TimeProvider.System).AddSingleton(unguardedHttp)
+            .AddSingleton(Substitute.For<IClaudeCodeStreamingProcess>()).AddSingleton(Substitute.For<IClaudeCodeProcess>())
+            .AddCratisAI(ai => ai.WithGuardedEgress(configuration))
+            .AddKeyedSingleton<HttpMessageHandler>(OutboundHttpRegistration.Providers,
+                (_, _) => throw new InvalidOperationException("Unexpected HTTP transport for a disallowed origin."))
+            .BuildServiceProvider();
+        var provider = new ConfiguredAIProvider(Guid.NewGuid(), AIProviderType.Anthropic, "api-key-fixture");
+
+        if (chat)
+        {
+            var factory = services.GetRequiredService<IProviderChatClientFactory>();
+            (await Catch.Exception(async () =>
+            {
+                using var client = await factory.Create(provider, "claude-fixture");
+            })).ShouldBeOfExactType<HttpRequestException>();
+        }
+        else
+        {
+            var result = await services.GetRequiredService<AnthropicProviderClient>()
+                .Complete("fixture", provider, "claude-fixture", Effort.High, TestContext.Current.CancellationToken);
+            result.Succeeded.ShouldBeFalse();
+            result.IsTransient.ShouldBeFalse();
         }
     }
 
@@ -281,5 +370,30 @@ public class when_using_guarded_egress : Specification
         builder.Logging.ClearProviders();
         builder.WebHost.UseUrls("http://127.0.0.1:0");
         return builder.Build();
+    }
+
+    sealed class ProviderWarnings : ILoggerProvider, ILogger
+    {
+        internal List<AIProviderType> Providers { get; } = [];
+
+        public ILogger CreateLogger(string categoryName) => this;
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel == LogLevel.Warning && state is IEnumerable<KeyValuePair<string, object?>> fields &&
+                fields.FirstOrDefault(field => field.Key == "ProviderType").Value is AIProviderType type)
+            {
+                Providers.Add(type);
+            }
+        }
+
+        public void Dispose()
+        {
+        }
     }
 }

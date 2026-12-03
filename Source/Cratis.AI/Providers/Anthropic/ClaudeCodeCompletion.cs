@@ -82,7 +82,7 @@ public sealed class ClaudeCodeCompletion(IClaudeCodeProcess process) : IClaudeCo
     {
         try
         {
-            Egress?.RequireIsolatedSubprocess(VendorOrigin, slot);
+            Egress?.RequireSubprocess(AIProviderType.Anthropic, VendorOrigin, slot);
         }
         catch (HttpRequestException error)
         {
