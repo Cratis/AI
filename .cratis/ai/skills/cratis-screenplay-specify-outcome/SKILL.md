@@ -2,6 +2,7 @@
 name: cratis-screenplay-specify-outcome
 description: Use when writing, fixing or running Given/When/Then specifications in a Screenplay .play model (command success and refusal, read-model and query results, reactions, clocks, triggers, captures, abilities, graphs, state machines, workflows) with `screenplay test`. Not for declaring the slice (use cratis-screenplay-declare-slice) or testing a running backend or rendered app (use cratis-specifications-exercise-backend or cratis-stage-run-sandbox).
 compatibility: Requires the Screenplay CLI.
+license: LICENSE
 ---
 
 # Specify outcomes in Screenplay
@@ -20,17 +21,19 @@ compatibility: Requires the Screenplay CLI.
 
 A `specification` is a named, concrete scenario declared in the slice it checks, or in a `statemachine` or `workflow`. `given` lines set up history, state, the caller and the clock. A single `when` performs one action. `then` lines state the outcome: the new facts, the read-model or query state, the response, the invocations, or the refusal.
 
-`screenplay test` (or the read-only MCP `run-specifications` tool) binds the model to its executable semantic model and runs the selected executable specifications in memory. The default runner starts no Arc, Chronicle, database or network, and runs no attached code. A specification that calls a query implemented by a performer is omitted with informational diagnostic `PLAY0270`; it does not even appear as unsupported. Each selected scenario ends as one of:
+`screenplay test` (or the read-only MCP `run-specifications` tool) binds the model to its executable semantic model and runs the selected executable specifications in memory. The default runner starts no Arc, Chronicle, database or network, and runs no attached code. A specification that calls a query implemented by a performer is omitted with informational `PLAY0270`; it does not appear as unsupported. Each selected scenario ends as one of:
 
 - **passed**: every stated outcome matched.
 - **failed**: the report shows expected and actual facts, state, response or rows, and each fixture value's origin.
 - **unsupported**: the scenario reached something the evaluator cannot execute, such as an opaque body, a policy predicate or a generated value nobody pinned. It reports a capability and a reason. An unsupported scenario never counts as a pass, and it never satisfies `then error`.
 
+Read the [scenario discipline](references/scenario-discipline.md) before writing or reviewing one.
+
 A specification runs **only its own slice's** reactions, captures and outbound publications until no new facts remain. A command invoked in another slice is decided, and its refusal reaches `on refused`, but its events are not kept. Assert the handover with `then invokes`, not the other slice's events (`PLAY0285`).
 
 ## When to use it
 
-Use it to verify the slice's modeled command, read and automation contracts before implementation. Use `cratis-specifications-exercise-backend` for real execution (including races, once-only external effects and elapsed time), or `cratis-stage-run-sandbox` for the rendered application.
+Use it to verify a slice's command, read and automation contracts before implementation. Use `cratis-specifications-exercise-backend` for real execution (including races, once-only external effects and elapsed time), or `cratis-stage-run-sandbox` for the rendered application.
 
 ## Default path: one success, one refusal, one view
 
@@ -52,7 +55,7 @@ command ScheduleWorkshop
 1. If more than one specification uses the same input, declare a typed `example` of it at slice level, next to the specifications.
 2. Write the accepted case. Put the action under `when`. Under `then <Event>`, state the destination with `for` and every required payload property.
 3. Write one refusal for each rule the slice promises. Override only the offending input on the `when` line and expect `then error "<the rule's message>"`.
-4. Add `given` facts only for state that the decision actually reads.
+4. Add `given` facts only for state the decision reads.
 5. For the view, append the fact and assert both the read model and the query a caller would use.
 6. Run `screenplay test <model folder>` and require exit code `0` **and** a `passed` result for every intended scenario and case. Zero selected specifications can exit `0`; neither that nor a missing result proves coverage. To run one scenario, add `--filter <Module>.<Feature>.<Slice>.<Specification>`. Add `--format json` to check `results` by address in automation.
 
@@ -103,7 +106,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### Scenario structure
 
 - `specification <Name>`: in a slice, addressed `<Module>.<Feature>.<Slice>.<Name>`; in a `statemachine` or `workflow`, `<Declaration>.<Name>`; a slice's graph specification, `<Slice>.<Name>`.
-- `description "<text>"`, or a fenced `text` block: states the rule this scenario witnesses. It is report-only (informational `PLAY0270`).
+- `description "<text>"`, or a fenced `text` block: states the rule this scenario witnesses. It is report-only (`PLAY0270`).
 - `file <path>`: the repository-relative file that realizes the specification.
 - `example <Name> : <Command | Event | ReadModel>`: a named, possibly partial fixture holding property values, an optional `for` and optional `generated` values. Declare it at slice, feature, module or document level.
 - Using an example: put its name where a type name would go in `given`, `given readmodel`, `when`, `when append`, `then` or `then readmodel`. One override can follow on the same line (`when Pottery seats = 0`); further overrides are indented. An override replaces the whole value. Examples cannot supply callers, clocks, query rows, responses, triggers or captures.
@@ -222,7 +225,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **Captures or translation slices:** see `cratis-screenplay-model-translation`.
 - **The runner reports unsupported.** Leave the outcome unverified and cover it at the first executable boundary; never weaken the assertion to get a pass. Embedding the evaluator to run supported attached bodies is C#-only; see Host body execution in your language reference.
 - **Finding cases with the owner:** ask the [case questions](references/case-questions.md).
-- **Handing off:** see [coverage worksheet](references/coverage-worksheet.md).
+- **Handing off:** [coverage worksheet](references/coverage-worksheet.md); for a business reader, the [scenario narrative](references/scenario-narrative.md).
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
@@ -238,3 +241,5 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 - `cratis-screenplay-declare-slice`: what these scenarios exercise.
 - `cratis-screenplay-model-automation`: reactions, state machines, workflows.
+
+Read [provenance](references/provenance.md) when checking attribution.

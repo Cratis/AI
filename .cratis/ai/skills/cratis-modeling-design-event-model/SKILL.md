@@ -1,6 +1,7 @@
 ---
 name: cratis-modeling-design-event-model
 description: Use when an agreed timeline must be cut into slices with traced values, named facts, consistency guards and owner-agreed examples before delivery, or when a changed rule needs its affected slices bounded. Not for discovering disputed intent (use cratis-modeling-discover-timeline).
+license: LICENSE
 ---
 
 # Design an event model
@@ -14,7 +15,7 @@ description: Use when an agreed timeline must be cut into slices with traced val
 - Capability catalog
 - Choose delivery and hand over
 
-An event model describes a system as slices of behavior along a timeline: what is asked for, the facts that become true, and what anyone can then see. Each slice is one behavior, small enough to discuss with the business, specify and deliver on its own. The support-desk names below are illustrative.
+An event model describes a system as slices of behavior along a timeline: what is asked for, the facts that become true, and what anyone can then see. Each slice is one behavior, small enough to discuss with the business, specify and deliver on its own. Support-desk names are illustrative.
 
 ## How an event model works
 
@@ -36,6 +37,8 @@ Use it once actors, facts and open decisions are agreed, or to trace a changed r
 
 ## Default path
 
+Read [modeling discipline](references/modeling-discipline.md) before step 1 and on feedback, a "next slice" request or a feature change.
+
 1. **Pick one outcome and its start.** Name the actor or trigger, request, facts (if any) and visible result. Deliver the producer and its consuming view together. Done when one sentence states the outcome.
 2. **Choose one slice kind** per behavior from the catalog. Capturing outside data and reacting to it are two slices.
 3. **Trace every value.** Each input comes from the caller, prior state, generation or a stated rule; each fact names its history and consumers. Work each view backward from its query and key to the contributing facts and their producers. Read [review one slice](references/review-one-slice.md) when an origin, address or consumer is unclear. Done when every input has an origin and every fact a consumer or an agreed historical reason.
@@ -44,15 +47,15 @@ Use it once actors, facts and open decisions are agreed, or to trace a changed r
 6. **Inventory entries and refusals.** Give every command a reachable entry its caller is authorized for, list each refusal with where it is enforced and its exact message, and for a lifecycle fill a state-by-command table. Read [command inventory](references/command-inventory.md). Done when every command has an entry and refusals (or a reason for none), and no table cell is blank.
 7. **Agree examples with the owner:** the rule, a concrete setup, the action and the result, plus one contrasting example changing a single value; ask the requester or their named decision owner all open questions in one batch. Done when the owner agreed them; a draft or passing specification is not agreement. Proceed provisionally only if asked, marking unaccepted results.
 8. **Check for holes:** missing identifiers, specs, field origins or consumers; references to facts or histories nothing creates; screen fields its view lacks; unauthorized decision reads. Done when each is fixed or recorded as an open question.
-9. **Choose delivery and hand over** (last section).
+9. **Choose delivery and hand over.**
 
 ## Worked example
 
-Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")`. Accepted, it records `TicketOpened(Title: "Printer offline")` on history T, and the observable `OpenTickets` query shows a new row T with that title. Contrast: **if** the owner agrees a blank title is refused, expect the agreed message and no append. Inbound, the monitoring system's alert key addresses a local history: the first observation records `IncidentReported`, an identical repeat succeeds without a fact, and a separate automation slice invokes `OpenTicket` and handles its refusals. Outbound, private `TicketResolved` maps to public `TicketResolutionPublished`. [Review one slice](references/review-one-slice.md) traces this example value by value.
+Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")`. Accepted, it records `TicketOpened(Title: "Printer offline")` on history T, and the observable `OpenTickets` query shows a new row T with that title. Contrast: **if** the owner agrees a blank title is refused, expect the agreed message and no append. Inbound, the monitoring system's alert key addresses a local history: the first observation records `IncidentReported`, an identical repeat succeeds without a fact, and a separate automation slice invokes `OpenTicket` and handles its refusals. Outbound, private `TicketResolved` maps to public `TicketResolutionPublished`.
 
 ## Capability catalog
 
-Every building block, with when to reach for it. "Code:" names the skill that realizes it. Blocks work code-first unless marked model-first; **code-first only** marks what a Screenplay model cannot author or execute. [Model-first](references/model-first.md) lists the remaining Screenplay and Stage limits.
+"Code:" names the skill that realizes it. Blocks work code-first unless marked model-first; **code-first only** marks what a Screenplay model cannot author or execute. [Model-first](references/model-first.md) lists the remaining Screenplay and Stage limits.
 
 ### Slice kinds
 
@@ -160,3 +163,5 @@ Every building block, with when to reach for it. "Code:" names the skill that re
 **Model-first** only when the Screenplay opt-in in the `general` rule applies (an explicit Screenplay or Stage request, existing `.play` source, or a configured Screenplay root) and the model is not frozen. Read [model-first](references/model-first.md).
 
 **Hand over:** slice name and kind, trigger or intent, entry and caller, addressed identity, field origins, facts and payloads, response, refusals and messages, read result or follow-up, agreed examples, dependent slices, owner and open assumptions. Acceptance records a domain decision, not permission to execute. On either path, verify the fact schema, identity and observable outcome on the authorized target, not only generated files or model results.
+
+Read [provenance](references/provenance.md) when checking attribution.

@@ -151,3 +151,5 @@ Names here are illustrative. Model authoring uses the Screenplay DSL, not an app
 - Reconcile every rule found only in code or only in a description with the invariant table; mark a description-only promise as stated intent with an owner.
 
 For target admission use `cratis-stage-render-slice`; for a model acceptance review use `cratis-screenplay-accept-model`.
+
+Read [provenance](references/provenance.md) when checking attribution.

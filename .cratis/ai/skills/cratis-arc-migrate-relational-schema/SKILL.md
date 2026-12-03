@@ -141,3 +141,5 @@ Changing a codec can change the SQL type, the stored encoding, or both, and the 
 - Rollback would destroy data that must survive and no compatible old-code path has been tested.
 - Any tenant database fails or is missing from the migration history check.
 - Observed queries must see changes from other processes, the runtime identity cannot install the notification objects, and no migration does.
+
+Read [provenance](references/provenance.md) when checking attribution.

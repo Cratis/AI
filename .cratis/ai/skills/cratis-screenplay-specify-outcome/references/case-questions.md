@@ -12,7 +12,7 @@ Names are illustrative: a studio schedules workshops and guests book seats.
 | Which values would you refuse, and what would you tell the person? | One accepted and one refused example per rule, with the exact message. |
 | Who can reach this but must not do it? | A denial case per answer. If no gate refuses that caller, record a gap in the model instead of writing a case that cannot fail. |
 | After which earlier facts must this be refused? | State violations: booking a seat on a cancelled workshop, cancelling twice. These are the cases most often missed. |
-| What if it arrives twice? What if two people try at once, and what does the loser see? | Duplicate and competing-claim cases, and the promise the owner needs: once only, harmless repeat, or first one wins. |
+| What if someone does this again when it is already done? What if two people want the last one, and what does the second see? | A repeated business action and a competing claim, each written as a sequence: the first action is a given fact, the second is the action. A request that is delivered twice or two callers racing is not a case here; see [scenario discipline](scenario-discipline.md). |
 | Which inputs change the result, and what happens on either side of the boundary? | Alternative paths, with a value just inside and just outside each limit. |
 | Can facts arrive late or out of order? What if the other party refuses or never answers? | Ordering and failure outcomes. Each is an outcome recorded as a fact, not an exception. |
 | Can this be undone, and what must undoing release? | Compensation. A reversal the business has and the model lacks is a missing event: stop and return to the model. |
