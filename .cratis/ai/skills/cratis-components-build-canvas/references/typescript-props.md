@@ -15,7 +15,7 @@ Everything imports from `@cratis/components/Canvas`. Required props are marked w
 - **CanvasHandle**: `smoothPanToWorld(x, y, durationMs?)`, `smoothPanZoomToWorld(x, y, targetZoom?, durationMs?)`, `getContainerRect(): DOMRect | null`, `getItemBounds(): MinimapItem[]`.
 - **CanvasItemProps**: `x`*, `y`*, `children`*, `id`, `zIndex`, `onSize(width, height)`.
 - **CanvasOverlayProps**: `children`*.
-- **AnchoredOverlayProps**: `anchorRef`*, `open`*, `children`*, `side: 'above' | 'below' | 'left' | 'right'`, `align: 'left' | 'right' | 'center'`, `gap`.
+- **AnchoredOverlayProps**: `anchorRef`*, `open`*, `children`*, `side: AnchoredOverlaySide` (`'above' | 'below' | 'left' | 'right'`), `align: AnchoredOverlayAlign` (`'left' | 'right' | 'center'`), `gap`.
 
 ## Shapes
 

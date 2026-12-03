@@ -1,5 +1,11 @@
 # Review one slice
 
+## Contents
+
+- Follow a value, including its address
+- Read back the examples
+- Bound a change
+
 Use one instance to follow a decision into its result. A walkthrough may span several slices: the agent opens a ticket, then sees it in the open-tickets list. A specification proves **one** slice: the opening example expects an addressed fact; the list example starts with that fact and expects a row. Neither needs to test the other's decision again.
 
 ## Follow a value, including its address

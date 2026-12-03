@@ -167,8 +167,8 @@ volumes:
   `service_healthy`; the client would also reconnect on its own.
 - **Ports.** Publish only the kernel's 35000 and the services' HTTP ports, bound
   to `127.0.0.1`, because the development image accepts well-known credentials.
-  Leave the kernel and services' Orleans silo and gateway ports unpublished; the
-  service containers have separate network namespaces, so their defaults do not collide.
+  Leave every other port unpublished, including the kernel's silo and gateway ports;
+  containers have separate network namespaces, so equal defaults do not collide.
 - **Image choice.** The development image bundles MongoDB and suits a kernel alone;
   with external storage use the development-slim image. The production image has
   no development client. Plan for configured storage, a certificate for TLS listeners

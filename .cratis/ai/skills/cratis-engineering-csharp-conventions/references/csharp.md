@@ -49,6 +49,10 @@ See [Dependency injection](csharp-exceptions-logging-and-di.md#dependency-inject
 
 Prefer abstractions in constructors. `CRARCH0018` exempts abstract classes, `*Options` and `*Settings`, Arc read models, special types (such as strings) and sealed System types; it does not require wrapping these legitimate inputs in interfaces.
 
+## Fundamentals helpers
+
+See [Fundamentals helpers](csharp-fundamentals-helpers.md) before writing a small utility (exception messages, casing, correlation, async gates, live-result reshaping, reflection, JSON nodes): it says which shipped helper to use and which ones are for infrastructure only.
+
 ## Alternate implementations
 
 See [Alternate implementations and stubs](csharp-alternate-implementations.md) to preserve the real filter contract across storage engines and prove parity with a shared spec.

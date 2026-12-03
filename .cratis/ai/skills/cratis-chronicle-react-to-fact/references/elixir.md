@@ -1,5 +1,15 @@
 # React to a committed fact in Elixir
 
+## Contents
+
+- Register a typed handler
+- Select delivery and replay behavior
+- Return derived events
+- Work in pages
+- Inspect and recover
+- React to a change in a view instead
+- Not supported in this SDK
+
 ## Register a typed handler
 
 Names are illustrative. In the Mix service using `:cratis_chronicle`, define the input contract and a reactor module:
@@ -31,6 +41,7 @@ Add `{Cratis.Chronicle.Client, connection_string: endpoint, event_store: "shippi
 - Compatibility delivery upgrades to the handled generation. Set `generation_delivery: :pinned` to bind to the declared generation; do not handle multiple generations of the same type ID in that reactor. Overrides client `event_generation_delivery:`. `ctx.appended_generation` is zero when unknown.
 - Read routing and provenance from context: e.g. `ctx.event_source_id`, `ctx.sequence_number`, `ctx.event_stream_id`, `ctx.event_store`, `ctx.namespace`, `ctx.subject`, `ctx.tags`, `ctx.correlation_id`, `ctx.caused_by` and `ctx.causation`. Do not use correlation ID as a delivery receipt.
 - `middleware: [Shipping.Trace]` wraps per-event handlers, not batch functions. Implement `@behaviour Cratis.Chronicle.Middleware` and `def call(event, ctx, next), do: next.(event, ctx)` around the tracing work; return the downstream result. Global `config :cratis_chronicle, middleware: [Service.Trace]` wraps reactor-local middleware.
+- A handler must answer each delivered batch within the kernel's subscriber timeout, `observers.subscriberTimeout`: configured as 30 seconds unless the kernel sets another value, and 5 seconds on the development kernel image. That is not a guaranteed window: live delivery is also capped at five seconds below the kernel's cluster response timeout, so a live batch can time out sooner than the configured value. When the wait elapses the batch is recorded as a failed partition and retried with backoff, while the handler may still finish its work, so the effect can repeat. Keep handlers fast, keep effects idempotent, and move slow work out of the handler. The option is described in `cratis-chronicle-deploy-kernel`, `references/kernel-options.md`.
 
 ## Return derived events
 

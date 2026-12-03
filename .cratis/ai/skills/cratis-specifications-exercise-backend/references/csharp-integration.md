@@ -26,6 +26,7 @@ Use the xUnit fixtures from `Cratis.Chronicle.XUnit.Integration.v3`; a project o
 
 - `ChronicleInProcessFixture` hosts the kernel in the test process with MongoDB in a container. Start with it.
 - `ChronicleOutOfProcessFixture` runs the kernel in a separate container. Use it when the promise depends on the kernel being a separate process.
+- `ChronicleOrleansFixture` exists for testing Chronicle's own internals. Application specs use one of the two fixtures above.
 - Register a consumer-owned xUnit collection: for an in-process suite, define `ChronicleCollection : ICollectionFixture<ChronicleInProcessFixture>` with `[CollectionDefinition(Name)]`, where `Name` is a constant unique to the collection. Put `[Collection(ChronicleCollection.Name)]` on the spec class. If using a custom fixture, register that type instead.
 - `UsesPerContextMongoDBHost` defaults to `false`. Override it on a collection fixture derived from `ChronicleInProcessFixture` and register that fixture for the collection; every context in that collection then gets a fresh host and unique database prefix. The default storage configuration applies the prefix. If the client fixture overrides `GetStorageConfigurator`, pass its `DatabaseNamePrefix` to `WithMongoDB` as `databaseNamePrefix` so contexts do not share storage. One host per context adds startup cost; the switch does not isolate out-of-process or remote kernels.
 - A context's `EventTypes`, `Reactors` and other artifact overrides need no extra isolation: the shared in-process host switches to the current context's lists and rediscovers them. `ChronicleOptions.ExplicitArtifacts` is different. Configure it before the fixture host starts: a store snapshots it when the store is created, and by default every class deriving from the same closed `ChronicleClientFixture<TChronicleFixture>` shares one host, so a store that host already created ignores later changes. Another context class over the same `TChronicleFixture` argument is not enough. To give a context different `ExplicitArtifacts`, close the client fixture over a different `TChronicleFixture` type, or run it in a collection whose fixture overrides `UsesPerContextMongoDBHost => true`; a store created on a new host takes its own snapshot.
@@ -73,7 +74,7 @@ public class when_holding_a_parcel(a_held_parcel context) : Given<a_held_parcel>
 - Assert a collected append with `ShouldHaveEvent<PickupScheduled>(e => e.Depot.ShouldEqual("depot-4"))` and `ShouldBeSuccessful()`.
 - To act through the application's HTTP surface, call `await client.ExecuteCommand(route, command)` on the fixture's `HttpClient` and assert the returned `CommandResult`.
 
-When the repository keeps specs inside the application assembly, follow its convention of wrapping them in `#if DEBUG` so release builds exclude them. A dedicated spec project needs no wrapper.
+When the repository keeps specs inside the application assembly, follow its convention for keeping them out of release builds ([csharp-colocated.md](csharp-colocated.md)). A dedicated spec project needs no such exclusion.
 
 ## Fixture and context members
 
@@ -82,7 +83,7 @@ When the repository keeps specs inside the application assembly, follow its conv
 | `Specification<TFixture>(fixture)` | Context base hosting the application's client in process |
 | `Specification<TFixture, TFactory, TStartup>(fixture)` | Context base that hosts the application through its own web application factory and startup |
 | `Given<TSetup>` with `Context` | Share one initialized context class across spec classes as an xUnit class fixture |
-| `AutoDiscoverArtifacts` | `true` by default; override to `false` and list artifacts explicitly |
+| `AutoDiscoverArtifacts` | `true` by default; override to `false` and list artifacts explicitly. This turns off assembly discovery only: explicit nominations and automatic client registration stay. `ChronicleOptions.AutoDiscoverAndRegister = false` is a different switch, which leaves both discovery and registration to the caller |
 | `EventTypes`, `EventSources`, `EventTypeMigrators`, `EventSeeders` | Override to name the event artifacts this context registers |
 | `Projections`, `ModelBoundProjections`, `Reducers` | Read-model artifacts |
 | `GraphElements`, `GraphProjections`, `GraphViews` | Graph artifacts |
@@ -123,6 +124,7 @@ The in-process fixture's MongoDB image can be replaced with the `CHRONICLE_MONGO
 
 Failures raised by the fixtures themselves:
 
+- A container that cannot be started: the fixture retries only a start the container runtime rejects with an API error or that times out; any other start failure surfaces at once as its own exception. When the retries are exhausted it throws `InvalidOperationException` naming the image and the number of attempts. The exit code and the last container log lines are included only when they could be read, and a failure to rebuild the container between attempts surfaces the original start exception instead. It is an environment fault: check the container runtime and that message first; do not treat it as a spec timeout.
 - `InvalidWebApplicationFactory`: the factory given to `Specification<TFixture, TFactory, TStartup>` lacks a public constructor taking exactly `(IChronicleSetupFixture fixture, ContentRoot contentRoot)`. Derive the factory from `ChronicleWebApplicationFactory<TStartup>` and declare that constructor with those two parameters only, whatever the exception text lists.
 - `ContentRootNotFound`: no project file exists at or above the test assembly.
 - `KernelProcessExited`: the kernel container stopped. The stock fixtures above do not raise it; it only comes from a fixture that monitors its kernel container. Every later context then reports the same failure: read its exit code and markers, fix the cause, rerun.

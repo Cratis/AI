@@ -1,5 +1,15 @@
 # Specify an accepted Screenplay handoff
 
+## Contents
+
+- Skill order
+- What a model cannot author or execute
+- Record values and protection
+- Workflow nodes
+- Render, run and recover
+- Specification assertions
+- Organize and track the model
+
 Read this when the Screenplay opt-in applies. A Screenplay model can author less than code-first delivery and Stage can render less than the model can say; check both limits before promising a slice, and deliver a slice that needs something listed here as unsupported code-first.
 
 ## Skill order
@@ -31,6 +41,8 @@ Deliver these code-first; do not approximate them in the model.
 
 ## Workflow nodes
 
+This section and the next describe what the Screenplay and Stage tooling does with lifecycle constructs; they are not a recommended application design. For an application process, including waits, approvals and deadlines, model facts, reactions and a to-do list read model whose items the closing fact removes once projected, with each command rechecking current state. Use a state machine or workflow only when the owner has explicitly chosen the model's lifecycle constructs.
+
 A workflow runs for one subject, identified by its read model's key. Each node leaves through named outlets; connect each outlet to the next node.
 
 | Node | Use it to | Outlets |
@@ -53,7 +65,7 @@ Passing source validation, a specification or a sandbox run does not prove a con
 - **Runs in the sandbox but does not render:** decisions, approvals, foreach, joins and ability calls from actions or state entries, subject to runtime admission. Stage also refuses to render an action that computes a value or invokes a command with more than its identifier, a guard on anything but a text, number or flag member of the followed read model, or a state-entry command whose other properties do not match that model by name and type.
 - **Refused by the runtime:** schedule triggers, anything other than exactly one trigger per workflow, nested foreach, a foreach without exactly one join, a join without a foreach, and an edge with an invalid outlet. A lifecycle refusal in the sandbox does not block the rest of the model.
 - **Command bodies:** Stage renders attached handler bodies written in C# only.
-- **Durability:** the generated application journals workflow run facts in Chronicle, but keeps the index it uses to find active runs in memory by default. Retained Chronicle data alone does not resume runs, and durable grain storage alone is not a complete recovery setup. Verify a run survives a host restart before calling it durable; a passing render or sandbox run says nothing about recovery.
+- **Durability:** the generated application journals workflow run facts in Chronicle, but keeps the index it uses to find active runs in memory by default. Retained Chronicle data alone does not resume runs. Verify a run survives a host restart before calling it durable; a passing render or sandbox run says nothing about recovery.
 - Give the generated state machine one required text `Status` member on its read model with the state names as values. If the renderer cannot identify a single status member or the value matches no state, activation falls back to the initial state.
 
 ## Specification assertions

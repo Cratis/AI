@@ -26,6 +26,7 @@ result.ShouldHaveConstraintViolation("UniqueCarrierName");
 ```
 
 - Assert the specific channel: `ShouldHaveConstraintViolation(name)`, `ShouldHaveConcurrencyViolations()` or `ShouldHaveErrors()`. `ShouldBeFailed()` alone accepts any of them.
+- A refused append has no position: `result.SequenceNumber` is `EventSequenceNumber.Unavailable`. Assert the refusal channel, never a sequence number, for a refusal.
 - `When...Events(a, b)` appends one event at a time and stops at the first rejection. It **does not roll back the events already accepted**. To prove an atomic batch, call `AppendMany` on `scenario.EventLog` and assert its result.
 - Assertions on `scenario.EventLog`, such as `ShouldHaveTailSequenceNumber(...)` and `ShouldHaveAppendedEvent<T>(...)`, return `Task`. Await them.
 

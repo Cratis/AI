@@ -8,9 +8,12 @@
 - Anonymous paths
 - Sign-in providers
 - Sessions across tenant hosts
+- On-behalf sessions
 - Verify
 
 Read this when the application is deployed behind Cratis AuthProxy. It is deployment configuration under `Cratis:AuthProxy:Services:<service>` and applies to every backend language. Names below are illustrative.
+
+This reference covers what the application may rely on and which paths a service opens. To set up AuthProxy itself (sign-in providers, the claim gate that admits people, tenant resolution, sessions and sign-out, routing and operations), use the `cratis-authproxy-configure` skill.
 
 ## The boundary
 
@@ -109,6 +112,22 @@ Cookie scope only decides what a browser sends. AuthProxy does not bind a sessio
 - **Credential binding:** a session bound to another tenant, through a bound tenant-selection cookie or a `Claim` tenant, is refused with 403 before any membership lookup, even for a member of both tenants.
 - **Membership confirmation:** when `Selection` is configured, AuthProxy confirms through the tenants endpoint that the person belongs to a tenant addressed by `Host`, `SubHost` or `Route`, and trusts that confirmation until `Session:TenantRevalidationInterval` passes. A zero or negative interval remembers nothing: AuthProxy skips the check only for a request carrying a bound tenant-selection cookie for that tenant, and confirmation of a `Route` tenant does not issue one, so without it AuthProxy checks membership again. Without `Selection`, AuthProxy leaves membership to the application.
 - **The application:** it must enforce tenant membership on every tenant-scoped operation; Arc's sign-in and role checks do not do that.
+
+## On-behalf sessions
+
+An on-behalf session lets a support person or agent, signed in as themselves, act for one user in one tenant for one issue. It is off until `Cratis:AuthProxy:OnBehalf` is configured; without that section AuthProxy's on-behalf endpoints answer 404.
+
+- **The application decides.** AuthProxy starts a session only after the backend of `OnBehalf:Service` confirms a live grant on `GET /.cratis/on-behalf/grants`, and asks again once its last answer is no longer fresh. An answer stays fresh until the earliest of `OnBehalf:RecheckInterval` (30 seconds by default), the grant's own `validUntil` and the session's expiry. Only an explicit live answer counts; a refusal ends the session, and an error or timeout refuses the request with 503.
+- **The application authenticates each callback.** The grant check and both notifications carry a signed `Authorization: Bearer` attestation. Arc's forwarded-request settings do not cover these three calls, so the receiver verifies each one itself: signature against the pinned public keys, issuer, audience, validity period, the purpose that endpoint expects, the method, URL and body hash against the request, and a token identifier not seen before within the token's lifetime. Refuse a call whose attestation is missing or fails any of these. Only then take the represented user, tenant, issue, session identifier and actor from the verified token; the actor is its `act` claim. The actor header on these calls is advisory and may be omitted, and neither it nor the query string or body authenticates anyone.
+- **The application keeps a durable record per session.** AuthProxy reports each session to `POST /.cratis/on-behalf/sessions/started` and `POST /.cratis/on-behalf/sessions/ended`. The check before a session starts and every later check are the same signed request, so the verified session identifier is the only thing that tells them apart:
+  - For a session identifier the application has never seen, decide on the grant alone and, when the answer is live, durably record the session as pending. AuthProxy issues the session only when the started notification is then acknowledged; record that acknowledged start.
+  - For a session identifier already recorded, answer live only while the grant is live and the record shows an acknowledged start that has not ended. Answer not live for one that is still pending or has ended.
+  - Keep each record, including an ended one, until the session's `expiresAt` has passed. A record lost earlier makes an ended session look new, and the application would reopen it.
+  - Record an end idempotently by session identifier. The ended notification is best-effort: one AuthProxy instance sends it once, several instances can each send it for the same session, and it may never arrive, so treat `expiresAt` from the started notification as the latest the session can last.
+- **Who may act** is limited by `OnBehalf:ActorAuthorization:RequiredClaims`, on top of the deployment's own admission requirements. AuthProxy evaluates those claims when a session is started, not on each request of a running session; ending access during a session is the application's grant answer.
+- **What the application receives:** the represented user as the principal and tenant, with the actor and a signed assertion beside them. A path in `AnonymousPaths` is forwarded without the actor or the assertion. Only `OnBehalf:Service`, or the services listed in `OnBehalf:Services`, are reached during a session; a request to any other service is refused with 403. So is a request to a permitted service whose route forwards the signed-in user's access token to the backend: during a session that token is the actor's, and AuthProxy refuses the request instead of forwarding it.
+- **Pair forwarded requests with the application's verification.** For the requests AuthProxy forwards during a session, a C# Arc backend turns on both `TrustForwardedIdentityHeaders` and `OnBehalfOf`, the latter with the issuer, audience and public keys matching `OnBehalf:Attestation` (`cratis-arc-host-application` skill, `references/csharp-identity.md`). Until both are on, and whenever the assertion does not verify, Arc rejects the forwarded identity of a request carrying an on-behalf header instead of authenticating it. A backend without such verification must verify the assertion itself before believing either identity header. These settings verify forwarded requests only, not the three callbacks above.
+- **Authorization still evaluates the represented user.** A rule about who is acting reads the actor explicitly; see Delegated sessions in this skill.
 
 ## Verify
 

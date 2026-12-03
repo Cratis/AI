@@ -39,10 +39,12 @@ Work is **at least once**. Resume can repeat work since the last durable checkpo
 | One in-memory piece of background work that must not block a grain's turn and may be lost with the grain | Worker |
 | One grain whose behaviour depends on which state it is in | State machine |
 | A grain whose state follows Chronicle events | Event-sourced state machine |
-| A business process that branches, waits for a person or a timer | Choreography workflow (not covered here) |
+| An internal process that branches, waits durably, or needs explicit per-item branches and a join | Choreography workflow - use the `cratis-choreography-run-workflow` skill |
 | Request-scoped logic or a simple entity | A plain Orleans grain |
 
-For branching, durable waits, approvals or Chronicle event triggers, use a Choreography workflow with a durable journal, such as Chronicle. Do not model a wait as a blocked step.
+Fan-out alone does not call for a workflow: use a job when every item is a planned step that must finish. Nor does a Chronicle event: a reactor handles a straightforward reaction. Give an internal workflow a durable journal, such as Chronicle. Do not model a wait as a blocked step.
+
+These blocks are for Cratis engineering services already on Orleans. Applications model a multi-step process, waits and deadlines included, as facts, reactors and a work-list read model.
 
 ## How a job runs
 

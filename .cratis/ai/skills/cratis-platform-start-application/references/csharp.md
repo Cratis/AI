@@ -4,11 +4,13 @@
 
 - Prerequisites
 - What the cratis template generates
+- Scaffolding with dotnet new
 - Run
 - Smoke check
 - Databases
 - Aspire
 - Chronicle only
+- When the repository grows beyond one project
 - Gotchas
 - Not supported in this SDK
 
@@ -19,7 +21,8 @@ C# offers all four templates. `MyApp`, `MyAppDbContext` and `OpenTicket` below a
 
 - **.NET SDK** whose major version matches the generated `<TargetFramework>`. Before scaffolding,
   `cratis new <template> --language csharp --parameters` shows it as the only `Framework` choice; check
-  `dotnet --list-sdks`.
+  `dotnet --list-sdks`. After scaffolding, the generated README names the SDK; for `cratis` and
+  `cratis-aspire` it also names the Node.js range.
 - **Docker with the Compose plugin** for `cratis`, `cratis-chronicle-console` and `cratis-chronicle-web`.
   `cratis-aspire` needs Docker only; its app host starts the containers.
 - **Node.js and Yarn** for `cratis` and `cratis-aspire`: a Node.js release in the range the generated
@@ -41,7 +44,11 @@ C# offers all four templates. `MyApp`, `MyAppDbContext` and `OpenTicket` below a
 | `SomeModule/SomeFeature/Listing` | Read model `Listing` projected from `Registered`, observable query `AllListings` |
 | `SomeModule/SomeFeature/SomeId.cs`, `SomeName.cs` | The event source id and a `ConceptAs<string>` value |
 | `*.ts` and `index.ts` beside the `.cs` files | Generated TypeScript proxies the frontend imports |
-| `.frontend/`, `App.tsx`, `Home.tsx`, `package.json` | Vite and React shell; `yarn build` writes to `wwwroot/` |
+| `.frontend/` | The frontend shell only: `index.html`, the entry module `main.tsx` (wraps `App` in the Arc and Components providers), `index.css`, `vite.config.ts` and the TypeScript configuration. No screens live here |
+| `App.tsx` | The root component: the routes (`/` to `Home`, `/demo` to the sample feature) inside the dialog provider. Add a route here for each new page |
+| `Home.tsx` | The landing page served at `/`; replace it with the application's own |
+| `tsconfig.json` | Only extends `.frontend/tsconfig.json`, which includes every `.ts` and `.tsx` file under the project except `vite.config.ts`, `node_modules/` and `wwwroot/`. Change compiler settings in `.frontend/tsconfig.json` |
+| `package.json`, `eslint.config.mjs` | Frontend dependencies, the `dev`, `build` and `lint` scripts, and the lint configuration; `yarn build` type-checks, then writes to `wwwroot/` |
 | `docker-compose.yml` | Chronicle development image, Aspire dashboard, the database container of the choice |
 
 `Program.cs` with the default MongoDB choice:
@@ -96,10 +103,48 @@ So `MyApp.SomeModule.SomeFeature.Registration.Register` is served at
 `CratisProxiesOutputPath` (the project folder), `CratisProxiesUseSourceFileAsOutputFile` (`Registration.cs`
 produces `Registration.ts`) and `CratisProxiesSkipOutputDeletion` (see Gotchas).
 
+Where screens, composition pages and shared components go as the frontend grows is in
+`cratis-arc-react-bind-slice`, `references/typescript-structure.md`.
+
 `CratisReadProtection` is `On` in the scaffold. Supported decision reads, such as Chronicle read-model
 parameters in a command handler, are read fresh and can guard the append: if an intervening event
 matches the guard, the append is rejected and the command writes nothing. `Measure` records without
 enforcing, `Off` leaves those parameters unguarded, and any other value fails the build.
+
+## Scaffolding with dotnet new
+
+`cratis new` is the default. Use the .NET template engine only when the Cratis CLI cannot be installed;
+it instantiates the same templates, with the same short names:
+
+```sh
+dotnet new install Cratis.Templates
+dotnet new cratis -n MyApp -o MyApp --allow-scripts yes
+cd MyApp
+```
+
+What differs from `cratis new`:
+
+- **No `--language` for C#.** C# is the default language of every template.
+- **The database is a template parameter with exact names:** `--Database MongoDB`, `PostgreSQL`,
+  `MsSql` or `SQLite`. `dotnet new <template> --help` lists that template's parameters.
+- **The `cratis` frontend install asks first.** `dotnet new cratis` prompts before running the install
+  step. In a script or an agent session always pass `--allow-scripts yes` (run it) or
+  `--allow-scripts no` (skip it, then run `yarn install` yourself). With `no`, `dotnet new` can report
+  a non-zero exit code for the skipped step although the project was created; check the output and
+  the created files. Pass the option to `cratis` only: the other templates run no script, and
+  `cratis-aspire` rejects it.
+- **No AI content is installed.** The scaffold contains `.cratis/ai.json`, but nothing is synced.
+  Once the Cratis CLI is available, run `cratis ai update` in `MyApp` and commit the result.
+- **Template updates** come from `dotnet new update`, not `cratis update`.
+
+The NuGet references are added by `dotnet new` itself, and those steps continue on error. Do not
+assume the result equals what `cratis new` writes: read the output, then open every generated
+`.csproj`. Check the Cratis `PackageReference` entries that are active for the chosen database: each
+must carry a release version. Where one still says `*`, set the version in place and keep the
+`Condition` on its `ItemGroup`; a reference under a condition for a database you did not choose is
+inactive and can keep `*`. Add a reference that is really missing with
+`dotnet add <path to the owning .csproj> package <id>`: `cratis-aspire` has no project file at the
+solution root. Everything else in this reference applies unchanged.
 
 ## Run
 
@@ -119,7 +164,8 @@ dotnet run
   `/swagger` to `http://localhost:5000`. If the backend listens elsewhere, for example through `--urls`
   or `ASPNETCORE_URLS`, change the proxy targets in `.frontend/vite.config.ts`.
 - Without Vite: `yarn build` writes the frontend to `wwwroot/`, and the backend serves it on
-  `http://localhost:5000`.
+  `http://localhost:5000`. The scaffold's build is not minified (`build.minify` is `false` in
+  `.frontend/vite.config.ts`); turn minification on there before shipping a production build.
 
 ## Smoke check
 
@@ -219,8 +265,36 @@ path. Then run the smoke check for the template you selected:
   projected `TestProjection` instances with `Hello, Chronicle!`. The demo appends on `GET` for
   convenience; use `POST` for state-changing routes in the real application.
 
+## When the repository grows beyond one project
+
+The `cratis` scaffold is one project with its own solution file. When a second project joins it (a
+specs project, a contracts project, another service), give each project its own folder beside the
+others under the repository root, and move the shared settings to that root. The scaffold's project
+compiles every `.cs` file below its own folder, so a project placed inside it is compiled twice; if it
+must stay nested, exclude its folder with `DefaultItemExcludes` in the outer `.csproj`.
+
+- **One place for package versions.** Add a `Directory.Packages.props` at the root with
+  `ManagePackageVersionsCentrally` and `CentralPackageTransitivePinningEnabled` set to `true`, move
+  the versions `cratis new` wrote into the `.csproj` to `PackageVersion` items there, and leave the
+  `PackageReference` items without a version. Every project then builds against the same version of
+  each listed package. Transitive pinning applies only to packages that have a `PackageVersion`
+  entry, so add one for every Cratis package that arrives transitively and must stay aligned
+  (`Cratis.Arc`, `Cratis.Chronicle`, `Cratis.Fundamentals`), not only for the ones referenced directly.
+- **One SDK.** Add a `global.json` at the root that names the .NET SDK the scaffold targets, with
+  `rollForward` set to `latestFeature`, so every machine and the build server use the same SDK line.
+- **One solution file at the root** that lists every project. `cratis-aspire` already has its solution
+  at the root, above its three projects.
+
+Never keep a Cratis package version per project file; the projects drift apart.
+
 ## Gotchas
 
+- **The scaffold has no launch profile.** Without `Properties/launchSettings.json`, `dotnet run` listens
+  on ASP.NET Core's default `http://localhost:5000`, which is what the Vite proxy targets. A launch
+  profile added later, by hand or by an IDE, takes over the listening address: set its
+  `applicationUrl` to `http://localhost:5000` or change the proxy targets in
+  `.frontend/vite.config.ts` to match. The scaffold needs neither a launch profile nor user secrets
+  to run locally.
 - **Keep `CratisProxiesSkipOutputDeletion` set to `true`.** The proxy output folder is the project
   folder, and without this setting the generator deletes its output folder before writing.
 - Never edit the generated `.ts` and `index.ts` proxies; each build overwrites them.

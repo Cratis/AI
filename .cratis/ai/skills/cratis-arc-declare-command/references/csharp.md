@@ -43,6 +43,8 @@ public interface ICartService { CartLineId AddItem(CartId cart, Sku sku, Quantit
 ```
 
 - The record's properties are the request body; use concepts (`ConceptAs<T>`) rather than primitives. Arc serializes a concept as its underlying value.
+- `Handle` is a public instance method on the command itself. There is no separate handler class: a public instance `Handle` on a type without `[Command]` that takes a `[Command]` type as a parameter is an analyzer error (static classes and types named `*Extensions`, `*Helper` or `*Helpers` are skipped), and a static or non-public `Handle` on the command does not count.
+- Coming from a request and handler pair, merge them: the request becomes the command record, the handler body becomes `Handle`, constructor dependencies become `Handle` parameters, and pipeline behaviours become command filters. Do not keep a handler class that `Handle` forwards to.
 - `Handle` may be synchronous or return `Task`, `Task<T>` or `ValueTask<T>`. Follow the collaborator's actual signature: call a synchronous method synchronously, and `await` only what returns a task. Do not invent an asynchronous overload or a `CancellationToken` parameter the collaborator does not declare.
 - Parameters of `Handle` are resolved from the command's service scope; register the services in the host as usual.
 - One command type has exactly one handler; a second fails startup with `MultipleCommandHandlersForSameCommandType`.
@@ -60,13 +62,29 @@ To record events instead of calling a service, read [Chronicle commands](csharp-
 
 ## What `Handle` may return
 
+Pick the return type from what the caller and the system need:
+
+| The command must | `Handle` returns |
+| --- | --- |
+| Change state through a service; the caller needs nothing back | `void` or `Task` |
+| Give the caller one value | `T`: the identity or a value the decision produced |
+| Record a fact (Chronicle) | The event, or a collection of events |
+| Record a fact and give the caller a value | A tuple `(event, value)` |
+| Either succeed or refuse | `Result<TSuccess, ValidationResult>`, or `ValidationResult` alone when success carries nothing |
+| Refuse as unauthorized from data the decision loaded | `Result<TSuccess, AuthorizationResult>` |
+| Perform a further side effect | A tuple with an `ICommandOperation`, or `CommandOperations` for several |
+
+To refuse a command, return a single `ValidationResult` for a business rule, or an `AuthorizationResult` that is not authorized. Give the `ValidationResult` error severity whenever the return also carries an operation: there a result below the command's blocking severity does not refuse. A response value handler can fail the command too: a failed aggregate commit result does, and so can a custom handler. An error DTO, a nullable event, an empty collection of events and a collection of `ValidationResult` do not refuse: the command succeeds.
+
 The pipeline classifies the returned value. Values it consumes on the server never reach the caller.
 
 | `Handle` returns | What the pipeline does |
 | --- | --- |
 | `void`, `Task` | No response. |
 | `T`, `Task<T>`, `ValueTask<T>` | A value no handler consumes becomes `CommandResult<T>.Response`. |
-| One `ValidationResult` (`Cratis.Arc.Validation`) | Makes the ordinary handler result invalid, even at warning or information severity. A collection is not a supported refusal. |
+| One `ValidationResult` (`Cratis.Arc.Validation`) | On an ordinary return, makes the result invalid, even at warning or information severity. When the return also carries an operation, Arc applies the command's validation severity threshold instead: a result below the blocking severity (a warning, by default) is dropped, the command succeeds and the operation runs. Use error severity for a refusal. |
+| `ValidationResult[]`, `IEnumerable<ValidationResult>` | Not a refusal: no built-in handler consumes a collection, so it becomes the response and the command succeeds. In a tuple it counts as the unconsumed value, and a second one is a declaration fault. When the return also carries an operation, the collection is left out of the response and still does not refuse. Return one `ValidationResult`, or put the rules in a validator. |
+| `AuthorizationResult` (`Cratis.Arc.Authorization`) | Not authorized: the command is refused as unauthorized. Authorized: consumed, and the command succeeds. Use it only when the verdict depends on data the decision loaded; otherwise declare the policy on the command. |
 | `ICommandOperation` | Executed on the server after `Handle`; never the response (`cratis-arc-declare-operation` skill). |
 | `CommandOperations` | An explicit ordered batch of operations, possibly empty. |
 | An event, a collection of events, `EventForEventSourceId` | Appended by the Chronicle integration (see [Chronicle commands](csharp-chronicle.md)). |
@@ -102,11 +120,13 @@ public record EmptyCart(CartId CartId)
 
 `ICommandOperation` is in `Cratis.Arc.Commands`; `Execute` takes its services as parameters and follows their signatures (`cratis-arc-declare-operation` skill). Use a response value handler instead only when many commands return the same server-consumed type (see "Consume a returned value on the server").
 
-- A single `ValidationResult` on the ordinary response path refuses the command. An error-named record in a `Result` is plain response data and leaves the command successful.
+- A single `ValidationResult` on the ordinary response path refuses the command; beside an operation only one at a blocking severity does. An error-named record in a `Result` is plain response data and leaves the command successful.
 - With a compiler supporting native unions, `public readonly union DiscountOutcome(DiscountApplied, ValidationResult);` can be the declared return type. Only the active case is processed; declare nameable closed alternatives so the generator can emit metadata and the typed accessor. This does not enable union request binding or native-union `Provide`.
 - Return `new CommandOperations([reserveStock, notifyWarehouse])` for two ordered `ICommandOperation` values, not a bare array. With operations present, validation collections are control values rather than response candidates.
 - Two unconsumed tuple elements produce an exception-bearing result (`MultipleUnhandledTupleValues`), not a two-field response: return one record.
 - A `null` return supplies no response. Never return `null` or an empty collection to signal a refusal.
+- A result that is not successful never carries a response: Arc clears it. Do not design an error payload as the response type; report the failure as a `ValidationResult`.
+- Do not return the read model the command affects. A returned read-model instance is plain response data: nothing refreshes it or keeps it in step with what queries serve. Return the identity or a value the decision produced, and let the caller query or observe the view.
 - `ValidationResult.Information(...)`, `.Warning(...)` and `.Error(...)` take a message and optional member names.
 
 ## Dependencies and `Provide`
@@ -140,6 +160,8 @@ When nothing can be missing, return the value directly (`public ShippingRate Pro
 - `CancellationToken` is supplied by Arc in both methods, never from dependency injection: the request-aborted token over HTTP, or the token the in-process caller passed.
 - `Provide` prepares input; it is not a response and not a place for writes. Keep the write in `Handle`, in a returned operation or in a returned event.
 - A provided value that no `Handle` parameter consumes is a mistake.
+- Each provided value is consumed once: a parameter takes the first unconsumed value its type is assignable from. Arc binds parameters in declaration order, except that the Chronicle integration binds a parameter another one depends on first (the source of a `[LookUpBy]`, for example). Two parameters of one type therefore bind by binding order and by the order the values were provided. Give each provided value its own record or concept type so order never decides.
+- A `Handle` parameter is filled in this order: a `[GeneratedValue]` capture, the cancellation token, a provided value, then a parameter resolver or the service container. A provided value never fills a `[GeneratedValue]` parameter or the cancellation token. A provided value that matches a caller-keyed read-model parameter (`[LookUpBy<TKeyProvider>]`) is always refused with `InvalidLookUpBy`. When the command declares a sibling lookup, the source parameter of that lookup and every parameter carrying `[LookUpBy]` are acquired by the resolver even when a provided value fits. Without a sibling lookup, a matching provided value fills a parameter with a property-based `[LookUpBy]` and the lookup does not run, so do not provide a value of a type you also look up.
 - For a value many commands need, register a scoped service and take it as a parameter instead of repeating `Provide`.
 
 ## Current state as a parameter
@@ -271,6 +293,8 @@ public record ScheduleDelivery(CartId CartId, [property: ExplicitOffset] DateTim
 | `Response` | The selected response; available only after `Handle`. |
 | `ServiceProvider`, `CancellationToken` | The command's scope and token. |
 
+`context.GetResolvedKey()` returns the command key Arc resolved for state lookup. It is `null` or empty when the command carries no usable key (Chronicle supplies an empty string for an unspecified event source ID), so check with `string.IsNullOrEmpty`. Use it in a filter or execution scope that needs the command's target.
+
 Contribute values with `ICommandContextValuesProvider`; it is discovered automatically.
 
 ```csharp
@@ -316,11 +340,12 @@ public class StockAdjustmentHandler(IStock stock) :
 
 - Put `[Authorize(Policy = "ManageCarts")]` from `Cratis.Arc.Authorization` on the model-bound command, or `[AllowAnonymous]` for a deliberately public command. Use `cratis-arc-authorize-request` for the policy. Do not substitute availability for authorization.
 - With typed availability configured (`services.AddArcAvailability()`), `[Available<CartManagement>]` requires a block, `[AvailableFor<Staff>]` an audience, and `[AvailableWhen<WarehouseOpen>]` a condition. Separate attributes must all pass.
-- Validation normally blocks errors. `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` on the command or the assembly makes warnings block too. `[TreatWarningsAsErrors]` applies to controller actions only and has no effect on a model-bound command. `[AllowCallerValidationSeverity(ValidationResultSeverity.Warning)]` opts the command into caller-selected strictness up to that limit. These govern validation, not a refusal returned by `Handle`.
+- Validation normally blocks errors. `[BlockOnValidationSeverity(ValidationResultSeverity.Warning)]` on the command or the assembly makes warnings block too. `[TreatWarningsAsErrors]` applies to controller actions only and has no effect on a model-bound command. `[AllowCallerValidationSeverity(ValidationResultSeverity.Warning)]` opts the command into caller-selected strictness up to that limit. These govern validation and a `ValidationResult` returned beside an operation, not a `ValidationResult` returned on its own by `Handle`.
 - For infrastructure-supplied parameters implement a parameter resolver (`Cratis.Arc.DependencyInjection`); it is discovered, so no registration is needed. The first resolver that owns a parameter wins; if none owns it, the container resolves the type. A null for a non-nullable parameter fails as an unresolvable dependency whether a resolver or the container supplied it; a nullable one receives null.
   - Synchronous lookup: implement `ICanResolveParameterDependency.TryResolve(IServiceProvider services, ParameterInfo parameter, out object? dependency)`; return `true` for parameters you own and `false` for the rest.
   - Asynchronous lookup: implement `IAsyncParameterDependencyResolver` and `ValueTask<ParameterDependencyResolution> Resolve(IServiceProvider, ParameterInfo)`. Await the lookup and return `ParameterDependencyResolution.Resolved(value)` for every parameter you own (also when the value is null), `NotResolved` otherwise. `Handle()` and `Provide()` binding awaits `Resolve`. The interface extends `ICanResolveParameterDependency`, and consumers that cannot await, such as validator constructors, still call `TryResolve`. Keep the same ownership rule there: return `true` for owned parameters (with a synchronously obtained value, or null) and `false` only for parameters you do not own.
 - Use `IAvailabilityCommandFilter` for availability, `IAuthorizationCommandFilter` for access, `ICommandFilter` for ordinary pre-execution checks. For example, an access filter's `Task<CommandResult> OnExecution(CommandContext context)` can return `Task.FromResult(allowed ? CommandResult.Success(context.CorrelationId) : CommandResult.Unauthorized(context.CorrelationId))` using its computed verdict. An exception result isn't an authorization denial.
+- Filters run in three groups: availability, then authorization, then the ordinary filters, which include validation. Execution stops at the first blocking result. Over HTTP a failed command answers with the first status that applies: 403 not authorized, 400 not valid (including a malformed body, or a required read model with no record for a usable key), 503 retryable, otherwise 500 (including a required dependency that resolved to nothing for any other reason); an exception response mapping can replace the status.
 - To bracket execution (ambient state, commit on success, release resources) implement an execution scope (`Cratis.Arc.Commands`); `cratis-arc-invoke-command` covers the lifecycle.
 - To turn a known exception type escaping any command into a different failure, such as a validation finding, implement `ICommandExceptionMapper` (`Cratis.Arc.Commands`); `cratis-arc-invoke-command` covers the contract. `IExceptionResponseMapper` only sets an HTTP status, an error code and optional headers (such as a retry delay) and cannot produce member findings.
 
@@ -331,8 +356,10 @@ public class StockAdjustmentHandler(IStock stock) :
 
 ## Analyzers
 
-`ARC0005` flags a `Provide` value that `Handle` does not consume. `ARC0006` flags a non-nullable read-model dependency so that "required" is a deliberate choice.
+`ARC0002` warns about a command-shaped type without `[Command]`, `ARC0003` reports a public instance `Handle` that takes a `[Command]` type as a parameter on a type without `[Command]` (static classes and types named `*Extensions`, `*Helper` or `*Helpers` are skipped), and `ARC0004` reports a command without a public instance `Handle`. `ARC0005` flags a `Provide` value that `Handle` does not consume. `ARC0006` flags a non-nullable read-model dependency so that "required" is a deliberate choice. Generated-value diagnostics are in `cratis-fundamentals-name-value`; the full list is in `cratis-code-review`.
 
 ## Not supported in this SDK
 
+- No separate handler class for a model-bound command: the handler is the command's own `Handle`.
+- No multi-command batch API: nothing submits several commands as one atomic unit. Declare one command for the whole decision and return all its events and operations. With Chronicle, a command executed inside another command's `Handle` shares the outer transaction (see [Chronicle commands](csharp-chronicle.md)); that is nesting, not a batch.
 - No schema-first descriptor alternative to a model-bound command: declare the input and response as CLR types, or retain MVC binding for an existing controller API.

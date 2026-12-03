@@ -15,6 +15,9 @@
 Use `open-workspace` before reading or proposing. Reopening or switching the workspace discards outstanding proposals on that connection.
 
 - `path`: select an admitted physical model root; use it for a multi-root client or a registered Git worktree of the startup root.
+  - **Another checkout:** when the server started with a root, another checkout of that repository is admitted only as a registered Git worktree (or the main checkout, when the server started in a linked worktree). Pass the worktree's checkout folder or its model folder; the server opens the same relative model folder there. Any other folder returns `RootChangeRefused`, with one exception: the model folder beside a code folder described below, which is admitted by its location alone and is not checked for Git membership.
+  - **Checkouts that cannot be verified:** the switch to another checkout is refused for submodules and checkouts created with `--separate-git-dir`. Per-worktree configuration (`extensions.worktreeConfig` or a `config.worktree` file) refuses a switch to or from the main checkout; it is not checked when both the startup root and the requested root are registered linked worktrees. When a switch is refused, start a separate server connection rooted at that checkout's model instead.
+  - **A model folder beside a code folder:** when the startup root is a folder named `Source` or `src` that holds no model yet (no `.play` files at its top or one level down, no `.screenplay` state), `path` may name a folder beside it that is missing, empty, or already holds `.play` files or `.screenplay` state. This needs no Git worktree, so a server started on a project's `src` can open `Screenplay` next to it.
 - `applicationName`: name an uninitialized application instead of inheriting the folder name; must match the persisted name when identities already exist.
 - `workspaceJson`: reopen the canonical snapshot from `export-workspace` against matching disk documents. It cannot replace a different persisted catalog or document mapping.
 - `includeContent`: opt into inline snapshot and diagnostics when the workspace is small; page larger content instead.
@@ -78,6 +81,8 @@ If `InvalidIdentityMigration` returns `identityMigrationIssues`, use its typed a
 - `production-destinations`: inspect the destination repair report for a retained `PLAY0470` proposal.
 - `production-destination-identities`: review the identities newly enrolled by that repair.
 - `expectedRepairEvidenceRevision`: carry the evidence pin for a proposal tied to pinned repair evidence.
+
+Host hints: `apply` and `recover-workspace` report `readOnlyHint: false` and `destructiveHint: true`; every other tool reports `readOnlyHint: true` and `destructiveHint: false`, and all tools report `openWorldHint: false`. The server adds no confirmation parameter, so the host must ask for approval before these two calls. A recovery journal makes a write recoverable, not non-destructive.
 
 Use `workspace-state` with the same `proposalId` to inspect identity-state changes separately from document bytes. Use `discard-proposal` with `proposalId` to drop the plan. `apply` needs approval, `proposalId`, `expectedRevision` and `expectedCatalogRevision` from the original base. Optionally send `expectedReleaseBaselineRevision` to pin the reviewed release baseline, `expectedRepairEvidenceRevision` for a pinned repair, or `includeContent` for inline snapshots of a small apply. The server verifies disk bytes and identities again; a stale plan must be rebuilt and reviewed. A journal enables recovery, not instant all-file visibility during a write.
 

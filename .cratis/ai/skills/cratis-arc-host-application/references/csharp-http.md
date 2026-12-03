@@ -2,6 +2,12 @@
 
 Commands and queries are the default HTTP surface. Use this file only when the host needs something beside them.
 
+## Contents
+
+- Describe the API
+- Custom endpoints on the self-hosted listener
+- Map an exception to a response
+
 ## Describe the API
 
 Pick the one integration that matches the host. Each only describes the surface; none protects it.
@@ -13,7 +19,9 @@ Pick the one integration that matches the host. Each only describes the surface;
 | Self-hosted listener | none (in `Cratis.Arc.Core`) | `app.MapOpenApi(pattern, title, version);` from `Cratis.Arc.OpenApi` | `/openapi.json` by default |
 
 - `AddConcepts()` describes concepts as their primitive, wraps command and query responses in their result types, and adds paging and sorting parameters. It serves nothing by itself.
-- `Cratis.Arc.Swagger` and `Cratis.Arc.OpenApi` cannot be installed in the same host, and `Cratis` already brings `Cratis.Arc.Swagger`.
+- `Cratis.Arc.Swagger` and `Cratis.Arc.OpenApi` cannot be installed in the same host, and `Cratis` already brings `Cratis.Arc.Swagger`. A host that needs `Cratis.Arc.OpenApi` references the individual Arc packages instead of `Cratis`.
+- `Cratis.Arc.Swagger` requires `Swashbuckle.AspNetCore` 11.0.1 or later. In a Swashbuckle filter of your own, a media type's schema is read-only: replace the media type in `Content` with a new `OpenApiMediaType` instead of assigning its `Schema`.
+- `Cratis.Arc.OpenApi` supports hosts targeting .NET 10 only.
 - Do not generate clients from these documents: model-bound response schemas are not specific to the returned type. Use the Arc proxy generator for typed clients.
 - The self-hosted document lists routes and endpoint metadata without body schemas, is served anonymously, and always describes non-anonymous endpoints as bearer-protected.
 - Decide deliberately where a document is published; serve it only in development unless it is meant to be public.

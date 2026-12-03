@@ -230,3 +230,6 @@ public record OrderStageShared([property: SetFrom<ReferenceChanged>] string Refe
 ## Not supported as attributes
 
 Use the fluent builder for: dictionary entries keyed by event data, a composite key on the root instance, keys taken from event context on `FromEvent`, a child taken from an object on the event (`FromEventProperty`, `AddChild`), initial values, a container name, and excluding children from an every-event mapping.
+
+- `[Join<TEvent>]` on a member takes a payload property of the joined event, and `[SetFromContext<TEvent>]` maps the context of a local event, not of a joined one. For the joined event's context, such as when it occurred, use a fluent join.
+- Attributes bind to the type, not to each use of it. One type used for two members (a billing and a shipping address) cannot map differently per member: use separate fluent `Nested` scopes.

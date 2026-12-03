@@ -6,6 +6,7 @@
 - Remote ComboBox search
 - ToggleGroup
 - ActionMenubar
+- Menu
 - Badge
 - MarkdownEditor
 - IconPicker
@@ -122,6 +123,53 @@ import { ActionMenubar } from '@cratis/components/Common';
     ]}
 />
 ```
+
+## Menu
+
+Row actions. Spread the trigger props onto the element that opens the menu. In a table whose rows select or respond to a click, a click on the trigger or on an item also reaches the row, so stop it at an element around the whole `Menu`; that leaves the trigger's own handler in place. `RowActions`, `onRename` and `onRemove` are illustrative.
+
+```tsx
+import { Button } from '@cratis/components/Common';
+import { Menu, MenuItem } from '@cratis/components/Menu';
+
+export function RowActions({ onRename, onRemove }: { onRename: () => void; onRemove: () => void }) {
+    return (
+        <span onClick={event => event.stopPropagation()}>
+            <Menu label="Row actions" align="end" trigger={props => <Button {...props}>Actions</Button>}>
+                {() => <>
+                    <MenuItem onSelect={onRename}>Rename</MenuItem>
+                    <MenuItem onSelect={onRemove}>Remove</MenuItem>
+                </>}
+            </Menu>
+        </span>
+    );
+}
+```
+
+A small form: set `role="dialog"`, use ordinary inputs and buttons, read the named input on submit, and close from your handler. `RenameAction`, `name` and `onRename` are illustrative.
+
+```tsx
+export function RenameAction({ name, onRename }: { name: string; onRename: (name: string) => void }) {
+    return (
+        <Menu label="Rename" role="dialog" width={260} trigger={props => <Button {...props}>Rename</Button>}>
+            {close => (
+                <form onSubmit={event => {
+                    event.preventDefault();
+                    onRename(String(new FormData(event.currentTarget).get('name')));
+                    close();
+                }}>
+                    <input name="name" aria-label="Name" defaultValue={name} />
+                    <button type="submit">Save</button>
+                </form>
+            )}
+        </Menu>
+    );
+}
+```
+
+Host-controlled: hold `const [open, setOpen] = useState(false)` and pass `open={open} onOpenChange={setOpen}`.
+
+Types from `@cratis/components/Menu`: `MenuProps`, `MenuItemProps`, `MenuTriggerProps`, `MenuRole` (`'menu' | 'dialog'`), `MenuSide` (`'below' | 'right'`), `MenuAlign` (`'start' | 'end'`) and `CloseMenu` (`(restoreFocus?: boolean) => void`). The area stylesheet is `@cratis/components/Menu/styles`. Behaviour is in the neutral [Menu](menu.md) reference.
 
 ## Badge
 

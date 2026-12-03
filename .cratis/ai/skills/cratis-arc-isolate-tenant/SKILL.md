@@ -18,6 +18,23 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 3. Resolve tenant-bound services **after** admission. Use the established operation context, not a second read of the header or claim. Verify both the write target and the read target; configuring a resolver alone does not partition a database.
 4. Names are illustrative: write dispatch ticket 42 with a different destination in each of two tenants, then read 42 as a member of each. Each read must return only that tenant's destination. Stop if either the denial test or the isolation test fails.
 
+## Behind Cratis AuthProxy
+
+When Cratis AuthProxy is the ingress, choose the tenant strategy in the proxy and keep Arc's header selector with its default name, `x-cratis-tenant-id`. In C# that selector is the default, so no selector configuration is needed; for other SDKs set it up as the language reference describes. Use tenant IDs that both sides accept and spell the same way. The proxy forwards letters, digits and `-._~` unchanged, while a backend selector can be stricter: the configured Node selector lowercases the ID and refuses anything that is not a DNS label, so `north_east` passes the proxy and gets 400 from that backend.
+
+- The proxy always removes any `x-cratis-tenant-id` the client sent. It adds its own value only when it forwards a tenant it resolved. Without a resolved tenant the proxy may redirect or refuse the request; if it does forward it, it sends no tenant header, so tenant-only operations must still reject absence. This holds only while the backend is reachable through the proxy alone; a caller that reaches the backend directly chooses the header value.
+- Do not also configure an Arc subdomain or claim selector. It would resolve the tenant a second time from a different source and can disagree with the proxy.
+- For one tenant per deployment, fix the tenant in the proxy. Arc's fixed ID selector is for a host without the proxy. This covers the proxy's normal tenancy only, and what a bearer route does depends on the credential. For an access token from an external issuer the tenant comes from the token, and a tenant fixed in the proxy neither overrides nor constrains it, so constrain the tenant of those tokens independently. A personal access token is forwarded for the service to verify, with no tenant resolved by the proxy, so the service must establish and check the tenant itself. A client-credentials token issued by the proxy still goes through the proxy's normal tenancy.
+- The forwarded tenant is still a selection. The proxy's tenant verification is optional and confirms only that the tenant exists, not that the caller belongs to it, so step 2 of the default path still applies. It is also no ground for the ingress verification declaration in the catalog below.
+
+Proxy-side strategies, tenant verification and sessions belong to `cratis-authproxy-configure`.
+
+## Vocabulary: tenant, workspace, namespace
+
+- **Tenant** is the product's scope for membership, roles and business data. Arc resolves its **tenant ID**, and the application checks membership against that ID.
+- **Workspace** is the word for a tenant in text people read. It is the same thing with the same tenant ID, not a second concept. Keep a product's established label where it has one.
+- **Chronicle namespace** is the partition of an event store that holds a tenant's data. People choose a workspace; the application resolves the namespace from the admitted tenant. Never accept a namespace from the caller, and never treat a namespace as proof of access.
+
 ## Capability catalog
 
 - **Header name:** change it only to match an existing ingress or client contract; handle ambiguous header values before accepting a tenant.
@@ -32,7 +49,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - **Required selection:** refuse absence for tenant-only work; do not confuse a default or unset sentinel with a named tenant.
 - **Membership claim:** compare the selected tenant to authenticated grants when the identity provider lists memberships. A claim constraint that allows missing claims is not a positive membership check.
 - **Membership policy:** install a deny-by-default evaluator or pre-execution filter when grants require application policy; check both commands and queries.
-- **Ingress verification declaration:** suppress the C# startup warning only when ingress actually verifies tenants; this declaration adds no runtime check.
+- **Ingress verification declaration:** suppress the C# startup warning only when ingress enforces caller-to-tenant membership and callers cannot reach the backend except through it. Checking that a tenant exists does not qualify. This declaration adds no runtime check.
 - **Duplicate-header preservation:** require a capable C# host when duplicate selector headers must remain distinguishable.
 - **Strict validator membership:** enable the C# option to treat membership denials from validators as authorization failures, not suppressible validation errors.
 - **Tenant identity and current context:** distinguish default from named IDs and read the resolved tenant within the operation rather than passing a caller-supplied ID to storage.

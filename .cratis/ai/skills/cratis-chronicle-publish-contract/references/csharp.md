@@ -1,5 +1,14 @@
 # Publish a parcel clearance with C#
 
+## Contents
+
+- Declare and publish the contract
+- Receive and verify
+- Publish only changes to state
+- Manage a filtered route explicitly
+- Consumers that are not Chronicle stores
+- Not supported in this SDK
+
 Names are illustrative. Use `Cratis.Chronicle` in both services; in ASP.NET Core use the Chronicle ASP.NET Core integration (`builder.AddCratisChronicle(...)` before building, `app.UseCratisChronicle()` after). Configure the producer for `dispatch` and consumer for `tracking` on the same kernel, with a matching namespace. Use the scoped `IEventStore` of each host. Share the public record, not the producer's internal events. Examples use `Cratis.Chronicle`, `.Events`, `.EventSequences`, `.Reactors`, `.Projections`, `.Reducers`, `.Registrations`, `.Observation` and `.Sinks` under that namespace.
 
 ## Declare and publish the contract
@@ -15,6 +24,38 @@ public record ParcelInspected(string Lane, string InternalNote);
 ```
 
 Verify visibility and origin in the Workbench Event Types view. `[EventStore]` makes the shared type public in both stores. For a contracts-only assembly, `[assembly: EventStore("dispatch")]` supplies the default origin; a type declaration overrides it. Keep private records out of that assembly. Without origin or `[Public]`, .NET registers the type private. Use `[Public]` alone when visibility, not origin-based routing, is wanted. For plain types configure `options.ExplicitArtifacts.RegisterEventType<ParcelCleared>(e => e.WithId("parcel-cleared").ForEventStore("dispatch"))` before creating the store; `e.Public()` or `e.Private()` sets visibility explicitly. Do not contradict attribute declarations. Foreign ownership alone is not eligibility for an event-target publisher in the receiving store.
+
+Lay the contracts project out by producing slice, one event per file: `<Service>.Contracts/<Slice>/<Event>.cs`, here `Dispatch.Contracts/Clearance/ParcelCleared.cs` in namespace `Dispatch.Contracts.Clearance`. The project references `Cratis.Chronicle` and nothing of the service; the producer and every consumer reference it. Give contract events scalar fields (`string`, `Guid`, `DateTimeOffset`) rather than the producer's concept types, so the contract carries none of its domain model. Declare the store name once, as a constant the assembly attribute and the producer's `options.EventStore` both use. These are three separate files.
+
+`Dispatch.Contracts/DispatchEventStore.cs`:
+
+```csharp
+[assembly: EventStore(Dispatch.Contracts.DispatchEventStore.Name)]
+
+namespace Dispatch.Contracts;
+
+public static class DispatchEventStore
+{
+    public const string Name = "dispatch";
+}
+```
+
+`Dispatch.Contracts/Clearance/ParcelCleared.cs`:
+
+```csharp
+namespace Dispatch.Contracts.Clearance;
+
+[EventType("parcel-cleared")]
+public record ParcelCleared(string Lane);
+```
+
+The Dispatch service's `Program.cs`:
+
+```csharp
+builder.AddCratisChronicle(options => options.EventStore = Dispatch.Contracts.DispatchEventStore.Name);
+```
+
+In this layout remove the type-level `[EventStore("dispatch")]` shown on `ParcelCleared` in the first example: it would override the assembly default and repeat the store name as a second literal.
 
 Record the inspection on `producer.EventLog`. Publish once per clearance, not once per distinct lane. Persist a unique publication ID per occurrence before attempting the append; reuse it and identical inputs on retry.
 

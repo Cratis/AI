@@ -31,6 +31,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Icon actions or on/off toggles for a screen's view (zoom, undo, show grid) | `Toolbar` with one-off buttons, and `active` only on the toggles |
 | A standalone, keyboard-navigable row of labeled screen commands (Save, Export) | `ActionMenubar` from the Components Common area: one labeled button per action, the same three focus modes; see `cratis-components-choose-control` |
 | Page commands such as Add or Edit over a list | the page's built-in action bar (`cratis-components-display-list`) |
+| Contextual actions next to one selected item (copy, delete) | `FloatingToolbar`: [floating toolbar](references/floating-toolbar.md) |
 | Placing, moving or zooming items on the surface | `cratis-components-build-canvas` |
 | Clusters that users move between with arrow keys | one `Toolbar` containing several `ToolbarGroup`s |
 | Palettes for separate tasks, each with its own name and arrow-key scope | separate `Toolbar` instances, laid out with your own CSS |
@@ -61,7 +62,7 @@ A disabled drawer tile stays focusable so its reason can be read, but arrows alw
 
 **Panels (folder, fan-out, drawer).** Clicking the trigger toggles the panel without moving focus, and a closed panel is inert and hidden from assistive technology. Dismissal is separate from navigation and works in every focus mode, `None` included: Escape anywhere on the page closes an open panel and returns focus to its trigger, and a pointer press outside closes it. Compact folder panels and fan-outs open in their fixed direction and never flip, so point them away from the screen edge the palette sits against. A drawer prefers its side (below a horizontal toolbar) but is not guaranteed it: it flips, slides or scrolls to stay in the viewport.
 
-The complete rules for focus, disabled tools, dismissal, placement, contexts, slots and drag data are in [runtime behaviour](references/behavior.md).
+Complete rules: [runtime behaviour](references/behavior.md).
 
 **Contexts.** `ToolbarSection` shows the `ToolbarContext` whose `name` equals `activeContext`: the first when it is omitted, none when nothing matches. Inactive contexts stay mounted and keep their component state, but they are inert and `aria-hidden` with tooltips disabled. The section does not move focus when the mode changes. If the change hides the focused tool, move focus yourself.
 
