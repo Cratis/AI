@@ -4,6 +4,8 @@
 
 - Where settings come from
 - Core, commands and queries
+- JSON serialization
+- Request localization
 - Routes
 - Identity and discovery
 - Tenancy
@@ -58,6 +60,58 @@ For example, these settings behind an HTTPS gateway keep a live-query backlog sm
 ```
 
 For a cross-assembly query, call `options.Artifacts.Include(typeof(DepotStatus).Assembly)` and inspect `IncludedAssemblies` for explicit inclusions. To bound HTTP request bodies on ASP.NET Core use `builder.WebHost.ConfigureKestrel(k => k.Limits.MaxRequestBodySize = 1_048_576)`; verify oversized requests are rejected at the intended boundary.
+
+## JSON serialization
+
+`JsonSerializerOptions` in the options callback is the serializer for the generated command and query endpoints: add converters or change settings there. Other endpoint kinds have their own options:
+
+| Endpoints | Configure | What Arc does to it |
+| --- | --- | --- |
+| Generated commands and queries | `options.JsonSerializerOptions` in `AddCratisArc` | Uses it as is. |
+| Controllers | MVC's JSON options, after `AddCratisArc` returns: `builder.Services.PostConfigure<Microsoft.AspNetCore.Mvc.JsonOptions>(...)` | Still sets its own naming policy, removes the first `JsonStringEnumConverter` and appends its converters. Use it for other settings such as null omission and number handling. |
+| Plain minimal APIs | ASP.NET Core's `ConfigureHttpJsonOptions` | Adds concept converters only; naming, enums and dates stay ASP.NET Core's. |
+
+- `ConfigureHttpJsonOptions` never changes a generated command or query endpoint.
+- Configure MVC after `AddCratisArc` returns, not inside its `configureBuilder` callback: settings made there run before Arc's own setup and are overridden.
+
+## Request localization
+
+Arc can pick the UI language per request, so validation messages and other resources come back in the caller's language. It is opt-in: without `Localization`, Arc negotiates nothing and adds no header. The client side is in `cratis-arc-react-bind-slice`, `references/typescript-localization.md`.
+
+```csharp
+builder.AddCratisArc(configureOptions: options =>
+{
+    options.Localization = new()
+    {
+        SupportedUICultures = ["en", "nb-NO"],
+        DefaultUICulture = "en"
+    };
+});
+```
+
+| Key under `Localization` | Default | Meaning |
+| --- | --- | --- |
+| `SupportedUICultures` | required | Distinct canonical .NET culture names such as `nb-NO`. |
+| `DefaultUICulture` | required | Used when no provider selects a culture. Must be one of the supported names. |
+| `Providers` | `AcceptLanguage` only | Where the language comes from, in priority order: `QueryString` (`?ui-culture=nb-NO`), `Cookie` (`.AspNetCore.Culture`) and `AcceptLanguage`. An unsupported value falls through to the next provider. |
+| `FormattingCulture` | invariant | One fixed culture for number and date formatting in every request. |
+
+- Invalid options stop startup: an empty list, a duplicate, a non-canonical name or a default outside the supported list. A `Providers` list that is set must be non-empty and without duplicates.
+- Default: leave `Providers` unset and let `Accept-Language` decide. Set `Providers`, for example `["QueryString", "Cookie", "AcceptLanguage"]`, only when a user must be able to choose a language that differs from the browser's.
+- A language tag matches a supported culture exactly, through a supported parent, or through its only supported regional variant: `nb` selects `nb-NO` when that is the only supported `nb` culture.
+- The caller's language never selects the formatting culture or a time zone. JSON formats follow the serializer.
+- Responses carry `Content-Language`, and `Vary: Accept-Language` when that provider is on. With the cookie provider on, responses are marked as not to be stored by caches.
+- Observable-query streams carry the language in the reserved query parameter `_cratisUiCulture`, because browser stream APIs cannot set the header. The Arc client adds it only when the frontend has a language configured. On a stream request a value that exactly names a supported culture wins over the providers; otherwise the providers decide as usual. Do not name a query argument that.
+- `UseCratisArc()` installs the middleware ahead of Arc's endpoints. Call `app.UseCratisRequestLocalization()` earlier only when middleware or routes before Arc need the culture; it is not installed twice. The self-hosted listener behaves the same and needs no call.
+- One policy per pipeline: do not combine this with `app.UseInvariantCulture()` or ASP.NET Core's `UseRequestLocalization`. Arc throws an `InvalidOperationException` instead of running two policies.
+- The selected language is `CultureInfo.CurrentUICulture` while the request runs. Arc restores the previous cultures afterwards and never changes the host-wide defaults. Work started from inside a request can inherit the request's culture: set the culture explicitly in background work whose output language matters.
+- Give validation messages as lambdas, so a shared validator resolves them per request and not once:
+
+```csharp
+RuleFor(command => command.Name).NotEmpty().WithMessage(_ => ValidationMessages.NameRequired);
+```
+
+`ValidationMessages` stands for the application's resource class.
 
 ## Routes
 

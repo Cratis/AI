@@ -82,4 +82,4 @@ Check `result.Errors` separately: when `result.Disposition == eventsequences.Rej
 
 - Value-specific removal: `RemovedWith` accepts event descriptors, not paths. If releasing all the owner's tuples is incorrect, have a supporting SDK own the definition.
 - Event-driven closure (including closure dimensions, payload-derived stream ID, shared close owner and reopening events): register the rule through a supporting SDK. Go writers can receive `constraints.StreamClosed`; a unique event type is not a stream closure.
-- Application-level constraint reindex operation: have an operator request and monitor the rebuild for the correct store, namespace, sequence and rules. Re-registering the registry is not a rebuild.
+- Application-level constraint reindex operation: have an operator request and monitor the rebuild for the correct store, namespace, sequence and rules. Re-registering an unchanged registry is not a rebuild; the kernel starts one itself only for a new property rule or one whose index-affecting definition changed (`references/operations.md`).

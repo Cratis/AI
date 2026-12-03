@@ -1,5 +1,11 @@
 # Inventory entries, refusals and transitions
 
+## Contents
+
+- Entry paths
+- Refusal inventory
+- Transition table
+
 Read this at the inventory step. Three tables expose how a command is reached, how it can fail, and what it does in each state of the item it changes. A blank cell is an open question, not a default.
 
 ## Entry paths
@@ -14,7 +20,7 @@ Every command needs at least one reachable, authorized entry. A command nothing 
 | `ReopenTicket` | Resolved-tickets list, row action | Agent | Selected row | None |
 | `CloseTicket` | Resolved-tickets list, row action | Team lead | Selected row | None |
 
-Done when every command has a row, every entry is a screen, form, reaction, workflow or translation that exists in the model, and the caller's identity and roles satisfy the command's authorization. A reaction or workflow entry states the identity it runs as.
+Done when every command has a row, every entry is a screen, form, reaction or translation that exists in the model, and the caller's identity and roles satisfy the command's authorization. A reaction entry states the identity it runs as.
 
 ## Refusal inventory
 

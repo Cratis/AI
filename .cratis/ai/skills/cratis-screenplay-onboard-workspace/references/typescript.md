@@ -2,6 +2,13 @@
 
 Use `@cratis/screenplay-language` when a web page must host a Monaco editor for `.play` text. It gives highlighting, completions, hover and diagnostics in the browser, with no .NET process. For editing on a developer machine, install the VS Code extension instead (see the skill's catalog).
 
+## Contents
+
+- Register the language
+- What the editor checks
+- Highlight a construct of your own (edge case)
+- Read a model from TypeScript tooling
+
 ## Register the language
 
 ```typescript
@@ -43,3 +50,9 @@ registerSubLanguage('workflow', {
 - It can be called before or after `register(monaco)`.
 
 This is a reading aid only. It does not add the construct to the language: the compiler still reports an unknown construct keyword inside a slice as warning `PLAY0029` and skips its body, and rejects one anywhere else.
+
+## Read a model from TypeScript tooling
+
+`@cratis/screenplay-language` is the only Screenplay package on npm. The Screenplay documentation also describes a TypeScript compiler, `@cratis/screenplay-compiler` (`parse`, `parseFolder`, visitors), and `@cratis/screenplay-event-models` (`toEventModelDocument`). Both are private packages inside the Screenplay repository: `npm install` cannot resolve them, so never add them to an application's dependencies.
+
+To read a model from a Node script or build step, run the `screenplay` tool and parse its output: `screenplay <root> --format json` for diagnostics, `screenplay export <root> --format esm|openapi|ui` for the model's contracts (options in [command selection](cli.md)). The TypeScript compiler parses and reports part of the validation, but it cannot bind or execute a model. The `screenplay` check is the source-validation gate either way; `screenplay export <root> --format esm` proves that the model binds, and `screenplay test <root>` executes its specifications.

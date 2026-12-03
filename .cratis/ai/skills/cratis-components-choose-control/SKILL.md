@@ -29,6 +29,8 @@ The Common, Dropdown, Display, MarkdownEditor and IconPicker areas of Cratis Com
 | Yes/no | `Checkbox` | An on/off setting that should announce as a switch → `Switch` |
 | Measured progress / unknown duration / content not loaded yet | `ProgressBar` / `ProgressSpinner` / `Skeleton` | — |
 | A row of page-level actions | `ActionMenubar` | Tools beside a canvas → `cratis-components-compose-toolbar` |
+| Actions for one row, or an overflow of rarer actions | `Menu` | Actions on a list's selected row → DataPage in `cratis-components-display-list` |
+| A small form beside the control that opens it | `Menu` with `role='dialog'` | A title, a footer or blocking the page → `Dialog` |
 | Where the current route sits in a hierarchy | `Breadcrumbs` | A path through nested data → `ObjectNavigationalBar` in `cratis-components-edit-schema-data` |
 
 Use another skill for: query-backed lists and tables (`cratis-components-display-list`), dialogs and toasts (`cratis-components-coordinate-feedback`), provider, locale and theme setup (`cratis-components-theme-application`), checking names, focus and announcements (`cratis-components-accessibility`).
@@ -48,7 +50,7 @@ Use another skill for: query-backed lists and tables (`cratis-components-display
 ## Default path
 
 1. Mount `CratisComponentsProvider` once at the application root and load the Components stylesheet (see `cratis-components-theme-application`).
-2. Choose with the table above; import from the control's area, not the package root (provider and configuration only).
+2. Choose with the table above; import from the control's area, not the package root (provider and configuration only). `Menu` has no value: follow its reference, not steps 3–8.
 3. Hold the semantic value in component state: a key or identity (never a label), a number or `null`, a date or `null`, a list, a checked flag.
 4. Pass `value` (or `checked`) and `onChange`. Add only the options the field needs.
 5. Name the control itself: a visible label tied to its `id`; for the groups `DatePickerInput`, `ToggleGroup`, `Tabs` and `TagGroup`, which a label element cannot name, `aria-labelledby` pointing at the visible label; otherwise `aria-label`.
@@ -58,7 +60,12 @@ Use another skill for: query-backed lists and tables (`cratis-components-display
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Components is React-only: its code lives in the typescript reference.
 
-Neutral guidance: [collection selection](references/collections.md) (remote search, "add new", tag lists, value versus panel) and [breadcrumbs and field names](references/breadcrumbs-and-labels.md).
+Neutral guidance:
+
+- [Collection selection](references/collections.md): remote search, "add new", tag lists, value versus panel.
+- [Breadcrumbs and field names](references/breadcrumbs-and-labels.md).
+- [Menu](references/menu.md): read for row actions, an overflow menu or an anchored form.
+- [From PrimeReact](references/from-primereact.md): read when replacing direct PrimeReact use.
 
 ## Capability catalog
 
@@ -109,21 +116,20 @@ Neutral guidance: [collection selection](references/collections.md) (remote sear
 ### Markdown field (MarkdownEditor)
 
 - **MarkdownEditor** — controlled markdown with a formatting toolbar. `value`, `onChange` (text), `onBlur`, `placeholder`, `height` (320 px when the container leaves height to content), `initialMode` (`MarkdownEditorMode.Write` or `Preview`), `autoFocus`, `disabled`, `readOnly`, `invalid`, `formats` (groups of `MarkdownFormat`, or `false` for no toolbar), `renderPreview` (your markdown renderer; the preview toggle appears only with it), `completions`, `uploadFile` (resolves a file to the markdown to insert), `onUploadFailed` (file and error), `labels` (every rendered or announced text), `id`, `aria-*`, `className`, `pt` (box, toolbar, buttons, writing area, preview, upload status, suggestions).
-- **MarkdownFormat** — `Bold`, `Italic`, `Strikethrough`, `Heading`, `Quote`, `Code`, `CodeBlock`, `Link`, `BulletList`, `NumberedList`, `TaskList`; each toggles. Control/Command+B, +I and +K apply bold, italic and link.
+- **MarkdownFormat** — eleven formats, `Bold` to `TaskList` (see your language reference); each toggles, except `Link`, which only inserts a link. Control/Command+B, +I and +K apply bold, italic and link.
 - **MarkdownCompletion** — `trigger` (a string after whitespace or at line start, or a pattern ending at the caret whose `query` group, first group or whole match is the query), `allowSpaces`, `minimumQueryLength` (0), `debounce` (150 ms), `suggest` (query and cancellation `signal` → suggestions with `id`, `insertText`, `label`, `detail`, `annotation`, now or later; stale or rejected answers are dropped, empty closes the list), `label`, `renderSuggestion`. Choosing inserts `insertText`.
-- **Helpers** — `defaultMarkdownFormats` (extend the default toolbar), `defaultMarkdownEditorLabels`, `applyMarkdownFormat` (value, selection start and end, format → new value and selection), for another editing surface.
+- **Helpers** — default formats and labels, applying a format to text: see your language reference.
 
 ### Icon field (IconPicker)
 
-- **IconPicker** — searchable popout over an application-supplied catalog. `value` (`library`, `key`, optional `variant`; `null` when empty), `onChange` (a chosen icon only, never a clear), `catalog`, `allowed` (list of values or a predicate over entries; others stay visible but unselectable), `readOnly`, `disabled`, `invalid`, `validationMessage` (implies invalid unless `invalid` is set), `placement` (`bottom start` default, `bottom`, `bottom end`, `top start`, `top`, `top end`, `start`, `end`), `compactGroupSize` (12 per category before "Show all"), `labels`, `id` (the trigger), `aria-*` (the selected icon's name is appended), `className`, `pt`.
+- **IconPicker** — searchable popout over an application-supplied catalog. `value` (`library`, `key`, optional `variant`; `null` when empty), `onChange` (a chosen icon only, never a clear), `catalog`, `allowed` (list of values or a predicate over entries; others stay visible but unselectable), `readOnly`, `disabled`, `invalid`, `validationMessage` (implies invalid unless `invalid` is set), `placement` (`bottom start` default; `bottom`, `top`, `start` and `end` variants), `compactGroupSize` (12 per category before "Show all"), `labels`, `id` (the trigger), `aria-*` (the selected icon's name is appended), `className`, `pt`.
 - **IconPickerCatalog** — `libraries` (`id`, `name`, `version`, `attribution`), `icons` (identity plus `name`, `categories`, `tags`, `aliases`, `deprecated`, `renderPreview`), `status` `ready` (default), `loading` or `error`, `error` message. A new `icons` list rebuilds the search index; a selection absent from a ready catalog shows as missing.
-- **Helpers** — `isSameIconPickerValue`, `toIconPickerValue` (the shape to persist), `iconPickerIdentity` (string key), `formatIconPickerIdentity` (display text), `isIconPickerAllowed` (checks a catalog entry against `allowed`; to validate a stored value, resolve it to its catalog entry by identity first), `defaultIconPickerLabels`.
+- **Helpers** — comparing, persisting and formatting values; checking allowed catalog entries: see your language reference.
 
 ## Pitfalls
 
 - A label on a wrapper element, or tied to `DatePickerInput`'s `id`, leaves the field unnamed.
 - Storing a `ComboBox` or `Dropdown` label instead of its key breaks when two options share a label.
-- Firing a remote `ComboBox` search on every keystroke floods the server; debounce the draft.
 - `ToggleGroup` and `Tabs` selections are not navigation events; update the owning state yourself.
 - Tooltip content does not replace the trigger's accessible name, which is why `IconButton` requires `aria-label`.
 - Changing an `ErrorBoundary`'s props does not reset it; retry, or give it a new `key`.

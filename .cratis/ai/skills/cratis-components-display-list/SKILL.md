@@ -20,10 +20,10 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## What the list surfaces are
 
-- **DataPage** is a complete list screen: an action toolbar, a query-bound table with paginator and, optionally, a resizable details pane for the selected row.
+- **DataPage** is a full list screen: an action toolbar, a query-bound table with paginator and, optionally, a resizable details pane for the selected row.
 - **The DataTables family** is the table alone: `DataTableForQuery` (snapshot query), `DataTableForObservableQuery` (live query) and `DataTableCore` (rows the host already holds). They share `Column`, `ColumnFilterMenu` and `TablePaginator`.
 
-Give a query-bound surface the generated query **type**, never rows fetched elsewhere; it runs the request or subscription, pages it, reports loading and failure, and keeps the selection matched to refreshed rows. `Column`, `DataPage.Columns`, `DataPage.MenuItems` and `DataPage.MenuItem` are markers: they render nothing alone; their parent reads their options.
+Give a query-bound surface the generated query **type**, never rows fetched elsewhere; it runs the request or subscription, pages it, reports loading and failure, and keeps the selection matched to refreshed rows. `Column` and `DataPage.MenuItem` are markers: they render nothing; their parent reads their options.
 
 ## When to use which surface
 
@@ -34,6 +34,7 @@ Give a query-bound surface the generated query **type**, never rows fetched else
 | Rows the host holds, or a query it runs itself (see `cratis-arc-react-bind-slice`) for another page size or state layout | `DataTableCore`, plus `TablePaginator` if it pages |
 | Search, filters or sorting must cover the whole collection | `serverQuery` on the query-bound surface |
 | Opening a record on its own screen | A DataPage action that navigates with the selected row's identity |
+| A count, summary or custom cards, not a table | The query hook: `references/typescript-custom-panel.md` |
 | Grouping, row expansion, multi-column sort, grouped cards, dated snapshots | An application-owned table, or `cratis-components-explore-data` |
 
 DataPage picks the snapshot or live table from the query type; use an observable query when the list must follow changes; DataPage cannot refetch a snapshot list. A new row shows once the query delivers it on the shown page, perhaps after its command succeeds.
@@ -52,11 +53,11 @@ DataPage picks the snapshot or live table from the query type; use an observable
 
 ## How it behaves at runtime
 
-**Paging.** Query-bound tables request 20 rows per page; no option changes that. Pages are zero-based. The paginator appears only with more than one page and shows Arc's totals. A page past the last one (rows removed or narrowed) is corrected to the last page, showing loading meanwhile. The paginator is a named navigation; its current numbered button carries `aria-current="page"`, and focus on a button that becomes disabled moves to an enabled one.
+**Paging.** Query-bound tables request 20 rows per page; no option changes that. Pages are zero-based. The paginator appears only with more than one page and shows Arc's totals. A page past the last one (rows removed or narrowed) is corrected to the last page, loading meanwhile. The paginator is a named navigation; its current numbered button carries `aria-current="page"`, and focus on a button that becomes disabled moves to an enabled one.
 
 **Arguments.** Nothing is sent until every required argument has a value (`undefined`, `null` and empty text count as missing); meanwhile a snapshot table shows `emptyMessage` and an observable table its loading row. Changing an argument reruns or resubscribes and keeps the current page.
 
-**States.** Rerunning the same request keeps the rows, marked busy. A new page or argument set (in server mode also a sort or settled search) is a new request: it shows the loading row unless Arc still caches its result (such as a page just left), shown busy until fresh. A failed, invalid or otherwise unsuccessful query shows a failure row; an unauthorized one an access-denied row. An empty result shows `emptyMessage`; a search or filter with no matches shows `filteredEmptyMessage`, whose default says only the loaded page was searched (neutral in server mode).
+**States.** Rerunning the same request keeps the rows, marked busy. A new page or argument set (in server mode also a sort or settled search) is a new request: it shows the loading row unless Arc still caches its result (such as a page just left), shown busy until fresh. A failed, invalid or unsuccessful query shows a failure row; an unauthorized one an access-denied row. An empty result shows `emptyMessage`; a search or filter with no matches shows `filteredEmptyMessage`, whose default says only the loaded page was searched (neutral in server mode).
 
 **Loaded-page processing (default).** Sorting, column filters and search apply only to the 20 loaded rows; the paginator keeps the server total.
 
@@ -87,7 +88,6 @@ DataPage picks the snapshot or live table from the query type; use an observable
 | Option | What it does and when to use it |
 | --- | --- |
 | `query`, `title`, `emptyMessage` | Required. Generated snapshot or observable query type; page title (not rendered); empty-result text. |
-| `children` | `DataPage.MenuItems` and `DataPage.Columns`. |
 | `dataKey` | Row identity property; set it whenever rows have one. |
 | `queryArguments` | Generated query arguments. |
 | `detailsComponent` | Beside the table for the selected row; receives `item` and `onRefresh`. |
@@ -107,7 +107,7 @@ DataPage picks the snapshot or live table from the query type; use an observable
 
 | Marker or type | What it does and when to use it |
 | --- | --- |
-| `DataPage.Columns`, `DataPage.MenuItems` | Hold the `Column` markers and the toolbar's items (omit for no toolbar). |
+| `DataPage.Columns`, `DataPage.MenuItems` | DataPage `children`: wrappers for the `Column` markers and for the toolbar's items (omit only the latter). |
 | `DataPage.MenuItem` `label`, `command` | Button text and accessible name; runs with the selection snapshot. |
 | `DataPage.MenuItem` `icon` | Icon component **type** (not an element or CSS class); receives a spacing class name. |
 | `DataPage.MenuItem` `disabled` | Boolean or pure predicate over the selection snapshot. |
@@ -135,10 +135,10 @@ As on DataPage: `query`, `queryArguments`, `emptyMessage`, `dataKey`, selection 
 | `status` | `DataTableStatus` of a host-run query: Ready (default), Loading, Failed, Unauthorized. |
 | `loadingMessage`, `failureMessage`, `unauthorizedMessage`, `filteredEmptyMessage` | State texts. |
 | `selectionMode` | Single or multiple; without it rows are not selectable. |
-| `selection`, `onSelectionChange` / `selectedItems`, `onSelectedItemsChange` | As on DataPage. |
 | `selectionAriaLabel`, `selectAllAriaLabel` | Names of the row and select-all controls. |
 | `onRowClick` | Row clicked or keyboard-activated; receives row and loaded-page index. |
 | `rowClassName` | Extra class per row (also on cards). |
+| `selection`, `onSelectionChange` / `selectedItems`, `onSelectedItemsChange` | Host-held selection: store each change and pass it back. |
 | `globalFilterFields`, `globalSearchPlaceholder`, `globalSearchAriaLabel` | As on DataPage. |
 | `globalFilter`, `onGlobalFilterChange` | Control or observe the search text. |
 | `defaultFilters`; `filters`, `onFilter` | Initial filters; control or observe applied filters. |
@@ -148,7 +148,7 @@ As on DataPage: `query`, `queryArguments`, `emptyMessage`, `dataKey`, selection 
 | `className`, `style`, `pt` | Style the root or parts. |
 | `mobileLayout`, `mobileBreakpoint` | Mobile cards. |
 
-Deprecated options (listed in [parts-and-messages.md](references/parts-and-messages.md)) have no effect; omit them.
+Deprecated options ([parts-and-messages.md](references/parts-and-messages.md)) have no effect; omit them.
 
 ### Column
 
@@ -207,9 +207,9 @@ Custom names start with a letter and use letters, digits, `.`, `:`, `_` or `-`; 
 | `DataTableSort`, `DataTableSortDirection` | Controlled sort: field plus Ascending or Descending. |
 | `DataTableSelectionChangeEvent`, `DataTableRowClickEvent` | New row or `null`, with the triggering event unless from a refresh; activated row and loaded-page index. |
 | Table, paginator and column-filter parts | Style or label one element through `pt`, `tablePt`, `paginatorPt` or `filterPt`; every part name is in [parts-and-messages.md](references/parts-and-messages.md). |
-| Provider `dataTable`, `paginator`, `columnFilter` messages and icons | Product-wide texts and sort and paging glyphs; every key is in [parts-and-messages.md](references/parts-and-messages.md). |
+| Provider `dataTable`, `paginator`, `columnFilter` messages and icons | Product-wide texts and sort and paging glyphs; every key is in the same reference. |
 
-Set product-wide texts once on the provider (see `cratis-components-theme-application`). Other type names are under Types in your language reference.
+Set product-wide texts once on the provider (see `cratis-components-theme-application`). Other types: see Types in your language reference.
 
 ## Limits and alternatives
 

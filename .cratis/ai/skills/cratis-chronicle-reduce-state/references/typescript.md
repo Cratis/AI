@@ -1,18 +1,40 @@
 # Fold state in a Node server
 
+## Contents
+
+- Register a separate reducer
+- Configure the definition
+- Fold a batch instead
+- Lifecycle and operations
+- Not supported in this SDK
+
 ## Register a separate reducer
 
-Enable TypeScript's `experimentalDecorators`. Import `reflect-metadata` before decorated modules and load those modules before obtaining the event store. Use a long-lived client with keep-alive enabled. Names below are illustrative.
+Use the project's single decorator mode. Standard decorators are the default: leave `experimentalDecorators` and `emitDecoratorMetadata` unset. In standard mode every serialized member of an event or read model is a public instance field, not an accessor, whose type the client can resolve: prefer an explicit `@field(Type)` from `@cratis/fundamentals`, which works in both modes; a default value the client can infer the type from also works. Constructor parameter properties (`constructor(readonly reservation: string)`) on events and read models require legacy mode. A project in legacy mode enables `experimentalDecorators`; also enable `emitDecoratorMetadata` when member types are to be inferred from emitted metadata. Explicit `@field(Type)` members do not depend on it.
+
+Import `reflect-metadata` before decorated modules and load those modules before obtaining the event store. Use a long-lived client with keep-alive enabled. Names below are illustrative.
 
 ```ts
 import 'reflect-metadata';
 import { ChronicleClient, ChronicleOptions, eventType, handles, reducer, type EventContext } from '@cratis/chronicle';
+import { field } from '@cratis/fundamentals';
 
 @eventType('slot-reserved')
-class SlotReserved { constructor(readonly reservation: string) {} }
+class SlotReserved {
+    @field(String) reservation: string;
+    constructor(reservation: string) { this.reservation = reservation; }
+}
+
 @eventType('reservation-ended')
-class ReservationEnded { constructor(readonly reservation: string) {} }
-class Occupancy { id = ''; reservation = ''; }
+class ReservationEnded {
+    @field(String) reservation: string;
+    constructor(reservation: string) { this.reservation = reservation; }
+}
+
+class Occupancy {
+    @field(String) id = '';
+    @field(String) reservation = '';
+}
 
 @reducer('slot-occupancy', undefined, Occupancy)
 class SlotOccupancy {
@@ -31,7 +53,7 @@ const store = await client.getEventStore('Scheduling');
 const occupied = await store.readModels.findInstanceById(Occupancy, 'slot-42'); // null if absent
 ```
 
-A handler is a prototype method (not an arrow field), named after the event in lower camel case or explicitly bound with `@handles`. Synchronous and promised results work. Treat the payload and state as data, not class instances. The optional third parameter supplies `sequenceNumber` (bigint), `occurred`, `causedBy` and other recorded metadata. Return the whole replacement, the current value to ignore, or `undefined` to remove. Never return `null`: it does not remove the model. Returning `null` passes it as current state to the next handler for the same event source in that delivery. If `null` is still the final result, a live reducer fails that event source instead of deleting the model, and `ReadModelScenario` keeps the null state; normal live delivery then skips the failed source until it recovers. When `undefined` is the final result of a successful delivery, the stored model is removed and a later reservation for the same source can recreate it. Throw on an unexpected failure.
+A handler is a prototype method (not an arrow field), named after the event in lower camel case or explicitly bound with `@handles`. Synchronous and promised results work. On event and read-model classes (not the reducer), name each constructor parameter after the field it assigns and keep the constructor safe to call without arguments: the client constructs these types with no arguments and then assigns fields. Treat the payload and state as data, not class instances. The optional third parameter supplies `sequenceNumber` (bigint), `occurred`, `causedBy` and other recorded metadata. Return the whole replacement, the current value to ignore, or `undefined` to remove. Never return `null`: it does not remove the model. Returning `null` passes it as current state to the next handler for the same event source in that delivery. If `null` is still the final result, a live reducer fails that event source instead of deleting the model, and `ReadModelScenario` keeps the null state; normal live delivery then skips the failed source until it recovers. When `undefined` is the final result of a successful delivery, the stored model is removed and a later reservation for the same source can recreate it. Throw on an unexpected failure.
 
 The decorator registers both classes for discovery. Without a bound model constructor the identifier falls back to the reducer class name and the SDK registers an open schema. For explicit wiring supply `clientArtifactsProvider` in the options factory with `eventTypes: [SlotReserved, ReservationEnded]`, `reducers: [SlotOccupancy]`, `readModels: [Occupancy]` and the provider's remaining artifact lists; use `discoveryPatterns: []` to avoid scanning. Normal store startup handles discovery and registration (`store.reducers.discover()` and `register()` for explicit lifecycle management).
 

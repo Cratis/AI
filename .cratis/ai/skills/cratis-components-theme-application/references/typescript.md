@@ -2,6 +2,7 @@
 
 ## Contents
 
+- Install prerequisites
 - Stylesheet entry
 - Provider
 - Scheme and themed subtrees
@@ -13,6 +14,18 @@
 - Related skills
 
 Cratis Components is React-only; this reference applies whatever SDK the backend uses. Names such as `operator-admin`, `overlay-root`, `HelpAction` and `#651d9b` are illustrative.
+
+## Install prerequisites
+
+`@cratis/components` declares its requirements as peers; a strict installer needs each required one installed explicitly. `pixi.js` and `tsyringe` are optional peers.
+
+- **React 19**, with `react-dom`.
+- **`@cratis/arc` and `@cratis/arc.react`**, both on the version the generated proxies were produced with, inside the range the package declares. Update the two together.
+- **`@cratis/fundamentals`**.
+- **`reflect-metadata`**: import it once in the application entry, before the stylesheet and the application code.
+- **`pixi.js` (optional)**: install it when the app imports from the `Canvas` or `PivotViewer` subpath, even before anything is mounted; those modules import it.
+- `tsyringe` is an optional peer that Components never imports; Arc React brings it. Do not add it for Components.
+- Nothing else: no UI kit, theme runtime or icon package. Renderer adapters are separate packages (see Renderer adapters and overlays).
 
 ## Stylesheet entry
 
@@ -34,7 +47,7 @@ import 'reflect-metadata';
 import './index.css';
 ```
 
-- **Prefer the CSS file over TypeScript imports of the package sheets.** The stylesheet subpaths ship no type declarations, so `import '@cratis/components/tokens'` in a `.ts`/`.tsx` file can fail type-checking, depending on the TypeScript setup. If you import them from TypeScript anyway, declare each subpath once in a project `.d.ts` (`declare module '@cratis/components/tokens';`, one line per subpath). Vite projects type the local `./index.css` import through `vite/client`; other setups add `declare module '*.css';`.
+- **Prefer the CSS file over TypeScript imports of the package sheets.** The stylesheet subpaths ship no type declarations, so `import '@cratis/components/tokens'` in a `.ts`/`.tsx` file can fail type checking with `TS2882` on TypeScript 6, when the compiler checks side-effect imports and finds no matching declaration. If you import them from TypeScript anyway, declare each subpath once in a project `.d.ts` (`declare module '@cratis/components/tokens';`, one line per subpath). Vite projects type the local `./index.css` import through `vite/client`; other setups add `declare module '*.css';`.
 - **Per-area sheets** replace `styles` in the same file:
 
 ```css
@@ -93,18 +106,9 @@ export const App = () => (
 ```
 
 - **Shared dialogs:** if the app calls Arc's confirmation or busy-indicator hooks, also mount Arc's `DialogComponents` host (`@cratis/arc.react/dialogs`) once inside this root, with the Components dialog renderers. Without it those calls resolve `DialogResult.Cancelled` immediately and nothing renders. The wiring is in `cratis-components-coordinate-feedback`.
-- `value` (`CratisComponentsConfig`): `locale`, `messages` (below), `icons` (`close`, `remove`, `expand`, `sortAscending`, `sortDescending`, `previous`, `next`, `clear`; any `ReactNode` or `null`), `router` (`CratisComponentsRouter`: `navigate(href)`, optional `useHref(href)` hook), `dialogHeaderActions`. `locales` is deprecated; use `messages`.
-- `messages` (`CratisComponentsMessages`); every key is optional and partial maps merge over the English defaults:
-  - `paginator`: `navigation`, `first`, `previous`, `next`, `last`, `pages`, `page: (page: number) => string`, `range: (start: number, end: number, total: number) => string`.
-  - `datePicker`: `today`, `clear`, `openCalendar`, `previousMonth`, `nextMonth`, `label` (name of the segmented input when it has no `aria-label` or placeholder).
-  - `dropdown`: `showOptions`, `clearSelection`.
-  - `dialog`: `ok`, `cancel`, `yes`, `no`, `close`, `refused` (polite announcement when a confirm is refused and the dialog stays open).
-  - `stepper`: `next`, `previous`, `submit`.
-  - `notifications`: `dismiss`, `region`.
-  - `dataTable`: `selectRow`, `selectAllRows`, `sortAscending`, `sortDescending`, `search`, `searchAriaLabel`, `loading`, `failed`, `unauthorized`, `filteredEmpty`, `filteredEmptyServer`.
-  - `filter`: `label` (FilterPanel dialog name), `searchAriaLabel`.
-  - `columnFilter`: `filterTriggerAriaLabel: (field: string) => string`, `valueAriaLabel: (field: string) => string`, `matchModeAriaLabel`, `matchModeLabel: (mode: string, defaultLabel: string) => string`, `clear`, `apply`, `true`, `false`.
-  - `toolbar`: `label` (toolbar name when it has no `aria-label` or `aria-labelledby`), `closeDrawer`.
+- `value` (`CratisComponentsConfig`): `locale` (UI language), `formatLocale` (date and number format; follows `locale` when omitted), `messages` (below), `icons` (`close`, `remove`, `expand`, `sortAscending`, `sortDescending`, `previous`, `next`, `clear`; any `ReactNode` or `null`), `router` (`CratisComponentsRouter`: `navigate(href)`, optional `useHref(href)` hook), `dialogHeaderActions`. `locales` is deprecated; use `messages`.
+- `messages` (`CratisComponentsMessages`): partial maps merge per key. Every group, key and signature, the shipped message packs and the resolution order are in [localization](localization.md).
+- `messagePacks="builtin"` (a provider prop, not part of `value`): turns on the shipped label translations selected by `locale`. `ArcComponentsProvider` from `@cratis/components/Localization` replaces this provider when the app follows Arc's locale; see [localization](localization.md).
 - `dialogHeaderActions` prop: a `DialogHeaderActionsRenderer`, `(dialog: DialogHeaderContext) => ReactNode`. The context has `dialogId`, `title`, `isCommandDialog` and optional `sliceLocation` (`{ module, feature, slice }`). Return `null` to add nothing. `dialogId` is also rendered as `data-cratis-dialog-id` on the dialog root, so tests and scripts can find that dialog with `[data-cratis-dialog-id='…']`. Per dialog, `Dialog`, `CommandDialog` and `StepperCommandDialog` take `headerActions` (rendered first), `hideGlobalHeaderActions` and `sliceLocation`.
 - `toaster`: `true`, or `ToasterProps`: `position` (`ToasterPosition`: `'top-left'`, `'top-center'`, `'top-right'`, `'bottom-left'`, `'bottom-center'`, `'bottom-right'`; default `'top-right'`), `limit` (maximum visible toasts), `timeout` (default auto-dismiss in milliseconds), `dismissAriaLabel`, `regionAriaLabel`, `pt` (Toaster parts). The alternative is `<Toaster />` from `@cratis/components/Notifications`; never mount both.
 - `library`, `libraryMode`, `rendererFallback`, `rendererSetup`, `overlayEnvironment`: see Renderer adapters and overlays.
@@ -234,7 +238,7 @@ All from `@cratis/components`:
 - **A `pt` utility class loses to a component rule:** the host's first `@layer` statement does not place the Cratis layers before its utilities.
 - **TypeScript rejects a stylesheet import:** move the import into the CSS file or add the module declaration.
 
-Target documented parts, never guessed class names; a typed `pt` key is not always the DOM value. The provider configures messages and icons, not CSS themes. Tailwind is optional; keep static styling in CSS and reserve inline `style` for runtime-computed values.
+Target documented parts, never guessed class names; a typed `pt` key is not always the DOM value. The provider configures messages and icons, not CSS themes. Components does not need Tailwind, but the application templates ship it: use utility classes for layout and spacing, `--cratis-*` tokens for color and surface, and a stylesheet beside the component for the rest. Reserve inline `style` for runtime-computed values.
 
 ## Related skills
 

@@ -43,6 +43,33 @@ Put structure in the file and secrets (connection strings, passwords, tokens)
 in environment variables fed from a secret store. Every node of a cluster must
 resolve the same values.
 
+Write settings at the top level of `chronicle.json`:
+
+```json
+{
+  "storage": { "type": "MongoDB" },
+  "observers": { "subscriberTimeout": 60 }
+}
+```
+
+Never wrap them in `Cratis` and `Chronicle` objects. The kernel places the
+file under that path itself, so a wrapped setting binds to nothing and is
+ignored without an error or a warning. Each such setting keeps its default or
+the value from an environment variable; when a wrapped setting is one the
+kernel requires, such as the TLS certificate, startup stops as if it were
+missing. The `Cratis__Chronicle__` prefix belongs to environment variables
+only.
+
+### Ignored legacy settings
+
+The kernel still accepts two settings from earlier releases and ignores them.
+Remove them when you find them.
+
+| Legacy setting | What applies now |
+| --- | --- |
+| `additiveEventTypeSchemaEvolutionEventStores` | Every event store accepts compatible additions to its event types. The list no longer limits that to the stores it names, and a populated list logs a startup warning. List the stores that must keep strict validation under `strictEventTypeSchemaEventStores`, with the same value on every node |
+| `identityProvider.certificate` | The top-level `tls` certificate serves the kernel's token endpoint; see [Network and TLS](network-and-tls.md). The setting logs a startup warning whenever it is present. Remove it and any `Cratis__Chronicle__IdentityProvider__Certificate__*` variables |
+
 ## Features
 
 | Setting | Default | Turn it off or on when |

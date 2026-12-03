@@ -90,7 +90,7 @@ try (var unit = store.beginUnitOfWork()) {
 }
 ```
 
-Closing an unfinished unit rolls back; `rollback()` explicitly discards. Ordinary `log.append` is immediate. For local instrumentation `var job = EventLogJavaBridge.watchAppendOperations(store.unwrap().getEventLog(), this::recordMetrics);` receives lists of events with results; cancel with `job.cancel(null)`. Not a durable subscription.
+Closing an unfinished unit rolls back; `rollback()` explicitly discards. The current unit is tracked per thread: begin, stage, commit and close on the same thread, because `getTransactional()` called on another thread uses that thread's current unit, if it has one, and appends immediately when it has none. `commit()` appends in staging order, one atomic batch per run of consecutive events with the same sequence, source ID and options, one batch after another; a unit that stages for several sources (as above) is not atomic across them, and an earlier batch stays appended when a later one is rejected. One source alone is not enough: staging for it again after another source, or with different options, starts a new batch. When all-or-nothing matters, stage one unbroken run with the same sequence, source ID and options. Ordinary `log.append` is immediate. For local instrumentation `var job = EventLogJavaBridge.watchAppendOperations(store.unwrap().getEventLog(), this::recordMetrics);` receives lists of events with results; cancel with `job.cancel(null)`. Not a durable subscription.
 
 See [history, import and seeding](java-history.md) for inspection, administration and bootstrap.
 

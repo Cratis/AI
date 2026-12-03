@@ -1,5 +1,15 @@
 # Record events with the C# client
 
+## Contents
+
+- Record one fact
+- Common mistakes
+- Property types in events
+- Route one decision
+- Choose a conditional path
+
+## Record one fact
+
 Add `Cratis.Chronicle` to the writer project and connect to a running kernel. Names are illustrative. For local development:
 
 ```csharp
@@ -31,7 +41,7 @@ public record ShipmentPacked(int Cartons);
 - Await the append and inspect `IsSuccess`; returning a result does not mean the fact was accepted.
 - For related facts reuse the source ID, not a new GUID per append.
 
-In a configured host inject `IEventLog` for the intended store/namespace; select a different sequence only deliberately (`store.GetEventSequence(id)`). The client discovers event types in its configured assemblies. The parameterless `[EventType]` is the default: the ID is the type name, at the first generation. Pin an explicit ID such as `[EventType("shipment-packed")]` only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system publishes. For an incompatible shape pin the same ID with `generation: 2` and supply the migration (`cratis-chronicle-evolve-event`). `[Tombstone]` marks terminal meaning; it does not enforce closure. The Chronicle analyzer warns on a nullable property of an event type: record an optional fact as a separate event type instead.
+In a configured host inject `IEventLog` for the intended store/namespace; select a different sequence only deliberately (`store.GetEventSequence(id)`). The client discovers event types in its configured assemblies. The parameterless `[EventType]` is the default: the ID is the type name, at the first generation. Pin an explicit ID such as `[EventType("shipment-packed")]` only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system publishes. For an incompatible shape pin the same ID with `generation: 2` and supply the migration (`cratis-chronicle-evolve-event`). Each generation of a type ID is represented by exactly one type: two types that resolve to the same ID and generation make event type discovery fail at startup with `MultipleEventTypesWithSameIdFound`, before any append. Keep a superseded shape only as an earlier generation of the current type, with `[EventTypeGenerationFor<ShipmentPacked>(1)]` in place of `[EventType]`; never as a second `[EventType]` under the same ID. `[Tombstone]` marks terminal meaning; it does not enforce closure. The Chronicle analyzer warns on a nullable property of an event type: record an optional fact as a separate event type instead.
 
 `IsSuccess` is true only when none of these holds. Branch on the cause rather than reporting one generic failure:
 
@@ -48,10 +58,18 @@ A refused append records nothing; use `SequenceNumber` only after success. `WasA
 Chronicle describes each event type with a schema derived from the record, and uses it to read stored content back. Read models follow the same rules.
 
 - **Default:** primitives, enums, nested records, collections, and `ConceptAs<T>` value types (`using Cratis.Concepts;`) (stored as their underlying primitive).
+- **Money and other exact amounts:** `decimal`, or a concept wrapping one. Chronicle keeps the value a decimal through event storage, projections and read-model sinks and never converts it to binary floating point; `double` and `float` stay floating point. The storage provider still limits the range and scale a read-model column holds.
+- **Never encode a fact as an absent member:** a nullable member holding `null` and a member missing from the stored content read back the same, as `null`, and a missing non-nullable member can read back as the type's default. Record "this did not happen" or "not yet known" as its own event type.
 - **Location, route or area:** `Point` (longitude first, then latitude), `LineString` and `Polygon` from `Cratis.Geospatial`, e.g. `new Point(10.456, 42.123)` or `new Polygon(Shell: new LinearRing(points), Holes: [])`. A ring's first and last point are the same. Projections copy them with auto-mapping; never split a geometry into coordinate properties.
 - **A type with its own JSON converter (edge case):** when the converter writes a different shape than the type's members, declare that shape with `[JsonSchemaType(typeof(string))]` (`Cratis.Chronicle.Schemas`) beside `[JsonConverter]`. It changes only the schema, not serialization, and keeps `[PII]` and nullability.
 
 ## Route one decision
+
+Every event carries four routing values: event source type, event source ID, stream type and stream ID.
+
+- **Default:** supply only the source ID; the other three take their defaults. This is right while every event of an entity shares one history and one guard.
+- **Event source definition:** declare one when the same kind of entity is written from several places and the routing names must agree, or when the entity has parts with their own lifecycle or concurrency (a stream per month or process step, a stream that closes on its own, an observer for one stream). The definition supplies the source type and the stream type; the caller supplies the source ID and may supply a stream ID, which takes its default when omitted.
+- **Free-form route (edge case):** pass the routing values directly only when the writer already owns a routing convention and no definition is wanted.
 
 Use `Cratis.Chronicle.EventSources` to declare a route shared by writers:
 
@@ -73,7 +91,7 @@ var mixed = await eventLog.AppendMany([
 ]);
 ```
 
-These are alternatives. `AppendManyThroughEventSource` routes one source's batch through a definition. A definition route is checked before anything is sent: `UnknownEventSource` (the definition is not registered in this store), `EventStreamDoesNotBelongToEventSource` (the named stream is not declared on it) and `EventRoutingContradictsEventSource` (an explicit `eventSourceType` or `eventStreamType` differs from the definition) are thrown, not returned in the result. Fix the route; do not drop the definition to make the append pass. Check `IsSuccess` before consuming `SequenceNumbers`. For a free-form route use `eventSourceType`, `eventStreamType`, `eventStreamId`; absent overrides use the default source type, all-stream type and default stream ID. Use `occurred:` for historical time (otherwise approximately append time), `correlationId:` for the operation, `subject:` to override the subject derived from a `[property: Subject]` member. Ordinary append records the current identity, not an import entry's `CausedBy`.
+These are alternatives. `eventLog.Append<Shipment>(shipmentId, packed, eventStream: "Packing", eventStreamId: packingRunId)` is the generic form of `AppendThroughEventSource`, and `AppendMany<Shipment>(...)` of `AppendManyThroughEventSource`, which routes one source's batch through a definition. Append through the definition rather than repeating its source type or stream name as free-form strings at call sites. The definition's name and its stream names are stored on every event, so renaming one is a data change, not a refactoring: stored events keep the old name and observers that filter on the new name do not see them. A definition route is checked before anything is sent: `UnknownEventSource` (the definition is not registered in this store), `EventStreamDoesNotBelongToEventSource` (the named stream is not declared on it) and `EventRoutingContradictsEventSource` (an explicit `eventSourceType` or `eventStreamType` differs from the definition) are thrown, not returned in the result. Fix the route; do not drop the definition to make the append pass. Check `IsSuccess` before consuming `SequenceNumbers`. For a free-form route use `eventSourceType`, `eventStreamType`, `eventStreamId`; absent overrides use the default source type, all-stream type and default stream ID. Use `occurred:` for historical time (otherwise approximately append time), `correlationId:` for the operation, `subject:` to override the subject derived from a `[property: Subject]` member. Ordinary append records the current identity, not an import entry's `CausedBy`.
 
 The default optimistic strategy isn't a guard for an earlier decision read (first append into an empty scope isn't checked by default). Pass `concurrencyScope: new ConcurrencyScope(observedTail, EventSourceId: shipmentId)` from `Cratis.Chronicle.EventSequences.Concurrency`, or `concurrencyScopes:` keyed by source for mixed entries. Re-decide after a conflict; see `cratis-chronicle-protect-decision`.
 

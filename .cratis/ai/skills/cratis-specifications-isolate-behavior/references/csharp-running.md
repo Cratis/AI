@@ -20,11 +20,15 @@ Reference exactly one specification package. Each brings `Cratis.Specifications`
 | Package | Also reference | Use when |
 | --- | --- | --- |
 | `Cratis.Specifications.XUnit.v3` | `xunit.v3.mtp-off`, `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` (or the MTP-enabled `xunit.v3`); set `OutputType` to `Exe` | Default for a new spec project |
-| `Cratis.Specifications.NUnit5` | `Microsoft.NET.Test.Sdk`, `NUnit3TestAdapter` | The project already runs NUnit |
+| `Cratis.Specifications.XUnit` | `Microsoft.NET.Test.Sdk`, `xunit.runner.visualstudio` | The project already runs xUnit v2 |
+| `Cratis.Specifications.NUnit5` | `Microsoft.NET.Test.Sdk`, `NUnit3TestAdapter` | The project already runs NUnit 5 |
+| `Cratis.Specifications.NUnit` | `Microsoft.NET.Test.Sdk`, `NUnit3TestAdapter` | The project already runs NUnit 4 |
 | `Cratis.Specifications.TUnit` | `TUnit` | The project already runs TUnit |
 | `Cratis.Specifications.Runner` | Nothing | A suite without a third-party framework; see Native runner |
 
-Follow an existing spec project before choosing. The xUnit packages generate the framework registration; remove a hand-written `[assembly: Xunit.TestFramework(...)]`, or the build fails with `CS0579`.
+Follow an existing spec project before choosing, and match the major version of the xUnit or NUnit it already runs. The xUnit packages generate the framework registration, except where the project turns off both the shared lifecycle and readable names or generates no assembly attributes (see Project switches). Where it is generated, remove a hand-written `[assembly: Xunit.TestFramework(...)]`, or the build fails with `CS0579`.
+
+The current packages target `net10.0` and `net11.0` only. Only the spec project has to target one of them; the projects it tests keep their own target frameworks.
 
 ## Default project: xUnit
 
@@ -61,7 +65,7 @@ spec='./path/to/Shipping.Specs/bin/Release/<tfm>/Shipping.Specs'
 Omit the filter for the full project or use `-method` with the fully qualified fact name. If there is no apphost, launch the built DLL with `dotnet "$spec.dll"` and pass the same arguments. Readable names change the display, not the class and method names used by filters; explicit xUnit display names stay.
 
 - **MTP-enabled `xunit.v3`:** run the executable with its own filters, such as `--filter-class` or `--filter-method`; do not pass the standalone xUnit flags.
-- **TUnit or the native runner:** run the executable with that runner's filters. If the repository already runs every project on Microsoft.Testing.Platform, use its configured `dotnet test` entry point when required by tooling. Do not opt a mixed VSTest/MTP repository into a single runner.
+- **TUnit or the native runner:** run the executable with that runner's filters. On the .NET 10 and .NET 11 SDKs, `dotnet test` works on these projects only after `global.json` opts in with `"test": { "runner": "Microsoft.Testing.Platform" }` (merged into the existing file, keeping its SDK settings). That setting applies to every test project in the repository, so add it only when all of them run on Microsoft.Testing.Platform; where the repository already has it, use its configured `dotnet test` entry point when required by tooling. In a repository that also has VSTest projects, keep running the executable or `dotnet run --project`, one project at a time.
 - **VSTest projects only**, such as a VSTest-hosted NUnit suite: use `dotnet test path/to/Shipping.Specs --no-build --configuration Release --filter 'FullyQualifiedName~Shipping.for_Tariff.when_pricing_a_parcel'` after building that configuration. Keep the test run project-scoped.
 
 ## Skip a fact
@@ -102,6 +106,7 @@ After building, set `spec` to the native runner executable as in Run and select:
 | `--specs-slow <ms>` | Slow-phase threshold; implies `--specs-timings` |
 | `--specs-no-color` | No color; `NO_COLOR` does the same |
 | `--report-trx` | Standard TRX report |
+| `--no-progress` | Microsoft.Testing.Platform's own option: drops its live progress line; the runner's output and reports are unchanged |
 
 With `dotnet run`, pass these options after `--`: `dotnet run --project Shipping.Specs --configuration Release --no-build -- --shard 2/4`.
 
@@ -122,6 +127,8 @@ MSBuild properties in the spec project. Leave defaults unless a measured need ex
 | `CratisSpecificationsSlowPhaseThreshold` | `1000` | Milliseconds above which a phase is reported as slow |
 | `CratisSpecificationsPhaseTimingsFile` | unset | JSON file receiving every phase timing at session end |
 | `CratisSpecificationsSharedResources` | `false` | `true` enables leasing from shared resources |
+
+Readable names without the shared lifecycle on xUnit: set `CratisSpecificationsSharedLifecycle` to `false` and leave readable names on. Edge case: a project gets no generated registration when it generates no assembly attributes (`GenerateAssemblyInfo` is `false`) or sets both switches to `false`. Where such a project needs the Cratis framework, for example to end the session, register it by hand exactly once, with `[assembly: Xunit.TestFramework(typeof(Cratis.Specifications.SpecificationTestFramework))]` on xUnit v3 or `[assembly: Xunit.TestFramework("Cratis.Specifications.SpecificationTestFramework", "Cratis.Specifications.XUnit")]` on xUnit v2. Without generated assembly attributes, that registration alone means the shared lifecycle with the original display names; add `[assembly: ReadableSpecificationNames]` for readable names and `[assembly: PerFactSpecificationLifecycle]` for a fresh instance per fact (names only takes both). With both switches off and assembly attributes generated, the generated per-fact marker still applies, so the hand-written registration keeps a fresh instance per fact.
 
 ## Diagnose slow specs
 

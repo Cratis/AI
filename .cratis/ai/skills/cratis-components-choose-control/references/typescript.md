@@ -4,7 +4,7 @@ Cratis Components ships only for React. Names such as `StationFields`, `price` a
 
 ## Imports
 
-- Controls come from their subpath: `@cratis/components/Common`, `@cratis/components/Dropdown`, `@cratis/components/Display`, `@cratis/components/MarkdownEditor`, `@cratis/components/IconPicker`. Each subpath also exports the props, option, part, label, enum and helper types of its controls.
+- Controls come from their subpath: `@cratis/components/Common`, `@cratis/components/Dropdown`, `@cratis/components/Display`, `@cratis/components/Menu`, `@cratis/components/MarkdownEditor`, `@cratis/components/IconPicker`. Each subpath also exports the props, option, part, label, enum and helper types of its controls.
 - `CratisComponentsProvider` comes from `@cratis/components`; `ChangeHandler` and `ChangeMeta` come from `@cratis/components/types`.
 - Styles: in the application's CSS entry file, `@import '@cratis/components/tokens';` then `@import '@cratis/components/styles';` once, or `@cratis/components/styles/base` plus each used area's `@cratis/components/<Area>/styles`. Import them from CSS, not from TypeScript; the full entry is in `cratis-components-theme-application`.
 
@@ -57,7 +57,7 @@ When a plain HTML form post must carry such a value, serialize it yourself, for 
 - [Display components](typescript-display.md): status and loading component props.
 - [MarkdownEditor](typescript-markdowneditor.md): editor, completion, part, label and formatting types.
 - [IconPicker](typescript-iconpicker.md): value, catalog, part, label and helper types.
-- [Composition examples](typescript-composition.md): native form fields, remote `ComboBox` search, `ToggleGroup`, `ActionMenubar`, `Badge`, `MarkdownEditor` and `IconPicker`.
+- [Composition examples](typescript-composition.md): native form fields, remote `ComboBox` search, `ToggleGroup`, `ActionMenubar`, `Menu`, `Badge`, `MarkdownEditor` and `IconPicker`.
 
 ## When it goes off the usual path
 

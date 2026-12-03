@@ -1,5 +1,18 @@
 # Select the Go dependency by workload
 
+## Contents
+
+- [Requirements and maturity](#requirements-and-maturity)
+- [Service or worker: application client](#service-or-worker-application-client)
+- [Existing Arc integration: use the host's dependency set](#existing-arc-integration-use-the-hosts-dependency-set)
+- [Protocol tool: use only the required contracts package](#protocol-tool-use-only-the-required-contracts-package)
+- [Not supported in this SDK](#not-supported-in-this-sdk)
+
+## Requirements and maturity
+
+- Requires Go 1.26 or later.
+- The client has not reached a stable major release. Its API may change between releases, and a feature is supported only in the shape its reference describes, not everything the .NET client does with the same name. Say so when Go is proposed for a workload, and verify the exact operation the workload needs against the intended kernel before committing to it.
+
 ## Service or worker: application client
 
 In the service directory containing `go.mod`, add the client and confirm the selected module:

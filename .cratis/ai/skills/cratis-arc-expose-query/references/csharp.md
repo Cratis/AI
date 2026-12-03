@@ -65,6 +65,9 @@ With the host's default route settings this maps `GET /api/parking/permits/listi
 - The method is `public static` and non-generic. Internal and private methods are never exposed.
 - The method returns the declaring read model in one of the supported shapes.
 - The method has no parameter of the read model's own type (nullable or not). Such a method is a fold or helper, never a query.
+- The method name is unique among the read model's queries. The name, not the parameter list, identifies the query, so do not overload.
+
+The read-model type itself may be `internal`; its query methods must still be `public`.
 
 Every eligible method is a query by convention. When the type also holds query-shaped helpers that must stay private to the server, switch to explicit selection:
 
@@ -80,7 +83,9 @@ public record ParkingPermit(PermitId Id, ZoneName Zone, DateOnly ValidUntil)
 }
 ```
 
-A marked method must be an ordinary method with value parameters (no `ref` or `out`); an invalid marker is an invalid declaration, not a way to expose an unsupported result. Adding `[Query]` to one method without `RequireQueryAttribute = true` does not hide its siblings.
+A marked method must be an ordinary method with value parameters (no `ref` or `out`); an invalid marker is an invalid declaration, not a way to expose an unsupported result. Adding `[Query]` to one method without `RequireQueryAttribute = true` does not hide its siblings. Under explicit selection, two marked methods with the same name are an error: rename one, or remove its marker and keep it as a helper.
+
+The nearest `[ReadModel]` supplies the setting: the type's own declaration, shared by all its partial declarations, otherwise the closest base type's. A derived type without its own `[ReadModel]` therefore inherits explicit selection, and one with its own `[ReadModel]` starts again from the default. A nested type does not inherit it from its enclosing type; set it on each type that needs it.
 
 ## Common mistakes
 
@@ -118,6 +123,8 @@ Arc classifies each parameter by its type:
 - GET reads arguments from the query string, never from route values. QUERY reads them from `arguments` in the body.
 - Optional: a parameter with a default value, a `Nullable<T>` value type, a concept annotated `T?`, and every reference type that is not a concept (such as `string` or a collection) whatever its nullable annotation. These receive their default or null when absent. Required: a non-nullable value type or concept without a default; when it is absent the query answers 400 with a validation error naming the argument, and the method does not run. Over HTTP an empty value (`?name=` on GET, `""` in QUERY `arguments`) is dropped and counts as omitted. To require text or a format on a string, add validation: DataAnnotations on the parameter (`[Required]`, `[RegularExpression]`), a `QueryValidator` over the query's argument model (see Query filters below), or a concept with a `ConceptValidator`.
 - A supplied value that cannot convert answers 400 with a validation error naming the argument; the method does not run.
+- DataAnnotations on a query parameter are enforced through metadata that Arc's source generator emits; the generator ships with the Arc package, so declare the query in a project that references it. In an assembly built without the generator they are not enforced. They check the bound value only and do not descend into the properties of an object; use a `QueryValidator` for whole-argument and cross-field rules. `[Display]` sets the argument's name in the message. `[Required]` rejects a null or omitted value, except that a non-nullable value parameter with a declared default (`[Required] int size = 10`) may be omitted: it takes its default and is not validated. The other attributes follow DataAnnotations null semantics, so an omitted nullable argument passes `[Range]`.
+- Each validation entry carries `message`, `members` and `severity`. `members` holds camelCase paths such as `maximumBalance` or `items[0].name`; a failing concept is reported on the argument or member that holds it, never on `.value`.
 - There is no nested-object binding. Flatten a search-criteria object into scalar parameters.
 - `page`, `pageSize`, `sortBy`, `sortDirection` and the two first-result wait flags are reserved on GET (case-insensitive). Never give a caller argument one of these names: over GET it never binds, so a required parameter fails as a missing argument (400) and an optional one silently gets its default or null. Give business inputs a distinct name, and read real paging and sorting controls through `IQueryContextManager.Current`; `cratis-arc-page-query` covers paging.
 - For `string[] zones`, use `?zones=north&zones=south`; GET splits delimited values. Use QUERY `{"arguments":{"zones":["North, Annex"]}}` for a literal comma. For `Dictionary<string,int> limits` send `{"arguments":{"limits":{"north":3}}}`, not `?north=3`.
@@ -182,15 +189,25 @@ MongoDB observation needs change streams: a replica set or sharded cluster. A st
 
 A plain GET on an observable route is a snapshot. When the subject exposes no readable `Value` property the snapshot answers 202 with `isReady: false`; add `waitForFirstResult=true` to wait, and `waitForFirstResultTimeout=<seconds>` to bound the wait (default 30 seconds; 408 when it expires). An application-owned `BehaviorSubject<T>` has a current value and answers 200.
 
+Always add `waitForFirstResult=true` to a plain GET on a MongoDB `Observe()` query. Without it the request answers 202, never an empty collection, and can leave the database watcher that `Observe()` started running, because nothing subscribes to the subject or disposes it. With it Arc subscribes, returns the first result that the emission guards allow and disposes the subscription. A suppressed emission is skipped and the wait continues until an allowed emission, a terminal verdict (403 or 503), the timeout (408), or the source failing or completing before any allowed result (500). This waiting applies to an observable subject; an `IAsyncEnumerable<T>` snapshot runs to completion instead, leaves out suppressed items and answers 200 with the allowed ones, even when that is none.
+
+`ObserveSingle` and `ObserveById` emit `null` when no document matches: on the first read, after the document is deleted (including removal through `[RemovedWith<T>]` on a Chronicle read model), or when an update moves it out of the filter. That is neither an error nor the end of the subscription; a later match emits a value again. The client keeps the subscription and treats `null` as absence only in a successful result: loading and a failed result are separate states. Straight after a create-and-open flow, absence means the new item has not arrived yet, so show it as pending until the first value appears.
+
 A plain `Subject<T>` has no readable current value, even after `OnNext`; use `new BehaviorSubject<T>(initial)` only when `initial` is a genuine answer. For joined streams observe each contributing collection, re-evaluate on changes to either, and dispose all source subscriptions when the consumer leaves. Do not keep a request-scoped context in a process-wide subject.
 
 For one live query, request its URL with `Accept: text/event-stream` or upgrade to WebSocket. For multiplexing, connect to `/.cratis/queries/ws`, then send `{"type":"Subscribe","queryId":"zone-view","revision":1,"payload":{"queryName":"Parking.Permits.Listing.ParkingPermit.PermitsInZone","arguments":{"zone":"north"},"transferMode":"delta"}}`. Alternatively open GET `/.cratis/queries/sse`; use its Connected ID in a JSON POST to `/.cratis/queries/sse/subscribe` with `connectionId`, `queryId`, `revision`, and the same payload under `request`. POST those three identifiers without `request` to `/.cratis/queries/sse/unsubscribe`. Keep control requests on the same server instance. After reconnect, subscribe afresh; do not replay an old delta against stale state.
+
+The two SSE control POSTs answer 400 for a missing required value or an invalid revision, 404 for a connection that is unknown or belongs to another caller or another endpoint group (the cases are indistinguishable on purpose) and 200 once processed; subscribe answers 401 when the query is refused while the subscription is being established. A denial at a later emission arrives on the stream, not as a status. 200 means the request was processed, not that data arrived: read the stream for results and errors.
+
+A hand-written hub client that can retry opts in to `Unavailable` frames (see Emission guards) by adding `supportsUnavailable=true` to the WebSocket upgrade URL or to the SSE stream GET; the server confirms with `supportsUnavailable: true` in `Connected`. The SSE subscribe POST cannot opt in. The frame is sent only for a subscription whose subscribe carried a `revision`; it carries that revision and no data. Retry that subscription alone with a higher revision and backoff. Arc's own client does this already.
 
 The WebSocket transports use ASP.NET Core's WebSocket middleware: add `app.UseWebSockets()` to the host ahead of the Arc call that maps endpoints. Server-sent events need no extra middleware.
 
 ## Chronicle-backed read models
 
 `[ReadModel]` makes a type queryable through Arc. It does not make Chronicle maintain it; a projection or reducer does that and writes the instances to the read-model store.
+
+The stored instances follow the events with no bound on delay, and an Arc C# command has no setting to wait for them. For data a screen's own commands change, return an observable query. `cratis-platform-deliver-slice`, `references/eventual-consistency.md`, covers the other readers.
 
 Default: query the stored collection through the storage provider, exactly as above (`IMongoCollection<T>` with `AsQueryable()`, `FindByIdAsync` or `Observe()`). This gives filtering, sorting, paging and live updates in the database. Arc's Chronicle integration releases protected (encrypted or personal) values on the way out through its built-in read-model interceptor, so the query needs no release code.
 
@@ -271,7 +288,7 @@ public class PermitSearchRenderer : IQueryRendererFor<PermitSearch>
 }
 ```
 
-`PermitSearch` and its operations are provider-specific here: count the restricted selection, then sort it and page only if paging was requested. Implement `IQueryRendererFor<T>` for one query type only. The query method must still return a discovered shape for the generated endpoint; a custom provider type suits controller queries and `IQueryPipeline` callers.
+`PermitSearch` and its operations are provider-specific here: count the restricted selection, then sort it and page only if paging was requested. Implement `IQueryRendererFor<T>` for one query type only. When a renderer throws inside `IQueryPipeline`, an exception type that implements `IValidationFailure` becomes a validation error and any other exception becomes a failed result. A non-streaming HTTP response reports the validation error as 400; a single-query SSE or WebSocket request receives the validation result on the stream. Do not rely on this conversion for a controller query. The query method must still return a discovered shape for the generated endpoint; a custom provider type suits controller queries and `IQueryPipeline` callers.
 
 ## Read-model interceptors
 
@@ -313,10 +330,13 @@ public class RequireActiveSession(ISessions sessions) : IGuardObservableQueryEmi
 | Verdict | Effect |
 | --- | --- |
 | `Allow` | Deliver the result |
-| `Suppress` | Withhold this emission; the subscription stays open. A snapshot answers 202 |
+| `Suppress` | Withhold this emission; the subscription stays open. A subject snapshot without `waitForFirstResult=true` answers 202; with it the snapshot skips the emission and keeps waiting for an allowed one, a terminal verdict, the timeout, or the source ending first (500). An `IAsyncEnumerable<T>` snapshot leaves the item out and answers 200 with the allowed items |
 | `DenyAndTerminate` | Send nothing, report unauthorized, end the subscription. A snapshot answers 403 |
+| `Unavailable` | The check could not complete right now. Send nothing and end the operation; only the callers named here see a retryable failure. A snapshot answers 503 with `Retry-After: 1` and a retryable result. On the hub, a connection that opted in gets a terminal `Unavailable` for a subscription that carries a revision, and retries that subscription with backoff. Every other path (hub without opt-in or revision, single-query SSE or WebSocket) reports unauthorized |
 
-Several guards: the most restrictive verdict wins (`DenyAndTerminate`, then `Suppress`, then `Allow`); discovery order is not a contract, so keep guards independent. `Suppress` does not move the delta baseline: the next allowed emission is diffed against the last admitted snapshot, so its change set carries the net difference since then. A withheld change that has since been reverted is not sent. When the next allowed emission states its changes (`ObservedCollection<T>` with `Changes` set), its change set holds only the items it names, so a withheld change to another item can be lost; combine `Suppress` with stated changes only where that loss is acceptable.
+Return `DenyAndTerminate` when access is refused. Return `Unavailable` only when the guard's own dependency (a permission or session lookup) is temporarily unreachable and the caller should retry.
+
+Several guards: the most restrictive verdict wins (`DenyAndTerminate`, then `Unavailable`, then `Suppress`, then `Allow`). A denial stops evaluation; `Unavailable` does not, so a later guard's denial still wins. Discovery order is not a contract, so keep guards independent. A non-fatal exception thrown while constructing or running a guard counts as `DenyAndTerminate` and is logged as an error; ordinary teardown of an ended subscription is the exception described next. Every registered guard applies to every guarded delivery of every query and runs in turn until one denies; a cancellation because the subscription ended also yields `DenyAndTerminate` but is not logged. Because guards are not scoped to a query, a guard that cannot be constructed denies every emission that reaches the guards, live or snapshot (a snapshot with no readable value answers 202 without running any guard): check that its constructor dependencies are registered. `Suppress` does not move the delta baseline: the next allowed emission is diffed against the last admitted snapshot, so its change set carries the net difference since then. A withheld change that has since been reverted is not sent. When the next allowed emission states its changes (`ObservedCollection<T>` with `Changes` set), its change set holds only the items it names, so a withheld change to another item can be lost; combine `Suppress` with stated changes only where that loss is acceptable.
 
 When access depends on mutable state, `StateAwareEmissionGuard<TState>` supplies a fail-closed implementation: override `GetKey(context)`, `Read(key, cancellationToken)` and `Decide(principal, state)`. Missing keys, missing state, read failures and rejection terminate delivery; override `OnDenied` for diagnostics. For a decision tied to the opened subscription, a filter can set `QueryContext.SubscriptionScope`; the guard reads a snapshot via `context.SubscriptionScope`.
 
@@ -354,6 +374,8 @@ Bind `Cratis:Arc:Query` or set `ArcOptions.Query`:
 | `MaxQueuedEmissionsPerSubscription` | 256 | Includes the emission in progress; overflow ends the subscription (direct: closes the connection) |
 
 `ArcOptions.QueryHealth` (`Cratis:Arc:QueryHealth`) secures the live health feed at `/.cratis/queries/health` with `RequireAuthentication` and `Roles`. Outside Development the feed requires authentication by default.
+
+`"AllowedWebSocketOrigins": []` in configuration leaves the option unset, so the check stays off. List at least one origin there, or assign an empty list in code to allow the application's own origin and requests without an `Origin` header, and nothing else. Arc takes the application's own origin from the `Host` header and the connection scheme as ASP.NET Core sees them: behind a reverse proxy that rewrites `Host` or terminates TLS, apply forwarded headers (`UseForwardedHeaders`) or list the public origin, otherwise the browser's own-origin connections get 403. Loopback gets no special treatment, so list a development proxy on another port. When cookie authentication is configured and the option is unset, the host logs a warning at startup; set the option in every application that authenticates browsers with cookies.
 
 Origins must be valid origins or `*`; queue capacity must be positive. Health `Roles` accepts comma-separated alternatives and forces authentication in every environment.
 
@@ -408,4 +430,5 @@ For example, `var result = await pipeline.Perform(queryName, arguments, Paging.N
 - No presence-preserving flag on a model-bound parameter. Use a separate explicit criterion when “omitted” differs from “use this default”. No arbitrary nested DTO binding: use scalar arguments or an MVC action for that contract.
 - No declarative watch/topic list on a query. Compose provider observations or return a subscription-owned subject that emits refreshed data on notifications.
 - No model-bound attribute to force a transport independently of result type, or built-in counted-page return wrapper for these methods. Return a supported subject for live delivery or `IQueryable<T>` for provider paging.
+- No observable query in an ahead-of-time compiled host unless its element type is registered. Arc's source generator (it ships with the Arc package) does that for each model-bound query returning `ISubject<T>` or `IAsyncEnumerable<T>` in the project it builds, and is the supported way to register. An unregistered element type fails there with `MissingObservableQueryElementType`, naming the type. The registration alone does not make the whole application ahead-of-time compatible.
 - No per-caller hub quotas or frame-byte limits in `QueryOptions`. Bound emissions there and enforce additional connection and request limits at the host or gateway.

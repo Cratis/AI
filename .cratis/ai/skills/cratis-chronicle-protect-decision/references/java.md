@@ -1,5 +1,13 @@
 # Guard the Java append with the history actually read
 
+## Contents
+
+- One bay, two events that determine occupancy
+- Select only dimensions the decision actually used
+- Share a guard or check several sources atomically
+- Routing-derived guards are for writes without earlier decision evidence
+- Not supported in this SDK
+
 Use the Chronicle JVM client with a connected `EventStore` in the intended namespace. Register the `@EventType` classes before reading or appending. Use the blocking facade from `io.cratis.chronicle.java` in the command owner. It does not turn a read-model lookup into a protected read. `BlockingEventStore.getEventLog()` already returns a `BlockingEventSequence`; wrap only a suspending store's log yourself. The static bridges below take the suspending sequence, so pass `log.unwrap()` when you hold the blocking one.
 
 ## One bay, two events that determine occupancy

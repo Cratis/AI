@@ -3,6 +3,7 @@
 ## Contents
 
 - Runner setup
+- Running in a workspace
 - The given helper
 - Worked example
 - Given context lifetime
@@ -81,6 +82,45 @@ const standardDecorators = {
 ```
 
 Run `yarn vitest run <file-or-folder>` using the owning configuration. In a workspace, select the owning project with `--project <name>` where needed. Confirm the expected cases are listed and pass. If the run is empty, check the configuration and project, the file argument and `include`/`exclude`, and any `-t` name filter independently.
+
+## Running in a workspace
+
+When the owning package has a `test` script, run it from that package's folder: `yarn test`. Read the script first. When it starts Vitest, it applies that package's runner configuration, so its include patterns, environment and setup file are in effect. When it also passes its arguments on to Vitest, as a script ending in `vitest run` does, `yarn test for_ReminderPlanner` focuses the run on one spec folder. A script that starts another runner, or that ends in a fixed file list or a chained command, does not take a Vitest filter: use that runner's own filter syntax, or call Vitest directly with the owning configuration. When the package has no `test` script and the root configuration covers it, run the root runner with a path or project filter instead, from the workspace root: `yarn vitest run <package-folder>`, or `yarn vitest run --project <name>` when the root configuration defines projects. Either way, confirm the run lists a nonzero number of cases.
+
+In a Yarn workspace, the root `package.json` commonly holds the runner commands once, and each package's `test` script forwards to them:
+
+| Root script | Runs | Package script that forwards to it |
+| --- | --- | --- |
+| `g:test` | Vitest once, in the folder the command was started from | `"test": "yarn g:test"` |
+| `g:test:watch` | Vitest in watch mode, in the same folder | `"test:watch": "yarn g:test:watch"` |
+
+```json
+{
+    "scripts": {
+        "g:test": "cd $INIT_CWD && vitest run",
+        "g:test:watch": "cd $INIT_CWD && vitest --watch"
+    }
+}
+```
+
+`$INIT_CWD` is the folder the command was started from, so each package runs with its own configuration. If Vitest does not discover a package's configuration by itself, for example when it sits in a subfolder such as `.frontend`, pass `--config` in whichever script launches Vitest, root or package: `vitest run --config .frontend/vite.config.ts`. That path is resolved from the package folder. Use the scripts the workspace already has and add these only when a workspace has none.
+
+- **Whole workspace:** when the root has a `test` script that runs every package's `test` script, use it before finishing, not to prove one new spec.
+- **Anti-pattern:** starting Vitest for one package's specs without loading the configuration that owns them. Its include patterns and setup file do not apply, and the run can collect zero cases. From the workspace root this is fine when the root configuration covers the package, or when the package's configuration is passed explicitly: `yarn vitest run --config <package-folder>/.frontend/vite.config.ts`.
+
+For coverage, install the coverage provider package for the runner (`@vitest/coverage-v8` for the `v8` provider), add `--coverage` to the same Vitest invocation that discovers the specs (`yarn test --coverage` when the package script forwards its arguments to Vitest, `yarn vitest run <package-folder> --coverage` from the workspace root otherwise), and keep spec folders, build output and declaration files out of the report. Merge `coverage` into the `test` block of the existing configuration, beside its `include`, `exclude` and other settings; this fragment shows only the added part:
+
+```typescript
+test: {
+    // existing include, exclude, setupFiles …
+    coverage: {
+        provider: 'v8',
+        exclude: ['**/for_*/**', '**/dist/**', '**/*.d.ts']
+    }
+}
+```
+
+Add the package's other output folders, such as a web root the frontend builds into. `coverage.exclude` only shapes the report. Spec collection is unchanged: `test.include` selects the candidate files and `test.exclude` removes matches from them.
 
 ## The given helper
 

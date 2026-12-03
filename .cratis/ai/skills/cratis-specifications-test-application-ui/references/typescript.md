@@ -39,7 +39,9 @@ Use this reference for the React frontend regardless of the backend SDK; a React
 
 ## Runner and structure
 
-Dev dependencies of the frontend project: `vitest`, `chai`, `chai-as-promised`, `sinon`, `sinon-chai`, typings for the Mocha-style globals (`@types/mocha`), and a reflect-metadata polyfill (`reflect-metadata` or `@cratis/fundamentals/reflection`). View models carry `tsyringe` decorators, and `tsyringe` throws on import without the polyfill. Rendering specs also need `@testing-library/react` and `jsdom`. Use what the app already has.
+Dev dependencies of the frontend project: `vitest`, `chai`, `chai-as-promised`, `sinon`, `sinon-chai`, typings for the Mocha-style globals (`@types/mocha`), typings for the assertion libraries that do not bundle their own (`@types/chai`, `@types/chai-as-promised`, `@types/sinon`, `@types/sinon-chai`), and a reflect-metadata polyfill (`reflect-metadata` or `@cratis/fundamentals/reflection`). View models carry `tsyringe` decorators, and `tsyringe` throws on import without the polyfill. Mounted specs also need `@testing-library/react`, its peer `@testing-library/dom` (the package manager does not add it for you) and `jsdom`. Use what the app already has.
+
+The frontend's TypeScript configuration includes the spec files in the strict type check, so missing typings fail the build, not only the specs. Installing a typings package for globals is not enough when the configuration does not load it: if the type check cannot find `describe`, `it` or `beforeEach`, name the package in `compilerOptions.types`, as `"types": ["mocha"]`. `"types": ["vitest/globals"]` types the same globals from Vitest itself and needs no `@types/mocha`. Keep the entries the configuration already lists.
 
 Setup file, listed in `test.setupFiles`:
 
@@ -48,14 +50,19 @@ import 'reflect-metadata';
 import * as chai from 'chai';
 import * as chaiAsPromised from 'chai-as-promised';
 import * as sinonChai from 'sinon-chai';
-import { afterEach } from 'vitest';
-import { cleanup } from '@testing-library/react';
 
 chai.should();
 chai.use(sinonChai.default);
 chai.use(chaiAsPromised.default);
+```
 
-afterEach(() => cleanup()); // only when the project has rendering specs
+Only a project with mounted specs adds the Testing Library import and cleanup to the setup file. Leave both out of a suite that runs view-model and static-markup specs in Node:
+
+```ts
+import { afterEach } from 'vitest';
+import { cleanup } from '@testing-library/react';
+
+afterEach(() => cleanup());
 ```
 
 Vitest can define its own spy assertions under the same names on the shared chai as getter-only properties, which sinon-chai cannot overwrite. If `chai.use(sinonChai.default)` throws, delete those names first:
@@ -73,6 +80,17 @@ Vitest `test` options that Cratis frontends use:
 - `include: ['**/for_*/when_*/**/*.{ts,tsx}', '**/for_*/**/when_*.{ts,tsx}']`, with `'**/given/**'` in `exclude`, so the runner finds both forms and does not collect contexts as specs.
 - Use the Node environment for view-model and static-markup specs. Mounted specs need jsdom: set `environment: 'jsdom'` for a DOM-only project or add `// @vitest-environment jsdom` at the top of each mounted spec. Keep both discovery globs either way.
 - `isolate: false` and `fileParallelism: false`. Spec files share module state, so caches and prototype stubs carry from one file to the next unless you reset them (see Isolation and reset).
+
+Where the runner lives:
+
+- **First frontend spec in a templated app.** The `cratis` template ships no spec runner: no runner packages, no `test` section and no `test` script. With the first frontend spec add the dev dependencies above (typings included; leave out the Testing Library and jsdom packages until there is a mounted spec), the globals typings entry in `compilerOptions.types` of `.frontend/tsconfig.json`, the setup file, a `test` section in the existing Vite configuration under `.frontend/` and a script `"test": "vitest run --config .frontend/vite.config.ts"`. Keep one Vite configuration for build and specs; import `defineConfig` from `vitest/config` in it so `test` is typed.
+- **Globs follow the configuration's root.** That configuration sets `root` to `.frontend/`, while specs sit beside the code in the project folder above it. Patterns resolve against that root, so a pattern without `../` only reaches files under `.frontend/`. Prefix each pattern that targets files above it with `../`: `include: ['../**/for_*/when_*/**/*.{ts,tsx}', '../**/for_*/**/when_*.{ts,tsx}']`.
+- **Co-located project (backend and frontend in one folder).** Setting `exclude` replaces Vitest's defaults, which keep dependencies and version-control folders out at any depth. Keep those exclusions recursive across the scanned tree and add the project's own: `exclude: ['../**/node_modules/**', '../**/.git/**', '../**/given/**', '../bin/**', '../obj/**', '../wwwroot/**']`. A `'../node_modules/**'` pattern covers only the top-level folder, so `for_*/when_*` files in a nested dependency would be collected. `bin` and `obj` are the backend's build output and `wwwroot` is the served frontend output; none of them holds specs to run.
+- **Several applications in one repository (edge case).** The workspace root owns the runner packages, one shared setup file and the shared scripts, for example `"g:test": "cd $INIT_CWD && vitest run --config .frontend/vite.config.ts"`. Each application keeps its own `.frontend/vite.config.ts`, points `test.setupFiles` at the shared setup file and declares `"test": "yarn g:test"`. Do not copy the setup file into each application.
+
+When a component mixes rendering with wiring and you want to specify its initial app-owned markup, consider extracting the rendering. One component binds the queries, commands and dialogs and passes data and callbacks down; the other takes only data and callbacks as props. Render the second one with props in a spec under `for_<Component>/` (see Static markup in [Rendering specs](typescript-rendering.md)); it needs no proxy stubs. A component that already takes only props needs no split, and provider-driven behavior stays in mounted specs.
+
+Under `isolate: false` the spec files in one worker share a module registry. Unless that registry is reset between files, a module evaluated by an earlier file stays cached, so a later file's `vi.mock` of it may not apply and which version a spec gets depends on load order. In such a project do not use `vi.mock` on a module that other spec files import for real. If a project that disables isolation mocks modules, call `vi.resetModules()` in the setup file, which runs before each spec file, so cached modules do not carry across files; spec files then add no `vi.resetModules()` of their own. Register a mock in the setup file only when it is meant to be shared by the whole suite. With Vitest's default isolation each spec file gets its own module registry: keep `vi.mock` local to the file and add no reset.
 
 Run the affected specs with the app's non-watch test command (for Vitest, `vitest run` with the spec path filter). Also run the project's non-fixing lint and type check, for example its `lint:ci` script and `tsc --noEmit -p <spec-tsconfig>` when it has a standalone spec config. Use the workspace check for project references, and ensure it includes the spec files.
 

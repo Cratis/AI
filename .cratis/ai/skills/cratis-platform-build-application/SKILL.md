@@ -57,6 +57,11 @@ the application.
   records and runners. It holds the work and the organization's knowledge, never the event model. An agent
   reaches it through the Direct MCP server.
 
+Code Studio generates is committed to a repository Studio keeps, without pull requests, until the
+application's repository (its own, or else the project's) is a connected one. Even then nothing is pushed
+until a person selects Publish: read [Where Studio commits generated code](references/studio-repository.md)
+when Studio produces the code or no pull request appears.
+
 The three combine. A common arrangement is: model on a Studio board, export the slice's context to the
 local repository, implement there, and let Direct record the journey and its gates.
 
@@ -180,6 +185,9 @@ Five servers can be present. They answer different questions; pick by the questi
 | Direct | Direct's endpoint over HTTP, or the `cratis direct mcp` stdio bridge after `cratis direct login` | Find the work waiting on you, read journeys, gates and evidence, read the decision records in force, file and comment on issues, start governed work | Modelling or code; no tool approves anything | [Direct tools, access, worker images and runner sharing](references/direct.md) |
 | Chronicle | The Chronicle MCP server, a separate product next to a running store | Inspect a running event store while diagnosing; use observational tools by default | Implicit mutations: stopping, resuming or deleting a job requires the mutation profile and a specific request | `cratis-chronicle-mcp-inspection` |
 | The application's own | An Arc application that opts chosen commands and queries in as MCP tools (C#-only) | Giving agents governed access to the product's own operations, when the product owner wants that | Inspecting the application during development; use `cratis arc` for that | `cratis-arc-expose-mcp-operation` |
+
+Cratis Identity signs people in to the Cratis tools; it is not sign-in or user management for your
+application. Read [Cratis Identity](references/cratis-identity.md) when someone proposes it for that.
 
 Rules that hold for all of them:
 

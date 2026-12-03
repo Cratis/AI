@@ -1,5 +1,15 @@
 # Domain philosophy
 
+## Contents
+
+- CUPID characteristics
+- Cohesion over layers
+- Ubiquitous language
+- Pluralization
+- Twelve-factor operability
+- Frictionless dependencies
+- Immutability and side effects
+
 ## CUPID characteristics
 
 Cratis favors the CUPID characteristics over a strict SOLID reading:
@@ -36,12 +46,30 @@ wrapper.
 # Preferred — cohesive by feature
 <Feature>/
   <Behavior>/
-    <Behavior>.cs      ← the backend artifacts for this behavior
-    <Behavior>.tsx     ← its component
+    <Behavior>.cs          ← the backend artifacts for this behavior
+    <Behavior>.ts          ← generated from <Behavior>.cs; never edit
+    <Behavior>Dialog.tsx   ← its screen, named for its role
   <OtherBehavior>/
     <OtherBehavior>.cs
-    <OtherBehavior>.tsx
+    <OtherBehavior>.ts
+    <OtherBehavior>Page.tsx
 ```
+
+Name the screen for what it renders: `<Behavior>Dialog.tsx` for a dialog that
+submits a command, `<Behavior>Page.tsx` for a page that shows a query. Never
+name it `<Behavior>.tsx`. In the application template's setup, proxy generation
+names each generated `.ts` file after the `.cs` file that holds the owning
+type, when the build's portable debug information resolves that file; an
+artifact it cannot resolve gets a file named after the artifact instead. The
+namespace, not the location of the `.cs` file, decides the folder. Artifacts
+therefore share one `.ts` file only when both the resolved file name and the
+namespace-derived folder match: a `.cs` file that declares types in two
+namespaces produces two modules, and the `.ts` sits beside its `.cs` only while
+the namespace matches the folder path. Keep a type in one `.cs` file; for a
+type split across files the name comes from whichever file resolves first. With
+both in place `<Behavior>.ts` already belongs to the generated client, and a
+`.ts` and a `.tsx` file must not share a base name in one folder. `cratis-platform-deliver-slice`
+(`references/csharp.md`, Layout) owns the full slice layout.
 
 Frontend and backend concerns naturally separate into different projects, but
 each project keeps the cohesive feature structure inside it.

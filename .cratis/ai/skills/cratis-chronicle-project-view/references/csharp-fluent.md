@@ -7,6 +7,7 @@
 - Keys
 - Property operations
 - Dictionary entries
+- Base event types
 - Joins
 - Children
 - Nested objects
@@ -49,7 +50,7 @@ Methods on `IProjectionBuilderFor<T>` (root only):
 | Method | Effect |
 |---|---|
 | `FromEventSequence(id)` | Read another event sequence than the event log. |
-| `ContainerName(name)` | Store under this collection or table name instead of the naming-policy default. |
+| `ContainerName(name)` | Store under this collection or table name instead of the naming-policy default. Every projection of the read model must use the same name. Arc's injected `IMongoCollection<T>` and `IMongoDatabase.GetCollection<T>()` still resolve the naming-policy default: get the collection by the explicit name (`database.GetCollection<T>("name")`) or read through `IReadModels`. |
 | `Passive()` | Compute on read; store nothing. Only the stream whose event source id is the requested key is read, so never combine it with `UsingKey` or events from other sources. |
 | `NotRewindable()` | Marks the definition non-rewindable; does not block observer replay. |
 | `VariantOf<TIdentity>(m => m.Id)`, `EntersOn<TEvent>()` | Declare a variant; see [Variants](#variants). |
@@ -58,7 +59,7 @@ Methods available at root, in `Children` and in `Nested`:
 
 | Method | Effect |
 |---|---|
-| `From<TEvent>(...)` | Create or update from an event. |
+| `From<TEvent>(...)` | Create or update from an event. `TEvent` can be a base type or interface; see [base event types](#base-event-types). |
 | `Join<TEvent>(...)` | Enrich from an event of another source. |
 | `FromEvery(...)`, `FromAll(...)` | Map on every handled event, or on all events in the sequence. |
 | `RemovedWith<TEvent>(...)` | Remove the instance or child. |
@@ -145,13 +146,23 @@ public class ProductSalesProjection : IProjectionFor<ProductSales>
 - A key from event context or the causing identity is not checked, and a `.` in it nests the value. Key by `CausedBy.Subject`, not by a user name or email.
 - An event property the event type does not have fails at registration.
 
+## Base event types
+
+`From<TBase>()` accepts a base type or an interface and registers every known event type assignable to it, each with the same mappings, key and parent key. It works at the root, in `Children` and in `Nested`.
+
+- Add `From<TConcrete>()` for an exception. The two are combined: the concrete registration wins on conflicting properties and supplies the key and parent key, whatever the call order.
+- Event types not assignable to `TBase` are not included; mapping every event type in the sequence is `FromAll`.
+
 ## Joins
 
 ```csharp
 .Join<CustomerRegistered>(j => j
     .On(m => m.CustomerId)
-    .Set(m => m.CustomerName).To(e => e.Name))
+    .Set(m => m.CustomerName).To(e => e.Name)
+    .Set(m => m.CustomerSince).ToEventContextProperty(c => c.Occurred))
 ```
+
+A join maps the joined event's payload and, with `ToEventContextProperty`, its context, such as when the joined fact occurred.
 
 `On` names the read-model member holding the match value; live joins match the joined event’s source ID by default, or its explicit `UsingKey` value; a root join falls back to the source ID when that value is null. `On` does not rename anything: map each differently named property with `Set`. A join-only event updates existing instances and never creates a root; an independent keyed `From` for the same event can create one. In a child scope, `children.Join<TEvent>()` joins on the child’s `IdentifiedBy` member and takes the same property operations; it has no `On`. Call `IdentifiedBy` before `Join`; otherwise building the projection throws `MissingIdentifiedByPropertyExpressionWhenJoiningWithEvent` at startup.
 

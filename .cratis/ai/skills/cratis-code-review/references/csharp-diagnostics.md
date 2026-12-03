@@ -7,6 +7,7 @@
 - Chronicle client (CHR)
 - Specifications (CRSPEC)
 - Architecture (CRARCH)
+- Editor fixes
 
 Severity is the default: E Error, W Warning, I Info. Info never fails a build, even with warnings as errors, so a reviewer reads Info output on changed code.
 
@@ -58,10 +59,11 @@ Severity is the default: E Error, W Warning, I Info. Info never fails a build, e
 | `CHR0004` W, `CHR0022` W, `CHR0031` W, `CHR0032` W, `CHR0054` W, `CHR0083` W | Reactors: resolvable parameters, `[OnceOnly]` when returning events, no mutable state, no direct storage, supported return type, no `async void` |
 | `CHR0006` W, `CHR0036` W, `CHR0051` W, `CHR0058` W, `CHR0059` E, `CHR0060` E, `CHR0065` W | Reducers and self reducers: signatures, no mutable state, nullable current model, discoverable fold |
 | `CHR0015` E, `CHR0016` E, `CHR0019` E | Projections: no side effects, no imperative code in `Define()`, lambdas only access members |
-| `CHR0017` E, `CHR0018` E, `CHR0020` E | Constraints: same purity rules |
+| `CHR0017` E, `CHR0018` E, `CHR0020` E | Constraints: `CHR0017` the constraint's constructor takes `IEventLog` or `ICommandPipeline` (a constraint only declares rules; it never appends or runs a command); `CHR0018` a block-bodied `Define()` holds an imperative statement such as a conditional, loop or assignment as one of its top-level statements (only builder calls belong there); statements nested deeper, for example inside a callback, are not examined; `CHR0020` a property selector passed as an expression, as in `.On<TEvent>(e => e.Email)`, is not written as a plain member-access chain (a call such as `e => e.Email.ToLower()` is never run). The check is on the shape of the text only: it does not verify that the chain starts at the lambda parameter or names a property, so `e => e` and a chain rooted in a captured variable pass. Configuration callbacks such as the one passed to `Unique(...)` are not checked. A clean run of these three does not validate the constraint; read `Define()` |
 | `CHR0023` W, `CHR0024` W, `CHR0025` I, `CHR0028` W, `CHR0029` W, `CHR0030` W, `CHR0040` W, `CHR0042` W | Mapping: parent key, unmapped property, AutoMap collision, redundant AutoMap or same-name `Set().To()`, empty child collection, duplicate context sets, join overriding a local write |
 | `CHR0048` W | Clearing a non-nullable projection member is refused when building the projection. Use a nullable member for absence or set the intended value explicitly |
-| `CHR0026` W, `CHR0027` E, `CHR0055` E, `CHR0056` E, `CHR0062` I, `CHR0063` W, `CHR0064` E | Keys and streams: redundant `[Key]` on `EventSourceId<T>`, ambiguous stream id, typed filter conflicts, concurrency across event sources, scope stream mismatch, invalid read-model stream |
+| `CHR0026` W, `CHR0027` E, `CHR0055` E, `CHR0056` E, `CHR0064` E | Keys and streams: redundant `[Key]` on `EventSourceId<T>`, ambiguous stream id, typed filter conflicts, invalid read-model stream |
+| `CHR0062` I, `CHR0063` W | Concurrency: `CHR0062` the `Concurrency` dimensions declared on `[EventSource]` or `[EventStream]` are nonempty and omit `ConcurrencyDimensions.EventSourceId`, so the condition spans every event source within the remaining dimensions instead of guarding one (`ConcurrencyDimensions.None` is not reported); `CHR0063` a scope built from an event source definition is passed to a single-route append through the same definition but guards a different stream, reported only when both stream names are compile-time constants |
 | `CHR0034` E, `CHR0035` E, `CHR0043` W, `CHR0052` E, `CHR0053` E | Compliance: no `[PII]` or `[Encrypted]` on `EventSourceId<T>`, reserved subject property, key redirection carrying PII, not both `[PII]` and `[Encrypted]` |
 | `CHR0041` W, `CHR0045` W, `CHR0046` W, `CHR0057` W, `CHR0061` E | Inert filters, passive key redirection, one read model per artifact, unambiguous builder ownership |
 | `CHR0066`–`CHR0076` E, `CHR0077` W, `CHR0078`–`CHR0081` E | Graph elements and views; batch methods and `[Sink]` (`CHR0077`: a batch method matching an event type it does not observe) |
@@ -74,3 +76,27 @@ Ship with `Cratis.Specifications`. `CRSPEC0008` (a fact modifies the shared cont
 ## Architecture (CRARCH)
 
 Only when the project references `Cratis.Architecture.CodeAnalysis`. `CRARCH0012` (`async void`) and `CRARCH0014` (test types in production) are errors; the rest warn: `0001` exception type ends with `Exception`, `0002` built-in exception thrown, `0003` class postfix `Async`, `Helper`, `Impl`, `Manager` or `Service`, `0004` `Features` in a namespace, `0005` regions, `0006` logging not via `[LoggerMessage]`, `0007` `IServiceProvider` injected, `0008` not `is null`, `0009` not string interpolation, `0010` more than 7 constructor dependencies, `0011` more than 400 effective lines, `0013` blocking on async, `0015` static class not ending `Extensions`, `Converters`, `Ids`, `WellKnown` or `Defaults`, `0016` unused interface, `0017` namespace not matching folder, `0018` concrete type injected, `0019` `Async` method postfix, `0020` unhandled async call, `0021` `[Serializable]`, `0022` explicit `private`, `0023` untyped logger category, `0024` `[LoggerMessage]` outside an `internal static partial` `*LogMessages` class, `0025`/`0026` traces and metrics not through Cratis Fundamentals.
+
+## Editor fixes
+
+Most diagnostics need a manual change. These offer an editor fix. Some fixes are withheld when they cannot be applied, so a missing fix does not mean the code is right; an offered fix is not proof that the result is correct or compiles. Review the result and compile after applying one.
+
+| Ids | The fix |
+| --- | --- |
+| `ARC0010` | Unwraps `Handle()` to a synchronous return |
+| `ARC0011` | Rewrites the role literal to `nameof(<Enum>.<Member>)`. It takes the first matching namespace-level enum in the compilation with a member of that name (nested enums are not searched), writes the unqualified enum name and adds no `using`; check that it chose the intended enum and that the name resolves |
+| `ARC0028` | Moves the inline generation to a `[GeneratedValue]` parameter, one expression at a time (no fix-all) |
+| `ARCCHR0008` | Replaces the data-annotations `[Key]` with the Chronicle `[Key]` |
+| `ARCCHR0010` | Changes the raw `Guid` response identity to `EventSourceId<Guid>` (no fix-all) |
+| `ARCCHR0013`, `ARCCHR0021` | Switches to the event source definition |
+| `ARCCHR0015` | Returns an event or an explicit validation rejection instead of a nullable event (no fix-all) |
+| `ARCCHR0016` | Removes `concurrency: true` |
+| `ARCCHR0019` | Opts the whole read model, partial declarations included, into explicit query selection and marks the methods that qualify as queries with `[Query]`; it adds no marker to fold-shaped `Create` and `Reduce` methods, but it never removes one: a fold that already carries `[Query]` stays an endpoint, so remove that marker by hand. It changes which endpoints exist; review the endpoint diff (no fix-all) |
+| `ARCCHR0031` | Uses `nameof` for the suggested lookup property |
+| `CHR0001`–`CHR0003`, `CHR0005`, `CHR0007` | Adds a bare `[EventType]` and may add a `using`. The namespace it imports is not always the client one; check that the attribute resolves to `Cratis.Chronicle.Events.EventTypeAttribute` and correct the `using` if it does not |
+| `CHR0026` | Removes the redundant `[Key]` and keeps `[Subject]` |
+| `CHR0028`, `CHR0029` | Removes the redundant `.AutoMap()` call or `.Set(...).To(...)` mapping |
+| `CHR0062` | Adds `ConcurrencyDimensions.EventSourceId` to the declared dimensions. Apply it only when the condition should guard one event source; a cross-source condition is a valid choice and stays as written |
+| `CHR0083` | Changes an `async void` reactor handler to return `Task`; not offered for overrides and interface implementations |
+| `CRARCH0008` | Rewrites `== null` to `is null` and `!= null` to `is not null` |
+| `CRARCH0009` | Rewrites a `Format` call with a literal format string to an interpolated string. It replaces the text `{0}`, `{1}`, … wherever it occurs, without parsing the format string: placeholders with an alignment or format specifier are left as they are, and an escaped `{{0}}` has its inner `{0}` replaced too. Check every placeholder and any escaped braces |
