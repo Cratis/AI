@@ -1565,6 +1565,26 @@ test('a command that mentions no trigger word never reaches the parser', () => {
     }
 });
 
+test('the parser keeps individual awk arguments below the Linux exec limit', () => {
+    const stubs = mkdtempSync(join(tmpdir(), 'cratis-awk-argv-'));
+    try {
+        // Enforce a 100 KiB budget even on systems without Linux's 128 KiB limit.
+        writeFileSync(join(stubs, 'awk'), `#!/bin/bash
+export LC_ALL=C
+for argument do
+    [ "\${#argument}" -le 102400 ] || exit 99
+done
+printf '%s\\n' argv-checked >&2
+PATH=\${PATH#*:} exec awk "$@"
+`, { mode: 0o755 });
+        const result = runGuard('kubectl get pods -o name', { PATH: `${stubs}:${process.env.PATH}` });
+        assert.equal(result.code, 0, result.stderr);
+        assert.match(result.stderr, /^argv-checked$/m);
+    } finally {
+        rmSync(stubs, { recursive: true, force: true });
+    }
+});
+
 test('the Pi bridge runs shell commands through the secrets guard', async () => {
     const saved = process.env.CRATIS_HOOKS_ALLOW_SECRET_READS;
     delete process.env.CRATIS_HOOKS_ALLOW_SECRET_READS;
