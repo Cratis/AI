@@ -1,0 +1,82 @@
+# The `cratis-l10n` tool, translation services and missing packs
+
+## Contents
+
+- Prerequisites
+- Layout the tool reads
+- Commands
+- Run it
+- Translation service file masks
+- Checks to run
+- Diagnose a missing pack
+- Upgrades
+
+The tool is optional: the same wiring written by hand is valid (see Register by hand in `typescript.md`). Paths, tags and names are illustrative.
+
+## Prerequisites
+
+`cratis-l10n` is an npm executable included in `@cratis/arc` (not a `cratis` subcommand). It and the Vite `localization()` plugin from `@cratis/arc.vite` need Node.js 22.15 or later on 22.x, 23.5 or later on 23.x, or 24 and later. The requirement applies to the tooling only, not the browser. Run `node --version` first.
+
+## Layout the tool reads
+
+| File | Purpose |
+| --- | --- |
+| `localization.json` | `languages`, `default` and optionally `generatedDir`. |
+| `Features/<Feature>/<Slice>/messages.en.json` | English beside the slice: flat full IDs to ICU strings. |
+| `Shell/messages.en.json` | Shared `app.common.*` English. |
+| `locales/<tag>/<feature>.json` | Translations of `app.<feature>.*`. |
+| `locales/<tag>/overrides.json` | Sparse override of `arc.*` and `components.*` texts. |
+| `locales/en/*.json`, `locales/en/.revision.json` | Exchange templates; only `export` writes them. The application always loads English from the slice files. |
+| `generated/` | Generated TypeScript; keep out of version control. |
+
+## Commands
+
+Run from the application root, or add `--root <dir>`.
+
+| Command | Does |
+| --- | --- |
+| `cratis-l10n build` | Writes `localization-types.ts` (`MessageId`, `MessageParameters`) and `localization-loaders.ts` (`catalogLoaders`, `overrideLoaders`, `packLoaders`). |
+| `cratis-l10n add <tag>` | Adds a language and seeds missing keys with English; existing translations stay. |
+| `cratis-l10n export` | Writes the English templates and their revision. Rerun after changing English or IDs, before sending files out. |
+| `cratis-l10n check` | Validates IDs, ICU syntax, placeholder names and types, and coverage. |
+
+`check` exits `0` for success (warnings included), `1` for validation errors and `2` for usage or I/O errors. Missing entries in partial catalogs and stale template revisions are warnings.
+
+## Run it
+
+With Vite, register `localization()` from `@cratis/arc.vite` in `vite.config.ts`: it generates before a build and regenerates as you edit catalogs, translations or the policy in dev. Without Vite, use `"prebuild": "cratis-l10n build"` and `"check:l10n": "cratis-l10n check"` in `package.json`, and run `check:l10n` in CI. Use a bundler that supports literal dynamic JSON imports and enable `resolveJsonModule`.
+
+## Translation service file masks
+
+The service exchanges the files `export` writes. Use these masks in the service's own syntax (placeholder names differ per service, so take them from its documentation):
+
+- Source: `locales/en/*.json`. Exclude `locales/en/.revision.json`.
+- Translation: the same file name under `locales/<tag>/`, so `locales/en/hours.json` becomes `locales/nb/hours.json`.
+- Use canonical tags for the directory (`pt-BR`, not `pt_br`), which may need the service's language-code mapping.
+- Keep ICU placeholders and plural syntax untouched; `check` fails on a renamed placeholder.
+- Do not send `overrides.json` unless you want translators to own platform wording.
+
+After import: run `cratis-l10n check`, then `cratis-l10n build`. If English changed since the export, rerun `export` and resend; a stale revision is only a warning, so treat it as a blocker for release yourself.
+
+## Checks to run
+
+1. `cratis-l10n check` (exit code, warnings read).
+2. The project's type check and build, because `MessageId` and `MessageParameters` help only through your own typed wrapper around `t`; `t` itself accepts any string, so a typo is not a compile error.
+3. The switch checks in `typescript-switcher.md` for one language.
+4. On the backend, the culture-selection checks in `csharp.md` or `go.md`.
+
+## Diagnose a missing pack
+
+A pack is optional and never downloaded, so a missing one is not an error: the language falls back to English.
+
+1. Check that the package is published and installed: `npm ls @cratis/arc.locale.nb`. `@cratis/arc.locale.nb` and `@cratis/components.locale.nb` may not be published yet; if `npm view` finds nothing, the pack does not exist for you yet.
+2. The generator adds a pack to `packLoaders` only when it is installed, listed in the application's `dependencies`, named `@cratis/arc.locale.<tag>` or `@cratis/components.locale.<tag>`, and the tag is a configured language or its parent. Check each.
+3. `build` reports a missing pack as an English fallback. Read its warnings.
+4. Use `packLoaders.arc` in the Arc registry and `packLoaders.components` in a separate Components registry, whose `registry.load(tag)` result is passed as `value.catalog` (see `typescript.md`). For a Components pack the generator compares the pack's same-minor `coreRange` with the installed `@cratis/components` at build time; it warns and omits the loader when the range excludes it or the version cannot be determined, so rerun `build` after updating either package. The generated Components loader needs an Arc release that includes the fix for Cratis/Arc#4079; on an older Arc, and in hosts that do not use the generated loaders, register the pack directly: `{ nb: () => import('@cratis/components.locale.nb') }`.
+5. A pack is refused, with an error reported, when it is malformed, when its manifest locale is invalid, or when its same-minor range excludes your installed core version. A different English template revision only warns and the pack still loads. Pass `onDiagnostic` to read the reports, and upgrade the pack and the library together.
+6. The tag must be in `localization.json`. A pack for an unlisted language is never loaded.
+7. If the pack cannot be installed, put the texts you need in `locales/<tag>/overrides.json`.
+
+## Upgrades
+
+After upgrading `@cratis/arc` or `@cratis/components`, run `cratis-l10n build` and `check`: new platform texts are English until the pack or your overrides cover them. A changed English text or ID needs a new `export` before translators work again.

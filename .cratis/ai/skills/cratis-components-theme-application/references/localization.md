@@ -59,6 +59,7 @@ export const App = () => (
 
 ## Message packs
 
+- This is the legacy built-in registration. It still works and is deprecated: Arc and Components are moving to English as the only built-in language, with other languages as opt-in catalogs or packs the application supplies through `value.catalog`. For a new language or a new application, follow `cratis-arc-localize-application`.
 - Components ships two packs: English and Norwegian Bokmål.
 - `nb-NO`, `nb` and `no` select Bokmål. Every other language gets English labels.
 - The English fallback affects Components labels only. `locale` and `formatLocale` keep the values you set, so React Aria texts and formats still follow them.
