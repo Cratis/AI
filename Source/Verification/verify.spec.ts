@@ -129,6 +129,58 @@ describe('verify corpus', () => {
         ['authoring cases naming another skill', files => { files['Evaluations/corpus-v2/skills/demo-skill/trigger.json'] = JSON.stringify({ skill: 'other', queries: [] }); }, /trigger\.json must name the skill 'demo-skill'/],
     ];
 
+    const migrationId = 'cratis/migrate/arc-24-to-25';
+    const migrationSkill = 'cratis-migrate-arc-24-to-25';
+    const migrationProfile = (profile: object = {}) => ({ id: migrationId, description: 'Temporary.', composes: [], availableTargets: [migrationSkill], migration: { product: 'arc', from: 24, to: 25 }, ...profile });
+    /** The valid repository plus a migration profile and its skill; `catalog` rewrites the catalog around them. */
+    const withMigration = (files: Record<string, string | undefined>, catalogChange: (catalog: { publicProfiles: Array<Record<string, unknown>>; engineeringProfiles?: Array<Record<string, unknown>> }) => void = () => undefined, body = 'Move from Arc 24 to Arc 25.') => {
+        const document: { publicProfiles: Array<Record<string, unknown>>; engineeringProfiles?: Array<Record<string, unknown>> } = { publicProfiles: [{ id: 'cratis/application', availableTargets: ['demo-skill'] }, migrationProfile()] };
+        catalogChange(document);
+        files['.cratis/ai/manifest.json'] = JSON.stringify({ profiles: [...document.publicProfiles, ...document.engineeringProfiles ?? []].map(profile => profile.id), profileCatalog: 'profile-catalog.json' });
+        files['.cratis/ai/profile-catalog.json'] = JSON.stringify(document);
+        files[`.cratis/ai/skills/${migrationSkill}/SKILL.md`] = skill(migrationSkill, 'Use when upgrading from Arc 24 to Arc 25.', body);
+    };
+    const editMigration = (profile: object) => (files: Record<string, string | undefined>) => withMigration(files, document => { document.publicProfiles[1] = migrationProfile(profile); });
+
+    it('should accept a migration profile with a versioned Cratis package in its skill', async () => {
+        assert.deepEqual(await failuresFor(files => withMigration(files, undefined, 'Raise Cratis.Arc 25.0 together with its siblings.')), []);
+    });
+
+    it('should reject a Cratis package version in an ordinary skill', async () => {
+        const failures = await failuresFor(files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Raise Cratis.Arc 25.0 together with its siblings.'); });
+        assert.ok(failures.some(failure => /Cratis package version/.test(failure)), failures.join('\n'));
+    });
+
+    it('should still reject a source citation in a migration skill', async () => {
+        const failures = await failuresFor(files => withMigration(files, undefined, 'See Handler.cs:12 and Arc@v25.0.0.'));
+        assert.ok(failures.some(failure => /source citation/.test(failure)), failures.join('\n'));
+    });
+
+    const migrationDefects: Array<[string, (files: Record<string, string | undefined>) => void, RegExp]> = [
+        ['a malformed migration profile id', editMigration({ id: 'cratis/migrate/arc-24' }), /must be named cratis\/migrate/],
+        ['null migration metadata', editMigration({ migration: null }), /requires migration metadata/],
+        ['migration metadata that disagrees with the id', editMigration({ migration: { product: 'arc', from: 23, to: 25 } }), /metadata that disagrees with its id/],
+        ['a migration that does not move to a later major', editMigration({ id: 'cratis/migrate/arc-25-to-25', availableTargets: ['cratis-migrate-arc-25-to-25'], migration: { product: 'arc', from: 25, to: 25 } }), /later major/],
+        ['a migration profile that composes another profile', editMigration({ composes: ['cratis/application'] }), /must not compose/],
+        ['a profile that composes a migration profile', files => withMigration(files, document => { document.publicProfiles[0].composes = [migrationId]; }), /composes migration profile/],
+        ['a featured migration profile', editMigration({ featured: true }), /must not be featured/],
+        ['a migration profile with another target', editMigration({ availableTargets: ['demo-skill'] }), /must target exactly 'cratis-migrate-arc-24-to-25'/],
+        ['a migration skill targeted by an ordinary profile', files => withMigration(files, document => { document.publicProfiles[0].availableTargets = ['demo-skill', migrationSkill]; }), /targets migration skill/],
+        ['migration metadata on an ordinary profile', files => withMigration(files, document => { document.publicProfiles[0].migration = { product: 'arc', from: 24, to: 25 }; }), /has migration metadata but is not named/],
+        ['a migration profile outside publicProfiles', files => withMigration(files, document => { document.engineeringProfiles = [document.publicProfiles.pop()!]; }), /must be defined in publicProfiles/],
+    ];
+
+    for (const [name, change, expected] of migrationDefects) {
+        it(`should reject ${name}`, async () => {
+            const failures = await failuresFor(change);
+            assert.ok(failures.some(failure => expected.test(failure)), failures.join('\n') || 'no failures');
+        });
+    }
+
+    it('should accept a valid migration profile', async () => {
+        assert.deepEqual(await failuresFor(files => withMigration(files)), []);
+    });
+
     for (const [name, change, expected] of defects) {
         it(`should reject ${name}`, async () => {
             const failures = await failuresFor(change);

@@ -91,6 +91,7 @@
     "cratis/language/typescript",
     "cratis/lens",
     "cratis/methodology/governed-releases",
+    "cratis/migrate/arc-24-to-25",
     "cratis/modeling/screenplay-stage",
     "cratis/orchestration",
     "cratis/playwright",

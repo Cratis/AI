@@ -29,8 +29,13 @@ function skillPathsOf(selected: Profile[]): string[] {
         .map(skillPath);
 }
 
+/** A migration profile is installed on demand for one upgrade, so a repository with no selection never loads it. */
+function isMigrationProfile(profile: Profile): boolean {
+    return profile.id.startsWith('cratis/migrate/');
+}
+
 function allSkillPaths(): string[] {
-    return skillPathsOf(profiles);
+    return skillPathsOf(profiles.filter(profile => !isMigrationProfile(profile)));
 }
 
 function supportsLanguage(profile: Profile, languages: Set<string>): boolean {
