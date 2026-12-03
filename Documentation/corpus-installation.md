@@ -7,7 +7,7 @@
 | `cratis/application` | The repository builds an application on Cratis. Shared tasks route to the matching SDK guidance or explain a capability gap. |
 | `cratis/engineering` | The repository is a Cratis library or tool. Installs platform skills and internal engineering guidance. With C# it includes .NET build, diagnostics, performance, Orleans, testing and refactoring skills. |
 
-`cratis ai profiles list` and `cratis ai profiles list --output json` both list every profile in this catalog. On CLI versions that support `--all`, it is optional here because no profiles are featured. Select specialist profiles by ID when needed. For example, .NET 11 migration is a separate opt-in (`cratis/engineering/dotnet/migrate-dotnet11`). Select `cratis/v2/application` explicitly for the mixed .NET and React walkthrough. See [how profiles compose](./corpus-migration.md#profiles).
+`cratis ai profiles list` and `cratis ai profiles list --output json` both list every profile in this catalog. On CLI versions that support `--all`, it is optional here because no profiles are featured. Select specialist profiles by ID when needed. For example, .NET 11 migration is a separate opt-in (`cratis/engineering/dotnet/migrate-dotnet11`). Select `cratis/v2/application` explicitly for the mixed .NET and React walkthrough. See [how profiles compose](./corpus-migration.md#profiles). A major-version upgrade can have a temporary [migration profile](./migration-profiles.md).
 
 ## Install with the Cratis CLI
 

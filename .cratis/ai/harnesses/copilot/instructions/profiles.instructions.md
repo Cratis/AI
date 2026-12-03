@@ -11,7 +11,7 @@ Select `profiles` and `languages` in `.cratis/ai.json` that cover exactly what t
 
 - **Base.** `cratis/application` for a product built on Cratis; `cratis/engineering` for a Cratis library or tool. Narrow an application through `languages`, not `cratis/application/<lang>` profiles, which omit the skills for running and diagnosing it.
 - **List every language written**, frontend included (`csharp,typescript`), because a composed profile for an unlisted language is dropped silently.
-- **Add per tool.** `cratis/stage` to render or run a model, `cratis/studio` to work in Studio through its MCP server, `cratis/chronicle/mcp` to inspect a running store, `cratis/screenplay` to model where the selection lacks it. A selected profile is not model-first opt-in.
+- **Add per tool.** `cratis/stage` to render or run a model, `cratis/studio` to work in Studio through its MCP server, `cratis/chronicle/mcp` to inspect a running store, `cratis/screenplay` to model where the selection lacks it. A selected profile is not model-first opt-in. **Only during an upgrade:** the matching `cratis/migrate/<product>-<from>-to-<to>` profile; reinstall without it once the upgrade is merged.
 - **Select explicitly.** `cratis/application` composes neither `cratis/arc/typescript` nor `cratis/arc/go`, which a TypeScript or Go backend needs; no profile composes `cratis/codescene`, `cratis/playwright` or `cratis/orchestration`. Python has no application SDK skills; `cratis/language/<lang>` adds conventions, not SDK skills.
 
 When changing the catalog or rule frontmatter (`cratis-ai-corpus-authoring`):
