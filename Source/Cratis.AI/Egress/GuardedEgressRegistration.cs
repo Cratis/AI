@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Frozen;
 using Cratis.AI.Conversations;
 using Cratis.AI.Decisions;
 using Cratis.AI.Decisions.BuiltIn;
@@ -31,6 +32,7 @@ internal sealed class GuardedEgressRegistration
     readonly CredentialSlotBindings _bindings;
     readonly TenantEndpointPolicy _tenants;
     readonly bool _isolatedSubprocesses;
+    readonly FrozenSet<AIProviderType> _unguardedSubprocessProviders;
 
     /// <summary>Validates configuration and takes immutable snapshots of the two authorities.</summary>
     /// <param name="configuration">The host's configuration.</param>
@@ -42,11 +44,14 @@ internal sealed class GuardedEgressRegistration
         _bindings = new(section, _providers);
         _tenants = new(section, _providers);
         _isolatedSubprocesses = OutboundOptions.Switch(section, "AllowNetworkIsolatedSubprocesses");
+        _unguardedSubprocessProviders = OutboundOptions.List(section.GetSection("UnguardedSubprocessProviders"))
+            .Select(ReadSubprocessProvider).ToFrozenSet();
     }
 
     /// <summary>Returns the canonical policy identity.</summary>
     /// <returns>The registration identity.</returns>
-    internal string Identity() => $"{_providers.Identity()}\n\n{_engines.Identity()}\n\n{_bindings.Identity()}\n\n{_isolatedSubprocesses}\n\n{_tenants.Identity()}";
+    internal string Identity() => $"{_providers.Identity()}\n\n{_engines.Identity()}\n\n{_bindings.Identity()}\n\n{_isolatedSubprocesses}\n\n" +
+        $"{string.Join(',', _unguardedSubprocessProviders.Order())}\n\n{_tenants.Identity()}";
 
     /// <summary>Installs guarded services once the builder callback is complete.</summary>
     /// <param name="services">The host's service registrations.</param>
@@ -65,7 +70,14 @@ internal sealed class GuardedEgressRegistration
         }
 
         services.AddSingleton(new OutboundOriginPolicy(_providers));
-        services.AddSingleton(provider => new ProviderEgress(provider, _bindings, _providers, _isolatedSubprocesses, _tenants.Enabled ? _tenants : null));
+        services.AddSingleton(provider => new ProviderEgress(
+            provider, _bindings, _providers, _isolatedSubprocesses, _unguardedSubprocessProviders, _tenants.Enabled ? _tenants : null));
+        if (_unguardedSubprocessProviders.Count > 0)
+        {
+            services.AddHostedService(provider => new SubprocessEgressWarnings(
+                _unguardedSubprocessProviders, provider.GetRequiredService<ILogger<SubprocessEgressWarnings>>()));
+        }
+
         RegisterDecisions(services);
         RegisterCompletions(services);
         GuardedUsageRegistration.Apply(services);
@@ -75,6 +87,11 @@ internal sealed class GuardedEgressRegistration
             provider.GetRequiredService<ILogger<ModelCatalogReader>>()) { Egress = provider.GetRequiredService<ProviderEgress>() }));
         services.Replace(ServiceDescriptor.Transient<IProviderChatClientFactory, GuardedChatClients>());
     }
+
+    static AIProviderType ReadSubprocessProvider(IConfigurationSection entry) =>
+        !entry.GetChildren().Any() && string.Equals(entry.Value, nameof(AIProviderType.Anthropic), StringComparison.OrdinalIgnoreCase)
+            ? AIProviderType.Anthropic
+            : throw OutboundOptions.Invalid();
 
     static void RegisterCompletions(IServiceCollection services)
     {

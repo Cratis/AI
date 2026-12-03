@@ -55,7 +55,7 @@ public class AnthropicProviderClient(
             return Egress is null
                 ? await claudeCode.Complete(prompt, provider.ApiKey, model, effort, cancellationToken)
                 : await ((ClaudeCodeCompletion)claudeCode).CompleteFor(
-                    prompt, provider.ApiKey, model, effort, Egress.SlotFor(provider, CredentialPurpose.Completion), cancellationToken);
+                    provider.Type, prompt, provider.ApiKey, model, effort, Egress.SlotFor(provider, CredentialPurpose.Completion), cancellationToken);
         }
 
         try
