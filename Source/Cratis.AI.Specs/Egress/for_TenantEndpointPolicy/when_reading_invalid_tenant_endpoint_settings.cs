@@ -18,6 +18,7 @@ public class when_reading_invalid_tenant_endpoint_settings : Specification
     [InlineData("PinnedOrigins:0:Destinations:0", null)]
     [InlineData("PinnedOrigins:0:Namespaces:0", null)]
     [InlineData("PinnedOrigins:0:Namespaces:0", " ")]
+    [InlineData("PinnedOrigins:0:Namespaces:1", "org-a")]
     [InlineData("PinnedOrigins:0:Destinations:0", "10.0.0.0/8")]
     [InlineData("PinnedOrigins:0:Destinations:0", "169.254.169.254")]
     [InlineData("PinnedOrigins:0:Origin", "https://host-list.invalid")]
