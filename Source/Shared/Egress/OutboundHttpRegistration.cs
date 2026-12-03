@@ -14,6 +14,9 @@ internal static class OutboundHttpRegistration
     /// <summary>The tenant provider HTTP handler key.</summary>
     internal const string Providers = "Cratis.AI.Egress.Providers";
 
+    /// <summary>The tenant-approved endpoint HTTP handler key.</summary>
+    internal const string TenantProviders = "Cratis.AI.Egress.TenantProviders";
+
     /// <summary>The deployment-owned decision engine HTTP handler key.</summary>
     internal const string Engines = "Cratis.AI.Egress.DecisionEngines";
 
@@ -23,6 +26,9 @@ internal static class OutboundHttpRegistration
     /// <summary>The streaming HTTP handler key.</summary>
     internal const string Streaming = "Cratis.AI.Egress.Streaming";
 
+    /// <summary>The request option carrying the approved tenant origin.</summary>
+    internal static readonly HttpRequestOptionsKey<OutboundOrigins> ApprovedOrigin = new("Cratis.AI.Egress.ApprovedOrigin");
+
     /// <summary>Registers a shared handler and origin preflight for the named purpose.</summary>
     /// <param name="services">The host services.</param>
     /// <param name="key">The transport authority and purpose key.</param>
@@ -31,7 +37,7 @@ internal static class OutboundHttpRegistration
     /// <returns>Whether this was the first equivalent registration.</returns>
     internal static bool Add(IServiceCollection services, string key, OutboundOptions options, TimeSpan? lifetime = null)
     {
-        if (key != Engines)
+        if (key is not (Engines or TenantProviders))
         {
             RegisterSnapshot(services, "Cratis.AI.Egress.ProviderSnapshot", options.Identity());
         }
@@ -42,7 +48,7 @@ internal static class OutboundHttpRegistration
         }
 
         services.AddKeyedSingleton<Func<Uri, bool>>(key, options.IsAllowed);
-        services.AddKeyedSingleton<HttpMessageHandler>(key, (_, _) => CreateHandler(options, OutboundConnections.Create(options), lifetime));
+        services.AddKeyedSingleton<HttpMessageHandler>(key, (_, _) => CreateHandler(options, OutboundConnections.Create(options), lifetime, requireApproval: key == TenantProviders));
         return true;
     }
 
@@ -85,8 +91,9 @@ internal static class OutboundHttpRegistration
     /// <param name="options">The admitted HTTP origins.</param>
     /// <param name="connections">The checked numeric connection opener.</param>
     /// <param name="lifetime">The optional connection lifetime.</param>
+    /// <param name="requireApproval">Whether every request needs tenant approval for its origin.</param>
     /// <returns>A handler that owns its direct sockets handler.</returns>
-    internal static DelegatingHandler CreateHandler(OutboundOptions options, OutboundConnections connections, TimeSpan? lifetime = null) => new Guard(options)
+    internal static DelegatingHandler CreateHandler(OutboundOptions options, OutboundConnections connections, TimeSpan? lifetime = null, bool requireApproval = false) => new Guard(options, requireApproval)
     {
         InnerHandler = new SocketsHttpHandler
         {
@@ -108,11 +115,13 @@ internal static class OutboundHttpRegistration
         }
     };
 
-    sealed class Guard(OutboundOptions options) : DelegatingHandler
+    sealed class Guard(OutboundOptions options, bool requireApproval) : DelegatingHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            if (!options.IsAllowed(request.RequestUri) || request.Headers.Contains("Host") || request.Version > HttpVersion.Version20)
+            if (!options.TryGetDestinations(request.RequestUri, out var origin, out _) ||
+                (requireApproval && (!request.Options.TryGetValue(ApprovedOrigin, out var approved) || approved != origin)) ||
+                request.Headers.Contains("Host") || request.Version > HttpVersion.Version20)
             {
                 throw new HttpRequestException("AI egress request is not allowed.");
             }

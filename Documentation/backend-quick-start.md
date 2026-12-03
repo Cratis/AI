@@ -213,6 +213,34 @@ Specify the scheme, host, and port without a path. HTTPS entries without pins ca
 
 Guarded HTTP connections check every DNS answer and connect directly to a checked numeric address. Normal TLS hostname and certificate validation still apply. Guarded requests do not follow redirects, use environment proxies, or download certificates during validation. Do not point a guarded registration at an HTTP redirect in place of the final service URL. Without `WithGuardedEgress`, existing requests, credentials, and worker launches are unchanged.
 
+### Approve endpoints that tenants configure
+
+With `WithGuardedEgress`, set `Cratis:AI:Egress:TenantEndpoints:Enabled` to let Azure OpenAI, OpenAI-compatible, and Z.AI providers use their tenant's configured endpoints without an operator edit or restart. `ProviderTypes` can narrow that set. Omit it to allow all three. Fixed vendor endpoints still use `AllowedOrigins`.
+
+```json
+{
+  "Cratis": {
+    "AI": {
+      "Egress": {
+        "TenantEndpoints": {
+          "Enabled": true,
+          "ProviderTypes": ["AzureOpenAI", "OpenAICompatible", "ZAI"],
+          "PinnedOrigins": [
+            {
+              "Origin": "http://models.internal:11434",
+              "Destinations": ["10.10.12.4"],
+              "Namespaces": ["Example"]
+            }
+          ]
+        }
+      }
+    }
+  }
+}
+```
+
+Approval follows the provider's stored endpoint and the current tenant. Each request rechecks that the provider still has the same type and origin in that tenant. HTTPS endpoints connect only to public addresses unless they have host-managed pins. HTTP and private destinations require exact address pins and an explicit list of tenant namespaces. Redirects are not followed. `AllowedOrigins` retains its host-wide behavior and cannot overlap with `PinnedOrigins`. `OutboundOriginPolicy.IsAllowed` checks only the host list.
+
 ### Bind credentials to their intended origins
 
 An approved network origin is not authorization to send a provider's credential there. To enforce that authorization, inventory your provider slots first, then turn on `RequireCredentialBinding` and add entries to `CredentialBindings`:
@@ -228,12 +256,12 @@ An approved network origin is not authorization to send a provider's credential 
 }
 ```
 
-Use the actual tenant namespace and provider ID, including for seeded providers. For Jev, use its decision configuration ID `decision-engine`, provider type `DecisionEngine`, and purpose `Completion`. Choose `Completion`, `Listing`, `Usage`, or `Exchange` for each permitted use, and `ApiKey` or `Subscription` for the credential kind. These entries contain no secrets. A key may rotate in the same approved slot and origin; this is not approval for an individual key revision. Changing a provider's endpoint does not move its binding. A credentialed request without an approved slot fails; keyless requests still need an approved network destination. Pre-provider device sign-in uses only fixed vendor protocol endpoints.
+Use the actual tenant namespace and provider ID, including for seeded providers. For Jev, use its decision configuration ID `decision-engine`, provider type `DecisionEngine`, and purpose `Completion`. Choose `Completion`, `Listing`, `Usage`, or `Exchange` for each permitted use, and `ApiKey` or `Subscription` for the credential kind. These entries contain no secrets. A key may rotate in the same approved slot and origin; this is not approval for an individual key revision. Changing a provider's endpoint does not move its binding. A credentialed request without an approved slot fails; keyless requests still need an approved network destination. Pre-provider device sign-in uses only fixed vendor protocol endpoints. For a tenant-approved endpoint, no `CredentialBindings` entry is needed: the guard derives the binding from the current namespace, provider ID, and provider type. Static bindings still apply only to `AllowedOrigins`.
 
 ### Enforce policy outside the HTTP clients
 
-By default, guarded Claude Code calls cannot launch a child. Set `AllowNetworkIsolatedSubprocesses` only after enforcing and verifying the child's network restrictions independently. The package checks the fixed vendor origin and any applicable binding before launch; it cannot validate the addresses dialed by the child. The `OutboundOriginPolicy` service exposes provider origin preflight for host-owned launchers. Its `IsAllowed` method is not a network or credential check.
+`AllowNetworkIsolatedSubprocesses` is false by default. Before enabling it, confine the `claude` child in its own network namespace or container, without host networking or inherited proxy variables. Allow egress only to `https://api.anthropic.com:443` and any other approved Anthropic origins. Block metadata and private address ranges. Verify the restrictions independently, for example by confirming that a connection to a blocked address fails. The package checks the fixed vendor origin and any applicable binding before launch; it cannot validate the addresses the child dials.
 
-Workers, host-owned clients, direct constructors, and legacy static SDK helpers do not inherit this policy. Guard or isolate their actual network paths separately. To use guarded reverse-proxy or discovery clients, follow [the reverse proxy guide](reverse-proxy.md#restrict-which-backends-the-proxy-can-reach). A tunneled connection also needs enforcement at the remote exit.
+Credentials handed to other processes, such as interpreters, coding-agent workers, and harness runners, are outside the HTTP guard. Confine these processes separately. Host-owned clients, direct constructors, and legacy static SDK helpers do not inherit the guard either. To use guarded reverse-proxy or discovery clients, follow [the reverse proxy guide](reverse-proxy.md#restrict-which-backends-the-proxy-can-reach). A tunneled connection also needs enforcement at the remote exit.
 
-Studio and Direct can opt in independently. In Studio, add `WithGuardedEgress` to the existing `AddCratisAI` configuration and pin the built-in decision service separately from provider origins. In Direct, configure the AI builder the same way and select the guarded proxy and discovery registrations where used. Verify any tunnel's remote dialer and worker isolation separately. Before requiring bindings in either host, inventory tenant namespaces and provider IDs, including seeded providers, and approve each required origin and purpose. No provider needs to re-enter its stored credential to opt in.
+Studio and Direct can opt in independently. In Studio, add `WithGuardedEgress` to the existing `AddCratisAI` configuration and pin the built-in decision service separately from provider origins. Enable `TenantEndpoints` rather than adding tenant endpoints to `AllowedOrigins`. In Direct, configure the AI builder the same way and select the guarded proxy and discovery registrations where used. Before requiring static bindings in either host, inventory tenant namespaces and provider IDs, including seeded providers, and approve each required origin and purpose. No provider needs to re-enter its stored credential to opt in.

@@ -76,6 +76,15 @@ public class when_using_guarded_egress : Specification
     }
 
     [Fact]
+    public void should_keep_the_host_preflight_closed_for_tenant_only_origins()
+    {
+        var configuration = Configuration(new Dictionary<string, string?> { [Policy + "TenantEndpoints:Enabled"] = "true" });
+        using var services = Services(configuration).AddCratisAI(ai => ai.WithGuardedEgress(configuration)).BuildServiceProvider();
+
+        services.GetRequiredService<OutboundOriginPolicy>().IsAllowed(new Uri("https://tenant-models.invalid")).ShouldBeFalse();
+    }
+
+    [Fact]
     public void should_leave_unused_configuration_inert()
     {
         var configuration = Configuration(new Dictionary<string, string?> { [Policy + "AllowedOrigins:0:Origin"] = "invalid" });

@@ -66,7 +66,7 @@ builder.Services.AddGuardedCratisAIReverseProxy(builder.Configuration, options =
 
 For an application that only discovers models, use `builder.Services.AddGuardedCratisAIModelDiscovery(builder.Configuration)` instead, and resolve `ModelDiscovery` from dependency injection. Existing registrations and directly constructed clients do not enable these checks.
 
-Set `Cratis:AI:Egress:AllowedOrigins` in host-controlled configuration. An empty list denies every backend. Each entry matches the scheme, host and port exactly, regardless of the backend's mounted path. HTTPS without an address pin permits only public addresses. For a local HTTP backend, pin the exact numeric address:
+Set `Cratis:AI:Egress:AllowedOrigins` in host-controlled configuration. `TenantEndpoints` does not apply to the reverse proxy, discovery, or custom transport. An empty list denies every backend. Each entry matches the scheme, host and port exactly, regardless of the backend's mounted path. HTTPS without an address pin permits only public addresses. For a local HTTP backend, pin the exact numeric address:
 
 ```json
 {
