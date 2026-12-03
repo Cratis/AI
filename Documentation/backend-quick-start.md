@@ -128,6 +128,26 @@ Change the server address if your MongoDB does not run on `localhost:27017`.
 
 ### 2. Seed one provider and a purpose
 
+Before starting the app, add OpenAI's API origin to the host's `appsettings.json`. Merge this
+setting with the rest of the file:
+
+```json
+{
+  "Cratis": {
+    "AI": {
+      "Egress": {
+        "AllowedOrigins": [
+          { "Origin": "https://api.openai.com" }
+        ]
+      }
+    }
+  }
+}
+```
+
+Without this approval, a fresh seed is refused before it saves the provider or key, and startup
+logs a warning. Restart the app after changing the host's allowlist.
+
 Configuration is recorded as events, through the same commands an administration screen would
 send. `SeedOpenAIProvider` sends them for you at startup:
 
@@ -141,9 +161,12 @@ send. `SeedOpenAIProvider` sends them for you at startup:
 
 Seeding only creates. When the provider already exists a restart sends nothing, so anything an
 administrator changed afterwards with `SetAIProviderTierModels` or `ConfigureAgent` is kept. The
-provider is identified by its name, so renaming it in code seeds a second provider. The seed runs a
-few seconds after startup and retries while Chronicle and the read models come up, so the first
-request can arrive before it has finished.
+provider is identified by its name, so renaming it in code seeds a second provider. If a previously
+seeded provider has a key without destination approval, re-enter the key through provider
+administration after allowlisting the origin. Restarting does not approve a stored key.
+
+The seed runs a few seconds after startup and retries while Chronicle and the read models come
+up, so the first request can arrive before it has finished.
 
 Seeding runs with the package's own authority and has no endpoint, so only your server code can
 trigger it. For production, prefer an administration screen or command endpoint that requires an

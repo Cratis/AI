@@ -3,7 +3,10 @@
 
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.Adding;
+using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Authorization;
+using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences;
 using Cratis.Monads;
 
 namespace Cratis.AI.Configuration.Seeding;
@@ -17,9 +20,8 @@ namespace Cratis.AI.Configuration.Seeding;
 /// is right for an administrator and wrong for a seed that runs on every start. Giving the provider a
 /// stable identity lets the seed ask the provider's own stream - strongly consistent, and not a read
 /// model that may be behind - whether it was already added. It appends the same
-/// <see cref="OpenAIProviderAdded"/> event, so everything downstream treats it like any other provider,
-/// and appends nothing when the provider exists, so it can neither duplicate a provider nor reset an
-/// existing one's type or credentials.
+/// provider and credential binding facts as the interactive command, and appends nothing when the
+/// provider exists, so it can neither duplicate a provider nor reset an existing one's type or credentials.
 /// </remarks>
 /// <param name="Id">The provider's identity, derived from the seed name.</param>
 /// <param name="Name">The provider's display name.</param>
@@ -32,24 +34,34 @@ public record AddSeededOpenAIProvider(AIProviderId Id, AIProviderName Name, AIPr
     public EventSourceId GetEventSourceId() => Id;
 
     /// <summary>
-    /// Handles the command by appending an <see cref="OpenAIProviderAdded"/> event with no concurrency limit
-    /// when the provider does not exist yet.
+    /// Adds the provider with no job limit and binds the credential to its approved destination
+    /// in the same append, when the provider does not exist yet.
     /// </summary>
-    /// <param name="current">The provider as configured so far - <see langword="null"/> when there is none.</param>
-    /// <returns>The events - none when the provider already exists.</returns>
-    public Result<IEnumerable<object>, ValidationResult> Handle(ConfiguredAIProvider? current)
+    /// <param name="eventStore">Provides the authoritative provider stream and its passive read models.</param>
+    /// <param name="services">Provides the deployment destination policy.</param>
+    /// <returns>The scoped events, no events if the provider exists, or a validation error.</returns>
+    public async Task<Result<EventsWithConcurrencyScopes, ValidationResult>> Handle(IEventStore eventStore, IServiceProvider services)
     {
         if (!StartupSeedingScope.IsActive)
         {
             return ValidationResult.Error("This command can only run during startup seeding");
         }
 
+        var (scope, current) = await CredentialBinding.Read(Id, eventStore.EventLog, eventStore.ReadModels);
         if (current is not null)
         {
-            return Result<IEnumerable<object>, ValidationResult>.Success([]);
+            return new EventsWithConcurrencyScopes([], []);
         }
 
-        return Result<IEnumerable<object>, ValidationResult>.Success([new OpenAIProviderAdded(Name, ApiKey, MaxConcurrentJobs.NotSet)]);
+        return CredentialBinding.Set(
+            Id,
+            AIProviderType.OpenAI,
+            AIProviderEndpoint.NotSet,
+            ApiKey,
+            current,
+            scope,
+            services,
+            key => [new OpenAIProviderAdded(Name, key, MaxConcurrentJobs.NotSet), OpenAICredentialKind.EventFor(key)]);
     }
 }
 

@@ -26,13 +26,25 @@ public class when_running_startup_seeds : Specification
         var id = seed.ProviderId;
         var pipeline = Substitute.For<ICommandPipeline>();
         var exists = false;
-        pipeline.Execute(Arg.Any<object>()).Returns(call => Record(call[0] switch
+        var policy = BoundCredentialFixtures.Policy();
+        pipeline.Execute(Arg.Any<object>()).Returns(async call =>
         {
-            AddSeededOpenAIProvider provider => provider.Handle(exists ? new(id, AIProviderType.OpenAI, AIProviderApiKey.NotSet) : null),
-            SeedAIProviderTierModels models => models.Handle(exists ? new(id, models.Models) : null),
-            SeedAgent command => command.Handle(exists ? new(AgentId.For(agent.Purpose), agent.Name) : null),
-            _ => throw new InvalidOperationException()
-        }));
+            if (call[0] is AddSeededOpenAIProvider provider)
+            {
+                var store = BoundCredentialFixtures.Store(exists ? new(id, AIProviderType.OpenAI, AIProviderApiKey.NotSet) : null);
+                var result = await provider.Handle(store, policy);
+                return Record(result.Match<Result<IEnumerable<object>, ValidationResult>>(
+                    events => Result<IEnumerable<object>, ValidationResult>.Success(events.Events.Select(entry => entry.Event)),
+                    error => error));
+            }
+
+            return Record(call[0] switch
+            {
+                SeedAIProviderTierModels models => models.Handle(exists ? new(id, models.Models) : null),
+                SeedAgent command => command.Handle(exists ? new(AgentId.For(agent.Purpose), agent.Name) : null),
+                _ => throw new InvalidOperationException()
+            });
+        });
 
         var requests = new HttpRequestContextAccessor();
         var system = new SystemExecution(new CurrentPrincipalAccessor(requests));
@@ -60,7 +72,7 @@ public class when_running_startup_seeds : Specification
     [Fact] void should_refuse_every_command_outside_seeding_even_with_system_authority() => _outside.TrueForAll(result => !result.IsSuccess).ShouldBeTrue();
     [Fact] void should_write_nothing_outside_seeding() => _outsideWrites.ShouldEqual(0);
     [Fact] void should_succeed_on_start_and_restart() => (_first && _second).ShouldBeTrue();
-    [Fact] void should_write_the_provider_models_and_agent_only_once() => _appended.Count.ShouldEqual(4);
+    [Fact] void should_write_the_provider_models_and_agent_only_once() => _appended.Count.ShouldEqual(6);
 
     CommandResult Record(Result<IEnumerable<object>, ValidationResult> result)
     {
