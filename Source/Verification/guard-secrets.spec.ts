@@ -529,6 +529,14 @@ test('staging or moving a token-named directory is refused when its scan cannot 
     } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
+test('Git pathspec and query options are recognized without exempting protected paths', () => {
+    assertVerdicts([
+        [ALLOW, 'git --no-literal-pathspecs log'],
+        [ALLOW, 'git --list-cmds=main'],
+        [BLOCK, 'git --no-literal-pathspecs show HEAD:.env'],
+    ]);
+});
+
 test('Git option values never receive positional path exemptions', () => {
     const cases: Array<[string, string]> = [
         [BLOCK, 'git add --dry-run --pathspec-from-file=token'],
@@ -1749,7 +1757,6 @@ test('brace expansion and glob patterns are checked against every protected name
         [BLOCK, 'cat .en?'],
         [BLOCK, 'cat .e*'],
         [BLOCK, 'cat .[e]nv'],
-        [BLOCK, 'cat ~/.ssh/id_*'],
         [BLOCK, 'cat ~/.ssh/id_r?a'],
         [BLOCK, 'cat *.pem'],
         [BLOCK, 'cat ~/.k*/config'],
@@ -1759,7 +1766,6 @@ test('brace expansion and glob patterns are checked against every protected name
         [ALLOW, 'cat src/*.ts'],
         [ALLOW, 'cat docs/*.md'],
         [ALLOW, 'grep -n foo *.cs'],
-        [ALLOW, 'cat ~/.ssh/*.pub'],
         [ALLOW, 'cat tsconfig*.json'],
         [ALLOW, 'ls .e*'],
         [ALLOW, 'ls *'],
@@ -1768,6 +1774,27 @@ test('brace expansion and glob patterns are checked against every protected name
         [ALLOW, "rg -n foo -g '*.json'"],
         [ALLOW, 'cat file{1,2}.txt'],
     ]);
+});
+
+test('SSH public-key globs allow an empty or missing .ssh directory without allowing private-key globs', () => {
+    const home = mkdtempSync(join(tmpdir(), 'cratis-glob-home-'));
+    try {
+        const emptyHome = join(home, 'without-ssh');
+        const emptySshHome = join(home, 'with-ssh');
+        mkdirSync(emptyHome);
+        mkdirSync(join(emptySshHome, '.ssh'), { recursive: true });
+        for (const HOME of [emptyHome, emptySshHome]) {
+            assertVerdicts([
+                [ALLOW, 'cat ~/.ssh/*.pub'],
+                [BLOCK, 'cat ~/.ssh/id_*'],
+                [BLOCK, 'cat ~/.ssh/*'],
+            ], { HOME });
+        }
+        writeFileSync(join(emptySshHome, '.ssh', 'id_ed25519.pub'), 'synthetic fixture');
+        assertVerdicts([[ALLOW, 'cat ~/.ssh/*.pub']], { HOME: emptySshHome });
+        writeFileSync(join(emptySshHome, '.ssh', 'server.pem.pub'), 'synthetic fixture');
+        assertVerdicts([[BLOCK, 'cat ~/.ssh/*.pub']], { HOME: emptySshHome });
+    } finally { rmSync(home, { recursive: true, force: true }); }
 });
 
 test('literal leading assignments resolve; path values known only at run time are refused', () => {
@@ -1852,7 +1879,6 @@ test('glob extensions and canonical names use default shell matching', () => {
         [BLOCK, 'cat secret.*'],
         [BLOCK, 'cat .e*'],
         [BLOCK, 'cat creden*'],
-        [ALLOW, 'cat ~/.ssh/*.pub'],
         [ALLOW, 'cat tsconfig*.json'],
         [ALLOW, 'cat *.md'],
         [ALLOW, 'cat src/*.ts'],

@@ -639,8 +639,8 @@ function git_options(A, M, s, n,    k, w, m, option, value, eq, cwd, tree) {
             eq = index(w, "="); option = substr(w, 1, eq - 1); value = substr(w, eq + 1)
         } else if (w ~ /^-[Cc]./) { option = substr(w, 1, 2); value = substr(w, 3) }
         else if (w == "--") { k++; break }
-        else if (w ~ /^(-p|-P|--(no-pager|paginate|bare|no-replace-objects|no-lazy-fetch|no-optional-locks|no-advice|(literal|glob|noglob|icase)-pathspecs))$/) continue
-        else if (w ~ /^(-h|-v|--(help|version|exec-path|html-path|man-path|info-path))$/) return n + 1
+        else if (w ~ /^(-p|-P|--(no-pager|paginate|bare|no-replace-objects|no-lazy-fetch|no-optional-locks|no-advice|(literal|no-literal|glob|noglob|icase)-pathspecs))$/) continue
+        else if (w ~ /^(-h|-v|--(help|version|exec-path|html-path|man-path|info-path))$/ || w ~ /^--list-cmds=/) return n + 1
         else return 0
         if (option ~ /^(-C|--(work-tree|git-dir))$/ && value ~ /^[~+-]/) return 0
         if (option == "-C" && value != "") cwd = join_path(cwd, value)
@@ -1872,7 +1872,8 @@ function glob_secret_match(a, with_suffix,    star, suffix, prefix, parent, dir,
     if (!count && base(prefix) != "") for (k = 1; k <= nprobe; k++) {
         if (index(PROBE[k], tolower(base(prefix))) == 1 && sensitive_path(PROBE[k]) != "") return sensitive_path(PROBE[k])
     }
-    if (!count && !filenames_only && (base(prefix) ~ /^(secrets?|cert(ificate)?s?|keys?|private|credentials?)([._-]|$)/ || tolower(prefix) ~ /\.(pem|key|p12|pfx|jks|keystore|kdbx|kubeconfig|env)([._-]|$)/ || sensitive_path(dir "/" prefix) != "")) return "a key or certificate file"
+    # With a fixed suffix, the directory alone is not a possible file match.
+    if (!count && !filenames_only && (base(prefix) ~ /^(secrets?|cert(ificate)?s?|keys?|private|credentials?)([._-]|$)/ || tolower(prefix) ~ /\.(pem|key|p12|pfx|jks|keystore|kdbx|kubeconfig|env)([._-]|$)/ || sensitive_path(join_path(dir, prefix) suffix) != "")) return "a key or certificate file"
     return found
 }
 # For globs that cannot be checked against bounded real matches, intersect the basename with
