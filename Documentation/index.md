@@ -46,7 +46,7 @@ building with or contributing to Cratis - and the tooling that installs and chec
   harness plugin, and what a session then sees.
 - [`corpus-migration.md`](./corpus-migration.md) - what changed when the corpus became task-based, what was removed, and
   what every earlier profile ID installs now.
-- [`authoring-skills.md`](./authoring-skills.md) - the checklist a new or changed skill has to meet.
+- [`authoring-skills.md`](./authoring-skills.md) - where the skill-authoring rule and process live, and the gate a change runs.
 - [`compatibility.md`](./compatibility.md) - the product releases the corpus skills were checked against.
 - [`screenplay-session-bundle.md`](./screenplay-session-bundle.md) - the stack-neutral Screenplay guidance
   each release publishes for build loops to inject into coding-agent sessions: format, versions and how

@@ -11,7 +11,7 @@
 
 ## Selection
 
-Check the CLI and the standalone Pi package separately; they differ in reference filtering, `profile:` rules and language-scoped rules (see the channel table in `SKILL.md`).
+Check the CLI and the standalone Pi package separately; they differ in reference filtering, `profile:` rules and language-scoped rules (see the channel table in [Corpus pieces](corpus-pieces.md)).
 
 - [ ] Every owning profile lists the skill; `languages` is omitted rather than `[]`; a new profile declares purpose, composition, targets and languages, and its ID is in `manifest.json`.
 - [ ] **CLI preview.** From an empty scratch directory, with input redirected so nothing prompts, run once with no language and once per affected language:
@@ -43,4 +43,4 @@ Check the CLI and the standalone Pi package separately; they differ in reference
 
 - [ ] The loss ledger has no unresolved supported behavior, and shared defaults are rechecked across adjacent skills.
 - [ ] A review from a different provider family covers source correctness, baseline omissions and a task attempted from the installed result alone.
-- [ ] Trigger and output cases travel with the change; requested model checks ran against the final frozen content, or behavior is reported unverified. Blockers are reported before approval to ship.
+- [ ] A held-out evaluation exists for a big change (see [Evaluation](evaluation.md)); otherwise behavior is reported unverified, and requested model checks ran against the final frozen content. Blockers are reported before approval to ship.
