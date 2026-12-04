@@ -170,8 +170,19 @@ foreach (var file in files.FindIn("models/helpdesk"))
 
 var english = new StringsFile([new StringsEntry("tickets.fields.subject", "Subject")]);
 File.WriteAllText("models/helpdesk/tickets.en.strings", english.Write());
+
+var entry = new StringsEntry("tickets.assigned", "Assigned to {assignee}, don''t reply");
+foreach (var part in entry.Parts())
+{
+    switch (part)
+    {
+        case StringsText text: Console.Write(text.Text); break;
+        case StringsPlaceholder placeholder: Console.Write($"<{placeholder.Name}>"); break;
+    }
+}
 ```
 
 - `FindIn(root)` matches `StringsFiles.Pattern` (`**/*.strings`) and orders results by `RelativePath`; `Path` is absolute. `BaseName` and `Locale` come from `<base>.<locale>.strings`; `Locale` is `null` without a locale segment.
-- `Parse` skips blank lines and `//` comments and throws `InvalidStringsLine` (with the line number) for anything else. A key starts with a letter or underscore and continues in dotted word segments. A value is double-quoted, cannot contain `"` and has no escapes; `{placeholder}` tokens stay verbatim.
+- `Parse` skips blank lines and `//` comments and throws `InvalidStringsLine` (with the line number) for anything else. A key starts with a letter or underscore and continues in dotted word segments. A value is double-quoted, cannot contain `"` and has no escapes. Values stay verbatim: `Parse` applies no placeholder or quoting rules.
+- `StringsValue.Parse(value)` and `StringsEntry.Parts()` return the value as ordered `StringsText` (`Text`) and `StringsPlaceholder` (`Name`) parts with ICU MessageFormat 1 apostrophe quoting removed: `''` is an apostrophe, `'{'` and `'}'` are literal braces, an unclosed quote runs to the end. A placeholder is one name or a number 0–32767 without leading zeros. They throw `InvalidStringsValue` (with `Position`, the 0-based index of the offending character) for an unbalanced brace, braces around anything but one name or number, or an apostrophe directly before `<` or `>`.
 - `Write()` emits the canonical form: one entry per line, keys padded to the longest. It drops comments and blank lines, so don't round-trip a hand-commented file through it.
