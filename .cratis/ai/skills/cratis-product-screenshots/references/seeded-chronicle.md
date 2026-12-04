@@ -16,24 +16,28 @@ esac
 cid="$(docker run --pull=always -d --ulimit nofile=65536:65536 \
   -p 127.0.0.1::35000 cratis/chronicle:latest-development)"
 trap 'docker rm -f "$cid" >/dev/null' EXIT
-port="$(docker port "$cid" 35000/tcp | sed 's/.*://')"
-[ -n "$port" ] || { echo "the container published no port" >&2; exit 1; }
+endpoint="$(docker port "$cid" 35000/tcp)"
+case "$endpoint" in
+  127.0.0.1:*) ;;
+  *) echo "unexpected binding: $endpoint" >&2; exit 1 ;;
+esac
 docker inspect --format '{{.Image}}' "$cid"
 for attempt in $(seq 1 60); do
   [ "$(docker inspect --format '{{.State.Running}}' "$cid")" = true ] || { docker logs "$cid" >&2; exit 1; }
-  [ "$(curl -sk -o /dev/null -w '%{http_code}' "https://localhost:$port/health")" = 200 ] && break
+  [ "$(curl -sk --noproxy '*' -o /dev/null -w '%{http_code}' "https://$endpoint/health")" = 200 ] && break
   [ "$attempt" -lt 60 ] || { docker logs "$cid" >&2; exit 1; }
   sleep 2
 done
 ```
 
-- **Fail closed.** `set -e` stops the script when `docker run` fails, so nothing later probes a port or seeds a server the script did not start. Seed and capture in this same script, or pass `cid` and `port` on explicitly; never rediscover the container by name or image.
-- **Local daemon only.** The two checks at the top refuse a remote or redirected Docker daemon, where "loopback" would be another machine. A local daemon that listens on something other than a Unix socket needs its own check.
-- **The port is the container's.** `-p 127.0.0.1::35000` has Docker pick a free host port on loopback, and `docker port "$cid"` reads back the one bound to this container. Use only that port, and keep checking that this container is still running while waiting for health, so a healthy answer cannot come from a different server.
+- **Fail closed.** `set -e` stops the script when `docker run` fails, so nothing later probes a port or seeds a server the script did not start. Seed and capture in this same script, or pass `cid` and `endpoint` on explicitly; never rediscover the container by name or image.
+- **Local daemon only.** Use a trusted Docker daemon on this machine. The two checks at the top refuse a redirected daemon or a context that is not a local socket, where "loopback" would be another machine.
+- **The endpoint is the container's.** `-p 127.0.0.1::35000` has Docker pick a free host port on IPv4 loopback, and `docker port "$cid"` reads back the exact `127.0.0.1:<port>` bound to this container. Use that address for every probe, client, CLI call and browser URL. Never write `localhost`: it can resolve to the IPv6 loopback address, where a different server may be listening on the same port.
+- **No proxy.** `--noproxy '*'` makes `curl` connect directly, so a configured proxy cannot answer for the container. Keep checking that this container is still running while waiting for health.
 - **Clean up by ID.** The `trap` removes this container when the script exits, including on failure. Never remove a container by name or pattern.
 - `docker inspect` prints the image ID the floating tag resolved to. Keep it with the shot definition; the tag alone does not identify what was photographed.
 - `--ulimit nofile` raises the open-file limit the bundled MongoDB needs. Without it MongoDB can abort during index creation, and the reason appears only in `docker logs`.
-- The image generates a self-signed certificate, which is why `curl` needs `-k` here. Skip certificate checks only for this loopback port.
+- The image generates a self-signed certificate, which is why `curl` needs `-k` here. Skip certificate checks only for this endpoint.
 
 ## Seed a tiny domain
 
@@ -61,7 +65,7 @@ shot cratis chronicle failed-partitions list -e "$demo_store" -n "$demo_namespac
 shot cratis chronicle events tail -e "$demo_store" -n "$demo_namespace" -o plain
 ```
 
-- `demo_server` is a `chronicle://` connection string for `localhost` and the port read back from the container. With an empty home there is no saved context, so the connection string has to carry the client credentials itself; a string without them is refused with an authentication error. On the development image, use the development client that Chronicle's connection-string documentation gives for local work. Keep the string in the environment, as above, so it never appears in a typed command or a frame.
+- `demo_server` is a `chronicle://` connection string whose host and port are exactly `$endpoint`. With an empty home there is no saved context, so the connection string has to carry the client credentials itself; a string without them is refused with an authentication error. On the development image, use the development client that Chronicle's connection-string documentation gives for local work. Keep the string in the environment, as above, so it never appears in a typed command or a frame.
 - `env -i` also removes the variables by which the CLI detects a coding agent and switches to compact JSON.
 - **Check the store name first.** A read against a store name that does not exist succeeds with an empty list, and can leave an empty store of that name on the server, which then appears in the Workbench store picker. Confirm the name with `event-stores list` before trusting an empty result; an empty list is not a healthy store.
 - **Healthy take:** every seeded observer is listed in its expected state and the failed-partitions list is empty.

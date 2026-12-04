@@ -30,25 +30,30 @@ dotnet new cratis-chronicle-console -n Demo -o "$scratch/out/Demo"
 
 ## Run the generated application only against its own Chronicle
 
-A generated application that uses Chronicle connects to the default local address, port 35000 on `localhost`, and its Compose file publishes fixed host ports. When Compose fails to start, or another Chronicle already holds that port, the application appends its events to whatever server is listening. Prove the endpoint belongs to this project before running anything:
+The generated console program creates its client with no arguments, which connects to port 35000 on `localhost`, and its Compose file publishes fixed host ports. When Compose fails to start, or another Chronicle answers on that name and port, the program appends its events to that server. Start Compose under a project name nothing else uses, and prove the endpoint before running anything:
 
 ```bash
 set -euo pipefail
 cd "$scratch/out/Demo"
-project="shots-$(basename "$scratch")"
-lsof -nP -iTCP:35000 -sTCP:LISTEN && { echo "port 35000 is already in use" >&2; exit 1; }
-docker compose -p "$project" up -d
+project="shots-$(date +%s)-$$"
+[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=$project")" ] \
+  || { echo "Compose project $project already exists" >&2; exit 1; }
 trap 'docker compose -p "$project" down -v' EXIT
+docker compose -p "$project" up -d
 cid="$(docker compose -p "$project" ps -q chronicle)"
 [ "$(docker inspect --format '{{.State.Running}}' "$cid")" = true ]
-docker port "$cid" 35000/tcp | grep -qx '127.0.0.1:35000'
+endpoint="$(docker port "$cid" 35000/tcp)"
+case "$endpoint" in
+  127.0.0.1:*) ;;
+  *) echo "unexpected binding: $endpoint" >&2; exit 1 ;;
+esac
 ```
 
-- Apply the local-daemon checks and the health wait from [seeded Chronicle](seeded-chronicle.md), with this `cid` and port 35000.
-- `lsof` must find no listener before `up`; the last two lines must show this project's Chronicle container running and holding the port afterwards. Any failure stops the script before the application runs.
-- Read the service name and the published ports from the generated Compose file; `chronicle` is the service in the console template. Every published port must be free, not only 35000.
-- A unique `-p` project name keeps `down -v` from touching another checkout's containers or volumes.
-- Then run the application as its generated README says, inside the same script, and capture terminal output with a tape or a web page as a [browser still](browser-stills.md).
+- **Order matters.** The existence check runs first, so the cleanup `trap` can only ever remove a project this script created; the `trap` is set before `up`, so a half-started project is removed too. `up` itself fails, and stops the script, when one of the fixed host ports is taken.
+- Apply the local-daemon checks and the health wait from [seeded Chronicle](seeded-chronicle.md), with this `cid` and `endpoint`.
+- `chronicle` is the service name in the console template; read it from the generated Compose file for another template.
+- **Point the program at the verified endpoint.** In the copy that will run, pass the client constructor a connection string: the development connection string from Chronicle's documentation with its host and port replaced by `$endpoint`. Never run the program on its `localhost` default. This is a one-line change to the generated program, so capture source files from an untouched scaffold, and say so in the caption when the changed line is visible.
+- Then run the program as its generated README says, inside the same script, and capture terminal output with a tape or a web page as a [browser still](browser-stills.md).
 
 ## Finish
 

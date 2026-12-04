@@ -6,20 +6,30 @@ Who may drive a browser, and with which identity, is set by the `browser` rule (
 
 ## A human signs in
 
-The Workbench shows a sign-in page to a visitor without a session, and signing in is a human's step. Ask a person authorized for the demo system to sign in once, in a browser window the helper below opens against the script's own container, and to press Enter in the terminal when the Workbench is showing. The helper never sees the credentials; it saves the resulting session to a file in the scratch directory.
+The Workbench shows a sign-in page to a visitor without a session, and signing in is a human's step. Ask a person authorized for the demo system to sign in once, in a browser window the helper below opens against the script's own container, and to press Enter in the terminal when the Workbench is showing. The helper never sees the credentials; it saves the resulting session to a file.
+
+```bash
+session_dir="$(mktemp -d "${scratch:?}/session.XXXXXX")"
+export SHOT_SESSION="$session_dir/state.json"
+```
 
 ```js
+import { createInterface } from 'node:readline/promises';
 import { chromium } from 'playwright';
 
 const browser = await chromium.launch({ headless: false });
 const context = await browser.newContext({ ignoreHTTPSErrors: true });
 await (await context.newPage()).goto(process.env.SHOT_URL);
-await new Promise(resolve => process.stdin.once('data', resolve));
+const prompt = createInterface({ input: process.stdin, output: process.stdout });
+await prompt.question('Press Enter when the Workbench is showing. ');
+prompt.close();
 await context.storageState({ path: process.env.SHOT_SESSION });
 await browser.close();
 ```
 
-- The session file is a credential. Keep it in the scratch directory, out of every repository and log, and delete it at teardown.
+- **The session file is a credential.** `mktemp -d` creates a directory only the current user can enter, which protects the file whatever permissions it is written with. Create one for each run, keep it out of every repository and log, and remove it with `rm -rf "$session_dir"` as soon as the capture is done, not only at teardown.
+- **Close the prompt.** Closing the readline interface releases the terminal; a helper that leaves standard input open keeps running after Enter and never returns to the script.
+- `SHOT_URL` is the `https://127.0.0.1:<port>/` address from [seeded Chronicle](seeded-chronicle.md).
 - When nobody authorized can sign in, or a headed browser is not available, do not work around it. Record `UI UNVERIFIED — needs human sign-in`, report that the browser shot was not captured, and continue with shots that need no sign-in.
 
 ## Shot script
