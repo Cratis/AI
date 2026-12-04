@@ -8,6 +8,8 @@ invoices.fields.number = "Invoice number"
 notifications.invoiceRegistered = "Invoice {number} from Acme"
 ```
 
+A value uses ICU MessageFormat 1 apostrophe quoting: `''` is an apostrophe, `'{'` and `'}'` are literal braces, so `'{number}'` is the text `{number}`, and an apostrophe directly before `<` or `>` is refused (write `''<`). A placeholder is a single name, or a number 0–32767 without leading zeros. Plural, select and typed forms such as `{count, number}` are not supported. Every locale of a key uses the same placeholder names.
+
 Use the same dotted keys and preserve `{number}` and any other placeholders in each locale's file, such as `invoicing.nb.strings`. At a screen label or title, use the unquoted reference; for example, a form field can use:
 
 ```play

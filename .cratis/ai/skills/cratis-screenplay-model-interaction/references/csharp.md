@@ -118,6 +118,7 @@ return 0;
 | `DesignSystemResolver.SelectTheme` / `.SelectMode` / `.Resolve` | Flatten a profile's theme and mode into tokens and component parts. |
 | `UiProfileShellBinder.Bind` | Check profile shells against the blueprints a host has installed. |
 | `StringsFile` / `StringsFiles` | Find, parse and write `.strings` files. |
+| `StringsValue.Parse` / `StringsEntry.Parts` | Split a value into ordered `StringsText` and `StringsPlaceholder` parts; throws `InvalidStringsValue` with a `Position`. `StringsFile.Parse` keeps values verbatim. |
 
 ## Not supported in this SDK
 
