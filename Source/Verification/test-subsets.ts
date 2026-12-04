@@ -152,7 +152,7 @@ function runAffectedSuite(base: string, dependencies: Dependencies): number {
         dependencies.log(`Could not narrow the affected suite: ${reason} Running the full suite.`);
         return runFullSuite(dependencies);
     }
-    if (!paths.length) { dependencies.log('No changed paths; nothing to run. The full suite is still the final gate.'); return 0; }
+    if (!paths.length) { dependencies.log('No changed paths; running the full suite.'); return runFullSuite(dependencies); }
     const affected = affectedSubsets(paths);
     if (affected.full) { dependencies.log('A changed path is not on the narrow subset allowlist; running the full suite.'); return runFullSuite(dependencies); }
     dependencies.log(`Affected subsets: ${affected.subsets.join(', ') || '(none)'}${affected.specs.length ? `; changed specs: ${affected.specs.join(', ')}` : ''}`);
