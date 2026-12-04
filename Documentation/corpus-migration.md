@@ -30,7 +30,7 @@ Afterwards, change the selection in `.cratis/ai.json` to the profile that matche
 | Imported .NET skills (diagnostics, MSBuild, Orleans, performance, refactoring, testing, .NET 11 migration) | Available through the .NET engineering profiles; .NET 11 migration is a separate opt-in |
 | CodeScene, Playwright, Lens, Studio and content guidance | CodeScene, Lens, Studio and content skills are profile-scoped. The `codescene`, `playwright` and `screenplay` MCP servers are still added by their profiles |
 | `product-sync.json` and the product drift workflow | Removed. [Compatibility](./compatibility.md) lists the releases the skills were checked against |
-| Per-skill trigger and output evaluations | Automated evaluation no longer ships. Use the [optional case files](../Evaluations/corpus-v2/README.md) and the [manual comparison procedure](../.cratis/ai/rules/authoring-skills.md#optional-routing-and-output-evaluation). |
+| Per-skill trigger and output evaluations | Automated evaluation no longer ships. Use the [optional case files](../Evaluations/corpus-v2/README.md) and the [evaluation guidance](../.cratis/ai/skills/cratis-ai-corpus-authoring/references/evaluation.md). |
 
 Update removes obsolete managed files and links recorded in its installation manifest. This includes old `.cratis/ai/prompts/*.prompt.md` files, managed `.claude/prompts` and `.github/prompts` links, and per-prompt links under `.claude/commands/`, `.pi/prompts/`, `.cursor/commands/` and `.opencode/commands/`. It leaves project-owned files alone. Check the dry-run output for the exact paths in your repository.
 
