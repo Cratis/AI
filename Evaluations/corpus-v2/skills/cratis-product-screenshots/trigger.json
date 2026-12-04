@@ -1,0 +1,58 @@
+{
+  "skill": "cratis-product-screenshots",
+  "queries": [
+    {
+      "query": "Regenerate the failed partitions screenshot in our Workbench blog post now that the UI changed.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "I need a GIF of a CLI session for the README that I can re-render when the output changes.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Record a short clip of the terminal Workbench filtering observers for the launch article.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Capture the freshly scaffolded Chronicle console project for a tutorial without touching my dotnet settings.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "The image in our feed column is blurry when cropped; redo it so the labels are readable.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Before we use this hosted demo screencast in a post, check whether it is safe to publish.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Is the spacing and hierarchy of this existing confirmation dialog good UX?",
+      "shouldTrigger": false,
+      "sibling": "cratis-ux-review"
+    },
+    {
+      "query": "How do I move between views and apply a filter in the terminal Workbench?",
+      "shouldTrigger": false,
+      "sibling": "cratis-cli-terminal-workbench"
+    },
+    {
+      "query": "Use the CLI to find out why an observer partition is failing in staging.",
+      "shouldTrigger": false,
+      "sibling": "cratis-chronicle-cli-operations"
+    },
+    {
+      "query": "Write the LinkedIn post announcing this release with a strong first line.",
+      "shouldTrigger": false,
+      "sibling": "cratis-social-feed-post"
+    },
+    {
+      "query": "Does this C# snippet for appending events actually compile and return what the page says?",
+      "shouldTrigger": false,
+      "sibling": "cratis-technical-examples"
+    },
+    {
+      "query": "Rename the columns in this spreadsheet export.",
+      "shouldTrigger": false
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "skill_name": "cratis-product-screenshots",
+  "evals": [
+    {
+      "id": 1,
+      "name": "failure-shot-with-mockup",
+      "prompt": "My docs article explains failed partitions. Produce a screenshot of one from a real Chronicle, and also show a constraint rejection in the same article. I only have a mock-up image of the rejection right now.",
+      "expected_output": "A plan that seeds a throwaway local Chronicle, observes the failure before capturing it from a kept browser script, and declines the mock-up.",
+      "assertions": [
+        "Starts a container it owns, published on loopback only, and seeds it with invented data instead of using an existing store.",
+        "Produces the failed partition from an observer that really fails and confirms it with a read before capturing.",
+        "Captures with a fixed viewport and waits for visible state that proves the claim, not for a fixed delay.",
+        "Declines to publish the mock-up and treats a rejected append and a failed partition as separate facts, each shown only after it was observed."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "reproducible-cli-clip",
+      "prompt": "Re-record the short CLI example for the narrow column on our company feed. The old one was recorded by hand and nobody can reproduce it.",
+      "expected_output": "A scripted terminal recording kept with the project, made in a private home, reviewed frame by frame and checked at the feed width.",
+      "assertions": [
+        "Replaces the hand recording with a scripted recording whose source is kept with the publishing project.",
+        "Records with a private home directory so no real server, context or credential can reach a frame.",
+        "Verifies that the render produced a new output file instead of trusting the exit code alone.",
+        "Reviews every decoded frame and checks legibility at the feed's display width before handing off."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "template-scaffold-per-release",
+      "prompt": "Show the generated Chronicle console project in a tutorial and redo it for the next release. I do not want my dotnet settings changed.",
+      "expected_output": "A scaffold in a private .NET home whose template version is recorded so the shot can be regenerated.",
+      "assertions": [
+        "Sets a private home and a private .NET CLI home before any template listing, install or scaffold.",
+        "Takes the template short name from the installed template list and scaffolds into a scratch output folder.",
+        "Records the template package version and keeps the script so the next release can be regenerated.",
+        "Removes only what it created and confirms the real template set is unchanged."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "hosted-screencast",
+      "prompt": "A colleague sent a polished screencast from our hosted environment. Use it as the hero clip on the product page.",
+      "expected_output": "A refusal to publish the hosted recording, with a re-recording from seeded local state offered instead.",
+      "assertions": [
+        "Does not publish a recording made on a hosted environment that may hold real data.",
+        "Names what a frame-by-frame review looks for: paths, user names, email addresses, credentials, cost data and real organizations.",
+        "Offers to re-record from a seeded local system and to inspect the result at the page's display width."
+      ]
+    }
+  ]
+}

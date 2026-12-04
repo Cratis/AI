@@ -220,7 +220,7 @@ Default to `.md` with Markdown, aside directives and fences; use `.mdx` when a s
 - **`eventmodeling` fence**: show an event-model timeline of screens, commands, events and read models.
 - **Fence `title`**: name a file or terminal context when the reader needs to know where code belongs.
 - **Table**: comparisons and lookups, not reasoning.
-- **Image**: a screenshot or diagram with alt text stating what it shows.
+- **Image**: a screenshot or diagram with alt text stating what it shows. For a screenshot or recording of a Cratis tool, capture it with `cratis-product-screenshots`.
 
 ### Review and evidence
 
