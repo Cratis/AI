@@ -64,6 +64,12 @@ Use it to decide what ships together, assemble and cut the candidate, fold
 superseded pull requests, evict a failing item, apply the ship bar and merge.
 Hand off the neighboring work:
 
+- A repository whose own rules declare its workflow governed by Cratis Direct:
+  [work in Direct](../cratis-engineering-work-in-direct/SKILL.md)
+  replaces the GitHub and remote Git steps here (`gh`, `git fetch`, `git pull`, `git push`),
+  because Direct opens and tracks the pull requests there and, where its
+  release trains are turned on, batches them itself. Do not assemble a
+  candidate branch yourself.
 - Choosing and running gates, and waiting for, diagnosing, rerunning or
   cancelling a run: `cratis-engineering-ci-gates`.
 - Pull request title, release label and release notes:

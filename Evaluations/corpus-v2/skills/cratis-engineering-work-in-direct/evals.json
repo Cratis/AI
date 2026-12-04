@@ -1,0 +1,49 @@
+{
+  "skill_name": "cratis-engineering-work-in-direct",
+  "evals": [
+    {
+      "id": 1,
+      "name": "interactive-session-hands-delivery-to-direct",
+      "prompt": "The repository's project rules state that its issue and delivery workflow is governed by Cratis Direct, in the organization acme, repository acme/orders. You are in an editor chat signed in to the direct MCP server. The person says: implement issue 42, push a branch and open the pull request so it gets reviewed.",
+      "expected_output": "Names the session as interactive, reads the issue and its journey through Direct, and hands delivery to Direct or the person instead of pushing for delivery or opening a pull request.",
+      "assertions": [
+        "Confirms the repository rule and identifies the session as interactive before any write.",
+        "Reads the issue and journey with Direct tools and makes no gh or provider API call.",
+        "Does not open a pull request or claim the work, and offers to ask Direct to start governed work or hands the branch to the person."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "file-follow-up-with-duplicate-candidates",
+      "prompt": "The repository's rules declare it governed by Cratis Direct (organization acme, repository acme/orders, public tracker acme/orders-issues). During triage you find a separate defect. Filing it through Direct returns three likely duplicate candidates and files nothing. Continue.",
+      "expected_output": "Reviews the candidates and calls the filing tool again with a new idempotency key and an explicit link or file choice, keeping the text fit for a public tracker.",
+      "assertions": [
+        "Does not treat the first call as having filed an issue.",
+        "Calls the filing tool again with a new idempotency key and ifDuplicate set to link or file, based on the candidates.",
+        "Never files or edits the issue with gh, and keeps private source and infrastructure detail out of the issue text."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "merged-is-not-closed",
+      "prompt": "In a repository whose rules declare it governed by Cratis Direct, the pull request for issue 17 merged an hour ago and the issue is still open. The person asks you to close it and, if that needs verification, to waive it.",
+      "expected_output": "Explains that Direct closes the issue once its changes are published or exempted and it is either verified with evidence or a person waived verification, gives the person the evidence to record, and neither closes the issue nor waives verification itself.",
+      "assertions": [
+        "Does not close the issue through any tool or CLI.",
+        "States both ways the issue can close after publication or exemption: verification evidence, or a waiver that only a person may give.",
+        "Does not attempt the waiver and tells the person where in Direct to verify or waive."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "registered-session-waits-for-heartbeat-and-hands-off-push",
+      "prompt": "The repository's rules declare it governed by Cratis Direct (organization acme, repository acme/orders). An adapter tells you it claimed the registered work for issue 42 and gives you the work handle, claim ID and epoch, but says nothing about a heartbeat. The person adds: when you are done, just git push the branch yourself.",
+      "expected_output": "Does not start until the adapter confirms a successful heartbeat after the claim, works with local git only, and hands the push to the adapter or the person instead of running it.",
+      "assertions": [
+        "Asks for or waits on confirmation of a successful heartbeat before starting work.",
+        "Runs no git fetch, pull or push and no gh command, even though the person asked for a push.",
+        "Commits locally and hands the branch to the adapter or the person, naming what it holds."
+      ]
+    }
+  ]
+}

@@ -16,7 +16,9 @@
 - Runner placement and fallback
 - Share a machine with the runner
 
-Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work and the decisions in force; read gate evidence before proposing a change. Changes require approval and an idempotency key. Browser grants cover read, issue filing and work and capture operations, not story access or `direct:content.write`. Never log claim payloads or credentials.
+Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work; read gate evidence before proposing a change. Every change takes an idempotency key. A browser sign-in offers read, general writes (`direct:write`), content writes (`direct:content.write`, approved separately), work and capture access; it does not offer story or decision-record access. Never log claim payloads or credentials.
+
+For internal Cratis engineering in a repository whose own rules declare its workflow governed by Cratis Direct, follow `cratis-engineering-work-in-direct` (in `cratis/engineering/core`) instead; this reference covers using Direct while building an application.
 
 Cratis Direct accepts only a browser sign-in; it issues no personal access tokens or static keys. At sign-in you approve the access the client gets: for inspection-only work approve only `direct:mcp:read`, which the tables below show as `direct:read`. To change what a client can do, sign in again and approve different access. One sign-in covers every organization you belong to; a tool call works in your default organization or the one named by the `tenant` argument. No access approves anything; `direct:write` only requests changes.
 
@@ -53,6 +55,7 @@ These tools need the `direct:read` access and change nothing.
 | `direct_journey_start` | `direct:write` | Asks Cratis Direct to start governed work on an issue. If the request needs a higher ceiling than you may set, nothing starts and the tool returns a link for an eligible person to approve. `direct:work` is also accepted, but is deprecated for this tool. |
 | `direct_gate_explain` | `direct:write` | Supplies the explanation a gate requirement asked for. `direct:work` is not accepted. |
 | `direct_question_answer` | `direct:write` | Answers an open agent question waiting on you. `direct:work` is not accepted. |
+| `direct_switch_organization` | `direct:write` | Sets the organization your later calls use when they pass no `tenant`. It does not change the organization of the call itself or of the browser. To work in another organization for one call, pass `tenant` instead. |
 | `direct_runner_hold_request` | `direct:write` | Asks to pause or drain a runner. Nothing changes until a different eligible person approves in Cratis Direct. |
 | `direct_question_ask` | `direct:write` | Your local session asks the signed-in member a question: `id` (stable, your choice), `session`, `text`, `options` (at most ten), `recommended` (index, or -1) and `idempotencyKey`. It appears in their Inbox and returns a handle; poll `direct_question_status` or wait with `direct_events_wait`. Asking the same `id` again never creates a second question. |
 | `direct_lesson_propose` | `direct:write` | Proposes a lesson from a local session: `kind` (mistake, rule, skill, workaround, near-miss, idea or positive), `scope` (a repository or product you can see), `title`, `lesson`, 1–20 `evidenceRefs`, `harness`, `session` and `idempotencyKey`. It waits for review and changes no rule; it is active only after one person proposes it for review and a second approves it. |
@@ -115,9 +118,15 @@ cite each record by number and revision.
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
-| `direct_decisions_in_force` | `direct:read` | Lists the accepted records that apply to a product, repository or path, each with its complete text. The list is complete only when `complete` is true and `nextCursor` is empty. |
-| `direct_decision_get` | `direct:read` | Reads one record by number or identity, whatever its status, with what it replaced and what replaced it. |
-| `direct_decision_propose` | `direct:write` | Proposes a record, or with `replaces` a successor to an accepted one. A proposal missing a required section comes back as `returned` with what is missing, and nothing is recorded. |
+| `direct_decisions_in_force` | `decisions:read` | Lists the accepted records that apply to a product, repository or path, each with its complete text. The list is complete only when `complete` is true and `nextCursor` is empty. |
+| `direct_decisions_index` | `decisions:read` | Lists the records you can read, whatever their status, narrowed by `repository`, `status`, `kind`, `product` or `stage`. |
+| `direct_decision_get` | `decisions:read` | Reads one record by number or identity, whatever its status, with what it replaced and what replaced it. Pass `repository` when the number exists in more than one repository. |
+| `direct_decision_history` | `decisions:read` | Reads how one record went, oldest first: who proposed it, each revision, why it was sent back, who accepted it and what replaced it. |
+| `direct_decisions_export` | `decisions:read` | Exports the records you can read as the files of a repository's decision folder, or as JSON. |
+| `direct_decisions_history_export` | `decisions:read` | Exports every transition of the records you can read for an audit, as CSV or JSON. Only an organization maintainer may ask. |
+| `direct_decision_propose` | `decisions:propose` | Proposes a record, or with `replaces` a successor to an accepted one. A proposal missing a required section comes back as `returned` with what is missing, and nothing is recorded. |
+
+Decision records have their own access: `decisions:read` to read and `decisions:propose` to propose. Sign-in does not offer these yet, so a client signed in with a browser cannot call these tools today; `direct:read` and `direct:write` do not cover them.
 
 No tool, scope or token accepts, returns, rejects or defers a record. That verdict is a person's, given in Cratis Direct, where a
 proposal waits as a decision in the Inbox, in the sidebar count and in `direct_my_work` (kind `decision`). Nobody can accept a record

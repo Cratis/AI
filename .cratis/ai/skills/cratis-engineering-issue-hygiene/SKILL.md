@@ -40,6 +40,7 @@ Use it when issue-linked work starts, at each public event, before filing a foll
 - The PR description and the exact form of its issue references: `cratis-commits-and-pull-requests`.
 - Claims with leases across parallel lanes: `cratis-orchestration-lanes`.
 - Continuing work another person or session started: `cratis-engineering-inherited-work`.
+- Any issue step in a repository whose own rules declare its workflow governed by Cratis Direct: [work in Direct](../cratis-engineering-work-in-direct/SKILL.md) replaces the `gh` and remote Git steps here (reading, claiming, filing, commenting, labeling, closing). The text rules in this skill still apply.
 
 No application SDK is involved; use the same Git and `gh` workflow regardless of the project's language.
 

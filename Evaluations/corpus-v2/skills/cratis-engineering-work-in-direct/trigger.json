@@ -1,0 +1,12 @@
+{
+  "skill": "cratis-engineering-work-in-direct",
+  "queries": [
+    {"query": "This repo's project rules say Cratis Direct governs its issue and delivery workflow. I found a defect while reading the code; get it filed the right way.", "shouldTrigger": true},
+    {"query": "Our rules put this repository under Direct. The fix for the retry issue is merged; can you close the issue now?", "shouldTrigger": true},
+    {"query": "The repository is Direct-governed per its rules. I'm chatting with you in my editor: pick up the pagination issue, push a branch and open the pull request.", "shouldTrigger": true},
+    {"query": "Start work on the open webhook retry issue I linked. Who should be assigned, and do I need a starting comment?", "shouldTrigger": false, "sibling": "cratis-engineering-issue-hygiene"},
+    {"query": "Review my patch PR title, release-note bullets and release-intent labels before opening it.", "shouldTrigger": false, "sibling": "cratis-commits-and-pull-requests"},
+    {"query": "Eight accepted patch PRs are waiting on this repository. Batch them onto one candidate branch and land them together.", "shouldTrigger": false, "sibling": "cratis-engineering-release-trains"},
+    {"query": "Explain how a binary heap keeps its smallest element at the root.", "shouldTrigger": false}
+  ]
+}
