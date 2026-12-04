@@ -91,8 +91,9 @@ could not verify instead of assuming it is ready.
    picked from Media in the capability catalog, or decide on text-only and note why with the
    draft. Done when the asset choice or the text-only note is with the draft.
 4. **Make the asset publishable.** Cratis mark placed for the format, screenshots framed,
-   alt text that carries the idea, captions on video, readable contrast. Done when the post
-   still makes sense with every image removed.
+   alt text that carries the idea, captions on video, readable contrast. Capture or
+   regenerate a screenshot or recording of a Cratis tool with `cratis-product-screenshots`
+   first. Done when the post still makes sense with every image removed.
 5. **Format for the destination.** On plain-text channels, omit Markdown and put blank lines
    only between paragraphs. On Reddit, follow the subreddit's rules and preview any native
    formatting. Keep one line of argument and put any hashtags on the last line. Done when
