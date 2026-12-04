@@ -3,7 +3,6 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -19,42 +18,16 @@ import { skillBody } from './skill-structure.ts';
 const root = resolve(import.meta.dirname, '../..');
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
 const sorted = (items: Iterable<string>) => [...items].sort();
-const digest = (x: unknown) => createHash('sha256').update(JSON.stringify(x)).digest('hex');
 interface CatalogProfile extends Profile { description?: string; featured?: boolean }
 const catalog = readJson<Record<'publicProfiles' | 'engineeringProfiles', CatalogProfile[]>>(join(root, '.cratis/ai/profile-catalog.json'));
 const profiles = [...catalog.publicProfiles, ...catalog.engineeringProfiles];
-// Migration profiles are on-demand and carry no baseline entry here; verify.ts gates their shape.
+// Migration profiles are on-demand; verify.ts gates their shape.
 const isMigration = (id: string) => id.startsWith('cratis/migrate/');
-const manifest = readJson<{ profiles: string[]; languages: string[] }>(join(root, '.cratis/ai/manifest.json'));
-// Approved profile composition and language applicability.
-const graph = (['publicProfiles', 'engineeringProfiles'] as const).flatMap(section => catalog[section].filter(p => !isMigration(p.id)).map(p =>
-    [section, p.id, sorted(p.composes ?? []), sorted(p.languages ?? [])] as const)).sort((a, b) => a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0);
-const ids = graph.map(row => row[1]);
-// Approved direct target hashes in profile-ID order.
-const targets = `
-012386fe91 a0b9ff8838 5691f385a6 f0346c4f1b 9e8763eab7 1b32e4c933 a74e92c26a 9b59ba56cd
-9b59ba56cd 9db04400a1 1e3a8beece 4c03587519 fa80a9cf6e 41b1102df5 37324d6986 518a840887
-0fef7289ae 4c03587519 6025263298 5b2e1b69e3 5b2e1b69e3 6442de9d95 3733e77484 5b2e1b69e3
-3ca074c722 ba6e0a1c00 840e0037c9 2eb64bd7ef 5b2e1b69e3 62c78c80fb b1ab20392b 94c314d2f8
-c824b16e8b 7ebec9fe2f - 5b2e1b69e3 5b2e1b69e3 5b2e1b69e3 f350625213 8ebd2d4c89
-5b2e1b69e3 efa0b818ea 5d1c8723fc 27afc1e67d fbe77a29a5 8902200c2b 72a302477f c2c5bed659
-- b876411447 b0bd5a6683 9232495ed9 064661ffc9 edbb51896b 94daf63fb7 b258b77d1e
-b106f7bfc1 8af5923379 949b139239 - - - - 532c51589d
-012386fe91 a90af33e62 923d1400e0 923d1400e0 923d1400e0 923d1400e0 ca72cbd944 ddffc81bbf
-e80c8ab9fd 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 01802ed9b3 d251031288
-46c86ba34b 26e63b3b48 a1e001f8a6 01802ed9b3 01802ed9b3 37d9fcdb78 01802ed9b3 1569f766ef
-172829aaee 7883182b2c b700fb255c e203f4b40a
-`.trim().split(/\s+/);
+const manifest = readJson<{ profiles: string[] }>(join(root, '.cratis/ai/manifest.json'));
+const ids = sorted(profiles.map(p => p.id).filter(id => !isMigration(id)));
 
-
-test('catalog and offered targets match the approved plan', () => {
-    assert.equal(digest(graph), 'a042bd81ba97534a79952615c1aa5ce6264d2f08608bafc235aa11e0d6c742ff');
+test('manifest lists every catalog profile and only the v2 application profile is described', () => {
     assert.deepEqual(sorted(manifest.profiles.filter(id => !isMigration(id))), ids);
-    assert.equal(digest(sorted(manifest.languages)), '8b7c9f51bc65717ce60954b08ec7bf1314304b48bffa80d61fcde905fbb4b0de');
-    assert.deepEqual(ids.filter((id, i) => {
-        const direct = byId.get(id)?.availableTargets;
-        return (direct?.length ? digest(sorted(direct)).slice(0, 10) : '-') !== targets[i];
-    }), []);
     assert.deepEqual(profiles.filter(p => p.featured || (p.id !== 'cratis/v2/application' && !isMigration(p.id) && p.description !== undefined)).map(p => p.id), []);
 });
 

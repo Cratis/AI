@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { slowestReport } from './slowest-reporter.ts';
-import { affectedSubsets, defaultFullSuiteBudgetSeconds, judgeBudget, collectChangedPaths, main, subsetFiles, subsets } from './test-subsets.ts';
+import { affectedSubsets, defaultFullSuiteBudgetSeconds, judgeBudget, collectChangedPaths, main, mappings, subsetFiles, subsets } from './test-subsets.ts';
 
 describe('test subsets', () => {
     it('should name only spec files that exist, each in one subset', () => {
@@ -17,6 +17,9 @@ describe('test subsets', () => {
                 assert.ok(!seen.has(file), `${file} is in more than one subset`);
                 seen.add(file);
             }
+        }
+        for (const { specs } of mappings) {
+            for (const file of specs ?? []) assert.ok(existsSync(fileURLToPath(new URL(file, import.meta.url))), `${file} does not exist`);
         }
     });
 
@@ -31,10 +34,10 @@ describe('test subsets', () => {
     });
 
     it('should require the full suite for any other path, even beside a mapped one', () => {
-        for (const path of ['Evaluations/skills/x/SKILL.md', '.cratis/ai/rules/general.md', '.cratis/ai/hooks/scripts/hook-lib.sh', 'Source/Verification/verify.ts', 'README.md', 'package.json', '.cratis/ai/agents/a.md']) {
+        for (const path of ['Evaluations/skills/x/SKILL.md', '.cratis/ai/profile-catalog.json', '.cratis/ai/skills/x/scripts/a.sh', '.cratis/ai/hooks/scripts/hook-lib.sh', 'Source/Verification/verify.ts', 'README.md', 'package.json', '.cratis/ai/agents/a.md']) {
             assert.equal(affectedSubsets([path]).full, true, path);
         }
-        assert.equal(affectedSubsets(['.cratis/ai/hooks/scripts/cratis-guard-writes.sh', 'README.md']).full, true);
+        assert.equal(affectedSubsets(['.cratis/ai/skills/x/SKILL.md', 'Source/Verification/verify.ts']).full, true);
     });
 
     function harness(paths: string[], status = 0) {
@@ -44,18 +47,27 @@ describe('test subsets', () => {
     }
 
     it('should execute every spec and propagate the exit status for an unmapped path', () => {
-        const { runs, dependencies } = harness(['.cratis/ai/rules/general.md'], 1);
+        const { runs, dependencies } = harness(['.cratis/ai/profile-catalog.json'], 1);
         assert.equal(main(['affected'], dependencies), 1);
         assert.deepEqual(runs, [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']]);
     });
 
-    it('should run the full suite for Evaluations and rules changes', () => {
-        for (const path of ['Evaluations/skills/x/SKILL.md', '.cratis/ai/rules/general.md']) {
+    const ruleReaders = ['pi-path-guidance.spec.ts', 'pi-rules-context.spec.ts'];
+    const corpusAndAdapters = ['adapters', 'corpus'];
+    for (const { path, subsets, specs = [] } of [
+        { path: '.cratis/ai/skills/x/SKILL.md', subsets: corpusAndAdapters },
+        { path: '.cratis/ai/skills/x/references/usage.md', subsets: corpusAndAdapters },
+        { path: '.cratis/ai/manifest.json', subsets: corpusAndAdapters },
+        { path: '.cratis/ai/rules/general.md', subsets: corpusAndAdapters, specs: ruleReaders },
+        { path: '.cratis/ai/harnesses/copilot/instructions/general.instructions.md', subsets: corpusAndAdapters, specs: ruleReaders },
+        { path: 'Evaluations/corpus-v2/skills/x/trigger.json', subsets: ['corpus'] },
+    ]) {
+        it(`should run only the relevant suites and readers for ${path}`, () => {
             const { runs, dependencies } = harness([path]);
             assert.equal(main(['affected'], dependencies), 0);
-            assert.equal(runs[0].length, 3, path);
-        }
-    });
+            assert.deepEqual(runs, [[...subsets.flatMap(subsetFiles), ...specs]]);
+        });
+    }
 
     it('should run only the hooks subset for a hook-script-only change', () => {
         const { runs, dependencies } = harness(['.cratis/ai/hooks/scripts/cratis-guard-secrets.sh']);
@@ -63,38 +75,45 @@ describe('test subsets', () => {
         assert.deepEqual(runs, [subsetFiles('hooks')]);
     });
 
-    it('should collect committed, staged, unstaged and untracked paths, deduplicated', () => {
-        const calls: string[][] = [];
-        const git = (arguments_: string[]) => {
-            calls.push(arguments_);
-            if (arguments_[0] === 'merge-base') return 'abc123\n';
-            if (arguments_[0] === 'diff') return 'a.md\nb.md\n';
-            return 'b.md\nc.md\n';
+    function fakeGit(diff = '', untracked = '', failingCommand?: string) {
+        const output: Record<string, string> = { 'merge-base': 'abc123\n', diff, 'ls-files': untracked };
+        return ([command]: string[]) => {
+            if (command === failingCommand) throw new Error(`git ${command} failed`);
+            return output[command];
         };
-        assert.deepEqual(collectChangedPaths('origin/main', git), ['a.md', 'b.md', 'c.md']);
-        assert.deepEqual(calls[1], ['diff', '--name-only', 'abc123']);
-        assert.deepEqual(calls[2], ['ls-files', '--others', '--exclude-standard']);
+    }
+
+    it('should collect committed, staged and unstaged paths, deduplicated', () => {
+        assert.deepEqual(collectChangedPaths('origin/main', fakeGit('b.md\na.md\nb.md\n')), ['a.md', 'b.md']);
     });
+
+    function affectedWithGit(git: (arguments_: string[]) => string, status = 0) {
+        const { runs, dependencies } = harness([], status);
+        const exit = main(['affected'], { ...dependencies, changedPaths: base => collectChangedPaths(base, git) });
+        return { runs, exit };
+    }
 
     it('should force the full suite for an uncommitted unmapped change', () => {
-        const git = (arguments_: string[]) => arguments_[0] === 'diff' ? '.cratis/ai/hooks/scripts/cratis-guard-secrets.sh\nRules/x.md\n' : '';
-        const { runs, dependencies } = harness(collectChangedPaths('origin/main', git));
-        assert.equal(main(['affected'], dependencies), 0);
-        assert.equal(runs[0].length, 3);
+        const result = affectedWithGit(fakeGit('.cratis/ai/hooks/scripts/cratis-guard-secrets.sh\nRules/x.md\n'));
+        assert.deepEqual(result, { runs: [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']], exit: 0 });
     });
 
-    it('should select the subset for an untracked mapped file', () => {
-        const git = (arguments_: string[]) => arguments_[0] === 'ls-files' ? '.cratis/ai/hooks/scripts/cratis-guard-secrets.sh\n' : '';
-        const { runs, dependencies } = harness(collectChangedPaths('origin/main', git));
-        assert.equal(main(['affected'], dependencies), 0);
-        assert.deepEqual(runs, [subsetFiles('hooks')]);
-    });
+    for (const path of ['.cratis/ai/skills/x/SKILL.md', 'Source/example.ts']) {
+        it(`should force the full suite when ${path} is untracked`, () => {
+            const result = affectedWithGit(fakeGit('', `${path}\n`));
+            assert.deepEqual(result, { runs: [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']], exit: 0 });
+        });
+    }
+
+    for (const command of ['merge-base', 'diff', 'ls-files']) {
+        it(`should run the full suite and return its status when git ${command} fails`, () => {
+            const result = affectedWithGit(fakeGit('.cratis/ai/skills/x/SKILL.md\n', '', command), 1);
+            assert.deepEqual(result, { runs: [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']], exit: 1 });
+        });
+    }
 
     it('should still run nothing for a clean tree', () => {
-        assert.deepEqual(collectChangedPaths('origin/main', () => ''), []);
-        const { runs, dependencies } = harness([]);
-        assert.equal(main(['affected'], dependencies), 0);
-        assert.deepEqual(runs, []);
+        assert.deepEqual(affectedWithGit(fakeGit()), { runs: [], exit: 0 });
     });
 
     it('should print the slowest specs first, capped at ten', () => {
