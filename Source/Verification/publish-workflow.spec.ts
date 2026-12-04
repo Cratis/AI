@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import { parse } from 'yaml';
+import { affectedSubsets } from './test-subsets.ts';
 
 const workflow = parse(readFileSync(new URL('../../.github/workflows/publish.yml', import.meta.url), 'utf8'));
 const verify = workflow.jobs.verify;
@@ -101,9 +102,34 @@ const corpusPaths = [
     '.cratis/ai/rules/general.md',
     '.cratis/ai/harnesses/copilot/instructions/framework.instructions.md',
     'Evaluations/corpus-v2/skills/x/trigger.json',
-    'Documentation/guide/setup.md',
-    'Documentation/guide/setup.mdx',
-].join('\n');
+];
+const documentationPaths = ['Documentation/guide/setup.md', 'Documentation/guide/setup.mdx'];
+const corpusAndDocumentationDiff = [...corpusPaths, ...documentationPaths].join('\n');
+
+test('should allow only corpus-mapped paths and Markdown documentation to skip .NET verification', () => {
+    const assignment = /^allowlist='([^']+)'$/m.exec(scope?.run ?? '');
+    assert.ok(assignment, 'Scope .NET verification must define an allowlist');
+    const allowlist = new RegExp(assignment[1]);
+
+    for (const path of [
+        ...corpusPaths,
+        '.cratis/ai/profile-catalog.json',
+        '.cratis/ai/skills/x/scripts/a.sh',
+        '.cratis/ai/hooks/scripts/cratis-guard-secrets.sh',
+        'Source/example.cs',
+        'Source/Harness.Setup/setup.ts',
+        'Source/Verification/verify.spec.ts',
+        'Documentation/guide/setup.txt',
+    ]) {
+        assert.equal(allowlist.test(path), affectedSubsets([path]).subsets.includes('corpus'), path);
+    }
+
+    // Markdown under Documentation skips .NET but does not narrow the Pi suite.
+    for (const path of documentationPaths) {
+        assert.equal(allowlist.test(path), true, path);
+        assert.equal(affectedSubsets([path]).full, true, path);
+    }
+});
 
 type EventRun = { step?: WorkflowStep; stub: string; event: string; env?: Record<string, string> };
 
@@ -138,7 +164,7 @@ function dotnetScope({ event, paths, gitStatus = '0' }: { event: string; paths: 
 
 for (const event of ['push', 'workflow_dispatch']) {
     test(`should always run the heavy .NET steps on ${event}`, () => {
-        assert.equal(dotnetScope({ event, paths: corpusPaths }), 'dotnet=true');
+        assert.equal(dotnetScope({ event, paths: corpusAndDocumentationDiff }), 'dotnet=true');
         const heavySteps = (dotnetVerify.steps as WorkflowStep[]).filter(step => step !== scope && !step.uses?.startsWith('actions/checkout@'));
         assert.equal(heavySteps.length, 9);
         for (const step of heavySteps) assert.equal(step.if, "steps.scope.outputs.dotnet == 'true'", step.name);
@@ -146,10 +172,10 @@ for (const event of ['push', 'workflow_dispatch']) {
 }
 
 for (const { name, paths, status, dotnet } of [
-    { name: 'a non-empty corpus and documentation diff', paths: corpusPaths, dotnet: false },
+    { name: 'a non-empty corpus and documentation diff', paths: corpusAndDocumentationDiff, dotnet: false },
     { name: 'an empty diff', paths: '', dotnet: true },
-    { name: 'a failed diff', paths: corpusPaths, status: '1', dotnet: true },
-    { name: 'a mixed diff', paths: `${corpusPaths}\nSource/example.cs`, dotnet: true },
+    { name: 'a failed diff', paths: corpusAndDocumentationDiff, status: '1', dotnet: true },
+    { name: 'a mixed diff', paths: `${corpusAndDocumentationDiff}\nSource/example.cs`, dotnet: true },
     { name: 'a catalog change', paths: '.cratis/ai/profile-catalog.json', dotnet: true },
     { name: 'a skill script change', paths: '.cratis/ai/skills/x/scripts/a.sh', dotnet: true },
 ]) {

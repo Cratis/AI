@@ -112,8 +112,8 @@ describe('test subsets', () => {
         });
     }
 
-    it('should still run nothing for a clean tree', () => {
-        assert.deepEqual(affectedWithGit(fakeGit()), { runs: [], exit: 0 });
+    it('should run the full suite and return its status when the diff is empty', () => {
+        assert.deepEqual(affectedWithGit(fakeGit(), 1), { runs: [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']], exit: 1 });
     });
 
     it('should print the slowest specs first, capped at ten', () => {
