@@ -39,6 +39,7 @@ Use it when another person or another agent session started the work and you mus
 - Resuming a session from its own handoff, or writing a handoff when the work continues elsewhere: `cratis-session-handoff`.
 - Folding several branches or restoring commits and proving nothing was lost: `cratis-engineering-consolidation-guard`.
 - Claiming the issue, posting issue events and closing as authorized: `cratis-engineering-issue-hygiene`.
+- A repository whose own rules declare its workflow governed by Cratis Direct: [work in Direct](../cratis-engineering-work-in-direct/SKILL.md) replaces the GitHub and remote Git steps here (`gh`, `git fetch`, `git pull`, `git push`), including Fetch before you compare: judge from the checkout as it is and ask the person to fetch when it is stale.
 - Scheduling the review of the delta after your changes: `cratis-engineering-review-rounds`.
 - Commits, the pull request description and the release label: `cratis-commits-and-pull-requests`.
 - Matching local checks to CI: `cratis-engineering-ci-gates`.

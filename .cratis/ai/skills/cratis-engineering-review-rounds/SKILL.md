@@ -53,6 +53,10 @@ Use it to decide whether review is required and how deep, to dispatch a
 reviewer, to process findings and to plan the next round. Hand off instead:
 
 - Deciding what is a finding in code: `cratis-code-review`.
+- A repository whose own rules declare its workflow governed by Cratis Direct:
+  [work in Direct](../cratis-engineering-work-in-direct/SKILL.md)
+  replaces the GitHub and remote Git steps here (`gh`, `git fetch`, `git pull`, `git push`), because Direct asks for and tracks review of
+  the pull request there.
 - The security lens: `cratis-security-review`.
 - Query, replay, payload or render cost: `cratis-performance-review`.
 - Assembling a release candidate: `cratis-engineering-release-trains` (its glue

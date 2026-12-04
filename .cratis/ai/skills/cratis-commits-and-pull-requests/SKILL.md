@@ -35,6 +35,7 @@ Loading this skill grants no permission to commit, push, publish, merge or chang
 - Release notes, migration guidance or announcements beyond one pull request, or repairing published notes: `cratis-release-notes`.
 - Folding several finished branches into one release candidate: `cratis-engineering-release-trains`.
 - Waiting for or diagnosing the CI run of a pushed head: `cratis-engineering-ci-gates`.
+- Pushing for delivery, or opening, editing or merging a pull request, in a repository whose own rules declare its workflow governed by Cratis Direct: `cratis-engineering-work-in-direct` (in `cratis/engineering/core`) replaces every `gh`, `git fetch`, `git pull` and `git push` step here, because Direct opens and tracks that pull request and Git is local only there. Commit rules still apply.
 
 ## How the checks behave
 
@@ -74,7 +75,7 @@ For label repair and concurrent-tag retries, read [Release labels and publicatio
 ## Default path
 
 1. Read the diff; stage named paths for one logical, buildable unit and review `git diff --cached`. Before running affected checks, make the working-tree inputs match the index, including affected dependencies, build inputs and fixtures. Commit with an imperative subject only when exactly those inputs passed.
-2. If authorized to deliver, check for an open train in the target repository first. Join it through `cratis-engineering-release-trains` instead of opening a competing pull request; only a documented train exception allows a split. The orchestrator owns opening the verified train.
+2. If authorized to deliver and the repository's rules do not declare its workflow governed by Cratis Direct (if they do, stop here and use `cratis-engineering-work-in-direct`), check for an open train in the target repository first. Join it through `cratis-engineering-release-trains` instead of opening a competing pull request; only a documented train exception allows a split. The orchestrator owns opening the verified train.
 3. Fetch the actual target with `git fetch <target-remote> <target-branch>`. On success, run `git merge --no-ff FETCH_HEAD` before another fetch. Run applicable local gates on the final state; push only the verified state, when authorized.
 4. In the ignored `.ai-work` folder, write `pr-body.md` and `pr-notes.md` before submitting; use their literal paths for `<pr-body>` and `<review-notes>`. Choose one label by consumer impact. Where Cratis policy applies, run `node .cratis/ai/hooks/scripts/cratis-check-pr.mjs --body-file <pr-body> --label <label> --strict` from the root; pass `--base <branch>` for a non-default target. Exit `0` passes preflight, not CI.
 5. The orchestrator opens once with `gh pr create --title "<title>" --body-file <pr-body> --label <label> --assignee @me`; pass `--base <branch>` if needed. Immediately post `gh pr comment <number> --body-file <review-notes>`, even for `no-release`.
@@ -92,7 +93,7 @@ Example names are illustrative.
 - A new commit — correct the previous commit; never amend.
 - `git revert <sha>` — undo a change that has been delivered or shared.
 - `git push` of new commits — update a pushed branch; never force.
-- `gh pr merge --merge` — land a pull request when authorized; if the repository only allows squash merging, report it instead of working around it.
+- `gh pr merge --merge` — land a pull request when authorized, never in a repository whose rules declare its workflow governed by Cratis Direct; if the repository only allows squash merging, report it instead of working around it.
 - `git worktree add <path> <branch>` — work on two things at once, outside the repository tree, instead of switching one checkout.
 - `git merge-base --is-ancestor <sha> <delivery-ref>` and inspect the ref's content — confirm each commit and its intended effect survived.
 - `git reflog`, then `git tag` and `git cherry-pick` — recover a commit missing from the branch; tag it first if otherwise unreachable.
