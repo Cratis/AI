@@ -3,6 +3,7 @@
 ## Contents
 
 - Packages and imports
+- What each spec proves
 - Runner and structure
 - View-model spec
 - Command results
@@ -36,6 +37,49 @@ Use this reference for the React frontend regardless of the backend SDK; a React
 | `Dialogs`, `IDialogs`, `BusyIndicator` | `@cratis/arc.react.mvvm/dialogs` |
 | `Navigation`, `INavigation`, `ILocalStorage` | `@cratis/arc.react.mvvm/browser` |
 | `MVVM`, `IHandleProps`, `IHandleParams`, `IHandleQueryParams`, `IPropsChanged`, `IViewModelDetached` | `@cratis/arc.react.mvvm` |
+
+## What each spec proves
+
+Default: a view-model spec with the proxy methods stubbed. Pick another row only for the promise in its second column.
+
+| Spec | Proves | Does not prove |
+| --- | --- | --- |
+| View model with `execute`, `perform` or `subscribe` stubbed | What the screen keeps, closes, navigates to, publishes or shows for that result | That the server returns that result, that the rule behind a refusal exists, local validation, the request |
+| `validateClientSide()` on a real generated proxy | Which drafts are refused before any request | Server-only rules, or how the screen displays the failure |
+| Real `execute` against a stubbed `fetch` | Local validation ahead of the request, the request itself, the change-tracking reset | Anything about the server: the envelope is the spec's own text |
+| Static markup | The initial app-owned markup | Effects, state updates and event handling, which never run |
+| Mounted component under the DOM test environment | Provider-driven gating, routing and the DOM events the component handles | Layout, native Tab order, held keys, and live command-to-row delivery |
+
+Combinations to avoid:
+
+- **A canned refusal as proof of a rule.** A stubbed `execute` or `fetch` that answers "not certified" proves the screen's reaction, not the rule. The rule is proven in a backend spec (`cratis-specifications-exercise-backend`, or `cratis-arc-testing-typescript` for an Arc Node server).
+- **`validate()` or an unstubbed `execute()` in a suite with no backend.** Both send a request for every draft the local checks accept.
+- **The same case at two layers.** Mount only for what the view-model spec cannot show.
+- **A status code as a result.** For command calls and query `perform()`, model unauthorized outcomes with a complete result envelope containing `isAuthorized: false` and `isSuccess: false`, not a bare `401` or `403`. Polling subscriptions are different: they recognize those statuses and can synthesize an unauthorized result. Commands special-case `404`; queries using Auto can retry `405` or `501` with GET. Build the unauthorized result with the envelope helper in Command results.
+
+### Client validation in a UI spec
+
+Use a real proxy and the synchronous call; nothing is stubbed and nothing is sent. This proxy carries a mirrored `notEmpty()` rule for `name`:
+
+```ts
+const command = new RegisterInspector();
+command.name = 'Kari Nordmann';
+command.validateClientSide().isValid.should.be.true;
+
+command.name = '';
+
+const result = command.validateClientSide();
+result.isValid.should.be.false;
+result.validationResults.flatMap(_ => _.members).should.contain('name');
+```
+
+- `validateClientSide()` runs the generated rules, then the required-property check, and returns a `CommandResult` synchronously.
+- `await command.validate()` runs the same local steps and returns without a request only when one of them blocks. For a draft they accept, it POSTs to the command's route with `/validate` appended. It is the wrong call for a spec that must pass with no backend.
+- The required-property check refuses only `null` and `undefined`. A cleared text field holds `''`, which passes it; `''` is refused only when the proxy carries a mirrored rule such as `notEmpty()`. Spec the cleared field and the never-set field as separate cases when both matter.
+- `command.validation.validate(command)` runs the rules alone, without the required-property check. Do not use it in place of `validateClientSide()`.
+- Rules that need the server (`Must`, `MustAsync`, `When`, `Unless`, custom validators, anything that reads state) are not on the proxy. For those, the UI spec stubs `execute` to resolve `CommandResult.validationFailed([...])` and proves only what the screen does next.
+
+The result shape, the severity behaviour and the full list of what is mirrored are in `cratis-specifications-test-typescript-behavior`, Generated command client validation.
 
 ## Runner and structure
 
@@ -298,7 +342,7 @@ export const commandResult = (overrides: Partial<CommandEnvelope>, responseType:
 - `severity` is a `ValidationResultSeverity`: `Unknown`, `Information`, `Warning` or `Error`.
 - `members` names the fields. A command form attributes a result to a field when a member equals the property name exactly (case-sensitive) or is a dotted path that starts with it (`startsAt.Value`).
 - `reason` defaults to `ValidationResultReason.Rule`. The others are `ConcurrencyViolation`, `ConstraintViolation`, `ValidatorFailed`, `DependencyUnavailable`, `MalformedRequest` and `FrameworkFailure`. `ValidationResultReasonDetail.Required` marks a missing required value.
-- Warning-confirmation flows: `execute(allowedSeverity?, ignoreWarnings?)`. Without arguments only `Error` blocks on the client. A proxy generated for a command that declares a blocking severity sets `blockOnValidationSeverity`; client results at or above it then block whatever the caller allows. Assert that the re-submit passed `ValidationResultSeverity.Warning` or `ignoreWarnings` `true` (`context.execute.secondCall.args`).
+- Warning-confirmation flows: `execute(allowedSeverity?, ignoreWarnings?)`. Without a declared blocking severity and with default caller options, only `Error` blocks locally. With a declared floor, findings at or above it and `Unknown` block; caller options cannot weaken that floor. `validateClientSide()` lists advisory findings without marking the draft invalid. Assert that the re-submit passed `ValidationResultSeverity.Warning` or `ignoreWarnings` `true` (`context.execute.secondCall.args`).
 
 What you give up by stubbing `execute`: the real `execute` first runs the command's client rules and required-property checks. If either fails, it returns a validation failure without sending a request; a missing required property gets the message `<name> is required` with the property as its member. On success it also resets the change-tracking baseline (`hasChanges`). To prove either behaviour, keep the real `execute` and stub `fetch` (see Isolation and reset), or call `validateClientSide()`, which returns the client result synchronously. The other command members you can drive or assert are `validate()`, `clear()`, `setInitialValues(values)`, `setInitialValuesFromCurrentValues()`, `revertChanges()`, `hasChanges` and `onPropertyChanged(callback, thisArg)`.
 
