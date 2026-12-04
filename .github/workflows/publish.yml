@@ -39,6 +39,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Setup .NET
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
@@ -112,9 +114,13 @@ jobs:
             exit 1
           fi
 
+      # Push and manual runs keep the full suite before release.
       - name: Test Pi package behavior
+        env:
+          EVENT: ${{ github.event_name }}
         run: |
-          yarn workspace @cratis/ai-verification run test
+          if [ "$EVENT" = pull_request ]; then yarn workspace @cratis/ai-verification run test:affected HEAD^1
+          else yarn workspace @cratis/ai-verification run test; fi
 
       - name: Verify Pi package contents
         run: |
@@ -168,8 +174,30 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Scope .NET verification
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          dotnet=true
+          # Match the affected-suite corpus allowlist plus documentation. Check both sides of renames.
+          allowlist='^(\.cratis/ai/(skills/[^/]+/(SKILL\.md|references/[^/]+\.md)|manifest\.json|(rules|harnesses/copilot/instructions)/[^/]+\.md)|Evaluations/corpus-v2/skills/[^/]+/[^/]+\.json|Documentation/.+\.mdx?)$'
+          if [ "$EVENT" = pull_request ] && paths=$(git diff --name-only --no-renames HEAD^1 HEAD --) && [ -n "$paths" ]; then
+            dotnet=false
+            while IFS= read -r path; do
+              if [[ ! "$path" =~ $allowlist ]]; then
+                dotnet=true
+                break
+              fi
+            done <<< "$paths"
+          fi
+          echo "dotnet=$dotnet" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
+        if: steps.scope.outputs.dotnet == 'true'
         uses: actions/setup-dotnet@a98b56852c35b8e3190ac28c8c2271da59106c68 # v6.0.0
         with:
           dotnet-version: |
@@ -177,27 +205,35 @@ jobs:
             11.0.100
 
       - name: Restore
+        if: steps.scope.outputs.dotnet == 'true'
         run: dotnet restore Cratis.AI.slnx
 
       - name: Build Debug
+        if: steps.scope.outputs.dotnet == 'true'
         run: dotnet build Cratis.AI.slnx --configuration Debug --no-restore -p:CratisProxiesOutputPath=
 
       - name: Build Release
+        if: steps.scope.outputs.dotnet == 'true'
         run: dotnet build Cratis.AI.slnx --configuration Release --no-restore -p:CratisProxiesOutputPath=
 
       - name: Run specs
+        if: steps.scope.outputs.dotnet == 'true'
         run: Source/Cratis.AI.Specs/bin/Debug/net10.0/Cratis.AI.Specs
 
       - name: Run specs (net11.0)
+        if: steps.scope.outputs.dotnet == 'true'
         run: Source/Cratis.AI.Specs/bin/Debug/net11.0/Cratis.AI.Specs
 
       - name: Run reverse proxy specs
+        if: steps.scope.outputs.dotnet == 'true'
         run: Source/Cratis.AI.ReverseProxy.Specs/bin/Debug/net10.0/Cratis.AI.ReverseProxy.Specs
 
       - name: Run reverse proxy specs (net11.0)
+        if: steps.scope.outputs.dotnet == 'true'
         run: Source/Cratis.AI.ReverseProxy.Specs/bin/Debug/net11.0/Cratis.AI.ReverseProxy.Specs
 
       - name: Verify restricted workers cannot read the shared cache sentinel
+        if: steps.scope.outputs.dotnet == 'true'
         run: dotnet run --project Source/WorkerCacheFixture/WorkerCacheFixture.csproj --configuration Release -p:CratisProxiesOutputPath= -warnaserror
 
   release:

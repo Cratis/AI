@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-/** Named, fast subsets for iteration. The full `test` script stays the CI and final gate. */
+/** Named, fast subsets for iteration; full on push/dispatch; PRs run `affected`. */
 export const subsets: Record<string, string[]> = {
     hooks: ['guard-pr-body', 'guard-pr-body-hook', 'guard-pr-body-policy', 'guard-secrets', 'guard-routine-corpus', 'guard-store-mutations', 'guard-writes', 'guard-protected-paths', 'guard-shell-writes', 'guard-shell-writes-reads', 'guard-shell-writes-destructive', 'guard-shell-writes-repair', 'hook-wiring', 'codex-hooks', 'pi-hook-corpus-selection', 'pi-mcp-bridge', 'pi-quality-gate', 'pi-quality-gate-lifecycle', 'pi-quality-gate-bounded', 'pi-quality-gate-fingerprint', 'quality-gates', 'spec-runner', 'cleanup-worktrees', 'check-pr-callers', 'hook-pipefail-grep'],
     adapters: ['harness-setup', 'harness-loading', 'pi-plugin', 'plugin-manifest', 'pi-mcp-configuration', 'pi-mcp-servers', 'pi-mcp-transport', 'mcp-servers'],
@@ -18,17 +18,26 @@ export const subsets: Record<string, string[]> = {
 /** Spec files that may be absent on a branch; they are skipped when missing. */
 const optionalSpecs = new Set(['check-pr-callers.spec.ts']);
 
-export type Mapping = { pattern: RegExp; subsets: string[] };
+export type Mapping = { pattern: RegExp; subsets: string[]; specs?: string[] };
 
 /**
- * Deny-by-default allowlist. A path selects a subset only when every spec that reads it is in that subset
+ * Deny-by-default allowlist. A path narrows the suite only when all specs that read it are selected
  * (verified by grepping the specs for the path); any other path needs the full suite.
  */
 export const mappings: Mapping[] = [
     // Read only by guard-*, codex-hooks, hook-wiring, cleanup-worktrees specs, all in `hooks`.
     { pattern: /^\.cratis\/ai\/hooks\/scripts\/(cratis-guard-(writes|shell-writes|secrets|pr-body|store-mutations)\.sh|cratis-check-pr\.mjs|cratis-store-mutations\.json|cratis-cleanup-worktrees\.sh)$/, subsets: ['hooks'] },
     // Imported only by harness-loading and harness-setup specs, all in `adapters`.
-    { pattern: /^Source\/Harness\.Setup\/[^/]+\.ts$/, subsets: ['adapters'] }
+    { pattern: /^Source\/Harness\.Setup\/[^/]+\.ts$/, subsets: ['adapters'] },
+    { pattern: /^\.cratis\/ai\/skills\/[^/]+\/(SKILL\.md|references\/[^/]+\.md)$/, subsets: ['corpus', 'adapters'] },
+    // profile-catalog.json stays unmapped: pi-mcp-bridge in `hooks` reads it.
+    { pattern: /^\.cratis\/ai\/manifest\.json$/, subsets: ['corpus', 'adapters'] },
+    {
+        pattern: /^\.cratis\/ai\/(rules|harnesses\/copilot\/instructions)\/[^/]+\.md$/,
+        subsets: ['corpus', 'adapters'],
+        specs: ['pi-path-guidance.spec.ts', 'pi-rules-context.spec.ts']
+    },
+    { pattern: /^Evaluations\/corpus-v2\/skills\/[^/]+\/[^/]+\.json$/, subsets: ['corpus'] }
 ];
 
 /** A changed spec runs itself; every other unmapped path means the full suite. */
@@ -40,8 +49,10 @@ export function affectedSubsets(paths: string[]): { subsets: string[]; specs: st
         const spec = /^Source\/Verification\/([^/]+\.spec\.ts)$/.exec(path);
         if (spec) { specs.add(spec[1]); continue; }
         const mapping = mappings.find(candidate => candidate.pattern.test(path));
-        if (mapping) mapping.subsets.forEach(name => names.add(name));
-        else full = true;
+        if (mapping) {
+            mapping.subsets.forEach(name => names.add(name));
+            mapping.specs?.forEach(file => specs.add(file));
+        } else full = true;
     }
     return { subsets: [...names].sort(), specs: [...specs].sort(), full };
 }
@@ -115,12 +126,14 @@ function runGit(arguments_: string[]): string {
     return result.stdout;
 }
 
-/** Committed, staged, unstaged and untracked changes since the merge base with `base`, deduplicated. */
+/** Committed, staged and unstaged paths since the merge base with `base`. Untracked files prevent narrowing. */
 export function collectChangedPaths(base: string, git: Git): string[] {
     const mergeBase = git(['merge-base', base, 'HEAD']).trim();
-    const tracked = git(['diff', '--name-only', mergeBase]).split('\n');
-    const untracked = git(['ls-files', '--others', '--exclude-standard']).split('\n');
-    return [...new Set([...tracked, ...untracked].filter(Boolean))].sort();
+    if (!mergeBase) throw new Error('No merge base found.');
+    const tracked = git(['diff', '--name-only', '--no-renames', mergeBase, '--']).split('\n');
+    const [untracked] = git(['ls-files', '--others', '--exclude-standard']).split('\n');
+    if (untracked) throw new Error(`Untracked file: ${untracked}`);
+    return [...new Set(tracked.filter(Boolean))].sort();
 }
 
 const systemDependencies: Dependencies = {
@@ -130,18 +143,27 @@ const systemDependencies: Dependencies = {
     log: message => console.log(message)
 };
 
+function runAffectedSuite(base: string, dependencies: Dependencies): number {
+    let paths: string[];
+    try {
+        paths = dependencies.changedPaths(base);
+    } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        dependencies.log(`Could not narrow the affected suite: ${reason} Running the full suite.`);
+        return runFullSuite(dependencies);
+    }
+    if (!paths.length) { dependencies.log('No changed paths; nothing to run. The full suite is still the final gate.'); return 0; }
+    const affected = affectedSubsets(paths);
+    if (affected.full) { dependencies.log('A changed path is not on the narrow subset allowlist; running the full suite.'); return runFullSuite(dependencies); }
+    dependencies.log(`Affected subsets: ${affected.subsets.join(', ') || '(none)'}${affected.specs.length ? `; changed specs: ${affected.specs.join(', ')}` : ''}`);
+    return dependencies.run([...new Set([...affected.subsets.flatMap(subsetFiles), ...affected.specs])]);
+}
+
 /** Returns the process exit status. `affected` runs the full suite unless a narrower subset is proven. */
 export function main(arguments_: string[], dependencies: Dependencies = systemDependencies): number {
     const [mode, base = 'origin/main'] = arguments_;
     try {
-        if (mode === 'affected') {
-            const paths = dependencies.changedPaths(base);
-            if (!paths.length) { dependencies.log('No changed paths; nothing to run. The full suite is still the final gate.'); return 0; }
-            const affected = affectedSubsets(paths);
-            if (affected.full) { dependencies.log('A changed path is not on the narrow subset allowlist; running the full suite.'); return runFullSuite(dependencies); }
-            dependencies.log(`Affected subsets: ${affected.subsets.join(', ') || '(none)'}${affected.specs.length ? `; changed specs: ${affected.specs.join(', ')}` : ''}`);
-            return dependencies.run([...new Set([...affected.subsets.flatMap(subsetFiles), ...affected.specs])]);
-        }
+        if (mode === 'affected') return runAffectedSuite(base, dependencies);
         if (mode === 'full') return runFullSuite(dependencies);
         if (mode === 'unassigned') { dependencies.log(unassignedSpecs(dependencies.allSpecs()).join('\n')); return 0; }
         return dependencies.run(subsetFiles(mode ?? ''));

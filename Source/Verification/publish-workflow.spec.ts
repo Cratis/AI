@@ -20,7 +20,7 @@ const releaseCheck = confirmation.steps.find((step: { name: string }) => step.na
 const publishingJobs = Object.entries(workflow.jobs)
     .filter(([name, job]) => name !== 'release-confirmed' && (job as { if?: string }).if === "needs.release.outputs.publish == 'true'");
 
-type WorkflowStep = { run?: string; uses?: string; with?: Record<string, string>; env?: Record<string, string>; if?: string };
+type WorkflowStep = { id?: string; name?: string; run?: string; uses?: string; with?: Record<string, unknown>; env?: Record<string, string>; if?: string };
 const installCommand = 'corepack enable && yarn install --immutable';
 const cacheOptions = {
     path: '.yarn/cache',
@@ -52,7 +52,7 @@ for (const [workflowName, document] of Object.entries(cachedWorkflows)) {
         });
 
         test(`should allow only trusted default-branch cache writers in ${workflowName}/${jobName}`, () => {
-            assert.ok(cache.with?.mode);
+            assert.ok(typeof cache.with?.mode === 'string');
             for (const defaultBranch of ['main', 'trunk']) {
                 for (const event of ['push', 'schedule', 'workflow_dispatch', 'pull_request', 'pull_request_target', 'repository_dispatch', 'release']) {
                     for (const ref of [`refs/heads/${defaultBranch}`, 'refs/heads/feature', 'refs/pull/1/merge']) {
@@ -82,6 +82,87 @@ function allowsEvent(condition: string | undefined, event: string): boolean {
 for (const [name, job] of [['verify', verify], ['dotnet-verify', dotnetVerify]] as const) {
     test(`should run ${name} for every workflow event`, () => {
         assert.equal(job.if, undefined);
+    });
+
+    test(`should check out the merge ref and reach its base parent in ${name}`, () => {
+        const checkout = (job.steps as WorkflowStep[]).find(step => step.uses?.startsWith('actions/checkout@'));
+        assert.equal(checkout?.with?.['fetch-depth'], 2);
+        assert.equal(checkout?.with?.ref, undefined);
+        assert.equal(checkout?.if, undefined);
+    });
+}
+
+const scope = (dotnetVerify.steps as WorkflowStep[]).find(step => step.id === 'scope');
+const piTests = (verify.steps as WorkflowStep[]).find(step => step.name === 'Test Pi package behavior');
+const corpusPaths = [
+    '.cratis/ai/skills/x/SKILL.md',
+    '.cratis/ai/skills/x/references/usage.md',
+    '.cratis/ai/manifest.json',
+    '.cratis/ai/rules/general.md',
+    '.cratis/ai/harnesses/copilot/instructions/framework.instructions.md',
+    'Evaluations/corpus-v2/skills/x/trigger.json',
+    'Documentation/guide/setup.md',
+    'Documentation/guide/setup.mdx',
+].join('\n');
+
+type EventRun = { step?: WorkflowStep; stub: string; event: string; env?: Record<string, string> };
+
+function runWithEvent({ step, stub, event, env }: EventRun) {
+    assert.ok(step?.run);
+    assert.equal(step.if, undefined);
+    assert.equal(step.env?.EVENT, '${{ github.event_name }}');
+    const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail'], {
+        input: `${stub}\n${step.run}`, encoding: 'utf8', env: { PATH: process.env.PATH, EVENT: event, ...env },
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    return result.stdout.trim();
+}
+
+function dotnetScope({ event, paths, gitStatus = '0' }: { event: string; paths: string; gitStatus?: string }) {
+    const git = `git() {
+        [ "$*" = 'diff --name-only --no-renames HEAD^1 HEAD --' ] || return 2
+        printf '%s\\n' "$DIFF_PATHS"
+        return "$GIT_STATUS"
+    }`;
+    const directory = mkdtempSync(join(tmpdir(), 'dotnet-scope-'));
+    const output = join(directory, 'output');
+    try {
+        writeFileSync(output, '');
+        runWithEvent({ step: scope, stub: git, event, env: { DIFF_PATHS: paths, GIT_STATUS: gitStatus, GITHUB_OUTPUT: output } });
+        return readFileSync(output, 'utf8').trim();
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+for (const event of ['push', 'workflow_dispatch']) {
+    test(`should always run the heavy .NET steps on ${event}`, () => {
+        assert.equal(dotnetScope({ event, paths: corpusPaths }), 'dotnet=true');
+        const heavySteps = (dotnetVerify.steps as WorkflowStep[]).filter(step => step !== scope && !step.uses?.startsWith('actions/checkout@'));
+        assert.equal(heavySteps.length, 9);
+        for (const step of heavySteps) assert.equal(step.if, "steps.scope.outputs.dotnet == 'true'", step.name);
+    });
+}
+
+for (const { name, paths, status, dotnet } of [
+    { name: 'a non-empty corpus and documentation diff', paths: corpusPaths, dotnet: false },
+    { name: 'an empty diff', paths: '', dotnet: true },
+    { name: 'a failed diff', paths: corpusPaths, status: '1', dotnet: true },
+    { name: 'a mixed diff', paths: `${corpusPaths}\nSource/example.cs`, dotnet: true },
+    { name: 'a catalog change', paths: '.cratis/ai/profile-catalog.json', dotnet: true },
+    { name: 'a skill script change', paths: '.cratis/ai/skills/x/scripts/a.sh', dotnet: true },
+]) {
+    test(`should set dotnet=${dotnet} for ${name} on pull requests`, () => {
+        assert.equal(dotnetScope({ event: 'pull_request', paths, gitStatus: status }), `dotnet=${dotnet}`);
+    });
+}
+
+for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
+    test(`should run the expected Pi suite on ${event}`, () => {
+        const args = runWithEvent({ step: piTests, stub: `yarn() { printf '%s\\n' "$@"; }`, event }).split('\n');
+        const suite = event === 'pull_request' ? ['test:affected', 'HEAD^1'] : ['test'];
+        assert.deepEqual(args, ['workspace', '@cratis/ai-verification', 'run', ...suite]);
     });
 }
 
