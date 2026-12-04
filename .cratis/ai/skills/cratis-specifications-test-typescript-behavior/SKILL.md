@@ -9,6 +9,7 @@ description: Use when writing or repairing an isolated TypeScript spec for a cal
 
 - What an isolated spec is
 - Choose the boundary
+- What each spec proves
 - How a given context behaves
 - Default path
 - Capability catalog
@@ -33,6 +34,26 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | A mounted screen that responds to input, navigates or survives a refusal | `cratis-specifications-test-application-ui` |
 
 A direct call bypasses Arc's pipeline. Cover the decision's branches directly and prove the wiring at the pipeline layer, not the same rule at both layers. Skip getters, forwarding, and other trivial code with no consequential behavior of its own.
+
+## What each spec proves
+
+Default: call the behavior directly with explicit inputs. Reach for the other rows only when the promise is the one named in their first column.
+
+| Spec | Proves | Does not prove |
+| --- | --- | --- |
+| Direct call of a function, view model or handler | The decision for those inputs | Validation, authorization, binding or encoding around it |
+| `validateClientSide()` on a real generated command proxy | Which drafts the browser refuses before any request | That the server accepts the draft, or any rule that exists only on the server |
+| Real proxy call against a stubbed `fetch` | The request the proxy sends, and how the caller treats the envelope the stub returns | That a server would return that envelope: the rule, status code, authorization and route are the stub's invention |
+| Stubbed proxy method (execute, perform, subscribe) | What the caller does with that result | Local validation, the request and change tracking, which the stub skips |
+
+Do not combine them into a false proof:
+
+- A canned refusal from a stubbed `fetch` or a stubbed proxy method is not evidence that the rule exists. Prove the rule where it runs.
+- The proxy's asynchronous validate and its execute reach the server for every draft the local rules accept. Neither belongs in a spec that must pass with no backend unless `fetch` is stubbed.
+- A stubbed `fetch` does not feed an observable query's subscription over a socket or event source. Stub the subscription.
+- Do not assert the same rule at two layers. The client mirror gets one case per rule the screen depends on; the server rule is proven once in the pipeline.
+
+See Generated command client validation and Proxies against a stubbed fetch in your language reference for the exact calls, what the client reads from a response, and the members that do not exist.
 
 ## How a given context behaves
 

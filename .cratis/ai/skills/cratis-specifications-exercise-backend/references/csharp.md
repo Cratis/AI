@@ -75,13 +75,35 @@ Every scenario here runs in process. None of them proves observer delivery, stor
 
 | Scenario | It does not prove | Do not combine |
 | --- | --- | --- |
-| `CommandScenario` | That a query or subscription sees what the command appended. That needs a query scenario sharing its services and context: [csharp-query-scenario.md](csharp-query-scenario.md). | Seeds in two places for one fact. In default mode `Given` supplies injected read-model state and `EventScenario.Given` supplies log history. |
-| `QueryScenario` | Anything about a command scenario created independently: the two have separate state, so waiting for the next emission times out. | The same event seeded through both `commands.Given` and `queries.Given` once the scenarios are shared: they write to one seed store and the observation folds both copies. Seed each event once. |
+| `CommandScenario` | That a query or subscription sees what the command appended. That needs a query scenario sharing its services and context: [csharp-query-scenario.md](csharp-query-scenario.md). | One fact seeded through both `Given` and `EventScenario.Given`, or `EventScenario` at all in decision mode, where it throws. Decide the mode first: [csharp-command-results.md](csharp-command-results.md). |
+| `QueryScenario` | Anything about a command scenario created independently: the two have separate state, so waiting for the next emission times out. A query whose method calls `IReadModels.GetInstances<T>()`: the result fails with a message containing "not available in test scenarios", whatever was seeded. Prove that query against a running kernel. | The same event seeded through both `commands.Given` and `queries.Given` once the scenarios are shared: they write to one seed store and the observation folds both copies. Seed each event once. |
 | `EventScenario` | That a projection, reducer or reactor was delivered the event by an observer. `ReadModels` folds the scenario's own log on each read. | Appends through `Defaults.Instance.EventStore` or another store: that is a different log, which this scenario's `ReadModels` never reads. |
 | `ReadModelScenario` | Collection reads and subscriptions. It collects its input instead of appending it to a log, so its `ReadModels` serves only `GetInstanceById` for seeded instances. | `ReadModels.GetInstances` or `ReadModels.Observe` expecting the scenario's output: `Observe` throws `ReadModelCannotBeObserved` and `GetInstances` needs a running Chronicle. Assert through `Instance`, `Instances` or `InstanceForEventSourceId`. Hand code that enumerates or observes through `IReadModels` the `ReadModels` of an `EventScenario` instead ([csharp-events.md](csharp-events.md)). |
 | `ReactorScenario` | That anything was sent, appended or executed. The default recorder records what the reactor returned; it does not append events, execute commands or call a registered `IReactorSideEffectHandler`. | An assertion on a gateway or a substitute behind a side-effect handler after a default-recorder run: it was never called. Assert `Produced` or `ShouldHaveProduced<T>`, and prove the effect in a spec of the handler or against a running kernel. |
 
 A reactor that returns a custom type still needs an `IReactorSideEffectHandler` claiming that type registered in `scenario.Services`; without one, the scenario throws `InvalidReactorHandlerReturnType`. The registration only makes the return type legal: the recorder keeps the value and the handler does not handle it.
+
+### Members each scenario has
+
+Use only these. A member a neighbouring scenario has is not implied here: writing it is a compile error, not a setup error.
+
+| Scenario | Arrange and act | Read and assert | It has no |
+| --- | --- | --- | --- |
+| `CommandScenario<TCommand>` | `Given`, `WithClaims`, `WithPrincipal`, `Unauthenticated`, `Tenant`, `Clock`, `PinGeneratedValue`, `Services`, `Execute`, `Validate` | The returned `CommandResult`, `LastResult`, `AppendedEvents`, `EventLog`, `ShouldHaveAppendedEvent...`, `ShouldNotHaveAppendedEvents` | `When`, `ReadModels`, `Perform` |
+| `QueryScenario<TReadModel>` | `Given`, `Services`, `Perform`, `Observe` | The returned `QueryResult`; `Initial` and `Next()` on the observation | `When`, `ReadModels`, `EventLog`, `Execute`, `WithClaims`, `WithPrincipal`, `Unauthenticated` |
+| `EventScenario` | `Given`, `When`, `Time` | Append results, `EventLog`, `ReadModels` | `Services`, `Instance`, `Instances` |
+| `ReadModelScenario<TReadModel>` | `Given`, `ProcessEventsFor`, `ProcessAppendedEvents`, `Services`, `Substitutions` | `Instance`, `Instances`, `InstanceForEventSourceId`, `InstanceForKey`, `Should...ReadModel` | `When`, `EventLog`, a working `ReadModels.GetInstances` or `ReadModels.Observe` |
+| `ReactorScenario<TReactor>` | `Given`, `Redeliver`, `Services` | `Produced`, `ProducedEvents`, `PartitionOutcomes`, `ShouldHaveProduced...`, `ShouldHaveDeferred`, `ShouldHaveFailed` | `When`, `EventLog`, `AppendedEvents`, `Instance` |
+
+`IReadModels` in process, by where it comes from:
+
+| Source of `IReadModels` | `GetInstanceById` | `GetInstances` | `Observe` |
+| --- | --- | --- | --- |
+| `EventScenario.ReadModels` | Folded from the scenario's log | Folded from the scenario's log | Emits the initial collection, then emits changed results after successful append batches |
+| `ReadModelScenario.ReadModels` | Only an instance pinned with `.ReadModel(...)`; `null` for a source that has only events | Throws `GrainNotAvailableInTestScenario` | Throws `ReadModelCannotBeObserved` |
+| Injected into a query run by `QueryScenario` | Folded from the seeds | The query result fails | Emits the folded collection |
+
+So the default for code that takes `IReadModels` and enumerates or observes it is an `EventScenario`: append the history with its `Given` and pass its `ReadModels`. Never substitute `IReadModels` by hand to prove such code: a substitute returns what the spec told it and exercises no fold.
 
 ## Default path: refuse an invalid command
 
@@ -161,7 +183,7 @@ Awaited assertions on the scenario: `ShouldHaveAppendedEvent<TCommand, TEvent>(i
 
 ## Seeding before the act
 
-`Given.ForEventSource(id)[.OnRoute(route)].Events(...)` and `.ReadModel(instance)`; `EventRoutes` resolves a route; in an ordinary scenario, `EventScenario.Given` seeds the log that constraints see; routed seeds need decision mode, which commands with decision dependencies use automatically; there `Given` seeds one shared log and `EventScenario` throws. Guarded reads, uniqueness, competing writers (`AppendConcurrently`) and `DecisionReadAdmissions`: [csharp-decision-reads.md](csharp-decision-reads.md).
+`Given.ForEventSource(id)[.OnRoute(route)].Events(...)` and `.ReadModel(instance)`; `EventRoutes` resolves a route; the scenario runs in decision mode unless the command's read protection is `Off` and it declares no decision dependency: `Given` then seeds one shared log, routed seeds work and `EventScenario` throws. In legacy mode `Given` seeds injected read models only and `EventScenario.Given` seeds the log that constraints see. The mode table is in [csharp-command-results.md](csharp-command-results.md). Guarded reads, uniqueness, competing writers (`AppendConcurrently`) and `DecisionReadAdmissions`: [csharp-decision-reads.md](csharp-decision-reads.md).
 
 ## Slice
 

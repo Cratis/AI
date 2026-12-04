@@ -10,6 +10,7 @@ compatibility: Requires the application's frontend test project and its installe
 
 - What it is
 - When to use it
+- What a spec proves
 - How it behaves at runtime
 - Default path
 - Capability catalog
@@ -29,12 +30,19 @@ An application UI spec proves a decision a screen makes: what it keeps, closes, 
 - **Render the component** only for behavior the view model cannot show. Use static markup for an initial app-owned output contract; mount for provider-driven gating, routing or DOM interactions. Query by accessible role and name; use a browser when the assertion depends on browser behavior.
 - **Not this skill**: browser evidence for focus, keyboard or portals, or live command-to-row delivery (see `cratis-specifications-observe-ui`); backend decisions; logic with no UI.
 
+## What a spec proves
+
+A UI spec proves what the screen does with the result the spec supplies. It does not prove that the backend returns that result, that a rule exists, or that the request is well formed. See What each spec proves in your language reference.
+
+- The real execute first runs the command's client rules and required-property checks, returning a validation failure without a request; on success it resets change tracking. A stubbed execute does neither.
+- To prove what a form refuses with no backend, call the synchronous client-side validation on a real generated proxy. Asynchronous validate and execute contact the server once local checks pass; never call them unstubbed.
+- A rule only the server can evaluate belongs in a backend spec, not behind a canned refusal.
+
 ## How it behaves at runtime
 
 - Generated command proxies post over HTTP. Query proxies fetch over HTTP; observable queries receive pushes (the Arc host defaults to Server-Sent Events; WebSocket and polling are configurable). A spec replaces the proxy's execute, perform or subscribe, so nothing goes over the wire.
 - Command outcomes and caught request failures resolve as results: branch on flags for refusals, server exceptions, unknown routes and failed fetches. Setup can throw before the request is caught (for example, a missing origin or a throwing headers callback); a collaborator can also throw. Test rejection separately when the screen handles it.
 - The client takes a result's flags exactly as given and derives none. A hand-built failure must also say it did not succeed, or success callbacks run.
-- Before sending, the real execute runs the command's client rules and required-property checks and returns a validation failure without a request. On success it resets change tracking. A stubbed execute does neither.
 - Validation results carry `members` (field paths). A command form shows a message on a field when a member equals the field's property name or is a dotted path under it, case-sensitive.
 - An unauthorized result whose reason is `NotAvailable` or `Suspended` is the availability signal; any other unauthorized result is a plain authorization failure. Unauthorized callbacks fire for all three.
 - Query results carry data, success, authorized, valid, exception and ready flags, validation results, paging and, for observable list queries, an optional change set. Observable queries deliver each result through a subscription callback.
@@ -177,7 +185,6 @@ Done when the affected specs, lint and type check pass and inverting a faked res
 - Do not use a rejection to simulate a resolved refusal or fetch failure; separate the two paths.
 - A validation result whose member differs in case or name from the property shows on no field.
 - A hand-built failure left marked successful runs success callbacks.
-- A stubbed execute lets a draft missing required values "succeed".
 - Forgetting to clear caches or restore prototype stubs makes later spec files order-dependent.
 - Mounting to test a decision the view model owns makes the spec slow and brittle.
 - Application specs and Storybook builds do not run story `play` functions. The interactive preview can run them; use a browser story test run as the gate.
