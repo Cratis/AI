@@ -1,5 +1,13 @@
 # Prove a C# projected or reduced row with ReadModelScenario
 
+## Contents
+
+- Run the application's definition
+- Members
+- Failures that name the cause
+- Share or isolate the in-memory store
+- ProjectionSlice
+
 Names are illustrative; the application's own domain language replaces them.
 
 ## Run the application's definition
@@ -7,7 +15,11 @@ Names are illustrative; the application's own domain language replaces them.
 `ReadModelScenario<TReadModel>` (namespace `Cratis.Chronicle.Testing.ReadModels`) runs the application's discovered projection or reducer for that model.
 
 - **Route events as production does.** `Given.ForEventSource(id).Events(...)` uses the source alone; add `.OnStream(...)` or `.WithTags(...)` when the model depends on them. A one-source happy path can conceal a broken join or key.
-- **Read the result by key.** `scenario.Instance` is the single materialized instance and throws when there are several; use `scenario.InstanceForEventSourceId(id)` or `scenario.Instances` then. `ShouldPartiallyMatchReadModel(id, new { Status = "Held" })` recursively checks only the listed public properties at that key, `ShouldExactlyMatchReadModel(id, expected)` the complete public property set, and `ShouldHaveNoReadModel(id)` absence.
+- **Read the result by key.** `scenario.Instance` is the single materialized instance and throws when there are several; use `scenario.InstanceForEventSourceId(id)` or `scenario.Instances` then. `ShouldPartiallyMatchReadModel(id, new { Status = "Held" })` recursively checks only the listed public properties at that key, `ShouldExactlyMatchReadModel(id, expected)` the complete public property set, and `ShouldHaveNoReadModel(id)` absence. For all three:
+  - The `id` is the materialized read-model key, which is not the appending event's source when the definition keys the model by something else. Assert at the key the definition produces.
+  - Scalar and concept types compare strictly and property names are case-sensitive: an expected `12` (`int`) does not match a `decimal` `12m`, and a primitive does not match its concept. Write the expected value in the property's declared type; a type difference is a real failure, not noise to work around. A listed `null` is an expected value: to ignore a property in a partial match, leave it out.
+  - Collections must have equal length and order; dictionary entries match by key. A failure throws `ReadModelAssertionFailed` naming the model, the key and the first differing member.
+  - The exact form adds completeness only. It does not repair a wrong key or a wrong type.
 - **Several sources feed one model.** `CollectEventsFor(id, events)` accumulates events per source and they are processed together on the next read, which a model with children from other streams needs; `await ProcessEventsFor(id, events)` collects bare events for the next read.
 - **Start from existing state when that is the premise.** `await scenario.Given.ForEventSource(id).ReadModel(existing)` seeds an instance; later events fold on top of it. `Given.ForKey(...)` seeds a composite key. Seeding the same key twice throws `ReadModelAlreadySeeded`.
 - **Reuse real envelopes.** `ProcessAppendedEvents(events)` applies `AppendedEvent` values captured elsewhere with their original context. Only an envelope carries the original `Occurred`, including its UTC offset: a bare event passed to `Given...Events(...)` or `ProcessEventsFor` gets the time of the spec run. A regression about a value taken from the event context therefore needs the envelopes. `DateTimeOffset` equality compares the instant and ignores the offset, so `ShouldEqual` passes when only the offset changed: assert `actual.EqualsExact(expected)` or the `Offset` as well.

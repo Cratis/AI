@@ -240,6 +240,11 @@ run `yarn dev` in the `MyApp` project folder. Vite forwards to `http://localhost
 listens elsewhere, align the Vite targets with its listening address. Run the Demo registration and
 list smoke check as for `cratis`.
 
+- Choose the database in the scaffold command (`--database`). It decides the app host's containers
+  and the backend's read-model packages and `AddCratis` configuration together, so to change it later,
+  scaffold again with the other choice and move the slices over; do not rewire the app host by hand.
+- Features stay in `MyApp`. Edit `MyApp.Composition` only to change which services start together or
+  how their connections reach the backend; a new slice never needs a change there.
 - Start the backend only through the app host: its `appsettings.json` has no Chronicle connection
   string, because the app host supplies it.
 - Telemetry is exported only when `OTEL_EXPORTER_OTLP_ENDPOINT` is set, which Aspire does for every

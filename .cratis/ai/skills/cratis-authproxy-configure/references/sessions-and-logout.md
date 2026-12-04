@@ -101,21 +101,61 @@ A valid session does not prove the person signed in recently. Declare how old th
 
 ## Tell the backend when someone signs in
 
-`Services:<name>:SignInCallback` has the proxy call the service's backend, in the background, without delaying the browser:
+Use it for "last active", "returning user" and work started on first use. `Services:<name>:SignInCallback` has the proxy call the service's backend, in the background, without delaying the browser:
 
 ```json
-"SignInCallback": { "Path": "/internal/sign-in", "Interval": "12:00:00" }
+"SignInCallback": { "Path": "/internal/sign-in", "Secret": "<from a secret store>" }
 ```
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Path` | required | A path on the service's `Backend`, starting with one `/`, without host or query. A service without a backend cannot receive the callback. |
+| `Interval` | `12:00:00` | The least time between two `Returned` callbacks for the same person and service. |
+| `Timeout` | `00:00:05` | How long the proxy waits for the answer. At most one minute. |
+| `Secret` | empty | Sent in a header so the receiver can tell the proxy from any other caller on its network. |
 
 | Kind | When |
 |---|---|
-| `SignedIn` | A sign-in at a provider completes. |
+| `SignedIn` | A sign-in at a provider completes for the service. |
 | `Returned` | An existing browser session makes a request to the service and no callback was sent for that person and service within `Interval`. A `SignedIn` starts the interval, so the request that follows a sign-in is not a `Returned`. |
 
-- Delivery is best-effort: a callback can be dropped, and each proxy instance tracks `Interval` on its own, so several instances can each send one. Make the receiver tolerate both a missing and a repeated callback.
-- `Path` is a path on the service's `Backend`. A service without a backend cannot receive the callback.
-- Set `Secret` from a secret store so the service can tell the proxy from any other caller on its network.
-- Use it to record activity or start per-person work. It is a notification, not a gate: admission stays with [required claims and `/.cratis/me`](admission.md).
+Bearer and machine callers, unauthenticated requests and refused requests never produce a callback. When sign-in completes on a shared callback host that matches no service, no `SignedIn` is sent; the person's first request to the service reports `Returned` instead.
+
+**The call.** One `POST` to `Path` with `Content-Type: application/json`. Any `2xx` counts as accepted and the response body is ignored.
+
+```json
+{
+  "kind": "SignedIn",
+  "subject": "134365",
+  "name": "Ada Lovelace",
+  "email": "ada@example.com",
+  "identityProvider": "github",
+  "tenant": "acme",
+  "occurred": "2026-11-03T09:00:00+00:00"
+}
+```
+
+- `tenant` is left out when no tenant resolved. `name` and `email` are empty strings when the provider gave none. The other fields are always present.
+- `x-cratis-sign-in-callback` carries the kind. It is not a credential.
+- `x-cratis-sign-in-callback-secret` carries `Secret`, only when one is configured.
+- The person's identity headers (`x-ms-client-principal` and its `-id` and `-name`), the tenant headers (when a tenant resolved) and the service headers are sent as on a forwarded request. `subject` is the principal ID. Compare it with the decoded `x-ms-client-principal-id` value, not with the raw header: an ID that is not printable US-ASCII travels in that header in RFC 8187 form (`UTF-8''` followed by percent-encoded UTF-8).
+
+**Delivery is best-effort.** A failed, timed-out or refused callback is logged and not retried, a full queue drops callbacks, and a restart loses the queued ones. Each proxy instance tracks `Interval` in memory, so several instances or a restart can send the same `Returned` again. A callback can also arrive after the person's request, or never.
+
+Default receiver:
+
+1. Reject a missing or wrong `x-cratis-sign-in-callback-secret` first, compared in constant time. Also keep the backend reachable from the proxy only.
+2. Store `occurred` per person (and tenant) only when it is later than the stored value, so a late or repeated callback never moves activity backwards.
+3. Answer `2xx` quickly and do slow work elsewhere.
+4. Work that must happen exactly once per person (a welcome message, creating a profile) goes through the application's normal authenticated path, guarded so a second attempt does nothing. The callback only makes it happen sooner; a lost callback must not leave it undone.
+
+Avoid:
+
+- Using the callback as a gate. It is a notification: admission stays with [required claims and `/.cratis/me`](admission.md).
+- Making a request wait for, or depend on, its callback.
+- Trusting the `x-cratis-sign-in-callback` header alone as proof of the sender.
+- A per-request "last seen" write in application middleware as a substitute.
+- Expecting `Interval` to be exact, or counting callbacks as a count of sign-ins.
 
 ## Anti-patterns
 

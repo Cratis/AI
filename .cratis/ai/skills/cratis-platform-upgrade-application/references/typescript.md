@@ -56,7 +56,7 @@ A Components major is not a version bump: imports, provider setup, styling selec
 - The migrator refuses an installed version outside the majors it supports. On the direct path from an older major, no command runs on the old release: make the preparatory import changes by hand, and run every command, the import migration included, only after the new major is installed.
 - After the bump, update the provider setup and the stylesheet imports and make the source changes the guide lists before expecting the frontend to build. A failing build between the bump and those changes is expected, not a defect.
 
-Order, commands and what changes by hand: the matching `cratis/migrate/components-<from>-to-<to>` profile.
+Order, commands and what changes by hand are in the matching `cratis/migrate/components-<from>-to-<to>` profile, which is not installed by default. Before the first step, run `cratis ai migrations list` in the repository root and add the profile it offers with `cratis ai migrations add <id>`. Never improvise the order or the commands from memory: if no profile matches the boundary, follow Components' migration guide for it.
 
 ## Node backend and Chronicle client
 

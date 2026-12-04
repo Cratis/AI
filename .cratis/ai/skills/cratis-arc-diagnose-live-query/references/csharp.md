@@ -2,14 +2,15 @@
 
 ## Contents
 
-- [Establish the baseline](#establish-the-baseline)
-- [Find the first missing identity](#find-the-first-missing-identity)
-- [Compare the hub subscription](#compare-the-hub-subscription)
-- [Distinguish idle, overload and access failures](#distinguish-idle-overload-and-access-failures)
-
-Use the application's ASP.NET Core Arc host (`builder.AddCratisArc()`); for sockets put `app.UseWebSockets()` before `app.UseCratisArc()`. Use the generated proxy's route for HTTP probes. For hub controls use the query name the server registered (see below); the proxy's `queryName` is only a starting point, and neither is inferred from the URL. Names below are illustrative. Use a test caller, authorized tenant and non-sensitive data; keep real credentials out of transcripts.
+- Establish the baseline
+- Find the first missing identity
+- When the source is EF Core
+- Compare the hub subscription
+- Distinguish idle, overload and access failures
 
 ## Establish the baseline
+
+Use the application's ASP.NET Core Arc host (`builder.AddCratisArc()`); for sockets put `app.UseWebSockets()` before `app.UseCratisArc()`. Use the generated proxy's route for HTTP probes. For hub controls use the query name the server registered (see below); the proxy's `queryName` is only a starting point, and neither is inferred from the URL. Names below are illustrative. Use a test caller, authorized tenant and non-sensitive data; keep real credentials out of transcripts.
 
 Set `route` to the absolute query URL without query parameters. Configure curl with the same credentials and tenant selection as the caller. A snapshot and a subscription are different requests:
 
@@ -37,6 +38,18 @@ curl -i -X QUERY "$route" -H 'Content-Type: application/json' \
 3. If present, start `db.deliveryRuns.watch().next()` on that collection **before** a fresh write. Match `documentKey._id`; change streams require a replica set or sharded cluster. Separately observe the server source for the same arguments. A matching change but no updated source value points to the watcher, the predicate or a one-time materialization instead of `collection.Observe(...)`. A date boundary alone does not cause a database notification.
 4. If the source emits, check caller restrictions and `IGuardObservableQueryEmission.Guard(context)`: `Allow` delivers, `Suppress` skips this candidate, `DenyAndTerminate` ends delivery as a denial, `Unavailable` ends it as a temporary failure of the check (see the last section). With several guards the caller sees one combined verdict: `DenyAndTerminate` overrides `Unavailable`, which overrides `Suppress`, which overrides `Allow`, so check every registered guard, not only the one you suspect. A throwing guard fails closed as a denial. Distinguish this from a query rejected at opening (arguments, authentication or authorization). Record correlation ID and outcome, not credentials. After an identity/tenant change, establish a fresh subscription.
 5. Inspect whole SSE `data:` events, not individual chunks. From the skill directory run `node scripts/check-frames.mjs < capture.sse` after stopping capture. It skips not-ready events and requires two successful frames; independently confirm the second contains the test ID. If direct SSE works, follow the actual hub frames before changing the source. For a direct socket comparison, open the same query URL and arguments with `wss:` (or `ws:` for HTTP) using a WebSocket client with the same scope; verify both upgrade and a later result.
+
+## When the source is EF Core
+
+An EF Core `Observe()` source re-queries when it is notified; it has no change stream to watch, and nothing polls in place of a missing notifier. Match the symptom before changing the query:
+
+| Symptom | Cause | Check |
+| --- | --- | --- |
+| A write from another process, or raw or bulk SQL, never arrives | Only `SaveChanges` on a context with Arc's interceptor is seen in process. Everything else needs the provider's notifier: `LISTEN/NOTIFY` on PostgreSQL, `SqlDependency` on SQL Server, none on SQLite. | The log for a notifier that failed to start (observation then continues in-process only), the PostgreSQL trigger, SQL Server Service Broker and its query-notification permissions. |
+| Intermediate states are missing | A notification re-runs the query and emits the current result. It is not a change log. | Expected. Model the states as data if every one matters. |
+| Callbacks, connections or listeners remain after clients leave or the host stops | A disconnect disposes that client's subscription only. Only completing the subject releases the observation. | Who owns the subject and where it is completed; see `cratis-arc-expose-query`. |
+| Every client loses the stream when one leaves | The shared subject was completed on a single disconnect. | Complete it only when the observation itself ends. |
+| A change to an included relationship does not refresh | The observation follows the root table. | Observe the related set too and re-evaluate on either. |
 
 ## Compare the hub subscription
 

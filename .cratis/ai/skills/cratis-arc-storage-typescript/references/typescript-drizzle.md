@@ -143,6 +143,8 @@ observation: {
 - Route the listener and the reader to the same tenant database.
 - Install the trigger in an application migration, once per observed base table. `postgresqlChangeTrigger(table)` returns the SQL for a table declared with `pgSchema`. For a plain `pgTable` pass the schema it lives in: `postgresqlChangeTrigger(table, { schema: 'public' })`. Aliased tables are rejected.
 - Arc never installs the trigger at runtime, and notifications do not replay changes made during a disconnect.
+- The database trigger is the only invalidation source in this mode. `notifyChanged` still validates its target but publishes nothing locally, so a write to a table without the trigger never reaches an observer.
+- There is no fallback to in-process observation. A missing, disabled or incompatible trigger fails the observation; while the listener is disconnected Arc pauses reads, keeps each subscriber's last snapshot and reconnects.
 - To use another driver implement `PostgreSQLListenerConnection`: `connect()`, `query(text, values?)` resolving `{ rows }`, `onNotification((channel, payload) => ...)`, `onDisconnect(error => ...)` and `close()`.
 
 ## Failures

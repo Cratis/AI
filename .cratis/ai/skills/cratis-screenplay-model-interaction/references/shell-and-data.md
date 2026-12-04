@@ -7,6 +7,7 @@
 - Root template, shell options and appearance
 - Design system and themes
 - Check a screen in its real shell
+- Free screen adoption checks
 - Stage behavior
 - Design in Studio
 - Design operations
@@ -162,6 +163,26 @@ theme Plain
 4. Follow a real submission: the form sends the command once with the intended inputs, not the table's selected key. A UI export or an admitted screen does not prove that every gesture works on the target.
 
 A collection filter narrows rows; it is not tenant isolation. Check cross-tenant denial on the backend, not through a hidden filter or a disabled control.
+
+## Free screen adoption checks
+
+A free screen is declared outside any slice and states its needs (`data <Shape>[] [as <alias>]`, no `via query`). A slice adopts it with `uses screen <Screen>` and provides each need from one of its own queries. The compiler treats the three situations differently; report each at its real severity.
+
+| Situation | Code | Severity and consequence |
+| --- | --- | --- |
+| No slice adopts the free screen | `PLAY1164` | Information. The screen is design-only: it never blocks the rest of the model, never enters the executable model and is not in the UI contract. |
+| A screen a slice adopts or declares has a need no provision supplies | `PLAY1155` | Warning while the model is being built. It fails wherever warnings are errors (`--warnaserror`, a gate file's `warningsAsErrors`), and executable screen admission refuses the model, naming the screen and the shape. |
+| The providing query returns a list where the need is single, or a single value where it is a list | `PLAY1159` | Error. |
+| A field the screen reads, or its `shape` declares, is not a property of the query's read model, by name or through `<field> from <path>` | `PLAY1160` | Error. |
+| The providing property has another type than the `shape` declares (a concept stands for its underlying primitive) | `PLAY1161` | Error. |
+| `by` names a parameter the providing query does not declare | `PLAY1162` | Error. |
+| A `<field> from <path>` mapping names a field the screen does not read and its `shape` does not declare | `PLAY1163` | Error. |
+| A provision names a need the screen does not have, one the screen already sources with its own `data <ReadModel> via query`, or the same need twice | `PLAY1156`, `PLAY1157`, `PLAY1158` | Error. |
+| A slice adopts the same screen twice; a screen needs the same shape twice without distinct `as <alias>` names | `PLAY1154`, `PLAY1153` | Error. |
+
+- Leave a design-only screen unadopted until a slice really supplies its data. Do not add an empty `uses screen` to silence `PLAY1164`: that trades information for the `PLAY1155` warning.
+- Provide every need before the release gate. A model that compiles with `PLAY1155` is not releasable under warnings-as-errors and its screens are not admitted.
+- Fix a provision error at the provision: return the right cardinality, map the differing field with `<field> from <path>`, or correct the query. Never loosen the `shape` to make a wrong query fit.
 
 ## Stage behavior
 

@@ -1289,6 +1289,8 @@
         "cratis-commits-and-pull-requests",
         "cratis-environments-and-secrets",
         "cratis-performance-review",
+        "cratis-platform-start-application",
+        "cratis-platform-upgrade-application",
         "cratis-rtk",
         "cratis-security-review"
       ],

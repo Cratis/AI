@@ -1,8 +1,18 @@
 # Connect a Java application
 
-Use `io.cratis:chronicle` from Maven Central and a gRPC transport such as `io.grpc:grpc-netty-shaded` on the runtime classpath. Use the blocking facade on a worker thread, not an event loop. Names below are illustrative.
+## Contents
+
+- Own one client
+- What fails at startup
+- Endpoints, credentials and trust
+- Workload options
+- Spring Boot ownership
+- Startup errors and tracing
+- Not supported in this SDK
 
 ## Own one client
+
+Use `io.cratis:chronicle` from Maven Central and a gRPC transport such as `io.grpc:grpc-netty-shaded` on the runtime classpath. Use the blocking facade on a worker thread, not an event loop. Names below are illustrative.
 
 Supply `CHRONICLE_URI` through your deployment's secret configuration. It should include the deployment credentials and `skipTlsValidation=false`. Put the compiled artifacts on the application's runtime classpath. For example, in package `dispatch.events`, declare `@io.cratis.chronicle.events.EventType public record GateOpened(String gate) {}`.
 
@@ -30,6 +40,34 @@ try (var client = BlockingChronicleClient.connect(options)) {
 ```
 
 Hold the client until all work finishes; `close()` calls `dispose()`. `getEventStore("Dispatch")` uses `Default`, not a request tenant. Handles reuse an underlying store by name/namespace. `client.getEventStores()` reads a snapshot of store names; `client.evictEventStores()` clears the local cache for future lookups, not kernel data. `awaitRegistration()` blocks for the automatic registration pass or throws on terminal connection failure; return means a first pass was attempted, even if artifact registration threw. Inspect registration diagnostics; this is neither proof that every definition succeeded nor observer catch-up. With `options.withoutAutoRegistration()` it returns immediately: call `store.registerAll()` yourself if this process owns registration.
+
+## What fails at startup
+
+With default connection options, `BlockingChronicleClient.connect` dials the kernel and runs the compatibility preflight before it returns, so it can fail before returning the client; there is no lazy connect. With `skipCompatibilityCheck=true`, do not rely on `connect` to detect an unreachable or incompatible kernel. With `skipKeepAlive=true`, a dial failure is recorded in the connection lifecycle instead of thrown by `connect`; it surfaces as `ChronicleConnectionFailed` from `awaitRegistration()` or the first append. The `connect` rows below describe the default options. Credentials are **not** checked in `connect` under any options: a failed token request is only written to standard error and the client is still returned.
+
+| Call | Failure | React |
+| --- | --- | --- |
+| `connect` | Nothing listening, wrong host or port, or an untrusted certificate with `skipTlsValidation=false`: `io.grpc.StatusException` with status `UNAVAILABLE`. No operation was sent | Fail startup and let the supervisor restart the process, or retry `connect` with backoff |
+| `connect` | The kernel rejects the client's contracts: `io.cratis.chronicle.connection.ChronicleServerIncompatible`, an `IllegalStateException`. No operation was sent | Never retry; align the client and kernel releases |
+| `connect` | A connection string with `apiKey`: `IllegalArgumentException` | Fix the configuration |
+| `awaitRegistration()` or the first append | The kernel refuses the connection: `io.cratis.chronicle.connection.ChronicleConnectionFailed`, a `RuntimeException` whose message names the status (`UNAUTHENTICATED` for a wrong client ID or secret, `PERMISSION_DENIED` for a client that is not permitted) | Report not ready. If the configured client ID or secret is wrong, correct it and restart the application: the background retry reuses the connection string the client was built with. If only the kernel side needs correction (the client's registration or its permissions), keep the client and add no retry loop: its background retry recovers and later calls succeed once the kernel accepts it |
+| `awaitRegistration()` or the first append | The kernel became unreachable after `connect`: nothing is thrown and the call waits with no limit of its own | Bound the startup wait as below |
+
+`StatusException` is a checked exception that `connect` does not declare, so `catch (StatusException e)` around it does not compile. Catch `Exception` and read `io.grpc.Status.fromThrowable(e).getCode()`.
+
+The blocking facade has no cancellable wait. Run the startup wait on another thread and stop waiting for it:
+
+```java
+try {
+    CompletableFuture.runAsync(store::awaitRegistration).get(30, TimeUnit.SECONDS);
+} catch (TimeoutException timeout) {
+    throw new IllegalStateException("Chronicle was not ready within 30 seconds", timeout);
+} catch (ExecutionException failed) {
+    throw new IllegalStateException("Chronicle refused the connection", failed.getCause());
+}
+```
+
+Through the future a `ChronicleConnectionFailed` arrives as the cause of the `ExecutionException`. The thread running `awaitRegistration` stays blocked until the client connects and closing the client does not release it, so respond to the timeout by stopping the process. Neither a normal return nor a registration log line is readiness: check `isSuccess()` on every append result. Keep one client per process; never open a client per append or per request. After the first registration pass, an append made while the connection stands refused still throws `ChronicleConnectionFailed`, and one made during an outage throws a gRPC `StatusException` or waits.
 
 ## Endpoints, credentials and trust
 
@@ -64,7 +102,7 @@ cratis.chronicle.registration-timeout=20s
 
 Defaults: development connection, `Default` store and namespace, discovery in Boot application packages, Spring artifact activation (constructor injection). `program-identifier` overrides `spring.application.name`; `default-sink-type-id` overrides the environment. A unique `ReadModelNamingPolicy` bean overrides container naming. All Chronicle properties here use the `cratis.chronicle` prefix.
 
-`namespace-resolution.strategy` defaults to `FIXED`. For authenticated tenancy choose `AUTHENTICATION` and `namespace-resolution.claim` (default `tenant_id`); `HTTP_HEADER` reads `namespace-resolution.http-header` (default `x-cratis-tenant-id`); `SUBDOMAIN` uses the request host. Accept only authorized routing information from trusted infrastructure. For background work select the authorized partition explicitly. Supply an `IEventStoreNamespaceResolver` bean for custom routing.
+`namespace-resolution.strategy` defaults to `FIXED`. For authenticated tenancy choose `AUTHENTICATION` and `namespace-resolution.claim` (default `tenant_id`); `HTTP_HEADER` reads `namespace-resolution.http-header` (default `x-cratis-tenant-id`); `SUBDOMAIN` uses the request host. Accept only authorized routing information from trusted infrastructure. Supply an `IEventStoreNamespaceResolver` bean for custom routing. Every strategy except `FIXED` falls back to the `Default` namespace instead of failing: `AUTHENTICATION` when the request is unauthenticated or the token lacks the claim, and all three for work outside a request, such as a scheduled job or a reactor. So require authentication and reject a request without a valid tenant before it reaches Chronicle. In background work never use the injected store: obtain the store for a named namespace from the `IChronicleClient` bean. `cratis-platform-configure-environment` has the per-strategy fallback table and that background-work code.
 
 Servlet filters provide request unit of work, causation and (with Spring Security) identity. Disable individual integrations only when the application supplies that context: `unit-of-work.enabled=false`, `causation.enabled=false`, `identity.enabled=false`. Resolve identity after authentication. With automatic registration enabled, startup waits up to `registration-timeout` (30 seconds by default); timeout allows startup with registration continuing, terminal rejection fails startup. Gate dependent traffic separately. `auto-discover-and-register=false` disables this startup wait too.
 

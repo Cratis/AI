@@ -41,7 +41,7 @@ The selection sets `CultureInfo.CurrentUICulture` for the request only. Formatti
 ## Refusals
 
 - The server keeps sending a stable `reason`, `reasonDetail` and English `message`. The client maps these to its catalog. There is no server catalog package; the client supplies the text.
-- Server-side localized text only helps for rules that run on the server. Generated proxies run a copy of the rule in the browser by default, so see `cratis-arc-generate-proxies` for the client validation setting.
+- For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in `typescript.md` for the proxy setup.
 - For an application-specific message, resolve the resource inside a lambda so it is read at validation time, after the culture is known: `.WithMessage(_ => ValidationMessages.NameRequired)`. FluentValidation's built-in messages already follow the UI culture.
 - Give each application-specific refusal a stable `reasonDetail` (see `cratis-arc-validate-command`) and a frontend catalog ID. Never make the client branch on message text.
 

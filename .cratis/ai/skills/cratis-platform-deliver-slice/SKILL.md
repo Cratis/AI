@@ -188,6 +188,9 @@ its SDK does not support.
   authorization) to an outcome event, or acknowledge it, instead of failing the partition. C# only.
 - Once-only — exclude a reactor from replay when its effect must not repeat on rebuild; it does not
   prevent redelivery after a failure, so the follow-up must still be idempotent.
+- Translation — the translator executes the same command the screen uses, never an import-specific twin.
+  The adapter records each outside message once, by the sender's message identity. C# has a keyed append
+  for this; see Translation in the C# language reference. In another SDK the adapter keeps that record.
 - Received facts — react to facts published by another event store through the local inbox
   (`cratis-chronicle-publish-contract`).
 - Outside input — a job, import or webhook that executes an existing command

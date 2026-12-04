@@ -106,6 +106,7 @@ Step rules:
 - Moving back is always allowed. With `linear` (the default) headers are not clickable. `onChangeStep` reports an accepted move.
 - `StepperCommandDialog` hides Submit until the last step and a valid form, and offers no footer Cancel unless `showCancel` is set.
 - `CommandStepper` shows Submit on the last step, disabled while the form is invalid or busy, or while any step shows field errors. While `onBeforeExecute`, confirmation or the command is pending, Next and Submit are disabled and Submit shows a spinner; Previous stays enabled. `isBusy` is for work the page owns: it disables Previous, Next and Submit and sets `data-busy` on the stepper parts. It does not disable step headers (clickable with `linear={false}`) or the fields, and shows no spinner. To lock the fields during host work, disable them yourself, for example with a `<fieldset disabled>` around the fields inside each panel. On `CommandStepper`, `showNavigation={false}` hides the whole built-in footer, Submit included, and `showSubmit={false}` hides only Submit; labels fall back to the provider's stepper messages.
+- `CommandStepper` has no Cancel button and no `onCancel`. Default: put a cancel or back action on the surrounding page and navigate away or remove the wizard. Choose `StepperCommandDialog` only when the task needs dismissal in place. Leaving the page does not abort a command that has already started. Avoid reloading the page to clear the wizard, and turning an inline wizard into a dialog only to get Cancel.
 
 ## Stepper layout and styling
 

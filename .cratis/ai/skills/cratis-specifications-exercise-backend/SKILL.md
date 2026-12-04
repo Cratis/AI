@@ -144,7 +144,7 @@ Where supported: check whether a caller is authorized, denied or unsupported for
 - **Perform**: return the query result, with arguments and, where supported, paging and sorting.
 - **Observe or collect**: for an observable query, the initial result and subsequent emissions, bounded by a count or timeout.
 - **Seed**: events projected into the read model on demand, or a pinned read-model instance.
-- **Caller, tenant, context, serialization round trip**: as for commands.
+- **Caller, context, serialization round trip**: as for commands; tenant where supported.
 - **Result assertions**: successful, has data, paging, change set, ready, validation errors, authorized or not; for observables, emission count, termination or rejection.
 
 ### Event scenario

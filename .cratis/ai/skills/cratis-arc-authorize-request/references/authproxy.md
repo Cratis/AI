@@ -29,8 +29,11 @@ This reference covers what the application may rely on and which paths a service
 | --- | --- | --- |
 | A person in a browser | Nothing; this is the default | The signed-in principal and tenant. |
 | A program with an access token from an authorization server (CLI, MCP client, another service) | A `BearerRoutes` entry with `Issuers` | The principal built from the validated token, without the token's role claims, and the tenant from the token's tenant claim. |
+| A program you run (importer, scanner, job), with a client id and secret the application stores | `ClientCredentials` on the service; the program gets a token at `POST /.cratis/token`. Set it up with `cratis-authproxy-configure`. | A principal the proxy authenticated, and the tenant the application named for that client. |
 | A program with a personal access token | A `BearerRoutes` entry with `PersonalAccessTokens` | The unverified token in `Authorization`; no principal and no tenant. |
 | Anyone, without an account (health, public content, public metadata, a signed link, a signed webhook) | An `AnonymousPaths` entry | No identity at all. |
+
+For a caller you run yourself (your own importer, scanner or webhook sender), default to client credentials: the proxy authenticates it and the application receives a caller it can trust. Use an `AnonymousPaths` entry only when a third party signs requests its own way and cannot fetch a token. Avoid an anonymous path guarded by an API key the application checks itself.
 
 ```json
 {

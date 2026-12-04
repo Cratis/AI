@@ -62,6 +62,27 @@ public sealed class OwnsShift(IShiftStore shifts) : StateAwareAuthorizationPolic
 
 For a decision without a keyed read, implement `IAuthorizationPolicy.IsAuthorized(AuthorizationPolicyContext context, CancellationToken cancellationToken)` returning `ValueTask<bool>`, e.g. `ValueTask.FromResult(context.Principal.HasClaim("training", "dispatch"))`. `Target` identifies the type or query method; `Resource` is the executing `CommandContext` or `QueryContext`. `ReceivedAt` is fixed for this operation. Use `ValuesAs<ShiftFacts>()` for typed provided values, `ProvidedValues` for the container or `Values` for dynamic lookup. Keep providers, execution-scope setup and policy evaluation free of irreversible effects. For an authorization refusal decided inside a command, return `AuthorizationResult.Failure("Shift access denied")` before effects; do not use a validation error for lack of permission.
 
+**Rules about when a request arrived** (office hours, a cut-off, weekdays). Default: decide on `context.ReceivedAt`.
+
+```csharp
+public class WeekdayAdmission : IAuthorizationPolicy
+{
+    public ValueTask<bool> IsAuthorized(AuthorizationPolicyContext context, CancellationToken cancellationToken)
+    {
+        if (context.ReceivedAt == default) return ValueTask.FromResult(false);   // no receipt: deny
+        var weekday = context.ReceivedAt.UtcDateTime.DayOfWeek;
+        return ValueTask.FromResult(weekday != DayOfWeek.Saturday && weekday != DayOfWeek.Sunday);
+    }
+}
+```
+
+- `ReceivedAt` is a `DateTimeOffset`, equal to `Resource.ReceivedAt`. It stays the same when evaluation is delayed or repeated, so a slow lookup cannot move a request across a boundary.
+- It is the moment Arc received the operation, taken before binding at a model-bound endpoint. It is not network arrival time. In an MVC controller it is taken after MVC binding.
+- Each hub subscribe operation gets its own receipt, not the connection's. The policy admits that new subscription only; it never ends a stream that is already open. Use a delivery guard for that.
+- A context built by hand has a default `ReceivedAt`. Deny it, as above.
+- In a spec set `ReceivedAt` on the context. In a host-level test register a controllable `TimeProvider`; it takes precedence over Arc's whether registered before or after `AddCratisArcCore()`.
+- Avoid `DateTimeOffset.UtcNow` or `TimeProvider.GetUtcNow()` inside the policy, above all after an `await`, and keeping the receipt as per-user state.
+
 Policies normally require sign-in. Only for intentional guest evaluation, pass `evaluatesAnonymous: true` in the registration. For a native ASP.NET policy register it with the host and opt in separately with `builder.Services.AddArcAnonymousAspNetAuthorizationPolicy("guest-preview");`. Every stacked requirement must be an opted-in policy without roles or schemes; the policy still decides. Unknown or duplicate policy names are configuration errors.
 
 On ASP.NET Core a policy registered with the host, e.g. `builder.Services.AddAuthorizationBuilder().AddPolicy("owns-shift", policy => policy.RequireClaim("training", "dispatch"));`, is evaluated for the same `Policy` name. Its handlers receive Arc's `CommandContext` or `QueryContext` as the resource, not an MVC resource. Register a name either with Arc or with ASP.NET Core, never both: a name found in both or in neither is a configuration error.
