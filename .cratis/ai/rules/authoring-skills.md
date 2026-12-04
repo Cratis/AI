@@ -49,7 +49,7 @@ A skill teaches one task; add one only when existing skills cannot complete it. 
 
 - Change a skill, its `references/` and its `profile-catalog.json` entry together. Regenerate adapters (never hand-edit one) and require exit 0 from the checklist's gate commands.
 - Get a different-provider-family review for a new skill, changed default or rewrite.
-- Require a held-out evaluation only for a big change (new skill family, rewrite, changed default or description): tasks written from product source, never used while editing. Case files are optional.
+- Require a held-out evaluation only for a big change (new skill family, rewrite or changed default): tasks written from product source, never used while editing. Case files are optional.
 - Never run models in CI; report unevaluated behavior unverified.
 
 Process: `cratis-ai-corpus-authoring` (in `cratis/engineering/core`).

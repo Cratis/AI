@@ -2,7 +2,7 @@
 
 ## When to evaluate
 
-Most changes need only the static gate and a review; report behavior as unverified. A big change (a new skill family, a rewrite, or a changed default or description) needs a held-out set as evidence. Have someone who is not editing the skill write the held-out set from product source, seal it before editing, and never tune on it: once its misses influence a rewrite it is no longer held out. Model runs cost money, so run them only for such a change or on request, never in CI.
+Most changes need only the static gate; report behavior as unverified. A big change (a new skill family, a rewrite or a changed default) needs a held-out set as evidence. Have someone who is not editing the skill write the held-out set from product source, seal it before editing, and never tune on it: once its misses influence a rewrite it is no longer held out. Model runs cost money, so run them only for such a change or on request, never in CI.
 
 Write each task for an unseen domain, with inputs and observable outcomes rather than the steps in the reference, hiding skill names and phrases copied from descriptions. Score whether the intended install gets the capability and an unrelated install stays unchanged, not whether the answer uses a particular heading. Include a consequential failure, such as a filtered install that silently loses a capability, and assert that the answer detects and prevents it. Use one independently checkable assertion per decision, check required API shapes against released source and accept equivalent valid forms. Add must-not-have assertions for shared fictional example names and version numbers. State the denominator and any safety-critical failures separately so a high average cannot hide a bad default.
 
