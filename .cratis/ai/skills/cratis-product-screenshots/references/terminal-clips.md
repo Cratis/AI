@@ -29,8 +29,8 @@ Set Theme "Catppuccin Mocha"
 
 - **Validate, then render.** `vhs validate observers.tape` parses the tape without running it and exits non-zero on an unknown command; `vhs observers.tape` renders it. Key names are spelled out: `Escape` is a command and `Esc` is a parse error.
 - **Wait on output, not on time.** `Wait+Screen /regex/` continues when the pattern is on screen and abandons the recording after its timeout (15 seconds unless set, as in `Wait+Screen@30s /regex/`). Plain `Wait` checks only the last line. Use a pattern that only the claimed state prints, and `Sleep` only to hold a finished frame long enough to read.
-- **Check that the output exists.** An abandoned recording prints `recording failed` and writes no file, but `vhs` can still exit with 0. Delete the previous output before rendering and fail the script when the new file is missing, or last release's clip passes for this one.
-- **`Screenshot` needs a frame after it.** Follow it with a short `Sleep`; a tape that ends on `Screenshot` often writes no file. One tape can produce both the still and the clip.
+- **Check the exit code and the output.** Delete the previous outputs before rendering. Accept a render only when `vhs` exits with 0 and every declared `Output` and `Screenshot` file is new, non-empty and decodes to the frames the tape should produce (see [publication review](publication-review.md) for counting them). Neither check alone is enough: a stale file can outlive a failed render, and VHS releases differ in how they report an abandoned recording.
+- **`Screenshot`** saves a still of the terminal at that point in the tape, so one tape can produce both the still and the clip. Keep a short `Sleep` after it so the still is not the tape's very last frame.
 - **`Hide` and `Show`** stop and resume capture for setup such as clearing the screen. Hiding setup does not clean a later frame: text still on screen when `Show` runs is recorded.
 - `Output` may appear more than once, for example a `.gif` and an `.mp4`, or a directory ending in `/` for a PNG sequence.
 - The store, namespace and wait pattern in the example are placeholders for the seeded ones.
@@ -43,7 +43,8 @@ The recorded shell inherits the environment `vhs` was started in. Start it throu
 shot vhs observers.tape
 ```
 
-- **Private home.** The CLI keeps contexts and cached tokens under `.cratis` in the home directory. With `HOME` pointing at the scratch home, neither a real server name nor a path with a user name can reach a frame, and nothing the recording does touches the real configuration.
+- **Private home.** The CLI keeps contexts and cached tokens under `.cratis` in the user's home directory. On macOS and Linux, with `HOME` pointing at the scratch home, neither a real server name nor a path with a user name can reach a frame, and nothing the recording does touches the real configuration.
+- **Windows.** Changing `HOME` does not move the home directory there: .NET tools, the Cratis CLI among them, resolve the user profile from the operating-system account. Record in a disposable Linux environment such as a container, or under a separate operating-system account created for the shot; do not rely on this wrapper.
 - **Connection in the environment.** With `CHRONICLE_CONNECTION_STRING` set by the wrapper, typed commands need no `--server`, so credentials stay out of the frame. Add a tape `Env` line only for values that are safe to read in the tape file.
 - **Human output.** Left on `auto`, the CLI prints tables to an interactive terminal but compact JSON when it detects a coding agent, plain text when `NO_COLOR` is set, and JSON when its output is piped. The wrapper removes the agent and color variables; pass `-o table` in any command the tape pipes.
 - **No update hint.** `CRATIS_NO_UPDATE_CHECK=1` skips the CLI's update check, which keeps the version notice out of the frame.

@@ -4,7 +4,9 @@ A template shot claims "this is what the command gives you", so generate the pro
 
 ## Scaffold in a private .NET home
 
-`dotnet new` keeps installed template packages and its cache under the .NET CLI home, which is the user's home directory unless `DOTNET_CLI_HOME` says otherwise. Set both before the first `dotnet new` command, including `list` and `install`, so the real template set is neither shown nor changed.
+`dotnet new` keeps installed template packages and its cache under the .NET CLI home, which is the user's home directory unless `DOTNET_CLI_HOME` says otherwise. Set both before the first `dotnet` command, including `list` and `install`, so the real template set is neither shown nor changed.
+
+This recipe is for macOS or Linux. On Windows, .NET finds the user profile without consulting `HOME`, so run the scaffold in a Linux container or under a separate operating-system account created for the shot.
 
 ```bash
 : "${scratch:?set scratch to an empty directory created for this shot}"
@@ -24,8 +26,30 @@ dotnet new cratis-chronicle-console -n Demo -o "$scratch/out/Demo"
 
 - The command and its printed result: record them with a tape, as in [terminal clips](terminal-clips.md), started with the same exported variables.
 - The generated tree or a file: capture it from the output folder. Show paths relative to the project root, because an absolute scratch path carries the user name.
-- A running generated application: start it as its generated README says, then capture as a [browser still](browser-stills.md). Its dependencies, such as a Chronicle container, belong to the shot script too and are torn down with it.
+- The generated application running: only after the check below.
+
+## Run the generated application only against its own Chronicle
+
+A generated application that uses Chronicle connects to the default local address, port 35000 on `localhost`, and its Compose file publishes fixed host ports. When Compose fails to start, or another Chronicle already holds that port, the application appends its events to whatever server is listening. Prove the endpoint belongs to this project before running anything:
+
+```bash
+set -euo pipefail
+cd "$scratch/out/Demo"
+project="shots-$(basename "$scratch")"
+lsof -nP -iTCP:35000 -sTCP:LISTEN && { echo "port 35000 is already in use" >&2; exit 1; }
+docker compose -p "$project" up -d
+trap 'docker compose -p "$project" down -v' EXIT
+cid="$(docker compose -p "$project" ps -q chronicle)"
+[ "$(docker inspect --format '{{.State.Running}}' "$cid")" = true ]
+docker port "$cid" 35000/tcp | grep -qx '127.0.0.1:35000'
+```
+
+- Apply the local-daemon checks and the health wait from [seeded Chronicle](seeded-chronicle.md), with this `cid` and port 35000.
+- `lsof` must find no listener before `up`; the last two lines must show this project's Chronicle container running and holding the port afterwards. Any failure stops the script before the application runs.
+- Read the service name and the published ports from the generated Compose file; `chronicle` is the service in the console template. Every published port must be free, not only 35000.
+- A unique `-p` project name keeps `down -v` from touching another checkout's containers or volumes.
+- Then run the application as its generated README says, inside the same script, and capture terminal output with a tape or a web page as a [browser still](browser-stills.md).
 
 ## Finish
 
-Remove only the scratch directory. The real template list is unchanged when `dotnet new list cratis`, run in a normal shell, prints what it printed before the shot.
+Remove only the scratch directory and what the script started. Do not run `dotnet new` with the real home to compare before and after: a `dotnet` command there can itself write first-use state or caches. The evidence that the real home is untouched is that every `dotnet` command in the script ran with the private homes exported.
