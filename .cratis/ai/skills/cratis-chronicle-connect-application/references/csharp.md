@@ -18,14 +18,16 @@ builder.AddCratisChronicle(options =>
     options.EventStore = "dispatch";
     options.UseAutomaticMiddleware = false;
 });
-builder.Services.AddChronicleHealthCheck();
 var app = builder.Build();
 app.UseRouting();
 // In an authenticated app, place authentication and authorization here.
 app.UseCratisChronicle();
-app.MapHealthChecks("/ready");
+app.MapHealthChecks("/health/live", new() { Predicate = _ => false });
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
 await app.RunAsync();
 ```
+
+`AddCratisChronicle` already registers the `chronicle` health check with the tags `chronicle` and `ready`; do not register it again. Map it only into readiness: a host that cannot reach the kernel stays alive but does not serve, and restarting it does not bring the kernel back. A `MapHealthChecks` without a predicate runs every check, so set one on both endpoints. To report `Degraded` instead of `Unhealthy`, call `builder.Services.AddChronicleHealthCheck(HealthStatus.Degraded)` before `AddCratisChronicle`; the first registration wins and a later call does nothing.
 
 Use explicit placement when identity or tenant resolution depends on earlier middleware. Otherwise leave automatic middleware enabled and still call `UseCratisChronicle()` for host setup. Set `options.UnitOfWork.ReportFailuresBeforeResponseStarts = true` when request completion failures must affect the response. For an integrated Arc host use `cratis-arc-host-application` instead of registering Chronicle twice. For a generic worker use `Host.CreateApplicationBuilder(args)` and `builder.AddCratisChronicle(o => o.EventStore = "dispatch")`; there is no HTTP middleware.
 
