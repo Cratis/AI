@@ -314,15 +314,21 @@ public class VehicleImportFailed() : Exception("Vehicle registration failed.");
   the other system's names and codes: the event type carries them and the translator interprets them.
 - Filter, map, execute the local command, and throw when the result is not successful: a refused import
   must stay visible, not be acknowledged as done.
+- Execute the same command the screen and the API use. Never add an import-specific twin: the command
+  knows nothing about the other system, so its rules hold for every caller.
 - Nothing else consumes the outside event. Read models project the application's own events, here the one
   `RegisterVehicle` produces.
 - Declaring the event type connects nothing. An adapter in the host (a webhook or a broker consumer)
-  receives the message, validates sender and payload, appends the outside event under a stable event
-  source id, checks the append result, and only then acknowledges upstream.
+  receives the message, validates sender and payload, and appends the outside event under a stable event
+  source id with a keyed append (`AppendOnce`), the key derived from the sender's message identity and never from personal data. It
+  acknowledges upstream only after a confirmed append or a matching repeat; a key conflict is a different
+  message under the same key and is never acknowledged as done. Keyed appends and their results:
+  `cratis-chronicle-record-event`.
 - A retry after a failure executes the command again. If the command creates a new identity on each
   execution, the retry creates a second entity or is refused by a uniqueness constraint. Keep a durable
   mapping from the outside key to the local identity, and decide what a repeated message means. Never
-  parse an outside key as the local identity or treat equal names as the same entity.
+  parse an outside key as the local identity or treat equal names as the same entity. Recovering a
+  partition stuck on such a retry: `cratis-chronicle-react-to-fact`.
 
 ## Specifications
 

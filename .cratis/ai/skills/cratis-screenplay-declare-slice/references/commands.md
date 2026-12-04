@@ -67,6 +67,15 @@ Refer to the state as `<alias>.<property>` or, for an unaliased read, `<ReadMode
 
 Declare the application-root `command reads protected` preamble whenever a command decides from a read. With it, the decision is guarded against the view changing between the read and the append, a missing instance rejects with `<ReadModel> does not exist.`, and read paths may feed event mappings. Without it, a read-fed decision is authoring intent only and executable binding refuses it.
 
+A view a command reads has exactly one admitted shape, because the guard watches the one history the view is keyed by:
+
+- Every instance is routed by event-source identity: the view has one `key` property filled from `$eventSourceId`, and no `from` or `remove with` carries a payload `key`.
+- The command looks it up by one required, non-generated scalar command property of type `String`, `Uuid` or a non-enum concept backed by either. Its type must match the view's key. An unsupported or incompatible key is refused with `PLAY0781`.
+- It handles a finite, non-empty set of events, each named in an explicit `from <Event>`.
+- It declares removal: `remove with <Event>`.
+
+Never key such a view by a payload property (`from <Event> key <property>`), not even when the payload value happens to equal the identity the command addresses. A payload key, a join, a reducer, `children`, `every`/`all`, a composite, generated, optional or collection key, a named source or stream, a singleton view or a missing `remove with` is refused (`PLAY0781`, error, with the reason). There is no advisory or unguarded fallback. When the rule needs facts from another history, do not bend the view. Move the decision to the history that owns the state, give each scarce thing its own identity and claim it with a uniqueness constraint, or accept and compensate with the business's agreement. The `cratis-screenplay-streams-and-consistency` skill owns the refusal reasons and these alternatives.
+
 For state that exists only so that commands can decide, declare the read model `passive` on its own line inside the declaration.
 
 ## Validation

@@ -1,6 +1,6 @@
 ---
 name: cratis-authproxy-configure
-description: "Use when putting Cratis AuthProxy in front of an application or changing its configuration: sign-in providers, who is admitted (required claims, GitHub organization or team membership), tenant resolution and switching (including the endpoint that lists a person's tenants), machine clients that get tokens from the proxy (client credentials, `/.cratis/token`), sessions and sign-out, routing to services, running it in production or under Aspire. Not for authorizing a command or query (`cratis-arc-authorize-request`) or reading identity in the backend (`cratis-arc-host-application`)."
+description: "Use when putting Cratis AuthProxy in front of an application or changing its configuration: sign-in providers, who is admitted (required claims, GitHub organization or team membership), tenant resolution and switching (including the endpoint that lists a person's tenants), machine clients that get tokens from the proxy (client credentials, `/.cratis/token`), sessions and sign-out, how soon removed access takes effect, telling the backend when a person signs in or returns (sign-in callback, last active), routing to services, running it in production or under Aspire. Not for authorizing a command or query (`cratis-arc-authorize-request`) or reading identity in the backend (`cratis-arc-host-application`)."
 ---
 
 # Configure Cratis AuthProxy: the ingress that signs people in
@@ -96,6 +96,7 @@ One application, one sign-in provider, one tenant. Run the `cratis/authproxy` im
 | A person switches between tenants | `Selection` strategy and `/.cratis/select-tenant` | [tenant-resolution.md](references/tenant-resolution.md) |
 | The application serves the list of a person's tenants | `GET` endpoint, signed in the `Selection` options, `5xx` on failure | [tenant-resolution.md](references/tenant-resolution.md) |
 | Add a sign-out link | Navigate to `/.cratis/logout` | [sessions-and-logout.md](references/sessions-and-logout.md) |
+| The backend must know when a person signs in or comes back (last active, first-use work) | `SignInCallback` on the service | [sessions-and-logout.md](references/sessions-and-logout.md) |
 | A sensitive page needs a recent sign-in | `FreshAuthentication` on the path | [sessions-and-logout.md](references/sessions-and-logout.md) |
 | Several applications behind one sign-in | Route by host, path prefix or header | [services-and-routing.md](references/services-and-routing.md) |
 | A webhook or public page without sign-in | `AnonymousPaths` on the service | `cratis-arc-authorize-request` |
@@ -115,7 +116,7 @@ One application, one sign-in provider, one tenant. Run the `cratis/authproxy` im
 | [references/sign-in-providers.md](references/sign-in-providers.md) | Adding or changing a sign-in provider, registering callbacks, or offering sign-in by e-mail code. |
 | [references/admission.md](references/admission.md) | Deciding who gets past the proxy: required claims, admitting only a GitHub organization or team, the `/.cratis/me` verdict, what a refused person sees. |
 | [references/tenant-resolution.md](references/tenant-resolution.md) | Choosing how the tenant is resolved, verifying it exists, serving or securing the endpoint that lists a person's tenants, handling its outages and removed tenant access, or building a tenant switcher. |
-| [references/sessions-and-logout.md](references/sessions-and-logout.md) | Setting session lifetime, adding sign-out, requiring a recent sign-in, or handling a `401` in the frontend. |
+| [references/sessions-and-logout.md](references/sessions-and-logout.md) | Setting session lifetime, adding sign-out, requiring a recent sign-in, receiving the sign-in callback (payload, headers, delivery guarantees), or handling a `401` in the frontend. |
 | [references/services-and-routing.md](references/services-and-routing.md) | Routing several services, limiting forwarded paths, reading the forwarded headers, or keeping long-lived connections open. Also any machine client: client credentials, `/.cratis/token`, the verification endpoint, refresh tokens. |
 | [references/operations.md](references/operations.md) | Deploying: key ring, ingress, health probes, TLS to the backend, custom pages, telemetry. |
 | [references/aspire.md](references/aspire.md) | Wiring the proxy in an Aspire AppHost. |

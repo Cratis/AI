@@ -62,6 +62,20 @@ path on a copy of production data, not on an empty database.
   Clients, their wire contract and stored data are unaffected by that alone.
 - Do not land on 14.0.0 or 17.0.0. If your target is major 14 or 17, use
   14.0.1 or 17.0.1; they are not stops you must make on the way past.
+- Crossing 15 → 16 moves everything onto one port. The separate management
+  port (8080 by default) is gone: gRPC, the Workbench, the REST API, sign-in
+  and health are all on 35000, over TLS, so the Workbench is at
+  `https://<host>:35000`. Before starting the target:
+  - remove `managementPort` from the kernel configuration, `ManagementPort`
+    from client options, and the `workbench.tls` block (the top-level `tls`
+    certificate now serves the Workbench too);
+  - in an Aspire app host, replace `DefaultManagementPort` and the
+    `management` endpoint with the single `grpc` endpoint;
+  - repoint port mappings, ingress rules, probes and bookmarks from the
+    management port to 35000 and from `http` to `https`;
+  - give a production kernel a certificate. Only a development image
+    generates its own. Listeners, certificates and probes on the target are
+    in [network and TLS](network-and-tls.md).
 - Compatibility runs one way and only within a major: the release gate checks
   each kernel's wire contract against the first stable release of every
   earlier minor of its major. It compares contracts; it does not run old

@@ -64,7 +64,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - Column codecs — convert driver values in both directions: dialect-specific GUIDs, string/number/GUID concepts, date-only, time-only, duration, or validated JSON. MySQL string concepts can specify a varchar length (1–65535).
 - Column builders — apply a codec through the PostgreSQL, MySQL or SQLite column builder matching the table dialect.
 - `observation` — omit for ordinary reads; enable in-process notifications for local announced writes, or PostgreSQL notifications for changes from other writers.
-- `notifyChanged` — announce changed tables or registered models to local observers after writes.
+- `notifyChanged` — announce changed tables or registered models to local observers after writes. In-process mode only: with PostgreSQL notifications it publishes nothing and the database trigger is the only source.
 - `observe`, `observePage`, `observeById` — subscribe to replacement lists, counted pages or a single row. A list is bounded by `maxPageSize` and a larger result fails; use a page for large lists.
 - `current`, `close` — fetch a lazy observation’s current value or release its sessions.
 - `listener` — supply a dedicated PostgreSQL listener for the same tenant database as the reader; it is a factory called with tenant and context, and the context provides cancellation. The node-postgres adapter accepts a fresh, unconnected, dedicated client or a factory for one.

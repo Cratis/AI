@@ -118,7 +118,7 @@ Read [structure and imports](references/structure-and-imports.md) when composing
 - `import <Qualified.Name> [from "<origin>"]`: names another application's contract (loads no file).
 - `module <Name>` / `feature <Name>` (features nest): address segments; take `description`, `documentation`, `purpose`, `provide`, `available`, `authorize`, `depends on`.
 - `slice <StateChange|StateView|Automation|Translate> <Name>`: one behavior unit.
-- `depends on <Module[.Feature]>`: dependency metadata. `shows event|readmodel <Path>`: draws another slice's declaration here.
+- `depends on <Module[.Feature]>`: dependency metadata. `shows event|readmodel <Path>`: draws another slice's declaration here; never redeclare it.
 - `seed ["<name>"]` with `for "<event source id>"` groups: starting facts outside the executable model. `example <Name> : <Command|Event>` with mappings: a named value for specifications and screens.
 - Root only: `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
 - Text: `description "<text>"` or a fenced block (meaning), `documentation` with a `markdown` fence (tradeoff reasoning); text enforces nothing.
@@ -146,7 +146,7 @@ Read [commands](references/commands.md) when writing properties, reads, validati
 
 - `command <Name>`: one decision; share a slice only for the same decision from different callers.
 - `<name> <Type> [generated] [identifier]`: input; `identifier` names the event source.
-- `reads <ReadModel> [as <alias>] [by <property>]`: state the decision consults as `<alias>.<property>`; needs `command reads protected`. A `by` block of key parts is authoring-only.
+- `reads <ReadModel> [as <alias>] [by <property>]`: state the decision consults as `<alias>.<property>`; needs `command reads protected` and a view keyed by `$eventSourceId`, never by payload (`PLAY0781`). A `by` block of key parts is authoring-only.
 - `validate` block: property rules (`<property> <operator>`; on a concept without the property) and `require <condition>` whole-command conditions, each optionally with `message "<text>"` and `severity error|warning|information`.
 - Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. Types, clock operands and operator precedence: see commands.
 - `authorize <policy expression>`: who may call; enclosing module and feature gates also apply.

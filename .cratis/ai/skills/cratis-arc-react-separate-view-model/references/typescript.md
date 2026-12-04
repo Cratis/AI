@@ -233,6 +233,29 @@ export const RoomEditor = withViewModel(RoomEditorViewModel, ({ viewModel }) => 
 });
 ```
 
+**Calling a snapshot query repeatedly** (search as you type, a loader that reruns). Default: keep one query instance for the search (here an injected `_roomSearch` snapshot query) and number each attempt, so only the latest attempt may write state:
+
+```ts
+private _attempt = 0;
+
+async search(term: string) {
+    const attempt = ++this._attempt;
+    try {
+        const result = await this._roomSearch.perform({ term });
+        if (attempt !== this._attempt) return;              // a newer attempt owns the result
+        if (result.isSuccess) this.rooms = result.data;
+    } catch (error) {
+        if ((error as { name?: string })?.name !== 'AbortError') throw error;   // superseded: discard, never show
+    }
+}
+```
+
+- A `perform()` that passes the client checks aborts the previous request **on the same instance** before it sends its own. Two instances never cancel each other.
+- The superseded call rejects with `AbortError` instead of returning a result. That is cancellation, not a failure. Cancel yourself with `query.abortController?.abort()`.
+- A call stopped in the browser (a generated rule rejects it, or a required argument is missing) sends nothing and aborts nothing, so the earlier request can still arrive. The attempt number is what stops it from overwriting the newer state.
+- Avoid a new query instance per keystroke, showing `AbortError` as an error, and comparing the returned data with the typed term instead of the attempt number.
+- This applies to snapshot queries. An observable query's `perform()` has no abort; end a subscription with `unsubscribe()`.
+
 Do not register an injected command with an injected `ICommandScope`, or notify an injected `IQueryScope`, from the constructor: the scopes are captured once when the view model is created, and a scope component that mounts together with the view still provides an inert placeholder at that moment. To keep an injected command in the view model, expose it (`constructor(readonly closeRoom: CloseRoom) {}`), then register it from the view against the current scope and remove it on cleanup:
 
 ```tsx
@@ -274,7 +297,14 @@ export class OccupancyViewModel implements IViewModelDetached {
 }
 ```
 
-Prefer the ordinary `.use()` hook for displaying a collection. A raw subscriber receives the initial snapshot but can then receive `changeSet` with empty `data`; assigning `result.data` loses the list. If presentation logic needs its own ongoing subscription, inject the proxy, subscribe in the constructor for fixed arguments as above, and unsubscribe in `detached()` (there is no `attached()` callback). For changing arguments, unsubscribe before replacing the subscription. For a collection, either maintain a snapshot by applying `added`, `replaced` and `removed` and accepting full snapshots when sent, or require full snapshots (`observableQueryTransferMode={ObservableQueryTransferMode.Full}` on `Arc`, enum from `@cratis/arc`, configured application-wide before subscribing).
+Prefer the ordinary `.use()` hook for displaying a collection. A raw subscriber receives the initial snapshot but can then receive `changeSet` with empty `data`; assigning `result.data` loses the list. If presentation logic needs its own ongoing subscription, inject the proxy, subscribe in the constructor for fixed arguments as above, and unsubscribe in `detached()` (there is no `attached()` callback). For a collection, either maintain a snapshot by applying `added`, `replaced` and `removed` and accepting full snapshots when sent, or require full snapshots (`observableQueryTransferMode={ObservableQueryTransferMode.Full}` on `Arc`, enum from `@cratis/arc`, configured application-wide before subscribing).
+
+Raw `subscribe()` with arguments that change or can be rejected:
+
+- **Wait for required arguments.** With a required argument missing (absent, `undefined`, `null` or an empty string), `subscribe()` opens no connection and delivers one result that is ready, valid and successful with the query's empty default data. It looks exactly like "no data". Check the argument yourself before subscribing and show a placeholder until it exists.
+- **A rejection ends the subscription.** When a generated client rule rejects the arguments, the callback gets an invalid result and no connection opens. When the server rejects a model-bound observable query, the callback gets one result with `isValid === false` and that subscription ends; it is not a failed connection and it never resumes. Show `validationResults`, then call `subscribe()` again with corrected arguments.
+- **Replacing.** `subscribe()` on the same instance disconnects its previous connection, also when the new arguments are rejected. Keep the newest subscription and call its `unsubscribe()` (or the query's `dispose()`) in `detached()`.
+- Avoid treating the empty fallback as an empty dataset, and waiting for a rejected subscription to deliver again.
 
 ## Props
 

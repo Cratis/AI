@@ -154,7 +154,18 @@ The service needs a `Backend`. The application stores and verifies the secrets; 
 ]
 ```
 
-The value is matched against the tenants' `SourceIdentifiers` like every other claim value. See [tenant-resolution.md](tenant-resolution.md).
+Default: return the tenant's own id (its key under `Tenants`), and list that same id in the tenant's `SourceIdentifiers`.
+
+```json
+"Tenants": { "tenant-a": { "SourceIdentifiers": [ "tenant-a" ] } }
+```
+
+- Answer with `Content-Type: application/json`. A body of any other type is ignored and the token carries no tenant.
+- The `Claim` strategy looks the value up in `SourceIdentifiers`; a tenant's id is not matched unless it is listed there.
+- On routes that enforce credential binding, AuthProxy also compares the tenant value the verification endpoint returned with the resolved tenant ID, ignoring case. A returned value that resolves only through an alias (a `SourceIdentifiers` entry that differs from the tenant ID) is refused with `403`. So is a credential bound to a different tenant than the one the request addresses by host, route or a `Specified` strategy.
+- Decide the tenant from the stored client record. Never take it from a header or body value the client sent.
+
+See [tenant-resolution.md](tenant-resolution.md).
 
 **More than one replica.** The tokens are protected with the proxy's key ring. Without a shared, persisted key ring a token issued by one replica is refused by another, and every restart invalidates every token. See [operations.md](operations.md).
 

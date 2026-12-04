@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-cli-operations
-description: Use when inspecting a live Chronicle store, gating a release or deploy, running an authorized store operation or installing/updating AI guidance (`cratis ai`) via the cratis CLI; lists every `cratis chronicle` command. Not for picking MCP tools (use cratis-chronicle-mcp-inspection) or kernel configuration (use cratis-chronicle-deploy-kernel).
+description: Use when inspecting a live Chronicle store, gating a release or deploy, running an authorized store operation, installing/updating AI guidance (`cratis ai`), updating the CLI and its templates (`cratis update`) or running `cratis new` unattended in CI via the cratis CLI; lists every `cratis chronicle` command. Not for picking MCP tools (use cratis-chronicle-mcp-inspection) or kernel configuration (use cratis-chronicle-deploy-kernel).
 license: MIT
 ---
 

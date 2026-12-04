@@ -15,28 +15,29 @@ compatibility: A supported application client and access to the intended kernel.
 - Choosing off the default path
 - Checks
 
-A projection is a mapping from events to a read model. The application only declares it and reads the result; the Chronicle kernel runs it. A materialized projection keeps instances current in a sink; a passive projection computes an instance on read without storing it. Names in the language references are illustrative; the application's own domain language replaces them.
+A projection maps events to a read model. The application declares it and reads the result; the Chronicle kernel runs it. A materialized projection keeps instances current in a sink; a passive projection computes an instance on read without storing it. Names in the language references are illustrative.
 
 ## When to use it
 
-- **Projection**: the view can be stated as "this event sets, adds to, counts into or removes that". This is the default for every read model.
+- **Projection**: the view can be stated as "this event sets, adds to, counts into or removes that". The default for every read model.
 - **Reducer** (`cratis-chronicle-reduce-state`): the next state needs code over the previous state that no projection operation expresses.
-- **Passive projection**: the state of one event source is wanted on demand and nothing should be stored.
-- **Graph projection**: the question is a traversal of relationships, not a document lookup.
+- **Passive projection**: one event source's state is wanted on demand and nothing is stored.
+- **Graph projection**: the question traverses relationships instead of looking up a document.
 
 A read model has exactly one builder: one projection or one reducer.
 
 ## How it behaves
 
-- **Asynchronous and eventually consistent.** An append can succeed while the stored view still shows the previous state. A successful append is never proof that the read model shows the change. To read your own change, wait for observer completion on the append result and check the completion outcome, or watch for the expected change. Waiting does not make append and query atomic.
+- **Asynchronous and eventually consistent.** A successful append is never proof that the stored view shows the change. To read your own change, wait for observer completion on the append result and check its outcome, or watch for the expected change. Waiting does not make append and query atomic.
 - **Ordered per key, retried on failure.** Events are handled in order within a partition. A failing event is retried and can be delivered again; when retries are exhausted the partition stops until it is attended to, and its instances lag.
 - **Persisted (default).** Instances are materialized in a sink: the document sink (MongoDB) by default, the graph sink (Neo4j) for graphs. SQL and other named sinks are set up on the kernel; a read model opts in where its SDK allows.
 - **Passive.** No sink. Each read replays the stream whose event source id equals the requested key. The result reflects revisions, redactions and erased personal data. Never combine passive with a redirected key, a join or events from other sources: the fold can miss the creation, and a join misses joined events appended later. A passive read is not a protected command decision.
 - **Input is chosen by event type.** A projection receives every event of the types its mappings name, from every event source in its one selected sequence (the event log unless the SDK infers or you pick another; see your language reference); each event lands on the instance its key selects. Tags, event source type and stream type on an append do not narrow it: use a reducer or reactor when only a subset may count. Several event types can feed one model; a property an event does not carry is left unchanged.
 - **Replay rebuilds from history.** The sequence is handled again from the start; the rebuilt state is incomplete until the replay finishes. Replay does not undo anything outside the sink.
+- **Replay cannot supply a fact no event carries.** A new field needs a fact history holds; otherwise record it from now on and state the gap. Never fill it with a copy job or a sink write.
 - **Identity.** The projection id is a deployed identity. Keep the previous id when renaming or moving a type; a new id is a new projection.
 - **Registration.** Clients with automatic registration submit definitions on connect. A full set retires omitted projections only for the same owner and registrant, leaving sink data intact; a partial set retires none. Check for per-projection failures and verify catch-up separately.
-- **Version guard.** Chronicle stores each definition with the registering client's software version and compares by semantic-version precedence. A registration older than the stored one is ignored (warning logged, Workbench recommendation); an equal, missing or unparseable version replaces it, so identical versions give no protection. A version change never replays. Roll back by redeploying the old code under a higher version. Only the .NET client sends a version today (see its reference); other SDKs always replace.
+- **Version guard.** Chronicle stores each definition with the registering client's software version and compares by semantic-version precedence. A registration older than the stored one is ignored (warning logged, Workbench recommendation); an equal, missing or unparseable version replaces it: identical versions give no protection. A version change never replays. Roll back by redeploying the old code under a higher version. Only the .NET client sends a version today (see its reference); other SDKs always replace.
 - **Counters see events, not transitions.** A duplicate "added" or "closed" event drifts a counter and replay reproduces the drift. Refuse the non-transition in the producing command.
 - **Joins consume events, not other read models.** An unmatched join creates nothing.
 - **Graph writes are watermarked.** Each node and edge remembers the sequence number that last wrote it, so a redelivered event is skipped and an increment is not applied twice.
@@ -80,7 +81,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Operation | What it does / when |
 |---|---|
 | From | Create or update the instance from one event type. |
-| Join | Copy values from an event of another event source, matched through a property of the read model that holds that source's id. Updates matching instances without creating one. When a root event is handled, an earlier joined event can also supply values; assign each field one owner. |
+| Join | Copy values from an event of another event source, matched through a property of the read model that holds that source's id. On a root event each joined type also supplies its latest earlier event, not merged by time: one field per type ([join precedence](references/join-precedence.md)). |
 | FromEvery | Apply a mapping on every event type the projection already handles (last changed, last sequence number). Can exclude child events. |
 | FromAll | Subscribe to every type, including unrelated events that can create otherwise empty instances, keyed by event source id by default. Use for sequence-wide statistics. |
 | FromAll with other mappings | An event with its own From mapping or a declared join applies the all-events mappings once, through that mapping and its key; an unmatched join still creates nothing. A child-only event applies them once to the parent; child events cannot be excluded (use FromEvery for that). |
@@ -174,8 +175,8 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 - **Fluent builder** when the read model is shared or cannot carry annotations, or the model-bound form in your SDK lacks a needed operation.
 - **Key redirection** when one event source produces instances identified by something else; then the view must be persisted.
-- **Join** for display data owned by another event source; keep independently changing facts in separate properties.
-- **Dictionary entries** when each key needs only one value (a total, count or latest value) and the keys come from the events, e.g. per category or per user. **Children** when each item carries several fields of its own, needs ordering or joins, or is listed as items. **Nested** for one optional object; **variants** when the shape, not just a status, changes by stage.
+- **Join** for display data owned by another event source; keep each fact in its own property.
+- **Dictionary entries** when each key needs only one value (a total, count or latest value) and the keys come from the events, e.g. per category or per user. **Children** when each item carries several fields, needs ordering or joins, or is listed as items. **Nested** for one optional object; **variants** when the shape, not just a status, changes by stage.
 - **Reducer** when the mapping needs code.
 
 ## Checks
@@ -185,6 +186,6 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - A join needs a matching key value, not matching property names.
 - Each child appears only under its intended parent, and removal takes only that child.
 - Counters equal the authoritative history after replay.
-- A stored view may lag; a passive read is not proof the stored view is current.
+- A stored view may lag; a passive read does not prove it current.
 
 Specify projections with the read-model scenario taught by `cratis-specifications-exercise-backend`.

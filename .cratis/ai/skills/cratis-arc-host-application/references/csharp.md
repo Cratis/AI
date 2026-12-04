@@ -49,6 +49,26 @@ app.Run();
 
 `AddCratis` takes `configureArcOptions`, `configureArcBuilder`, `configureChronicleOptions` and `configureChronicleBuilder`. It authenticates nobody until `TrustForwardedIdentityHeaders` is enabled or another scheme is registered; see [authentication and identity](csharp-identity.md).
 
+### Add Chronicle to an existing Arc host
+
+Default: reference the `Cratis` package in the ASP.NET Core host and replace `AddCratisArc()` / `UseCratisArc()` with `AddCratis()` / `UseCratis()`, moving the existing callbacks to `configureArcOptions` and `configureArcBuilder`.
+
+- **Exception, the host brings its own authentication:** keep the `Cratis` package reference and split the registration, which leaves out the Microsoft Identity Platform header scheme. `UseCratis()` calls both activations, so a split host calls both itself:
+
+  ```csharp
+  builder.AddCratisArc(configureBuilder: arc =>
+      Microsoft.AspNetCore.Builder.ArcBuilderExtensions.WithChronicle(arc));
+
+  var app = builder.Build();
+  app.UseCratisArc();
+  app.UseCratisChronicle();
+  ```
+
+  The explicit static call selects the ASP.NET Core `WithChronicle`; the generic-host one has the same name.
+- **Avoid** referencing only `Cratis.Arc.Chronicle` in an ASP.NET Core host: it supplies the generic-host integration, not the ASP.NET Core extensions above. Avoid registering the Chronicle client beside `AddCratisArc()` without `WithChronicle`: Arc then does not know about Chronicle, and `ARCCHR0005` reports it when the project uses Chronicle types.
+- **Registration starts no kernel.** Run a compatible Chronicle kernel and configure connection, event store and namespace (`cratis-chronicle-connect-application`). The existing read-model storage registration (`Cratis.Arc.MongoDB` or Entity Framework Core) stays, and sharing a host does not align it with Chronicle's sink: database, collection or table naming, key mapping and serialization must match for an existing query to read what a projection writes.
+- **Existing rows are not history.** Adding a projection does not turn stored rows into events: decide how they become events (import initial facts, backfill, or cut over to a new model) and stop the old direct writes before the projection runs. Moving a decision onto events is `cratis-chronicle-protect-decision`.
+
 For trusted in-process commands and queries without a listener, reference `Cratis.Arc.Core` and use `Host.CreateDefaultBuilder(args).AddCratisArcCore().Build()` (`using Cratis.Arc;`). Do not pass `configureBuilder` on that overload: it throws. Register dependencies through the generic host instead.
 
 See [host configuration](csharp-configuration.md) for route contracts, validation, tenancy, observables and operational settings. For a capability port, read [verified callers](csharp-callers.md).
@@ -182,6 +202,13 @@ if (app.Environment.IsDevelopment())
 ```
 
 `MapCratisEventModel(assemblies)` returns a route group, so `.RequireAuthorization()` puts the whole viewer behind the host's policy. Opt out of automatic mapping with `builder.Services.AddCratisEventModelViewer(options => options.Enabled = false)`.
+
+Whether the build contains the documents and whether the host serves them are two separate decisions; a viewer outside Development needs both.
+
+- **Documents.** A direct reference to `Cratis.Arc.Screenplay.Embedded` generates them in every configuration. The `Cratis` package leaves them out of a Release build: set `<CratisEmbeddedScreenplayEnabled>true</CratisEmbeddedScreenplayEnabled>` in the application project to ship them. Setting it to `false` keeps them out; removing the mapping does not remove documents already embedded.
+- **Serving.** Automatic mapping covers only a Debug build running in Development. Default for a shared environment such as staging: ship the Release build with the documents enabled, and map the viewer explicitly for that environment behind a policy, `app.MapCratisEventModel().RequireAuthorization("Developers")`. The host must have authentication and that policy registered; the group covers the viewer, its assets and every document query.
+- **Exception, keep `UseCratis()` mapping it:** `AddCratisEventModelViewer(options => { options.Enabled = true; options.RequireAuthorization = true; options.AuthorizationPolicy = "Developers"; })`. `Enabled = true` alone serves the viewer in any build and environment, adds no authorization and generates no documents.
+- **Avoid** running a promoted image as Development or shipping a Debug build to get the viewer. It reveals commands, events, read models and feature boundaries, and is unauthenticated by default.
 
 ## Declare availability
 

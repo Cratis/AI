@@ -32,6 +32,17 @@ if err != nil { return err }
 
 Positions start at zero across the sequence. For another sequence use `seq, err := store.EventSequence(id)`. On error inspect the result **as well as** the error: `Committed` is durable even if a requested check was unsupported; `Rejected` with violations stored nothing. Use `errors.As` on `r.Err()` for `*eventsequences.ConstraintError` and `*eventsequences.ConcurrencyError` and retain `Errors` and both violation lists. A transport failure or `*eventsequences.OutcomeUnknownError` after dispatch is not a confirmed rejection: reconcile in the original history; do not blindly retry.
 
+A consumer that must acknowledge, redeliver or dead-letter its input classifies each append in this order:
+
+| Evidence | Outcome | Do |
+| --- | --- | --- |
+| `errors.As(err, &unknown)` on the returned error, with `unknown` a `*eventsequences.OutcomeUnknownError` | Sent; may be stored. Includes a call cancelled or timed out after dispatch | Reconcile by reading the history; never redeliver blindly |
+| `r.Disposition == eventsequences.Committed` | Stored, whatever `err` says | Acknowledge |
+| `r.Disposition == eventsequences.Rejected` | Refused; nothing stored | Dead-letter or report. Retry the unchanged append after a delay only when both violation lists are empty, `r.Errors` is non-empty and every entry is `eventsequences.ConstraintIndexUnavailable`. `errors.Is` alone is not enough: it also matches a result that carries a violation or another error |
+| Any other non-nil error, such as `chronicle.ErrClosed`, `chronicle.ErrInvalidConfiguration`, `chronicle.ErrNotRegistered` or a context error | Refused locally before dispatch; nothing was sent | Redeliver freely for `ErrClosed` and a context error; fix the code for the other two |
+
+Test the returned error for the first row, not `r.Disposition == eventsequences.Unknown` or `r.Err()`: the empty result of a local refusal also reads as unknown. Give each append a context that outlives the shutdown signal, bounded by its own deadline. An append context derived from the signal context is cancelled mid-call on shutdown and turns work that would have committed into unknown outcomes. Never treat every error alike: redelivering an unknown outcome can duplicate the event, and reconciling a write that was never sent wastes the recovery path.
+
 ## Declare and route
 
 - Registration defaults to the Go type name and generation 1. Pass `events.WithID("dock-assigned")` only to keep a stored ID stable across a type rename, to resolve a name collision, or to match an ID another system publishes. Pass `events.WithGeneration(2)` with a migration for incompatible changes (`cratis-chronicle-evolve-event`). Use `events.WithTags("dispatch")` for type-level classification; `events.WithTombstone()` for a terminal fact, not erasure or a closure guard. Register the compensating type with `events.WithCompensationFor(assigned)`.

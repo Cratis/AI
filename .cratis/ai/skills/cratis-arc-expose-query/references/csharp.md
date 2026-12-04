@@ -169,7 +169,7 @@ An ordinary controller GET that Arc wraps (no `[AspNetResult]`) turns a returned
 
 ## Observable sources
 
-An observable query returns `ISubject<T>` or `ISubject<IEnumerable<T>>`. Prefer a provider source: it emits the current result, re-emits on change, and stops watching when the subscriber leaves.
+An observable query returns `ISubject<T>` or `ISubject<IEnumerable<T>>`. Prefer a provider source: it emits the current result, re-emits on change, and on MongoDB stops watching when the subscriber leaves. An EF Core observation needs an owned lifetime (below).
 
 | Source | Emits | Notes |
 | --- | --- | --- |
@@ -186,6 +186,16 @@ An observable query returns `ISubject<T>` or `ISubject<IEnumerable<T>>`. Prefer 
 `Observe` and `ObserveSingle` on MongoDB also accept a non-generic `FindOptions` for settings such as a timeout. `FindById` and `FindByIdAsync` are the one-shot counterparts.
 
 MongoDB observation needs change streams: a replica set or sharded cluster. A standalone server fails with `MongoDBChangeStreamsNotSupported`. With the EF integration (`arc.WithEntityFrameworkCore()`), use `db.Permits.Observe(p => p.Zone == zone)`; its collection overload also accepts `ignoreQueryContext: true`. For an independently configured EF context, register `services.AddEntityFrameworkCoreObservation()` and call `options.AddObservation(serviceProvider)` on its options builder. EF Core observation refreshes on `SaveChanges` through an Arc-registered context, plus `LISTEN/NOTIFY` on PostgreSQL and `SqlDependency` on SQL Server; SQLite sees only in-process writes.
+
+**An EF Core observation outlives its subscribers.** The subject owns change callbacks and a database notifier, and only completing the subject releases them. This differs from MongoDB observation, whose subject follows subscriber disposal.
+
+- A client disconnect disposes that client's subscription only. Arc never completes the EF subject, so a query method that returns `db.Permits.Observe(...)` directly keeps its callbacks and notifier after the client has gone. A plain GET snapshot, also with `waitForFirstResult=true`, changes nothing about that.
+- Default: give the observation an application-owned producer lifetime. A component the application owns creates the subject, keeps it, hands it to the query method and calls `OnCompleted()` on it when the observation is finished, at the latest on shutdown. Disposing an Rx subscription does not stop the observation.
+- Never complete a shared subject because one client left: that ends the stream for every other client.
+- Completion starts the cleanup; it does not wait for the notifier to be disposed. A later query failure reaches subscribers through `OnError` and ends the observation too.
+- Test a disconnect, several concurrent clients and shutdown before releasing the query.
+
+**A notification triggers a re-query; it is not a change log.** Each one re-runs the query and emits the current result, so intermediate states can be skipped, and a subscriber that joins later gets the current result, never the history. Nothing polls in place of a missing notifier. A write that bypasses `SaveChanges` on a context with Arc's interceptor (raw or bulk SQL, another process) is seen only through the provider's database notifier, which SQLite does not have. A notifier that fails to start is logged and the observation continues with in-process writes only, so prove an external write against a test database before relying on one. A change to an included relationship does not by itself refresh the root observation.
 
 A plain GET on an observable route is a snapshot. When the subject exposes no readable `Value` property the snapshot answers 202 with `isReady: false`; add `waitForFirstResult=true` to wait, and `waitForFirstResultTimeout=<seconds>` to bound the wait (default 30 seconds; 408 when it expires). An application-owned `BehaviorSubject<T>` has a current value and answers 200.
 
@@ -257,7 +267,7 @@ public class RequireTenant(ICurrentPrincipalAccessor principals) : IAuthorizatio
 
 Read the caller through an injected `ICurrentPrincipalAccessor` (`Cratis.Arc.Authorization`). Do not use `QueryContext.AuthorizedPrincipal`: it is set only when scheme authentication selected a different principal and is otherwise `null`, so a check on it denies ordinary callers. Return `QueryResult.Success(...)` to continue, `QueryResult.Unauthorized(...)` to deny (403), and `QueryResult.WithValidationError(correlationId, member, message)` to reject input (400). Built-in filters already cover availability, the query's `[Authorize]`/`[Roles]`/`[AllowAnonymous]` declarations, DataAnnotations on parameters, and FluentValidation validators.
 
-With the availability integration configured, `[Available<PermitServiceOnline>]` gates the read model using an application `AvailabilityBlock`, not an authorization policy. For admission require a policy with `[Authorize(Policy = "permit-read")]`, opt a deliberately public query out with `[AllowAnonymous]`, or restrict the query with `[Roles("PermitInspector")]` from `Cratis.Arc.Authorization`. For local validation put `[StringLength(40)]` on `string text`. For a whole-argument rule on `Search(string text, IMongoCollection<ParkingPermit> collection)`, put this model and validator in the read model assembly:
+With the availability integration configured, `[Available<PermitServiceOnline>]` gates the read model using an application `AvailabilityBlock`, not an authorization policy. For admission require a policy with `[Authorize(Policy = "permit-read")]`, opt a deliberately public query out with `[AllowAnonymous]`, or restrict the query with `[Roles("PermitInspector")]` from `Cratis.Arc.Authorization`. Admission is decided once per operation: each hub subscribe is its own operation with its own receipt time, and a policy admits that new subscription only, never ending a stream that is already open. Time-based admission rules: `cratis-arc-authorize-request`; ending an open stream: Emission guards below. For local validation put `[StringLength(40)]` on `string text`. For a whole-argument rule on `Search(string text, IMongoCollection<ParkingPermit> collection)`, put this model and validator in the read model assembly:
 
 ```csharp
 public record ParkingPermitSearchParameters(string Text);

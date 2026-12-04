@@ -239,6 +239,11 @@ language reference.
 - View models are plain classes with no UI-framework hooks
   (`cratis-arc-react-separate-view-model`).
 - Commands and queries are called through generated proxies.
+- A contract change is reviewed as: regenerate the proxies, then type-check
+  the frontend. The slice layout is a convention: it does not enforce
+  dependency boundaries and does not wire host or provider setup, routes or
+  composition, so review those explicitly. A type several slices share is
+  declared once, at the feature root or another shared location, never copied.
 
 ### Performance, in passing
 

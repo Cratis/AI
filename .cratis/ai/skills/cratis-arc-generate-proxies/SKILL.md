@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-generate-proxies
-description: Use when generating or updating typed clients from Arc backend operations, configuring generator inputs or diagnosing stale files and route mismatches. Not for consuming a generated hook in a view (use cratis-arc-react-bind-slice).
+description: Use when generating or updating typed clients from Arc backend operations, configuring generator inputs (output path, file naming, the client validation mode that lets the server word or localize validation messages) or diagnosing stale files and route mismatches. Not for consuming a generated hook in a view (use cratis-arc-react-bind-slice) or authoring the validation rules themselves (use cratis-arc-validate-command).
 ---
 
 # Generate the typed client

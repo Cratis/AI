@@ -36,7 +36,8 @@ result.ShouldHaveConstraintViolation("UniqueCarrierName");
 | --- | --- |
 | `new EventScenario()` | Event log of an isolated in-memory store with the application's discovered artifacts and constraints |
 | `new EventScenario(constraintProvider)` | Supply constraints explicitly through an `ICanProvideConstraints` |
-| `new EventScenario(defaults)` | Share explicit artifacts, services or a clock through a `Defaults` instance |
+| `new EventScenario(defaults)` | Share explicit artifacts, services or a clock through a `Defaults` instance. Constraints are discovered from those defaults, not from the shared artifacts |
+| `new EventScenario(defaults, constraintProvider)` | The same, with constraints from the given `ICanProvideConstraints`. See the note on `null` below the table |
 | `new EventScenario(eventSequenceId, eventStoreName, namespaceName)` | Target another event sequence, store name or namespace; overloads add `defaults` first or a constraint provider last |
 | `Given.ForEventSource(id).Events(...)` | Seed history; awaited. A seeded event the log refuses throws `GivenEventAppendFailed` naming the violations, so a spec never runs against history it did not receive |
 | `When.ForEventSource(id).Events(first, ...)` | The act; returns `AppendResult` |
@@ -44,6 +45,13 @@ result.ShouldHaveConstraintViolation("UniqueCarrierName");
 | `ReadModels` | Read models folded from this scenario's own log: `GetInstanceById`, `GetInstances` and `Observe<T>()`. See the note below the table |
 | `Time` | The scenario clock, a `ScenarioTime` |
 | `Dispose()` | Release the scenario; use `using` or `Destroy` |
+
+For event types or constraints that exist only for one run, such as generated ones, the default is `new EventScenario(new Defaults(runArtifacts))`: that run's `IClientArtifactsProvider` then drives event-type discovery, serialization and constraint discovery. Do not add per-run artifacts to the shared provider behind `Defaults.Instance`. What `null` means for the constraint provider depends on the overload:
+
+| Overload | `null` constraint provider |
+| --- | --- |
+| `(defaults, constraintProvider)` | Still discovers constraints from `defaults`. To run without constraints, pass a provider whose `Provide()` returns an empty list |
+| `(constraintProvider)` and `(eventSequenceId, eventStoreName, namespaceName, constraintProvider)` | No constraints. These use the shared artifacts |
 
 `scenario.ReadModels` is the surface to hand to code that depends on `IReadModels` and enumerates or observes. It reads only what was seeded or appended through this scenario (`Given`, `When`, `EventLog`).
 

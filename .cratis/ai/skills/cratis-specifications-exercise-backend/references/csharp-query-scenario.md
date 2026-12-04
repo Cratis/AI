@@ -37,7 +37,7 @@ result.IsSuccess.ShouldBeTrue();
 ((Carrier)result.Data).Id.ShouldEqual(id);
 ```
 
-A successful result without the expected ID does not satisfy the query contract. A query restricted to an authentication scheme fails closed as unauthorized here, because selecting a scheme needs a live HTTP context: prove it in an HTTP-hosted spec.
+A successful result without the expected ID does not satisfy the query contract. A query restricted to an authentication scheme fails closed as unauthorized here, because selecting a scheme needs a live HTTP context: prove it in an HTTP-hosted spec. The scenario also has no tenant selector, unlike `CommandScenario.Tenant(...)`: a query runs under default tenant resolution. Prove tenant isolation and request authentication in an HTTP-hosted spec, and keep `QueryScenario` for the variants that need neither a scheme nor a chosen tenant.
 
 Both `Perform` and `Observe` take optional `paging` (`Paging`) and `sorting` (`Sorting`) arguments after the query arguments and a `CancellationToken` last; `Observe` also takes a `timeout` for the first emission, and `Next(timeout)` one for the next. A scenario extender (`IQueryScenarioExtender`) can publish helpers through `scenario.Context`; the Chronicle package uses it for `Given`.
 
@@ -73,7 +73,7 @@ Always assert `IsSuccess` on the result of `Next()` before its data: a failed re
 
 State each prior event exactly once. After sharing, `queries.Given` and `commands.Given` write to the same seeds: in decision mode both enter the one shared log, and in legacy mode the observation folds those seeds plus every successful append to the command's log, including events placed there with `commands.EventScenario.Given`. An event stated through two of those is folded twice, so counts and sums double. `commands.EventScenario` throws in decision mode.
 
-An observed query merges a row pinned with `.ReadModel(instance)` by its identifier: `[Key]`, then `[Subject]`, then a property named `Id`. A pinned instance without a readable identifier, or with a null one, cannot be merged. `scenario.Observe` does not throw for it: the failure arrives as a failed query result carrying the `PinnedReadModelCannotBeObserved` message. Where it arrives depends on when the instance was pinned:
+An observed query merges a row pinned with `.ReadModel(instance)` by its identifier: `[Key]`, then `[Subject]`, then a property named `Id`. The pin wins over the instance projected from seeded events for that key. This proves which row the query emits, not transport or a live subscription. A pinned instance without a readable identifier, or with a null one, cannot be merged. `scenario.Observe` does not throw for it: the failure arrives as a failed query result carrying the `PinnedReadModelCannotBeObserved` message. Only code that calls `Observe<T>()` on the `IReadModels` resolved from `scenario.Services` itself gets the exception thrown. Where it arrives depends on when the instance was pinned:
 
 | Pinned | Failed result |
 | --- | --- |

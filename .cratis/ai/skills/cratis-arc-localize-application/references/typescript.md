@@ -10,6 +10,8 @@
 - Components text
 - Regional format
 - Register by hand
+- Server rendering
+- Server-worded validation messages
 - Related references
 
 ## Prerequisites
@@ -145,6 +147,36 @@ const registry = createCatalogRegistry({
 ```
 
 A bare dictionary is the application's English. A tag map holds loaders; a pack loader returns `{ messages, manifest }`, and Arc refuses a pack whose manifest range does not include its core version (it reports it and continues in English). Pass `onDiagnostic` to receive those reports instead of the console. Your bundler must support literal dynamic JSON imports.
+
+## Server rendering
+
+Default: create one locale store per request and create the browser store from the server's snapshot. Keep the module-level store of Step 3 for a browser-only application.
+
+```ts
+const options = { supported: policy.languages, defaultLocale: policy.default, catalogRegistry: registry, cookie: true };
+
+// Server, once per request, before rendering <Arc locale={serverLocale}>.
+const serverLocale = createLocale({ ...options, request: { cookieHeader, acceptLanguage } });
+await serverLocale.ready;
+const snapshot = JSON.stringify(serverLocale.getServerSnapshot());
+
+// Browser, before hydrating <Arc locale={clientLocale}>.
+const clientLocale = createLocale({ ...options, hydration: JSON.parse(snapshot) });
+await clientLocale.ready;
+```
+
+- **`request`** takes the request's raw `Cookie` and `Accept-Language` header values. With `cookie: true` the ASP.NET Core culture cookie is tried first, then `Accept-Language`; `initialLocale` (a signed-in profile's language) beats both. A switch in the browser writes the cookie, so the next request renders the chosen language.
+- **`hydration`** makes the browser's first render match the server's markup. Afterwards a supported application or saved choice takes over. Move the snapshot with the framework's safe hydration-data mechanism, and use the same languages and catalogs on both sides.
+- **Why one store per request.** A server render reads the store's server snapshot. It is fixed to the language the store was created with; `setLocale()` and `setLanguage()` never change it. A module-level store therefore renders its creation-time language for every visitor, and switching it per request only moves the one shared current language, which other visitors' in-flight requests then send to the backend.
+- **Request-owned queries and commands** created outside the root: bind the request's store with `instance.setRequestDefaults({ locale: serverLocale })`.
+- Send a page that varies by the cookie with `Cache-Control: no-store, private` and a matching `Vary`.
+- Avoid a module-level store on a server, switching a shared store per request, and `Globals.locale` on a server.
+
+Done when two requests with different languages, rendered at the same time, each return markup and backend text in their own language, and the browser hydrates without a mismatch warning.
+
+## Server-worded validation messages
+
+A rule message the server translates reaches the screen only when the rule runs on the server. Generated proxies carry a copy of each projectable rule; a blocking copy stops the request in the browser and shows the wording fixed at build time. In a C# backend project set `<CratisProxiesClientValidation>server</CratisProxiesClientValidation>` (a direct generator call takes `--client-validation=server`; the default is `mirrored`), remove the application's own imports of the generated validator classes, then rebuild so the proxies are regenerated. Required-property and route checks still run in the browser. Never translate by matching the English text.
 
 ## Related references
 

@@ -41,4 +41,11 @@ assert EnsureEventStoreRequest.FromString(want.SerializeToString()) == want
 
 A round trip checks the contract without contacting a kernel. It does not show that a kernel accepted, stored or delivered anything.
 
-Edge case, contributor diagnostics only: calling a kernel through a stub means supplying TLS trust, an OAuth client-credentials token and `authorization: Bearer` metadata on every call yourself, with no registration, retry or reconnect. Do that only against a disposable local kernel, never as an application path.
+Edge case, contributor diagnostics only: calling a kernel through a stub means supplying TLS trust, an OAuth client-credentials token and `authorization: Bearer` metadata on every call yourself, with no registration, retry or reconnect. Do that only against a disposable local kernel, never as an application path. The token exchange is OAuth client credentials, not HTTP Basic:
+
+- POST `grant_type=client_credentials`, `client_id` and `client_secret` form-encoded to `/connect/token` on the kernel's host and port. Never send the secret as a Basic header or on any other call.
+- Read `access_token` and `expires_in` from the response; a missing `expires_in` means 3600 seconds.
+- Attach the token as call metadata on each call; a token fixed into the channel's headers expires with the channel still open.
+- Renew 60 seconds before expiry. When a renewal fails, keep using the cached token while it is still valid and wait a few seconds before trying again.
+- When a unary call returns `UNAUTHENTICATED`, fetch a new token at once and retry that call exactly once.
+- Never log the token or the connection string.

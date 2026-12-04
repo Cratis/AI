@@ -39,9 +39,7 @@ Prefer a reaction that **invokes a command** over one that produces events direc
 2. Select only the event values it needs, on the lines under the trigger. Address the triggering event's source with `$eventSourceId`.
 3. `invokes <Command>` with every required input mapped. When the command is gated by `authorize`, declare `runs as system role "<Role>"` with exactly the roles its policy requires. The Arc reactor that realizes it carries the same roles in `[ExecuteCommandsAsSystem("<Role>")]` (Stage renders it; add it to a hand-written reactor); without it, a role gate denies the command.
 4. Make repetition safe: give the command a constraint that refuses a duplicate, and handle only that refusal with `on refused by constraint <Name>` + `acknowledge`.
-5. Test the normal handoff, duplicate refusal and acknowledgement separately. Check the target before relying on its commit or retry behavior.
-
-Use [the handoff and refusal example](references/reaction-example.md) to test each at the right boundary.
+5. Test the normal handoff, duplicate refusal and acknowledgement separately, each at the right boundary: [handoff and refusal example](references/reaction-example.md). Check the target before relying on its commit or retry behavior.
 
 ## Capability catalog
 
@@ -70,7 +68,7 @@ A reaction may have several triggers; each is handled separately, in authored or
 - `when <System>.<Trigger>`: a trigger contributed by the extension the system names.
 - `every <n> second|seconds|minute|minutes|hour|hours|day|days`: an interval counted from the Unix epoch.
 - `at <HH:mm>`: daily at a UTC time; add `on <Weekday>` for weekly or `on day <n>` for monthly (not both).
-- A trigger with nothing under it records intent only; it has no effect until effects or an implementation are attached.
+- A trigger with nothing under it records intent only until effects or an implementation are attached.
 
 ### Under a trigger
 
@@ -79,7 +77,7 @@ A reaction may have several triggers; each is handled separately, in authored or
 - `invokes <System>.<Ability>` + inputs + answer branches: model an external call with scripted reference answers; Stage refuses reaction ability calls (see Systems and abilities).
 - `produces <Event>` + mappings: append a declared event. `for` takes a required scalar trigger value or nonblank text; omit only for an event trigger to reuse its source. `produces ... when` is the command form; a reaction narrows with `where`.
 - Production `tag <tag>` lines: literal append metadata, before the payload mappings.
-- `reads <View> [as <alias>] [by <value>]`: documents the state the follow-up depends on. For executable invocation-only intent, leave protected reads and their decision to the command; aliases are not portable mapping values. Direct production or a body with `reads` does not bind. A composite key uses a child `by` block of `<part> = <value>` lines (authoring-only).
+- `reads <View> [as <alias>] [by <value>]`: the state the follow-up depends on. `by` must name a value this trigger selects on its own line: unlike a `where` operand, an unselected one warns (`PLAY0442`), and a clock trigger takes no `by` (`PLAY0443`, error). Repeated reads of a view need distinct aliases that match no trigger value. Leave protected reads and their decision to the invoked command; aliases are not mapping values. Direct production or a body with `reads` does not bind. Composite key: a child `by` block of `<part> = <value>` lines (authoring-only).
 - `file <path>` or a fenced C# block: an attached implementation, not an executable effect by itself. Use only on a standalone single event trigger, without declarative effects, decision reads or output route overrides. Stage rendering of bodies is C#-only.
 
 ### Values in reaction mappings
@@ -105,7 +103,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - Trigger `description` and `file <path>`: document the signal and navigate to its producer; neither arranges delivery.
 - Authoring resolves events before declared triggers, then registry names. Binding resolves events, declared triggers and the supported built-ins. Do not name a trigger like a screen interaction kind.
 - The host raises the trigger at runtime; a screen interaction can fire it with `raise <Trigger>` or observe it with `on <Trigger>` (see `cratis-screenplay-model-interaction`); a specification supplies it with `when trigger <Name>`.
-- A tool that embeds the compiler can register a trigger name, with an optional value shape, instead of declaring it in the model. Registration is authoring-only: it names no runtime producer. Prefer a typed `trigger` declaration to bind executable custom signals. The registration API is SDK-specific: see the language reference of `cratis-screenplay-onboard-workspace`.
+- A tool embedding the compiler can register a trigger name (optional value shape) instead of declaring it. Registration is authoring-only and names no runtime producer; prefer a typed `trigger` declaration for executable signals. The API is SDK-specific: see the language reference of `cratis-screenplay-onboard-workspace`.
 
 ### Systems and abilities
 
@@ -156,10 +154,10 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - `given generated <Command>.<property> = <value>`: pin a generated value for a reaction-invoked command, one line per invocation.
 - `given <System>.<Ability> returns` + fields / `answers <Outcome>` / `fails "<reason>"`: script an ability's answer.
 - `then <Event>`: assert new facts; after `when append`, exclude the appended trigger itself.
-- `then no events`: successful action with no new facts, not a rejection assertion.
+- `then no events`: success with no new facts, not a rejection assertion.
 - `then invokes <Command or System.Ability>` + optional input values: assert the handoff. Command expectations match all invocations once any are stated, including refusals, and compare only stated values.
 - `then events in any order`: compare exact counts without ordering, also for command invocation expectations.
-- `then error ["<message>"]`: assert an unhandled validation or constraint rejection, optionally checking the message; not a success assertion.
+- `then error ["<message>"]`: assert an unhandled validation or constraint rejection, optionally checking the message.
 - `then denied`: assert authorization denial, not a validation or constraint error.
 - State-machine specs: `then is <State>` checks state; `then starts <Workflow>` and `then invokes <Command or System.Ability>` check entry effects.
 - Workflow specs: `when start <key>` starts a manual or scheduled run; `outcome <Node> <outlet>` chooses a simulated path.
@@ -175,13 +173,13 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 
 ## Work in Studio
 
-To add automation in Studio, use **Add → Add Slice → Automation** in the feature header. On the trigger control, **Event** selects a fact, **Timer** describes a schedule, and **Custom** describes intent for generation. Use **Change trigger type**, **Edit trigger** or **Remove trigger** to revise it. Use **Add refusal handling** on the command; acknowledge or add events. Move branches to put narrow matches first.
+In Studio, use **Add → Add Slice → Automation** in the feature header. On the trigger control, **Event** selects a fact, **Timer** describes a schedule, and **Custom** describes intent for generation. Use **Change trigger type**, **Edit trigger** or **Remove trigger** to revise it. Use **Add refusal handling** on the command; acknowledge or add events. Move branches to put narrow matches first.
 
 In **State machines** or **Workflows**, use **Simulate** to choose events and guards or step through outlets. Board intent and simulation are not executable admission or live delivery.
 
 ## Check the model
 
-Compile, then run the specifications with the reference runner:
+Compile, then run the specifications:
 
 ```bash
 screenplay <model-folder>

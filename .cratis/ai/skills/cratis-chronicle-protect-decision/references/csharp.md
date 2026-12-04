@@ -14,7 +14,7 @@
 
 Names are illustrative. Inject the model into the validator for refusals or `Handle` to build the event. Both are protected under `On`.
 
-1. Reference `Cratis.Arc.Chronicle`. Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
+1. The ASP.NET Core host references the `Cratis` package, which brings Arc with its Chronicle integration (`Cratis.Arc.Chronicle`) and that package's build props; host setup is in `cratis-arc-host-application`. Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
 2. Share the source ID and event declarations across commands for the same trip. Request `TripCapacity?` in the validator constructor. For a trip with no events the validator receives `null` or an instance with `Available` 0; the rule refuses both.
 3. Leave `CratisReadProtection` unset: the `Cratis.Arc.Chronicle` build props default it to `On`. Without those props do not assume the default. Check with `dotnet msbuild -getProperty:CratisReadProtection`. In deployment, leave `Cratis__Arc__ReadProtection__MaximumMode` unset or set it to `On`; don't lower the maximum when competing writes must be refused.
 
@@ -139,6 +139,7 @@ The failures below are code defects, not competing writes. Most are raised under
 | `ReadModelStreamNotOnCommandRoute` | A per-stream model parameter whose declared source or stream is not the command's route, or the command has no explicit stream ID. Refused in every mode, not only `On` | Route the command to the model's source and stream with an explicit stream ID, or read another stream explicitly through `IDecisionReads` directly in `Handle`, with a reasoned `ARCCHR0040` suppression as described under the lookup keys above |
 | `ConcurrentNestedCommandsUnderReadProtection` | A nested command started while another nested command of the same outer command was still running, and one of the commands involved has read protection `On` | Await nested commands one after another |
 | `NestedEarlyCompletionUnderReadProtection` | A nested command committed the outer command's unit (an aggregate `Commit()`) | Commit in the outer command |
+| `DiscoverableValidatorRefusedInProtectedDecision` | Outside `On`, a `[ProtectedDecision]` command has a discoverable validator without exactly one public parameterless constructor and certified construction is not set up. Under `On`, Arc did not construct the validator for this invocation: it has a scoped, singleton, factory or instance registration | Outside `On`, follow Validators outside On. Under `On`, let convention discovery register the validator as transient |
 | `CommandCannotBeBothProtectedAndUnprotected` | `[ProtectedDecision]` and `[Unprotected]` on one command | Keep one |
 | `ConflictingReadProtection` | `[ReadProtection]` with `On` or `Measure` and `[Unprotected]` on one command | Keep one |
 | `ConflictingContributionsOnLabel`, `ConflictingExplicitScopes` | Two explicit or aggregate guards on one event source contradict each other: the same predicate with two expectations, or a no-check scope mixed with a checked one | Reconcile them into one expectation per predicate, or remove the no-check scope. Guards with distinct predicates may share a source; do not drop an independent guard |
@@ -154,6 +155,14 @@ The failures below are code defects, not competing writes. Most are raised under
 
 ## Validators outside On
 
-Prefer `On` with convention-discovered transient validators. For explicit `[ProtectedDecision]` commands outside `On`, take `DecisionRead<T>` or `IDecisionReads` rather than plain models or raw store readers. This opt-in path requires untrimmed JIT; it does not support trimmed JIT or NativeAOT. After `AddCratisArc`, install `Cratis.Arc.DependencyInjection.ProtectedDecisionServiceProviderFactory` as the host's actual DI factory; pass `ServiceProviderOptions` if you want provider validation because host defaults do not carry over. Execute in a native child scope or let the pipeline open one. An opaque or forwarding provider cannot prove ownership.
+Prefer `On` with convention-discovered transient validators: there a validator takes a plain read-model parameter and no provider setup is needed.
+
+Outside `On` (`Off` or `Measure`), a `[ProtectedDecision]` command by default runs a discoverable validator only when it has exactly one public parameterless constructor. A validator whose constructor takes anything, including a plain read model, `DecisionRead<T>` or a service, or that has more than one public constructor, is refused with `DiscoverableValidatorRefusedInProtectedDecision`. The plain model is not the cause and swapping it for another dependency does not help; a factory or instance registered for the validator, in the host or in a spec, does not change the refusal either. Choose in this order:
+
+1. Keep the validator input-only (parameterless) and move the state check into `Handle` on a `DecisionRead<T>` parameter.
+2. Move the command to `On` and take the plain model in the validator constructor.
+3. Only when the validator itself must read state outside `On`, opt into certified construction, described next.
+
+With certified construction the validator takes `DecisionRead<T>` or `IDecisionReads` rather than plain models or raw store readers. This opt-in path requires untrimmed JIT; it does not support trimmed JIT or NativeAOT. After `AddCratisArc`, install `Cratis.Arc.DependencyInjection.ProtectedDecisionServiceProviderFactory` as the host's actual DI factory; pass `ServiceProviderOptions` if you want provider validation because host defaults do not carry over. Execute in a native child scope or let the pipeline open one. An opaque or forwarding provider cannot prove ownership.
 
 Arc constructs a fresh transient graph with one public constructor per type. Scoped or singleton collaborators, factory/instance registrations, keyed, optional and collection dependencies are refused. To configure rules, call `services.AddProtectedDecisionValidator<TValidator>(configure)` instead of supplying an application DI factory; Arc configures the actual fresh instance before it validates. Check the real host's Execute path: a passing advisory validation call alone does not prove acceptance or commitment.

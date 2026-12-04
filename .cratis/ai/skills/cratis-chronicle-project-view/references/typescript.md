@@ -138,7 +138,7 @@ export class OrderDetails {
 }
 ```
 
-- `@join(Event, on, eventPropertyName)`: `on` names the model field holding the other source's id; the joined event matches by its event source id. For child enrichment use the fluent child join below, not `@join` on a child property. A join never creates an instance.
+- `@join(Event, on, eventPropertyName)`: `on` names the model field holding the other source's id; the joined event matches by its event source id. For child enrichment use the fluent child join below, not `@join` on a child property. A join never creates an instance. Two joined event types need a field each: see [join precedence](join-precedence.md).
 - `@childrenFrom(Event, options)`: `key` (event field identifying the child, default event source id), `identifiedBy` (child field holding the identity), `parentKey` (event field selecting the parent), `prepend`, `orderBy`, `orderByDescending`, `childType`. Default: append. Choose one ordering per collection; ordering affects insertion, not later updates. Declare the element type with `@field(Array, { genericArguments: [Child] })`.
 - `@nested` marks one optional object; its class carries `@fromEvent` and `@clearWith`.
 

@@ -1,6 +1,6 @@
 ---
 name: cratis-chronicle-react-to-fact
-description: Use when a service must act on an appended Chronicle fact, including replay-safe external effects and derived events. Not for maintaining query state from facts (use cratis-chronicle-project-view).
+description: Use when a service must act on an appended Chronicle fact, including replay-safe external effects, derived events, and deadline, timeout or expiry handling done as a sweep over a stored list of pending work when a scheduled fact arrives. Not for maintaining query state from facts (use cratis-chronicle-project-view) or for declaring such a process in a Screenplay model (use cratis-screenplay-model-automation).
 compatibility: A supported application client and a registered event type.
 ---
 
@@ -89,6 +89,22 @@ Cratis has no saga or process-manager building block. Build a multi-step process
 
 **No rollback across steps.** Each step commits on its own, and nothing spans a reactor's returned events and commands, several returned commands, or several steps. A failed step is redelivered, so first make each step safe to repeat and let a transient failure retry. Compensate only when the domain decides to reverse completed work: record that decision as a fact and issue a compensating command for each completed step it reverses. Chronicle does not prevent a duplicate compensation, so make each one safe to repeat. Keep the item on the work list until a completion or cancellation fact removes it. Never delete or redact events to undo a step.
 
+**A step that committed before its handler failed.** Skipping replay is not exactly-once delivery: a handler that fails after its command committed is redelivered and executes the command again. If the command mints a new identity on each execution, the retry addresses a different event source, and a uniqueness constraint refuses it on every attempt, so the partition never recovers by retrying. Before retrying the partition, reconcile the entity the first attempt committed to the key of the triggering fact and persist that mapping. From then on the handler looks the identity up, or allocates it once per triggering key. Never drop the constraint, swallow the refusal, parse an outside key as the local identity or match entities by name.
+
 **Order.** Each handler method sees its events in order within one event source. Two methods of the same reactor are not ordered relative to each other, even for the same event source: a batch method and a per-event method each keep only their own order. When two effects must happen in a set order, handle them in one method. Order does not hold across event sources or between observers: a reactor can handle a fact before a projection has stored it, and the reverse. When logic needs the facts of two entities in order, put them on one event source or carry the needed data on the later event. Limiting partition concurrency protects a downstream system; it does not create a global order. With several instances of a service connected, keep the kernel's default fan-out, which keeps each event source on one instance while the set of connected instances is unchanged. Scaling or a reconnect can move an event source to another instance, so do not hold per-source state in instance memory.
+
+## Deadlines, timeouts and expiry
+
+Time passing is not a fact, and a reactor never waits, sleeps or owns a timer. Do not build a saga, a process manager or a timer per item. Whether the work is a slice of its own is decided in `cratis-modeling-design-event-model`.
+
+1. **Pending list.** Keep a stored (materialized) read model of the open work, holding each item's deadline so the due ones can be selected by it. The opening fact adds the item; every fact that closes the work removes it. A passive model is not this list: each read replays the events and nothing is stored or indexed.
+2. **Scheduled fact.** The host's scheduler appends an application-owned clock fact that carries its time. Nothing runs until it is appended.
+3. **Sweep.** A reactor handles the clock fact, selects the items due at the fact's time (never the wall clock) and issues one guarded command per candidate, passing that same time.
+4. **The command decides again.** The list only nominates: it can lag, and a retried sweep meets items it already handled. A candidate that is gone or not yet due is refused as "nothing to do", and the sweep continues; any other refusal fails the handler.
+5. **The expiry is a fact.** It removes the item, and the next step reacts to it.
+
+Excluding the sweep from replay stops old clock facts from sweeping again. It does not make the sweep run once: initial catch-up and recovery of a failed partition still call it, which is why step 4 is required.
+
+Worked sweep, the clock fact and result handling: `cratis-platform-deliver-slice` (Draining a to-do list and Time in its C# reference).
 
 Read [provenance](references/provenance.md) when checking attribution.

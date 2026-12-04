@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-start-application
-description: Use when creating a new Cratis application with cratis new and running it locally for the first time. Not for a Stage-rendered app (use cratis-stage-render-slice), manual backend setup without a template (use cratis-arc-host-application), or checking an existing host's Chronicle binding (use cratis-platform-configure-environment).
+description: Use when creating a new Cratis application from a template (`cratis new`, or `dotnet new` from `Cratis.Templates`) and running the scaffold locally for the first time - choosing the template (full-stack web application, single-application Aspire app host, Chronicle console or web host), choosing its database (MongoDB, PostgreSQL, SQL Server, SQLite) and what that means for how the backend reads data, and the create and run commands. Not for a Stage-rendered app (use cratis-stage-render-slice), manual backend setup without a template (use cratis-arc-host-application), several services under one Aspire or Compose setup (use cratis-multi-service-local-orchestration), connecting the read store of an existing backend (use cratis-arc-connect-storage), or checking an existing host's Chronicle binding (use cratis-platform-configure-environment).
 ---
 
 # Start a new Cratis application from a template

@@ -6,6 +6,7 @@
 - What Arc does with the language
 - Validation text
 - Outside React
+- Server rendering
 - Avoid
 
 For several languages, multi-file catalogs, optional packs, a language switcher or the `cratis-l10n` tool, use `cratis-arc-localize-application`; this page keeps the literal-tree path (`defineTranslations`).
@@ -66,13 +67,36 @@ For a ready-made selector and Components controls in the same language, mount `A
 
 - With a locale on the host, `CommandForm` shows Arc-owned failures (such as a missing required field) in English or Norwegian Bokmål. Messages authored in a rule pass through unchanged; without a locale the original messages are shown.
 - To change the wording, supply `formatValidationResult` on the form or in `CommandFormDefaults`. Decide by `reason` and `reasonDetail`, never by message text. For your own display, `formatValidationResult(result, locale, { fieldTitle, fieldName })` from `@cratis/arc/localization` returns the platform text for those failures and the original message for every other.
-- **Rule messages translated by the server** only reach the screen when the rule runs on the server. By default the generated proxy carries a copy of the rule, which rejects first with the wording from build time. Generate proxies with client validation set to `server` (see `cratis-arc-generate-proxies`); required-property and route checks still run in the browser.
+- **Rule messages translated by the server.** For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in the `cratis-arc-localize-application` skill's `references/typescript.md` for the proxy setup.
 
 ## Outside React
 
 - A command or query instance used without the host: `instance.setRequestDefaults({ locale })`. The call replaces the process-wide defaults for that instance, so include `httpHeadersCallback` when the application has one.
 - A browser application without React: set `Globals.locale = locale` (from `@cratis/arc`) once at startup.
-- **Edge case: server rendering.** Create one store per request with the same default language on server and client. Never put a per-user store in `Globals` on a server.
+- A query or command instance that belongs to one server request: bind that request's store with `instance.setRequestDefaults({ locale })`.
+
+## Server rendering
+
+Default: one store per request, and the browser store created from what the server rendered.
+
+```ts
+const options = { supported: ['en', 'nb'], defaultLocale: 'en', cookie: true };
+
+// Server, once per request, before rendering <Arc locale={serverLocale}>.
+const serverLocale = createLocale({ ...options, request: { cookieHeader, acceptLanguage } });
+await serverLocale.ready;
+const snapshot = JSON.stringify(serverLocale.getServerSnapshot());
+
+// Browser, before hydrating <Arc locale={clientLocale}>.
+const clientLocale = createLocale({ ...options, hydration: JSON.parse(snapshot) });
+await clientLocale.ready;
+```
+
+- **`request`** takes the request's raw `Cookie` and `Accept-Language` header values. With `cookie: true` the ASP.NET Core culture cookie is tried first, then `Accept-Language`; `initialLocale` (a signed-in profile's language) beats both.
+- **`hydration`** makes the browser's first render match the server's markup. Afterwards a supported application or saved choice takes over. Move the snapshot with the framework's safe hydration-data mechanism and use the same languages and catalogs on both sides.
+- **Why one store per request.** A server render reads the store's server snapshot. It is fixed to the language the store was created with; `setLocale()` never changes it. A module-level store therefore renders its creation-time language for every visitor, and switching it per request only moves the one shared current language, which other visitors' in-flight requests then send.
+- Send a page that varies by the cookie with `Cache-Control: no-store, private` and a matching `Vary`.
+- Avoid a module-level store on a server, calling `setLocale()` per request, and `Globals.locale` on a server.
 
 ## Avoid
 
