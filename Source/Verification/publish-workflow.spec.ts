@@ -125,7 +125,15 @@ function dotnetScope({ event, paths, gitStatus = '0' }: { event: string; paths: 
         printf '%s\\n' "$DIFF_PATHS"
         return "$GIT_STATUS"
     }`;
-    return runWithEvent({ step: scope, stub: git, event, env: { DIFF_PATHS: paths, GIT_STATUS: gitStatus, GITHUB_OUTPUT: '/dev/stdout' } });
+    const directory = mkdtempSync(join(tmpdir(), 'dotnet-scope-'));
+    const output = join(directory, 'output');
+    try {
+        writeFileSync(output, '');
+        runWithEvent({ step: scope, stub: git, event, env: { DIFF_PATHS: paths, GIT_STATUS: gitStatus, GITHUB_OUTPUT: output } });
+        return readFileSync(output, 'utf8').trim();
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
 }
 
 for (const event of ['push', 'workflow_dispatch']) {
