@@ -51,6 +51,31 @@ public interface IWorkerRuntime
     Task<bool?> IsAlive(AgentSessionId session, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Checks whether an agent session has a running worker, leftovers, or no worker resources.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="WorkerPresence.Absent"/> means there is nothing to clean up.
+    /// <see cref="WorkerPresence.Unknown"/> must never be treated as "dead". The default
+    /// implementation cannot prove absence from <see cref="IsAlive"/> and reports
+    /// <see cref="WorkerPresence.Exited"/> for a worker that is no longer alive.
+    /// </remarks>
+    /// <param name="session">The identity of the agent session whose worker to ask about.</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
+    /// <returns>The observed <see cref="WorkerPresence"/>.</returns>
+    async Task<WorkerPresence> GetPresence(AgentSessionId session, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var alive = await IsAlive(session, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return alive switch
+        {
+            true => WorkerPresence.Running,
+            false => WorkerPresence.Exited,
+            null => WorkerPresence.Unknown
+        };
+    }
+
+    /// <summary>
     /// Whether the worker for an agent session has actually started running, as distinct from merely
     /// having been asked for.
     /// </summary>
@@ -104,6 +129,33 @@ public interface IWorkerRuntime
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
     /// <returns>Awaitable task.</returns>
     Task Purge(AgentSessionId session, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Purges the worker for an agent session and reports the cleanup outcome when known.
+    /// </summary>
+    /// <param name="session">The identity of the agent session whose worker to remove.</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
+    /// <returns>
+    /// The <see cref="WorkerPurgeOutcome"/>. The default implementation calls <see cref="Purge"/>
+    /// and returns <see cref="WorkerPurgeOutcome.Unconfirmed"/> if it completes normally, or
+    /// <see cref="WorkerPurgeOutcome.Failed"/> if it throws for any reason other than caller cancellation.
+    /// </returns>
+    async Task<WorkerPurgeOutcome> PurgeWithOutcome(AgentSessionId session, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await Purge(session, cancellationToken);
+        }
+        catch (Exception)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return WorkerPurgeOutcome.Failed;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        return WorkerPurgeOutcome.Unconfirmed;
+    }
 
     /// <summary>
     /// Streams the console output of the worker for an agent session, line by line, following the
