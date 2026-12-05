@@ -25,14 +25,15 @@ Commands (COMMAND --help shows these instructions too):
     producers, one pack command per map pack row (with its --property arguments)
     and the restore, then ONE verify-pack for the whole plan, then the consumer
     overlay, its verify-assets, restore, check and clean. List producers in dependency order.
-    Nothing is printed when the plan is invalid (exit 2). Warns when a producer
-    reaches the consumer through an unnamed hop.
+    Nothing is printed to stdout when the plan is invalid (exit 2). Cyclic
+    producers cannot be packed together; list only one from the cycle and use
+    released packages for the others. Warns about unnamed hops.
   plan [--map FILE] CONSUMER PRODUCER...
     Read-only. Print the plan derived from scripts/dependency-map.tsv (or
     CRATIS_LOCAL_MAP) for repository names listed in dependency order: pack rows
     (producer, ecosystem), overlay rows (producer, upstream) and consume rows
     (the consumer's own edges). Exit 2, nothing printed: unknown or repeated name,
-    no edge, wrong order, a planned pack without ids or pack rows.
+    no edge, a producer cycle, wrong order, a planned pack without ids or pack rows.
   verify-pack STAMP --consumer CONSUMER --producer PRODUCER... [--json] [--map FILE]
     Check exactly the plan that "plan" prints for those names: every planned package
     exists in the feed at exactly STAMP (never another stamp), and each nuspec
@@ -1575,6 +1576,35 @@ map_pack_rows() { map_rows pack | awk -F'\t' -v r="$1" -v e="$2" '$2 == r && $3 
 # True when the manifest rows of uses edge "$1 uses $2" include ecosystem $3.
 map_uses() { map_edge "$1" "$2" | awk -F'\t' -v e="$3" '$1 == e { found = 1 } END { exit !found }'; }
 
+# Print one cycle in the graph of listed producers, following consumer-to-dependency edges.
+map_producer_cycle() {
+    local IFS=$'\t'
+    awk -F'\t' -v producers="$*" '
+        function visit(name, depth,    i, upstream) {
+            visited[name] = 1
+            active[name] = depth
+            path[depth] = name
+            for (i = 1; i <= count; i++) {
+                upstream = listed[i]
+                if (!((name, upstream) in edges)) continue
+                if (upstream in active) {
+                    for (i = active[upstream]; i <= depth; i++) printf "%s -> ", path[i]
+                    print upstream
+                    return 1
+                }
+                if (!(upstream in visited) && visit(upstream, depth + 1)) return 1
+            }
+            delete active[name]
+            return 0
+        }
+        $1 == "uses" { edges[$2, $3] = 1 }
+        END {
+            count = split(producers, listed, FS)
+            for (i = 1; i <= count; i++)
+                if (!(listed[i] in visited) && visit(listed[i], 1)) break
+        }' "$MAP"
+}
+
 # plan_derive OUTFILE CONSUMER PRODUCER...: the one plan every other command works from. Producers are in
 # dependency order. Rows (TSV) are written to OUTFILE only when the whole plan is valid; any problem is die (exit 2).
 # Call it directly, never inside $(...) or a pipeline, so the exit cannot be lost in a subshell.
@@ -1582,7 +1612,7 @@ map_uses() { map_edge "$1" "$2" | awk -F'\t' -v e="$3" '$1 == e { found = 1 } EN
 #   overlay <producer> <upstream>    producer consumes an earlier-named upstream through NuGet
 #   consume <producer> <eco> <path>  the consumer's own edge (eco nuget|npm|image) and its manifest
 plan_derive() {
-    local out=$1 consumer=$2 i j eco name edge manifests
+    local out=$1 consumer=$2 i j eco name edge manifests cycle
     shift 2
     [ $# -ge 1 ] || die 'a plan needs a consumer and at least one producer'
     local names=("$consumer" "$@")
@@ -1593,6 +1623,8 @@ plan_derive() {
             [ "${names[$i]}" != "${names[$j]}" ] || die "repository named twice (a consumer cannot also be a producer): ${names[$i]}"
         done
     done
+    cycle=$(map_producer_cycle "$@") || die 'cannot check the dependency map for producer cycles'
+    [ -z "$cycle" ] || die "dependency cycle: $cycle; these producers are unsupported together. Run 'closure CONSUMER=PATH PRODUCER=PATH' with only one of them, follow the printed commands, and use released packages for the others."
     for ((i=1; i<${#names[@]}; i++)); do
         for ((j=i+1; j<${#names[@]}; j++)); do
             [ -z "$(map_edge "${names[$i]}" "${names[$j]}")" ] || die "order: ${names[$i]} uses ${names[$j]}; list ${names[$j]} first"
@@ -3225,7 +3257,7 @@ self_test_live_clean() {
 
 # C fixtures: the printed closure is one plan, in order, and every line is valid shell.
 self_test_closure() {
-    local name line a b c p last first fa fl fm
+    local name line a b c p last first fa fl fm upstream downstream
     for name in App Lib Mid; do
         mkdir -p "$root/fx-$name"; git -C "$root/fx-$name" init -q
         git -C "$root/fx-$name" config user.email test@example.invalid; git -C "$root/fx-$name" config user.name 'Local package self-test'
@@ -3259,6 +3291,14 @@ self_test_closure() {
     [ "$p" -eq 3 ] || failed "self-test: C2 Chronicle carries 3 --property flags (got $p)"
     expect_status 2 'C3 closure for an unplannable pair prints nothing' st closure Stage="$root/fx-App" Screenplay="$root/fx-Lib"
     [ ! -s "$root/output" ] || failed 'self-test: C3 stdout must be empty'
+    expect_status 2 'closure rejects reversed acyclic producers' fxm closure App="$fa" Mid="$fm" Lib="$fl"
+    { [ ! -s "$root/output" ] && has 'ERROR: order:' "$root/stderr"; } || failed 'self-test: acyclic order diagnostic'
+    for upstream in Arc Chronicle; do
+        if [ "$upstream" = Arc ]; then downstream=Chronicle; else downstream=Arc; fi
+        expect_status 2 "closure rejects the producer cycle with $upstream first" st closure Stage="$fa" "$upstream=$fl" "$downstream=$fm"
+        [ ! -s "$root/output" ] || failed 'self-test: cyclic closure printed commands'
+        grep -Eq 'dependency cycle: (Arc -> Chronicle -> Arc|Chronicle -> Arc -> Chronicle);' "$root/stderr" || failed 'self-test: producer cycle diagnostic'
+    done
     expect_status 0 'closure --train' st closure --train Studio="$root/fx-App" Chronicle="$root/fx-Lib"
     has 'stamp --train' "$root/output" || failed 'self-test: closure --train prints a train stamp'
     passed=$((passed + 3))
