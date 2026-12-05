@@ -78,7 +78,7 @@ cat "$CLEANUP_FIXTURE/response"
         return result.stdout + result.stderr;
     };
     const runAsync = (overrides: NodeJS.ProcessEnv = {}) => {
-        const child = spawn('bash', [script, '--no-fetch', '--hook', '--dry-run'], { ...options(), env: { ...env, ...overrides } });
+        const child = spawn('bash', [script, '--no-fetch', '--hook'], { ...options(), env: { ...env, ...overrides } });
         let output = '';
         child.stdout.on('data', chunk => { output += chunk; });
         child.stderr.on('data', chunk => { output += chunk; });
@@ -93,6 +93,7 @@ cat "$CLEANUP_FIXTURE/response"
         return result;
     };
     const calls = () => existsSync(join(directory, 'calls')) ? readFileSync(join(directory, 'calls'), 'utf8').trim().split('\n') : [];
+    const restoreWorktree = (index: number) => git(repository, 'worktree', 'add', worktrees[index], pulls[index].head.ref);
     const deliver = (index = 0) => {
         git(repository, 'merge', '--no-ff', pulls[index].head.ref, '-m', 'delivered', '-s', 'ours');
         git(repository, 'update-ref', 'refs/remotes/origin/main', 'main');
@@ -146,7 +147,7 @@ printf '%s\\n' "\${listing#*$'\\n'}"
 `, { mode: 0o755 });
     };
     return {
-        directory, repository, worktrees, pulls, env, git, run, runAsync, calls, deliver, withoutTool, pauseLockStat, padWorktreeList,
+        directory, repository, worktrees, pulls, env, git, run, runAsync, calls, restoreWorktree, deliver, withoutTool, pauseLockStat, padWorktreeList,
         state: join(repository, '.git/cratis-cleanup-gh/example/cleanup'),
         dispose: () => rmSync(directory, { recursive: true, force: true }),
     };

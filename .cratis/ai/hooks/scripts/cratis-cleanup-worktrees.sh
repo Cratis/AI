@@ -98,8 +98,13 @@ IDLE_MINUTES=${CRATIS_RECLAIM_IDLE_MINUTES:-60}
 # ── Self-test ─────────────────────────────────────────────────────────────────
 if [ "$SELFTEST" = 1 ]; then
     self=$(cd "$(dirname "$0")" && pwd)/$(basename "$0")
-    t=$(mktemp -d "${TMPDIR:-/tmp}/cleanup-selftest.XXXXXX"); holder=''
-    trap '[ -z "$holder" ] || { kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; }; rm -rf "$t"' EXIT
+    t=$(mktemp -d "${TMPDIR:-/tmp}/cleanup-selftest.XXXXXX") || exit 2
+    holder=''
+    # A signal can arrive just before holder=$!; nounset on Bash 3.2 rejects an unset $!.
+    trap 'set +u; holder=${holder:-$!}; [ -z "$holder" ] || { kill "$holder" 2>/dev/null; wait "$holder" 2>/dev/null; }; rm -rf "$t"' EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     t=$(cd "$t" && pwd -P)
     export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t CRATIS_CLEANUP_NO_GH=1
     git init -q --bare -b main "$t/origin.git"
@@ -129,7 +134,8 @@ if [ "$SELFTEST" = 1 ]; then
     echo j > "$t/wt-unmerged/obj/junk"; echo h > "$t/wt-live-holder/bin/h.dll"; echo m > "$t/repo/bin/m.dll"
     echo handoff > "$t/wt-records/.ai-work/.handoff"
     echo build > "$t/wt-ignored/ignored-output"
-    (cd "$t/wt-live-holder" && exec sleep 120) & holder=$!
+    # The EXIT trap, not elapsed test time, ends the holder. exec leaves only one PID to reap.
+    (cd "$t/wt-live-holder" && exec sleep 604800) & holder=$!
     git -C "$t/wt-locked-detached" checkout -q --detach
     git worktree lock "$t/wt-locked"
     git worktree lock --reason pinned "$t/wt-locked-detached"
@@ -192,6 +198,20 @@ if [ "$SELFTEST" = 1 ]; then
     out=$("$self" --include-work-records 2>&1); code=$?
     chk "bare opt-in rejected"         "[ '$code' = 2 ]"
     chk "bare opt-in guidance"         'grep -Fq "requires an explicit worktree path" <<<"$out"'
+    if command -v jq >/dev/null 2>&1; then
+        mkdir "$t/bin" || exit 2
+        cat > "$t/bin/gh" <<'STUB' || exit 2
+#!/bin/sh
+: > "$0.called" || exit 1
+printf '[]\n'
+STUB
+        chmod +x "$t/bin/gh" || exit 2
+        git remote set-url origin https://github.com/example/cleanup.git || exit 2
+        out=$(PATH="$t/bin:$PATH" CRATIS_CLEANUP_NO_GH=0 "$self" --hook --dry-run --no-fetch 2>&1 <<<'{"tool_input":{"command":"git merge topic"}}') || { echo "FAIL: hook dry-run exit $?"; echo "$out"; exit 1; }
+        chk "hook dry-run gets GitHub evidence without creating state" '[ -f "$t/bin/gh.called" ] && [ ! -e .git/cratis-cleanup-gh ]'
+    else
+        echo "SKIP: hook dry-run GitHub cache check requires jq"
+    fi
     [ "$fail" = 0 ] && echo "cratis-cleanup-worktrees self-test: $checks checks passed" && exit 0
     echo "$out"; exit 1
 fi
@@ -263,6 +283,10 @@ hook_pulls() (
     common=$(git rev-parse --git-common-dir) || exit 1
     state="$common/cratis-cleanup-gh/$repo"
     now=$(date +%s)
+    if [ "$DRY" = 1 ]; then
+        cached_pulls || gh api "repos/$repo/pulls?state=closed&per_page=100" 2>/dev/null
+        exit $?
+    fi
     mkdir -p "$state" 2>/dev/null || exit 1
     if ! take_lock; then cached_pulls; exit $?; fi
     read -r lock_inode _ < <(lock_stat "$state/lock")

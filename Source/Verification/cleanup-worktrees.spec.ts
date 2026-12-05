@@ -295,13 +295,21 @@ for (const scenario of cleanupCases) {
 test('N worktrees share one REST lookup and fresh cache across worktrees; expired stamps refresh', () => {
     const fixture = cleanupGithubFixture();
     try {
-        assert.match(fixture.run(), /3 removed/);
+        assert.match(fixture.run(['--hook']), /3 removed/);
+        fixture.worktrees.forEach((_, index) => fixture.restoreWorktree(index));
         assert.deepEqual(fixture.calls(), ['api repos/example/cleanup/pulls?state=closed&per_page=100']);
         writeFileSync(join(fixture.directory, 'response'), '[]');
+        const old = new Date(0);
+        utimesSync(fixture.state, old, old);
+        const stamp = readFileSync(join(fixture.state, 'stamp'), 'utf8');
+        const pulls = readFileSync(join(fixture.state, 'pulls.json'), 'utf8');
         assert.match(fixture.run(undefined, fixture.worktrees[0]), /2 removed/);
         assert.equal(fixture.calls().length, 1);
+        assert.equal(statSync(fixture.state).mtimeMs, old.getTime());
+        assert.equal(readFileSync(join(fixture.state, 'stamp'), 'utf8'), stamp);
+        assert.equal(readFileSync(join(fixture.state, 'pulls.json'), 'utf8'), pulls);
         writeFileSync(join(fixture.state, 'stamp'), `${Math.floor(Date.now() / 1000) - 901}\n`);
-        assert.match(fixture.run(), /0 removed/);
+        assert.match(fixture.run(['--hook']), /0 removed/);
         assert.equal(fixture.calls().length, 2);
     } finally { fixture.dispose(); }
 });
@@ -310,7 +318,8 @@ for (const failure of ['API rate limit already exceeded', 'network unavailable']
     test(`GitHub failure keeps every dependent worktree and throttles retries: ${failure}`, () => {
         const fixture = cleanupGithubFixture();
         try {
-            assert.match(fixture.run(), /3 removed/);
+            assert.match(fixture.run(['--hook']), /3 removed/);
+            fixture.worktrees.forEach((_, index) => fixture.restoreWorktree(index));
             writeFileSync(join(fixture.state, 'stamp'), '1\n');
             writeFileSync(join(fixture.directory, 'fail'), failure);
             assert.match(fixture.run(['--hook']), /0 removed/);
@@ -323,7 +332,7 @@ for (const failure of ['API rate limit already exceeded', 'network unavailable']
 }
 
 for (const hook of [true, false]) {
-    test(`NO_GH skips lookups and manual runs use one batch per run (hook=${hook})`, () => {
+    test(`NO_GH skips lookups and dry runs use one batch per run without a cache (hook=${hook})`, () => {
         const fixture = cleanupGithubFixture();
         const args = hook ? ['--hook', '--dry-run'] : ['--dry-run'];
         try {
@@ -333,7 +342,7 @@ for (const hook of [true, false]) {
             fixture.env.CRATIS_CLEANUP_NO_GH = '0';
             assert.match(fixture.run(args), /3 removed/);
             assert.match(fixture.run(args), /3 removed/);
-            assert.equal(fixture.calls().length, hook ? 1 : 2);
+            assert.equal(fixture.calls().length, 2);
         } finally { fixture.dispose(); }
     });
 }
@@ -486,8 +495,9 @@ test('a stale lock with an abandoned reclaim marker is renamed and the single ba
         mkdirSync(join(lock, 'reclaim'), { recursive: true });
         const expired = new Date(Date.now() - 901_000);
         utimesSync(lock, expired, expired);
-        assert.match(fixture.run(), /3 removed/);
-        assert.match(fixture.run(), /3 removed/);
+        assert.match(fixture.run(['--hook']), /3 removed/);
+        fixture.restoreWorktree(0);
+        assert.match(fixture.run(), /1 removed/);
         assert.equal(fixture.calls().length, 1);
         assert.equal(existsSync(lock), false);
         assert.ok(!readdirSync(fixture.state).some(name => name.startsWith('lock.stale.')));
@@ -523,7 +533,8 @@ test('cleanup self-test: concurrent stale-lock reclaimers preserve the winner an
         assert.equal(fixture.calls().length, 1);
         writeFileSync(join(fixture.directory, 'release'), '');
         assert.match(await pending[0], /3 removed/);
-        assert.match(fixture.run(), /3 removed/);
+        fixture.restoreWorktree(0);
+        assert.match(fixture.run(), /1 removed/);
         assert.equal(fixture.calls().length, 1, 'the winner must publish the cache for later hooks');
         assert.equal(existsSync(lock), false);
         assert.ok(!readdirSync(fixture.state).some(name => name.startsWith('lock.stale.')));
@@ -685,11 +696,12 @@ test('concurrent hook runs honour the shared lock and published stamp', async ()
         for (let attempt = 0; attempt < 500 && fixture.calls().length === 0; attempt++) await delay(20);
         assert.equal(fixture.calls().length, 1, 'first run must reach fake gh');
         assert.ok(existsSync(join(fixture.state, 'stamp')), 'stamp must precede the request');
-        assert.match(fixture.run(undefined, fixture.worktrees[0]), /0 removed/);
+        assert.match(fixture.run(['--hook'], fixture.worktrees[0]), /0 removed/);
         assert.equal(fixture.calls().length, 1);
         writeFileSync(join(fixture.directory, 'release'), '');
         assert.match(await pending, /3 removed/);
-        assert.match(fixture.run(), /3 removed/);
+        fixture.restoreWorktree(0);
+        assert.match(fixture.run(), /1 removed/);
         assert.equal(fixture.calls().length, 1);
     } finally {
         writeFileSync(join(fixture.directory, 'release'), '');
