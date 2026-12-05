@@ -541,7 +541,29 @@ public class KubernetesWorkerRuntime(
 
     /// <inheritdoc/>
     public Task Purge(AgentSessionId session, CancellationToken cancellationToken = default) =>
-        Stop(session, purge: true, cancellationToken);
+        DeleteWorker(session, purge: true, reportOutcome: false, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<WorkerPurgeOutcome> PurgeWithOutcome(AgentSessionId session, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        WorkerPurgeOutcome outcome;
+        try
+        {
+            outcome = await DeleteWorker(session, purge: true, reportOutcome: true, cancellationToken);
+        }
+        catch (Exception)
+        {
+            outcome = WorkerPurgeOutcome.Failed;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (outcome == WorkerPurgeOutcome.Failed)
+        {
+            logger.CouldNotPurgeWorker(session);
+        }
+        return outcome;
+    }
 
     /// <inheritdoc/>
     public async Task<bool?> IsAlive(AgentSessionId session, CancellationToken cancellationToken = default)
@@ -568,6 +590,39 @@ public class KubernetesWorkerRuntime(
             // worker. Reporting "gone" here would fail healthy work whenever the cluster hiccups.
             logger.CouldNotReadWorkerState(exception, session);
             return null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public async Task<WorkerPresence> GetPresence(AgentSessionId session, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using var client = _clients.Create();
+            var job = await client.BatchV1.ReadNamespacedJobAsync(
+                DockerWorkerRuntime.NameFor(session),
+                options.Value.KubernetesNamespace,
+                cancellationToken: cancellationToken);
+
+            cancellationToken.ThrowIfCancellationRequested();
+            return Aliveness(job) switch
+            {
+                true => WorkerPresence.Running,
+                false => WorkerPresence.Exited,
+                null => WorkerPresence.Unknown
+            };
+        }
+        catch (HttpOperationException exception) when (exception.Response?.StatusCode == HttpStatusCode.NotFound)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return WorkerPresence.Absent;
+        }
+        catch (Exception)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            logger.CouldNotReadWorkerState(null, session);
+            return WorkerPresence.Unknown;
         }
     }
 
@@ -599,9 +654,9 @@ public class KubernetesWorkerRuntime(
 
     /// <inheritdoc/>
     public Task Stop(AgentSessionId session, CancellationToken cancellationToken = default) =>
-        Stop(session, purge: false, cancellationToken);
+        DeleteWorker(session, purge: false, reportOutcome: false, cancellationToken);
 
-    async Task Stop(AgentSessionId session, bool purge, CancellationToken cancellationToken)
+    async Task<WorkerPurgeOutcome> DeleteWorker(AgentSessionId session, bool purge, bool reportOutcome, CancellationToken cancellationToken)
     {
         using var client = _clients.Create();
         var jobs = new KubernetesWorkerJobs(client, options.Value.KubernetesNamespace, logger);
@@ -610,28 +665,38 @@ public class KubernetesWorkerRuntime(
         {
             if (await jobs.Read(name, cancellationToken) is not { } observed)
             {
-                return;
+                return WorkerPurgeOutcome.NothingToRemove;
             }
 
-            if (!await jobs.TryDelete(observed, purge ? "Background" : "Foreground", matchResourceVersion: false, cancellationToken))
+            var deletion = await jobs.Delete(observed, purge ? "Background" : "Foreground", matchResourceVersion: false, cancellationToken);
+            if (deletion == WorkerPurgeOutcome.Failed)
             {
                 logger.SkippedWorkerDeletion(name, session);
-                return;
+                return deletion;
             }
 
-            if (purge)
-            {
-                await jobs.Release(observed, cancellationToken);
-                logger.PurgedWorkerLeftovers(name, session);
-            }
-            else
+            if (!purge)
             {
                 logger.StoppedWorkerContainer(session);
+                return deletion;
             }
+
+            var release = await jobs.Release(observed, cancellationToken, reportOutcome);
+            LogPurge(name, session, release, reportOutcome);
+            return release == WorkerPurgeOutcome.NothingToRemove ? deletion : release;
         }
-        catch (Exception exception)
+        catch (Exception exception) when (!reportOutcome)
         {
             logger.CouldNotStopWorker(exception, session);
+            return WorkerPurgeOutcome.Failed;
+        }
+    }
+
+    void LogPurge(string name, AgentSessionId session, WorkerPurgeOutcome release, bool reportOutcome)
+    {
+        if (!reportOutcome || release != WorkerPurgeOutcome.Failed)
+        {
+            logger.PurgedWorkerLeftovers(name, session);
         }
     }
 

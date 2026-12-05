@@ -52,17 +52,28 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
     /// <param name="matchResourceVersion">Whether deletion depends on the Job remaining at the observed revision.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>Whether the targeted Job was deleted or already absent.</returns>
-    internal async Task<bool> TryDelete(V1Job job, string propagation, bool matchResourceVersion, CancellationToken cancellationToken)
+    internal async Task<bool> TryDelete(V1Job job, string propagation, bool matchResourceVersion, CancellationToken cancellationToken) =>
+        await Delete(job, propagation, matchResourceVersion, cancellationToken) != WorkerPurgeOutcome.Failed;
+
+    /// <summary>
+    /// Requests deletion only against the observed UID and, optionally, its resource version.
+    /// </summary>
+    /// <param name="job">The observed Job.</param>
+    /// <param name="propagation">The dependent deletion policy.</param>
+    /// <param name="matchResourceVersion">Whether deletion depends on the Job remaining at the observed revision.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The reported deletion outcome.</returns>
+    internal async Task<WorkerPurgeOutcome> Delete(V1Job job, string propagation, bool matchResourceVersion, CancellationToken cancellationToken)
     {
         if (job.Metadata is not { Uid.Length: > 0 } identity)
         {
-            return false;
+            return WorkerPurgeOutcome.Failed;
         }
 
         var resourceVersion = matchResourceVersion ? identity.ResourceVersion : null;
         if (matchResourceVersion && string.IsNullOrEmpty(resourceVersion))
         {
-            return false;
+            return WorkerPurgeOutcome.Failed;
         }
 
         try
@@ -73,15 +84,15 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
                 body: new V1DeleteOptions { Preconditions = new V1Preconditions { Uid = identity.Uid, ResourceVersion = resourceVersion } },
                 propagationPolicy: propagation,
                 cancellationToken: cancellationToken);
-            return true;
+            return WorkerPurgeOutcome.Removed;
         }
         catch (HttpOperationException exception) when (exception.Response?.StatusCode == HttpStatusCode.NotFound)
         {
-            return true;
+            return WorkerPurgeOutcome.NothingToRemove;
         }
         catch (HttpOperationException exception) when (exception.Response?.StatusCode == HttpStatusCode.Conflict)
         {
-            return false;
+            return WorkerPurgeOutcome.Failed;
         }
     }
 
@@ -95,14 +106,26 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
     /// <summary>Releases a terminating Job and its pods without touching a different incarnation.</summary>
     /// <param name="observed">The known Job incarnation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The release operation.</returns>
-    internal async Task Release(V1Job observed, CancellationToken cancellationToken)
+    /// <param name="reportOutcome">Whether the caller reports failures instead of using best-effort logging here.</param>
+    /// <returns>The release outcome.</returns>
+    internal async Task<WorkerPurgeOutcome> Release(V1Job observed, CancellationToken cancellationToken, bool reportOutcome = false)
     {
         if (observed.Metadata is not { Uid.Length: > 0 } identity)
         {
-            return;
+            return WorkerPurgeOutcome.Failed;
         }
 
+        var pods = await DeletePods(identity, reportOutcome, cancellationToken);
+        var release = await ReleaseFinalizers(identity, reportOutcome, cancellationToken);
+        if (pods == WorkerPurgeOutcome.Failed || release == WorkerPurgeOutcome.Failed)
+        {
+            return WorkerPurgeOutcome.Failed;
+        }
+        return release == WorkerPurgeOutcome.NothingToRemove ? pods : release;
+    }
+
+    async Task<WorkerPurgeOutcome> DeletePods(V1ObjectMeta identity, bool reportOutcome, CancellationToken cancellationToken)
+    {
         try
         {
             // Kubernetes gives each Job's pods the controller UID (not just the reusable Job name).
@@ -112,25 +135,57 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
                 gracePeriodSeconds: 0,
                 labelSelector: $"controller-uid={identity.Uid}",
                 cancellationToken: cancellationToken);
+            return WorkerPurgeOutcome.Removed;
+        }
+        catch (HttpOperationException exception) when (reportOutcome && exception.Response?.StatusCode == HttpStatusCode.NotFound)
+        {
+            return WorkerPurgeOutcome.NothingToRemove;
         }
         catch (Exception exception)
         {
-            logger.CouldNotRemoveWorkerPods(exception, identity.Name);
+            if (reportOutcome)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            else
+            {
+                logger.CouldNotRemoveWorkerPods(exception, identity.Name);
+            }
+            return WorkerPurgeOutcome.Failed;
         }
+    }
 
+    async Task<WorkerPurgeOutcome> ReleaseFinalizers(V1ObjectMeta identity, bool reportOutcome, CancellationToken cancellationToken)
+    {
         try
         {
+            // This pass never patches a new Job or clears finalizers that were not part of its snapshot.
             var latest = await Read(identity.Name, cancellationToken);
-            if (latest?.Metadata?.Uid == identity.Uid && latest.Metadata.DeletionTimestamp is not null && latest.Metadata.Finalizers is { Count: > 0 })
+            if (latest?.Metadata is not { DeletionTimestamp: not null, Finalizers.Count: > 0 } metadata || metadata.Uid != identity.Uid)
             {
-                await TryReplace(latest, "/metadata/finalizers", Array.Empty<string>(), cancellationToken);
+                return WorkerPurgeOutcome.NothingToRemove;
             }
+
+            return await TryReplace(latest, "/metadata/finalizers", Array.Empty<string>(), cancellationToken)
+                ? WorkerPurgeOutcome.Removed
+                : WorkerPurgeOutcome.Failed;
+        }
+        catch (HttpOperationException exception) when (reportOutcome && exception.Response?.StatusCode == HttpStatusCode.NotFound)
+        {
+            return WorkerPurgeOutcome.NothingToRemove;
         }
         catch (Exception exception)
         {
-            // A finalizer can clear or change between observation and patch. This pass never
-            // patches a new Job or clears finalizers that were not part of its snapshot.
-            logger.CouldNotReleaseWorkerJob(exception, identity.Name);
+            // A finalizer can clear or change between observation and patch.
+            if (reportOutcome)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            else
+            {
+                logger.CouldNotReleaseWorkerJob(exception, identity.Name);
+            }
+            return WorkerPurgeOutcome.Failed;
         }
     }
 

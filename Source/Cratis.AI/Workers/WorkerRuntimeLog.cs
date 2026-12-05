@@ -42,6 +42,9 @@ internal static partial class WorkerRuntimeLog
     [LoggerMessage(LogLevel.Debug, "Could not stop worker for session {Session} - it may already be gone")]
     internal static partial void CouldNotStopWorker(this ILogger logger, Exception exception, AgentSessionId session);
 
+    [LoggerMessage(LogLevel.Warning, "Could not complete worker cleanup for session {Session}")]
+    internal static partial void CouldNotPurgeWorker(this ILogger logger, AgentSessionId session);
+
     [LoggerMessage(LogLevel.Debug, "Log stream for session {Session} ended")]
     internal static partial void LogStreamEnded(this ILogger logger, Exception exception, AgentSessionId session);
 
@@ -49,7 +52,7 @@ internal static partial class WorkerRuntimeLog
     internal static partial void CouldNotDeleteWorkerSecret(this ILogger logger, Exception exception, string secretName);
 
     [LoggerMessage(LogLevel.Warning, "Could not read the worker state for session {Session} - treating it as unknown rather than dead")]
-    internal static partial void CouldNotReadWorkerState(this ILogger logger, Exception exception, AgentSessionId session);
+    internal static partial void CouldNotReadWorkerState(this ILogger logger, Exception? exception, AgentSessionId session);
 
     [LoggerMessage(LogLevel.Warning, "Worker job '{JobName}' for session {Session} has been terminating for {TerminatingFor} - removing its leftovers by force so the work can be dispatched again")]
     internal static partial void ReleasingStuckWorkerJob(this ILogger logger, string jobName, AgentSessionId session, TimeSpan terminatingFor);

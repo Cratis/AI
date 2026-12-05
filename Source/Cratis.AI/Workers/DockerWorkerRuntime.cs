@@ -1,6 +1,7 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Channels;
@@ -45,6 +46,17 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     /// stops waiting there and then.
     /// </remarks>
     const uint StopGraceSeconds = 30;
+
+    readonly Func<IDockerClient>? _clientFactory;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="DockerWorkerRuntime"/> class with a supplied engine connection factory.
+    /// </summary>
+    /// <param name="options">The worker runtime options.</param>
+    /// <param name="logger">The logger.</param>
+    /// <param name="clientFactory">Creates the engine connection for an operation.</param>
+    internal DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger<DockerWorkerRuntime> logger, Func<IDockerClient> clientFactory)
+        : this(options, logger) => _clientFactory = clientFactory;
 
     /// <summary>
     /// Builds the container specification for a worker - what <c>docker inspect</c> reads back, and
@@ -376,6 +388,35 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     }
 
     /// <inheritdoc/>
+    public async Task<WorkerPresence> GetPresence(AgentSessionId session, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using var client = CreateClient();
+            var container = await client.Containers.InspectContainerAsync(NameFor(session), cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return container?.State?.Running switch
+            {
+                true => WorkerPresence.Running,
+                false => WorkerPresence.Exited,
+                null => WorkerPresence.Unknown
+            };
+        }
+        catch (DockerApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return WorkerPresence.Absent;
+        }
+        catch (Exception)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            logger.CouldNotReadWorkerState(null, session);
+            return WorkerPresence.Unknown;
+        }
+    }
+
+    /// <inheritdoc/>
     /// <remarks>
     /// Always <see langword="true"/> - a local Docker container has no comparable stuck-creating
     /// phase the way a Kubernetes pod does. <see cref="Start(WorkerJob, CancellationToken)"/> already waits for the image to be
@@ -385,7 +426,10 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     public Task<bool?> HasStarted(AgentSessionId session, CancellationToken cancellationToken = default) => Task.FromResult<bool?>(true);
 
     /// <inheritdoc/>
-    public async Task Stop(AgentSessionId session, CancellationToken cancellationToken = default)
+    public Task Stop(AgentSessionId session, CancellationToken cancellationToken = default) =>
+        StopWorker(session, reportOutcome: false, cancellationToken);
+
+    async Task<WorkerPurgeOutcome> StopWorker(AgentSessionId session, bool reportOutcome, CancellationToken cancellationToken)
     {
         using var client = CreateClient();
         var name = NameFor(session);
@@ -399,8 +443,15 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
         }
         catch (DockerApiException exception)
         {
-            // The container may already be gone - stopping is best effort.
-            logger.CouldNotStopWorker(exception, session);
+            // Stopping is best effort; the forced removal determines whether cleanup succeeded.
+            if (reportOutcome)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+            else
+            {
+                logger.CouldNotStopWorker(exception, session);
+            }
         }
 
         try
@@ -412,10 +463,16 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
                 name,
                 new ContainerRemoveParameters { Force = true },
                 cancellationToken);
+            return WorkerPurgeOutcome.Removed;
         }
-        catch (DockerApiException exception)
+        catch (DockerApiException exception) when (reportOutcome && exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return WorkerPurgeOutcome.NothingToRemove;
+        }
+        catch (DockerApiException exception) when (!reportOutcome)
         {
             logger.CouldNotStopWorker(exception, session);
+            return WorkerPurgeOutcome.Failed;
         }
     }
 
@@ -426,6 +483,24 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     /// failure this exists for cannot happen on Docker.
     /// </remarks>
     public Task Purge(AgentSessionId session, CancellationToken cancellationToken = default) => Stop(session, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<WorkerPurgeOutcome> PurgeWithOutcome(AgentSessionId session, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            var outcome = await StopWorker(session, reportOutcome: true, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            return outcome;
+        }
+        catch (Exception)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            logger.CouldNotPurgeWorker(session);
+            return WorkerPurgeOutcome.Failed;
+        }
+    }
 
     /// <inheritdoc/>
     public async IAsyncEnumerable<string> StreamLogs(AgentSessionId session, [EnumeratorCancellation] CancellationToken cancellationToken = default)
@@ -564,8 +639,13 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
         return true;
     }
 
-    DockerClient CreateClient()
+    IDockerClient CreateClient()
     {
+        if (_clientFactory is not null)
+        {
+            return _clientFactory();
+        }
+
         // The builder resolves the endpoint the same way the docker CLI does (DOCKER_HOST, contexts,
         // platform default socket) unless an explicit endpoint is configured.
         var builder = new DockerClientBuilder();
