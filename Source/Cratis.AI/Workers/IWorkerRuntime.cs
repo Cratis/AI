@@ -137,7 +137,8 @@ public interface IWorkerRuntime
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
     /// <returns>
     /// The <see cref="WorkerPurgeOutcome"/>. The default implementation calls <see cref="Purge"/>
-    /// and returns <see cref="WorkerPurgeOutcome.Unconfirmed"/> if it completes normally.
+    /// and returns <see cref="WorkerPurgeOutcome.Unconfirmed"/> if it completes normally, or
+    /// <see cref="WorkerPurgeOutcome.Failed"/> if it throws for any reason other than caller cancellation.
     /// </returns>
     async Task<WorkerPurgeOutcome> PurgeWithOutcome(AgentSessionId session, CancellationToken cancellationToken = default)
     {
