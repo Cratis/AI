@@ -6,4 +6,4 @@
 - **TLS:** Chronicle's `skipTlsValidation` applies only to loopback hosts; production strings set `skipTlsValidation=false` and a private CA goes in `root_certificates`.
 - **Injection:** MongoDB filters pass unknown `$` operators through as raw MongoDB, so never build a filter from request input without allow-listing its keys; no string-built shell, path or URL; no `eval`, `exec` or `pickle` on untrusted data.
 - **Personal data:** the Python Chronicle client has no compliance or encryption support, so keep personal data out of events it writes, out of idempotency keys and out of logs.
-- **Dependencies:** installs from Git use a reviewed commit, never an unmerged branch.
+- **Dependencies:** installs from Git use a reviewed release tag or commit, never an unmerged branch.
