@@ -107,7 +107,9 @@ bash "$local" --help
 2. **Plan.** Run `bash "$local" closure CONSUMER=PATH PRODUCER=PATH...` with absolute worktree
    paths and producers listed upstream first. For Arc → cli or Chronicle client packages,
    first use the scratch extension in the dependency map reference. Done when closure prints
-   commands and exits `0`. On exit `2` nothing is printed; check the map and producer order.
+   commands and exits `0`. On exit `2` no commands are printed; check the diagnostic. If it names
+   a cycle, plan an overlay for only one producer in that cycle and use released packages for
+   the others. See the [dependency map reference](references/dependency-map.md) for an example.
 3. **Build and pack.** Run the printed stamp. If one producer consumes another, activate
    the upstream overlay and confirm the stamped dependencies in its restored assets before
    building and packing in that shell. Restore that overlay and exit the shell afterward.

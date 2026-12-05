@@ -41,7 +41,10 @@ Tab-separated, `#` starts a comment.
   takes several producers, so generate it once and reuse the string.
 - Read the closure: `closure [--train] CONSUMER=PATH PRODUCER=PATH...` (producers in dependency
   order) prints the commands to run, in order, from the plan; `plan CONSUMER PRODUCER...` prints
-  the plan rows alone. Both exit 2 and print nothing when the plan is invalid.
+  the plan rows alone. Both exit 2 with a diagnostic on stderr and no stdout when the plan is
+  invalid. Producers in a cycle cannot be packed together. To overlay Arc in Stage while using
+  released Chronicle packages, run `bash "$local" closure "Stage=$stage" "Arc=$arc"` with the
+  absolute worktree paths and follow the printed commands.
 - Pack properties are `pack-nuget --property NAME=VALUE` arguments, one per `-p:` of that command
   only; never export them (an exported `IsPackaging=true` reaches Chronicle's nested `dotnet run`
   code generator and fails with a multi-target error).
@@ -51,8 +54,8 @@ Tab-separated, `#` starts a comment.
 
 The plan is a set of `(producer, ecosystem)` pack rows, overlay rows (a producer and the upstream
 producers it consumes) and consume rows (the consumer's own edges), derived from the `uses` rows
-for the names you list. It is rejected (exit 2) for an unknown or repeated name, no edge, a wrong
-order, or a planned pack without `ids` or `pack` rows.
+for the names you list. It is rejected (exit 2) for an unknown or repeated name, no edge, a cycle
+among listed producers, a wrong order, or a planned pack without `ids` or `pack` rows.
 
 - If the plan packs packages, run `verify-pack STAMP --consumer C --producer P...` once, after
   the last pack. It checks that planned IDs exist at exactly STAMP and each planned NuGet
