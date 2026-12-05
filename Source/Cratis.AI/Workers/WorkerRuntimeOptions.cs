@@ -56,6 +56,13 @@ public class WorkerRuntimeOptions
     public bool DockerHardeningEnabled { get; set; }
 
     /// <summary>
+    /// Gets or sets the operator-provisioned public package seed generation for eligible Docker workers.
+    /// Use a nonzero lowercase GUID in N format. Null or empty (the default) disables the seed.
+    /// Kubernetes ignores this setting.
+    /// </summary>
+    public string? DockerPublicPackageSeedGeneration { get; set; }
+
+    /// <summary>
     /// Gets or sets the trusted absolute root for Docker host-prepared workspaces, configured at
     /// Cratis:AI:ContainerRuntime:HostWorkspaceRoot. Null or empty disables the mode. Workspaces must
     /// be existing direct children without symlinks/reparse points and with a non-symlink .git

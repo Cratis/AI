@@ -21,6 +21,9 @@ internal static partial class WorkerRuntimeLog
     [LoggerMessage(LogLevel.Information, "Worker cache for session {Session}: an uncached repository will use the normal clone path")]
     internal static partial void MissingWorkerCacheRepository(this ILogger logger, AgentSessionId session);
 
+    [LoggerMessage(LogLevel.Warning, "Docker public package seed unavailable for session {Session} ({Reason})")]
+    internal static partial void PublicPackageSeedUnavailable(this ILogger logger, AgentSessionId session, DockerPublicPackageSeed.Rejection reason);
+
     [LoggerMessage(LogLevel.Debug, "Could not pull image '{Image}' - assuming it exists locally")]
     internal static partial void CouldNotPullImage(this ILogger logger, Exception exception, string image);
 
