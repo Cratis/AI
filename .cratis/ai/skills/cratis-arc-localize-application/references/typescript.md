@@ -31,7 +31,7 @@ Save it as `localization.json` in the frontend root. Use canonical tags and incl
 
 ## Step 2: write English and use it
 
-Write each slice's texts next to it, as `messages.en.json` with flat, full IDs: `app.<feature>.<name>`. Values are ICU MessageFormat strings; placeholders are named.
+Write each slice's texts next to it, as `messages.en.json` with flat, full IDs: `app.<feature>.<name>`. Values are ICU MessageFormat strings; placeholders are named. Arc formats with tags ignored, so `<b>` in a message is literal text, never markup. Never put markup in a message to style part of it. A Screenplay `.strings` value is stricter on purpose: it refuses an apostrophe directly before `<` or `>` because formatters disagree on whether it starts quoted text; write `''<` for an apostrophe followed by `<`, and never loosen that refusal to match Arc.
 
 ```json
 {
@@ -94,8 +94,8 @@ The `generated/` files come from the tool (keep that directory out of version co
 
 1. Add the tag to `localization.json` and to the backend list.
 2. Add `locales/<tag>/<feature>.json` per feature; the second segment of the ID names the file (`app.hours.*` → `hours.json`; use canonical tags for directories, such as `pt-BR`). `cratis-l10n add <tag>` creates them with English filled in; for a partial translation, delete the keys you have not translated so the runtime falls back (the tag, its parent `nb-NO` → `nb`, then English).
-3. Optionally reword platform text in `locales/<tag>/overrides.json` using `arc.*` and `components.*` IDs. An application file beats a pack for the same ID.
-4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb` (and `@cratis/components.locale.nb` for Components). Packs are optional: without one that language shows English platform text. If a pack is not published yet, the install fails; leave it out and rely on `overrides.json`.
+3. Optionally reword platform text in `locales/<tag>/overrides.json` using `arc.*` and `components.*` IDs. An application file beats a pack for the same ID. Write this file by hand: `cratis-l10n add` and a model renderer create only feature files and never recreate it, so keep it in version control. `overrides` is reserved, so never name a feature `overrides` (an `app.overrides.*` ID is refused).
+4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb` (and `@cratis/components.locale.nb` for Components). Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål. If a pack is not published yet, the install fails; leave it out and rely on `overrides.json`.
 
 Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the translated text and an untranslated key shows English. A `false` result means the tag is unsupported or its catalog failed to load.
 
