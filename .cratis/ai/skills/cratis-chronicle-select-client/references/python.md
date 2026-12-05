@@ -6,7 +6,7 @@
 python -m pip install "cratis-chronicle @ git+https://github.com/Cratis/Chronicle.Python@main"
 ```
 
-In a project that must not follow `main`, replace `main` with a reviewed commit in `pyproject.toml`. The client follows the newest kernel, so pair it with a matching kernel image.
+In a project that must not follow `main`, replace `main` with a reviewed release tag or commit in `pyproject.toml`. The client follows the newest kernel, so pair it with a matching kernel image.
 
 Run a disposable kernel for development; everything is lost when it stops:
 

@@ -8,7 +8,7 @@ python -m pip install "cratis-arc-chronicle @ git+https://github.com/Cratis/Arc.
 python -m pip install "cratis-arc-mongodb @ git+https://github.com/Cratis/Arc.Python#subdirectory=Source/arc_mongodb"
 ```
 
-Install only the packages the service uses: `cratis-arc` (core, ASGI host, identity, tenancy, availability, event model, proxy generation, `cratis-arc` CLI), `cratis-arc-chronicle` (commands append events, read models injected) and `cratis-arc-mongodb` (tenant-aware collections and change-stream observable queries). Pin a reviewed commit in a project that must not follow `main`.
+Install only the packages the service uses: `cratis-arc` (core, ASGI host, identity, tenancy, availability, event model, proxy generation, `cratis-arc` CLI), `cratis-arc-chronicle` (commands append events, read models injected) and `cratis-arc-mongodb` (tenant-aware collections and change-stream observable queries). Add `@<release-tag-or-commit>` to each requirement in a project that must not follow the default branch.
 
 Choose it for a Python backend that browsers or other Cratis clients call over the Arc HTTP contract. Choose another SDK when the service needs what Python lacks.
 
