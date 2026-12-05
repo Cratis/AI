@@ -2,8 +2,6 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.Net;
-using System.Net.Sockets;
-using System.Text.Json;
 using Cratis.Monads;
 using Docker.DotNet;
 using Docker.DotNet.Models;
@@ -86,9 +84,18 @@ internal sealed class DockerPublicPackageSeed(IDockerClient client, WorkerJob jo
 
     static string VolumeName(Guid generation) => $"cratis-ai-public-package-seed-{generation:N}";
 
-    static bool IsInspectionFailure(Exception exception) => exception is
-        DockerApiException or HttpRequestException or IOException or SocketException or JsonException or TimeoutException or OperationCanceledException
-        or InvalidOperationException { InnerException: ArgumentException }; // An invalid response charset can prevent JSON decoding.
+    // A timed-out daemon call keeps running; observe its eventual fault so it is never left unobserved.
+    static void ObserveLateFault(Task? inspection)
+    {
+        if (inspection is { IsCompleted: false })
+        {
+            _ = inspection.ContinueWith(
+                static task => _ = task.Exception,
+                CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
+        }
+    }
 
     static bool Matches(VolumeResponse? volume, Guid generation)
     {
@@ -121,15 +128,19 @@ internal sealed class DockerPublicPackageSeed(IDockerClient client, WorkerJob jo
         inspection.CancelAfter(_inspectionTimeout);
 
         Rejection reason;
+        Task<VolumeResponse>? pending = null;
         try
         {
-            var volume = await client.Volumes.InspectAsync(VolumeName(generation), inspection.Token).WaitAsync(inspection.Token);
+            pending = client.Volumes.InspectAsync(VolumeName(generation), inspection.Token);
+            var volume = await pending.WaitAsync(inspection.Token);
             inspection.Token.ThrowIfCancellationRequested();
             if (Matches(volume, generation)) return true;
             reason = Rejection.InvalidMetadata;
         }
-        catch (Exception exception) when (IsInspectionFailure(exception))
+        catch (Exception exception)
         {
+            // Any failure other than caller cancellation leaves the seed unconfirmed: launch cold, or abort after create.
+            ObserveLateFault(pending);
             cancellationToken.ThrowIfCancellationRequested();
             reason = inspection.IsCancellationRequested || exception is TimeoutException
                 ? Rejection.InspectionTimedOut

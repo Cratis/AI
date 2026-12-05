@@ -20,6 +20,8 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     [InlineData("transport")]
     [InlineData("decode")]
     [InlineData("timeout")]
+    [InlineData("unexpected")]
+    [InlineData("unexpected-sync")]
     [InlineData("name")]
     [InlineData("driver")]
     [InlineData("scope")]
@@ -31,7 +33,7 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     {
         var unavailable = Unavailable(failure);
         _logger.IsEnabled(LogLevel.Warning).Returns(true);
-        _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns(unavailable);
+        _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns(_ => failure == "unexpected-sync" ? throw new NotSupportedException(UntrustedData) : unavailable);
 
         await Launch(TestContext.Current.CancellationToken);
 
@@ -47,6 +49,7 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     [Theory]
     [InlineData("unlabelled")]
     [InlineData("transport")]
+    [InlineData("unexpected")]
     async Task should_remove_the_container_if_the_seed_cannot_be_confirmed_after_create(string failure)
     {
         _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>())
@@ -104,6 +107,7 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
             "transport" => Task.FromException<VolumeResponse>(new HttpRequestException(UntrustedData)),
             "decode" => Task.FromException<VolumeResponse>(new JsonException(UntrustedData)),
             "timeout" => new TaskCompletionSource<VolumeResponse>().Task, // The daemon call never returns, even if cancelled.
+            "unexpected" or "unexpected-sync" => Task.FromException<VolumeResponse>(new NotSupportedException(UntrustedData)),
             _ => Task.FromResult(InvalidMetadata(failure)),
         };
     }
