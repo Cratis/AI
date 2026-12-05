@@ -28,6 +28,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 - **Match descriptors, never prose.** Server text can be reworded or translated. Show framework and mapped refusals from the descriptor; show unmapped authored text as written.
 - **Widget text and accessible names stay configurable.** Supply Components' labels and accessible names through the catalog or `value.messages`, and name custom controls from the catalog, so assistive technology matches the screen.
+- **Localize user-facing text only.** Tool names and descriptions, agent prompts and resource text for a model stay English; see the `localized-text` rule (application profile).
 - **Tag foreign text.** Text in another language than the UI carries its own `lang`.
 - **Never keep a user's language in process-wide server state**; requests would share it.
 - **Never write `Accept-Language` yourself.** The root sends it; a hand-written header replaces it.
