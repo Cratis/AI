@@ -8,7 +8,7 @@ compatibility: A supported application client and access to the intended kernel.
 
 A client owns communication with the kernel. The event store name selects the application's logical store; the namespace selects the partition of its data. A healthy transport does not mean the application's definitions registered, and successful registration does not mean an observer has caught up.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

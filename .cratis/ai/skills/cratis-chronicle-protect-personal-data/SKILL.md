@@ -8,7 +8,7 @@ compatibility: A supported application client and access to the intended kernel.
 
 Chronicle keeps the event but can make a personal value unreadable: it encrypts marked fields for the person they describe and can destroy that person's key. This is not access control. Observers receive released events, so a reactor, webhook or export can create a plaintext copy outside that guarantee.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

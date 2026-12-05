@@ -1,3 +1,3 @@
-# Python boundary for published contracts
+# Python: publish a contract
 
-There is no Python application SDK, so Python code cannot publish to an outbox, register a subscription or observe an inbox. Have the owning service publish or consume the selected public contract. Hand only the public payload to the Python worker; a wire type alone does not authorize disclosure.
+The Python client cannot declare outbox, inbox or webhook publication, and event store subscriptions, seeding and jobs are not available. Publish from a supported client or the Chronicle CLI. A Python service can receive a published contract as an ordinary HTTP request handler: validate the payload against the published shape and treat a replay as normal, deduplicating by the event's sequence number or your own key.

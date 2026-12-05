@@ -8,7 +8,7 @@ compatibility: A supported application client connected to Chronicle and registe
 
 A reducer answers “given this event and the state so far, what is the entire state now?” For example, a delivery slot might keep its existing reservation when a late cancellation names a different reservation. Names in the examples are illustrative. Use a projection if the transition is a mapping, even if it involves arithmetic; use a reactor if anything needs to happen outside the model.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Runtime contract
 

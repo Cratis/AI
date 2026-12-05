@@ -10,7 +10,7 @@ A storage binding connects a model to the physical data its writer maintains. It
 
 This skill decides which store and destination a model reads, for every SDK. Where an SDK's specialist skill is installed, it owns the setup detail: `cratis-arc-storage-typescript` for Node servers, `cratis-arc-spring-data-kotlin` for JVM Spring applications. Without one, your language reference covers the setup. Tenant selection and membership belong to `cratis-arc-isolate-tenant`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

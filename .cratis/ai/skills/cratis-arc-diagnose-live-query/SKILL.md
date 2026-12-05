@@ -8,9 +8,7 @@ compatibility: Requires a running Arc host and access to the affected caller's r
 
 A snapshot tests what the query can return now. A subscription tests whether the same caller receives a later change without asking again. A fresh snapshot after reconnecting can be correct even when live delivery is broken.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no Arc application SDK: trace the subscription in the service that owns the query, and run the HTTP probes below against that service from any client.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path: trace one write on one open subscription
 

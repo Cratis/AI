@@ -117,7 +117,7 @@ Names in examples are illustrative.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-Python has no application SDK: call the owning service through its HTTP API and review the provider in that service.
+Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
 
 For implementation see `cratis-chronicle-project-view`, `cratis-chronicle-reduce-state`,
 `cratis-chronicle-react-to-fact`, `cratis-chronicle-record-event`,

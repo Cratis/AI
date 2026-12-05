@@ -8,7 +8,7 @@ compatibility: Requires an Arc backend with a trusted source of caller identity.
 
 Authorization decides whether the caller may invoke an operation. Authentication establishes who the caller is; validation decides whether the input is acceptable. Neither a hidden UI control nor a validator protects another path to the same handler.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 When the application runs behind Cratis AuthProxy, read [who authenticates what](references/authproxy.md) before opening a path to anonymous or token-bearing callers, changing how a service takes part in identity verification, deciding what the backend may trust of a session, or letting support act on behalf of a user. To set up AuthProxy itself (sign-in providers, who is admitted at the ingress, tenant resolution, sessions and the cookie domain that shares a sign-in across hosts, routing), use the `cratis-authproxy-configure` skill.
 

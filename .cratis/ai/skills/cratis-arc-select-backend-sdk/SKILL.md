@@ -8,9 +8,9 @@ compatibility: Requires the toolchain for the selected host.
 
 An Arc backend SDK runs application operations inside the service that owns the feature. The host connects a request to a registered handler and supplies its dependencies. A client proxy describes how to call the service; it doesn't host the handler. Similar HTTP results don't make handler declarations, registration or storage semantics portable.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
-If no reference exists for the service's language (Python, for example), there is no Arc backend SDK for it: call the owning service over HTTP instead of adapting another language's reference.
+If no reference exists for the service's language, there is no Arc backend SDK for it: call the owning service over HTTP instead of adapting another language's reference.
 
 ## Default path: prove one command
 

@@ -8,9 +8,7 @@ compatibility: Requires an Arc backend; returning events requires its Chronicle 
 
 A model-bound command keeps a caller's input and the decision it requests in the slice that owns the change. Use a query instead if the caller only needs information. An exposed command has an execution route and a validation route; its declared input and response are the contract for proxy generation.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no Arc application SDK and cannot declare a command: declare it in the owning service and call that service through its HTTP API (`cratis-arc-invoke-command`).
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

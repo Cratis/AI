@@ -7,7 +7,7 @@ description: Use when an Arc command needs to perform provider work before commi
 
 A command operation is a server-only value returned by a command. The handler decides **what** to do; the pipeline owns **when** it runs and whether to attempt compensation. Use it when the decision is already made and the provider action must succeed before deferred business changes commit. An operation cannot supply a receipt to the decision, event or response. For irreversible delivery or work that must survive a crash, react to a committed fact instead (`cratis-chronicle-react-to-fact`).
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

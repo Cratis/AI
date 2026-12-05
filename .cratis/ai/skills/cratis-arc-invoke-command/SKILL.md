@@ -8,7 +8,7 @@ compatibility: Requires an Arc backend with the command already declared.
 
 The command pipeline is the application entry point for a write. Calling the handler directly bypasses the checks that decide whether it may run and the machinery that processes what it returns. A command need not append events or return a payload to succeed. A server-rendered screen that executes commands in process, instead of through a generated client, uses the same pipeline; the language reference covers the binding where the SDK ships one.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

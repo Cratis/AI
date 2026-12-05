@@ -228,7 +228,7 @@ When no reference is installed for that client's language, use that
 repository's own snippet validator and published artifact. Never adapt another
 language's checks.
 
-Python has no Cratis application SDK: call the owning service through its published HTTP API.
+Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
 
 ## Stop conditions
 

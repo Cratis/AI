@@ -30,8 +30,7 @@ Two targets are compiled into the CLI; nothing else can be plugged in:
   specifications beside each slice.
 - `axon` (experimental): a Java application on Axon Framework, backend only.
 
-For Cratis SDK applications, rendering produces C# only. Python has no application SDK: call the
-owning service instead.
+For Cratis SDK applications, rendering produces C# only, so a Python service is not rendered.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 

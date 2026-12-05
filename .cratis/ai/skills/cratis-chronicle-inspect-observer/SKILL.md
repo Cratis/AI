@@ -8,7 +8,7 @@ compatibility: Diagnostics access and authorization for any mutation in the affe
 
 An observer consumes selected event types from an event sequence. Its checkpoint describes progress through that sequence, not the outcome of every partition. An append receipt establishes acceptance, not delivery. If the stale result has not been traced to an observer, start with `cratis-platform-diagnose-slice` instead.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 For authorized recovery, use the client reference if it covers the operation; otherwise use the CLI or Workbench. Fix the cause before retrying. Confirm progress for the same partition afterwards; acknowledgement is not delivery.
 

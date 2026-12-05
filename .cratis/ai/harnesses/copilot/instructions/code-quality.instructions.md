@@ -1,5 +1,5 @@
 ---
-applyTo: "**/*.cs,**/*.ts,**/*.tsx,**/*.go,**/*.kt,**/*.kts,**/*.java,**/*.ex,**/*.exs"
+applyTo: "**/*.cs,**/*.ts,**/*.tsx,**/*.go,**/*.kt,**/*.kts,**/*.java,**/*.ex,**/*.exs,**/*.py"
 paths:
   - "**/*.cs"
   - "**/*.ts"
@@ -10,6 +10,7 @@ paths:
   - "**/*.java"
   - "**/*.ex"
   - "**/*.exs"
+  - "**/*.py"
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

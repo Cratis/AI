@@ -8,7 +8,7 @@ compatibility: An application client and kernel that support the required guarde
 
 Two dispatchers can both see one free loading bay. A validator or an up-to-date view tells each what was true at the read; neither reserves the bay. A decision read pairs the folded state (including absence) with a guard over the history that could change it. The kernel checks that history when accepting the events, not when returning the view. Names here are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Choose the mechanism by rule shape
 

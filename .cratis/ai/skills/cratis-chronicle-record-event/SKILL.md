@@ -9,9 +9,7 @@ An event says what happened. Its **type ID and generation** identify the registe
 
 If an Arc command returns events, let Arc append them; do not append them again (`cratis-arc-declare-command`). For publishing a contract to another store, use `cratis-chronicle-publish-contract`; writing to the event log does not publish to the outbox.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no usable Chronicle client: a Python program sends the intent through the HTTP API of the service that owns the history, and that service records the fact.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 
