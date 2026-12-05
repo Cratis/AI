@@ -14,6 +14,8 @@ public class with_secure_delivery : given.a_launch
     [Fact] void should_start_then_verify_write_verify_and_commit() => _operations.ShouldEqual(["start", "verify", "write", "write", "verify", "ready"]);
     [Fact] void should_report_started() => _outcome.ShouldEqual(WorkerLaunchOutcome.Started);
     [Fact] void should_not_fail() => _error.ShouldBeNull();
+    [Fact] void should_not_access_volumes_by_default() => _client.Volumes.ReceivedCalls().ShouldBeEmpty();
+    [Fact] Task should_create_without_mounts_by_default() => _client.Containers.Received(1).CreateContainerAsync(Arg.Is<CreateContainerParameters>(spec => spec.HostConfig.Mounts == null), Arg.Any<CancellationToken>());
     [Fact] void should_check_tmpfs_before_delivery() => _commands[0].Cmd[^1].ShouldContain("= tmpfs");
     [Fact] void should_verify_as_the_worker() => _commands[^2].User.ShouldEqual("1655:1655");
     [Fact] void should_verify_the_file_mode() => _commands[^2].Cmd[^1].ShouldContain("! -perm 0400");

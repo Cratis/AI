@@ -41,10 +41,10 @@ an existing matching pod, and capacity can place subsequent workers elsewhere.
 ## Scoped worker cache access
 
 Set `WorkerJob.Cache` to a `WorkerCacheAccess` selecting one memory key and the
-repository mirrors the job needs. A null request mounts no cache, even when
-`RepositoryCachePath` and `RepositoryCacheClaimName` are configured. The runtime
-mounts only the selected mirrors read-only and `<cache>/.agent-memory/<key>`
-read-write. No mount covers the cache root or the `.agent-memory` parent.
+repository mirrors the job needs. A null request mounts no repository or memory
+cache, even when `RepositoryCachePath` and `RepositoryCacheClaimName` are
+configured. The runtime mounts only the selected mirrors read-only and
+`<cache>/.agent-memory/<key>` read-write. No mount covers the cache root or the `.agent-memory` parent.
 
 `MemoryKey` is exactly `v1-` followed by 64 lowercase hexadecimal characters.
 The consumer derives this opaque key from its identity context. `Repositories`
@@ -125,6 +125,41 @@ there is no environment-variable fallback. The coordinated Direct package-pin
 upgrade must supply the key and mirror list for every cache-enabled job. Upgrade
 the runtime package and harness images together so both use the scoped contract.
 See [the scoped cache decision](decisions/0021-worker-cache-scoped-mounts.md).
+
+## Public package seed (Docker only)
+
+`Cratis:AI:ContainerRuntime:DockerPublicPackageSeedGeneration` is a host setting,
+off when null or empty. Choose a fresh nonzero lowercase GUID in 32-character
+`N` format. On the same dedicated Linux Docker daemon used by the runtime, the
+operator provisions `cratis-ai-public-package-seed-<generation>` with the local
+driver and scope, no driver options, and label
+`io.cratis.ai.public-package-seed.v1=<generation>`. Use only bounded, reviewed
+public content; check readability for the worker identity before enabling. Keep
+writers off the seed during service and never store job results or private caches
+there. The label does not authenticate content or protect against daemon users.
+Do not share the daemon with other enrollments, tenants or CI.
+
+Eligible workers get the volume at `/run/cratis-package-seed`, read-only and with
+Docker image copy-up disabled. Jobs with a restricted checkout key, a host-prepared
+workspace, a workspace-mode marker, or active scoped cache binds are ineligible.
+Kubernetes and package managers are unchanged; trusted worker images must reserve
+the path and consumers decide how to use its contents.
+
+If the seed is absent, invalid or unreadable to the runtime before container
+creation, the job launches without it. Docker can implicitly create a missing
+named volume during container creation; the runtime checks the metadata again
+before starting the worker or delivering secrets. A failed second check removes
+the created container without retrying the launch. The runtime does not provision,
+repair or delete named volumes. An unexpected unlabelled volume is an operator
+incident; never adopt a name collision or reuse a retired generation.
+
+To rotate or remove a seed, pause admissions, retire the selection in every
+launcher, drain pending or ambiguous creates and seeders, and serialize lifecycle
+changes. Verify the identity on that daemon and check all container references,
+including created, stopped and unrelated containers. Defer if there are any
+holders or uncertainty. Remove only the exact name without force or prune;
+Docker's in-use refusal is a final guard, not a substitute for quiescing launches.
+Leave the option off if that lifecycle cannot be guaranteed.
 
 ## Host-prepared workspaces (Docker only)
 

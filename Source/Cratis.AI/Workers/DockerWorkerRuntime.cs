@@ -291,17 +291,32 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
         await PullImage(client, job, cancellationToken);
         if (!TryPrepareCache(job, verdict.Path is not null, out var cacheBinds)) return WorkerLaunchOutcome.InvalidCache;
 
+        CreateContainerParameters specification;
+        try
+        {
+            specification = BuildContainerSpecification(job, new SpecificationInputs
+            {
+                CachePath = options.Value.RepositoryCachePath, CacheVariable = options.Value.RepositoryCacheEnvironmentVariable,
+                HardenContainer = options.Value.DockerHardeningEnabled, HostWorkspacePath = verdict.Path,
+                HostGitMetadataPath = verdict.GitMetadataPath, CacheBinds = cacheBinds
+            });
+        }
+        catch (Exception)
+        {
+            throw new DockerWorkerLaunchFailed();
+        }
+
+        var packageSeed = new DockerPublicPackageSeed(client, job, logger);
+        var attachment = await packageSeed.AttachIfAvailable(
+            specification.HostConfig,
+            verdict.Kind == HostWorkspaceVerdictKind.Valid,
+            options.Value.DockerPublicPackageSeedGeneration,
+            cancellationToken);
+
         CreateContainerResponse response;
         try
         {
-            response = await client.Containers.CreateContainerAsync(
-                BuildContainerSpecification(job, new SpecificationInputs
-                {
-                    CachePath = options.Value.RepositoryCachePath, CacheVariable = options.Value.RepositoryCacheEnvironmentVariable,
-                    HardenContainer = options.Value.DockerHardeningEnabled, HostWorkspacePath = verdict.Path,
-                    HostGitMetadataPath = verdict.GitMetadataPath, CacheBinds = cacheBinds
-                }),
-                cancellationToken);
+            response = await client.Containers.CreateContainerAsync(specification, cancellationToken);
         }
         catch (Exception)
         {
@@ -310,6 +325,7 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
 
         try
         {
+            await packageSeed.ConfirmAttached(attachment, cancellationToken);
             if (!await client.Containers.StartContainerAsync(response.ID, new ContainerStartParameters(), cancellationToken))
             {
                 throw new DockerWorkerLaunchFailed();
