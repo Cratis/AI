@@ -8,7 +8,7 @@ compatibility: A supported application client and a registered event type.
 
 A reactor is a named observer. Chronicle delivers matching events to the connected application and tracks its position. Handler success acknowledges work; it is not a transaction with an external system. Use a reactor when something must happen **after** a fact is recorded, not to accept or reject the original decision.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 For C# page handling and partition retry see `references/csharp-pages.md`. For observer recovery and job tracking, use `cratis-chronicle-inspect-observer`.
 

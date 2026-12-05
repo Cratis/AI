@@ -7,9 +7,7 @@ description: Use when generating or updating typed clients from Arc backend oper
 
 Generate the client from the backend that owns the contract. A proxy knows the operation's route, client-supplied arguments and response shape. A command sends an invocation; a snapshot query fetches a result; an observable query subscribes for updates. Generation does not expose an endpoint, grant permission or make a query provider support paging.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no Arc application SDK or proxy output: generate from the supported service that owns the contract, and have a Python consumer call its published routes directly.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

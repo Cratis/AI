@@ -8,6 +8,7 @@
         "cratis/application/elixir",
         "cratis/application/java",
         "cratis/application/kotlin",
+        "cratis/application/python",
         "cratis/application/typescript",
         "cratis/arc/core",
         "cratis/arc/react",
@@ -80,6 +81,7 @@
         "cratis/application/elixir",
         "cratis/application/java",
         "cratis/application/kotlin",
+        "cratis/application/python",
         "cratis/application/react",
         "cratis/application/typescript",
         "cratis/arc",
@@ -92,6 +94,7 @@
         "cratis/arc/identity",
         "cratis/arc/java",
         "cratis/arc/kotlin",
+        "cratis/arc/python",
         "cratis/arc/react",
         "cratis/arc/server-typescript",
         "cratis/arc/typescript",
@@ -111,6 +114,7 @@
         "cratis/chronicle/kotlin",
         "cratis/chronicle/mcp",
         "cratis/chronicle/multi-tenancy",
+        "cratis/chronicle/python",
         "cratis/chronicle/typescript",
         "cratis/chronicle/web-workbench",
         "cratis/cli",
@@ -132,6 +136,7 @@
         "cratis/language/go",
         "cratis/language/java",
         "cratis/language/kotlin",
+        "cratis/language/python",
         "cratis/language/typescript",
         "cratis/lens",
         "cratis/methodology/governed-releases",
@@ -504,6 +509,46 @@
       ]
     },
     {
+      "id": "cratis/application/python",
+      "composes": [
+        "cratis/arc/python",
+        "cratis/chronicle/client-python",
+        "cratis/language/python",
+        "cratis/screenplay"
+      ],
+      "availableTargets": [
+        "cratis-arc-authorize-request",
+        "cratis-arc-connect-storage",
+        "cratis-arc-declare-command",
+        "cratis-arc-diagnose-live-query",
+        "cratis-arc-expose-query",
+        "cratis-arc-generate-proxies",
+        "cratis-arc-host-application",
+        "cratis-arc-invoke-command",
+        "cratis-arc-isolate-tenant",
+        "cratis-arc-page-query",
+        "cratis-arc-select-backend-sdk",
+        "cratis-arc-validate-command",
+        "cratis-chronicle-connect-application",
+        "cratis-chronicle-constrain-append",
+        "cratis-chronicle-evolve-event",
+        "cratis-chronicle-project-view",
+        "cratis-chronicle-protect-decision",
+        "cratis-chronicle-protect-personal-data",
+        "cratis-chronicle-publish-contract",
+        "cratis-chronicle-react-to-fact",
+        "cratis-chronicle-record-event",
+        "cratis-chronicle-reduce-state",
+        "cratis-chronicle-select-client",
+        "cratis-fundamentals-concept",
+        "cratis-platform-deliver-slice",
+        "cratis-specifications-exercise-backend"
+      ],
+      "languages": [
+        "python"
+      ]
+    },
+    {
       "id": "cratis/application/react",
       "composes": [
         "cratis/arc/core",
@@ -602,7 +647,8 @@
       "composes": [
         "cratis/arc/csharp",
         "cratis/arc/java",
-        "cratis/arc/kotlin"
+        "cratis/arc/kotlin",
+        "cratis/arc/python"
       ],
       "availableTargets": [
         "cratis-arc-authorize-request",
@@ -627,6 +673,7 @@
         "csharp",
         "java",
         "kotlin",
+        "python",
         "react",
         "typescript"
       ]
@@ -846,6 +893,33 @@
       ]
     },
     {
+      "id": "cratis/arc/python",
+      "composes": [
+        "cratis/chronicle/client-python",
+        "cratis/language/python"
+      ],
+      "availableTargets": [
+        "cratis-arc-authorize-request",
+        "cratis-arc-connect-storage",
+        "cratis-arc-declare-command",
+        "cratis-arc-diagnose-live-query",
+        "cratis-arc-expose-query",
+        "cratis-arc-generate-proxies",
+        "cratis-arc-host-application",
+        "cratis-arc-invoke-command",
+        "cratis-arc-isolate-tenant",
+        "cratis-arc-page-query",
+        "cratis-arc-select-backend-sdk",
+        "cratis-arc-validate-command",
+        "cratis-code-review",
+        "cratis-performance-review",
+        "cratis-security-review"
+      ],
+      "languages": [
+        "python"
+      ]
+    },
+    {
       "id": "cratis/arc/react",
       "composes": [
         "cratis/arc/core"
@@ -931,6 +1005,7 @@
         "cratis/chronicle/java",
         "cratis/chronicle/kotlin",
         "cratis/chronicle/multi-tenancy",
+        "cratis/chronicle/python",
         "cratis/chronicle/typescript",
         "cratis/chronicle/web-workbench"
       ],
@@ -953,6 +1028,7 @@
         "java",
         "kotlin",
         "language-agnostic",
+        "python",
         "typescript"
       ]
     },
@@ -1076,14 +1152,29 @@
     },
     {
       "id": "cratis/chronicle/client-python",
-      "composes": [],
+      "composes": [
+        "cratis/language/python"
+      ],
       "availableTargets": [
+        "cratis-chronicle-connect-application",
+        "cratis-chronicle-constrain-append",
+        "cratis-chronicle-evolve-event",
+        "cratis-chronicle-inspect-observer",
+        "cratis-chronicle-project-view",
+        "cratis-chronicle-protect-decision",
+        "cratis-chronicle-protect-personal-data",
+        "cratis-chronicle-publish-contract",
+        "cratis-chronicle-react-to-fact",
+        "cratis-chronicle-record-event",
+        "cratis-chronicle-reduce-state",
         "cratis-chronicle-select-client",
         "cratis-code-review",
         "cratis-commits-and-pull-requests",
+        "cratis-fundamentals-concept",
         "cratis-performance-review",
         "cratis-rtk",
-        "cratis-security-review"
+        "cratis-security-review",
+        "cratis-specifications-exercise-backend"
       ],
       "languages": [
         "python"
@@ -1251,6 +1342,21 @@
       "languages": [
         "csharp",
         "language-agnostic"
+      ]
+    },
+    {
+      "id": "cratis/chronicle/python",
+      "composes": [
+        "cratis/chronicle/client-python",
+        "cratis/language/python"
+      ],
+      "availableTargets": [
+        "cratis-code-review",
+        "cratis-performance-review",
+        "cratis-security-review"
+      ],
+      "languages": [
+        "python"
       ]
     },
     {
@@ -1757,6 +1863,20 @@
       ]
     },
     {
+      "id": "cratis/language/python",
+      "composes": [],
+      "availableTargets": [
+        "cratis-code-review",
+        "cratis-commits-and-pull-requests",
+        "cratis-performance-review",
+        "cratis-rtk",
+        "cratis-security-review"
+      ],
+      "languages": [
+        "python"
+      ]
+    },
+    {
       "id": "cratis/language/typescript",
       "composes": [],
       "availableTargets": [
@@ -2140,6 +2260,7 @@
         "cratis/engineering/elixir",
         "cratis/engineering/go",
         "cratis/engineering/kotlin",
+        "cratis/engineering/python",
         "cratis/engineering/react",
         "cratis/engineering/typescript"
       ],
@@ -2149,6 +2270,7 @@
         "kotlin",
         "elixir",
         "go",
+        "python",
         "react",
         "language-agnostic"
       ]
@@ -2588,6 +2710,16 @@
       ],
       "languages": [
         "go"
+      ]
+    },
+    {
+      "id": "cratis/engineering/python",
+      "composes": [
+        "cratis/engineering/core",
+        "cratis/language/python"
+      ],
+      "languages": [
+        "python"
       ]
     },
     {

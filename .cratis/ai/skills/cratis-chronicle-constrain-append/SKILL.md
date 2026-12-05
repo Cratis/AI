@@ -8,7 +8,7 @@ compatibility: A supported application client and access to the intended kernel.
 
 A lookup can tell a writer that a value is free; it cannot reserve it. A registered constraint makes the kernel check the append regardless of which client sends it. Claims are independent in each namespace and event sequence. A constraint cannot count events, compare a balance or enforce a rule across those boundaries.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 Read [operations](references/operations.md) when upgrading a kernel that holds unique claims, when a rule is added to or changed on a store that already holds events, when reading a reindex job's skipped-duplicates report, or when a rebuild keeps refusing appends.
 

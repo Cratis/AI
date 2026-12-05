@@ -9,7 +9,7 @@ Tenant selection answers **which tenant?** Membership answers **may this caller 
 
 This skill is the isolation checklist for every SDK. Where an SDK has a specialist skill, that skill owns the setup detail: `cratis-arc-tenancy-typescript` for Node servers; `cratis-arc-identity-and-tenancy-kotlin` (identity and tenant resolution) and `cratis-arc-spring-data-kotlin` (tenant-routed stores) for JVM hosts. Without one, your language reference covers the setup. Rules inside one tenant (roles, ownership, policies) belong to `cratis-arc-authorize-request`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path: an authenticated request for a named tenant
 

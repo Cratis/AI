@@ -15,7 +15,7 @@ description: Use when a finished change to a Cratis library, tool or AI corpus n
 - Capability catalog
 - Authority and hand-off
 
-Release preparation is a repository workflow, not an SDK operation; use the same procedure for every language. Python has no Cratis application SDK; call the owning service through its HTTP API instead of adapting an SDK example.
+Release preparation is a repository workflow, not an SDK operation; use the same procedure for every language.
 
 ## How a merge becomes a release
 

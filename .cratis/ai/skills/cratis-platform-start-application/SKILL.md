@@ -31,7 +31,7 @@ directory.
   `Cratis.Templates` package. That path writes `.cratis/ai.json` but installs no AI content. See
   Scaffolding with dotnet new in `references/csharp.md`.
 
-Python has no application SDK: call the owning service through its authenticated HTTP API.
+Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
 
 `MyApp` is an illustrative name; use the application's own. `SomeModule`, `SomeFeature`, `Registration`
 and `Listing` are the template's sample names.

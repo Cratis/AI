@@ -8,7 +8,7 @@ compatibility: The chosen language toolchain and access to the intended kernel.
 
 Choose by **which process performs the operation**, not by the language of its caller. If a dispatch screen asks a service to record a shipment, the service needs the client; the screen does not. Domain names here are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default: use the application client
 
@@ -37,7 +37,7 @@ No client outside .NET is a full copy of the .NET client. Before committing a fe
 | Kotlin and Java | Yes, one JVM client | Classpath scan, which can be narrowed to named packages |
 | Go | Yes, but not at a stable major release: the API may change and a feature is supported only in its documented shape | Only types the code registers; no package scan, but handler methods are discovered on a registered type |
 | Elixir | Yes | Scan of the modules of the OTP application named to the client; with none named, only modules already loaded |
-| Python | No | Not applicable; see the Python reference |
+| Python | Yes, experimental and installed from GitHub | Decorated classes in modules already imported, or an explicit `Artifacts.discover(...)` or `Artifacts.of(...)`; see the Python reference |
 
 Never assume .NET-style assembly discovery in another language; registration details are in `cratis-chronicle-connect-application`.
 

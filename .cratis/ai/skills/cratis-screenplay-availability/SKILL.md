@@ -183,7 +183,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 Stage rendering of gates and provided values is C#-only.
 
-Python has no application SDK: call the owning service's commands and queries through its HTTP API, and let that host decide availability.
+Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
 
 - [Runtime ownership](references/runtime-ownership.md): read it to learn who enforces what, the refusal results a host returns, how screens and elements render, how an operator suspends a part, how to inspect and override availability while developing, and why Stage refuses a gate or provided value.
 - [Complete example](references/complete-example.md): read it to combine a shared availability with a provided value, write grouped gates and persona audiences, or gate on the fields of a record.

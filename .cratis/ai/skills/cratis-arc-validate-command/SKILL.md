@@ -8,7 +8,7 @@ compatibility: Requires an Arc backend with the command already declared.
 
 A command rule checks a bound command and returns findings against wire member names. Blocking findings stop execution before the handler. Validation is neither authorization nor a reservation of the state that was checked.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 This skill does not cover Node (TypeScript) or JVM (Kotlin, Java) servers: use `cratis-arc-validation-typescript` or `cratis-arc-validation-kotlin` instead, which own rule authoring and its defaults for those SDKs.
 

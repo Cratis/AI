@@ -8,9 +8,7 @@ compatibility: Requires an Arc backend with the read model and its storage alrea
 
 A page answers two questions: **which rows belong in this window, and how many rows match before the window?** Paging and sorting are query controls, not business arguments. A page request alone does not make every return type pageable. For a single record, use a single-result query. For a window of stored Chronicle instances without an Arc query contract, consider Chronicle materialized reads instead; a window alone does not establish a total.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no Arc application SDK: page in the service that owns the query and call its route with the paging and sorting controls below.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path: let storage own the page
 

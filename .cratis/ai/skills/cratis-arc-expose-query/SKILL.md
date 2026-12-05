@@ -7,9 +7,7 @@ description: Use when exposing a read model through Arc as a snapshot or live qu
 
 A query answers a named question without changing application state. Associate it with the type the caller receives: a summary query belongs to the summary model, not to the entity from which it is calculated. Arc maps the declaration to an endpoint and supplies metadata for a typed client. The read model need not come from Chronicle.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no Arc application SDK: declare the query in a supported service and have Python consume it through that service's published query route.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 

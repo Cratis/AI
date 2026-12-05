@@ -7,9 +7,7 @@ description: Use when creating, configuring or starting an Arc application host 
 
 An Arc host publishes the application's declared commands and queries. It connects HTTP requests to operation metadata, request context and execution pipelines. Do not write a parallel HTTP controller for an operation the host already publishes. Names in the examples are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
-Python has no Arc application SDK and cannot host operations: host them in a service with a supported SDK and call that service from Python through its HTTP API.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Start with one operation
 

@@ -7,7 +7,7 @@ description: Use when changing the shape of a stored event while preserving hist
 
 A generation is another representation of the **same fact**, not a second event. If the fact was wrong, record a correction instead. If the only change is adding an optional or nullable property and the store permits compatible schema evolution, keep the generation: inspect the submitted schema and make readers handle absent historical values. This updates the registered schema without backfilling data. A schema default does not make a required, non-nullable addition compatible.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path: change shape with an adjacent generation
 

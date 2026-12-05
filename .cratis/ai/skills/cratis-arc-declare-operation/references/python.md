@@ -1,3 +1,3 @@
-# Python service boundary
+# Python: declare an operation
 
-There is no Python Arc application SDK. Invoke the command on its owning service using that service's HTTP contract. The server enrolls provider work and observes the commit; a failed or missing HTTP response is not evidence that a Python caller should undo the work.
+Arc for Python has no command-operation contract, so a provider operation cannot be declared. Perform the work in the command handler or a registered service, and report the gap. A failed or missing HTTP response is not evidence that the work must be undone.

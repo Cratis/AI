@@ -22,7 +22,7 @@ license: MIT
 
 Ordinary appends do not remove earlier event content or causation. Adding protection now does not sanitize history. If plaintext reached the event sequence, assess explicit redaction and check all independently retained copies separately.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## When to run it
 

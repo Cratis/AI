@@ -22,7 +22,7 @@ Use this skill to place the work before doing it. It gives the one route from a 
 code, the decisions on that route, and the skill that teaches each step. Skill names are given in backticks;
 a skill that is not installed in your selection is added with `cratis ai install`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Before a project exists, choose its SDK with `cratis-arc-select-backend-sdk`. Python has no application SDK: a Python program calls the service that owns the data through that service's HTTP API.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Before a project exists, choose its SDK with `cratis-arc-select-backend-sdk`. Python has no reference here: for a Python service use `cratis-arc-select-backend-sdk`, then the Python references of the skills it names.
 
 ## The route
 

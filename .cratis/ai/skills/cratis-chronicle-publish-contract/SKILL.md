@@ -8,7 +8,7 @@ compatibility: A supported application client and access to the intended kernel.
 
 Visibility answers **what may leave** the producer; the outbox answers **what was published**. A subscription belongs to the destination store. It selects events from the source outbox and the kernel appends them to `inbox-{sourceEventStore}` in the matching destination namespace. The consumer observes those stored copies. Visibility alone does not publish, and registration does not prove delivery or handling.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 
