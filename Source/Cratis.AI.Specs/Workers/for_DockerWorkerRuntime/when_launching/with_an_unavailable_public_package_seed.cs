@@ -20,6 +20,8 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     [InlineData("transport")]
     [InlineData("decode")]
     [InlineData("timeout")]
+    [InlineData("unexpected")]
+    [InlineData("unexpected-sync")]
     [InlineData("name")]
     [InlineData("driver")]
     [InlineData("scope")]
@@ -29,9 +31,15 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     [InlineData("label-value")]
     async Task should_launch_without_the_seed_if_inspection_does_not_confirm_it(string failure)
     {
-        var unavailable = Unavailable(failure);
         _logger.IsEnabled(LogLevel.Warning).Returns(true);
-        _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns(unavailable);
+        if (failure == "unexpected-sync")
+        {
+            _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns<Task<VolumeResponse>>(_ => throw new NotSupportedException(UntrustedData));
+        }
+        else
+        {
+            _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns(Unavailable(failure));
+        }
 
         await Launch(TestContext.Current.CancellationToken);
 
@@ -47,6 +55,7 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     [Theory]
     [InlineData("unlabelled")]
     [InlineData("transport")]
+    [InlineData("unexpected")]
     async Task should_remove_the_container_if_the_seed_cannot_be_confirmed_after_create(string failure)
     {
         _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>())
@@ -104,6 +113,7 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
             "transport" => Task.FromException<VolumeResponse>(new HttpRequestException(UntrustedData)),
             "decode" => Task.FromException<VolumeResponse>(new JsonException(UntrustedData)),
             "timeout" => new TaskCompletionSource<VolumeResponse>().Task, // The daemon call never returns, even if cancelled.
+            "unexpected" => Task.FromException<VolumeResponse>(new NotSupportedException(UntrustedData)),
             _ => Task.FromResult(InvalidMetadata(failure)),
         };
     }
