@@ -31,9 +31,15 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
     [InlineData("label-value")]
     async Task should_launch_without_the_seed_if_inspection_does_not_confirm_it(string failure)
     {
-        var unavailable = Unavailable(failure);
         _logger.IsEnabled(LogLevel.Warning).Returns(true);
-        _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns(_ => failure == "unexpected-sync" ? throw new NotSupportedException(UntrustedData) : unavailable);
+        if (failure == "unexpected-sync")
+        {
+            _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns<Task<VolumeResponse>>(_ => throw new NotSupportedException(UntrustedData));
+        }
+        else
+        {
+            _client.Volumes.InspectAsync(VolumeName, Arg.Any<CancellationToken>()).Returns(Unavailable(failure));
+        }
 
         await Launch(TestContext.Current.CancellationToken);
 
@@ -107,7 +113,7 @@ public class with_an_unavailable_public_package_seed : public_package_seed_launc
             "transport" => Task.FromException<VolumeResponse>(new HttpRequestException(UntrustedData)),
             "decode" => Task.FromException<VolumeResponse>(new JsonException(UntrustedData)),
             "timeout" => new TaskCompletionSource<VolumeResponse>().Task, // The daemon call never returns, even if cancelled.
-            "unexpected" or "unexpected-sync" => Task.FromException<VolumeResponse>(new NotSupportedException(UntrustedData)),
+            "unexpected" => Task.FromException<VolumeResponse>(new NotSupportedException(UntrustedData)),
             _ => Task.FromResult(InvalidMetadata(failure)),
         };
     }

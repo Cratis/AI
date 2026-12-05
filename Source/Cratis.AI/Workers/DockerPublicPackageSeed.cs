@@ -84,10 +84,10 @@ internal sealed class DockerPublicPackageSeed(IDockerClient client, WorkerJob jo
 
     static string VolumeName(Guid generation) => $"cratis-ai-public-package-seed-{generation:N}";
 
-    // A timed-out daemon call keeps running; observe its eventual fault so it is never left unobserved.
+    // A timed-out daemon call may fault before or after the timeout is handled; observe either fault.
     static void ObserveLateFault(Task? inspection)
     {
-        if (inspection is { IsCompleted: false })
+        if (inspection is not null)
         {
             _ = inspection.ContinueWith(
                 static task => _ = task.Exception,
