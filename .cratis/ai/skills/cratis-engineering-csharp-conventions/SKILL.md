@@ -33,7 +33,7 @@ Use `cratis-platform-deliver-slice` for end-to-end slice placement, `cratis-fund
 
 ### Structure and style
 
-- **File layout:** Use the repository license header, a file-scoped namespace, sorted single-line imports (system first), no unused imports, and the shortest unambiguous qualification for collisions.
+- **File layout:** Start every file with the repository license header if the repository uses one; never add a header to a repository that has none. Use a file-scoped namespace, sorted single-line imports (system first), no unused imports, and the shortest unambiguous qualification for collisions.
 - **Cohesion:** In framework code keep one type per matching file as a house rule; in application slices group backend artifacts by behavior. StyleCop enforcement varies by project.
 - **Names:** Use American English, plural names consistently across features, routes and schemas, customary casing and interface prefix, and no generic technical postfix. Order public members first and private nested types last.
 - **Records and copies:** Model data as records; produce changed copies and use immutable members where sharing would otherwise leak state.
