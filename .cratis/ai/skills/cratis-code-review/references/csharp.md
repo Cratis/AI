@@ -116,7 +116,7 @@ House style; with `Cratis.Architecture.CodeAnalysis` the `CRARCH` id in brackets
 - No `Async`, `Helper`, `Impl`, `Manager` or `Service` class postfix (`0003`), and no `Async` method postfix (`0019`).
 - Custom exception types, never built-ins (`0002`, `ARC0012`), and never named `...Exception` (`0001`). The XML doc starts with "The exception that is thrown when …".
 - XML documentation on every public member: multi-line `<summary>`, a `<param>` per parameter, `<returns>` on non-void, an `<exception cref>` per thrown type.
-- Copyright header on every file; the file ends with one newline.
+- If the repository uses a license header, every file carries it; a repository without one needs none. The file ends with one newline.
 
 ## Performance, in passing
 
