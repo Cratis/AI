@@ -1,7 +1,7 @@
 ---
 name: cratis-arc-localize-application
 description: Use when an Arc application with a React frontend must show screens, refusals and widget text in more than one language, add a language, add a language switcher, hand translation files to a translation service, or find out why a language shows English or another visitor's language (a refused or missing catalog pack after a package upgrade, server-rendered pages, validation messages the server should word). Not for the backend culture settings alone (use cratis-arc-host-application), a single-language literal-tree setup (use cratis-arc-react-bind-slice), restyling Components (use cratis-components-theme-application) or version pairing and upgrade order (use cratis-platform-upgrade-application).
-compatibility: Needs an Arc backend and an Arc React frontend. The optional localization tooling needs a Node.js version its package supports.
+compatibility: Needs an Arc backend and an Arc React frontend. The `cratis-l10n` localization tooling needs a Node.js version its package supports.
 ---
 
 # Localize an Arc application
@@ -16,13 +16,13 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## Default path
 
-1. **Declare the languages once.** Put the supported languages and the default in `localization.json` at the application root, and enable localization on the backend with the same list. See [language policy](references/policy.md). Done when a supported `Accept-Language` returns a matching `Content-Language` and `cratis-l10n check --server` passes.
-2. **Write English beside each slice** in `messages.en.json`: flat full message IDs mapped to ICU MessageFormat strings. Show text with the generated accessor `m.<feature>.<name>(values)`, and with `t(id, values)` only for an ID known at runtime; never with a literal. To word a message, use `cratis-arc-write-localized-text`. Map each refusal the application authors to an ID by its descriptor (`reason/reasonDetail`). Done when no component renders a literal sentence or server `message`.
+1. **Declare the languages once.** Put the supported languages and the default in `localization.json` at the application root, and enable localization on the backend with the same list. See [language policy](references/policy.md). Done when a supported `Accept-Language` returns a matching `Content-Language` and `cratis-l10n check --server path/to/appsettings.json` passes.
+2. **Write English beside each slice** in `messages.en.json`: flat full message IDs mapped to ICU MessageFormat strings. Run `cratis-l10n build` (Vite: the `localization()` plugin) so the generated accessors and loaders exist, and show text with the generated accessor `m.<feature>.<name>(values)`, and with `t(id, values)` only for an ID known at runtime; never with a literal. To word a message, use `cratis-arc-write-localized-text`. Map each refusal the application authors to an ID by its descriptor (`reason/reasonDetail`). Done when no component renders a literal sentence or server `message`.
 3. **Mount once.** Create one locale store with one catalog registry, pass it to `<Arc locale>` at the root and register every feature the root can show; loaders are lazy per language, not per route. Done when the network panel requests no language outside the selected one, its parents, the default and English.
 4. **Add a language.** Add one translated file per feature, sparse overrides for platform text, and an optional pack for platform text. Omit untranslated keys so they fall back to English. Done when `cratis-l10n check` (or your own check) passes and the screen shows the language.
 5. **Add the switcher and verify on an open route.** Never reload to switch. Done when the switch checks pass, including a late refusal and an unsaved draft.
 6. **Server-rendered pages only:** create one locale store per request from the request's headers and hydrate the browser store from its snapshot. Never share one store between requests. See Server rendering in `typescript.md`.
-7. **Optional: generate loaders and types** with the `cratis-l10n` tool, hand translation files to a translation service and diagnose a missing pack. Hand-written wiring is equally valid.
+7. **Translation services and missing packs:** hand translation files to a translation service and diagnose a missing pack with the `cratis-l10n` tool (`references/typescript-tooling.md`). Write the wiring by hand only when the tool cannot run (an explicit exception); then read text with `t(id, values)` and register catalogs as in Register by hand in `typescript.md`.
 
 ## Rules
 

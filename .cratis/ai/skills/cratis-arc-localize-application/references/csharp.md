@@ -42,12 +42,14 @@ The selection sets `CultureInfo.CurrentUICulture` for the request only. Formatti
 
 - The server keeps sending a stable `reason`, `reasonDetail` and English `message`. The client maps these to its catalog. There is no server catalog package; the client supplies the text.
 - For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in `typescript.md` for the proxy setup.
-- For an application-specific message the client renders, attach an ID: `.WithArcMessage("app.<feature>.<name>", arguments)` on a rule, or `PublicFailureFeedback(messageId, messageArguments)` in an `ExceptionResponse` for a deliberately public failure. The client renders the ID with `formatMappedFailureFeedback(locale, result)` from `@cratis/arc/localization`, and a command form does it for you. Arguments are public scalars; never put exception text or user input in them. Wording and IDs: `cratis-arc-write-localized-text`.
+- For an authored validation message the client renders, attach an ID on the rule: `.WithArcMessage("app.<feature>.<name>", arguments)`. The client formatter tries that ID first, then the mapped or framework copy for the descriptor, then the server prose. No `reason/reasonDetail` mapping is needed for it.
+- For a deliberately public exception failure, return `PublicFailureFeedback(messageId, messageArguments)` in the `ExceptionResponse`. It is a different path: the client renders it with `formatMappedFailureFeedback(locale, result)` from `@cratis/arc/localization` (a command form does this for you), only for an eligible failed command result, and shows the surface's generic failure text when the ID cannot be resolved.
+- Arguments are public scalars; never put exception text or user input in them. Wording and IDs: `cratis-arc-write-localized-text`.
 - For a message the server renders itself, resolve the resource inside a lambda so it is read at validation time, after the culture is known: `.WithMessage(_ => ValidationMessages.NameRequired)`. FluentValidation's built-in messages already follow the UI culture.
-- Give each application-specific refusal a stable `reasonDetail` (see `cratis-arc-validate-command`) and a frontend catalog ID. Never make the client branch on message text.
+- Give each refusal that has no message ID a stable `reasonDetail` (see `cratis-arc-validate-command`) and map it to a frontend catalog ID. Never make the client branch on message text.
 
 ## Avoid
 
 - Setting `DefaultThreadCurrentUICulture` for the process.
-- A language list on the server that differs from the frontend list; `check --server` finds the difference.
+- A language list on the server that is incompatible with the frontend list: `check --server path/to/appsettings.json` verifies that every frontend language has a compatible server match, and that the defaults and aliases are compatible; the lists need not be identical.
 - Putting personal data or secrets in a refusal message or its arguments: refusals travel to the client and may be logged.

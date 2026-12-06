@@ -65,13 +65,13 @@ export function Title() {
 
 `t` is `undefined` when the root has no locale and returns `undefined` for an unknown ID, so keep the optional chaining. Done when the screen renders `Hours` through the accessor.
 
-Map each refusal the application authors to an ID by its descriptor, `<reason>/<reasonDetail>`, exactly as it arrives on the result:
+A validation message that carries its own ID (`WithArcMessage`) renders from that ID without a mapping. Map each other refusal the application authors to an ID by its descriptor, `<reason>/<reasonDetail>`, exactly as it arrives on the result:
 
 ```tsx
 <CommandForm command={RegisterHours} validationDescriptors={{ 'constraintViolation/UniqueHours': 'app.hours.duplicate' }} />
 ```
 
-Set the same mapping on `CommandFormDefaults` to cover every form. For a dialog or toast, keep the command result in state and render `CommandFeedback` from `@cratis/arc.react/commands` with the same mapping; for custom rendering call `useCommandFeedbackFormatter(descriptors)`. Never render `result.message` directly: it is server text in the server's language. Known framework failures are translated without a mapping; an unmapped authored message shows as written.
+Set the same mapping on `CommandFormDefaults` to cover every form. For a dialog or toast, keep the command result in state and render `CommandFeedback` from `@cratis/arc.react/commands` with the same mapping; for custom rendering call `useCommandFeedbackFormatter(descriptors)`. Never render `result.message` directly: it is server text in the server's language. Known framework failures are translated without a mapping; an unmapped authored message shows as written. A public exception failure (`PublicFailureFeedback`) is rendered by `formatMappedFailureFeedback(locale, result)`, not by the descriptor map; keep the surface's generic failure text for when it returns `undefined`.
 
 ## Step 3: mount once
 
@@ -142,7 +142,7 @@ Prefer the generated `packLoaders.components`, as shown: its loader takes the pa
 
 ## Register by hand
 
-Without the tool, write the generated shape yourself: dynamic imports of JSON, one loader per tag.
+Use this only when `cratis-l10n` cannot run. Write the generated shape yourself: dynamic imports of JSON, one loader per tag, and read text with `t(id, values)`; the generated accessors and `localizationPolicy` do not exist then.
 
 ```tsx
 const registry = createCatalogRegistry({
@@ -182,7 +182,7 @@ await clientLocale.ready;
 - **Why one store per request.** A server render reads the store's server snapshot. It is fixed to the language the store was created with; `setLocale()` and `setLanguage()` never change it. A module-level store therefore renders its creation-time language for every visitor, and switching it per request only moves the one shared current language, which other visitors' in-flight requests then send to the backend.
 - **Request-owned queries and commands** created outside the root: bind the request's store with `instance.setRequestDefaults({ locale: serverLocale })`.
 - Send a page that varies by the cookie with `Cache-Control: no-store, private` and a matching `Vary`.
-- Avoid a module-level store on a server, switching a shared store per request, and `Globals.locale` (so also the generated accessors) on a server.
+- Avoid a module-level store on a server, switching a shared store per request, and `Globals.locale` on a server. The generated accessors read `Globals.locale`, so on a server render every text, fixed IDs included, with the request's own `useLocale()?.t`.
 
 Done when two requests with different languages, rendered at the same time, each return markup and backend text in their own language, and the browser hydrates without a mismatch warning.
 
