@@ -11,7 +11,7 @@
 - Diagnose a missing pack
 - Upgrades
 
-The tool is optional: the same wiring written by hand is valid (see Register by hand in `typescript.md`). Paths, tags and names are illustrative.
+Use the tool by default: generated loaders and accessors keep the wiring and the message types in step with the catalogs. Write the wiring by hand only when the tool cannot run (see Register by hand in `typescript.md`). Paths, tags and names are illustrative.
 
 ## Prerequisites
 
@@ -53,7 +53,7 @@ The service exchanges the files `export` writes. Use these masks in the service'
 - Source: `locales/en/*.json`. Exclude `locales/en/.revision.json`.
 - Translation: the same file name under `locales/<tag>/`, so `locales/en/hours.json` becomes `locales/nb/hours.json`.
 - Use canonical tags for the directory (`pt-BR`, not `pt_br`), which may need the service's language-code mapping.
-- Keep ICU placeholders and plural syntax untouched; `check` fails on a renamed placeholder.
+- Keep the placeholder names and their compatible types as in English; `check` fails on a renamed placeholder. Write the plural branches the target language needs, since its categories differ from English.
 - Do not send `overrides.json` unless you want translators to own platform wording.
 
 After import: run `cratis-l10n check`, then `cratis-l10n build`. If English changed since the export, rerun `export` and resend; a stale revision is only a warning, so treat it as a blocker for release yourself.
@@ -69,12 +69,12 @@ After import: run `cratis-l10n check`, then `cratis-l10n build`. If English chan
 
 A pack is optional and never downloaded, so a missing one is not an error: the language falls back to English.
 
-1. Check that the package is published and installed: `npm ls @cratis/arc.locale.nb`. `@cratis/arc.locale.nb` and `@cratis/components.locale.nb` may not be published yet; if `npm view` finds nothing, the pack does not exist for you yet.
+1. Check that the package is installed: `npm ls @cratis/arc.locale.nb`.
 2. The generator adds a pack to `packLoaders` only when it is installed, listed in the application's `dependencies`, named `@cratis/arc.locale.<tag>` or `@cratis/components.locale.<tag>`, and the tag is a configured language or its parent. Check each.
 3. `build` reports a missing pack as an English fallback. Read its warnings.
-4. Use `packLoaders.arc` in the Arc registry and `packLoaders.components` in a separate Components registry, whose `registry.load(tag)` result is passed as `value.catalog` (see `typescript.md`). For a Components pack the generator compares the pack's same-minor `coreRange` with the installed `@cratis/components` at build time; it warns and omits the loader when the range excludes it or the version cannot be determined, so rerun `build` after updating either package. The generated Components loader needs an Arc release that includes the fix for Cratis/Arc#4079; on an older Arc, and in hosts that do not use the generated loaders, register the pack directly: `{ nb: () => import('@cratis/components.locale.nb') }`.
-5. A pack is refused, with an error reported, when it is malformed, when its manifest locale is invalid, or when its same-minor range excludes your installed core version. A different English template revision only warns and the pack still loads. Pass `onDiagnostic` to read the reports, and upgrade the pack and the library together.
-   - The only accepted range is one minor line, written `>=x.y.0 <x.(y+1).0`. A wider or differently written range is refused exactly like a wrong one, so never edit or widen `coreRange` to make a pack load.
+4. Use `packLoaders.arc` in the Arc registry. The Bokmål Components pack can be registered when its range matches the installed core, but `check` rejects it because it lacks `sourceTemplateRevision`. Until a compatible pack passes both checks, leave it uninstalled and put the needed `components.*` translations in `locales/nb/overrides.json`. Keep CI enabled. Never edit the pack to silence the error.
+5. An Arc pack is refused, with an error reported, when it is malformed, when its manifest locale is invalid, or when its same-minor range excludes your installed `@cratis/arc`. A different English template revision only warns and the pack still loads. Pass `onDiagnostic` to read the reports, and upgrade the pack and the library together.
+   - The only accepted Arc pack range is one minor line, written `>=x.y.0 <x.(y+1).0`. A wider or differently written range is refused exactly like a wrong one, so never edit or widen `coreRange` to make a pack load.
    - After an upgrade that leaves the pack behind: install the pack released for the new minor line, or stay on the previous minor until it exists. Until then put the platform IDs you need (`arc.*`, `components.*`) in `locales/<tag>/overrides.json`; an application file beats a pack for the same ID and needs no range.
    - There is no option that loads an incompatible pack and no per-pack fallback callback; `onDiagnostic` only reports.
 6. The tag must be in `localization.json`. A pack for an unlisted language is never loaded.

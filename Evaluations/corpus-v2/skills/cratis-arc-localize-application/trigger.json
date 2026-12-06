@@ -4,5 +4,6 @@
   {"query":"After switching language in our Arc app the Norwegian Components labels are still English. How do I find out whether the pack is missing?","shouldTrigger":true},
   {"query":"Our ASP.NET Core Arc host should only choose the request culture from Accept-Language for validation messages.","shouldTrigger":false,"notes":"cratis-arc-host-application"},
   {"query":"Our single-language React screen needs a literal tree of translations through defineTranslations.","shouldTrigger":false,"notes":"cratis-arc-react-bind-slice"},
-  {"query":"Restyle the Cratis Components dialogs with our brand tokens and dark mode.","shouldTrigger":false,"notes":"cratis-components-theme-application"}
+  {"query":"Restyle the Cratis Components dialogs with our brand tokens and dark mode.","shouldTrigger":false,"notes":"cratis-components-theme-application"},
+  {"query":"Reword our Arc app's error messages and write the plural for a count of hours.","shouldTrigger":false,"notes":"cratis-arc-write-localized-text"}
 ]

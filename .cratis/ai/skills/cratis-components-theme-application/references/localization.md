@@ -4,7 +4,7 @@
 
 - What each setting controls
 - Default path
-- Message packs
+- Supply a catalog
 - Override a label
 - Message groups
 - Language switcher
@@ -17,27 +17,28 @@ This is the home for the language of Components-owned labels and for the date an
 
 | Setting | Controls | Does not control |
 | --- | --- | --- |
-| `value.locale` | The UI language: the texts and announcements the underlying React Aria controls supply themselves, the calendar popover, and which message pack is selected. Default `en-US`. | Components-owned labels when no message pack is on. The format, when `formatLocale` is set. |
+| `value.locale` | The UI language: the texts and announcements the underlying React Aria controls supply themselves, and the calendar popover. Default `en-US`. | Components-owned labels: they come from `value.catalog`. The format, when `formatLocale` is set. |
 | `value.formatLocale` | The regional format of the date field, the number field and `useFormatting`. Omit it to follow `locale`. | The label language. Changing it never changes a label. |
-| `messagePacks="builtin"` | Turns on the shipped translations of Components-owned labels, including their accessible names. | Application text, data and server validation messages. |
-| `value.messages` | Single labels the product words differently, or a language no pack covers. | Formats. |
+| `value.catalog` | The translator for Components-owned labels and feedback, including their accessible names and overlay text. Missing messages use English. | Application text, data and server validation messages. |
+| `value.messages` | Single labels the product words differently. | Formats. |
 
 All tags are BCP 47. An invalid `locale` falls back to `en-US` for the UI language; a valid `formatLocale` still sets the format. An invalid `formatLocale` is ignored, and the format follows `locale`.
 
 ## Default path
 
-1. **The app uses Arc's locale (default).** Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Arc>`, in place of `CratisComponentsProvider`. It always turns the message packs on and follows Arc's UI language and Arc's format locale separately. It takes every `CratisComponentsProvider` prop except `messagePacks`.
-2. **Configure the languages in Arc**, not here: pass the locale to `<Arc>` as described in `cratis-arc-react-bind-slice` (`references/typescript-localization.md`).
-3. **Add `LanguageSelector`** where the user switches language.
+1. **The app uses Arc's locale (default).** Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Arc>`, in place of `CratisComponentsProvider`. It follows Arc's UI language and Arc's format locale separately and takes every `CratisComponentsProvider` prop except `messagePacks`.
+2. **Configure the languages in Arc**, not here: see `cratis-arc-localize-application`.
+3. **Pass `value.catalog`** for the current UI language (see Supply a catalog below).
+4. **Add `LanguageSelector`** where the user switches language.
 
 ```tsx
 import { Arc } from '@cratis/arc.react';
-import { ArcComponentsProvider, LanguageSelector } from '@cratis/components/Localization';
+import { ArcComponentsProvider, LanguageSelector, type ComponentsCatalog } from '@cratis/components/Localization';
 import { locale } from './locale'; // the Arc locale store
 
-export const App = () => (
+export const App = ({ catalog }: { catalog: ComponentsCatalog }) => (
     <Arc locale={locale}>
-        <ArcComponentsProvider toaster>
+        <ArcComponentsProvider value={{ catalog }} toaster>
             <LanguageSelector />
             {/* routes */}
         </ArcComponentsProvider>
@@ -47,23 +48,46 @@ export const App = () => (
 
 - Set `value.locale` or `value.formatLocale` on `ArcComponentsProvider` only to override that one setting; the other still follows Arc.
 - `ArcComponentsProvider` is the application's Components provider. Never mount a `CratisComponentsProvider` next to it or around it.
-- When `<Arc>` has no locale configured, `ArcComponentsProvider` behaves like a standalone provider with the packs on: `en-US` and English labels.
+- When `<Arc>` has no locale configured, `ArcComponentsProvider` behaves like a standalone provider: `en-US`, and English labels unless a catalog is supplied.
 
-**Without Arc's locale:** mount `CratisComponentsProvider` with `messagePacks="builtin"` and `value.locale`. The application owns the language state.
+**Without Arc's locale:** mount `CratisComponentsProvider` with `value.locale` and `value.catalog`. The application owns the language state.
 
 ```tsx
-<CratisComponentsProvider messagePacks="builtin" value={{ locale: 'nb-NO' }}>
+<CratisComponentsProvider value={{ locale: 'nb-NO', catalog }}>
     {/* routes */}
 </CratisComponentsProvider>
 ```
 
-## Message packs
+## Supply a catalog
 
-- This is the legacy built-in registration. It still works and is deprecated: Arc and Components are moving to English as the only built-in language, with other languages as opt-in catalogs or packs the application supplies through `value.catalog`. For a new language or a new application, follow `cratis-arc-localize-application`.
-- Components ships two packs: English and Norwegian Bokmål.
-- `nb-NO`, `nb` and `no` select Bokmål. Every other language gets English labels.
-- The English fallback affects Components labels only. `locale` and `formatLocale` keep the values you set, so React Aria texts and formats still follow them.
-- Without `messagePacks="builtin"` (and outside `ArcComponentsProvider`), `locale` selects no pack. Labels stay English unless `value.messages` supplies them, or the deprecated `value.locales` has an entry for the exact `locale` tag, which still supplies its paginator and date labels.
+`value.catalog` is a translator: `t(id, values?)` returns the formatted string, or `undefined` for a missing message so the label stays English. Use the translator returned by `registry.load(tag)` from `createCatalogRegistry` in `@cratis/arc/localization/catalog`, or any object with the same interface. The catalog holds flat ICU MessageFormat 1 messages with `components.*` IDs.
+
+```tsx
+import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
+
+const registry = createCatalogRegistry({
+    default: 'en',
+    catalog: [{ fr: () => ({ 'components.dialog.cancel': 'Annuler' }) }],
+});
+const catalog = await registry.load('fr-FR');
+```
+
+- English is built in. A catalog may be partial.
+- Load a fresh translator whenever the UI language changes, and pass the new one.
+- For Norwegian Bokmål put the needed `components.*` translations in `locales/nb/overrides.json`; do not install `@cratis/components.locale.nb` by default, because `cratis-l10n check` rejects it (see `cratis-arc-localize-application`, `references/typescript-tooling.md`).
+- Inputs of the templates (the named values a message uses):
+
+| Catalog ID | Named inputs |
+| --- | --- |
+| `components.paginator.page` | `page` |
+| `components.paginator.range` | `start`, `end`, `total` |
+| `components.columnFilter.filterTriggerAriaLabel` | `field` |
+| `components.columnFilter.valueAriaLabel` | `field` |
+| `components.columnFilter.matchModeLabel` | `mode`, `defaultLabel` |
+| `components.command.validationAnnouncement` | `count`, `firstMessage` |
+| `components.controls.removeItem` | `item` |
+
+- The legacy `messagePacks="builtin"` prop and the automatic Bokmål registration of `ArcComponentsProvider` without a catalog still work and log a deprecation warning. Never use them in new code.
 
 ## Override a label
 
@@ -72,12 +96,12 @@ Resolution order for every label, first match wins:
 1. The prop on the component instance.
 2. `value.messages`.
 3. The deprecated `value.locales` entry for the active locale (old paginator and date labels only).
-4. The selected message pack, when packs are on.
+4. The supplied `value.catalog`.
 5. English.
 
 - Overrides merge per key. Override one key without restating its group.
 - Function-valued keys stay functions: supply a function, never a string.
-- For a language no pack covers, supply every label the application renders through `value.messages`.
+- For a language without a catalog, supply every label the application renders through `value.messages`, or write a catalog.
 
 ```tsx
 <ArcComponentsProvider value={{ messages: { paginator: { page: number => `Side ${number}` } } }}>
@@ -107,7 +131,7 @@ Keep a `value` object stable (module-level or memoized), as for any Components p
 | `controls` | Remove buttons on chips and tags | `remove`, `removeItem: (item: string) => string` |
 | `languageSelector` | Language switcher | `label` |
 
-The packs leave `filter.searchAriaLabel` unset so the search placeholder names the input; set it only when the placeholder is not a fitting name.
+The Norwegian Bokmål pack leaves `filter.searchAriaLabel` unset so the search placeholder names the input; set it only when the placeholder is not a fitting name.
 
 ## Language switcher
 
@@ -124,7 +148,7 @@ The packs leave `filter.searchAriaLabel` unset so the search placeholder names t
 ```tsx
 const [locale, setLocale] = useState('en-US');
 
-<CratisComponentsProvider messagePacks="builtin" value={{ locale }}>
+<CratisComponentsProvider value={{ locale, catalog }}>
     <LanguageSelector value={locale} options={['en-US', 'nb-NO']} onChange={setLocale} />
     {/* routes */}
 </CratisComponentsProvider>
@@ -160,8 +184,8 @@ const DueDate = ({ year, month, day }: { year: number; month: number; day: numbe
 ## Avoid
 
 - Changing `locale` to get a date or number format. Set `formatLocale`.
-- Setting `locale` and expecting translated labels without a message pack.
+- Setting `locale` and expecting translated labels without a `value.catalog`.
 - Formatting a date-only value with `formatInstant`, or building a `Date` from one to format it. Use `formatCalendarDate`.
-- Translating by hand what a pack already covers. Override single keys only.
+- Translating by hand what a catalog already covers. Override single keys only.
 - Replacing a function-valued key with a string.
 - Nesting `ArcComponentsProvider` with another Components provider.

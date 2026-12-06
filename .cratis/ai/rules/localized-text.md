@@ -16,4 +16,4 @@ paths:
 - Document per product whether an agent replies in the user's language or in English, in the agent's prompt policy. Never rely on translating the prompt to decide it.
 - Write `nb` (or `nb-NO`), not `no`, for Norwegian Bokmål catalogs and tags, because the platform packs are Bokmål; Nynorsk is `nn`.
 
-See `cratis-arc-localize-application`.
+See `cratis-arc-localize-application`. To write messages, use `cratis-arc-write-localized-text`.

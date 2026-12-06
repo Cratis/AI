@@ -1,0 +1,8 @@
+[
+  {"query":"Our hours screen builds 'Total: 3 hours' from pieces with a template literal and a suffix. How should the message be written so it translates?","shouldTrigger":true},
+  {"query":"The button label 'Close' appears in a dialog and also ends a period. How do we word the IDs and tell the translator the difference?","shouldTrigger":true},
+  {"query":"Our MCP tool descriptions and agent prompt are in English, but the app is also in Norwegian. Should they be translated?","shouldTrigger":true},
+  {"query":"Set up en and nb languages, the language picker and the generated loaders for our Arc app.","shouldTrigger":false,"notes":"cratis-arc-localize-application"},
+  {"query":"Translate the Cratis Components paginator and dialog labels and set the provider's formatLocale.","shouldTrigger":false,"notes":"cratis-components-theme-application"},
+  {"query":"Add a companion invoicing.en.strings file for our Screenplay model and reference the keys from a field label.","shouldTrigger":false,"notes":"cratis-screenplay-model-interaction"}
+]
