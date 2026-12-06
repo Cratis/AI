@@ -43,7 +43,7 @@ Switching rereads the open route in the new language: queries refresh, live subs
 
 1. **Open route.** Open a route with visible texts, a Components control and a form. Switch. Done when every visible text, the paginator or other Components labels and the `<html lang>` value use the new language, and an untranslated key shows English instead of its ID.
 2. **Unsaved draft.** Type into fields without submitting, then switch. Done when the values, focus order and field errors remain, the form is not submitted again and its validation is not rerun.
-3. **Late refusal.** Submit a command that the server refuses, switch before or while the reply arrives, then let it arrive. Done when the refusal shows once in the new language (mapped by `reason/reasonDetail`, with foreign-language text carrying its own `lang`) and the form still holds the draft. Switch back and confirm it reformats again.
+3. **Late refusal.** Submit a command that the server refuses, switch before or while the reply arrives, then let it arrive. Done when the refusal shows once in the new language (from its message ID or its mapped descriptor, with foreign-language text carrying its own `lang`) and the form still holds the draft. Switch back and confirm it reformats again.
 4. **Streams.** With a live query open, confirm the connection re-established and data is shown in the new language where the server localizes it.
 5. **Reload.** Reload. Done when the stored choice (`storageKey`) or the initial language wins, and a refusal's language matches the screen.
 6. **Fallback.** Remove one translated key or the optional pack in a scratch build. Done when English appears for it without errors, then restore.
@@ -54,6 +54,6 @@ A custom `fieldContainerComponent` or `errorDisplayComponent` receives `errorLan
 
 - Reloading the page to switch.
 - Remounting the root on a switch: the draft is lost.
-- Rendering `result.message` or branching on message text instead of descriptors.
+- Rendering `result.message` or branching on message text instead of message IDs and descriptors.
 - Showing the language name in the current UI language only; it must be readable by someone who cannot read the current one.
 - Flags as language icons.

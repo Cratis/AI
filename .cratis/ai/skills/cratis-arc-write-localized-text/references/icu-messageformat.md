@@ -10,7 +10,7 @@
 - Quoting and tags
 - Checks
 
-Message IDs and values below are illustrative.
+Message IDs and values below are illustrative. They apply to Arc catalogs; Screenplay `.strings` files support fewer forms (see `cratis-screenplay-model-interaction`).
 
 ## Shape of a message
 

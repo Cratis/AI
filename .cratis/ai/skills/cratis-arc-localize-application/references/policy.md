@@ -51,4 +51,4 @@ Write `nb` (or `nb-NO`), never `no`, because the platform packs are Bokmål; Nyn
 
 ## Packs and overrides
 
-A pack is an optional maintained translation of platform text, installed as `@cratis/arc.locale.<tag>` and `@cratis/components.locale.<tag>`. Without one, platform text is English. `locales/<tag>/overrides.json` rewords single `arc.*` and `components.*` texts and beats a pack for the same ID; write it by hand and keep it in version control. Diagnosing a pack that does not load is in `typescript-tooling.md`.
+A pack is an optional maintained translation of platform text, installed as `@cratis/arc.locale.<tag>`; the Components pack is not installed by default (see `typescript-tooling.md`). Without one, platform text is English. `locales/<tag>/overrides.json` rewords single `arc.*` and `components.*` texts and beats a pack for the same ID; write it by hand and keep it in version control. Diagnosing a pack that does not load is in `typescript-tooling.md`.

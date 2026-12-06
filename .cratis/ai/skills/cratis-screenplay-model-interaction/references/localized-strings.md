@@ -8,7 +8,7 @@ invoices.fields.number = "Invoice number"
 notifications.invoiceRegistered = "Invoice {number} from Acme"
 ```
 
-A value uses ICU MessageFormat 1 apostrophe quoting: `''` is an apostrophe, `'{'` and `'}'` are literal braces, so `'{number}'` is the text `{number}`, and an apostrophe directly before `<` or `>` is refused (write `''<`). A placeholder is a single name, or a number 0–32767 without leading zeros. Typed forms such as `{count, number}` are not supported. Write plain placeholders in `.strings` values, except in a validation or requirement message rendered by Stage: those take no arguments, so write plain text there. Every locale of a key uses the same placeholder names.
+A value uses ICU MessageFormat 1 apostrophe quoting: `''` is an apostrophe, `'{'` and `'}'` are literal braces, so `'{number}'` is the text `{number}`, and an apostrophe directly before `<` or `>` is refused (write `''<`). A placeholder is a single name, or a number 0–32767 without leading zeros. Screenplay supports simple placeholders, `plural`, `selectordinal` and `select`, but not `{count, number}`. Stage-rendered validation and requirement messages take no arguments; use plain text for those. Every locale of a key uses the same placeholder names.
 
 Use the same dotted keys and preserve `{number}` and any other placeholders in each locale's file, such as `invoicing.nb.strings`. At a screen label or title, use the unquoted reference; for example, a form field can use:
 

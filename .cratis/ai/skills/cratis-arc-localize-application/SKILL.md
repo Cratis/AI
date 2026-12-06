@@ -8,7 +8,7 @@ compatibility: Needs an Arc backend and an Arc React frontend. The `cratis-l10n`
 
 One shared policy, English beside each slice, one locale root. Three facts decide the rest:
 
-- **English is the only built-in language.** Every other language is an opt-in catalog: files the application owns, or an optional pack such as `@cratis/arc.locale.nb` and `@cratis/components.locale.nb`. Packs are never downloaded; a missing one falls back to English.
+- **English is the only built-in language.** Every other language is an opt-in catalog: files the application owns, or an optional pack such as `@cratis/arc.locale.nb`. Packs are never downloaded; a missing one falls back to English.
 - **The nearest Arc locale decides the language.** Read it from the `<Arc locale>` root (or the request on the server). Never pick it from the browser or a message's wording.
 - **Language and regional format are independent.** The UI language never selects date, number, currency or time zone format; set the format locale separately.
 
@@ -17,7 +17,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 ## Default path
 
 1. **Declare the languages once.** Put the supported languages and the default in `localization.json` at the application root, and enable localization on the backend with the same list. See [language policy](references/policy.md). Done when a supported `Accept-Language` returns a matching `Content-Language` and `cratis-l10n check --server path/to/appsettings.json` passes.
-2. **Write English beside each slice** in `messages.en.json`: flat full message IDs mapped to ICU MessageFormat strings. Run `cratis-l10n build` (Vite: the `localization()` plugin) so the generated accessors and loaders exist, and show text with the generated accessor `m.<feature>.<name>(values)`, and with `t(id, values)` only for an ID known at runtime; never with a literal. To word a message, use `cratis-arc-write-localized-text`. Map each refusal the application authors to an ID by its descriptor (`reason/reasonDetail`). Done when no component renders a literal sentence or server `message`.
+2. **Write English beside each slice** in `messages.en.json`: flat full message IDs mapped to ICU MessageFormat strings. Run `cratis-l10n build` (Vite: the `localization()` plugin) so the generated accessors and loaders exist, and show text with the generated accessor `m.<feature>.<name>(values)`, and with `t(id, values)` only for an ID known at runtime; never with a literal. To word a message, use `cratis-arc-write-localized-text`. For authored validation use `WithArcMessage`; map a descriptor only to supply client copy for a refusal without its own ID (`references/typescript.md`). Done when no component renders a literal sentence or server `message`.
 3. **Mount once.** Create one locale store with one catalog registry, pass it to `<Arc locale>` at the root and register every feature the root can show; loaders are lazy per language, not per route. Done when the network panel requests no language outside the selected one, its parents, the default and English.
 4. **Add a language.** Add one translated file per feature, sparse overrides for platform text, and an optional pack for platform text. Omit untranslated keys so they fall back to English. Done when `cratis-l10n check` (or your own check) passes and the screen shows the language.
 5. **Add the switcher and verify on an open route.** Never reload to switch. Done when the switch checks pass, including a late refusal and an unsaved draft.

@@ -65,7 +65,7 @@ export function Title() {
 
 `t` is `undefined` when the root has no locale and returns `undefined` for an unknown ID, so keep the optional chaining. Done when the screen renders `Hours` through the accessor.
 
-A validation message that carries its own ID (`WithArcMessage`) renders from that ID without a mapping. Map each other refusal the application authors to an ID by its descriptor, `<reason>/<reasonDetail>`, exactly as it arrives on the result:
+For authored validation, use `WithArcMessage`: the formatter tries its ID for authored rules, not for recognized framework rules. Map a descriptor only when supplying client copy for a refusal without its own ID, by `<reason>/<reasonDetail>` exactly as it arrives on the result. When the server owns the wording (a server-worded `.resx` message), the formatter displays the server text as written.
 
 ```tsx
 <CommandForm command={RegisterHours} validationDescriptors={{ 'constraintViolation/UniqueHours': 'app.hours.duplicate' }} />
@@ -107,7 +107,7 @@ The `generated/` files come from the tool (keep that directory out of version co
 1. Add the tag to `localization.json` and to the backend list.
 2. Add `locales/<tag>/<feature>.json` per feature; the second segment of the ID names the file (`app.hours.*` → `hours.json`; use canonical tags for directories, such as `pt-BR`). `cratis-l10n add <tag>` creates them with English filled in; for a partial translation, delete the keys you have not translated so the runtime falls back (the tag, its parent `nb-NO` → `nb`, then English).
 3. Optionally reword platform text in `locales/<tag>/overrides.json` using `arc.*` and `components.*` IDs. An application file beats a pack for the same ID. Write this file by hand: `cratis-l10n add` and a model renderer create only feature files and never recreate it, so keep it in version control. `overrides` is reserved, so never name a feature `overrides` (an `app.overrides.*` ID is refused).
-4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb` (and `@cratis/components.locale.nb` for Components). Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
+4. Optionally install a maintained Arc pack, for example `@cratis/arc.locale.nb`. Do not install `@cratis/components.locale.nb` by default (see Components text). Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
 
 Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the translated text and an untranslated key shows English. A `false` result means the tag is unsupported or its catalog failed to load.
 
@@ -118,7 +118,7 @@ Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Ar
 ```tsx
 const components = createCatalogRegistry({
     default: 'en',
-    catalog: [packLoaders.components, overrideLoaders],
+    catalog: [overrideLoaders],
 });
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -134,7 +134,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Prefer the generated `packLoaders.components`, as shown: its loader takes the pack's default export, and `cratis-l10n build` checks the pack's same-minor `coreRange` against the installed `@cratis/components` and omits an incompatible pack. In a host that does not use the generated loaders, register the pack directly instead: `{ nb: () => import('@cratis/components.locale.nb') }`. If no Components pack exists for the language, keep only your overrides. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
+Supply Components text through `locales/<tag>/overrides.json` with `components.*` IDs, as shown. The Bokmål Components pack can be registered when its range matches the installed core, but `cratis-l10n check` rejects it because it lacks `sourceTemplateRevision`. Until a compatible pack passes both `build` and `check`, leave it uninstalled and keep CI enabled. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
 
 ## Regional format
 
