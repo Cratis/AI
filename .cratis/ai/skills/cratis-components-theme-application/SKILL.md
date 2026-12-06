@@ -97,7 +97,7 @@ Major upgrades: see `cratis-platform-upgrade-application` for the migration prof
 
 - `value.locale`: the UI language (BCP 47): React Aria texts, announcements and the message pack. Default `en-US`.
 - `value.formatLocale`: the regional date and number format. Omit it to follow `locale`.
-- `messagePacks="builtin"` (a prop): turns on the shipped English and Norwegian Bokmål labels, selected by `locale`. Without it `locale` selects no pack.
+- `value.catalog`: the translator for Components-owned labels (`t(id, values?)`), one per UI language; see `references/localization.md`.
 - `value.messages`: product wording for single Components-owned labels, in thirteen groups. Partial maps merge per key, per-instance props win, and some keys are functions. Groups, keys and resolution order: [localization](references/localization.md).
 - `value.icons`: product glyphs for `close`, `remove`, `expand`, `sortAscending`, `sortDescending`, `previous`, `next` and `clear`.
   - The map is partial and merges by name. Each value is used as given, by identity.

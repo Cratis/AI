@@ -27,11 +27,11 @@
 }
 ```
 
-Save it as `localization.json` in the frontend root. Use canonical tags and include the default. The backend list must name the same languages, or the server will answer in a language the client cannot show. Done when the file parses and both sides list the same tags.
+Save it as `localization.json` in the frontend root. Use canonical tags and include the default. The backend list must name the same languages, or the server will answer in a language the client cannot show. Done when the file parses and `cratis-l10n check --server path/to/appsettings.json` passes. Aliases, the backend side and the `no` → `nb` alias are in `policy.md`.
 
 ## Step 2: write English and use it
 
-Write each slice's texts next to it, as `messages.en.json` with flat, full IDs: `app.<feature>.<name>`. Values are ICU MessageFormat strings; placeholders are named. Arc formats with tags ignored, so `<b>` in a message is literal text, never markup. Never put markup in a message to style part of it. A Screenplay `.strings` value is stricter on purpose: it refuses an apostrophe directly before `<` or `>` because formatters disagree on whether it starts quoted text; write `''<` for an apostrophe followed by `<`, and never loosen that refusal to match Arc.
+Write each slice's texts next to it, as `messages.en.json` with flat, full IDs `app.<feature>.<name>` mapped to ICU MessageFormat strings with named placeholders. For the wording itself (IDs, plurals, selects, markup, translator context) use `cratis-arc-write-localized-text`.
 
 ```json
 {
@@ -40,7 +40,19 @@ Write each slice's texts next to it, as `messages.en.json` with flat, full IDs: 
 }
 ```
 
-Read texts from the locale in a component, and from the injected `LocaleService` (from `@cratis/arc/localization`) in a view model:
+Read texts with the generated accessors: `m.<feature>.<name>(values)` from `generated/messages.ts` returns the text for the active language, with the argument types of the message checked at compile time. Use `t(id, values)` only for an ID that is known at runtime. Accessors format through `Globals.locale`, so set `Globals.locale = locale` once at browser start-up (Step 3). Call `useLocale()` in the component so it renders again when the language changes; an accessor alone does not subscribe. When no catalog can render the message, an accessor returns the message ID.
+
+```tsx
+import { useLocale } from '@cratis/arc.react';
+import { m } from './generated/messages';
+
+export function Title() {
+    useLocale();
+    return <h1>{m.hours.title()}</h1>;
+}
+```
+
+For `t`, read it in a component with `useLocale()`, and in a view model from the injected `LocaleService` (from `@cratis/arc/localization`):
 
 ```tsx
 import { useLocale } from '@cratis/arc.react';
@@ -51,7 +63,7 @@ export function Title() {
 }
 ```
 
-`t` is `undefined` when the root has no locale and returns `undefined` for an unknown ID, so keep the optional chaining. Done when the screen renders `Hours` and a typo in the ID renders nothing instead of the ID.
+`t` is `undefined` when the root has no locale and returns `undefined` for an unknown ID, so keep the optional chaining. Done when the screen renders `Hours` through the accessor.
 
 Map each refusal the application authors to an ID by its descriptor, `<reason>/<reasonDetail>`, exactly as it arrives on the result:
 
@@ -70,32 +82,32 @@ import { createCatalogRegistry } from '@cratis/arc/localization/catalog';
 import { createLocale } from '@cratis/arc/localization';
 import { Arc } from '@cratis/arc.react';
 import { createRoot } from 'react-dom/client';
-import policy from './localization.json';
-import { catalogLoaders, overrideLoaders, packLoaders } from './generated/localization-loaders';
+import { Globals } from '@cratis/arc';
+import { catalogLoaders, localizationPolicy, overrideLoaders, packLoaders } from './generated/localization-loaders';
 
 const registry = createCatalogRegistry({
-    default: policy.default,
+    default: localizationPolicy.defaultLocale,
     catalog: [packLoaders.arc, overrideLoaders, catalogLoaders.common, catalogLoaders.hours],
 });
 export const locale = createLocale({
-    supported: policy.languages,
-    defaultLocale: policy.default,
+    ...localizationPolicy,
     catalogRegistry: registry,
     storageKey: 'ui-language',
 });
+Globals.locale = locale;
 
 const root = createRoot(document.getElementById('root')!);
 void locale.ready.then(() => root.render(<Arc locale={locale}><App /></Arc>));
 ```
 
-The `generated/` files come from the tool (keep that directory out of version control); without it, see Register by hand. Each language loader runs only when that language is requested, so a French file is not fetched for an English user. `storageKey` remembers the user's choice. Add `detectBrowserLanguage: true` only to start from the browser's language, and `initialLocale` for a language stored in the user's profile. Done when `locale.getSnapshot().locale` is the expected tag and the network panel shows no request for a language outside the selected one, its parents, the default and English.
+The `generated/` files come from the tool (keep that directory out of version control) and `localizationPolicy` replaces any hand-kept list of languages; without the tool, see Register by hand. Each language loader runs only when that language is requested, so a French file is not fetched for an English user. `storageKey` remembers the user's choice. Add `detectBrowserLanguage: true` only to start from the browser's language, and `initialLocale` for a language stored in the user's profile. Done when `locale.getSnapshot().locale` is the expected tag and the network panel shows no request for a language outside the selected one, its parents, the default and English.
 
 ## Step 4: add a language
 
 1. Add the tag to `localization.json` and to the backend list.
 2. Add `locales/<tag>/<feature>.json` per feature; the second segment of the ID names the file (`app.hours.*` → `hours.json`; use canonical tags for directories, such as `pt-BR`). `cratis-l10n add <tag>` creates them with English filled in; for a partial translation, delete the keys you have not translated so the runtime falls back (the tag, its parent `nb-NO` → `nb`, then English).
 3. Optionally reword platform text in `locales/<tag>/overrides.json` using `arc.*` and `components.*` IDs. An application file beats a pack for the same ID. Write this file by hand: `cratis-l10n add` and a model renderer create only feature files and never recreate it, so keep it in version control. `overrides` is reserved, so never name a feature `overrides` (an `app.overrides.*` ID is refused).
-4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb` (and `@cratis/components.locale.nb` for Components). Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål. If a pack is not published yet, the install fails; leave it out and rely on `overrides.json`.
+4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb` (and `@cratis/components.locale.nb` for Components). Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
 
 Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the translated text and an untranslated key shows English. A `false` result means the tag is unsupported or its catalog failed to load.
 
@@ -122,7 +134,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 ```
 
-Prefer the generated `packLoaders.components`, as shown: its loader takes the pack's default export, and `cratis-l10n build` checks the pack's same-minor `coreRange` against the installed `@cratis/components` and omits an incompatible pack. The generated Components loader needs an Arc release that includes the fix for Cratis/Arc#4079. On an older Arc, or in a host that does not use the generated loaders, register the pack directly instead: `{ nb: () => import('@cratis/components.locale.nb') }`. If no Components pack exists for the language, keep only your overrides. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
+Prefer the generated `packLoaders.components`, as shown: its loader takes the pack's default export, and `cratis-l10n build` checks the pack's same-minor `coreRange` against the installed `@cratis/components` and omits an incompatible pack. In a host that does not use the generated loaders, register the pack directly instead: `{ nb: () => import('@cratis/components.locale.nb') }`. If no Components pack exists for the language, keep only your overrides. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
 
 ## Regional format
 
@@ -153,7 +165,7 @@ A bare dictionary is the application's English. A tag map holds loaders; a pack 
 Default: create one locale store per request and create the browser store from the server's snapshot. Keep the module-level store of Step 3 for a browser-only application.
 
 ```ts
-const options = { supported: policy.languages, defaultLocale: policy.default, catalogRegistry: registry, cookie: true };
+const options = { ...localizationPolicy, catalogRegistry: registry, cookie: true };
 
 // Server, once per request, before rendering <Arc locale={serverLocale}>.
 const serverLocale = createLocale({ ...options, request: { cookieHeader, acceptLanguage } });
@@ -170,7 +182,7 @@ await clientLocale.ready;
 - **Why one store per request.** A server render reads the store's server snapshot. It is fixed to the language the store was created with; `setLocale()` and `setLanguage()` never change it. A module-level store therefore renders its creation-time language for every visitor, and switching it per request only moves the one shared current language, which other visitors' in-flight requests then send to the backend.
 - **Request-owned queries and commands** created outside the root: bind the request's store with `instance.setRequestDefaults({ locale: serverLocale })`.
 - Send a page that varies by the cookie with `Cache-Control: no-store, private` and a matching `Vary`.
-- Avoid a module-level store on a server, switching a shared store per request, and `Globals.locale` on a server.
+- Avoid a module-level store on a server, switching a shared store per request, and `Globals.locale` (so also the generated accessors) on a server.
 
 Done when two requests with different languages, rendered at the same time, each return markup and backend text in their own language, and the browser hydrates without a mismatch warning.
 

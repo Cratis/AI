@@ -6,7 +6,7 @@
 - What Arc does with the language
 - Validation text
 - Outside React
-- Server rendering
+- Server rendering (pointer)
 - Avoid
 
 For several languages, multi-file catalogs, optional packs, a language switcher or the `cratis-l10n` tool, use `cratis-arc-localize-application`; this page keeps the literal-tree path (`defineTranslations`).
@@ -77,26 +77,7 @@ For a ready-made selector and Components controls in the same language, mount `A
 
 ## Server rendering
 
-Default: one store per request, and the browser store created from what the server rendered.
-
-```ts
-const options = { supported: ['en', 'nb'], defaultLocale: 'en', cookie: true };
-
-// Server, once per request, before rendering <Arc locale={serverLocale}>.
-const serverLocale = createLocale({ ...options, request: { cookieHeader, acceptLanguage } });
-await serverLocale.ready;
-const snapshot = JSON.stringify(serverLocale.getServerSnapshot());
-
-// Browser, before hydrating <Arc locale={clientLocale}>.
-const clientLocale = createLocale({ ...options, hydration: JSON.parse(snapshot) });
-await clientLocale.ready;
-```
-
-- **`request`** takes the request's raw `Cookie` and `Accept-Language` header values. With `cookie: true` the ASP.NET Core culture cookie is tried first, then `Accept-Language`; `initialLocale` (a signed-in profile's language) beats both.
-- **`hydration`** makes the browser's first render match the server's markup. Afterwards a supported application or saved choice takes over. Move the snapshot with the framework's safe hydration-data mechanism and use the same languages and catalogs on both sides.
-- **Why one store per request.** A server render reads the store's server snapshot. It is fixed to the language the store was created with; `setLocale()` never changes it. A module-level store therefore renders its creation-time language for every visitor, and switching it per request only moves the one shared current language, which other visitors' in-flight requests then send.
-- Send a page that varies by the cookie with `Cache-Control: no-store, private` and a matching `Vary`.
-- Avoid a module-level store on a server, calling `setLocale()` per request, and `Globals.locale` on a server.
+One locale store per request, and the browser store created from what the server rendered: see "Server rendering" in `cratis-arc-localize-application` (`references/typescript.md`).
 
 ## Avoid
 

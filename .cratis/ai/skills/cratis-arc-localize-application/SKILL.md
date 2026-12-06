@@ -16,8 +16,8 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## Default path
 
-1. **Declare the languages once.** Put the supported languages and the default in a shared `localization.json` at the application root, and enable localization on the backend from the same list. Done when a supported `Accept-Language` returns a matching `Content-Language`.
-2. **Write English beside each slice** in `messages.en.json`: flat full message IDs mapped to ICU MessageFormat strings. Show text with the locale's `t(id, values)`, never with a literal. Map each refusal the application authors to an ID by its descriptor (`reason/reasonDetail`). Done when no component renders a literal sentence or server `message`.
+1. **Declare the languages once.** Put the supported languages and the default in `localization.json` at the application root, and enable localization on the backend with the same list. See [language policy](references/policy.md). Done when a supported `Accept-Language` returns a matching `Content-Language` and `cratis-l10n check --server` passes.
+2. **Write English beside each slice** in `messages.en.json`: flat full message IDs mapped to ICU MessageFormat strings. Show text with the generated accessor `m.<feature>.<name>(values)`, and with `t(id, values)` only for an ID known at runtime; never with a literal. To word a message, use `cratis-arc-write-localized-text`. Map each refusal the application authors to an ID by its descriptor (`reason/reasonDetail`). Done when no component renders a literal sentence or server `message`.
 3. **Mount once.** Create one locale store with one catalog registry, pass it to `<Arc locale>` at the root and register every feature the root can show; loaders are lazy per language, not per route. Done when the network panel requests no language outside the selected one, its parents, the default and English.
 4. **Add a language.** Add one translated file per feature, sparse overrides for platform text, and an optional pack for platform text. Omit untranslated keys so they fall back to English. Done when `cratis-l10n check` (or your own check) passes and the screen shows the language.
 5. **Add the switcher and verify on an open route.** Never reload to switch. Done when the switch checks pass, including a late refusal and an unsaved draft.
@@ -27,7 +27,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 ## Rules
 
 - **Match descriptors, never prose.** Server text can be reworded or translated. Show framework and mapped refusals from the descriptor; show unmapped authored text as written.
-- **Widget text and accessible names stay configurable.** Supply Components' labels and accessible names through the catalog or `value.messages`, and name custom controls from the catalog, so assistive technology matches the screen.
+- **Widget text and accessible names stay configurable.** Supply Components' labels and accessible names through `value.catalog` or `value.messages`, and name custom controls from the catalog, so assistive technology matches the screen.
 - **Localize user-facing text only.** Tool names and descriptions, agent prompts and resource text for a model stay English; see the `localized-text` rule (application profile).
 - **Tag foreign text.** Text in another language than the UI carries its own `lang`.
 - **Never keep a user's language in process-wide server state**; requests would share it.
@@ -37,7 +37,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 | Piece | Use it when |
 | --- | --- |
-| Shared `localization.json` | Backend and frontend must agree on languages and default. |
+| Shared `localization.json` | Backend and frontend must agree on languages and default; `references/policy.md`. |
 | `messages.en.json` per slice | Texts belong to one feature; English is the source. |
 | `locales/<tag>/<area>.json` | A language translates one feature's texts. |
 | `locales/<tag>/overrides.json` | Reword a few platform (`arc.*`, `components.*`) texts. |
@@ -49,4 +49,4 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## Related skills
 
-Nearest skill: `cratis-arc-react-bind-slice` (single-language literal trees). Backend culture options: `cratis-arc-host-application`. Forms: `cratis-components-submit-form`. Provider and messages: `cratis-components-theme-application`. Accessibility: `cratis-components-accessibility`.
+Nearest skill: `cratis-arc-react-bind-slice` (single-language literal trees). Backend culture options: `cratis-arc-host-application`. Forms: `cratis-components-submit-form`. Provider, `useFormatting`, `ArcComponentsProvider` and `LanguageSelector`: `cratis-components-theme-application`. Wording messages, IDs and plurals: `cratis-arc-write-localized-text`. Accessibility: `cratis-components-accessibility`.
