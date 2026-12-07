@@ -4,7 +4,8 @@
 
 - **Application**: Arc commands express intent; queries read. Chronicle stores facts and builds read models. Components renders the UI through generated Arc proxies.
 - **Platform**: preserve library structure and published contracts, not application slices.
-- **Route**: Understand → Event Model → Screenplay → code → verify. An accepted model is the contract: change it before the code. `cratis-platform-build-application` maps steps, skills and MCP servers.
+- **Application route**: Understand → Event Model → Screenplay → code → verify. An accepted model is the contract: change it before the code. Where installed, `cratis-platform-build-application` maps the application workflow.
+- **Model-only route**: For a new Screenplay or Stage flow, start with `cratis-modeling-discover-timeline` where installed. Trace one decision, its accepted or refused outcome, and what the actor sees. For an existing model, start at the affected slice. Stop at the requested outcome; application implementation is not a required next step.
 
 ## Work from observable behavior
 
@@ -21,6 +22,8 @@
 Plan/model acceptance is not execution approval. Ask before render, apply, deploy, live changes, hosted disclosure, MCP configuration or force-rendering over edits.
 
 Work model-first only on an explicit Screenplay/Stage request, existing `.play` source or a configured `mcpServers.screenplay.root`; an installed server, profile or empty folder is not opt-in. With `modelFirst.frozen: true` committed `.play` is evidence: work code-first and leave unnamed models untouched. Otherwise work code-first.
+
+For a requested sandbox run, use `cratis-stage-run-sandbox` where installed. A model-only request does not authorize a run.
 
 ## Protect tenants, data and secrets
 
