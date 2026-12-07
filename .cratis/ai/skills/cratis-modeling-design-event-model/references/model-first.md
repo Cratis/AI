@@ -1,4 +1,4 @@
-# Specify an accepted Screenplay handoff
+# Model-first delivery: Screenplay capabilities and limits
 
 ## Contents
 

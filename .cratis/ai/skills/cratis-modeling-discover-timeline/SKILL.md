@@ -39,6 +39,8 @@ fact becomes in code is decided later, through `cratis-modeling-design-event-mod
 
 ## Choose the starting point
 
+For vague or disputed intent, discover the timeline here. A complete written spec goes straight to `cratis-modeling-design-event-model`, without another owner-confirmation round or lens sweep.
+
 | You have | Do |
 |---|---|
 | A request, a story or a person who does the work | Follow the default path below. |

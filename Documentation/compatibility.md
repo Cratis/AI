@@ -47,6 +47,6 @@ Use the CLI release that filters Copilot instruction copies for profile-scoped C
 
 | Item | Value |
 | --- | --- |
-| Screenplay language, standalone tool and MCP | **6.43.0** |
+| Screenplay language, standalone tool and MCP | **7.4.0** |
 
-CI installs this release for the standalone Screenplay check, which is older than the 7.0.0 the skills were checked against; `Source/Verification/play/fences.ts` and `Source/ScreenplaySession/src/version.ts` read the row.
+CI installs this release for the standalone Screenplay checks, including the model-only route example. `Source/Verification/play/fences.ts` and `Source/ScreenplaySession/src/version.ts` read the row.
