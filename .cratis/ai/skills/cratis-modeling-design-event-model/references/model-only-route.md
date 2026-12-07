@@ -203,6 +203,7 @@ Wait for `ready`; retain the reported `stageApi` and `container`. If startup ref
 ## Know where execution stops
 
 - A command can decide from a protected read only over a simple projection located by its event-source key. A join, reducer, child collection or payload-keyed view does not qualify. Keep each invariant with the history that owns it; use code for a decision that needs a different consistency boundary.
+- Count with `increment target` or `decrement target` in a projection; `add target by 1` is a literal add that target admission refuses (`STAGE-ESM-017`).
 - A reaction cannot read a view and produce a fact from it. Have it invoke a command that owns the decision and reads the state.
 - What the sandbox runs, renders and refuses, with each diagnostic code, is listed in Stage's [ESM feature matrix](https://www.cratis.io/stage/reference/esm-feature-matrix); target admission reports the refusals that apply to your model.
 - Do not model scoped or value-keeping constraints, closing streams or computed event tags as if Stage could enforce them. Those requirements need code-first delivery.
