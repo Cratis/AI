@@ -72,6 +72,9 @@ Proposed in Cratis/AI#1114 and drafted as `decisions/153-pi-hook-bridge-runs-onl
 Reader glob probes skip directories only when decoded options establish a nonrecursive reader;
 unknown or recursive grep options keep directory matches conservative. Simple sed print/substitution
 programs are data only without in-place edits, execution, or file writes; `-f` remains a file operand.
+A glob whose name part is a bare `*` over a literal `.xml`, `.csproj`, `.fsproj`, `.props`, `.targets` or `.md` suffix is
+not treated as a possible token file when no bounded probe is available (for example in a compound command); a glob with a name
+part (`tok*.xml`) or any other suffix keeps the token-name check.
 GitHub API endpoints are normalized before checking sensitive paths.
 GitHub output filters (`--jq`/`-q`, `--template`/`-t`) may select response fields such as `.env`,
 but may not read the process environment through `env` or `$ENV`, including within expressions.
@@ -146,7 +149,7 @@ The shell-write reference scan keeps conservative leading-dot intersections: a t
 `SHELL`, and the hook process's options do not establish the execution shell's options. Globbed writes
 therefore remain blocked. Read operands under protected paths are not write targets: `rg -n`/`-l`,
 quoted `--glob`/`-g` filters, `grep`/`egrep`/`fgrep` filename filters (`--include`/`--exclude` with a non-empty
-`=value` or separate literal value, never an unquoted glob), and numeric/last-line `sed -n …p` scripts are recognized as read-only.
+`=value` or separate literal value; an unquoted glob is accepted only inside the attached `--include=`/`--exclude=` value), and numeric/last-line `sed -n …p` scripts are recognized as read-only.
 Plain `git branch --list` and `git tag -l`/`--list` accept literal pattern operands, including quoted globs;
 option-looking operands, mutation flags and extra options are not admitted. These list forms retain the
 `&&`-only chain restriction. `git branch -l` is not a list exemption.

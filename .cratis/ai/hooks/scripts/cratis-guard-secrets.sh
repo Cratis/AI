@@ -1882,6 +1882,9 @@ function glob_secret_match(a, with_suffix,    star, suffix, prefix, parent, dir,
 function token_glob(b,    i, j, left, right, separators) {
     b = tolower(b)
     if (code_file(b) || b ~ /\.(css|scss|less)$/) return 0
+    # Project, markup and documentation types are never credential stores: a bare `*` plus that literal suffix
+    # is exempt. A name part (`tok*.xml`) keeps the token-name check.
+    if (b ~ /^\004\.(xml|csproj|fsproj|props|targets|md)$/) return 0
     if (length(b) > 255) return 1
     # The literal name classifier folds case. Broaden POSIX case classes before testing it.
     gsub(/\[:(upper|lower):\]/, "[:alpha:]", b)

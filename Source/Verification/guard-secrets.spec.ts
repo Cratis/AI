@@ -2883,3 +2883,13 @@ test('process descriptor links name the command being checked, while process dir
         rmSync(directory, { recursive: true, force: true });
     }
 });
+
+test('a bare star over a project or markup suffix is readable in a compound command while name parts and other suffixes are not', () => {
+    assertVerdicts([
+        ...['ls; cat *.csproj | head -50', 'ls; cat *.props', 'ls; grep -ho Name lib/net1/*.xml', 'ls; cat docs/*.md']
+            .map(command => [ALLOW, command] as [string, string]),
+        ...['ls; cat tok*.xml', 'ls; cat *token*.xml', 'ls; cat *.json', 'ls; cat *.zzz', 'ls; cat *.xml.pem',
+            'ls; cat *.xml.env', 'ls; cat *.yaml', 'ls; cat secret*.xml', 'ls; cat token.xml', 'ls; cat *.xml*']
+            .map(command => [BLOCK, command] as [string, string]),
+    ]);
+});
