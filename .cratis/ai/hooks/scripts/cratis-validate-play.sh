@@ -16,22 +16,36 @@ configured_model_root() {
     esac
 }
 
-folder_is_safe_to_validate() {
-    local path relative
+is_excluded() {
+    case "$1" in
+        */.ai-work/*|*/.cratis/*|*/.pi/*|*/.claude/*|*/node_modules/*|*/bin/*|*/obj/*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
+inspect_model_sources() {
+    local path
+    source_count=0
+    sole_source=''
+    unsafe_folder=0
+    unknown_sources=0
     while IFS= read -r -d '' path; do
         # An empty record means find finished successfully; EOF alone does not.
         [ -n "$path" ] || return 0
         # Folder discovery could follow a link and compile files outside the scanned tree.
-        if [ -L "$path" ]; then
-            if [ -d "$path" ] || [[ "$path" == *.[pP][lL][aA][yY] ]]; then
-                return 1
-            fi
+        if [ -L "$path" ] && [ -d "$path" ]; then
+            unsafe_folder=1
+            if ! is_excluded "$path/"; then unknown_sources=1; fi
             continue
         fi
-        relative="${path#"$1"/}"
-        case "/$relative" in
-            */.ai-work/*|*/.cratis/*|*/.pi/*|*/.claude/*|*/node_modules/*|*/bin/*|*/obj/*) return 1 ;;
-        esac
+        [[ "$path" == *.[pP][lL][aA][yY] ]] || continue
+        if is_excluded "$path"; then
+            unsafe_folder=1
+            continue
+        fi
+        if [ -L "$path" ]; then unsafe_folder=1; fi
+        source_count=$((source_count + 1))
+        sole_source="$path"
     done < <(find "$1" \( -type l -o \( ! -type d -iname '*.play' \) \) -print0 && printf '\0')
     return 1
 }
@@ -46,9 +60,7 @@ while IFS= read -r -d '' entry; do
         break
     fi
     file="./${entry:3}"
-    case "$file" in
-        ./.cratis/*|./.pi/*|./.claude/*|*/.ai-work/*|*/node_modules/*|*/bin/*|*/obj/*) continue ;;
-    esac
+    if is_excluded "$file"; then continue; fi
     parent="${file%/*}"
     if [ -n "$configured_root" ] && [[ "$file" == "$configured_root"/* ]]; then
         model_root="$configured_root"
@@ -80,17 +92,27 @@ unverified=0
 for ((i=0; i<${#roots[@]}; i++)); do
     model_root="${roots[i]}"
     single_change="${single_changes[i]}"
+    [ -d "$model_root" ] || continue
     if [ -f "$model_root/application.play" ]; then
         target="$model_root/application.play"
-    elif [ -n "$single_change" ] && [ "${single_change%/*}" = "$model_root" ] && [ -f "$single_change" ]; then
-        target="$single_change"
-    elif folder_is_safe_to_validate "$model_root"; then
-        target="$model_root"
-        printf 'cratis-validate-play: validating folder %s (no single entry point).\n' "$target"
     else
-        printf 'cratis-validate-play: UNVERIFIED — %s: add an application.play entry point to validate it\n' "$model_root" >&2
-        unverified=1
-        continue
+        if ! inspect_model_sources "$model_root"; then
+            printf 'cratis-validate-play: UNVERIFIED — %s: could not list model sources.\n' "$model_root" >&2
+            unverified=1
+            continue
+        fi
+        if [ "$source_count" -eq 0 ] && [ "$unknown_sources" -eq 0 ]; then
+            continue
+        elif [ "$source_count" -eq 1 ] && [ "$unknown_sources" -eq 0 ] && [ "$sole_source" = "$single_change" ] && [ "${single_change%/*}" = "$model_root" ] && [ -f "$single_change" ]; then
+            target="$single_change"
+        elif [ "$unsafe_folder" -eq 0 ]; then
+            target="$model_root"
+            printf 'cratis-validate-play: validating folder %s (no single entry point).\n' "$target"
+        else
+            printf 'cratis-validate-play: UNVERIFIED — %s: add an application.play entry point to validate it\n' "$model_root" >&2
+            unverified=1
+            continue
+        fi
     fi
     if [ -L "$target" ]; then
         printf 'cratis-validate-play: UNVERIFIED — %s: the entry point is a symbolic link.\n' "$target" >&2

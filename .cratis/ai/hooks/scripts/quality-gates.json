@@ -349,9 +349,9 @@
         "**/node_modules/**",
         "**/obj/**",
         "**/bin/**",
-        ".cratis/**",
-        ".pi/**",
-        ".claude/**",
+        "**/.cratis/**",
+        "**/.pi/**",
+        "**/.claude/**",
         ".ai-work/**",
         "**/.ai-work/**"
       ],

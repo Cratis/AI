@@ -77,7 +77,7 @@ const badBinding = 'numbers exact\n';
 
 function validatePlay(
     committed: Record<string, string>, changed: Record<string, string>, expectedTargets: string[],
-    options: { stage?: Record<string, string>; exit?: number } = {},
+    options: { stage?: Record<string, string>; exit?: number; beforeChanges?: (root: string) => void } = {},
 ): string {
     return plan(committed, changed, {}, {
         dryrun: false,
@@ -93,6 +93,8 @@ if [ -f "$4" ]; then
         'not a Screenplay model {') printf 'PLAY0001\\n'; exit 5 ;;
         'numbers exact') printf 'PLAY0268\\n'; exit 5 ;;
     esac
+elif [ -f "$4/a.play" ] && [ -f "$4/b.play" ] && cmp -s "$4/a.play" "$4/b.play"; then
+    printf 'PLAY0173\\n'; exit 5
 fi
 `);
             chmodSync(cli, 0o755);
@@ -102,6 +104,7 @@ fi
                 writeFileSync(path, content);
                 assert.equal(spawnSync('git', ['-C', root, 'add', '-f', '--', file]).status, 0);
             }
+            options.beforeChanges?.(root);
         },
         afterPlan: root => {
             const calls = join(root, '.bin', 'validated');
@@ -125,7 +128,11 @@ test('Screenplay validates each affected model once, preferring the configured o
         'Configured/Nested/rooms.play': 'concept OtherId : Uuid\n',
         'Models/Rooms/Booking/rooms.play': validModel,
     }, ['./Configured/application.play', './Models/Rooms/application.play', './Standalone/-room $(literal).play'], {
-        stage: { 'Models/Rooms/more.play': validModel, 'Standalone/-room $(literal).play': validModel },
+        stage: {
+            'Models/Rooms/more.play': validModel,
+            'Standalone/-room $(literal).play': validModel,
+            'Standalone/.pi/scratch.play': badSyntax,
+        },
     });
 });
 
@@ -139,6 +146,31 @@ for (const [source, diagnostic] of [[badSyntax, 'PLAY0001'], [badBinding, 'PLAY0
         assert.ok(output.includes(diagnostic));
     });
 }
+
+test('Screenplay detects a conflict with an unchanged sibling when there is no application entry point', () => {
+    const output = validatePlay({ 'Models/a.play': 'concept OtherId : Uuid\n', 'Models/b.play': validModel }, {
+        'Models/a.play': validModel,
+    }, ['./Models'], { exit: 5 });
+    assert.match(output, /QUALITY GATE FAILED: screenplay-validate \(exit 5\)/);
+    assert.ok(output.includes('PLAY0173'));
+});
+
+for (const folderRemains of [false, true]) {
+    test(`Screenplay skips deletion of the last model source when its folder ${folderRemains ? 'remains' : 'is gone'}`, () => {
+        validatePlay({ 'Models/a.play': validModel, ...(folderRemains ? { 'Models/README.md': '# Model\n' } : {}) }, {}, [], {
+            beforeChanges: root => rmSync(join(root, folderRemains ? 'Models/a.play' : 'Models'), { recursive: !folderRemains }),
+        });
+    });
+}
+
+test('Screenplay validates the rename destination and skips the now-empty source model', () => {
+    validatePlay({ 'A/a.play': validModel }, {}, ['./B/a.play'], {
+        beforeChanges: root => {
+            mkdirSync(join(root, 'B'));
+            assert.equal(spawnSync('git', ['-C', root, 'mv', 'A/a.play', 'B/']).status, 0);
+        },
+    });
+});
 
 for (const excluded of [false, true]) {
     test(`Screenplay ${excluded ? 'refuses' : 'allows'} folder fallback ${excluded ? 'with' : 'without'} excluded model sources`, () => {
@@ -156,7 +188,8 @@ for (const excluded of [false, true]) {
 
 test('Screenplay does not validate when only excluded models change', () => {
     validatePlay({}, {}, [], { stage: Object.fromEntries([
-        '.cratis', '.pi', '.claude', '.ai-work', 'Models/.ai-work', 'Models/node_modules', 'Models/bin', 'Models/obj',
+        '.cratis', '.pi', '.claude', '.ai-work', 'Models/.cratis', 'Models/.pi', 'Models/.claude',
+        'Models/.ai-work', 'Models/node_modules', 'Models/bin', 'Models/obj',
     ].map(folder => [`${folder}/application.play`, badSyntax])) });
 });
 

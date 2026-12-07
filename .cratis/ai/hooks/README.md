@@ -869,10 +869,11 @@ test, and Screenplay executable validation.
 `cratis` is on `PATH`. It uses the configured `mcpServers.screenplay.root` from `.cratis/ai.json`
 for changes beneath it, otherwise the closest ancestor with `application.play`, otherwise the
 changed file's directory. It validates `application.play` or the single changed file at the model
-root. The CLI follows the entry point's imports; scope import globs to model sources. If there is
-no single entry point, the gate reports folder validation. A folder with `.play` files under
-scratch, managed, or build directories is not verified until it has an `application.play` entry
-point.
+root if it is the only `.play` source outside excluded directories. The CLI follows the entry
+point's imports; scope import globs to model sources. If there is no single entry point, the gate
+reports folder validation. Folder validation is unverified if it would pick up `.play` files in
+scratch, managed, or build directories; add an `application.play` entry point in that case.
+Missing model roots and roots with no remaining model sources are skipped.
 
 ## Configuration is data, not code
 
