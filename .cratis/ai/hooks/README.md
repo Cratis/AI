@@ -873,8 +873,8 @@ override that does state `requires` replaces it whole, so list `packageScripts` 
 command needs them.
 
 Every shipped gate ignores the managed corpus and adapter trees (`.cratis/**`, `.pi/**`,
-`.claude/**`) through `excludeChanged`, so a `cratis ai update` never runs a repository's application
-gates. A repository whose own source lives there, like this corpus, restates `excludeChanged` for the
+`.claude/**`) and the agent scratch folder (`.ai-work/**`) through `excludeChanged`, so a `cratis ai
+update` or a scratch render never runs a repository's application gates. A repository whose own source lives there, like this corpus, restates `excludeChanged` for the
 gates it needs in `.cratis/ai/quality-gates.project.json`.
 
 **No shipped gate names a product's file.** A default that did would activate in exactly one

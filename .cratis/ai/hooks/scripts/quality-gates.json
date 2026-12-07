@@ -46,7 +46,8 @@
     "                   (Pi's whole-tool deadline still applies); timeout exits 2, never a pass",
     "  timeoutHint      narrower command to run when the gate times out; diagnostic text, never executed",
     "",
-    "Managed corpus and adapter trees (.cratis/**, .pi/**, .claude/**) never count as a relevant change:",
+    "Managed corpus and adapter trees (.cratis/**, .pi/**, .claude/**) and the agent scratch folder (.ai-work/**)",
+    "never count as a relevant change:",
     "a corpus update must not run a repository's application gates over files that are not its application.",
     "",
     "No gate names a product's solution, package or source root \u2014 a default that does would",
@@ -94,7 +95,9 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
@@ -130,7 +133,9 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
@@ -165,7 +170,9 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
@@ -202,11 +209,16 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
           "yarn"
+        ],
+        "packageScripts": [
+          "lint:ci"
         ]
       },
       "workingDirectoryFrom": [
@@ -233,7 +245,9 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
@@ -267,7 +281,9 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
@@ -301,11 +317,16 @@
         "**/bin/**",
         ".cratis/**",
         ".pi/**",
-        ".claude/**"
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
       ],
       "requires": {
         "commands": [
           "yarn"
+        ],
+        "packageScripts": [
+          "test"
         ]
       },
       "workingDirectoryFrom": [

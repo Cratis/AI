@@ -195,6 +195,51 @@ test('the compile gates are no-ops when the repository does not define their scr
     assert.match(output, /script 'g:compile:specs' is not defined/);
 });
 
+test('the lint and spec gates are no-ops for a frontend that defines only dev, build and preview', () => {
+    const output = plan(
+        { 'package.json': JSON.stringify({ scripts: { dev: 'vite', build: 'vite build', preview: 'vite preview' } }) },
+        { 'Source/App/a.ts': 'export {};\n' },
+    );
+    for (const gate of ['frontend-lint', 'frontend-specs']) assert.ok(noOp(output, gate), output);
+    assert.match(output, /script 'lint:ci' is not defined/);
+    assert.match(output, /script 'test' is not defined/);
+});
+
+test('changes under the agent scratch folder trigger no gate', () => {
+    const output = plan(
+        { 'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', test: 'x' } }), 'Repo.slnx': '<Solution />' },
+        { '.ai-work/render/web/a.ts': 'export {};\n', 'Source/.ai-work/b.cs': 'class B {}' },
+        {},
+        // A personal global ignore may already hide .ai-work; the shipped exclusion must hold without one.
+        { env: { GIT_CONFIG_GLOBAL: '/dev/null', XDG_CONFIG_HOME: join(tmpdir(), 'cratis-no-git-config') } },
+    );
+    assert.match(output, /dry run complete — 0 gate\(s\) would run/);
+});
+
+test('a scratch render beside a real change neither selects the gate directory nor hides a real lint failure', () => {
+    const scripts = JSON.stringify({ scripts: { 'lint:ci': 'x', test: 'x' } });
+    const committed = {
+        'App/package.json': scripts, 'App/App.slnx': '<Solution />',
+        '.ai-work/render/package.json': scripts, '.ai-work/render/Render.slnx': '<Solution />',
+    };
+    const changed = { 'App/a.ts': 'export {};\n', 'App/b.cs': 'class B {}', '.ai-work/render/web/c.ts': 'export {};\n', '.ai-work/render/d.cs': 'class D {}' };
+    const env = { GIT_CONFIG_GLOBAL: '/dev/null', XDG_CONFIG_HOME: join(tmpdir(), 'cratis-no-git-config') };
+    const output = plan(committed, changed, {}, { env });
+    for (const gate of ['frontend-lint', 'backend-build-debug', 'backend-specs']) assert.ok(ran(output, gate), output);
+    assert.doesNotMatch(output, /cwd: \.ai-work/);
+    // Only frontend changes here, so a real dotnet build does not run first.
+    const frontendOnly = { 'App/a.ts': 'export {};\n', '.ai-work/render/web/c.ts': 'export {};\n' };
+    const failing = plan(committed, frontendOnly, {}, {
+        dryrun: false, expectedStatus: 2, env,
+        beforeChanges: root => {
+            mkdirSync(join(root, '.bin'));
+            writeFileSync(join(root, '.bin', 'yarn'), '#!/bin/sh\n[ "$1" = lint:ci ] && exit 1\nexit 0\n');
+            chmodSync(join(root, '.bin', 'yarn'), 0o755);
+        },
+    });
+    assert.match(failing, /QUALITY GATE FAILED: frontend-lint \(exit 1\)/);
+});
+
 test('a compile gate runs when the root package.json defines its global script', () => {
     const output = plan(
         {
