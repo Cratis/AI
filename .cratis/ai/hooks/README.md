@@ -72,9 +72,9 @@ Proposed in Cratis/AI#1114 and drafted as `decisions/153-pi-hook-bridge-runs-onl
 Reader glob probes skip directories only when decoded options establish a nonrecursive reader;
 unknown or recursive grep options keep directory matches conservative. Simple sed print/substitution
 programs are data only without in-place edits, execution, or file writes; `-f` remains a file operand.
-A glob whose name part is a bare `*` over a literal `.xml`, `.csproj`, `.fsproj`, `.props`, `.targets` or `.md` suffix is
-not treated as a possible token file when no bounded probe is available (for example in a compound command); a glob with a name
-part (`tok*.xml`) or any other suffix keeps the token-name check.
+A glob with one star over a fixed suffix (`*.xml`, `*.csproj`, `*.props`) is decided from its real matches, so it gets the
+same verdict as naming each matching file: a token-named match refuses it. The probe also runs when the text is a `;` or `&&`
+chain of one reader, plain `ls` listings and literal read-only Git metadata. When no probe can run, the glob is refused.
 GitHub API endpoints are normalized before checking sensitive paths.
 GitHub output filters (`--jq`/`-q`, `--template`/`-t`) may select response fields such as `.env`,
 but may not read the process environment through `env` or `$ENV`, including within expressions.
