@@ -68,6 +68,8 @@ inspect_model_sources() {
 
 configured_root="$(configured_model_root)" || exit 2
 target_admission="$(uses_target_admission)" || exit 2
+# Several JSON documents print several lines; anything but one boolean is unverified.
+case "$target_admission" in true|false) ;; *) exit 2 ;; esac
 roots=()
 single_changes=()
 complete=0

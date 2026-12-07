@@ -147,6 +147,10 @@ test('Screenplay validation is unverified without calling the CLI when ai.json c
     validatePlay({ '.cratis/ai.json': '{' }, { 'Model/application.play': validModel }, [], { exit: 2 });
 });
 
+test('Screenplay validation is unverified without calling the CLI when ai.json holds several JSON documents', () => {
+    validatePlay({ '.cratis/ai.json': '{"profiles":["cratis/modeling/screenplay-stage"]}\n{}' }, { 'Model/application.play': validModel }, [], { exit: 2 });
+});
+
 test('Screenplay validates each affected model once, preferring the configured or closest ancestor entry point', () => {
     validatePlay({
         '.cratis/ai.json': JSON.stringify({ mcpServers: { screenplay: { root: 'Configured' } } }),
