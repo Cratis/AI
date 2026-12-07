@@ -863,16 +863,22 @@ the managed gates running unchanged.
 **Gated** (`Stop`, exit 2): Debug build, specs, Release
 build (with `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`, so the proxy generator does not
 re-run and touch already-correct generated files), frontend lint / compile / compile-specs /
-test, and Screenplay executable validation.
+test, and Screenplay executable validation (including Cratis target admission in model-only installs).
 
 `screenplay-validate` runs `cratis screenplay validate --executable` once per affected model when
-`cratis` is on `PATH`. It uses the configured `mcpServers.screenplay.root` from `.cratis/ai.json`
+`cratis` is on `PATH`. If `.cratis/ai.json` lists the `cratis/modeling/screenplay-stage` profile or a
+child profile, the gate also passes `--target cratis` to check target admission without rendering
+files. It validates a persisted Screenplay workspace as a folder so the CLI can use the workspace's
+application name. Otherwise it passes `--name` with a C# identifier derived from the model folder.
+
+The gate uses the configured `mcpServers.screenplay.root` from `.cratis/ai.json`
 for changes beneath it, otherwise the closest ancestor with `application.play`, otherwise the
-changed file's directory. It validates `application.play` or the single changed file at the model
-root if it is the only `.play` source outside excluded directories. The CLI follows the entry
-point's imports; scope import globs to model sources. If there is no single entry point, the gate
-reports folder validation. Folder validation is unverified if it would pick up `.play` files in
-scratch, managed, or build directories; add an `application.play` entry point in that case.
+changed file's directory. When not using a persisted workspace for target admission, it validates
+`application.play` or the single changed file at the model root if it is the only `.play` source
+outside excluded directories. The CLI follows the entry point's imports; scope import globs to
+model sources. If there is no single entry point, the gate reports folder validation. Folder
+validation is unverified if it would pick up `.play` files in scratch, managed, or build directories.
+For a model without persisted identities, add an `application.play` entry point in that case.
 Missing model roots and roots with no remaining model sources are skipped.
 
 ## Configuration is data, not code

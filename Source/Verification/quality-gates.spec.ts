@@ -77,7 +77,7 @@ const badBinding = 'numbers exact\n';
 
 function validatePlay(
     committed: Record<string, string>, changed: Record<string, string>, expectedTargets: string[],
-    options: { stage?: Record<string, string>; exit?: number; beforeChanges?: (root: string) => void } = {},
+    options: { stage?: Record<string, string>; exit?: number; beforeChanges?: (root: string) => void; admission?: Record<string, string[]> } = {},
 ): string {
     return plan(committed, changed, {}, {
         dryrun: false,
@@ -86,14 +86,15 @@ function validatePlay(
             mkdirSync(join(root, '.bin'));
             const cli = join(root, '.bin', 'cratis');
             writeFileSync(cli, `#!/bin/bash
-[ "$#" -eq 4 ] && [ "$1" = screenplay ] && [ "$2" = validate ] && [ "$3" = --executable ] || exit 97
-printf '%s\\n' "$4" >> .bin/validated
-if [ -f "$4" ]; then
-    case "$(cat "$4")" in
+printf '%s\\0' "$@" '' >> .bin/validated
+[ "$#" -ge 4 ] || exit 97
+target="\${!#}"
+if [ -f "$target" ]; then
+    case "$(cat "$target")" in
         'not a Screenplay model {') printf 'PLAY0001\\n'; exit 5 ;;
         'numbers exact') printf 'PLAY0268\\n'; exit 5 ;;
     esac
-elif [ -f "$4/a.play" ] && [ -f "$4/b.play" ] && cmp -s "$4/a.play" "$4/b.play"; then
+elif [ -f "$target/a.play" ] && [ -f "$target/b.play" ] && cmp -s "$target/a.play" "$target/b.play"; then
     printf 'PLAY0173\\n'; exit 5
 fi
 `);
@@ -108,10 +109,43 @@ fi
         },
         afterPlan: root => {
             const calls = join(root, '.bin', 'validated');
-            assert.deepEqual(existsSync(calls) ? readFileSync(calls, 'utf8').trimEnd().split('\n').sort() : [], expectedTargets.sort());
+            const expectedCalls = expectedTargets.map(target => [
+                'screenplay', 'validate', '--executable', ...(options.admission?.[target] ?? []), target,
+            ].join('\0'));
+            const actualCalls = existsSync(calls) ? readFileSync(calls, 'utf8').split('\0\0').filter(Boolean) : [];
+            assert.deepEqual(actualCalls.sort(), expectedCalls.sort());
         },
     });
 }
+
+test('Screenplay Stage profile checks target admission with a name derived from each model folder', () => {
+    const modelNames = { 'my-library 2': 'MyLibrary2', '123 inventory': 'App123Inventory', '__': 'App' };
+    const targets = Object.keys(modelNames).map(folder => `./${folder}/application.play`);
+    validatePlay({ '.cratis/ai.json': JSON.stringify({ profiles: ['cratis/modeling/screenplay-stage'] }) },
+        Object.fromEntries(Object.keys(modelNames).map(folder => [`${folder}/application.play`, validModel])), targets, {
+            admission: Object.fromEntries(Object.entries(modelNames).map(([folder, name]) => [
+                `./${folder}/application.play`, ['--target', 'cratis', '--name', name],
+            ])),
+        });
+});
+
+test('Screenplay Stage descendant profile uses the persisted workspace name for folder validation', () => {
+    validatePlay({
+        '.cratis/ai.json': JSON.stringify({ profiles: ['cratis/modeling/screenplay-stage/example'] }),
+        'Model/.screenplay/identities.json': '{}',
+    }, { 'Model/application.play': validModel }, ['./Model'], {
+        admission: { './Model': ['--target', 'cratis'] },
+    });
+});
+
+test('Screenplay profiles with a similar prefix keep executable validation without target admission', () => {
+    validatePlay({ '.cratis/ai.json': JSON.stringify({ profiles: ['cratis/modeling/screenplay-stage-other'] }) },
+        { 'Model/application.play': validModel }, ['./Model/application.play']);
+});
+
+test('Screenplay validation is unverified without calling the CLI when ai.json cannot be read as JSON', () => {
+    validatePlay({ '.cratis/ai.json': '{' }, { 'Model/application.play': validModel }, [], { exit: 2 });
+});
 
 test('Screenplay validates each affected model once, preferring the configured or closest ancestor entry point', () => {
     validatePlay({

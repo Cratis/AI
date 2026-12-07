@@ -16,6 +16,22 @@ configured_model_root() {
     esac
 }
 
+uses_target_admission() {
+    [ -f .cratis/ai.json ] || { printf 'false'; return 0; }
+    jq -r --arg profile cratis/modeling/screenplay-stage '
+        any(.profiles | arrays | .[] | strings; . == $profile or startswith($profile + "/"))
+    ' .cratis/ai.json
+}
+
+application_name() {
+    local root="$1"
+    if [ "$root" = . ]; then root="$(pwd -P)" || return 2; fi
+    jq -nr --arg folder "${root##*/}" '
+        [$folder | scan("[A-Za-z0-9]+") | (.[0:1] | ascii_upcase) + .[1:]] | join("") |
+        if test("^[A-Z]") then . else "App" + . end
+    '
+}
+
 is_excluded() {
     case "$1" in
         */.ai-work/*|*/.cratis/*|*/.pi/*|*/.claude/*|*/node_modules/*|*/bin/*|*/obj/*) return 0 ;;
@@ -51,6 +67,7 @@ inspect_model_sources() {
 }
 
 configured_root="$(configured_model_root)" || exit 2
+target_admission="$(uses_target_admission)" || exit 2
 roots=()
 single_changes=()
 complete=0
@@ -93,7 +110,12 @@ for ((i=0; i<${#roots[@]}; i++)); do
     model_root="${roots[i]}"
     single_change="${single_changes[i]}"
     [ -d "$model_root" ] || continue
-    if [ -f "$model_root/application.play" ]; then
+    workspace=0
+    if [ "$target_admission" = true ] && [ -f "$model_root/.screenplay/identities.json" ]; then
+        # The CLI opens persisted identities and reads the application name only for a folder target.
+        workspace=1
+    fi
+    if [ "$workspace" -eq 0 ] && [ -f "$model_root/application.play" ]; then
         target="$model_root/application.play"
     else
         if ! inspect_model_sources "$model_root"; then
@@ -103,13 +125,19 @@ for ((i=0; i<${#roots[@]}; i++)); do
         fi
         if [ "$source_count" -eq 0 ] && [ "$unknown_sources" -eq 0 ]; then
             continue
-        elif [ "$source_count" -eq 1 ] && [ "$unknown_sources" -eq 0 ] && [ "$sole_source" = "$single_change" ] && [ "${single_change%/*}" = "$model_root" ] && [ -f "$single_change" ]; then
+        elif [ "$workspace" -eq 0 ] && [ "$source_count" -eq 1 ] && [ "$unknown_sources" -eq 0 ] && [ "$sole_source" = "$single_change" ] && [ "${single_change%/*}" = "$model_root" ] && [ -f "$single_change" ]; then
             target="$single_change"
         elif [ "$unsafe_folder" -eq 0 ]; then
             target="$model_root"
-            printf 'cratis-validate-play: validating folder %s (no single entry point).\n' "$target"
+            if [ "$workspace" -eq 0 ]; then
+                printf 'cratis-validate-play: validating folder %s (no single entry point).\n' "$target"
+            fi
         else
-            printf 'cratis-validate-play: UNVERIFIED — %s: add an application.play entry point to validate it\n' "$model_root" >&2
+            if [ "$workspace" -eq 1 ]; then
+                printf 'cratis-validate-play: UNVERIFIED — %s: cannot safely validate the persisted workspace as a folder.\n' "$model_root" >&2
+            else
+                printf 'cratis-validate-play: UNVERIFIED — %s: add an application.play entry point to validate it\n' "$model_root" >&2
+            fi
             unverified=1
             continue
         fi
@@ -119,8 +147,16 @@ for ((i=0; i<${#roots[@]}; i++)); do
         unverified=1
         continue
     fi
+    args=(screenplay validate --executable)
+    if [ "$target_admission" = true ]; then
+        args+=(--target cratis)
+        if [ "$workspace" -eq 0 ]; then
+            name="$(application_name "$model_root")" || exit 2
+            args+=(--name "$name")
+        fi
+    fi
     rc=0
-    cratis screenplay validate --executable "$target" || rc=$?
+    cratis "${args[@]}" "$target" || rc=$?
     [ "$failed" -ne 0 ] || failed="$rc"
 done
 [ "$unverified" -eq 0 ] || exit 2
