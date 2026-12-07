@@ -160,7 +160,7 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 
 **Code-first by default.** Take accepted examples to `cratis-platform-deliver-slice`: declare the facts, implement the decision, project and query the view, connect the UI. No `.play` file, export or Stage is needed. Use the delivery skill's SDK references also for any code-first-only block.
 
-**Model-first** only when the Screenplay opt-in in the `general` rule applies (an explicit Screenplay or Stage request, existing `.play` source, or a configured Screenplay root) and the model is not frozen. Read [model-first](references/model-first.md).
+**Model-first** only when the `general` rule's Screenplay opt-in applies and the model is not frozen. Follow the [model-only route](references/model-only-route.md); read [model-first](references/model-first.md) only for constructs beyond it.
 
 **Hand over:** slice name and kind, trigger or intent, entry and caller, addressed identity, field origins, facts and payloads, response, refusals and messages, read result or follow-up, agreed examples, dependent slices, owner and open assumptions. Acceptance records a domain decision, not permission to execute. On either path, verify the fact schema, identity and observable outcome on the authorized target, not only generated files or model results.
 

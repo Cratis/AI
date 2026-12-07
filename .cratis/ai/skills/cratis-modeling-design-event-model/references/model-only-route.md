@@ -204,9 +204,11 @@ Wait for `ready`; retain the reported `stageApi` and `container`. If startup ref
 
 - A command can decide from a protected read only over a simple projection located by its event-source key. A join, reducer, child collection or payload-keyed view does not qualify. Keep each invariant with the history that owns it; use code for a decision that needs a different consistency boundary.
 - A reaction cannot read a view and produce a fact from it. Have it invoke a command that owns the decision and reads the state.
-- Stage refuses clock operands in concept rules and reaction `where` conditions (`STAGE-ESM-016`). If the rule belongs to a command, express time as a command condition supported by Stage.
+- What the sandbox runs, renders and refuses, with each diagnostic code, is listed in Stage's [ESM feature matrix](https://www.cratis.io/stage/reference/esm-feature-matrix); target admission reports the refusals that apply to your model.
 - Do not model scoped or value-keeping constraints, closing streams or computed event tags as if Stage could enforce them. Those requirements need code-first delivery.
 
 ## Go deeper only when needed
+
+The model compiles to Arc commands and queries, Chronicle events and projections, and Components screens. To turn it into an application, continue with `cratis-stage-render-slice`, or `cratis-screenplay-handoff-slice` for a hand-built target.
 
 Where installed, use `cratis-screenplay-declare-slice` for additional constructs, streams and automation; `cratis-screenplay-model-interaction` for richer screens; `cratis-screenplay-specify-outcome` for more scenarios; and `cratis-stage-run-sandbox` for sandbox operations and capabilities.
