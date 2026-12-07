@@ -28,11 +28,11 @@ An event model describes a system as slices of behavior along a timeline: what i
 
 ## When to use this skill
 
-A complete written spec counts as agreement in step 7; record gaps as assumptions. For Screenplay + Stage only, read the [model-only route](references/model-only-route.md) first. Go elsewhere when:
+Use it once actors, facts and decisions are agreed (a complete written spec counts; note gaps as assumptions) or to trace a changed rule. Screenplay + Stage only: read the [model-only route](references/model-only-route.md) first. Go elsewhere when:
 
-- intent is disputed or the story is unclear: `cratis-modeling-discover-timeline`;
-- the starting point is code or shipped behavior: `cratis-modeling-trace-existing-behavior` first;
-- an existing model or implementation needs a mistake review: `cratis-modeling-review-event-model`;
+- intent is disputed or unclear: `cratis-modeling-discover-timeline`;
+- you start from code or shipped behavior: `cratis-modeling-trace-existing-behavior` first;
+- a model or implementation needs a mistake review: `cratis-modeling-review-event-model`;
 - a decided model only needs a Mermaid drawing: `cratis-event-model-diagram`.
 
 ## Default path
