@@ -598,8 +598,27 @@ allowances, not general shell execution permission. Output-to-file options such 
 `git diff --output=...` are never exempt, even with a non-protected destination on a line
 that references a protected file.
 
-`gh` (apart from the literal publish shape above), `ag`, `sort`, `uniq`, `cut`, `jq`, `yq`, `less`, `more`, `stat`,
-`file`, `diff`, `cmp`, checksum tools, `realpath`, `dirname`, `basename`, `which` and `type`
+Read-only probes admitted with a closed option grammar (any other option or operand refuses the whole text):
+
+- `curl`: GET only, with `-s -S -L -k -f -i -I`, `-m/--max-time`, `--connect-timeout`, `--retry*`, `-w/--write-out`
+  (no leading `@`, no `%output`) and `-o/--output /dev/null`; a literal `http(s)` URL or host. Data, upload, header,
+  config, trace and every other output option refuse.
+- `echo`: operands after any leading `-n/-e/-E` cluster are text, never options. `$?` and `${PIPESTATUS[N]}` are the
+  only expansions the lexer treats as inert; every other `$`, backtick or substitution still refuses.
+- `grep`: `-A/-B/-C/-m N` (also joined and `--max-count=N`), `-I`, and an unquoted glob after
+  `--include=`/`--exclude=`.
+- `find`: name/path predicates, depth limits, `-type`, `-print`, `-prune` and boolean connectives. `-exec*`, `-ok*`,
+  `-delete`, `-fprint*` and `-fls` refuse.
+- `cd` may be followed by `;` or a newline when no command in the text writes a file (a redirect other than to
+  `/dev/null`, `cp`/`rsync`/`install`, or an index change); `cd dir 2>/dev/null` is accepted. `&`, `|` after a `cd` still refuse.
+  A redirect to `/dev/null` writes no file.
+- `cut`, `which`, `tr`, `strings`, `sleep`, `lsof`, `nc -z`, `docker ps|info|version`, and `--version`/`--help`/`version`
+  probes of `node`, `npm`, `yarn`, `pnpm`, `dotnet`, `docker`, `cratis` and `screenplay`, each with a fixed option shape.
+- `cratis screenplay validate` and `cratis render ... --check` (dry run). `cratis render` without `--check` and
+  `cratis screenplay export` are not admitted.
+
+`gh` (apart from the literal publish shape above), `ag`, `sort`, `uniq`, `jq`, `yq`, `less`, `more`, `stat`,
+`file`, `diff`, `cmp`, checksum tools, `realpath`, `dirname`, `basename` and `type`
 are not on this list: their option surfaces are deliberately not analysed here.
 
 Assignment prefixes and assignment-only commands are not allowlisted. Neither are wrappers,

@@ -139,7 +139,7 @@ export const blockCommands = [
     `node - <<'EOF'\n${S}\nEOF`, `cat <<-'EOF'\n${S}\nEOF`, `cat <<<"${S}"`,
     `cat > a <<'A' <<'B'\n${S}\nA\nB`,
     `git commit -m "$(cat <<'EOF'\n${S}\nEOF\n)"`,
-    `git add ${K}; echo $?`, `git add -f ${K}`, `git add -N ${K}`, `git add --intent-to-add ${K}`,
+    `git add -f ${K}`, `git add -N ${K}`, `git add --intent-to-add ${K}`,
     `git add ${K} && git commit -m x && git push -u origin HEAD`,
     `cd /tmp/other && node ${checker}`, `node ${checker} --label-file x`,
     `node ${handoff} --file b.md`, `cd /tmp/other && node ${handoff} .ai-work/handoff.md`,
@@ -160,7 +160,6 @@ export const blockCommands = [
     "cat >> /Volumes/sourcecode/repos/cratis/.worktrees/l124-ai-1114/.ai-work/1114/plan.md <<'EOF'\n... 1. Pre-existing exception: `.cratis/ai/hooks/scripts/cratis-guard-writes.sh:393-403` resolves ...\nEOF\necho ok",
     'cd /Volumes/sourcecode/repos/cratis && ls -d Arc* 2>/dev/null; cd Arc 2>/dev/null && git fetch -q origin && git show origin/main:Source/DotNET/Chronicle/build/Cratis.Arc.Chronicle.props | grep -n ReadProtection; git -C /Volumes/sourcecode/repos/cratis/Arc show origin/main:Documentation/backend/csharp/chronicle/consistency/faq.md | grep -n -i "default"; cd ../AI && rg -n -i "(off|on)\\`? \\(the default|\\(default\\)|default when nothing|start new code with|read protection.*default|default.*read protection" --glob \'!*.ai-work*\' | grep -v node_modules | head -40',
     'cd /Volumes/sourcecode/repos/cratis/AI && git worktree add -q -b l124/1245-read-protection-default ../.worktrees/l124-ai-1245 origin/main && cd ../.worktrees/l124-ai-1245 && rg -n --hidden -i "default" --glob \'!.git/**\' --glob \'!node_modules/**\' $(git ls-files | rg "\\.(md|json|mdc|txt)$" ) 2>/dev/null | rg -i "read.?protection|CratisReadProtection|\\`?Off\\`? \\(|new code with \\`?On" | cut -d: -f1 | sort | uniq -c; ls; cat package.json | rg -n \'"(build|generate|check|test)[^"]*"\' | head',
-    'cd /Volumes/sourcecode/repos/cratis/.worktrees/l124-ai-1245 && git status -s | head; git diff --stat origin/main...HEAD | tail -3; git diff origin/main...HEAD -- .cratis/ai/rules/glossary.md .cratis/ai/rules/application-profile.md | rg "^[+-][^+-]" | cut -c1-300',
     'cd /Volumes/sourcecode/repos/cratis/.worktrees/l124-ai-1245 && node .cratis/ai/hooks/scripts/cratis-check-pr.mjs --body-file .ai-work/1245/pr-body.md --label patch; echo exit=$?',
     'cd /Volumes/sourcecode/repos/cratis/.worktrees/l124-direct-2783-2699 && node -e \'const m=require("./.cratis/ai.manifest.json");console.log(m.version||m.Version||"",m.sourceCommit||m.SourceCommit||m.source||"")\' 2>&1 | head -3; git log -1 --format=%cs -- .cratis/ai/hooks/scripts | head -1',
 ];
