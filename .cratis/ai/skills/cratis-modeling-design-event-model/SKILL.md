@@ -53,7 +53,7 @@ Read [modeling discipline](references/modeling-discipline.md) before step 1 and 
 
 ## Worked example
 
-Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")`. Accepted, it records `TicketOpened(Title: "Printer offline")` on history T, and the observable `OpenTickets` query shows a new row T with that title. Contrast: **if** the owner agrees a blank title is refused, expect the agreed message and no append. Inbound, the monitoring system's alert key addresses a local history: the first observation records `IncidentReported`, an identical repeat succeeds without a fact, and a separate automation slice invokes `OpenTicket` and handles its refusals. Outbound, private `TicketResolved` maps to public `TicketResolutionPublished`.
+Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")`. Accepted, it records `TicketOpened(Title: "Printer offline")` on history T, and the observable `OpenTickets` query shows a new row T with that title. Contrast: **if** the owner agrees a blank title is refused, expect the agreed message and no append. Inbound, the monitor's alert key addresses a local history: the first observation records `IncidentReported`, an identical repeat succeeds without a fact, and a separate automation slice invokes `OpenTicket` and handles its refusals. Outbound, private `TicketResolved` maps to public `TicketResolutionPublished`.
 
 ## Capability catalog
 
@@ -73,7 +73,7 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 - **Carry what was true then** — record values whose historical meaning matters (an accepted price, not today's price); derive presentation values in views.
 - **No address in the payload** — the event source ID addresses the history; do not copy it into the fact.
 - **Required properties** — if absence means something else happened, that is a second fact (Stage refuses optional event properties); never invent a value.
-- **Collections and shapes** — a fact can carry a list or a composite of a declared shape, such as the lines of an order.
+- **Collections and shapes** — a fact can carry a list or a composite of a declared shape (an order's lines).
 - **Event source type, stream type, stream ID** — name a kind of source or a part of its story (a month, an onboarding) only when guards or observers need it.
 - **Private, public, foreign origin** — private by default; public only when another application consumes it; an event from another application names its origin.
 - **Generations** — a new shape of the same fact is a new generation with a migration; a new meaning is a new event type. A renamed type with stored facts keeps its previous identity, or handlers stop seeing them. Code-first only (Stage refuses evolved events). Code: `cratis-chronicle-evolve-event`.
@@ -101,7 +101,7 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 - **View that may lag** — a materialized projection. The default for anything a person reads.
 - **UI that follows changes** — an observable query.
 - **Unique value or once-only fact** — a constraint: a unique value across event sources (one or several properties, shared by several event types, released by a later fact, case-insensitive, custom message) or one occurrence of an event type per source. Code-first only: keeping every claimed value, scoping to a source type, stream type or stream. Code: `cratis-chronicle-constrain-append`.
-- **Rule over prior state while writers race** — a decision read folds decision state from facts and guards the append: a competing matching append fails with nothing written. Code-first only: a concurrency scope narrowing or widening the guard (source, source type, stream type, stream ID, event types). Code: `cratis-chronicle-protect-decision`.
+- **Rule over prior state while writers race** — a decision read folds decision state from facts and guards the append: a competing matching append makes it fail with nothing written. Code-first only: a concurrency scope narrowing or widening the guard (source, source type, stream type, stream ID, event types). Code: `cratis-chronicle-protect-decision`.
 - **Values that must agree on one screen** — views and instances of a view advance independently; project them into one instance, read once. After a write: `cratis-platform-deliver-slice`, `references/eventual-consistency.md`.
 - **Rule across two keys** (a course's capacity and a student's limit) — one decision read per key and one atomic append with a fact on each history that changes.
 - **Editing conflict** — guard with the version the person saw, not a fresh read that hides the intervening change. Code-first only.
@@ -139,7 +139,7 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 
 ### Long-running behavior
 
-- **Process over time** — Cratis has no saga or process manager for applications. Model a fact per step, reactions between them and a to-do list of open work. A wait (approval, answer, deadline) is an open to-do item; the approval, answer or recorded expiry is the fact that advances the process and, once projected, removes it. The list nominates candidates; each command rechecks current state. Code: `cratis-chronicle-react-to-fact`.
+- **Process over time** — Cratis has no saga, process manager or workflow building block for applications. Model a fact per step, reactions between them and a to-do list of open work. A wait (approval, answer, deadline) is an open to-do item; the approval, answer or recorded expiry is the fact that advances the process and, once projected, removes it. The list nominates candidates; each command rechecks current state before acting. Code: `cratis-chronicle-react-to-fact`.
 - **Lifecycle status** — show where one item is as a status on its read model, projected from the facts. It never decides whether a command is allowed.
 - **Screenplay state machines and workflows** — tooling behavior, not an application design choice: [model-first](references/model-first.md) says what a model can state and what Stage renders. Prefer the process shape above.
 

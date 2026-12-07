@@ -51,19 +51,28 @@ describe('the model-only profile', () => {
 });
 
 describe('the dangling skill name check', () => {
-    const profiles: Profile[] = [{ id: 'lean', availableTargets: ['cratis-alpha'] }, { id: 'cratis/other', availableTargets: ['cratis-beta'] }];
+    const profiles: Profile[] = [{ id: 'lean', availableTargets: ['cratis-alpha'] }, { id: 'cratis/other', availableTargets: ['cratis-beta-one'] }, { id: 'cratis/third', availableTargets: [] }];
     const check = (line: string) => backtickedSkillProblems(new Map([
-        ['skills/cratis-alpha/SKILL.md', `# Alpha\n\n${line}\n`], ['skills/cratis-beta/SKILL.md', '# Beta\n'],
+        ['skills/cratis-alpha/SKILL.md', `# Alpha\n\n${line}\n`], ['skills/cratis-beta-one/SKILL.md', '# Beta\n'],
     ]), profiles, ['lean']);
 
-    it('fails a skill the profile does not install', () => {
-        assert.equal(check('Continue with `cratis-beta`.').length, 1);
-    });
+    for (const [name, line] of [
+        ['a skill the profile does not install', 'Continue with `cratis-beta-one`.'],
+        ['a skill that names a profile that does not exist', 'Continue with `cratis-beta-one` (profile `cratis/typo`).'],
+        ['a skill that names a profile that does not install it', 'Continue with `cratis-beta-one` (profile `cratis/third`).'],
+        ['a skill under a prefix line that names the wrong profile', '`cratis-beta-*` skills are in profile `cratis/third`.\n\nContinue with `cratis-beta-one`.'],
+    ] as const) {
+        it(`fails ${name}`, () => {
+            assert.equal(check(line).length, 1);
+        });
+    }
 
     for (const [name, line] of [
         ['an installed skill', 'Continue with `cratis-alpha`.'],
-        ['a skill that names the profile installing it', 'Continue with `cratis-beta` (profile `cratis/other`).'],
-        ['a skill used only where installed', 'Use `cratis-beta` where installed.'],
+        ['a skill that names the profile installing it', 'Continue with `cratis-beta-one` (profile `cratis/other`).'],
+        ['a skill used only where installed', 'Use `cratis-beta-one` where installed.'],
+        ['a skill under a prefix line that names the profile installing it', '`cratis-beta-*` skills are in profile `cratis/other`.\n\nContinue with `cratis-beta-one`.'],
+        ['a table row under a header that names the profile installing it', '| Skill (profile `cratis/other`) |\n| --- |\n| `cratis-beta-one` |'],
     ] as const) {
         it(`passes ${name}`, () => {
             assert.deepEqual(check(line), []);
