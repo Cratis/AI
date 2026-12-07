@@ -8,7 +8,8 @@
     "A gate runs only when the working tree contains a change matching one of its \"changed\" globs,",
     "AND every entry in \"requires\" is satisfied, AND its project was discovered. Any of those",
     "unsatisfied makes the gate a NO-OP with a message on stderr \u2014 that is how a repo that has no",
-    ".NET, no frontend, or no source at all stays quiet.",
+    ".NET, no frontend, or no source at all stays quiet. The Screenplay gate resolves an affected",
+    "model root per changed document in its command.",
     "",
     "Gate fields:",
     "  id               stable identifier, shown in failure output",
@@ -336,6 +337,33 @@
       "command": [
         "yarn",
         "test"
+      ]
+    },
+    {
+      "id": "screenplay-validate",
+      "description": "Screenplay validation (executable binding) for changed models",
+      "changed": [
+        "**/*.play"
+      ],
+      "excludeChanged": [
+        "**/node_modules/**",
+        "**/obj/**",
+        "**/bin/**",
+        ".cratis/**",
+        ".pi/**",
+        ".claude/**",
+        ".ai-work/**",
+        "**/.ai-work/**"
+      ],
+      "requires": {
+        "commands": [
+          "cratis"
+        ]
+      },
+      "command": [
+        "bash",
+        "-c",
+        "exec bash \"$CRATIS_HOOKS_SCRIPTS_DIR/cratis-validate-play.sh\""
       ]
     }
   ]

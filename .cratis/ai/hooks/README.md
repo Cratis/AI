@@ -863,7 +863,16 @@ the managed gates running unchanged.
 **Gated** (`Stop`, exit 2): Debug build, specs, Release
 build (with `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`, so the proxy generator does not
 re-run and touch already-correct generated files), frontend lint / compile / compile-specs /
-test.
+test, and Screenplay executable validation.
+
+`screenplay-validate` runs `cratis screenplay validate --executable` once per affected model when
+`cratis` is on `PATH`. It uses the configured `mcpServers.screenplay.root` from `.cratis/ai.json`
+for changes beneath it, otherwise the closest ancestor with `application.play`, otherwise the
+changed file's directory. It validates `application.play` or the single changed file at the model
+root. The CLI follows the entry point's imports; scope import globs to model sources. If there is
+no single entry point, the gate reports folder validation. A folder with `.play` files under
+scratch, managed, or build directories is not verified until it has an `application.play` entry
+point.
 
 ## Configuration is data, not code
 

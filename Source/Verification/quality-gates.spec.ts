@@ -7,16 +7,16 @@
  * The shipped `quality-gates.json` is data that every consuming repository runs unchanged, so what it does in a
  * repository that is not this one matters: a managed corpus update must not run the repository's application
  * gates, and a gate that invokes a package script the repository does not define must be a no-op, not a failure.
- * Each case drives the real gate script in dry-run mode against a throwaway repository.
+ * Each case drives the real gate script against a throwaway repository.
  */
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
-import { pathWithout } from './fixtures/path-without-tool.ts';
+import { hookTools, pathWithout } from './fixtures/path-without-tool.ts';
 
 const repositoryRoot = resolve(import.meta.dirname, '..', '..');
 const scripts = join(repositoryRoot, '.cratis', 'ai', 'hooks', 'scripts');
@@ -26,7 +26,7 @@ function plan(
     committed: Record<string, string>,
     changed: Record<string, string>,
     links: Record<string, string> = {},
-    options: { dryrun?: boolean; expectedStatus?: number; configPath?: string; scriptsDirectory?: string; input?: string; env?: NodeJS.ProcessEnv; beforeChanges?: (root: string) => void; onPlan?: (elapsedMs: number) => void } = {},
+    options: { dryrun?: boolean; expectedStatus?: number; configPath?: string; scriptsDirectory?: string; input?: string; env?: NodeJS.ProcessEnv; beforeChanges?: (root: string) => void; onPlan?: (elapsedMs: number) => void; afterPlan?: (root: string) => void } = {},
 ): string {
     const root = mkdtempSync(join(tmpdir(), 'cratis-shipped-gates-'));
     try {
@@ -64,11 +64,111 @@ function plan(
         });
         options.onPlan?.(performance.now() - started);
         assert.equal(result.status, options.expectedStatus ?? 0, result.stderr);
+        options.afterPlan?.(root);
         return result.stderr;
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 }
+
+const validModel = 'concept RoomId : Uuid\n';
+const badSyntax = 'not a Screenplay model {\n';
+const badBinding = 'numbers exact\n';
+
+function validatePlay(
+    committed: Record<string, string>, changed: Record<string, string>, expectedTargets: string[],
+    options: { stage?: Record<string, string>; exit?: number } = {},
+): string {
+    return plan(committed, changed, {}, {
+        dryrun: false,
+        expectedStatus: options.exit === undefined ? 0 : 2,
+        beforeChanges: root => {
+            mkdirSync(join(root, '.bin'));
+            const cli = join(root, '.bin', 'cratis');
+            writeFileSync(cli, `#!/bin/bash
+[ "$#" -eq 4 ] && [ "$1" = screenplay ] && [ "$2" = validate ] && [ "$3" = --executable ] || exit 97
+printf '%s\\n' "$4" >> .bin/validated
+if [ -f "$4" ]; then
+    case "$(cat "$4")" in
+        'not a Screenplay model {') printf 'PLAY0001\\n'; exit 5 ;;
+        'numbers exact') printf 'PLAY0268\\n'; exit 5 ;;
+    esac
+fi
+`);
+            chmodSync(cli, 0o755);
+            for (const [file, content] of Object.entries(options.stage ?? {})) {
+                const path = join(root, file);
+                mkdirSync(dirname(path), { recursive: true });
+                writeFileSync(path, content);
+                assert.equal(spawnSync('git', ['-C', root, 'add', '-f', '--', file]).status, 0);
+            }
+        },
+        afterPlan: root => {
+            const calls = join(root, '.bin', 'validated');
+            assert.deepEqual(existsSync(calls) ? readFileSync(calls, 'utf8').trimEnd().split('\n').sort() : [], expectedTargets.sort());
+        },
+    });
+}
+
+test('Screenplay validates each affected model once, preferring the configured or closest ancestor entry point', () => {
+    validatePlay({
+        '.cratis/ai.json': JSON.stringify({ mcpServers: { screenplay: { root: 'Configured' } } }),
+        'Configured/application.play': 'import "Nested/rooms.play"\n',
+        'Configured/Nested/application.play': badSyntax,
+        'Configured/Nested/rooms.play': validModel,
+        'Models/application.play': badSyntax,
+        'Models/Rooms/application.play': 'import "Booking/rooms.play"\n',
+        'Models/Rooms/.ai-work/broken.play': badSyntax,
+        // This marker must not take ownership of any changed model.
+        '.ai-work/unrelated/application.play': validModel,
+    }, {
+        'Configured/Nested/rooms.play': 'concept OtherId : Uuid\n',
+        'Models/Rooms/Booking/rooms.play': validModel,
+    }, ['./Configured/application.play', './Models/Rooms/application.play', './Standalone/-room $(literal).play'], {
+        stage: { 'Models/Rooms/more.play': validModel, 'Standalone/-room $(literal).play': validModel },
+    });
+});
+
+for (const [source, diagnostic] of [[badSyntax, 'PLAY0001'], [badBinding, 'PLAY0268']]) {
+    test(`Screenplay preserves executable validation failure ${diagnostic} and checks the other root`, () => {
+        const output = validatePlay({}, {
+            'A/broken.play': source,
+            'B/valid.play': validModel,
+        }, ['./A/broken.play', './B/valid.play'], { exit: 5 });
+        assert.match(output, /QUALITY GATE FAILED: screenplay-validate \(exit 5\)/);
+        assert.ok(output.includes(diagnostic));
+    });
+}
+
+for (const excluded of [false, true]) {
+    test(`Screenplay ${excluded ? 'refuses' : 'allows'} folder fallback ${excluded ? 'with' : 'without'} excluded model sources`, () => {
+        const folder = './Models';
+        const output = validatePlay(excluded ? { 'Models/Nested/obj/bad.play': badSyntax } : {}, {
+            'Models/a.play': validModel,
+            'Models/b.play': 'concept OtherId : Uuid\n',
+        }, excluded ? [] : [folder], { exit: excluded ? 2 : undefined });
+        if (excluded) {
+            assert.match(output, /QUALITY GATE FAILED: screenplay-validate \(exit 2\)/);
+            assert.ok(output.includes(`${folder}: add an application.play entry point to validate it`));
+        }
+    });
+}
+
+test('Screenplay does not validate when only excluded models change', () => {
+    validatePlay({}, {}, [], { stage: Object.fromEntries([
+        '.cratis', '.pi', '.claude', '.ai-work', 'Models/.ai-work', 'Models/node_modules', 'Models/bin', 'Models/obj',
+    ].map(folder => [`${folder}/application.play`, badSyntax])) });
+});
+
+test('Screenplay is a no-op without the cratis executable', () => {
+    const isolated = pathWithout('cratis', [...hookTools, 'jq', 'sort']);
+    try {
+        const output = plan({}, { 'application.play': badSyntax }, {}, { dryrun: false, env: { PATH: isolated.path } });
+        assert.match(output, /NO-OP\s+screenplay-validate\b.*\bcratis\b/);
+    } finally {
+        isolated.dispose();
+    }
+});
 
 test('without jq the gate blocks changed trees with installation and harness escape-hatch instructions', () => {
     const isolated = pathWithout('jq');
