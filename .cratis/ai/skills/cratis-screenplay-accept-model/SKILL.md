@@ -45,7 +45,7 @@ How the tools behave at runtime:
 | Decide whether a revision may go to implementation | This skill |
 | The revision needs changes first | `cratis-screenplay-edit-workspace` |
 | Outcomes lack specifications or the coverage worksheet is missing | `cratis-screenplay-specify-outcome` |
-| An accepted slice must go to a builder | `cratis-screenplay-handoff-slice` |
+| An accepted slice must go to a builder | `cratis-screenplay-handoff-slice` (profile `cratis/screenplay`) |
 | A quick check while authoring | Run `screenplay <root>` directly; no acceptance is recorded |
 
 ## Default path
@@ -103,7 +103,7 @@ Use the default path unless a line's condition applies.
 - `screenplay baseline admit <ROOT> --release <label>` — at release time, record every current event revision in `.screenplay/release-baseline.json` and commit it. Admission never removes entries or re-admits a changed revision. It requires a model that binds, persisted identities and no pending recovery. Add `--from-esm <file>` to admit an earlier release from its shipped executable model. Admission is a release step, not part of acceptance.
 - `screenplay lineage <address> [PATH]` — trace where a command, event or read-model property, or a screen field, comes from and goes to. `--direction upstream|downstream|both` narrows the trace, and `--format json` lists every hop. Exit `0` means a complete trace, `1` means it has breaks, `2` means it could not run.
 - `screenplay export [PATH] --format capability-manifest [--output <file>]` — write the explicit agent allowlist (`screenplay-capability-manifest/1`), to standard output when `--output` is omitted. It needs a model that binds and an `agents` block. Compile errors, no block or an over-long operation description emit nothing and exit `1`, and an existing `--output` file is deleted so a stale allowlist never survives. An empty block emits no operations.
-- Not part of acceptance, owned elsewhere: comparing implementation source or a running Chronicle namespace with the accepted model (`cratis screenplay conform` and `conform-namespace`) belongs to `cratis-modeling-trace-existing-behavior`; strict render acceptance (`cratis render --strict`) belongs to `cratis-stage-render-slice`.
+- Comparing implementation source or a Chronicle namespace with the accepted model (`cratis screenplay conform`, `conform-namespace`) belongs to `cratis-modeling-trace-existing-behavior`; strict render acceptance (`cratis render --strict`) belongs to `cratis-stage-render-slice` (profile `cratis/stage`).
 
 ### Cratis CLI (`cratis screenplay`)
 

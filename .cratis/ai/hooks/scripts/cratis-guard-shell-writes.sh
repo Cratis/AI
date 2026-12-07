@@ -249,7 +249,8 @@ function destination_allowed(w, implicit,    s) {
 function endword() {
     if (!inword) return
     if (redirect) {
-        if (!(redirect == 2 && word ~ /^([0-9]+|-)$/)) {
+        # A redirect to /dev/null discards output: it names no file, whatever the working directory.
+        if (!(redirect == 2 && word ~ /^([0-9]+|-)$/) && word != "/dev/null") {
             file_redirect = 1
             redirect_words = redirect_words " " word
             if (changed_cwd || lead_glob) unparsed = 1
@@ -278,9 +279,11 @@ function short_flags(w, flags,    k) {
     return 1
 }
 function number(s) { return s ~ /^[+-]?[0-9]+$/ }
-function options_allowed(verb, first,    i, w, filters, patterns, ended, rg_new, no_config) {
+function options_allowed(verb, first,    i, w, filters, patterns, ended, rg_new, no_config, echo_operands) {
     for (i = first; i <= argc; i++) {
         w = W[i]
+        # echo prints every word that is not a leading -n/-e/-E cluster, whatever it looks like.
+        if (verb == "echo") { if (!echo_operands && w ~ /^-[neE]+$/) continue; echo_operands = 1; continue }
         if (!ended && w == "--") { if (verb !~ /^(sort|uniq)$/) return !rg_new || no_config; ended = 1; continue }
         if (ended || w !~ /^-/ || w == "-") {
             # Admit sort/uniq only as stdin filters. File operands, including after
@@ -303,10 +306,12 @@ function options_allowed(verb, first,    i, w, filters, patterns, ended, rg_new,
                 if (++i > argc || W[i] == "" || globbed[i]) return 0
                 filters++; continue
             }
-            if (w == "-A" || w == "-B" || w == "-C") {
+            if (w == "-A" || w == "-B" || w == "-C" || w == "-m") {
                 if (++i > argc || !number(W[i])) return 0
                 continue
             }
+            if (w ~ /^-([ABC]|m)[0-9]+$/) continue
+            if (w ~ /^--max-count=[0-9]+$/) continue
         }
         if (verb == "git diff" && w ~ /^-U[0-9]+$/) continue
         # New rg display/filter flags require an actual option, never a pattern or option value,
@@ -455,16 +460,170 @@ function reader_globs(    i, cmd, line, count, ok, script) {
 function glob_safe() {
     return W[1] ~ /^(cat|head|tail|wc|ls|grep|egrep|fgrep|shellcheck)$/ || (W[1] ~ /^(rg|cp|rsync|install)$/ && reader_globs()) || (W[1] == "git" && W[2] == "ls-files")
 }
-function find_allowed(    i, w, predicates) {
+# find lists names; ls -R already prints the same. Admitted: name/path predicates, depth limits, -type, -print,
+# -prune and the boolean connectives (\( \) arrive as the plain words ( and )). Every other primary refuses: -exec*, -ok*,
+# -delete, -fprint*, -fls and -newer-style file operands all start with a dash and match no entry.
+function find_allowed(    i, w) {
     for (i = 2; i <= argc; i++) {
         w = W[i]
-        if (w ~ /^-(name|iname|path|regex|wholename)$/) { if (++i > argc || globbed[i]) return 0; predicates++; continue }
+        if (w ~ /^-(name|iname|path|ipath|regex|wholename)$/) { if (++i > argc || globbed[i]) return 0; continue }
         if (w ~ /^-(maxdepth|mindepth)$/) { if (++i > argc || W[i] !~ /^[0-9]+$/) return 0; continue }
-        if (w ~ /^-/ && w !~ /^-(print|print0|type|L|P|H)$/) return 0
-        if (w == "-type") { if (++i > argc || W[i] !~ /^[bcdflps]$/) return 0 }
+        if (w == "-type") { if (++i > argc || W[i] !~ /^[bcdflps]$/) return 0; continue }
+        if (w ~ /^-/ && w !~ /^-(print|print0|prune|o|or|a|and|not|L|P|H)$/) return 0
     }
-    return predicates > 0
+    return 1
 }
+# Closed grammars for read-only tools that are not in the policy table. Every option takes a value of a stated
+# shape or none; any other word refuses, so an unknown flag can never reach a file write or an execution.
+function literal_word(i) { return i <= argc && !globbed[i] && W[i] != "" && W[i] !~ /^-/ }
+# curl: GET only, output only to /dev/null. No data, upload, config, header, cookie or trace option exists here.
+# -w text is a format string; curl 8.3 `%output{file}` and `%{...}` file-reading `@file` are the only writing or
+# reading spellings, so a leading @ and any % that is not %% or %{name} refuse.
+function curl_format(v,    p, rest) {
+    if (v ~ /^@/) return 0
+    while ((p = index(v, "%")) > 0) {
+        rest = substr(v, p + 1)
+        if (substr(rest, 1, 1) == "%") v = substr(rest, 2)
+        else if (match(rest, /^\{[a-z_0-9]+\}/)) v = substr(rest, RLENGTH + 1)
+        else return 0
+    }
+    return 1
+}
+function curl_allowed(    i, j, w, ch, value, urls) {
+    for (i = 2; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i] || w == "") return 0
+        if (w ~ /^--(silent|show-error|location|insecure|fail|retry-connrefused)$/) continue
+        if (w ~ /^--(max-time|connect-timeout|retry|retry-delay)$/) {
+            if (++i > argc || W[i] !~ /^[0-9]+(\.[0-9]+)?$/ || globbed[i]) return 0
+            continue
+        }
+        if (w == "--output" || w == "--write-out") {
+            if (++i > argc || globbed[i]) return 0
+            if (w == "--output" ? W[i] != "/dev/null" : !curl_format(W[i])) return 0
+            continue
+        }
+        if (w ~ /^-[^-]/) {
+            for (j = 2; j <= length(w); j++) {
+                ch = substr(w, j, 1)
+                if (index("sSLkfiI", ch)) continue
+                if (!index("mow", ch)) return 0
+                value = substr(w, j + 1)
+                if (value == "") { if (++i > argc || globbed[i]) return 0; value = W[i] }
+                if (ch == "m" ? value !~ /^[0-9]+(\.[0-9]+)?$/ : ch == "o" ? value != "/dev/null" : !curl_format(value)) return 0
+                break
+            }
+            continue
+        }
+        if (w ~ /^-/ || w !~ /^(https?:\/\/)?[A-Za-z0-9.-]+(:[0-9]+)?(\/[A-Za-z0-9._~%\/:@!$&\047()*+,;=?#-]*)?$/) return 0
+        urls++
+    }
+    return urls > 0
+}
+function docker_allowed(    i, w) {
+    if (argc == 2 && W[2] == "--version") return 1
+    if (W[2] !~ /^(ps|info|version)$/) return 0
+    for (i = 3; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i]) return 0
+        if (w ~ /^-[aq]+$/ || w == "--no-trunc") continue
+        if (w == "--format" || w == "--filter") { if (++i > argc || globbed[i]) return 0; continue }
+        if (w ~ /^--(format|filter)=/) continue
+        return 0
+    }
+    return 1
+}
+# Version and help probes only; each is one exact shape and never runs a project script (yarn is the exception:
+# a repository-pinned yarn release may run, like a Git config helper).
+function probe_allowed(    i) {
+    if (W[1] ~ /^(node|npm|yarn|pnpm|dotnet|cratis|screenplay)$/ && argc == 2 && W[2] == "--version") return 1
+    if (W[1] == "dotnet") return argc == 2 && W[2] ~ /^--list-(sdks|runtimes)$/
+    if (W[1] == "docker") return docker_allowed()
+    if ((W[1] == "cratis" || W[1] == "screenplay") && argc == 2 && W[2] == "version") return 1
+    if (W[1] == "cratis" && argc >= 2 && argc <= 5 && W[argc] == "--help") {
+        for (i = 2; i < argc; i++) if (!literal_word(i) || W[i] !~ /^[a-z][a-z-]*$/) return 0
+        return 1
+    }
+    return 0
+}
+# cratis screenplay validate never writes (its help says so). render --check plans without publishing.
+# export is not admitted: -o names a destination file.
+function cratis_allowed(    i, start, w, check, kind, path) {
+    if (W[2] == "screenplay" && W[3] == "validate") { kind = "validate"; start = 4 }
+    else if (W[2] == "render") { kind = "render"; start = 3 }
+    else return 0
+    for (i = start; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i]) return 0
+        if (kind == "validate" && w == "--executable") continue
+        if (kind == "render" && w == "--check") { check = 1; continue }
+        if (w == "--target") { if (!literal_word(++i) || W[i] != "cratis") return 0; continue }
+        if (w == "--name" || (kind == "render" && w == "--destination")) { if (!literal_word(++i) || W[i] !~ /^[A-Za-z0-9._\/-]+$/) return 0; continue }
+        if (w == "-o" || w == "--output") { if (!literal_word(++i) || W[i] !~ /^(plain|json|json-compact|table)$/) return 0; continue }
+        if (w ~ /^-/) return 0
+        if (path++ || W[i] !~ /^[A-Za-z0-9._\/-]+$/) return 0
+    }
+    return kind == "validate" || check
+}
+function cut_allowed(    i, w, lists) {
+    for (i = 2; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i]) return 0
+        if (w ~ /^-[cbf]$/) { if (++i > argc || W[i] !~ /^[0-9,-]+$/ || globbed[i]) return 0; lists++; continue }
+        if (w ~ /^-[cbf][0-9,-]+$/) { lists++; continue }
+        if (w == "-d") { if (++i > argc || length(W[i]) != 1 || globbed[i]) return 0; continue }
+        if (w ~ /^-d.$/ || w == "-s") continue
+        if (w ~ /^-./) return 0
+    }
+    return lists > 0
+}
+function which_allowed(    i, w) {
+    for (i = 2; i <= argc; i++) {
+        w = W[i]
+        if (w == "-a" || w == "-s") continue
+        if (!literal_word(i) || w !~ /^[A-Za-z0-9][A-Za-z0-9._+-]*$/) return 0
+    }
+    return 1
+}
+# Inventory and wait tools with fixed option shapes: no file operand can be written, signalled or killed.
+function lsof_allowed(    i, w) {
+    for (i = 2; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i] || w !~ /^-([nPt]+|i[A-Za-z0-9:@._-]*|s[A-Za-z0-9:@._-]+)$/) return 0
+    }
+    return 1
+}
+function nc_allowed(    i, hosts, ports) {
+    if (W[2] !~ /^-[zvn]+$/ || W[2] !~ /z/) return 0
+    for (i = 3; i <= argc; i++) {
+        if (!literal_word(i)) return 0
+        if (W[i] ~ /^[0-9]+(-[0-9]+)?$/ && hosts) ports++
+        else if (!hosts && W[i] ~ /^[A-Za-z0-9._:-]+$/) hosts = 1
+        else return 0
+    }
+    return hosts && ports
+}
+function tr_allowed(    i, w, sets) {
+    for (i = 2; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i]) return 0
+        if (!sets && w ~ /^-[dsc]+$/) continue
+        if (w == "" || w ~ /^-/ || ++sets > 2) return 0
+    }
+    return sets > 0
+}
+function strings_allowed(    i, w) {
+    for (i = 2; i <= argc; i++) {
+        w = W[i]
+        if (globbed[i]) return 0
+        if (w == "-a") continue
+        if (w == "-n") { if (++i > argc || W[i] !~ /^[0-9]+$/) return 0; continue }
+        if (w ~ /^-n[0-9]+$/) continue
+        if (w ~ /^-./) return 0
+    }
+    return 1
+}
+function sleep_allowed() { return argc == 2 && W[2] ~ /^[0-9]+(\.[0-9]+)?$/ && !globbed[2] }
 # Allowlist: `gh pr|issue create|edit|comment` publishes text, it never writes a repository file. Only a title or
 # body given as a literal word is admitted; a file-valued option (--body-file, -F), an expansion, an escape or
 # a glob refuses, and every other option value must be plain text.
@@ -688,10 +847,17 @@ function allow_command(    verb, first, i) {
         changed_cwd = 1
         return
     }
-    if (verb ~ /^(cp|rsync|install)$/) { if (!copy_targets(verb)) cmd_failed = 1; return }
+    if (verb ~ /^(cp|rsync|install)$/) { copy_seen = 1; if (!copy_targets(verb)) cmd_failed = 1; return }
     if (verb == "sed") { if (!print_only_sed()) cmd_failed = 1; return }
     if (verb == "find") { if (!find_allowed()) cmd_failed = 1; return }
     if (verb == "gh") { if (!gh_allowed()) cmd_failed = 1; return }
+    if (verb == "curl") { if (!curl_allowed()) cmd_failed = 1; return }
+    if (verb ~ /^(node|npm|yarn|pnpm|dotnet|docker|screenplay)$/) { if (!probe_allowed()) cmd_failed = 1; return }
+    if (verb == "cratis") { if (!probe_allowed() && !cratis_allowed()) cmd_failed = 1; return }
+    if (verb ~ /^(cut|which|lsof|nc|tr|strings|sleep)$/) {
+        if (!(verb == "cut" ? cut_allowed() : verb == "which" ? which_allowed() : verb == "lsof" ? lsof_allowed() : verb == "nc" ? nc_allowed() : verb == "tr" ? tr_allowed() : verb == "strings" ? strings_allowed() : sleep_allowed())) cmd_failed = 1
+        return
+    }
     if (verb == "git" && (index_restore() || index_reset())) { changed_index = 1; return }
     if (verb == "git" && W[2] == "-C") {
         if (argc >= 4 && W[3] != "" && W[3] !~ /^-/ && !globbed[3] && W[4] ~ /^(add|commit)$/) {
@@ -735,7 +901,15 @@ function readonly(s,    i, c, c2, sq, dq) {
         if (c == "\047" && !dq) { sq = inword = 1; continue }
         if (c == "\"") { dq = !dq; inword = 1; continue }
         # Expansions and globs can supply option words the per-verb tables never see.
-        if (c == "`" || c == "$") fail()
+        if (c == "`") fail()
+        # Only these spellings of $ are inert: the exit status, an element of the status array, and a $ that
+        # ends a double-quoted word. Every other expansion can supply words the policy never sees.
+        if (c == "$") {
+            if (c2 == "?") { word = word "$?"; inword = 1; i++; continue }
+            if (match(substr(s, i, 40), /^\$\{PIPESTATUS\[[0-9]+\]\}/)) { word = word substr(s, i, RLENGTH); inword = 1; i += RLENGTH - 1; continue }
+            if (dq && c2 == "\"") { word = word c; continue }
+            fail()
+        }
         if (dq) { word = word c; continue }
         # Directory metadata requires a literal -C operand, not a pathname expansion.
         if (c == "*" || c == "?" || c == "[") glob = 1
@@ -743,7 +917,8 @@ function readonly(s,    i, c, c2, sq, dq) {
         # Only a word-leading * or ? is deferred to the per-verb rule; one after a leading dash, or a leading
         # bracket class (`[-]*` can name an option), is refused outright.
         if ((c == "*" || c == "?" || c == "[") && (word == "" ? !(c == "[" && c2 ~ /[ \t]/) : substr(word, 1, 1) == "-")) {
-            if (c == "[" || word != "") fail(); else lead_glob = 1
+            # A glob after --include=/--exclude= can only expand to the same option, so it is not an option word.
+            if (c == "[" || (word != "" && word !~ /^--(include|exclude)=/)) fail(); else if (word == "") lead_glob = 1
         }
         if (c == "#" && !inword) { while (i <= length(s) && substr(s, i, 1) != "\n") i++; c = "\n" }
         if (c == "(" || c == ")" || c == "{" || c == "}") fail()
@@ -760,13 +935,14 @@ function readonly(s,    i, c, c2, sq, dq) {
         }
         if (c == "&" && c2 == "&") { command_end("&&", i, i + 2); if (redirect) fail(); i++; continue }
         if (c == "|" && c2 != "|") { has_pipeline = 1; command_end("|", i, i + 1); if (redirect) fail(); continue }
-        if (c ~ /[;|&\n]/) { nonconditional_separator = 1; command_end(c, i, i + 1); if (redirect) fail(); continue }
+        if (c ~ /[;|&\n]/) { nonconditional_separator = 1; if (c !~ /[;\n]/) other_separator = 1; command_end(c, i, i + 1); if (redirect) fail(); continue }
         if (c ~ /[ \t\r]/) { endword(); continue }
         word = word c; inword = 1
     }
     command_end("", length(s) + 1, length(s) + 1)
     if (sq || dq || redirect || (conditional_only && (nonconditional_separator || has_pipeline)) ||
-        (directory_only && (nonconditional_separator || (has_pipeline && changed_index)))) fail()
+        (directory_only && (other_separator || (has_pipeline && changed_index))) ||
+        (directory_only && nonconditional_separator && (file_redirect || changed_index || copy_seen))) fail()
     return !bad
 }
 # Only a complete, top-level literal cat heredoc is data. A quote, substitution,
@@ -811,8 +987,8 @@ BEGIN {
     policy("rg", "nli", "--files")
     policy("sort", "nrufb", "--numeric-sort --reverse --unique --ignore-case --ignore-leading-blanks")
     policy("uniq", "cdui", "--count --repeated --unique --ignore-case")
-    policy("grep", "nirRlLcvwxFEHhoqs", "")
-    policy("egrep", "nirRlLcvwxFEHhoqs", ""); policy("fgrep", "nirRlLcvwxFEHhoqs", "")
+    policy("grep", "nirRlLcvwxFEHhoqsI", "")
+    policy("egrep", "nirRlLcvwxFEHhoqsI", ""); policy("fgrep", "nirRlLcvwxFEHhoqsI", "")
     policy("echo", "neE", "")
     policy("printf", "", ""); policy("test", "", ""); policy("[", "", "")
     policy("true", "", ""); policy("false", "", ""); policy("pwd", "", "")

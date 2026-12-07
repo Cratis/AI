@@ -22,7 +22,7 @@ Know what the run could not see before reading its silence as coverage:
 
 Then reconcile the draft against the code and tests you inspected: every entry point, decision, write and reader found while tracing should appear in the draft or in the loss table. Failure to bind is not permission to drop a rule, and an inferred name is not the vocabulary owner's decision.
 
-**Walking a running system to recover a Screenplay model?** Use `cratis-screenplay-recover-intent`.
+**Walking a running system to recover a Screenplay model?** Use `cratis-screenplay-recover-intent` (profile `cratis/screenplay`).
 
 ## Approve a runtime capture
 

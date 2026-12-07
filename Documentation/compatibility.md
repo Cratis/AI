@@ -11,8 +11,8 @@ The product releases the v2 platform skills were checked against. Profile-scoped
 | Components | 4.63.1 | `@cratis/components` |
 | Fundamentals | 7.34.5 | `Cratis.Fundamentals`, `@cratis/fundamentals` |
 | Specifications | 5.3.0 | `Cratis.Specifications.XUnit.v3` (with `xunit.v3` 4.0.2) |
-| Screenplay | 7.0.0 | The standalone Screenplay tool and MCP server the modeling and Screenplay skills author against |
-| Cratis CLI | 3.154.2 | `Cratis.Cli`: scaffolding, diagnostics and `cratis render`. It bundles Stage renderer 6.4.1 and Screenplay 6.37.0, which admit a model separately from the standalone tool. |
+| Screenplay | 7.4.0 | The standalone Screenplay tool and MCP server the modeling and Screenplay skills author against |
+| Cratis CLI | 3.154.2 | `Cratis.Cli`: scaffolding, diagnostics and `cratis render`. It bundles Stage renderer 6.4.1 and Screenplay 6.37.0, which admit a model separately from the standalone tool. The model-only route's `cratis screenplay validate --target cratis` step was checked on 3.167.4 (Screenplay 7.1.0). |
 | Templates | 1.9.2 | `Cratis.Templates`: the C# full-stack application template. `Cratis.Templates.Extensions`: the Stage extension scaffold |
 | Stage extensions | 5.30.0 | `Cratis.Stage.Extensions` with a Stage 5.30.0 host, C# backend on `net10.0`. The extension template requires Stage 5.x, not the 6.4.1 renderer the CLI bundles |
 | release-action | 1.5.2 | `cratis/release-action` batching, as described by `cratis-platform-prepare-release-pr` |
@@ -47,6 +47,6 @@ Use the CLI release that filters Copilot instruction copies for profile-scoped C
 
 | Item | Value |
 | --- | --- |
-| Screenplay language, standalone tool and MCP | **6.43.0** |
+| Screenplay language, standalone tool and MCP | **7.4.0** |
 
-CI installs this release for the standalone Screenplay check, which is older than the 7.0.0 the skills were checked against; `Source/Verification/play/fences.ts` and `Source/ScreenplaySession/src/version.ts` read the row.
+CI installs this release for the standalone Screenplay checks, including the model-only route example. `Source/Verification/play/fences.ts` and `Source/ScreenplaySession/src/version.ts` read the row.

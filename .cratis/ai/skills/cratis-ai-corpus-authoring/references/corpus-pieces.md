@@ -66,6 +66,7 @@ Both channels include every profile named in the selection, plus each profile it
 - `id`: the `cratis/...` identifier, also listed in `manifest.json`; take existing IDs from `cratis ai profiles list`.
 - `availableTargets`: the skills the profile installs.
 - `composes`: profile IDs included with it, subject to their `languages`.
+- `agents` (public profiles, optional): agent file stems under `agents/` that the profile installs. Omitted installs every agent; `[]` installs none; a composed profile installs the union of its own and its composed profiles' lists. Verification fails a stem with no `agents/<stem>.md`. An installer that predates the field ignores it and installs every agent.
 - `languages`: the languages a composed profile requires; omit for no filter rather than writing `[]`, which the CLI and the Pi package interpret differently. `language-agnostic` always composes.
 - `description` and `featured`: shown by `cratis ai profiles list`; featured profiles are offered first in an interactive install.
 - Sections: `publicProfiles` for applications built on Cratis, `engineeringProfiles` for Cratis repositories.

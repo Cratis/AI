@@ -6,15 +6,7 @@ compatibility: Requires the Screenplay CLI.
 
 # Declare a slice in the model
 
-## Contents
-
-- What a slice is
-- Default path
-- How it behaves at runtime
-- Check it
-- Capability catalog
-- Rules that prevent the common mistakes
-- Related skills
+Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`), `cratis/stage` (`cratis-stage-*`) or `cratis/application` (`cratis-platform-*`).
 
 ## What a slice is
 

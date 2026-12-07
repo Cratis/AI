@@ -66,5 +66,5 @@ then run that `cratis/stage-specrunner@sha256:…` reference (with `--platform` 
 instead of the tag, and record it with `semanticRevision`, the scope and the outcomes.
 
 Report these results separately from Screenplay acceptance (`cratis-screenplay-accept-model`) and from rendered
-application tests (`cratis-stage-render-slice`). A semantic pass is evidence about the model; it does not prove
+application tests (`cratis-stage-render-slice`, profile `cratis/stage`). A semantic pass is evidence about the model; it does not prove
 generated code.

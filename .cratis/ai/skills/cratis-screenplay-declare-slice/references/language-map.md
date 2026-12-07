@@ -31,7 +31,7 @@ Taught in `cratis-screenplay-declare-slice`.
 
 ## State change and state view
 
-Taught in `cratis-screenplay-declare-slice`; streams and evolution in `cratis-screenplay-streams-and-consistency`.
+Taught in `cratis-screenplay-declare-slice`; streams and evolution in `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`).
 
 | Construct | States |
 | --- | --- |
@@ -47,7 +47,7 @@ Taught in `cratis-screenplay-declare-slice`; streams and evolution in `cratis-sc
 
 ## Automation
 
-Taught in `cratis-screenplay-model-automation`.
+Taught in `cratis-screenplay-model-automation` (profile `cratis/screenplay`).
 
 | Construct | States |
 | --- | --- |
@@ -60,7 +60,7 @@ Taught in `cratis-screenplay-model-automation`.
 
 ## Translation
 
-Taught in `cratis-screenplay-model-translation`.
+Taught in `cratis-screenplay-model-translation` (profile `cratis/screenplay`).
 
 | Construct | States |
 | --- | --- |
@@ -99,7 +99,7 @@ Taught in `cratis-screenplay-model-interaction`.
 | Construct | States | Skill |
 | --- | --- | --- |
 | `policy`, `authorize` | Who may call. | `cratis-screenplay-declare-slice` |
-| `audience`, `availability`, `available for\|when\|with` | Whether a capability is offered. | `cratis-screenplay-availability` |
+| `audience`, `availability`, `available for\|when\|with` | Whether a capability is offered. | `cratis-screenplay-availability` (profile `cratis/screenplay`) |
 | `purpose`, `pii`, `secret` markers | Why personal data is processed and which values are protected. | `cratis-screenplay-declare-slice` |
 
 ## People, story and notes
@@ -113,7 +113,7 @@ Taught in `cratis-screenplay-model-interaction`.
 
 ## Sign-in and onboarding
 
-Taught in `cratis-screenplay-authentication-and-onboarding`.
+Taught in `cratis-screenplay-authentication-and-onboarding` (profile `cratis/screenplay`).
 
 | Construct | States |
 | --- | --- |
@@ -124,6 +124,6 @@ Taught in `cratis-screenplay-authentication-and-onboarding`.
 
 | Construct | States | Skill |
 | --- | --- | --- |
-| `extension` contract file | What a packaged extension offers: settings, abilities, triggers, components. | `cratis-screenplay-author-extension` |
-| `system … extension "<id>"` | Using an extension. | `cratis-screenplay-author-extension` |
+| `extension` contract file | What a packaged extension offers: settings, abilities, triggers, components. | `cratis-screenplay-author-extension` (profile `cratis/screenplay`) |
+| `system … extension "<id>"` | Using an extension. | `cratis-screenplay-author-extension` (profile `cratis/screenplay`) |
 | `agents` | Which commands and queries automated agents may call. | `cratis-screenplay-accept-model` |

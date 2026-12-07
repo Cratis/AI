@@ -69,7 +69,7 @@ query DesksByCause => DeskRow[]
 | `scoped to <scope>` | Whose rows the query returns. |
 | `authorize <policy expression>` | Who may call it. |
 | `narrow <Policy>` | Drops each row of a list the policy denies for the caller. |
-| `available …` | Whether it is offered; see the `cratis-screenplay-availability` skill. |
+| `available …` | Whether it is offered; see the `cratis-screenplay-availability` (profile `cratis/screenplay`) skill. |
 | `performer` | Code that computes the result. |
 | `graph <Graph>` after the result, with `match` / `where` / `return` | Reads a graph; see Graph queries in [reducers-graphs-sinks.md](reducers-graphs-sinks.md). |
 | `description` | Meaning. |
@@ -119,4 +119,4 @@ Stage supplies the declared arguments and query context to the C# body:
 - **Observable collection:** the body gets a live stream of the declared read-model collection. A projection or reducer must build that model. Transform each incoming collection into the complete query result, not deltas or individual row changes.
 - **Observable single or optional:** not supported for performers. Use a snapshot performer or a declarative observable keyed lookup if the target admits it.
 
-Use `cratis-stage-render-slice` and its language reference for host body APIs and admission checks.
+Use `cratis-stage-render-slice` (profile `cratis/stage`) and its language reference for host body APIs and admission checks.

@@ -72,6 +72,9 @@ Proposed in Cratis/AI#1114 and drafted as `decisions/153-pi-hook-bridge-runs-onl
 Reader glob probes skip directories only when decoded options establish a nonrecursive reader;
 unknown or recursive grep options keep directory matches conservative. Simple sed print/substitution
 programs are data only without in-place edits, execution, or file writes; `-f` remains a file operand.
+A glob with one star over a fixed suffix (`*.xml`, `*.csproj`, `*.props`) is decided from its real matches, so it gets the
+same verdict as naming each matching file: a token-named match refuses it. The probe also runs when the text is a `;` or `&&`
+chain of one reader, plain `ls` listings and literal read-only Git metadata. When no probe can run, the glob is refused.
 GitHub API endpoints are normalized before checking sensitive paths.
 GitHub output filters (`--jq`/`-q`, `--template`/`-t`) may select response fields such as `.env`,
 but may not read the process environment through `env` or `$ENV`, including within expressions.
@@ -146,7 +149,7 @@ The shell-write reference scan keeps conservative leading-dot intersections: a t
 `SHELL`, and the hook process's options do not establish the execution shell's options. Globbed writes
 therefore remain blocked. Read operands under protected paths are not write targets: `rg -n`/`-l`,
 quoted `--glob`/`-g` filters, `grep`/`egrep`/`fgrep` filename filters (`--include`/`--exclude` with a non-empty
-`=value` or separate literal value, never an unquoted glob), and numeric/last-line `sed -n …p` scripts are recognized as read-only.
+`=value` or separate literal value; an unquoted glob is accepted only inside the attached `--include=`/`--exclude=` value), and numeric/last-line `sed -n …p` scripts are recognized as read-only.
 Plain `git branch --list` and `git tag -l`/`--list` accept literal pattern operands, including quoted globs;
 option-looking operands, mutation flags and extra options are not admitted. These list forms retain the
 `&&`-only chain restriction. `git branch -l` is not a list exemption.
@@ -598,8 +601,27 @@ allowances, not general shell execution permission. Output-to-file options such 
 `git diff --output=...` are never exempt, even with a non-protected destination on a line
 that references a protected file.
 
-`gh` (apart from the literal publish shape above), `ag`, `sort`, `uniq`, `cut`, `jq`, `yq`, `less`, `more`, `stat`,
-`file`, `diff`, `cmp`, checksum tools, `realpath`, `dirname`, `basename`, `which` and `type`
+Read-only probes admitted with a closed option grammar (any other option or operand refuses the whole text):
+
+- `curl`: GET only, with `-s -S -L -k -f -i -I`, `-m/--max-time`, `--connect-timeout`, `--retry*`, `-w/--write-out`
+  (no leading `@`, no `%output`) and `-o/--output /dev/null`; a literal `http(s)` URL or host. Data, upload, header,
+  config, trace and every other output option refuse.
+- `echo`: operands after any leading `-n/-e/-E` cluster are text, never options. `$?` and `${PIPESTATUS[N]}` are the
+  only expansions the lexer treats as inert; every other `$`, backtick or substitution still refuses.
+- `grep`: `-A/-B/-C/-m N` (also joined and `--max-count=N`), `-I`, and an unquoted glob after
+  `--include=`/`--exclude=`.
+- `find`: name/path predicates, depth limits, `-type`, `-print`, `-prune` and boolean connectives. `-exec*`, `-ok*`,
+  `-delete`, `-fprint*` and `-fls` refuse.
+- `cd` may be followed by `;` or a newline when no command in the text writes a file (a redirect other than to
+  `/dev/null`, `cp`/`rsync`/`install`, or an index change); `cd dir 2>/dev/null` is accepted. `&`, `|` after a `cd` still refuse.
+  A redirect to `/dev/null` writes no file.
+- `cut`, `which`, `tr`, `strings`, `sleep`, `lsof`, `nc -z`, `docker ps|info|version`, and `--version`/`--help`/`version`
+  probes of `node`, `npm`, `yarn`, `pnpm`, `dotnet`, `docker`, `cratis` and `screenplay`, each with a fixed option shape.
+- `cratis screenplay validate` and `cratis render ... --check` (dry run). `cratis render` without `--check` and
+  `cratis screenplay export` are not admitted.
+
+`gh` (apart from the literal publish shape above), `ag`, `sort`, `uniq`, `jq`, `yq`, `less`, `more`, `stat`,
+`file`, `diff`, `cmp`, checksum tools, `realpath`, `dirname`, `basename` and `type`
 are not on this list: their option surfaces are deliberately not analysed here.
 
 Assignment prefixes and assignment-only commands are not allowlisted. Neither are wrappers,
@@ -841,7 +863,23 @@ the managed gates running unchanged.
 **Gated** (`Stop`, exit 2): Debug build, specs, Release
 build (with `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`, so the proxy generator does not
 re-run and touch already-correct generated files), frontend lint / compile / compile-specs /
-test.
+test, and Screenplay executable validation (including Cratis target admission in model-only installs).
+
+`screenplay-validate` runs `cratis screenplay validate --executable` once per affected model when
+`cratis` is on `PATH`. If `.cratis/ai.json` lists the `cratis/modeling/screenplay-stage` profile or a
+child profile, the gate also passes `--target cratis` to check target admission without rendering
+files. It validates a persisted Screenplay workspace as a folder so the CLI can use the workspace's
+application name. Otherwise it passes `--name` with a C# identifier derived from the model folder.
+
+The gate uses the configured `mcpServers.screenplay.root` from `.cratis/ai.json`
+for changes beneath it, otherwise the closest ancestor with `application.play`, otherwise the
+changed file's directory. When not using a persisted workspace for target admission, it validates
+`application.play` or the single changed file at the model root if it is the only `.play` source
+outside excluded directories. The CLI follows the entry point's imports; scope import globs to
+model sources. If there is no single entry point, the gate reports folder validation. Folder
+validation is unverified if it would pick up `.play` files in scratch, managed, or build directories.
+For a model without persisted identities, add an `application.play` entry point in that case.
+Missing model roots and roots with no remaining model sources are skipped.
 
 ## Configuration is data, not code
 
@@ -873,8 +911,8 @@ override that does state `requires` replaces it whole, so list `packageScripts` 
 command needs them.
 
 Every shipped gate ignores the managed corpus and adapter trees (`.cratis/**`, `.pi/**`,
-`.claude/**`) through `excludeChanged`, so a `cratis ai update` never runs a repository's application
-gates. A repository whose own source lives there, like this corpus, restates `excludeChanged` for the
+`.claude/**`) and the agent scratch folder (`.ai-work/**`) through `excludeChanged`, so a `cratis ai
+update` or a scratch render never runs a repository's application gates. A repository whose own source lives there, like this corpus, restates `excludeChanged` for the
 gates it needs in `.cratis/ai/quality-gates.project.json`.
 
 **No shipped gate names a product's file.** A default that did would activate in exactly one

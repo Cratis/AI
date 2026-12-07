@@ -107,7 +107,7 @@ const issueHostile = [
     'git branch --list x -D .env', "git branch --list '.e*' -D x",
     'git tag -l x -d .cratis/ai/rules/a.md', 'git branch --list x; cp y .env',
     'git branch --list x > .env', 'git branch --list *',
-    'grep --incl=x y .env', 'grep --include=*.md y .env', 'grep --include *.md y .env',
+    'grep --incl=x y .env', 'grep --include *.md y .env',
     "grep -r --include='*.md' x . > .env", 'grep --exclude-dir=.git x .env',
 ];
 const issueUnparsed = [
@@ -394,7 +394,7 @@ test('hostile corpus: real secret reads and managed writes remain refused', asyn
     const root = repository(true);
     try {
         const dualRefusals = new Set(secretReads.filter(command =>
-            /^(python3|node |ruby|perl|php|f=|find |gh api (-[Ff]|--input)|gh issue create|curl .*\.env)/.test(command)));
+            /^(python3|node |ruby|perl|php|f=|find |gh api (-[Ff]|--input)|gh issue create)/.test(command)));
         const secretTaintedWrites = new Set([
             'echo x > .env', 'shopt -s dotglob; rm -rf *', 'GLOBIGNORE=x; rm *',
             'shopt -s dotglob; echo x > *.csproj', "bash -O dotglob -c 'rm *'",

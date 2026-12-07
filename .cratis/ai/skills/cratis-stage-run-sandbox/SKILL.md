@@ -21,7 +21,7 @@ The sandbox uses CLI and HTTP, not an application SDK.
 
 ## When to use it
 
-| Need | Use |
+| Need | Use (profile `cratis/stage`) |
 | --- | --- |
 | See the model behave: click its screens, send one command, read the result | `cratis run` (the default path below) |
 | Execute the model's own specifications as a suite | A specification run in a session, or the standalone runner (see Specifications and journeys) |
@@ -29,7 +29,7 @@ The sandbox uses CLI and HTTP, not an application SDK.
 | Decide whether a model is accepted | `cratis-screenplay-accept-model` |
 | Generate application files | `cratis-stage-render-slice` |
 | Run the model for real users without rendering | [Published mode and export](references/published-mode.md) |
-| Prove a built application | `cratis-platform-deliver-slice` or `cratis-platform-diagnose-slice` |
+| Prove a built application | `cratis-platform-deliver-slice` (profile `cratis/application`) or `cratis-platform-diagnose-slice` (profile `cratis/application`) |
 | The model declares `authentication` or `onboarding` | Still `cratis run`; read `cratis-onboarding-runtime` first |
 
 ## How a session behaves
@@ -90,13 +90,13 @@ result first. Names here are illustrative: scheduling a delivery should make it 
   uses packages beyond the shipped `core`, `scene.web`, `Cratis.Components`, `PrimeReact` and
   `Cratis.Blueprint.Default`; `--packages` holds one browser-build folder per package (default: the set's
   folder). An unapproved package is refused (`CLI-RENDER-007`) before Docker starts.
-- `-e|--environment <NAME>` - settings and secrets for `authentication`, `onboarding` or extensions. Precedence: option, `CRATIS_ENVIRONMENT`, selected environment, then `development`. See `cratis-environments-and-secrets`.
+- `-e|--environment <NAME>` - settings and secrets for `authentication`, `onboarding` or extensions. Precedence: option, `CRATIS_ENVIRONMENT`, selected environment, then `development`. See `cratis-environments-and-secrets` (profile `cratis/cli`).
 - `--auth-port <PORT>` (default 8080), `--lobby-port <PORT>` (default 8081), `--authproxy-tag <TAG>`,
   `--ante-tag <TAG>` - the AuthProxy and onboarding lobby stack started for `authentication` and `onboarding`
-  models; the AuthProxy address is then the one to open. See `cratis-onboarding-runtime`.
+  models; the AuthProxy address is then the one to open. See `cratis-onboarding-runtime` (profile `cratis/stage`).
 - Extensions - every `extension` must be pinned in `screenplay.lock` and its publisher allowed in
   `.cratis/extensions.json`; missing settings or secrets exit `5` naming keys, never values. List them first
-  with `cratis config --requires <model>`. See `cratis-screenplay-author-extension`.
+  with `cratis config --requires <model>`. See `cratis-screenplay-author-extension` (profile `cratis/screenplay`).
 - Model assets - files in `assets/` beside the model sources are served at `/assets/<path>`.
 
 ### Output and exit codes

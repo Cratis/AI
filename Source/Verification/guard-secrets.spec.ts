@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -2881,5 +2881,26 @@ test('process descriptor links name the command being checked, while process dir
         ], {}, { cwd: directory });
     } finally {
         rmSync(directory, { recursive: true, force: true });
+    }
+});
+
+test('a star over a project or markup suffix gives the same verdict as the literal name, decided by the real matches', () => {
+    const tokens = realpathSync(mkdtempSync(join(tmpdir(), 'cratis-suffix-glob-tokens-')));
+    const clean = realpathSync(mkdtempSync(join(tmpdir(), 'cratis-suffix-glob-clean-')));
+    try {
+        for (const name of ['token.xml', 'access-token.props', 'app.csproj']) writeFileSync(join(tokens, name), 'dummy');
+        for (const name of ['app.csproj', 'notes.xml', 'build.props']) writeFileSync(join(clean, name), 'dummy');
+        assertVerdicts(
+            ['cat token.xml', 'cat *.xml', 'cat ./*.xml', 'head -5 *.xml', 'grep -h x *.xml', 'ls; cat *.xml', 'cat *.props', 'ls; cat *.props', 'ls; cat tok*.xml']
+                .map(command => [BLOCK, command] as [string, string]), {}, { cwd: tokens });
+        assertVerdicts([
+            ...['cat *.xml', 'cat ./*.xml', 'head -5 *.xml', 'grep -h x *.xml', 'ls; cat *.csproj', 'ls; cat *.props']
+                .map(command => [ALLOW, command] as [string, string]),
+            ...['cat token.xml', 'ls; cat tok*.xml', 'ls; cat *.json', 'ls; cat *.xml.pem', 'ls\ncat *.csproj']
+                .map(command => [BLOCK, command] as [string, string]),
+        ], {}, { cwd: clean });
+    } finally {
+        rmSync(tokens, { recursive: true, force: true });
+        rmSync(clean, { recursive: true, force: true });
     }
 });

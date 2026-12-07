@@ -1603,7 +1603,8 @@
         "cratis/application/csharp",
         "cratis/arc/csharp",
         "cratis/chronicle/csharp",
-        "cratis/modeling/screenplay-stage"
+        "cratis/screenplay",
+        "cratis/stage"
       ],
       "availableTargets": [
         "cratis-arc-connect-storage",
@@ -1632,7 +1633,8 @@
       "composes": [
         "cratis/application/elixir",
         "cratis/chronicle/elixir",
-        "cratis/modeling/screenplay-stage"
+        "cratis/screenplay",
+        "cratis/stage"
       ],
       "availableTargets": [
         "cratis-arc-connect-storage",
@@ -1668,7 +1670,8 @@
         "cratis/application/java",
         "cratis/arc/java",
         "cratis/chronicle/java",
-        "cratis/modeling/screenplay-stage"
+        "cratis/screenplay",
+        "cratis/stage"
       ],
       "availableTargets": [
         "cratis-arc-connect-storage",
@@ -1704,7 +1707,8 @@
         "cratis/application/kotlin",
         "cratis/arc/kotlin",
         "cratis/chronicle/kotlin",
-        "cratis/modeling/screenplay-stage"
+        "cratis/screenplay",
+        "cratis/stage"
       ],
       "availableTargets": [
         "cratis-arc-connect-storage",
@@ -1740,7 +1744,8 @@
         "cratis/application/typescript",
         "cratis/arc/typescript",
         "cratis/chronicle/typescript",
-        "cratis/modeling/screenplay-stage"
+        "cratis/screenplay",
+        "cratis/stage"
       ],
       "availableTargets": [
         "cratis-arc-connect-storage",
@@ -2052,17 +2057,20 @@
     },
     {
       "id": "cratis/modeling/screenplay-stage",
-      "composes": [
-        "cratis/screenplay",
-        "cratis/stage"
-      ],
+      "composes": [],
+      "agents": [],
       "availableTargets": [
-        "cratis-event-model-diagram",
         "cratis-modeling-design-event-model",
         "cratis-modeling-discover-timeline",
         "cratis-modeling-review-event-model",
         "cratis-modeling-trace-existing-behavior",
-        "cratis-onboarding-runtime"
+        "cratis-screenplay-accept-model",
+        "cratis-screenplay-declare-slice",
+        "cratis-screenplay-edit-workspace",
+        "cratis-screenplay-model-interaction",
+        "cratis-screenplay-onboard-workspace",
+        "cratis-screenplay-specify-outcome",
+        "cratis-stage-run-sandbox"
       ],
       "languages": [
         "language-agnostic"

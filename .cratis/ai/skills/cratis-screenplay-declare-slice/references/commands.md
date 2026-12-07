@@ -25,13 +25,13 @@ A `command` lives in a `StateChange` slice. A slice may hold several commands wh
 | --- | --- |
 | property lines | The caller's input. |
 | `reads <ReadModel> …` | State the decision consults. |
-| `available …` | Whether the command is offered at all; see the `cratis-screenplay-availability` skill. |
+| `available …` | Whether the command is offered at all; see the `cratis-screenplay-availability` (profile `cratis/screenplay`) skill. |
 | `authorize <policy expression>` | Who may call it. |
 | `validate` | Property rules and whole-command `require` conditions. |
 | `produces …` | The facts recorded on acceptance. |
 | `returns …` | The response. |
 | `concurrency` | The scope checked when the events are appended. |
-| `stream …` | The stream the events are appended to; see the `cratis-screenplay-streams-and-consistency` skill. |
+| `stream …` | The stream the events are appended to; see the `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) skill. |
 | `calendar …` | The time zone `today` and `now` are read in. |
 | `handler` | Computes whole event payloads, or chooses from a declared set of possible events. |
 | `description`, `documentation`, `file` | Text and navigation. |
@@ -74,7 +74,7 @@ A view a command reads has exactly one admitted shape, because the guard watches
 - It handles a finite, non-empty set of events, each named in an explicit `from <Event>`.
 - It declares removal: `remove with <Event>`.
 
-Never key such a view by a payload property (`from <Event> key <property>`), not even when the payload value happens to equal the identity the command addresses. A payload key, a join, a reducer, `children`, `every`/`all`, a composite, generated, optional or collection key, a named source or stream, a singleton view or a missing `remove with` is refused (`PLAY0781`, error, with the reason). There is no advisory or unguarded fallback. When the rule needs facts from another history, do not bend the view. Move the decision to the history that owns the state, give each scarce thing its own identity and claim it with a uniqueness constraint, or accept and compensate with the business's agreement. The `cratis-screenplay-streams-and-consistency` skill owns the refusal reasons and these alternatives.
+Never key such a view by a payload property (`from <Event> key <property>`), not even when the payload value happens to equal the identity the command addresses. A payload key, a join, a reducer, `children`, `every`/`all`, a composite, generated, optional or collection key, a named source or stream, a singleton view or a missing `remove with` is refused (`PLAY0781`, error, with the reason). There is no advisory or unguarded fallback. When the rule needs facts from another history, do not bend the view. Move the decision to the history that owns the state, give each scarce thing its own identity and claim it with a uniqueness constraint, or accept and compensate with the business's agreement. The `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) skill owns the refusal reasons and these alternatives.
 
 For state that exists only so that commands can decide, declare the read model `passive` on its own line inside the declaration.
 
@@ -154,7 +154,7 @@ A specification fixes the clock with `given clock` and the zone with `given time
 | `produces <Event>` with a mapping block | The default. The event is declared separately in the slice. |
 | `produces event <Name>` with typed mappings | The event has no other producer; this declares it inline and appends to the command's identifier. |
 | `produces when <condition>` with the event and its block indented beneath | The fact is recorded only when the condition holds. Several conditional productions are evaluated independently; when none holds the command is accepted and records nothing. |
-| `produces operation <Name>` | The command performs declared external work; see the `cratis-screenplay-model-automation` skill. |
+| `produces operation <Name>` | The command performs declared external work; see the `cratis-screenplay-model-automation` (profile `cratis/screenplay`) skill. |
 
 ```play
 produces PermitIssued
@@ -252,7 +252,7 @@ command ExtendPermit
 
 **Variable output.** Put `may produce` first in `handler` instead of `produces`. List each allowed event identity once, with a destination and optional `stream` and `tag` lines. `for <property>` selects a required scalar command property (only the identifier may be generated). `for one of <collection>` requires a non-generated required collection and the body must return a destination in that collection. Omit `for` only with exactly one identifier. A provider can return an empty batch, reorder events or repeat an allowed event, supplying whole payloads. It cannot return an undeclared event or choose a destination outside the declared rule (`PLAY0822`/`PLAY0823` for invalid declarations). Use pending `implementation` here too when the body is not ready.
 
-**Execution and Stage admission.** Validate the model root with `screenplay <folder> --warnaserror`; run `screenplay test <folder>` separately. The standalone runner can prove refusals that occur before the body; reaching the body is Unsupported (`ImplementationBody`), with no append, not a passing spec. Stage refuses pending and foreign-language handlers (`STAGE-IMPL-002`); its attached handler path is C# and fixed-output. Stage still checks declarative destinations and restrictions on any supplied mappings (for example, unsupported occurrence sources), even though the handler supplies the payload. Do not assume reference binding proves Stage admission. For body APIs and target checks use the target skill, such as `cratis-stage-render-slice`.
+**Execution and Stage admission.** Validate the model root with `screenplay <folder> --warnaserror`; run `screenplay test <folder>` separately. The standalone runner can prove refusals that occur before the body; reaching the body is Unsupported (`ImplementationBody`), with no append, not a passing spec. Stage refuses pending and foreign-language handlers (`STAGE-IMPL-002`); its attached handler path is C# and fixed-output. Stage still checks declarative destinations and restrictions on any supplied mappings (for example, unsupported occurrence sources), even though the handler supplies the payload. Do not assume reference binding proves Stage admission. For body APIs and target checks use the target skill, such as `cratis-stage-render-slice` (profile `cratis/stage`).
 
 ## Execution order and outcomes
 

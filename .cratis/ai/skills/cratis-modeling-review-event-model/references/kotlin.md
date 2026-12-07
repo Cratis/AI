@@ -25,4 +25,4 @@ This SDK has no check that compares declared artifacts with the store before reg
 
 ## Decision reads
 
-The Kotlin Arc backend does not guard a command's reads. A read is a guard only when the append carries a concurrency scope or a kernel constraint covers the rule (`cratis-chronicle-protect-decision`, `cratis-chronicle-constrain-append`).
+The Kotlin Arc backend does not guard a command's reads. A read is a guard only when the append carries a concurrency scope or a kernel constraint covers the rule (`cratis-chronicle-protect-decision` (profile `cratis/application`), `cratis-chronicle-constrain-append` (profile `cratis/application`)).

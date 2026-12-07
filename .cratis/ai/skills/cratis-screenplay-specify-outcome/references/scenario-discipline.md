@@ -88,7 +88,7 @@ Do not write a specification for a technical guarantee. It says nothing about th
 | --- | --- |
 | A missing required value, or a value of the wrong type | Values are typed and a step without a required property does not bind. No rule decides anything |
 | Two generated identifiers that collide | The scenario pins every generated value, so a collision is something you would construct, not a rule |
-| The same request delivered twice, or retried after a timeout | A specification performs one action. Prove once-only handling with `cratis-specifications-exercise-backend` when the owner needs that promise |
+| The same request delivered twice, or retried after a timeout | A specification performs one action. Prove once-only handling with `cratis-specifications-exercise-backend` (profile `cratis/application`) when the owner needs that promise |
 | Two callers racing | The same: one action, in memory |
 | A store, network or process failure | The reference runner starts none of them |
 

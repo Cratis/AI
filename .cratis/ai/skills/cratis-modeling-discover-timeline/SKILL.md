@@ -39,13 +39,15 @@ fact becomes in code is decided later, through `cratis-modeling-design-event-mod
 
 ## Choose the starting point
 
+For vague or disputed intent, discover the timeline here. A complete written spec goes straight to `cratis-modeling-design-event-model`, without another owner-confirmation round or lens sweep.
+
 | You have | Do |
 |---|---|
 | A request, a story or a person who does the work | Follow the default path below. |
 | Several people whose accounts differ | Workshop intake from the group and document intake reference, then the default path. |
 | A tender, policy or requirements package | Document intake: build a fact ledger (same reference). |
 | Code or a running system that already does it | `cratis-modeling-trace-existing-behavior`. Bring disputed intent back here. |
-| A recording of the application in use | `cratis-screenplay-recover-intent` (needs the Screenplay CLI). |
+| A recording of the application in use | `cratis-screenplay-recover-intent` (profile `cratis/screenplay`) (needs the Screenplay CLI). |
 | A model on Miro, in Event Modeling JSON or in `.play` files | Import it into Studio (see Import in the catalog). Read it back to the owner as a timeline: an import does not confirm anything. |
 | An owner who would rather talk it through with an agent in Studio | Guided modeling or modeling by voice (see Agents in the catalog). Read the result back as a timeline. |
 | A timeline the owner has already confirmed | `cratis-modeling-design-event-model`. |
@@ -270,7 +272,7 @@ Off the default path; use them once a model exists.
   (`cratis-screenplay-edit-workspace`).
 - **Canvas sticky notes:** Screenplay `sticky note on` personas, event sources, given contexts or seed
   data, coloured yellow, pink, green or blue (`cratis-screenplay-edit-workspace`). Studio has the same
-  notes on those canvases and on constraints, with MCP tools (`cratis-studio-mcp-safety-guidance`).
+  notes on those canvases and on constraints, with MCP tools (`cratis-studio-mcp-safety-guidance`, profile `cratis/studio`).
 
 ## References
 

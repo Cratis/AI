@@ -18,4 +18,4 @@ paths:
 - Watch the run by event and exact head SHA, and before claiming shipment verify that the release or tag exists and contains the commit, because a batched release need not tag that merge.
 - In writeback automation, verify with the strictest consumer configuration, recover a rejected push by fetching and merging (never rebase or force), and never put skip tokens in titles or commits.
 
-Runner routing, caching, scheduling and publish queues: `cratis-ci-pipeline-performance`. Verifying a change and watching its run: `cratis-engineering-ci-gates`. Both are in `cratis/engineering/core`.
+Runner routing, caching, scheduling and publish queues: `cratis-ci-pipeline-performance`. Verifying a change and watching its run: `cratis-engineering-ci-gates`. Both are in profile `cratis/engineering/core`.

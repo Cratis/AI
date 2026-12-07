@@ -180,4 +180,4 @@ Proposals require `expectedRevision` and `expectedCatalogRevision`. All accept `
 - `cratis-screenplay-declare-slice` — the language for the declarations you edit.
 - `cratis-screenplay-onboard-workspace` — create a workspace and connect the MCP server.
 - `cratis-screenplay-accept-model` — review changed behavior and the release baseline.
-- `cratis-screenplay-streams-and-consistency` — event generations and evolution.
+- `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) — event generations and evolution.

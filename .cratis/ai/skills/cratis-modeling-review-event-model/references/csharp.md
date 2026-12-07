@@ -37,4 +37,4 @@ With Arc and Chronicle, Arc read protection guards a command's eligible read-mod
 - **Advisory reads.** `[Unprotected]` on a command disables protection for it. On a read-model type or a parameter it makes that read advisory. On a method it covers only the reads in that method's body.
 - **`[ProtectedDecision]`** opts a command into protected decision reads in every mode. Its `DecisionRead<T>` reads stay guarded under `Measure` and `Off`, whether declared or reached through the cap.
 
-Report an unguarded read only after checking the mode in effect, the cap and these markers. A read that guards the right key and the events that change the decision is not a defect because it uses a read model. Declaring guards is covered by `cratis-chronicle-protect-decision`.
+Report an unguarded read only after checking the mode in effect, the cap and these markers. A read that guards the right key and the events that change the decision is not a defect because it uses a read model. Declaring guards is covered by `cratis-chronicle-protect-decision` (profile `cratis/application`).

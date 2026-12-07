@@ -13,7 +13,7 @@ A fact is something that happened in the domain and that the domain would still 
 - **Non-answers:** `Pending`, "could not decide", "nothing was judged". The previous fact stands; a later attempt answers.
 - **Retry policy:** how often something was tried and when to try again belongs to the retrying process.
 
-Progress that is not a fact is never appended; it stays with what already owns it. Redelivery and retry of a failed reaction belong to the reaction's observer (`cratis-chronicle-react-to-fact`). Provider work before commit belongs inside the command (`cratis-arc-declare-operation`). Work that is still open is a view over the facts that opened and closed it, not an event per attempt. When the lifecycle itself is a sequence of domain facts, record those facts and nothing between them. Exception: a team that has deliberately chosen Orleans keeps long-running progress in a durable job (`cratis-orleans-jobs`).
+Progress that is not a fact is never appended; it stays with what already owns it. Redelivery and retry of a failed reaction belong to the reaction's observer (`cratis-chronicle-react-to-fact`, profile `cratis/application`). Provider work before commit belongs inside the command (`cratis-arc-declare-operation`, profile `cratis/application`). Work that is still open is a view over the facts that opened and closed it, not an event per attempt. When the lifecycle itself is a sequence of domain facts, record those facts and nothing between them. Exception: a team that has deliberately chosen Orleans keeps long-running progress in a durable job (`cratis-orleans-jobs`, profile `cratis/engineering/csharp`).
 
 ## Repeats from observation commands
 
@@ -21,7 +21,7 @@ An observation command takes input from outside the model's own decisions: a web
 
 - The command compares the observation with what the stream already says and appends nothing when they agree. An observation command that always appends is a defect.
 - It compares each fact separately, so a change in one value does not re-record the others.
-- It compares against something that cannot lag: the stream's own committed facts or a decision read that reflects them (`cratis-chronicle-protect-decision`). A materialized view trails the log, so a comparison against it is bypassed while the view is rebuilding or behind. A stale comparison may cost one extra event; it must never drop a change.
+- It compares against something that cannot lag: the stream's own committed facts or a decision read that reflects them (`cratis-chronicle-protect-decision`, profile `cratis/application`). A materialized view trails the log, so a comparison against it is bypassed while the view is rebuilding or behind. A stale comparison may cost one extra event; it must never drop a change.
 - Expect two specifications per observation command: the same observation twice appends nothing, and a changed observation appends exactly the changed fact.
 
 ## Change names that do not change
@@ -30,7 +30,7 @@ An observation command takes input from outside the model's own decisions: a web
 
 ## Counters need clean transitions
 
-Increment, decrement and count mappings know the event, not the item's previous state. An "enrolled" event for an attendee already enrolled, or a "cancelled" event for one already cancelled, drifts the counter permanently, and every rebuild reproduces the drift. The command that appends a lifecycle event must refuse a non-transition and append nothing (`cratis-chronicle-project-view`). To check, fold one stream's events with the counter's mapping and compare the result with the state it is meant to summarize; any difference means the events are not clean transitions.
+Increment, decrement and count mappings know the event, not the item's previous state. An "enrolled" event for an attendee already enrolled, or a "cancelled" event for one already cancelled, drifts the counter permanently, and every rebuild reproduces the drift. The command that appends a lifecycle event must refuse a non-transition and append nothing (`cratis-chronicle-project-view`, profile `cratis/application`). To check, fold one stream's events with the counter's mapping and compare the result with the state it is meant to summarize; any difference means the events are not clean transitions.
 
 ## Measure the log
 

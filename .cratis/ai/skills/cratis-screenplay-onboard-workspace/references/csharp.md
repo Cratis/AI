@@ -20,7 +20,7 @@ The CLI and the MCP server are the default way to compile, check and change a mo
 dotnet add package Cratis.Screenplay
 ```
 
-Everything on this page works on **syntax**: what the documents say, with names resolved. It does not produce the executable semantic model, run specifications or read implementation attachments. For those open the model root as described in `cratis-screenplay-handoff-slice`, and use `cratis-screenplay-accept-model` for the acceptance gate.
+Everything on this page works on **syntax**: what the documents say, with names resolved. It does not produce the executable semantic model, run specifications or read implementation attachments. For those open the model root as described in `cratis-screenplay-handoff-slice` (profile `cratis/screenplay`), and use `cratis-screenplay-accept-model` for the acceptance gate.
 
 ## Compile source text
 
@@ -175,7 +175,7 @@ var compiler = new ScreenplayCompiler(new ScreenplayLanguageRegistry(
 - **Inline language:** the tagged body is kept as opaque text in the tree. Registering a tag supplies no implementation and makes nothing executable.
 - **Trigger:** lets `when <Name>` in a reaction resolve to a signal your host raises. A registered trigger wins over a built-in of the same name.
 - **`Values`:** with a list, a reaction may select only those values. With an empty list, the trigger carries nothing and any selection is reported. With `Values` omitted (the bare name form), selections are not checked.
-- Registration gives the compiler a name and an optional shape, not a producer. When the model's readers need to know what the signal means or carries, declare a `trigger` in the model instead (see `cratis-screenplay-model-automation`).
+- Registration gives the compiler a name and an optional shape, not a producer. When the model's readers need to know what the signal means or carries, declare a `trigger` in the model instead (see `cratis-screenplay-model-automation` (profile `cratis/screenplay`)).
 - Construct keywords such as `projection` and `command` are fixed; a registry cannot add one.
 
 The registry applies only to that compiler instance. The CLI and the MCP server use the default registry.

@@ -1758,10 +1758,10 @@ function path_probe(a, probe,    path_parts, probe_parts, n, m, k, tail) {
 }
 # Resolve only one star between literal path fragments against the filesystem.
 # The fixed probe receives those fragments as quoted positional arguments: no input is evaluated as code.
-# Recognize only && chains with one reader and literal read-only Git metadata.
+# Recognize only && or ; chains with one reader, plain ls listings and literal read-only Git metadata.
 # Quoted regex/format text is opaque data; expansions and other shell syntax fail
 # closed. The semantic command index binds a probe to that reader, not a later one.
-function probe_read_chain(text, prior,    i, c, q, normal, n, k, readers, reader_index, clause, parts) {
+function probe_read_chain(text, prior,    i, c, q, normal, n, k, readers, reader_index, clause, parts, semicolon) {
     for (i = 1; i <= length(text); i++) {
         c = substr(text, i, 1)
         if (c ~ /[\001-\010\012-\037\177]/) return 0
@@ -1770,7 +1770,8 @@ function probe_read_chain(text, prior,    i, c, q, normal, n, k, readers, reader
         if (q == "\"") { if (c == q) q = ""; continue }
         if (c == "\047" || c == "\"") { q = c; normal = normal "Q"; continue }
         if (c == "&" && substr(text, i + 1, 1) == "&") { normal = normal "\034"; i++; continue }
-        if (c ~ /[;&|(){}<>]/) return 0
+        if (c == ";") { normal = normal "\034"; semicolon = 1; continue }
+        if (c ~ /[&|(){}<>]/) return 0
         normal = normal c
     }
     if (q != "") return 0
@@ -1781,6 +1782,9 @@ function probe_read_chain(text, prior,    i, c, q, normal, n, k, readers, reader
             glob_recursive = reader_may_recurse(PROBE_WORDS, PROBE_COUNT)
             readers++; reader_index = prior + k; continue
         }
+        if (clause ~ /^ls([ \t]+-[A-Za-z]+)*$/) continue
+        # Git metadata stays admitted only in an && chain; a ; chain may contain only readers and plain ls.
+        if (semicolon && clause ~ /^git[ \t]/) return 0
         if (clause ~ /^git[ \t]+diff([ \t]+(--cc|--stat|--check|--no-color))*$/) continue
         if (clause ~ /^git[ \t]+log([ \t]+(-[0-9]+|--format=[^ \t]+|--oneline|--no-color))*$/) continue
         if (clause ~ /^git[ \t]+(branch[ \t]+--show-current|rev-parse[ \t]+HEAD|status[ \t]+--short)$/) continue

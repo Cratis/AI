@@ -24,4 +24,4 @@ This SDK has no check that compares declared artifacts with the store before reg
 
 ## Decision reads
 
-The Go Arc backend guards decision reads only for a command registered with `commands.WithProtectedDecisions`. `commands.WithUnprotectedDecisions` marks a command's reads as advisory. A command with neither has no guarded reads, so a read there is a guard only when the append carries a concurrency scope or a kernel constraint covers the rule (`cratis-chronicle-protect-decision`, `cratis-chronicle-constrain-append`).
+The Go Arc backend guards decision reads only for a command registered with `commands.WithProtectedDecisions`. `commands.WithUnprotectedDecisions` marks a command's reads as advisory. A command with neither has no guarded reads, so a read there is a guard only when the append carries a concurrency scope or a kernel constraint covers the rule (`cratis-chronicle-protect-decision` (profile `cratis/application`), `cratis-chronicle-constrain-append` (profile `cratis/application`)).

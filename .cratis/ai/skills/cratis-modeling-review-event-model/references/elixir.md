@@ -29,4 +29,4 @@ An observer the store has but the code no longer declares is information only an
 
 ## Decision reads
 
-The Elixir Arc backend does not guard a command's reads. A read is a guard only when the append carries a concurrency scope or a kernel constraint covers the rule (`cratis-chronicle-protect-decision`, `cratis-chronicle-constrain-append`).
+The Elixir Arc backend does not guard a command's reads. A read is a guard only when the append carries a concurrency scope or a kernel constraint covers the rule (`cratis-chronicle-protect-decision` (profile `cratis/application`), `cratis-chronicle-constrain-append` (profile `cratis/application`)).

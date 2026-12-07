@@ -7,9 +7,9 @@ import { resolve } from 'node:path';
 import test from 'node:test';
 import { validateMcpServers } from './mcp-servers.ts';
 
-const profiles = new Set(['cratis/screenplay', 'cratis/codescene', 'cratis/playwright']);
+const profiles = new Set(['cratis/screenplay', 'cratis/modeling/screenplay-stage', 'cratis/codescene', 'cratis/playwright']);
 const server = {
-    id: 'screenplay', profiles: ['cratis/screenplay'], transport: 'stdio',
+    id: 'screenplay', profiles: ['cratis/screenplay', 'cratis/modeling/screenplay-stage'], transport: 'stdio',
     command: 'cratis', args: ['screenplay', 'mcp'],
     description: 'Safely author a Screenplay model.',
 };

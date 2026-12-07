@@ -1,4 +1,4 @@
-# Specify an accepted Screenplay handoff
+# Model-first delivery: Screenplay capabilities and limits
 
 ## Contents
 
@@ -14,7 +14,7 @@ Read this when the Screenplay opt-in applies. A Screenplay model can author less
 
 ## Skill order
 
-This file covers the Screenplay step. For the whole route (understand the business, shape the event model, capture it as a Screenplay, turn it into code, verify) and for which MCP server serves each step, read the `cratis-platform-build-application` skill.
+This file covers the Screenplay step. For the whole route (understand the business, shape the event model, capture it as a Screenplay, turn it into code, verify) and for which MCP server serves each step, read the `cratis-platform-build-application` (profile `cratis/application`) skill.
 
 Use the Screenplay skills (profile `cratis/screenplay`) in this order. Open the workspace (`cratis-screenplay-onboard-workspace` skill). Declare commands, facts, constraints and views (`cratis-screenplay-declare-slice` skill; its language map lists every construct with the skill that teaches it). For interactive work, bind the gesture, form or read (`cratis-screenplay-model-interaction` skill). For system work, model the local reaction (`cratis-screenplay-model-automation` skill) or the boundary translation (`cratis-screenplay-model-translation` skill) without inventing a screen. Specify the outcome (`cratis-screenplay-specify-outcome` skill), obtain acceptance for the exact revision (`cratis-screenplay-accept-model` skill), then hand off the slice (`cratis-screenplay-handoff-slice` skill). For changes, revise and recheck (`cratis-screenplay-edit-workspace` skill) before seeking acceptance again. With separate authorization, render with Stage (`cratis-stage-render-slice` skill, profile `cratis/stage`) or implement by hand (`cratis-platform-deliver-slice` skill, profile `cratis/application`).
 

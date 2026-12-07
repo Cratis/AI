@@ -7,15 +7,7 @@ license: LICENSE
 
 # Specify outcomes in Screenplay
 
-## Contents
-
-- What a specification is
-- When to use it
-- Default path: one success, one refusal, one view
-- Capability catalog
-- Off the default path
-- Avoid
-- Related skills
+Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`) or `cratis/application` (`cratis-specifications-*`).
 
 ## What a specification is
 

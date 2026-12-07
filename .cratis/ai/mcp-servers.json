@@ -3,7 +3,7 @@
   "servers": [
     {
       "id": "screenplay",
-      "profiles": ["cratis/screenplay"],
+      "profiles": ["cratis/screenplay", "cratis/modeling/screenplay-stage"],
       "transport": "stdio",
       "command": "cratis",
       "args": ["screenplay", "mcp"],

@@ -177,7 +177,7 @@ Gate fields:
 - `id`: stable identifier, shown in failures, used to match overrides.
 - `description`: one line, shown in the plan.
 - `changed`: repository-relative globs; at least one changed file must match.
-- `excludeChanged`: globs that never count as a relevant change. An override replaces the whole list, so restate every shipped entry you still need (build output, `node_modules`, and the `.cratis/**`, `.pi/**` and `.claude/**` trees). Drop the tree entries only when the repository's own source lives there.
+- `excludeChanged`: globs that never count as a relevant change. An override replaces the whole list, so restate every shipped entry you still need (build output, `node_modules`, the `.cratis/**`, `.pi/**` and `.claude/**` trees, and the agent scratch folder). Drop the tree entries only when the repository's own source lives there.
 - `requires.commands`: executables that must be on `PATH`.
 - `requires.paths`: literal repository-relative paths that must all exist.
 - `requires.packageScripts`: `package.json` scripts that must exist in the working directory. A `g:` script may live in the root `package.json` (Yarn workspaces).
@@ -192,10 +192,10 @@ Shipped gates, in order. The backend gates trigger on `.cs`, project and solutio
 - `backend-build-debug`: Debug build; regenerates Arc proxies where the project sets a proxy output path.
 - `backend-specs`: runs built Debug specs for each target framework of the selected solution (120-second deadline). Built executables run directly; only supported legacy VSTest projects use `dotnet test`. Needs Node.js. A selected suite with no passing specs or unverifiable counts fails, as does an unsupported runner or custom entry point; a solution with no test projects is a no-op. Use a repository-owned `command` for unsupported runners.
 - `backend-build-release`: Release build with `CratisProxiesSkip=true` and `CratisProxiesOutputPath` cleared; build only, not Release spec execution.
-- `frontend-lint`: `yarn lint:ci`. No script check guards it, so a package without `lint:ci` fails it; pin `workingDirectory` or override `command`.
+- `frontend-lint`: `yarn lint:ci`, when that script exists.
 - `frontend-compile`: `yarn g:compile`, when that script exists.
 - `frontend-compile-specs`: `yarn g:compile:specs`, when that script exists.
-- `frontend-specs`: `yarn test`, unguarded like `frontend-lint`.
+- `frontend-specs`: `yarn test`, when that script exists.
 
 Built-spec runner (`cratis-run-specs.sh`) options, for overrides that run already built suites:
 

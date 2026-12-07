@@ -74,6 +74,16 @@ describe('verify corpus', () => {
         });
     }
 
+    for (const [name, agents, failures] of [['an existing agent', ['reviewer'], 0], ['no agents', [], 0], ['an unknown agent', ['reveiwer'], 1]] as const) {
+        it(`checks a profile's agents list naming ${name}`, async () => {
+            const result = await failuresFor(files => {
+                files['.cratis/ai/profile-catalog.json'] = JSON.stringify({ publicProfiles: [{ id: 'cratis/application', availableTargets: ['demo-skill'], agents }] });
+                files['.cratis/ai/agents/reviewer.md'] = '# Reviewer\n';
+            });
+            assert.equal(result.length, failures, result.join('\n'));
+        });
+    }
+
     it('should accept an unpinned module and unlabelled authoring cases', async () => {
         assert.deepEqual(await failuresFor(files => {
             files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run `go get github.com/cratis/arc.go@latest`.');

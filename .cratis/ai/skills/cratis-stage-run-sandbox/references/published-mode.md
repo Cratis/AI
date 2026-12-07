@@ -12,7 +12,7 @@
 
 ## When to use it
 
-The sandbox is disposable: random event store, personas, tooling routes. Published mode is the opposite. It runs one immutable, versioned package of a model for real users, with durable storage and real sign-in, and without rendering an application. Choose `cratis render` (`cratis-stage-render-slice`) instead when the team wants to own application source code.
+The sandbox is disposable: random event store, personas, tooling routes. Published mode is the opposite. It runs one immutable, versioned package of a model for real users, with durable storage and real sign-in, and without rendering an application. Choose `cratis render` (`cratis-stage-render-slice`, profile `cratis/stage`) instead when the team wants to own application source code.
 
 A model can be published only when it passes the semantic admission that Stage applies on load, and at least one command or query requires a signed-in caller.
 
