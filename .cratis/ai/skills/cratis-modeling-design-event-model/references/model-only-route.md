@@ -209,6 +209,6 @@ Wait for `ready`; retain the reported `stageApi` and `container`. If startup ref
 
 ## Go deeper only when needed
 
-The model compiles to Arc commands and queries, Chronicle events and projections, and Components screens. To turn it into an application, continue with `cratis-stage-render-slice`, or `cratis-screenplay-handoff-slice` for a hand-built target.
+The model compiles to Arc commands and queries, Chronicle events and projections, and Components screens. To turn it into an application, continue with `cratis-stage-render-slice` (profile `cratis/stage`), or `cratis-screenplay-handoff-slice` (profile `cratis/screenplay` or any `cratis/application/*`) for a hand-built target.
 
 Where installed, use `cratis-screenplay-declare-slice` for additional constructs, streams and automation; `cratis-screenplay-model-interaction` for richer screens; `cratis-screenplay-specify-outcome` for more scenarios; and `cratis-stage-run-sandbox` for sandbox operations and capabilities.

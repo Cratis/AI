@@ -18,7 +18,7 @@ import { fakeChild, projectFixture, tool } from './pi-mcp-helpers.ts';
 
 const playwright = { id: 'playwright', profiles: ['cratis/playwright'], transport: 'stdio', command: 'npx', args: ['-y', '@playwright/mcp@0.0.83'], description: 'Browser' };
 const codescene = { id: 'codescene', profiles: ['cratis/codescene'], transport: 'stdio', command: 'cs-mcp', args: [] };
-const screenplay = { id: 'screenplay', profiles: ['cratis/screenplay'], transport: 'stdio', command: 'cratis', args: ['screenplay', 'mcp'] };
+const screenplay = { id: 'screenplay', profiles: ['cratis/screenplay', 'cratis/modeling/screenplay-stage'], transport: 'stdio', command: 'cratis', args: ['screenplay', 'mcp'] };
 
 function serversFixture(servers: unknown[], configuration: unknown = { profiles: ['cratis/playwright', 'cratis/codescene'] }, schemaVersion = '1.0', deferred = false) {
     const fixture = projectFixture(configuration, undefined, deferred ? [] : ['screenplay', 'playwright', 'codescene', 'a', 'a_b']);

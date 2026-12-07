@@ -24,4 +24,4 @@ Code, security and performance reviews share one report contract; keep it identi
 - Express these sections through a workflow's typed review envelope when one is required, without adding fields or a competing report.
 - Flag an uncited behavior change on a trust-boundary or wire surface as a blocker (`published-contracts`).
 
-Dispatching rounds and pausing the writer: `cratis-engineering-review-rounds`.
+Dispatching rounds and pausing the writer: `cratis-engineering-review-rounds` (profile `cratis/engineering/core`).

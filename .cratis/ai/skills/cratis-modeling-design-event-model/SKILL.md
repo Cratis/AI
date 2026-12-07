@@ -17,6 +17,8 @@ license: LICENSE
 
 An event model describes a system as slices of behavior along a timeline: what is asked for, the facts that become true, and what anyone can then see. Each slice is one behavior, small enough to discuss with the business, specify and deliver on its own. Support-desk names are illustrative.
 
+Code skills named below (`cratis-chronicle-*`, `cratis-platform-*`, `cratis-specifications-*`) are in profile `cratis/application`.
+
 ## How an event model works
 
 - **Facts.** An event is an immutable, past-tense business fact appended to one event source's history. The event source ID addresses that history like a primary key and travels with the event, not in its payload. A correction is a new fact; a new shape is a new generation.
@@ -33,7 +35,7 @@ Use it once actors, facts and decisions are agreed (a complete written spec coun
 - intent is disputed or unclear: `cratis-modeling-discover-timeline`;
 - you start from code or shipped behavior: `cratis-modeling-trace-existing-behavior` first;
 - a model or implementation needs a mistake review: `cratis-modeling-review-event-model`;
-- a decided model only needs a Mermaid drawing: `cratis-event-model-diagram`.
+- a decided model only needs a Mermaid drawing: `cratis-event-model-diagram` (profile `cratis/screenplay`).
 
 ## Default path
 
@@ -68,17 +70,17 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 ### Facts
 
 - **Past-tense name, one purpose** — `TicketOpened`, not `OpenTicket` (an intent) or `TicketUpdated` (a field write). Capture the business transition and its reason when it matters.
-- **Carry what was true then** — record values whose historical meaning matters (an accepted price, not a reference to today's price); derive presentation values in views.
+- **Carry what was true then** — record values whose historical meaning matters (an accepted price, not today's price); derive presentation values in views.
 - **No address in the payload** — the event source ID addresses the history; do not copy it into the fact.
-- **Required properties** — if absence means something different happened, that is a second fact (Stage also refuses optional event properties); never invent a value.
+- **Required properties** — if absence means something else happened, that is a second fact (Stage refuses optional event properties); never invent a value.
 - **Collections and shapes** — a fact can carry a list or a composite of a declared shape, such as the lines of an order.
-- **Event source type, stream type, stream ID** — name a kind of source or a named part of its story (a month, an onboarding) only when guards or observers need it; otherwise the defaults apply.
+- **Event source type, stream type, stream ID** — name a kind of source or a part of its story (a month, an onboarding) only when guards or observers need it.
 - **Private, public, foreign origin** — private by default; public only when another application consumes it; an event from another application names its origin.
-- **Generations** — a new shape of the same fact is a new generation with a migration; a new meaning is a new event type. A renamed type with stored facts keeps its previous identity, or handlers stop seeing those facts. Code-first only (Stage refuses evolved events). Code: `cratis-chronicle-evolve-event`.
+- **Generations** — a new shape of the same fact is a new generation with a migration; a new meaning is a new event type. A renamed type with stored facts keeps its previous identity, or handlers stop seeing them. Code-first only (Stage refuses evolved events). Code: `cratis-chronicle-evolve-event`.
 - **Tags** — labels stored with each append, for filtering and grouping by consumers: fixed values, or (code-first only) values taken from the command, its logic, its result or a shared provider.
 - **Data subject** — the person a fact is about; defaults to the event source. Code-first only: marking another property as the subject (a model refuses it on a fact with personal or subject-scoped secret values; make the person the event source).
-- **Personal and secret values** — classify the value concept: personal data (erasable per subject) or secret (encrypted, not erasable; keyed per subject by default, or per namespace or installation); both means personal. Address people by a random ID, never by personal data. Keep secrets out of read models (show a flag or a mask). Code: `cratis-chronicle-protect-personal-data`.
-- **Correcting history** — a business correction is a new compensating fact linked to the original. Revise a stored fact only to repair a recording mistake: it applies asynchronously, keeps the original (not erasure) and replays only replayable observers, so check the revised content and the replay before calling it repaired. Redact only content that must go. A shape change is a generation.
+- **Personal and secret values** — classify the value concept: personal data (erasable per subject) or secret (encrypted, not erasable; keyed per subject by default, or per namespace or installation); both means personal. Address people by a random ID, never personal data. Keep secrets out of read models (show a flag or mask). Code: `cratis-chronicle-protect-personal-data`.
+- **Correcting history** — a business correction is a new compensating fact linked to the original. Revise a stored fact only to repair a recording mistake: it applies asynchronously, keeps the original (not erasure) and replays only replayable observers, so check the content and replay before calling it repaired. Redact only content that must go. A shape change is a generation.
 - **Closing a scope** — when no more facts belong to an item or period (a settled invoice, a closed month), close its stream: later appends there are refused; reads and replay continue. Code-first only. Code: `cratis-chronicle-constrain-append`.
 - **Seed data** — reference or demo facts per event source, appended on connect unless already present; not a user action or a migration. Recording, correcting and seeding code: `cratis-chronicle-record-event`.
 
@@ -98,8 +100,8 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 
 - **View that may lag** — a materialized projection. The default for anything a person reads.
 - **UI that follows changes** — an observable query.
-- **Unique value or once-only fact** — a constraint: a unique value across event sources (one or several properties, shared by several event types, released by a later fact, case-insensitive, custom message) or one occurrence of an event type per source. Code-first only: keeping every value a source claimed, and scoping to a source type, stream type or stream. Code: `cratis-chronicle-constrain-append`.
-- **Rule over prior state while writers race** — a decision read folds decision state from facts and guards the append: a competing matching append makes it fail with nothing written. Code-first only: a concurrency scope narrowing or widening the guard (source, source type, stream type, stream ID, event types). Code: `cratis-chronicle-protect-decision`.
+- **Unique value or once-only fact** — a constraint: a unique value across event sources (one or several properties, shared by several event types, released by a later fact, case-insensitive, custom message) or one occurrence of an event type per source. Code-first only: keeping every claimed value, scoping to a source type, stream type or stream. Code: `cratis-chronicle-constrain-append`.
+- **Rule over prior state while writers race** — a decision read folds decision state from facts and guards the append: a competing matching append fails with nothing written. Code-first only: a concurrency scope narrowing or widening the guard (source, source type, stream type, stream ID, event types). Code: `cratis-chronicle-protect-decision`.
 - **Values that must agree on one screen** — views and instances of a view advance independently; project them into one instance, read once. After a write: `cratis-platform-deliver-slice`, `references/eventual-consistency.md`.
 - **Rule across two keys** (a course's capacity and a student's limit) — one decision read per key and one atomic append with a fact on each history that changes.
 - **Editing conflict** — guard with the version the person saw, not a fresh read that hides the intervening change. Code-first only.
@@ -137,7 +139,7 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 
 ### Long-running behavior
 
-- **Process over time** — Cratis has no saga, process manager or workflow building block for applications. Model a fact per step, reactions between them and a to-do list of open work. A wait for an approval, an answer or a deadline is an open to-do item: the approval, the answer or a recorded expiry is the fact that advances the process and, once projected, removes the item. The list nominates candidates; each command rechecks current state before acting. Code: `cratis-chronicle-react-to-fact`.
+- **Process over time** — Cratis has no saga or process manager for applications. Model a fact per step, reactions between them and a to-do list of open work. A wait (approval, answer, deadline) is an open to-do item; the approval, answer or recorded expiry is the fact that advances the process and, once projected, removes it. The list nominates candidates; each command rechecks current state. Code: `cratis-chronicle-react-to-fact`.
 - **Lifecycle status** — show where one item is as a status on its read model, projected from the facts. It never decides whether a command is allowed.
 - **Screenplay state machines and workflows** — tooling behavior, not an application design choice: [model-first](references/model-first.md) says what a model can state and what Stage renders. Prefer the process shape above.
 

@@ -133,13 +133,13 @@ Commands are in the Cratis CLI unless marked as the standalone Screenplay tool (
 - `cratis arc commands list` and `cratis arc queries list` with `--url <URL>`: list the commands and queries a running, trusted Arc application registers, with routes, from its discovery catalogs. Registration does not show that a route is called; never open protected catalogs to run them.
 - Embedded event-model explorer at `/.cratis/event-model/`, where your language reference says the SDK serves it: browse the model recovered at build time.
 - Model notes, through the MCP `list-model-notes` and `propose-model-notes` tools: anchor questions, tasks, review notes and issue links to a draft without changing its behavior (see `cratis-screenplay-edit-workspace`).
-- Stored events and observer state, as observed evidence: see `cratis-chronicle-cli-operations` or `cratis-chronicle-mcp-inspection`.
+- Stored events and observer state: see `cratis-chronicle-cli-operations` or `cratis-chronicle-mcp-inspection` (profile `cratis/cli` or `cratis/chronicle/mcp`).
 
 ## Hand-offs
 
 - Take disputed or unobserved intent to [timeline discovery](../cratis-modeling-discover-timeline/SKILL.md).
 - Take confirmed changes to [slice design](../cratis-modeling-design-event-model/SKILL.md).
-- A recording or a bounded walk of a running system: `cratis-screenplay-recover-intent`.
+- A recording or bounded walk of a live system: `cratis-screenplay-recover-intent` (profile `cratis/screenplay`).
 
 Read [provenance](references/provenance.md) when checking attribution.
 - To accept a recovered or compared model, use `cratis-screenplay-accept-model`.

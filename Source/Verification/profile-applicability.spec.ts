@@ -110,6 +110,9 @@ function offersSliceImplementation(profiles: string[]): boolean {
         sliceProfiles.some(root => profile === root || profile.startsWith(`${root}/`)));
 }
 
+/** The model-only profile deliberately installs no generic engineering skill. */
+const modelOnly = 'cratis/modeling/screenplay-stage';
+
 function purpose({ profiles, languages }: Selection, installed: string[]): string[] {
     const [profile] = profiles;
     const expected = startupRoots.has(profile) ? core
@@ -120,7 +123,7 @@ function purpose({ profiles, languages }: Selection, installed: string[]): strin
     const restored = restoredCapabilities.filter(({ profile, language }) => profiles.includes(profile) && languages.join() === language);
     const supportsStartup = !languages.length || languages.some(language => startupLanguages.has(language));
     return [
-        ...[...expected, ...reviewSkills, ...restored.flatMap(({ skills }) => skills)].filter(name => !has(name)).map(name => `missing ${name}`),
+        ...[...expected, ...(profile === modelOnly ? [] : reviewSkills), ...restored.flatMap(({ skills }) => skills)].filter(name => !has(name)).map(name => `missing ${name}`),
         ...(profile === eng && has(startup) ? [`unexpected ${startup}`] : []),
         ...(offersSliceImplementation(profiles) && !has(deliverSlice) ? [`missing ${deliverSlice}`] : []),
         ...(startupRoots.has(profile) && has(startup) !== supportsStartup ? [`${supportsStartup ? 'missing' : 'unexpected'} ${startup}`] : []),

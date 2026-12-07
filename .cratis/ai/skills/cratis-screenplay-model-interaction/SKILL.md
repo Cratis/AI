@@ -7,14 +7,7 @@ compatibility: Requires the Screenplay CLI.
 
 # Model screens, forms and interactions
 
-## Contents
-
-- What the UI layer is
-- When to use what
-- How it behaves
-- Default path
-- Capability catalog
-- References and hand-offs
+Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`), `cratis/stage` (`cratis-stage-*`) or `cratis/arc/react` (`cratis-arc-react-*`).
 
 ## What the UI layer is
 
@@ -190,5 +183,5 @@ Rules: [Localized strings](references/localized-strings.md).
 ## References and hand-offs
 
 - Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-- Command, query and read-model shape: `cratis-screenplay-declare-slice`. Audience gates: `cratis-screenplay-availability` (a module gate covers its forms, screens, commands and queries). Stage output: `cratis-stage-render-slice`. React implementation: `cratis-arc-react-bind-slice`.
+- Command, query and read-model shape: `cratis-screenplay-declare-slice`. Audience gates (a module gate covers its forms, screens, commands and queries): `cratis-screenplay-availability`. Stage output: `cratis-stage-render-slice`. React implementation: `cratis-arc-react-bind-slice`.
 - Read [provenance](references/provenance.md) when checking attribution.

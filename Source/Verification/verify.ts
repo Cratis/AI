@@ -12,7 +12,7 @@ import { nativeRouteProblems } from './native-routes.ts';
 import { validateMcpServers } from './mcp-servers.ts';
 import { pluginManifestPath, pluginManifestProblems } from './plugin-manifest.ts';
 import type { Profile } from './profile-closure.ts';
-import { profileLinkProblems } from './profile-links.ts';
+import { backtickedSkillProblems, leanProfileIds, profileLinkProblems } from './profile-links.ts';
 import { skillFrontmatterProblems } from './skill-paths.ts';
 import { danglingSkillReferences } from './skill-references.ts';
 import { brokenRelativeLinkProblems, referenceContentsProblems, skillBody, skillReferenceProblems, skillStructureProblems } from './skill-structure.ts';
@@ -25,7 +25,13 @@ export interface CorpusReport {
 
 interface Migration { product?: string; from?: number; to?: number }
 /** A catalog entry. `migration` marks an on-demand upgrade profile. */
-interface CatalogProfile extends Profile { description?: string; featured?: boolean; migration?: Migration }
+interface CatalogProfile extends Profile {
+    description?: string;
+    featured?: boolean;
+    migration?: Migration;
+    /** Agent file stems under `.cratis/ai/agents`. Omitted installs every agent, `[]` none; a composed profile adds its children's. */
+    agents?: string[];
+}
 interface Catalog { publicProfiles?: CatalogProfile[]; engineeringProfiles?: CatalogProfile[] }
 interface Manifest { profiles?: string[]; profileCatalog?: string; languages?: string[] }
 interface ProfileSelections { profiles: Profile[]; languages: string[] }
@@ -34,6 +40,10 @@ const corpusDirectory = '.cratis/ai';
 const evaluationDirectory = 'Evaluations/corpus-v2';
 const fixtureDirectory = 'Evaluations/conformance';
 const marketplacePaths = ['.claude-plugin/marketplace.json', '.cursor-plugin/marketplace.json', '.agents/plugins/marketplace.json', '.github/plugin/marketplace.json'];
+
+async function agentStems(path: string): Promise<string[]> {
+    return (await readdir(path).catch(() => [])).filter(name => name.endsWith('.md')).map(name => name.slice(0, -3)).sort();
+}
 
 async function directories(path: string): Promise<string[]> {
     try { return (await readdir(path, { withFileTypes: true })).filter(entry => entry.isDirectory() && !entry.name.startsWith('.')).map(entry => entry.name).sort(); } catch { return []; }
@@ -50,7 +60,7 @@ async function filesUnder(directory: string): Promise<string[]> {
 }
 
 /** What the static checks read once: the repository, its corpus and the skill directories the corpus holds. */
-interface Corpus { root: string; directory: string; skills: string[] }
+interface Corpus { root: string; directory: string; skills: string[]; agents: string[] }
 
 /** The corpus once its catalog is read, so later checks know which profiles exist. */
 interface ResolvedCorpus extends Corpus { profiles: string[] }
@@ -96,6 +106,16 @@ function unreachableSkillProblems(profiles: Profile[], skills: string[]): string
     return skills.filter(skill => !reachable.has(skill)).map(skill => `Skill '${skill}' is not reachable from any profile.`);
 }
 
+/** A profile's `agents` is a list of existing agent file stems, so a typo cannot silently install nothing. */
+function agentProblems(profiles: CatalogProfile[], agents: string[]): string[] {
+    const known = new Set(agents);
+    return profiles.flatMap(({ id, agents: named }) => {
+        if (named === undefined) return [];
+        if (!Array.isArray(named) || named.some(name => typeof name !== 'string')) return [`Profile '${id}' agents must be an array of agent file names.`];
+        return named.filter(name => !known.has(name)).map(name => `Profile '${id}' names agent '${name}', which has no file in ${corpusDirectory}/agents/${name}.md.`);
+    });
+}
+
 const migrationPrefix = 'cratis/migrate/';
 const migrationSkillPrefix = 'cratis-migrate-';
 const migrationId = /^cratis\/migrate\/([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-(\d+)-to-(\d+)$/;
@@ -136,7 +156,7 @@ function migrationProfileProblems(catalog: Catalog): string[] {
 }
 
 /** Manifest and catalog list the same profiles, every edge and target resolves, and every skill is installable. */
-export function catalogProblems(manifest: Manifest, catalog: Catalog, skills: string[]): string[] {
+export function catalogProblems(manifest: Manifest, catalog: Catalog, skills: string[], agents: string[]): string[] {
     const profiles = profilesOf(catalog);
     const ids = new Set(profiles.map(profile => profile.id));
     const known = new Set(skills);
@@ -146,6 +166,7 @@ export function catalogProblems(manifest: Manifest, catalog: Catalog, skills: st
         ...manifestProfileProblems(manifest, ids),
         ...profiles.flatMap(profile => profileEdgeProblems(profile, ids, known)),
         ...unreachableSkillProblems(profiles, skills),
+        ...agentProblems(profiles, agents),
         ...migrationProfileProblems(catalog),
     ];
 }
@@ -307,7 +328,7 @@ async function profileSelections(corpus: Corpus, failures: string[]): Promise<Pr
     const manifest = await readJson<Manifest>(corpus, `${corpusDirectory}/manifest.json`, failures);
     if (!manifest) return { profiles: [], languages: [] };
     const catalog = await readJson<Catalog>(corpus, `${corpusDirectory}/${manifest.profileCatalog ?? 'profile-catalog.json'}`, failures);
-    if (catalog) failures.push(...catalogProblems(manifest, catalog, corpus.skills));
+    if (catalog) failures.push(...catalogProblems(manifest, catalog, corpus.skills, corpus.agents));
     return { profiles: profilesOf(catalog), languages: manifest.languages ?? [] };
 }
 
@@ -335,7 +356,12 @@ async function packagedSkillProblems(directory: string, { profiles, languages }:
     const installed = new Map(await Promise.all(paths.filter(path => !path.endsWith('/verification.json') && !path.includes('/evals/')).map(async path => [
         relative(directory, path).replaceAll('\\', '/'), path.endsWith('.md') ? await readFile(path, 'utf8') : '',
     ] as const)));
-    return [...packageProblems(installed, retiredSkills), ...installedLinkProblems(installed), ...languageLinkProblems(installed), ...profileLinkProblems(installed, profiles, languages)];
+    const ruleNames = (await readdir(join(directory, 'rules')).catch(() => [])).filter(name => name.endsWith('.md'));
+    const rules = await Promise.all(ruleNames.map(async name => [`rules/${name}`, await readFile(join(directory, 'rules', name), 'utf8')] as const));
+    return [
+        ...packageProblems(installed, retiredSkills), ...installedLinkProblems(installed), ...languageLinkProblems(installed), ...profileLinkProblems(installed, profiles, languages),
+        ...backtickedSkillProblems(new Map([...installed, ...rules]), profiles, leanProfileIds),
+    ];
 }
 
 /** The one static check of the shipped corpus at `.cratis/ai`: no model, no network, no generated state. */
@@ -344,7 +370,7 @@ export async function verifyCorpus(root: string): Promise<CorpusReport> {
     const directory = join(root, corpusDirectory);
     if (!existsSync(directory)) return { failures: [`Corpus ${corpusDirectory} is missing.`], skills: 0, profiles: 0 };
 
-    const source: Corpus = { root, directory, skills: await directories(join(directory, 'skills')) };
+    const source: Corpus = { root, directory, skills: await directories(join(directory, 'skills')), agents: await agentStems(join(directory, 'agents')) };
     if (source.skills.length === 0) failures.push(`${corpusDirectory}/skills contains no skills.`);
     const selections = await profileSelections(source, failures);
     const corpus: ResolvedCorpus = { ...source, profiles: selections.profiles.map(profile => profile.id) };

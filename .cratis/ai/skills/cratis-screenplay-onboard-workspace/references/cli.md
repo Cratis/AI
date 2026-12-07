@@ -25,7 +25,7 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--filter <specification-address-or-id>`: select by exact case-sensitive specification, table or derived case address, or by a printed semantic ID.
   - `--format text|json`: choose JSON for programmatic specification results.
 - **Serve workspace tools over stdio:** `screenplay mcp [<root-directory>]`. Omit the root to bind on open; `--create-root <directory>` instead creates a folder at startup. Standalone startup with a configured root and extension package source can write lock/cache files. See Connect an MCP server in this skill.
-- **Pin and restore extension contracts:** `screenplay restore [<folder>]`. Restore before normal standalone model compilation. Taught by `cratis-screenplay-author-extension`.
+- **Pin and restore extension contracts:** `screenplay restore [<folder>]`. Restore before normal standalone model compilation. Taught by `cratis-screenplay-author-extension` (profile `cratis/screenplay`).
   - `--locked`: refuse missing pins instead of selecting packages; use in CI to enforce the committed lock. Do not combine with `--update`.
   - `--update`: resolve already-pinned references again when intentionally refreshing the lock.
   - `--source <directory>`: choose a package directory instead of `SCREENPLAY_EXTENSION_SOURCE`.
@@ -40,12 +40,12 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--format json|markdown|csv`: select the document or data format needed by the recipient.
   - `--controller-name <name>`: record the data controller's identity; it is not inferred.
   - `--controller-contact <contact>`: record contact details; they are not inferred.
-- **List environment keys without their values:** `screenplay environment [<file.play|folder>]`; choose `--format json` for automation rather than text. Taught by `cratis-screenplay-authentication-and-onboarding`.
+- **List environment keys without their values:** `screenplay environment [<file.play|folder>]`; choose `--format json` for automation rather than text. Taught by `cratis-screenplay-authentication-and-onboarding` (profile `cratis/screenplay`).
 - **Record reviewed event contracts as released:** `screenplay baseline admit <root>`. Taught by `cratis-screenplay-accept-model`.
   - `--release <label>`: label the admission for release traceability.
   - `--from-esm <file>`: admit contracts from the reviewed delivery artifact instead of recompiling the root.
 - **Compare current events with released contracts:** `screenplay baseline check <root>`. Taught by `cratis-screenplay-accept-model`.
-- **Write executable, API, UI or agent contracts:** `screenplay export [<file.play|folder>]`. Taught by `cratis-screenplay-handoff-slice`.
+- **Write executable, API, UI or agent contracts:** `screenplay export [<file.play|folder>]`. Taught by `cratis-screenplay-handoff-slice` (profile `cratis/screenplay`).
   - `--format esm|openapi|ui|capability-manifest`: select the executable semantic model, API description, portable UI contract or agent allowlist manifest.
   - `--scope <address>`: export a module, feature or slice with its required closure when the format supports scope.
   - `--output <path>`: write the artifact instead of printing it.
@@ -71,7 +71,7 @@ The Cratis CLI has its own commands for its bundled compiler. Stage delivery use
   - `--open-questions report|fail`: report questions or make open ones block validation.
   - `--print-gate`: inspect effective settings and their sources before compiling.
   - `--no-gate-file`: check without `screenplay.json`; carry needed gate settings as flags.
-- `cratis render`: plan and safely publish an application. Taught by `cratis-stage-render-slice`.
+- `cratis render`: plan and safely publish an application. Taught by `cratis-stage-render-slice` (profile `cratis/stage`).
 - `cratis run [<path>]`: exercise the model through a live API and Chronicle Workbench before delivery. Requires Docker; the sandbox mounts the model read-only and uses an in-memory store that is discarded on exit.
 - `cratis screenplay mcp [<path>]`: serve a physical model root; for project registration choose `--project-root <dir>` for a fixed project or `--project-root-env <variable>` if the host supplies the project path.
 - `cratis screenplay baseline admit|check`, `diff`, `rename`: use the bundled compiler for baseline, comparison and rename workflows.
@@ -80,7 +80,7 @@ The Cratis CLI has its own commands for its bundled compiler. Stage delivery use
   - `-o` / `--output <path>`: write to a file instead of stdout.
 - `cratis screenplay generate`: recover a draft from source, not observed behavior. Use `cratis-modeling-trace-existing-behavior`.
 - `cratis screenplay conform`: compare source extraction with the authored model; use `cratis-modeling-trace-existing-behavior`.
-- `cratis screenplay conform-namespace <model-root>`: compare the accepted model with evidence from one Chronicle event store, namespace and sequence. Read-only; no payloads, replay or proof of correctness. Use this as an operational conformance check, not model acceptance. For evidence bounded to a recording's known sequence range, use `cratis-screenplay-recover-intent`.
+- `cratis screenplay conform-namespace <model-root>`: compare the accepted model with evidence from one Chronicle event store, namespace and sequence. Read-only; no payloads, replay or proof of correctness. Use this as an operational conformance check, not model acceptance. For evidence bounded to a recording's known sequence range, use `cratis-screenplay-recover-intent` (profile `cratis/screenplay`).
   - `-e` / `--event-store` and `-n` / `--namespace`: select the store and namespace unless already set in the CLI context.
   - `--sequence`: select a sequence other than the event log.
   - `--from`, `--to`: bound the examined sequence numbers to the evidence window; limited coverage can be inconclusive.

@@ -39,7 +39,7 @@ export function projectFixture(configuration: unknown = { profiles: ['cratis/scr
     const configure = (value: unknown) => writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify(withEager(value, eagerIds)));
     configure(configuration);
     const syntheticDescriptor = {
-        schemaVersion: '1.0', servers: [{ id: 'screenplay', profiles: ['cratis/screenplay'], transport: 'stdio', command: 'cratis', args: ['screenplay', 'mcp'] }],
+        schemaVersion: '1.0', servers: [{ id: 'screenplay', profiles: ['cratis/screenplay', 'cratis/modeling/screenplay-stage'], transport: 'stdio', command: 'cratis', args: ['screenplay', 'mcp'] }],
     };
     if (distributedCorpus === undefined) {
         mkdirSync(corpus);

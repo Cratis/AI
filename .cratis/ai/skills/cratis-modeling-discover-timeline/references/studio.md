@@ -11,7 +11,7 @@
 
 Labels in quotes or bold are Studio's own; tool and command names are exact. For connecting to the
 MCP server and for running a command from Studio's command catalog, use
-`cratis-studio-mcp-safety-guidance`. A catalog command runs through `studio_find_commands`,
+`cratis-studio-mcp-safety-guidance` (profile `cratis/studio`). A catalog command runs through `studio_find_commands`,
 `studio_describe_command`, then `studio_execute_command` with exactly the payload the description shows.
 Read the board with `studio_get_brainstorming_board` before any change and pass the identifiers it
 reports. Positions and sizes are optional on every add tool; leave them out and arrange the board

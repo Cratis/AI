@@ -81,14 +81,14 @@ event ProjectRegistered generation 2
 
 - Generations start at 1 and continue without gaps.
 - A reference to the event name means the highest generation; mappings, projections, constraints and `then` assertions are checked against that shape.
-- Screenplay does not express the migration between generations; the target must supply it. See the `cratis-screenplay-streams-and-consistency` skill before evolving a released event, and prefer a new, differently named event when the meaning changed.
+- Screenplay does not express the migration between generations; the target must supply it. See the `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) skill before evolving a released event, and prefer a new, differently named event when the meaning changed.
 
 ## Public events and origin
 
 - `public event <Name>` marks a local contract other applications may consume.
 - `event <Name> from "<origin>"` declares a contract owned by another application; an origin implies `public`. With a generation: `public event Dispatched generation 1 from "Fulfillment"`.
 
-Unmarked events are private. Commands cannot produce public events; only `Translate` slices cross the boundary. See the `cratis-screenplay-model-translation` skill.
+Unmarked events are private. Commands cannot produce public events; only `Translate` slices cross the boundary. See the `cratis-screenplay-model-translation` (profile `cratis/screenplay`) skill.
 
 ## Constraints
 

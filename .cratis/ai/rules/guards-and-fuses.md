@@ -23,4 +23,4 @@ Applies when authoring a scanner, guard, allowlist or checker, or when running a
   - Show the dry-run target list when targets were not already established, act once the user answers, and do not ask again for the same reviewed targets or keep receipts of the list.
 - Make a deploy gate ask the system of record whether it would accept the release, never infer acceptance from a diff or repair the target from one, because only the target knows what it already holds. For Chronicle event types, call the kernel's read-only `CheckEventTypeRegistrations`.
 
-Reporting success after partial or unknown failure: `cratis-engineering-effect-boundaries` (in `cratis/engineering/core`).
+Reporting success after partial or unknown failure: `cratis-engineering-effect-boundaries` (profile `cratis/engineering/core`).

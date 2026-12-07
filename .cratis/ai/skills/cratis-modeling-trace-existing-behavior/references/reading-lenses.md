@@ -17,7 +17,7 @@ Read every pass through the same five lenses, only as deep as the pass needs. St
 Rules that keep each lens honest:
 
 - **Tests show vocabulary, not shape.** A test's arrange, act and assert do not decide what a slice's given, when and then hold, and a mock, repository or setup call is never history. Write examples with `cratis-screenplay-specify-outcome`.
-- **This lens reads the user interface's source.** Walking a running instance is `cratis-screenplay-recover-intent`. Its click path proposes an order; confirm that order against entry points and persistence writes.
+- **This lens reads the user interface's source.** Walking a running instance is `cratis-screenplay-recover-intent` (profile `cratis/screenplay`). Its click path proposes an order; confirm that order against entry points and persistence writes.
 - **Trust documents least on what the system does today.** They state intent and go stale. A documented step still has to be found in the code; until it is, record it as **unknown** (documented only) with the document's section and date as locator.
 - **In doubt, ask which documents describe the business.** List the candidates in one question, then continue with the code and the unambiguous documents. A committed document is not authoritative because it is committed.
 - **A generic engine is not the model.** When the code is a configurable engine (templates, schemas, configurable entities), trace one real case it handles.

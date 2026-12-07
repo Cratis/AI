@@ -221,4 +221,4 @@ The projection names a shared identity, not a read model; it has no `=> Target`.
 
 ## Projecting to a public event
 
-In a `Translate` slice with `direction outbound`, a projection may name the slice's `public event` after `=>`. It then publishes that event from private events. See the `cratis-screenplay-model-translation` skill.
+In a `Translate` slice with `direction outbound`, a projection may name the slice's `public event` after `=>`. It then publishes that event from private events. See the `cratis-screenplay-model-translation` (profile `cratis/screenplay`) skill.

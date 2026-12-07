@@ -10,7 +10,7 @@ For an authoring tool that inspects a case table, use `SpecificationExamples.Exp
 
 The standalone `screenplay` tool has no body provider. For supported specification forms that need an attached body, embed the evaluator only in a .NET host that can admit and run the resolved, content-verified bodies. A run that needs such a body and cannot execute it is unsupported, not passed.
 
-Not supported in this SDK's specification runner: queries implemented by a performer. Binding omits those scenarios even when a host supplies a provider. Use a backend specification (`cratis-specifications-exercise-backend`) and verify the intended tests actually ran and passed.
+Not supported in this SDK's specification runner: queries implemented by a performer. Binding omits those scenarios even when a host supplies a provider. Use a backend specification (`cratis-specifications-exercise-backend`, profile `cratis/application`) and verify the intended tests actually ran and passed.
 
 ### Wiring
 

@@ -36,6 +36,18 @@ test('Screenplay expands catalog composition and honors explicit opt-out', () =>
     assert.equal(selectedServer(fixture.project, fixture.corpus), undefined);
 });
 
+test('The model-only profile enables Screenplay MCP, quietly only when reached through an application', () => {
+    const corpus = resolve(import.meta.dirname, '../../.cratis/ai');
+    for (const [profiles, composedOnly] of [
+        [['cratis/modeling/screenplay-stage'], false],
+        [['cratis/application', 'cratis/modeling/screenplay-stage'], false],
+        [['cratis/application'], true],
+    ] as const) {
+        const fixture = projectFixture({ profiles, languages: ['csharp'] }, corpus);
+        assert.equal(selectedServer(fixture.project, fixture.corpus)?.composedOnly, composedOnly, profiles.join(' + '));
+    }
+});
+
 test('Screenplay quiet startup requires every selected path to pass through application composition', () => {
     const fixture = projectFixture();
     for (const [profiles, composedOnly] of [

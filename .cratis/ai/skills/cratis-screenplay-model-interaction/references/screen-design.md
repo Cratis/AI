@@ -106,7 +106,7 @@ The person looks at where something stands and decides what to do next.
 - A list screen is `data <ReadModel>[] via query <Query>`. Make the query `observable` when the screen's own commands change the list.
 - An empty list is a state of the same screen, not another screen. Write in the plan what the person sees and can do when there are no rows.
 - Offer the creating command as `action <Command> for screen`. It needs no selected row, so an empty list is never a dead end.
-- How the empty state is drawn belongs to the renderer or the hand-written page (`cratis-arc-react-bind-slice`).
+- How the empty state is drawn belongs to the renderer or the hand-written page (`cratis-arc-react-bind-slice`, profile `cratis/arc/react`).
 
 ### Error state
 

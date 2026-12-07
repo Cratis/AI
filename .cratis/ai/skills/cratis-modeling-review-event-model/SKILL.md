@@ -17,11 +17,13 @@ license: LICENSE
 
 ## How a review works
 
-A review asks whether the recorded facts, the histories they are appended to and the consumers that read them deliver the outcomes the owner agreed, and how a concrete failure could occur. It is read-only. Findings are evidence and recommendations; the owner decides, and the task that owns the element makes the change.
+Skills named below: `cratis-arc-*` and `cratis-chronicle-*` are in profile `cratis/application` (`cratis-chronicle-cli-operations`: `cratis/cli`); `cratis-screenplay-*` in `cratis/screenplay`.
+
+A review asks whether the recorded facts, the histories they are appended to and the consumers that read them deliver the outcomes the owner agreed, and how a concrete failure could occur. It is read-only: findings are recommendations; the owner decides and the owning task makes the change.
 
 SDK defaults decide several findings: whether the first append into a scope is checked, which stored ids a rename changes, and which reads are guarded. Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-Each kind of evidence proves only what it shows:
+Each evidence kind proves only what it shows:
 
 | Evidence | Lets you check | Cannot show |
 | --- | --- | --- |
@@ -32,16 +34,16 @@ Each kind of evidence proves only what it shows:
 
 Runtime behavior a reviewer relies on:
 
-- **Facts are immutable and views are rebuilt from them.** A projection or reducer rebuilds its read model by processing the history again, so anything a view mapping does runs again on rebuild.
-- **Observers keep a position under a stored id.** A reactor, reducer or projection with a new id is a new observer. By default it catches up from the start of its sequence as ordinary delivery, not replay; a reactor can instead be marked start-at-tail for its first registration. Default observer ids are derived from the type or module name, so a rename or move changes them unless the id is pinned (`cratis-chronicle-react-to-fact`).
-- **Replay is not recovery.** Replay (observer rewind, redaction or revision) re-delivers history, and a once-only marking skips handlers only during replay. Recovery of a failed partition re-delivers as ordinary observation, so a handler can run again after its side effect completed. A delivery identity stays the same across these re-deliveries; nothing provides exactly-once execution.
-- **Event types are stored by id and generation.** Whether renaming a type changes its stored id depends on the SDK's default id rule (`cratis-chronicle-record-event`); an explicit id never changes with a rename. Appended events keep the id and generation they were stored under.
+- **Facts are immutable and views are rebuilt from them.** A projection or reducer rebuilds its read model by reprocessing history, so anything a view mapping does runs again on rebuild.
+- **Observers keep a position under a stored id.** A reactor, reducer or projection with a new id is a new observer. By default it catches up from the start of its sequence as ordinary delivery, not replay; a reactor can instead be marked start-at-tail for its first registration. Default observer ids derive from the type or module name, so a rename or move changes them unless pinned (`cratis-chronicle-react-to-fact`).
+- **Replay is not recovery.** Replay (observer rewind, redaction or revision) re-delivers history, and a once-only marking skips handlers only during replay. Recovery of a failed partition re-delivers as ordinary observation, so a handler can run again after its side effect completed. A delivery identity stays the same across re-deliveries; nothing provides exactly-once execution.
+- **Event types are stored by id and generation.** Whether renaming a type changes its stored id depends on the SDK's default id rule (`cratis-chronicle-record-event`); an explicit id never changes with a rename. Appended events keep their stored id and generation.
 - **Only an append-time guard makes a decision safe.** An append guard over the decision's reads, or a kernel constraint, refuses a competing change at commit. A preflight read alone does not. The default optimistic check also skips the first append into a scope (the first event for a new event source, or the first with a new event source type, stream type or stream id) unless the application or that append opts into the first-append check.
 - **Aggregations see events, not transitions.** A counter or other event-driven aggregate applies every event it receives; a duplicate "added" or "closed" drifts it, and rebuilding reproduces the drift.
 
 ## When to use it
 
-Use it when there is something to critique: a sketch, an agreed example with code, a Screenplay model or a store with recorded history.
+Use it to critique a sketch, an agreed example with code, a Screenplay model or a store with recorded history.
 
 - Nothing to review yet, or designing a slice or the impact of a changed rule: use `cratis-modeling-design-event-model`.
 - Reconstructing what existing code or a shipped system does, rather than judging it: use `cratis-modeling-trace-existing-behavior`.
@@ -52,7 +54,7 @@ Use it when there is something to critique: a sketch, an agreed example with cod
 
 ## Default path
 
-Names in this skill are illustrative: a training provider registers attendees, enrolls them on courses with a limited number of seats and sends a welcome email.
+Names are illustrative: a training provider registers attendees, enrolls them on seat-limited courses and sends a welcome email.
 
 1. **Pin the subject.** Choose one outcome that matters to a caller, such as "the coordinator registers Ada and sees her in the Attendees list". Record the exact revision examined: commit, model revision, or event store and namespace. Done when the outcome and revision are written at the top of the report.
 2. **Collect the minimum chain.** Identify only the command or trigger, its decision inputs, the appended fact with the event source it is appended to, the consumers (views, reactions) and any external effect needed to explain the outcome. Done when each link names a concrete element, or is marked unknown.
