@@ -42,6 +42,9 @@ const release = ['governed-release-methodology', 'platform-prepare-release-pr'];
 const core = ['arc-declare-command', 'chronicle-record-event', 'specifications-exercise-backend'];
 const reviewers = ['code-reviewer', 'performance-reviewer', 'security-reviewer'];
 const reviewSkills = ['code-review', 'performance-review', 'security-review'];
+const sharedEngineeringSkills = [...reviewSkills, 'commits-and-pull-requests', 'rtk'];
+const screenplay = 'cratis/screenplay';
+const stage = 'cratis/stage';
 const arcCore = ['arc-declare-command', 'arc-declare-operation', 'arc-expose-mcp-operation', 'arc-generate-proxies'];
 const scenario = 'specifications-exercise-backend';
 const startup = 'platform-start-application';
@@ -85,8 +88,11 @@ const restoredCapabilities: { profile: string; language: string; skills: string[
     { profile: `${eng}/csharp`, language: 'csharp', skills: ['fundamentals-name-value', 'fundamentals-type-discovery', 'observability'] },
     { profile: `${eng}/typescript`, language: 'typescript', skills: ['fundamentals-name-value'] },
     ...['msbuild', 'performance'].map(name => ({ profile: `${eng}/dotnet/${name}`, language: 'csharp', skills: ['platform-prepare-release-pr'] })),
-    { profile: 'cratis/screenplay', language: '', skills: ['screenplay-author-extension'] },
-    { profile: 'cratis/stage', language: '', skills: ['onboarding-runtime'] },
+    { profile: `${app}/python`, language: 'python', skills: ['arc-write-localized-text', ...sharedEngineeringSkills] },
+    // A language filter can skip the composed Kotlin application while keeping the Stage tooling.
+    { profile: `${full}/kotlin`, language: 'go', skills: ['stage-run-sandbox', ...sharedEngineeringSkills] },
+    { profile: screenplay, language: '', skills: ['screenplay-author-extension'] },
+    { profile: stage, language: '', skills: ['onboarding-runtime'] },
 ];
 const byId = new Map(profiles.map(p => [p.id, p]));
 
@@ -122,8 +128,11 @@ function purpose({ profiles, languages }: Selection, installed: string[]): strin
     const has = (name: string) => installed.includes(`cratis-${name}`);
     const restored = restoredCapabilities.filter(({ profile, language }) => profiles.includes(profile) && languages.join() === language);
     const supportsStartup = !languages.length || languages.some(language => startupLanguages.has(language));
+    const standaloneModeling = profile === modelOnly || profile === screenplay || profile === stage;
+    const excluded = standaloneModeling ? [...sharedEngineeringSkills, 'arc-write-localized-text'] : [];
     return [
-        ...[...expected, ...(profile === modelOnly ? [] : reviewSkills), ...restored.flatMap(({ skills }) => skills)].filter(name => !has(name)).map(name => `missing ${name}`),
+        ...[...expected, ...(standaloneModeling ? [] : reviewSkills), ...restored.flatMap(({ skills }) => skills)].filter(name => !has(name)).map(name => `missing ${name}`),
+        ...excluded.filter(has).map(name => `unexpected ${name}`),
         ...(profile === eng && has(startup) ? [`unexpected ${startup}`] : []),
         ...(offersSliceImplementation(profiles) && !has(deliverSlice) ? [`missing ${deliverSlice}`] : []),
         ...(startupRoots.has(profile) && has(startup) !== supportsStartup ? [`${supportsStartup ? 'missing' : 'unexpected'} ${startup}`] : []),
