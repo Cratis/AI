@@ -1,11 +1,13 @@
 ---
 name: cratis-specifications-observe-ui
-description: Use when proving browser-visible behavior such as dialog focus, keyboard activation, portaled controls, or a live submission reaching the screen. Not for view-model submit, refusal, or navigation decisions; use cratis-specifications-test-application-ui instead.
+description: Use when proving browser-visible behavior such as dialog focus, keyboard activation, portaled controls, or a live submission or API-arranged journey reaching the screen. Not for view-model submit, refusal, or navigation decisions; use cratis-specifications-test-application-ui instead.
 ---
 
 # Observe UI behavior in a browser
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+
+For a Playwright journey spec that arranges prerequisites through application APIs, read [the browser-specification guide](references/browser-specification.md) (any language).
 
 Use the browser frontend's SDK reference regardless of the backend SDK. This skill tests the rendered frontend, not the server contract; use `cratis-specifications-exercise-backend` for server acceptance and refusal rules.
 

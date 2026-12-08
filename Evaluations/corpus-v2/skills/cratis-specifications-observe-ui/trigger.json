@@ -1,0 +1,31 @@
+{
+  "skill": "cratis-specifications-observe-ui",
+  "queries": [
+    {
+      "query": "Write a Playwright spec where the prerequisite record is created through the application's API and the edit happens in the browser.",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Our browser tests arrange every scenario by clicking through unrelated screens. How should we set up data faster without skipping validation?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Should this Playwright spec use getByRole or a test id for the save button, and how long should it wait for the result?",
+      "shouldTrigger": true
+    },
+    {
+      "query": "Decide whether the view model refuses a duplicate name and navigates after submit.",
+      "shouldTrigger": false,
+      "sibling": "cratis-specifications-test-application-ui"
+    },
+    {
+      "query": "Prove the backend rejects a duplicate name with the right refusal.",
+      "shouldTrigger": false,
+      "sibling": "cratis-specifications-exercise-backend"
+    },
+    {
+      "query": "Add a Chronicle projection that counts renamed items per tenant.",
+      "shouldTrigger": false
+    }
+  ]
+}
