@@ -252,6 +252,10 @@ These are the Compose scaffold addresses. For Aspire, see Aspire in your languag
 | Backend | See Run in your language reference | |
 | Vite dev server | `http://localhost:9000` | Forwards `/api` and `/.cratis` to the backend |
 
+The backend connects with `Cratis:Chronicle:ConnectionString` in `appsettings.json`: `chronicle://localhost:35000` with the public development credentials `chronicle-dev-client` / `chronicle-dev-secret`. `Cratis:Chronicle:EventStore` names the event store. Read models live in MongoDB database `Cratis:MongoDB:Database` (same name), or with PostgreSQL, SQL Server or SQLite in `ConnectionStrings:Cratis`.
+
+Without a browser, `POST /api/<module>/<feature>` a command (expect `"isSuccess":true`), then `GET /api/<module>/<feature>/<query-name>`; the row shows in `data` after a lag. Worked calls: `csharp-application-route.md` of `cratis-platform-deliver-slice`.
+
 The Kotlin and Java scaffolds also include a one-terminal run script; see Run in your language
 reference for what it does on exit.
 

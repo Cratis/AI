@@ -30,7 +30,7 @@ Code skills named below (`cratis-chronicle-*`, `cratis-platform-*`, `cratis-spec
 
 ## When to use this skill
 
-Use it once actors, facts and decisions are agreed (a complete written spec counts; note gaps as assumptions) or to trace a changed rule. Screenplay + Stage only: read the [model-only route](references/model-only-route.md) first. Go elsewhere when:
+Use for agreed actors, facts and decisions (a complete written spec counts; note gaps as assumptions) or a changed rule. Screenplay + Stage: start at Model-first. Go elsewhere when:
 
 - intent is disputed or unclear: `cratis-modeling-discover-timeline`;
 - you start from code or shipped behavior: `cratis-modeling-trace-existing-behavior` first;
@@ -162,7 +162,7 @@ Given no history at ticket T, an agent submits `OpenTicket(T, "Printer offline")
 
 **Code-first by default.** Take accepted examples to `cratis-platform-deliver-slice`: declare the facts, implement the decision, project and query the view, connect the UI. No `.play` file, export or Stage is needed. Use the delivery skill's SDK references also for any code-first-only block.
 
-**Model-first** only when the `general` rule's Screenplay opt-in applies and the model is not frozen. Follow the [model-only route](references/model-only-route.md); read [model-first](references/model-first.md) only for constructs beyond it.
+**Model-first** requires `general`'s opt-in and an unfrozen model. For basics, first run `cratis screenplay guide` (CLI 3.171.0+). Follow the [model-only route](references/model-only-route.md) for the workflow and older CLIs; [model-first](references/model-first.md) for constructs beyond it.
 
 **Hand over:** slice name and kind, trigger or intent, entry and caller, addressed identity, field origins, facts and payloads, response, refusals and messages, read result or follow-up, agreed examples, dependent slices, owner and open assumptions. Acceptance records a domain decision, not permission to execute. On either path, verify the fact schema, identity and observable outcome on the authorized target, not only generated files or model results.
 

@@ -19,7 +19,7 @@ Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-o
 
 ## Default path
 
-Declare identities and meaningful values as concepts at the application root, then one `StateChange` slice per decision and one `StateView` slice per question. Use the application's own domain language.
+For basic slice syntax, first run `cratis screenplay guide` (CLI 3.171.0+); use this example on older CLIs and the catalog for detail. Use domain concepts at the root, one `StateChange` per decision and one `StateView` per question.
 
 ```play
 domain Example.Parking
@@ -103,7 +103,7 @@ Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear warnin
 
 ### Application root and structure
 
-Read [structure and imports](references/structure-and-imports.md) when composing files, placing declarations or writing text and code bodies.
+See [structure and imports](references/structure-and-imports.md) for file composition, placement, text and code bodies.
 
 - `domain <Qualified.Name>`: names the application; root document, first.
 - `numbers exact`: exact decimal literals; first line of its file; authoring-only.
@@ -123,7 +123,7 @@ Read [structure and imports](references/structure-and-imports.md) when composing
 
 ### Concepts, types and generated values
 
-Read [concepts and generated values](references/concepts-and-generated-values.md) for value rules, generation strategies and compliance markers.
+See [concepts and generated values](references/concepts-and-generated-values.md) for value rules, generators and compliance.
 
 - `concept <Name> : <Bool|Date|DateTime|Decimal|Int|String|Uuid>`: a named value; default for every identity and meaningful value.
 - `concept <Name> : Enum` with `<member> = <number>` lines: a closed set.
@@ -138,7 +138,7 @@ Read [concepts and generated values](references/concepts-and-generated-values.md
 
 ### Commands
 
-Read [commands](references/commands.md) when writing properties, reads, validation, productions, responses or handlers.
+See [commands](references/commands.md) for details on inputs, reads, validation, productions, responses and handlers.
 
 - `command <Name>`: one decision; share a slice only for the same decision from different callers.
 - `<name> <Type> [generated] [identifier]`: input; `identifier` names the event source.
@@ -160,7 +160,7 @@ Read [commands](references/commands.md) when writing properties, reads, validati
 
 ### Events and constraints
 
-Read [events and constraints](references/events-and-constraints.md) when naming, evolving or sharing events, or enforcing uniqueness.
+See [events and constraints](references/events-and-constraints.md) for event names, evolution, sharing and uniqueness.
 
 - `event <Name>` with property lines: a past-tense fact; may have no properties. The event source id is never payload.
 - `subject` after an event property: whom the fact is about. Report-only.
@@ -176,7 +176,7 @@ Read [events and constraints](references/events-and-constraints.md) when naming,
 
 ### Read models and projections
 
-Read [projections](references/projections.md) when building a view from events (also `every`/`all`, dictionary entries and arithmetic); [read identity](references/read-identity.md) when a decision reads the wrong instance or a lookup is ambiguous, and [projection replay](references/projection-replay.md) when a replay creates, resurrects or loses rows or joined values.
+See [projections](references/projections.md) for mapping details, including `every`/`all`, dictionaries and arithmetic; [read identity](references/read-identity.md) for wrong or ambiguous lookups; [projection replay](references/projection-replay.md) when replay creates, resurrects or loses rows or joined values.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only, never stored or queried.
@@ -208,7 +208,7 @@ Read [reducers, graphs and sinks](references/reducers-graphs-sinks.md) when a pr
 
 ### Queries
 
-Read [queries](references/queries.md) when choosing result shapes, parameters or scope.
+See [queries](references/queries.md) for result shapes, parameters and scope.
 
 - `query <Name> => <ReadModel>[]` or `<ReadModel> optional` with `by`: list or keyed lookup. Declarative required singles and unkeyed optional singles do not bind.
 - `observable`: live delivery instead of snapshot; use for open views.

@@ -38,6 +38,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## When to use this skill
 
+- C# backend with React, first or routine slice: read `references/csharp-application-route.md` first; open other references only beyond it.
 - One accepted slice, implemented by hand: follow the default path below.
 - Several accepted slices: read [coordinate slices](references/coordinate-slices.md) first, then deliver each slice here.
 - The slice is in an accepted Screenplay model and the project renders code with Stage:
