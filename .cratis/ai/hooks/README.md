@@ -1001,10 +1001,16 @@ the intended action and the permitted alternative; it does not loosen its own co
 Supply credentials through the environment, never echo them or place them in committed files.
 A missing or disabled hook is not evidence that a protected action is safe.
 
-The template does not add Claude permission prompts for pushes or pull requests. Authority
-comes from the request, and the PR-body and secrets guards still apply. If a repository adds
-its own `ask` rules, keep project settings loaded rather than using `--setting-sources user`:
-on Claude Code 2.1.280 that also stops the repository's `CLAUDE.md`, skills and hooks from loading.
+The template asks only before force-pushes (`git push --force`, `-f`, `--force-with-lease`).
+Ordinary pushes and pull requests need no prompt: authority comes from the request, and the
+PR-body and secrets guards still apply. In `claude -p` an `ask` rule wins over
+`--dangerously-skip-permissions` and, with nobody to answer, the call is denied; a runner that must
+force-push answers through `--permission-prompt-tool`. Keep project settings loaded rather than
+using `--setting-sources user`: on Claude Code 2.1.280 that also stops the repository's
+`CLAUDE.md`, skills and hooks from loading.
+
+If `.claude/settings.local.json` carries matching `allow` entries, they win over the template's
+`ask` entries, because local settings take precedence over project settings.
 
 ## Method lineage
 
