@@ -15,7 +15,7 @@ Under `<Arc locale>`, `LanguageSelector` from `@cratis/components/Localization` 
 
 ```tsx
 <Arc locale={locale}>
-    <ArcComponentsProvider value={{ catalog }} toaster>
+    <ArcComponentsProvider catalogRegistry={components} toaster>
         <LanguageSelector />
         <App />
     </ArcComponentsProvider>

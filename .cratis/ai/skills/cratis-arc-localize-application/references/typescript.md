@@ -113,7 +113,7 @@ Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the 
 
 ## Components text
 
-Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Arc>` in place of `CratisComponentsProvider`; never mount both. It follows Arc's UI language and format locale. Give it a catalog for the current language and load a fresh one whenever the language changes:
+Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Arc>` in place of `CratisComponentsProvider`; never mount both. It follows Arc's UI language and format locale. Give it one stable `catalogRegistry` and it loads the Components catalog for the current language itself, including after a language switch:
 
 ```tsx
 const components = createCatalogRegistry({
@@ -122,19 +122,13 @@ const components = createCatalogRegistry({
 });
 
 function Shell({ children }: { children: React.ReactNode }) {
-    const language = useLocale()?.locale ?? 'en';
-    const [catalog, setCatalog] = useState<ComponentsCatalog>();
-    useEffect(() => {
-        let current = true;
-        void components.load(language).then(loaded => { if (current) setCatalog(loaded); });
-        return () => { current = false; };
-    }, [language]);
-    const value = useMemo(() => ({ catalog }), [catalog]);
-    return <ArcComponentsProvider value={value} toaster>{children}</ArcComponentsProvider>;
+    return <ArcComponentsProvider catalogRegistry={components} toaster>{children}</ArcComponentsProvider>;
 }
 ```
 
-Supply Components text through `locales/<tag>/overrides.json` with `components.*` IDs, as shown. The Bokmål Components pack can be registered when its range matches the installed core, but `cratis-l10n check` rejects it because it lacks `sourceTemplateRevision`. Until a compatible pack passes both `build` and `check`, leave it uninstalled and keep CI enabled. `ComponentsCatalog` is exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
+Create the registry once at module level, never inside a render. During a switch, or when a load fails, the last loaded catalog stays in use, so labels never blank. An explicit `value.catalog` wins over the registry and stops the automatic loads. This needs `@cratis/components` 4.84.0 or later.
+
+Supply Components text through `locales/<tag>/overrides.json` with `components.*` IDs, as shown. The Bokmål Components pack can be registered when its range matches the installed core, but `cratis-l10n check` rejects it because it lacks `sourceTemplateRevision`. Until a compatible pack passes both `build` and `check`, leave it uninstalled and keep CI enabled. `ComponentsCatalog` and `ComponentsCatalogRegistry` are exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
 
 ## Regional format
 

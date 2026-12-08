@@ -75,7 +75,7 @@ them is a Chronicle read failure.
 | Is a replay or migration still running? | `chronicle jobs list`, then `chronicle jobs get <id>` |
 | What does the server itself recommend? | `chronicle recommendations list` |
 
-Classify inspection through `effect=read-only` in `cratis llm-context`, not a
+Classify inspection through `effect=read-only` in `cratis llm-context --topic "<command>"` (CLI 3.172.0+; plain `cratis llm-context` on older CLIs), not a
 remembered allowlist. `chronicle report-error` is cataloged read-only, but opens
 a browser issue form; the harness guard deliberately blocks that external UI
 action.
