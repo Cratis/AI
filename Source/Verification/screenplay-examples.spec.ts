@@ -57,12 +57,43 @@ it('reads play fences, dedents indented ones and honours the excerpt marker', ()
     assert.equal(parsed.fences[1].source, 'module B\n  feature C\n');
 });
 
-it('finds fences inside blockquotes and list items but not in indented code', () => {
-    const source = ['> ```play', '> module Quoted', '>   feature Q', '> ```', '', '- item', '', '    ```play', '    module Listed', '    ```', '', '> 1. nested', '>', '>    ```play excerpt', '>    module Both', '>    ```', '', 'Paragraph', '', '        ```play', '        module Code', '        ```', ''].join('\n');
-    const parsed = parseFences('sample.md', source);
+const find = (...lines: string[]) => parseFences('sample.md', lines.join('\n') + '\n');
+
+it('finds fences inside blockquotes and list items with their exact bodies', () => {
+    const parsed = find('> ' + '```play', '> module Quoted', '>   feature Q', '> ```', '', '- item', '', '    ```play', '    module Listed', '    ```', '', '> 1. nested', '>', '>    ```play excerpt', '>    module Both', '>    ```');
     assert.deepEqual(parsed.problems, []);
-    assert.deepEqual(parsed.fences.map(fence => fence.source), ['module Quoted\n  feature Q\n', 'module Listed\n', 'module Both\n']);
-    assert.deepEqual(parsed.fences.map(fence => fence.excerpt), [false, false, true]);
+    assert.deepEqual(parsed.fences.map(fence => [fence.line, fence.excerpt, fence.source]), [[1, false, 'module Quoted\n  feature Q\n'], [8, false, 'module Listed\n'], [14, true, 'module Both\n']]);
+});
+
+it('keeps a > inside a literal code body', () => {
+    const parsed = find('> ```play', '> module A', '>   note "a > b"', '> ```', '', '```play', 'module B', '  rule x > y', '```');
+    assert.deepEqual(parsed.fences.map(fence => fence.source), ['module A\n  note "a > b"\n', 'module B\n  rule x > y\n']);
+});
+
+it('does not let a deeply indented closing fence at the root end the fence early', () => {
+    const parsed = find('```play', 'module A', '    ```', '! broken', '```');
+    assert.deepEqual(parsed.problems, []);
+    assert.equal(parsed.fences.length, 1);
+    assert.match(parsed.fences[0].source, /! broken/);
+});
+
+it('ends a quoted text fence with its quote so the next top-level play fence is found', () => {
+    const parsed = find('> ```text', '> not a model', '', '```play', 'module Top', '```');
+    assert.deepEqual(parsed.fences.map(fence => fence.source), ['module Top\n']);
+});
+
+it('finds a fence opened directly after a list marker and the next top-level fence', () => {
+    const parsed = find('- ```play', '  module Item', '  ```', '', '```play', 'module Top', '```');
+    assert.deepEqual(parsed.fences.map(fence => fence.source), ['module Item\n', 'module Top\n']);
+});
+
+it('ignores backticks inside an indented code block that contains a list-looking line', () => {
+    const parsed = find('Paragraph', '', '        - item', '        ```play', '        module Code', '', '```play', 'module Real', '```');
+    assert.deepEqual(parsed.fences.map(fence => fence.source), ['module Real\n']);
+});
+
+it('reports an unclosed Screenplay fence', () => {
+    assert.equal(find('```play', 'module A').problems.length, 1);
 });
 
 it('compiles every complete Screenplay example in the skills with the pinned tool', async context => {
