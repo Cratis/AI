@@ -29,4 +29,4 @@ class BookProjection:
 - Optionally name a read model with `@read_model(id=..., container_name=...)`; without it, the class name is used.
 - Done when appending the mapped events changes the instance the key returns.
 
-Gaps: watching read-model changes, snapshots and occurrences are not available. In an Arc application, observable queries over Chronicle read models are not available either; observe a MongoDB collection Chronicle projects into (`cratis-arc-diagnose-live-query`). Prefer a projection over a reducer when the mapping is declarative (`cratis-chronicle-reduce-state` for the exceptions).
+Gaps: watching read-model changes, snapshots and occurrences are not available. In an Arc application, observable queries over Chronicle read models are not available either; observe a MongoDB collection Chronicle projects into (`cratis-arc-diagnose-live-query` where installed). Prefer a projection over a reducer when the mapping is declarative (`cratis-chronicle-reduce-state` (where installed) for the exceptions).

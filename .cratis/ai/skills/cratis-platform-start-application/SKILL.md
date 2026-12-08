@@ -1,6 +1,6 @@
 ---
 name: cratis-platform-start-application
-description: Use when creating a new Cratis application from a template (`cratis new`, or `dotnet new` from `Cratis.Templates`) and running the scaffold locally for the first time - choosing the template (full-stack web application, single-application Aspire app host, Chronicle console or web host), choosing its database (MongoDB, PostgreSQL, SQL Server, SQLite) and what that means for how the backend reads data, and the create and run commands. Not for a Stage-rendered app (use cratis-stage-render-slice), manual backend setup without a template (use cratis-arc-host-application), several services under one Aspire or Compose setup (use cratis-multi-service-local-orchestration), connecting the read store of an existing backend (use cratis-arc-connect-storage), or checking an existing host's Chronicle binding (use cratis-platform-configure-environment).
+description: Use when choosing a Cratis application template and database, scaffolding with cratis new or dotnet new, and running it locally for the first time. Not for Stage rendering (`cratis-stage-render-slice`), hosting Arc without a template (`cratis-arc-host-application`), multi-service orchestration, or configuring storage or Chronicle in an existing host. The named skills apply where installed.
 ---
 
 # Start a new Cratis application from a template
@@ -20,18 +20,13 @@ Use this skill to create an application you will implement by hand, including wh
 Screenplay model supplies the design: keep the `.play` files and scaffold into a new application
 directory.
 
-- **Stage will render the application:** do not run `cratis new`; the first render supplies the
-  scaffold. Use `cratis-stage-render-slice`.
-- **No agreed design yet:** start with `cratis-platform-build-application`, which routes from
-  understanding the business to code.
-- **No template for the chosen backend:** see Not supported in this SDK in your language reference,
-  then use `cratis-arc-host-application` to wire the service.
-- **An existing host reads the wrong Chronicle data:** use `cratis-platform-configure-environment`.
-- **The Cratis CLI cannot be installed:** the C# templates are also `dotnet new` templates in the
-  `Cratis.Templates` package. That path writes `.cratis/ai.json` but installs no AI content. See
-  Scaffolding with dotnet new in `references/csharp.md`.
+- **Stage will render the app:** do not run `cratis new`; the first render scaffolds it. See `cratis-stage-render-slice` (where installed).
+- **No agreed design:** `cratis-platform-build-application` (where installed) routes from business understanding to code.
+- **No backend template:** see Not supported in this SDK in your language reference, then wire the host with `cratis-arc-host-application` (where installed).
+- **Existing host reads the wrong Chronicle data:** use `cratis-platform-configure-environment` (where installed).
+- **Cratis CLI unavailable:** use `Cratis.Templates` with `dotnet new` for C#. It writes `.cratis/ai.json` but installs no AI content. See Scaffolding with dotnet new in `references/csharp.md`.
 
-Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
+Python has no reference here: use Arc for Python and its Chronicle client (`cratis-arc-select-backend-sdk` where installed), apply these steps and name any gap.
 
 `MyApp` is an illustrative name; use the application's own. `SomeModule`, `SomeFeature`, `Registration`
 and `Listing` are the template's sample names.
@@ -135,7 +130,7 @@ behavior (`SomeModule/SomeFeature/Registration`), with no `Features/` wrapper.
 - **The page loads but commands or queries fail:** the backend is not running, or listens on another
   address than Vite's proxy targets; align them (see Run in your language reference).
 - **The backend cannot reach Chronicle:** confirm the health check, then use
-  `cratis-platform-configure-environment`.
+  `cratis-platform-configure-environment` (where installed).
 - **A local run breaks without a code change:** applies to the templates that generate a
   `docker-compose.yml`. It uses the floating `cratis/chronicle:latest-development` tag and pulls it on
   every `docker compose up`, so the local kernel moves forward independently of the Chronicle client
@@ -148,7 +143,7 @@ behavior (`SomeModule/SomeFeature/Registration`), with no `Features/` wrapper.
   a remote server. It prints no server version when it cannot connect. A different number is not
   proof by itself: only the .NET client shares the kernel's version, the Kotlin and Java clients are
   versioned on their own. Confirm with the backend's connection error and the release notes. Then
-  move the application's Cratis packages forward with `cratis-platform-upgrade-application`. Do not
+  move the application's Cratis packages forward with `cratis-platform-upgrade-application` (where installed). Do not
   just swap in an older tag: a kernel migrates its storage at startup and never downgrades it, so an
   older kernel needs fresh local storage (disposable data only) or a backup taken before the newer
   kernel ran. A team that needs identical local kernels sets a fixed
@@ -278,6 +273,6 @@ Done when `cratis new` exited `0`, the selected template passes its readiness an
 checks in Default path; for the other templates, follow Aspire or Chronicle only in your language
 reference. Do not require a frontend check for a Chronicle-only scaffold.
 
-Before the first real feature, follow `cratis-platform-build-application`: discover the business
-timeline with `cratis-modeling-discover-timeline` (in `cratis/screenplay`) with someone who can decide
-what should happen, then deliver the first slice with `cratis-platform-deliver-slice`.
+Before the first feature, follow `cratis-platform-build-application` (where installed). Discover the business timeline with
+someone who can decide what happens (`cratis-modeling-discover-timeline` where installed, in `cratis/screenplay`),
+then deliver the first slice with `cratis-platform-deliver-slice`.

@@ -3,7 +3,7 @@
 ## Not supported in this SDK
 
 There is no `cratis new` template with a TypeScript backend. For a TypeScript server, create a Node
-project, then configure and verify the Arc HTTP host with `cratis-arc-host-application`. If that skill
+project, then configure and verify the Arc HTTP host with `cratis-arc-host-application` (where installed). If that skill
 is not installed, run this from the new project root (replace `pi` with your harness):
 
 ```sh

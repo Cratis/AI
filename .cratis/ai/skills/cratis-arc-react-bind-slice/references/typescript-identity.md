@@ -98,7 +98,7 @@ While `refresh()` runs, the current identity stays in place and `isLoading` is t
 
 ## Behind Cratis AuthProxy
 
-When Cratis AuthProxy fronts the application (`cratis-authproxy-configure`), the proxy owns sign-in, sign-out and tenant selection; the application has no login route and no login screen.
+When Cratis AuthProxy fronts the application (`cratis-authproxy-configure` where installed), the proxy owns sign-in, sign-out and tenant selection; the application has no login route and no login screen.
 
 - **Sign-in.** An unset identity is not proof that the proxy refused the caller: any unsuccessful identity request resolves to unset as well (see Resolved above). Show the not-signed-in element and let the proxy decide on the next page navigation. A page navigation to a protected path starts sign-in; a background request such as `fetch` is refused with a status code instead and never shows a sign-in page. Never link to an application `/login`.
 - **Sign-out.** Navigate the whole page: `window.location.href = '/.cratis/logout'`. The proxy ends the session and returns the browser to the application root. Never call the endpoint with `fetch`, and no `clearIdentity()` or `reconnectQueries()` is needed, because the page is replaced. To land elsewhere, add `?redirect=` with either a path on the same site (starting with a single `/`) or an absolute `http` or `https` URL whose origin the proxy allows (the site the user is on always is). A missing or disallowed target falls back to the root.

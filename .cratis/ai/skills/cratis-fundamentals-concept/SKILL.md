@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-concept
-description: Use when declaring, reviewing or debugging a concept (a domain value type wrapping one primitive) in a command, event, read model, query or store, or when a concept serializes, binds, validates, routes or persists wrongly. Also use it for the other small Fundamentals value types and their JSON, namely polymorphic members (derived types, `_derivedTypeId`), maps keyed by an object, date-only, time-only and duration values, GeoJSON point, line and polygon values, serializing with your own JSON serializer outside Arc and Chronicle, option and result types, name casing and storage naming policies. Not for generating identity values or deciding where a shared value lives (use cratis-fundamentals-name-value), and not for multi-field values or closed sets of values.
+description: Use when declaring a single-primitive domain concept or fixing its binding, validation, routing or persistence; also for Fundamentals value types, JSON and naming policies. Not for generating IDs or placing shared concepts (`cratis-fundamentals-name-value` where installed), multi-field values or closed sets.
 license: MIT
 ---
 
@@ -33,7 +33,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - Several fields that belong together (an address): a record whose members are concepts.
 - A closed set of values: an enum.
 - Framework or infrastructure APIs that expect the primitive: unwrap at that call.
-- Choosing how an identity value is generated: `cratis-fundamentals-name-value`.
+- Choosing how an identity value is generated: `cratis-fundamentals-name-value` (where installed).
 
 ## Default path
 
@@ -61,7 +61,7 @@ A correctly declared and registered concept is its bare primitive everywhere out
 | Generated TypeScript proxies and OpenAPI | The primitive's client type; the concept name does not reach the client. Concept validators are not schema constraints. |
 | Validation | Where the SDK has concept validators, the concept's validator runs wherever the concept appears in a validated command or query. |
 
-In C#, Java and Kotlin, a value type that is not a concept but has its own JSON converter or serializer does not take its event schema from that converter: the schema describes the type's members. Keep the converter and declare the written shape on the type as `cratis-chronicle-record-event` describes; do not remove the converter or reshape the payload. Other SDKs differ: Go refuses custom JSON or text marshalers on event payloads, so follow your language's record-event reference. A new value type that wraps one primitive is declared as a concept.
+In C#, Java and Kotlin, a value type that is not a concept but has its own JSON converter or serializer does not take its event schema from that converter: the schema describes the type's members. Keep the converter and declare the written shape on the type as `cratis-chronicle-record-event` (where installed) describes; do not remove the converter or reshape the payload. Other SDKs differ: Go refuses custom JSON or text marshalers on event payloads, so follow your language's record-event reference. A new value type that wraps one primitive is declared as a concept.
 
 Which of these are automatic differs by SDK; each language reference states what is automatic, what needs registration and what is not supported. If a concept shows up as an object on the wire or in a document, the declaration or the serializer registration is wrong: fix that, never the consumer.
 
@@ -122,11 +122,11 @@ Fundamentals ships a few more small building blocks next to concepts. Availabili
 | **Map keyed by an object** | A map's key is a multi-field value rather than a primitive or a concept. | It travels as a JSON object whose property names are each key serialized as compact JSON text, never as a nested key object. Both sides must serialize keys with the same settings; the client reads it with a map type that compares keys by value. |
 | **Date-only, time-only and duration values** | A value is a calendar date, a time of day or a length of time, not an instant. | They travel as text. Where the platform has no such type, the SDK ships a matching value type. |
 | **Geospatial values** | A model holds a location, a path or an area. | Point, line and polygon (an outer ring plus optional holes) travel as GeoJSON geometry. Longitude comes first, then latitude. A line needs at least two points; a ring needs at least four and must end on its first point. |
-| **Option and result types** | A value may be ordinarily absent, or failure is an expected outcome the caller must handle. | Return an explicit present-or-absent or success-or-failure value; throw for everything else. An option says only that a value is absent; use a result with a typed error when the caller must know why. In C# these are `Option<T>` and `Result<TResult, TError>` (or `Result<TError>` when there is no success value) from `Cratis.Monads`, taught in `cratis-engineering-csharp-conventions`. |
+| **Option and result types** | A value may be ordinarily absent, or failure is an expected outcome the caller must handle. | Return an explicit present-or-absent or success-or-failure value; throw for everything else. An option says only that a value is absent; use a result with a typed error when the caller must know why. In C# these are `Option<T>` and `Result<TResult, TError>` (or `Result<TError>` when there is no success value) from `Cratis.Monads`, taught in `cratis-engineering-csharp-conventions` (where installed). |
 | **Name casing** | Code must spell a property or model name exactly as another Cratis service does. | One camel-case and Pascal-case rule shared by the SDKs: a name that starts with two capitals is left unchanged by camel casing. |
-| **Storage naming policy** | A read model's storage name or member names must follow a convention. | The policy derives the storage name from the type and can rename members. Defaults differ by SDK, including whether the type name is pluralized: take them from your language reference or the host skill, never assume. The name must match where the read model is really stored; in a document store a mismatch reads an empty collection without an error. Hosts choose the policy on the Arc or Chronicle setup (`cratis-application-growth`, `cratis-arc-connect-storage`). |
+| **Storage naming policy** | A read model's storage name or member names must follow a convention. | The policy derives the storage name from the type and can rename members. Defaults differ by SDK, including whether the type name is pluralized: take them from your language reference or the host skill, never assume. The name must match where the read model is really stored; in a document store a mismatch reads an empty collection without an error. Hosts choose the policy on the Arc or Chronicle setup (`cratis-application-growth` (where installed), `cratis-arc-connect-storage` where installed). |
 
-A **correlation id** (one id per unit of work, bound when the work starts) is taught in `cratis-observability`. Where an SDK's Fundamentals package has its own correlation type: C# (`CorrelationId` in `Cratis.Execution`), read the C# reference of `cratis-observability`; Java and Kotlin, read `references/<language>-primitives.md` (Correlation id); Go, read the Go reference of `cratis-fundamentals-telemetry`. How far the id propagates (thread, async flow, context value) differs by SDK.
+A **correlation id** (one id per unit of work, bound when the work starts) is taught in `cratis-observability` (where installed). Where an SDK's Fundamentals package has its own correlation type: C# (`CorrelationId` in `Cratis.Execution`), read the C# reference of `cratis-observability` (where installed); Java and Kotlin, read `references/<language>-primitives.md` (Correlation id); Go, read the Go reference of `cratis-fundamentals-telemetry` (where installed). How far the id propagates (thread, async flow, context value) differs by SDK.
 
 ## Changing a concept
 

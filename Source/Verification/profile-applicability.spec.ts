@@ -33,6 +33,7 @@ test('manifest lists every catalog profile and only the v2 application profile i
 
 const languages = ['csharp', 'typescript', 'kotlin', 'java', 'go', 'elixir', 'python', 'react', 'language-agnostic'];
 const app = 'cratis/application';
+const leanApplication = `${app}/csharp-react`;
 const eng = 'cratis/engineering';
 const full = 'cratis/full';
 const deliverSlice = 'platform-deliver-slice';
@@ -101,7 +102,8 @@ const byId = new Map(profiles.map(p => [p.id, p]));
 const goSpecialists = new Map([
     ['arc-expose-mcp-operation', ['cratis/application/arc-chronicle', 'cratis/application/arc-only', 'cratis/arc/core', 'cratis/v2/application']],
     ['arc-migrate-relational-schema', ['cratis/arc/ef-core', 'cratis/v2/application']],
-    ['arc-react-bind-slice', ['cratis/arc/react', 'cratis/v2/application']],
+    // Selecting the flat C# and React profile directly keeps its React skill even under a Go filter.
+    ['arc-react-bind-slice', ['cratis/arc/react', 'cratis/v2/application', leanApplication]],
 ]);
 
 function goSpecialistProblems(profiles: string[], has: (name: string) => boolean): string[] {
@@ -118,6 +120,8 @@ function offersSliceImplementation(profiles: string[]): boolean {
 
 /** The model-only profile deliberately installs no generic engineering skill. */
 const modelOnly = 'cratis/modeling/screenplay-stage';
+// The lean C# and React route intentionally omits generic review skills.
+const rootsWithoutReviewSkills = new Set([modelOnly, screenplay, stage, leanApplication]);
 
 function purpose({ profiles, languages }: Selection, installed: string[]): string[] {
     const [profile] = profiles;
@@ -130,8 +134,9 @@ function purpose({ profiles, languages }: Selection, installed: string[]): strin
     const supportsStartup = !languages.length || languages.some(language => startupLanguages.has(language));
     const standaloneModeling = profile === modelOnly || profile === screenplay || profile === stage;
     const excluded = standaloneModeling ? [...sharedEngineeringSkills, 'arc-write-localized-text'] : [];
+    const reviews = rootsWithoutReviewSkills.has(profile) ? [] : reviewSkills;
     return [
-        ...[...expected, ...(standaloneModeling ? [] : reviewSkills), ...restored.flatMap(({ skills }) => skills)].filter(name => !has(name)).map(name => `missing ${name}`),
+        ...[...expected, ...reviews, ...restored.flatMap(({ skills }) => skills)].filter(name => !has(name)).map(name => `missing ${name}`),
         ...excluded.filter(has).map(name => `unexpected ${name}`),
         ...(profile === eng && has(startup) ? [`unexpected ${startup}`] : []),
         ...(offersSliceImplementation(profiles) && !has(deliverSlice) ? [`missing ${deliverSlice}`] : []),

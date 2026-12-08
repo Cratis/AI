@@ -306,7 +306,7 @@ Never keep a Cratis package version per project file; the projects drift apart.
 - Change `RootNamespace` and the project name in `Program.cs`'s segment count together; see the route
   table above.
 - The Chronicle connection string in `appsettings.json` uses the development client of the development
-  image. Use `cratis-platform-configure-environment` for any shared or production environment.
+  image. Use `cratis-platform-configure-environment` (where installed) for any shared or production environment.
 - The SQLite connection string is a relative path; run the backend from the project folder.
 - `chronicle-data/` and `wwwroot/` are ignored by Git; do not commit them.
 

@@ -64,7 +64,7 @@ export const Readings = withViewModel(ReadingsViewModel, ({ viewModel }) => (
 ));
 ```
 
-`withViewModel` comes from `@cratis/arc.react.mvvm` and renders inside an observer, so reading the collection there re-renders on change (see `cratis-arc-react-separate-view-model`).
+`withViewModel` comes from `@cratis/arc.react.mvvm` and renders inside an observer, so reading the collection there re-renders on change (see `cratis-arc-react-separate-view-model` where installed).
 
 ## Server-driven DataTableCore
 

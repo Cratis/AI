@@ -85,8 +85,8 @@ createRoot(document.getElementById('root')!).render(
 ```
 
 - **Where it lives.** The entry module renders `<Arc>` and the Components provider around `<App />`; `App.tsx` renders the rest, with one route per feature composition page (see [Routes, layout and menu](typescript-navigation.md)).
-- **`DialogComponents`** (`@cratis/arc.react/dialogs`) supplies the confirmation and busy-indicator dialogs that `useConfirmationDialog()` and `useBusyIndicator()` open; `ConfirmationDialog` and `BusyIndicatorDialog` come from `@cratis/components/Dialogs`. Without it a confirmation resolves as cancelled at once and nothing is shown. See `cratis-components-coordinate-feedback`.
-- **Components provider and the router.** The provider sits directly inside `<Arc>` and outside the router, as shown. The one exception: when you pass it `value.router` so that Components links navigate client-side, render it inside the router, because that value is built from router hooks. See `cratis-components-theme-application`.
+- **`DialogComponents`** (`@cratis/arc.react/dialogs`) supplies the confirmation and busy-indicator dialogs that `useConfirmationDialog()` and `useBusyIndicator()` open; `ConfirmationDialog` and `BusyIndicatorDialog` come from `@cratis/components/Dialogs`. Without it a confirmation resolves as cancelled at once and nothing is shown. See `cratis-components-coordinate-feedback` (where installed).
+- **Components provider and the router.** The provider sits directly inside `<Arc>` and outside the router, as shown. The one exception: when you pass it `value.router` so that Components links navigate client-side, render it inside the router, because that value is built from router hooks. See `cratis-components-theme-application` (where installed).
 - For a multilingual application, `ArcComponentsProvider` takes the place of `CratisComponentsProvider`; see [UI language](typescript-localization.md).
 
 ## Development proxy
@@ -127,7 +127,7 @@ export default [
 ];
 ```
 
-The Arc configuration skips generated proxies, recognizing them by their content, so proxies beside hand-written files need no path list. Never add a suppression to a generated file. For what the rules check, see `cratis-code-review`.
+The Arc configuration skips generated proxies, recognizing them by their content, so proxies beside hand-written files need no path list. Never add a suppression to a generated file. For what the rules check, see `cratis-code-review` (where installed).
 
 ## Request configuration
 

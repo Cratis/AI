@@ -9,9 +9,9 @@
 - Server rendering (pointer)
 - Avoid
 
-For several languages, multi-file catalogs, optional packs, a language switcher or the `cratis-l10n` tool, use `cratis-arc-localize-application`; this page keeps the literal-tree path (`defineTranslations`).
+For several languages, multi-file catalogs, optional packs, a language switcher or the `cratis-l10n` tool, use `cratis-arc-localize-application` (where installed); this page keeps the literal-tree path (`defineTranslations`).
 
-This is the home for the client side of the UI language: the texts of the application's own screens and the language Arc sends to the backend. Texts and formats of Cratis Components controls follow it through `ArcComponentsProvider`; see `cratis-components-theme-application` (`references/localization.md`). The backend decides which cultures it honours; see Request localization in `cratis-arc-host-application`. Language tags, text keys and the storage key below are illustrative.
+This is the home for the client side of the UI language: the texts of the application's own screens and the language Arc sends to the backend. Texts and formats of Cratis Components controls follow it through `ArcComponentsProvider`; see `cratis-components-theme-application` (where installed) (`references/localization.md`). The backend decides which cultures it honours; see Request localization in `cratis-arc-host-application` (where installed). Language tags, text keys and the storage key below are illustrative.
 
 ## Default path
 
@@ -54,7 +54,7 @@ export const App = () => <Arc locale={locale}><Profile /></Arc>;
 - **`useLocale()`** returns `locale`, `supported`, `formatLocale` and `setLocale(tag)`. `setLocale` accepts a supported tag. When the host has no `locale`, `useLocale()` returns `undefined` and `useTranslation` returns the fallback pack, so keep the optional chaining.
 - `<Arc locale>` also accepts the options object directly. Keep the store or options reference stable across renders.
 
-For a ready-made selector and Components controls in the same language, mount `ArcComponentsProvider` inside `<Arc locale={locale}>` instead of `CratisComponentsProvider`, as described in `cratis-components-theme-application`.
+For a ready-made selector and Components controls in the same language, mount `ArcComponentsProvider` inside `<Arc locale={locale}>` instead of `CratisComponentsProvider`, as described in `cratis-components-theme-application` (where installed).
 
 ## What Arc does with the language
 
@@ -67,7 +67,7 @@ For a ready-made selector and Components controls in the same language, mount `A
 
 - With a locale on the host, `CommandForm` shows Arc-owned failures (such as a missing required field) in English or Norwegian Bokmål. Messages authored in a rule pass through unchanged; without a locale the original messages are shown.
 - To change the wording, supply `formatValidationResult` on the form or in `CommandFormDefaults`. Decide by `reason` and `reasonDetail`, never by message text. For your own display, `formatValidationResult(result, locale, { fieldTitle, fieldName })` from `@cratis/arc/localization` returns the platform text for those failures and the original message for every other.
-- **Rule messages translated by the server.** For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in the `cratis-arc-localize-application` skill's `references/typescript.md` for the proxy setup.
+- **Rule messages translated by the server.** For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in the `cratis-arc-localize-application` (where installed) skill's `references/typescript.md` for the proxy setup.
 
 ## Outside React
 
@@ -77,7 +77,7 @@ For a ready-made selector and Components controls in the same language, mount `A
 
 ## Server rendering
 
-One locale store per request, and the browser store created from what the server rendered: see "Server rendering" in `cratis-arc-localize-application` (`references/typescript.md`).
+One locale store per request, and the browser store created from what the server rendered: see "Server rendering" in `cratis-arc-localize-application` (where installed) (`references/typescript.md`).
 
 ## Avoid
 

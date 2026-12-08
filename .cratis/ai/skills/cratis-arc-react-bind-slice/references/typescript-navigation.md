@@ -47,7 +47,7 @@ const location = useLocation();
 </main>
 ```
 
-- **Use the Components `ErrorBoundary`.** It already covers reporting, a fallback and retry, so do not write your own boundary class. Its full prop contract is in `cratis-components-choose-control`.
+- **Use the Components `ErrorBoundary`.** It already covers reporting, a fallback and retry, so do not write your own boundary class. Its full prop contract is in `cratis-components-choose-control` (where installed).
 - **Key the boundary by the path.** A boundary that has caught an error keeps showing its fallback until it is reset. Without the key, choosing another menu entry would still show the fallback; with it, a new path mounts a fresh boundary.
 - **Report with `onError`.** `onError={(error, errorInfo) => report(error, errorInfo.componentStack)}` receives each caught render error and React's component stack. Supplying it replaces the default `console.error`, so the handler must log or report the error itself. Keep it free of state updates in the failed subtree.
 - **Recover with `fallback` and `onReset`.** `fallback` is a node, or a function `reset => <RetryPanel onRetry={reset} />` that receives the reset callback. Omitted, the boundary shows a generic message with a "Try again" button. `reset` calls `onReset` and then renders the children again. Clear whatever made the render fail in `onReset`, for example a cached value or a selection; otherwise the same error is thrown again at once.
@@ -90,7 +90,7 @@ export const VehiclePage = () => {
 - Route parameters are strings typed by the user as much as by links. Check and convert them to the type the query argument declares; `Guid.parse` throws on a malformed value, hence the `Guid.isGuid` check. `VehicleDetails` is an illustrative query taking a `Guid`.
 - Gate with `when` while the parameter is absent or invalid, and keep the hook call unconditional (see Conditional query in [Query hooks](typescript-queries.md)).
 - Straight after a create, the record's first result can be empty because the read model has not caught up: show it as pending, not as "not found". See `cratis-platform-deliver-slice` (`references/eventual-consistency.md`).
-- With a view model, take the parameter through the `params` decorator instead; see `cratis-arc-react-separate-view-model`.
+- With a view model, take the parameter through the `params` decorator instead; see `cratis-arc-react-separate-view-model` (where installed).
 - Never pass the record itself through navigation state: it is absent when the user enters the URL directly or follows a shared link, and it goes stale. Query by the identity in the URL.
 
 **Edge case: a heavy, rarely visited page.** Load it on demand with React's `lazy` and a `<Suspense>` fallback around the route element. Not for ordinary pages.

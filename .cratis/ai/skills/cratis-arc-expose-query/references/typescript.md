@@ -80,7 +80,7 @@ await app.run();
 | `service(Token)` | A service from the request's (or subscription's) scope |
 | `queryOptions()` | The request's paging and sorting as `QueryOptions` |
 
-Default: install generated artifact metadata (see `cratis-arc-generate-proxies`). Bare `@query()` is then enough: a primitive, concept or array of them becomes an argument, and a concrete class becomes a service. Without generated metadata, list one descriptor per parameter in signature order:
+Default: install generated artifact metadata (see `cratis-arc-generate-proxies` where installed). Bare `@query()` is then enough: a primitive, concept or array of them becomes an argument, and a concrete class becomes a service. Without generated metadata, list one descriptor per parameter in signature order:
 
 ```typescript
 @query(argument('id', PermitId), service(Permits))

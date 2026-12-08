@@ -18,7 +18,7 @@ Arc encodes and decodes every command, query argument body, read model and resul
 | Timestamps | `time.Time` is RFC 3339 with offset, up to nine fractional digits. A .NET client keeps at most seven: compare timestamps at that precision. |
 | IDs, dates, durations | `concepts.UUID`, `DateOnly`, `TimeOnly`, `TimeSpan` and domain concepts; see `cratis-fundamentals-concept`. |
 
-A type with its own `MarshalJSON`/`UnmarshalJSON` or text codec owns its wire form, and then needs an explicit discovery schema (see `cratis-arc-host-application`).
+A type with its own `MarshalJSON`/`UnmarshalJSON` or text codec owns its wire form, and then needs an explicit discovery schema (see `cratis-arc-host-application` where installed).
 
 `serialization.Marshal(value)` and `serialization.Unmarshal(data, &target)` apply the same contract in application code, for example in a test or a handwritten client. `encoding/json` alone does not: it writes a missing `Optional` as `null` and ignores the naming rule.
 

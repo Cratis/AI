@@ -54,7 +54,7 @@ public record CustomerId(Guid Value) : EventSourceId<Guid>(Value)
 
 `Guid` and `string` are the default backing types. `EventSourceId<T>` also accepts a number, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly`, `TimeSpan`, or a concept wrapping one of these; the stream id is its text in the invariant culture, and `EventSourceId<T>.From(eventSourceId)` parses it back. `EventSourceId.Unspecified` is the empty string of the untyped id only: `Guid.Empty` or `0` in a typed identity is a real, specified stream id, so never use one as "no value".
 
-An identity of a record that lives only in MongoDB or a relational store stays a plain `ConceptAs<Guid>`. Generation strategies are in `cratis-fundamentals-name-value`.
+An identity of a record that lives only in MongoDB or a relational store stays a plain `ConceptAs<Guid>`. Generation strategies are in `cratis-fundamentals-name-value` (where installed).
 
 Arc resolves a command's event source from the first public property that is an `EventSourceId`, derives from `EventSourceId<T>`, or is marked `[Key]` (`Cratis.Chronicle.Keys`); its text form becomes the id. A concept that merely converts implicitly to `EventSourceId` is not recognized. When several properties qualify, implement `ICanProvideEventSourceId` on the command to choose explicitly.
 

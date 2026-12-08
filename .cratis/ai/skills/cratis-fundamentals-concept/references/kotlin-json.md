@@ -16,7 +16,7 @@
 
 Use these modules only on a Jackson mapper your own code builds: a worker, a tool, an integration client, a spec. Arc serializes concepts, enums, time and polymorphic types itself, through its own registry rather than the `DerivedTypes` registry below. Chronicle serializes concepts, enums, time and geospatial values itself, but has no polymorphic support: an event or read-model member declared as an interface or base class does not round-trip as its concrete type, so declare such members with concrete types.
 
-- Never add `ConceptsModule`, `DerivedTypesModule` or `EnumModule` to Arc's mapper, and do not let module auto-discovery add them. For a mapper that must match Arc's wire, follow `cratis-arc-generate-proxies`.
+- Never add `ConceptsModule`, `DerivedTypesModule` or `EnumModule` to Arc's mapper, and do not let module auto-discovery add them. For a mapper that must match Arc's wire, follow `cratis-arc-generate-proxies` (where installed).
 - Chronicle events and read models never pass through your mapper.
 
 ## Setup

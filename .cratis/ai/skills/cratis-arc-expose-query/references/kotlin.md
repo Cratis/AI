@@ -68,7 +68,7 @@ data class ParkingPermit(val id: String, val zone: String) {
 | `@FromServices` | The Spring container |
 | `QueryRequest` (exact, non-null) | The request: `arguments`, `paging`, `sorting` |
 | `QueryContext` (exact, non-null) | The execution context: principal, tenant, correlation |
-| Spring Data `Pageable` / `Sort` (exact, non-null) | The request's paging and sorting; requires an exact Spring Data `Page<T>` return; see `cratis-arc-page-query` |
+| Spring Data `Pageable` / `Sort` (exact, non-null) | The request's paging and sorting; requires an exact Spring Data `Page<T>` return; see `cratis-arc-page-query` (where installed) |
 
 - Up to six caller parameters may have Kotlin defaults (for example `zone: String = "central"`): when the caller omits it, the default expression runs. An explicit `null` is a supplied value and is accepted only by a nullable parameter.
 - `page`, `pageSize`, `sortBy` and `sortDirection` are reserved names.

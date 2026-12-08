@@ -1,6 +1,6 @@
 # Python: declare an Arc command
 
-Prerequisite: a hosted Arc application (`cratis-arc-host-application`); recording events also needs `cratis-arc-chronicle`. The names are illustrative.
+Prerequisite: a hosted Arc application (`cratis-arc-host-application` where installed); recording events also needs `cratis-arc-chronicle`. The names are illustrative.
 
 A command is a Pydantic model or dataclass decorated with `@command` that has a `handle` method:
 

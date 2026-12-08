@@ -51,7 +51,7 @@ public class DepotCodeRule : IConstraint
 
 Specify each claiming type once, selecting property paths (not computed expressions) in tuple order. Map the same order on a value-specific remover. No constrained properties present means no replacement. Runtime type mappings can use `u.On(eventType, new[] { "Depot", "Code" })`, `u.RemovedWith(removalType, new[] { "Site", "ExternalCode" })` or `u.RemovedWith(removalType)` with registered `EventType` values. Missing paths fail definition. A dedicated property definition without `WithName` uses its owner identity; without an owner supply the name.
 
-A definition class only declares. The analyzers report a violation as a build error: `CHR0017`, `CHR0018` and `CHR0020`; their meanings are in the `cratis-code-review` skill, `references/csharp-diagnostics.md`.
+A definition class only declares. The analyzers report a violation as a build error: `CHR0017`, `CHR0018` and `CHR0020`; their meanings are in the `cratis-code-review` (where installed) skill, `references/csharp-diagnostics.md`.
 
 Select `.PerEventSourceType()`, `.PerEventStreamType()` or `.PerEventStreamId()` **before** declaring a unique rule; each partitions by one more dimension. Otherwise all sources compete for the tuple in that namespace and sequence. `.ForEventLog()` is `.ForEventSequences(EventSequenceId.Log)` (`Cratis.Chronicle.EventSequences`); e.g. `.ForEventSequences(new EventSequenceId("dispatch"))` selects another sequence. Sequence selection applies to the builder's built definitions. Attribute equivalent on `Unique` or `ClosesStream`: `EventSequences = new[] { "event-log" }`. Empty means all sequences independently; merged selections union, with unrestricted winning.
 

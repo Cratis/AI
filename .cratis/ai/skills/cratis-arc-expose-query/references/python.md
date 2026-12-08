@@ -25,9 +25,9 @@ class Book(BaseModel):
         return next((b for b in BOOKS if b.isbn == isbn), None)
 ```
 
-- The return annotation decides the result: `list[Book]` is an enumerable query (paged and sorted), `Book | None` one item, a scalar works too. A query can be `async`. A query returning `Observable[T]` or an async generator is observable (`cratis-arc-diagnose-live-query`).
+- The return annotation decides the result: `list[Book]` is an enumerable query (paged and sorted), `Book | None` one item, a scalar works too. A query can be `async`. A query returning `Observable[T]` or an async generator is observable (`cratis-arc-diagnose-live-query` where installed).
 - Parameters of value types (`str`, `int`, `float`, `bool`, `UUID`, dates, enums, concepts, lists of them) are the arguments; every other parameter is resolved as a service. A missing required argument answers `400` (`"<name> is required"`); an unreadable value answers reason `malformedRequest`.
-- Route: the read model's namespace after `segments_to_skip`, then the function name in kebab-case (`Book.all_books` gives `GET /api/books/all-books`). A module-level `@query` takes its namespace from its module. Options: `name=`, `route=`, `http_method="both"` (default: `GET` and the RFC `QUERY` method, whose JSON body carries `arguments`, `paging`, `sorting`) or `"GET"`, plus `roles=`, `allow_anonymous=`, `authorize=` (`cratis-arc-authorize-request`).
+- Route: the read model's namespace after `segments_to_skip`, then the function name in kebab-case (`Book.all_books` gives `GET /api/books/all-books`). A module-level `@query` takes its namespace from its module. Options: `name=`, `route=`, `http_method="both"` (default: `GET` and the RFC `QUERY` method, whose JSON body carries `arguments`, `paging`, `sorting`) or `"GET"`, plus `roles=`, `allow_anonymous=`, `authorize=` (`cratis-arc-authorize-request` where installed).
 - Declare roles on the read model for all its queries. Put `@read_model` above other class decorators.
 - Perform in process with `await arc.perform(Book.by_isbn, isbn="...")` or the fully qualified name (`result.data`); in tests use `Scenario.perform`.
 - Done when `GET` on the route answers `200` with `isSuccess: true` and `data` in the declared shape.

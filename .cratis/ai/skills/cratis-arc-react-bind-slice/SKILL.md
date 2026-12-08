@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-react-bind-slice
-description: Use when a developer mounts the Arc React host, binds a generated query or command proxy in a React component, sets up a single-language literal-tree UI language of a React application (several languages, packs, a switcher or `cratis-l10n` belong to cratis-arc-localize-application), coordinates several command editors with one Save/Discard (CommandScope), or reads identity, availability or slice context in React, including folder-derived slice locations from the Arc Vite SliceLocationPlugin. Not for a standard table (use cratis-components-display-list), a form that collects command input (use cratis-components-submit-form), view-model classes (use cratis-arc-react-separate-view-model) or producing the proxies (use cratis-arc-generate-proxies).
+description: Use when mounting the Arc React host, binding generated query or command proxies, coordinating Save/Discard with CommandScope, setting up single-language literals, or reading identity, availability or slice context (including SliceLocationPlugin). Not for Components tables or forms, Arc MVVM view-model classes, multilingual catalogs and switchers, or proxy generation.
 compatibility: Requires react, react-dom, reflect-metadata, @cratis/arc, @cratis/arc.react and @cratis/fundamentals, plus proxies generated for React.
 ---
 
@@ -18,7 +18,7 @@ compatibility: Requires react, react-dom, reflect-metadata, @cratis/arc, @cratis
 
 ## What it is
 
-Arc React binds a React screen to backend slices through **generated proxies**: one class per query and per command, emitted by the proxy generator (`cratis-arc-generate-proxies`) for any backend language. A proxy carries the route, argument and result types, client validation rules and typed React hooks; whether it also carries a server part and slice location depends on the backend SDK (see Generated metadata in your language reference). A screen never writes `fetch`, a URL or a hand-made proxy.
+Arc React binds screens to backend slices through **generated proxies**, one class per query or command in any backend language (`cratis-arc-generate-proxies` where installed). Each holds the route, argument and result types, client validation and typed hooks. Server part and slice location vary by SDK (see Generated metadata in your language reference). Never write `fetch`, a URL or a hand-made proxy in a screen.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. React screens use the typescript reference whatever the backend; the sections named below are there.
 
@@ -26,7 +26,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 - Hand-written binding: a custom view, a live dashboard, a button command with known inputs, a page-level save bar.
 - Prefer a Components surface when one fits: `cratis-components-display-list` for a query-backed table, `cratis-components-submit-form` for a form or dialog collecting command input. Never also call the hook for a query such a surface binds.
-- Move presentation logic or collaborators into a class with `cratis-arc-react-separate-view-model`.
+- For presentation logic or collaborators in a class, use `cratis-arc-react-separate-view-model` (where installed).
 
 ## How it behaves at runtime
 
@@ -47,7 +47,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 3. For an action whose inputs are known, call the generated command's hook, set values through its setter, execute, and classify the result in Command result order (see Commands in your language reference).
 4. Let the query, not the command, update what is shown.
 
-For a screen specified in an accepted model (`cratis-screenplay-accept-model`), follow [this guide](references/react-screen-from-model.md).
+Accepted model (`cratis-screenplay-accept-model` where installed)? Follow [the React guide](references/react-screen-from-model.md).
 
 ## Capability catalog
 
@@ -71,7 +71,7 @@ For a screen specified in an accepted model (`cratis-screenplay-accept-model`), 
 | `sliceMarkers` | Off by default. Marks slice scopes and open `useDialog` content with `data-cratis-*` attributes for tooling. |
 | `applicationContext` | A `new ApplicationContext()` created outside React; non-React code reads it with `subscribe` and `getSnapshot`. |
 
-From the Arc context, `reconnectQueries()` drops every cached result (ordinary and Suspense), closes the shared live connections and re-runs mounted queries with current credentials; `observableQueryDiagnostics` serves tooling (`cratis-arc-diagnose-live-query`). Nested hosts do not isolate transport, headers or identity. The live transport must reach the backend through any proxy or gateway, under the API prefix.
+In the Arc context, `reconnectQueries()` clears ordinary and Suspense caches, closes shared live connections and reruns mounted queries with current credentials. For tooling, use `observableQueryDiagnostics` (`cratis-arc-diagnose-live-query` where installed). Nested hosts do not isolate transport, headers or identity. Route the live transport through proxies or gateways to the backend under the API prefix.
 
 **Startup globals** (before rendering): Polling timing and the snapshot-query HTTP method; `Auto` can retry as GET, so use it only for URL-safe arguments. See Startup globals in your language reference.
 
@@ -153,10 +153,10 @@ A part is a generated proxy (class or instance) carrying its part, or a full ser
 
 ### Messaging, slice, application context and dialogs
 
-- **Messaging:** `MessengerScope`, `useOnMessage`, `useSendMessage` and `useMessenger` pass typed notifications (scoping: `cratis-arc-react-separate-view-model`).
+- **Messaging:** `MessengerScope`, `useOnMessage`, `useSendMessage` and `useMessenger` pass typed notifications (scoping: `cratis-arc-react-separate-view-model` where installed).
 - **Slice context:** `useSliceContext()` gives the module, feature and slice a component renders in. Generated hooks register their proxy's slice location when it has one; `Slice`, `withSliceLocation`, the Arc Vite slice-location plugin (from folders) and `useRegisterSliceLocation` declare it otherwise.
 - **Application context:** `useApplicationContext()` tells shared chrome what the user is viewing; contribute the screen and values with `useContributeApplicationContext` or `ApplicationContextContributor`, since Arc does not track routes. See Slice and application context in your language reference.
-- **Dialogs**, confirmations and busy indicators: `cratis-components-coordinate-feedback`.
+- **Dialogs**, confirmations and busy indicators: `cratis-components-coordinate-feedback` (where installed).
 
 ## Avoid
 
@@ -168,6 +168,6 @@ A part is a generated proxy (class or instance) carrying its part, or a full ser
 
 ## Related skills
 
-- `cratis-arc-generate-proxies` to produce and locate the proxy modules.
-- `cratis-arc-page-query` for server-side paging and sorting.
-- `cratis-arc-diagnose-live-query` when an observable query stays pending or misses updates.
+- Generate and find proxies: `cratis-arc-generate-proxies` (where installed).
+- `cratis-arc-page-query` (where installed) for server-side paging and sorting.
+- `cratis-arc-diagnose-live-query` (where installed) when an observable query stays pending or misses updates.

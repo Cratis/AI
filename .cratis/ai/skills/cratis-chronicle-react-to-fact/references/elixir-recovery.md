@@ -1,6 +1,6 @@
 # Elixir: recover, skip and remove observers
 
-These calls change kernel state; inspection comes first (`cratis-chronicle-inspect-observer`). Each applies to any observer: reactor, reducer or projection. `observer` is the observer ID or the reactor/reducer module; options are `:client`, `:namespace` and `:event_sequence_id` (default event log). With `alias Cratis.Chronicle.{Observers, Jobs}`:
+These calls change kernel state; inspection comes first (`cratis-chronicle-inspect-observer` where installed). Each applies to any observer: reactor, reducer or projection. `observer` is the observer ID or the reactor/reducer module; options are `:client`, `:namespace` and `:event_sequence_id` (default event log). With `alias Cratis.Chronicle.{Observers, Jobs}`:
 
 | Call | Returns `{:ok, ...}` with | Meaning |
 | --- | --- | --- |
@@ -14,10 +14,10 @@ A transport `{:ok, ...}` is not success: match the outcome. `{:error, reason}` i
 
 ## Jobs
 
-Replay, recovery and similar kernel work run as jobs. Read them with `Jobs.all/1`, `Jobs.get/2` and `Jobs.steps/2` (see `cratis-chronicle-inspect-observer`).
+Replay, recovery and similar kernel work run as jobs. Read them with `Jobs.all/1`, `Jobs.get/2` and `Jobs.steps/2` (see `cratis-chronicle-inspect-observer` where installed).
 
 - `Jobs.stop(job_id)`, `Jobs.resume(job_id)` (a stopped job) and `Jobs.delete(job_id)` return `:ok` or `{:error, reason}`. They are operator actions: do them only when asked.
 - `job.status` is one of `:none`, `:preparing_job`, `:preparing_steps`, `:starting_steps`, `:running`, `:completed_successfully`, `:completed_with_failures`, `:stopped`, `:failed`, `:removing`. Only `:completed_successfully` proves the work was done.
 - `job.progress` has `total_steps`, `successful_steps`, `failed_steps`, `stopped_steps`, `completed?`, `stopped?` and `message`.
 
-There is no client call to replay an observer or one partition; use the Workbench or operator tooling (`cratis-chronicle-cli-operations`).
+There is no client call to replay an observer or one partition; use the Workbench or operator tooling (`cratis-chronicle-cli-operations` where installed).

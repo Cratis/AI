@@ -28,7 +28,7 @@ export class CustomerName extends ConceptAs<string> {
 }
 ```
 
-Never generate an identity with `Guid.create()`: it draws from `Math.random()`. Generation strategies are in `cratis-fundamentals-name-value`.
+Never generate an identity with `Guid.create()`: it draws from `Math.random()`. Generation strategies are in `cratis-fundamentals-name-value` (where installed).
 
 Read the wrapped value with `.value` or `valueOf()`; `toString()` returns its text (`String(value)`), which for a `Guid` is the canonical string. Declare every concept member with `@field(CustomerName)`, and a list of concepts with `@field(Array, { genericArguments: [CustomerName] })`, so Arc, Chronicle and the stores know its runtime type.
 
@@ -96,5 +96,5 @@ Arc runs it on every `CustomerName` in commands, query arguments and nested mode
 
 - No implicit conversion: construct with `new CustomerName(text)` and read `.value`.
 - No event-source concept type; see Event-source identity.
-- No Cratis identity generator; see `cratis-fundamentals-name-value`.
+- No Cratis identity generator; see `cratis-fundamentals-name-value` (where installed).
 - A concept used as a map or set key in client code must be keyed by `.toString()`, because two instances with the same value are different objects.

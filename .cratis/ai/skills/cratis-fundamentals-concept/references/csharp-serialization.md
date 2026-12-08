@@ -119,7 +119,7 @@ For options of your own, pass the registry to the factory:
 options.Converters.Add(new DerivedTypeJsonConverterFactory(DerivedTypes.Instance));
 ```
 
-`IDerivedTypes` is injectable where type discovery's convention bindings are registered, and exposes `TypesWithDerivatives`, `HasDerivatives(type)`, `IsDerivedType(type)`, `GetDerivedTypeFor(targetType, id)` and `GetTargetTypeFor(derivedType)`. For a registry over an explicit type universe, see `DerivedTypes.For(types)` in `cratis-fundamentals-type-discovery`.
+`IDerivedTypes` is injectable where type discovery's convention bindings are registered, and exposes `TypesWithDerivatives`, `HasDerivatives(type)`, `IsDerivedType(type)`, `GetDerivedTypeFor(targetType, id)` and `GetTargetTypeFor(derivedType)`. For a registry over an explicit type universe, see `DerivedTypes.For(types)` in `cratis-fundamentals-type-discovery` (where installed).
 
 ## Dictionaries keyed by an object
 
@@ -218,7 +218,7 @@ Edge cases; the defaults above cover concepts, enums, polymorphic members and ob
 
 ## Custom naming policy
 
-The naming policy names read-model containers and their properties. Which policy to use and where to set it is in `cratis-application-growth`, `references/csharp.md`, "Naming policy": in an Arc or Chronicle host it is set on their builders. Only the shape of a policy of your own is described here.
+The naming policy names read-model containers and their properties. Which policy to use and where to set it is in `cratis-application-growth` (where installed), `references/csharp.md`, "Naming policy": in an Arc or Chronicle host it is set on their builders. Only the shape of a policy of your own is described here.
 
 ```csharp
 using System.Text.Json;

@@ -68,7 +68,7 @@ frontend/src/                                        app shell and composition p
 
 ## State change
 
-The command is one module: fields, rules and the decision. Detail lives in `cratis-arc-declare-command`, `cratis-arc-validate-command` and `cratis-arc-authorize-request`.
+The command is one module: fields, rules and the decision. Detail lives in `cratis-arc-declare-command`, `cratis-arc-validate-command` and `cratis-arc-authorize-request` (where installed).
 
 ```elixir
 defmodule Parking.Permits.Issuing.Issue.IssuePermit do
@@ -98,7 +98,7 @@ end
 - With no `authorize` or `allow_anonymous()` the command is open to everyone. Forms: `authorize roles: [...]`, `authorize :authenticated`, `authorize policy: :name`.
 - `required: true` rejects `nil` and the empty string, not whitespace-only text. `matches: "\\S"` requires a non-whitespace character.
 - Arc does not copy command fields or context `:metadata` into append causation. Keep secrets out of the events and responses you construct.
-- Event type `id:` is required and is the stable identity; evolve with `cratis-chronicle-evolve-event`, never by renaming. Uniqueness: `unique :plate, message: "..."` or `unique_event_type()` on the event type (`cratis-chronicle-constrain-append`).
+- Event type `id:` is required and is the stable identity; evolve with `cratis-chronicle-evolve-event` (where installed), never by renaming. Uniqueness: `unique :plate, message: "..."` or `unique_event_type()` on the event type (`cratis-chronicle-constrain-append`).
 - Never call `Cratis.Chronicle.append*` in a command: it skips key, tenant and violation handling (analyzer rule ARCE0004). Return the events.
 
 ## Event source
@@ -129,10 +129,10 @@ defmodule Parking.Permits.Issuing.Active.ActivePermits do
 end
 ```
 
-- The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with `@handles` and `reduce/3` (`cratis-chronicle-reduce-state`).
+- The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with `@handles` and `reduce/3` (`cratis-chronicle-reduce-state` where installed).
 - `@query` is a snapshot; `@observe` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
 - A query function takes `(args, ctx)` and returns `{:ok, value}` or `{:error, results}`. Always pass `ctx.chronicle` to Chronicle reads; it carries the client and the caller's tenant namespace.
-- Lists are paged and sorted in memory from the request's `page`, `pageSize` and sort parameters unless the function returns a `Cratis.Arc.Page` (`cratis-arc-page-query`).
+- Lists are paged and sorted in memory from the request's `page`, `pageSize` and sort parameters unless the function returns a `Cratis.Arc.Page` (`cratis-arc-page-query` where installed).
 - `use Cratis.Arc.ReadModel` options: `model:` (required), `id:`, `types:` (proxy type overrides), `consumes:` (events the view reads some other way, for the event model).
 
 ## Reactions
@@ -172,7 +172,7 @@ end
 - Neither option stops redelivery after a failure. Make the follow-up idempotent: key it by the trigger and let a repeat succeed, or build an idempotency key from `ctx.delivery_id` (stable across redeliveries).
 - Other options: `middleware:`, `batch_size:` (`max_events`, `max_bytes`, `max_delay_milliseconds`), `generation_delivery: :pinned`; `@observes` batch functions cannot return events.
 - With `otp_app:` on the client the reactor is discovered; otherwise list it in `reactors:`.
-- Outside input (a job, import or webhook) calls `Cratis.Arc.execute/3` the same way (`cratis-arc-invoke-command`).
+- Outside input (a job, import or webhook) calls `Cratis.Arc.execute/3` the same way (`cratis-arc-invoke-command` where installed).
 
 ## Specifications
 
@@ -220,7 +220,7 @@ end
 
 ## Client
 
-Generate the TypeScript proxies from the compiled application (`cratis-arc-generate-proxies`). Default: regenerate on every compile, colocated:
+Generate the TypeScript proxies from the compiled application (`cratis-arc-generate-proxies` where installed). Default: regenerate on every compile, colocated:
 
 ```elixir
 compilers: Mix.compilers() ++ [:arc],
@@ -263,4 +263,4 @@ Run from the Mix project root.
 - Returning commands from a reactor: none. Call `Cratis.Arc.execute/3` inside `handle/2`.
 - A decision read that Arc holds until the append: `provide/2` reads are not re-checked at append time. Express the rule as a `unique` constraint where possible. Otherwise Chronicle's own decision reads (`cratis-chronicle-protect-decision`) have to append outside Arc's return path, losing key, tenant and violation mapping (ARCE0004); confirm that trade-off before using it.
 - Pinned read models and Chronicle read-model queries in specs: the test kernel has no read-model query surface, so `Cratis.Chronicle.all/2` and `read_model/3` in a query or `provide/2` see nothing. Prove the projection with `ReadModelScenario`, keep data shaping in a plain function you can spec, and verify the query against a development kernel.
-- Received facts in a reactor: reactors and reducers observe only the event log. Consume an inbox with a read model that names it with `event_sequence:` (`cratis-chronicle-publish-contract`).
+- Received facts in a reactor: reactors and reducers observe only the event log. Consume an inbox with a read model that names it with `event_sequence:` (`cratis-chronicle-publish-contract` where installed).

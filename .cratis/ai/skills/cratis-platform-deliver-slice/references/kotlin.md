@@ -158,7 +158,7 @@ data class ActivePermit(
   define the projection. Matching property names map automatically. Give every property a default
   (`cratis-chronicle-project-view`).
 - **Reducer** — `@Reducer` class with handlers `(event)`, `(event, state)` or `(event, state, context)`
-  returning the new state (`cratis-chronicle-reduce-state`).
+  returning the new state (`cratis-chronicle-reduce-state` where installed).
 - **Queries** — public `@JvmStatic` functions on the read model's companion object. Route: prefix,
   package segments and function name, unless `@Path` pins it (`cratis-arc-expose-query`).
 - **Snapshot query** — return `T?`, `List<T>` or a page: `materialized.getInstances(Type::class, skip,
@@ -166,7 +166,7 @@ data class ActivePermit(
 - **Observable query** — return `Flow<List<T>>` or `Flow<T>`; `materialized.observeInstances` emits the
   window again whenever it changes.
 - **Paging and sorting** — both materialized calls return a window (`skip = 0`, `take = 50` by default);
-  for unbounded collections take paging from `QueryContext` (`cratis-arc-page-query`).
+  for unbounded collections take paging from `QueryContext` (`cratis-arc-page-query` where installed).
 
 `readModels.getInstances(Type::class)` (without `materialized`), used by the template's listing, rebuilds
 every instance by replaying events in process; do not serve a screen from it.
@@ -207,10 +207,10 @@ class PermitLetters(private val commands: ChronicleCommandSideEffectHandler) {
 - **Once-only** — `@OnceOnly` on the class excludes the whole reactor from replay; on a method it skips
   only that handler during replay. The follow-up must still be idempotent.
 - **Received facts** — select the inbox sequence with `@Reactor(eventSequence = ...)` or
-  `@EventSequence(...)` (`io.cratis.chronicle.observation`) (`cratis-chronicle-publish-contract`).
+  `@EventSequence(...)` (`io.cratis.chronicle.observation`) (`cratis-chronicle-publish-contract` where installed).
 - **Outside input** — inject `CommandPipeline` and call `execute(command, CommandExecutionOptions(
   correlationId, principal, serviceResolver, tenantId = ..., tenantNamespace = ...))`
-  (`cratis-arc-invoke-command`).
+  (`cratis-arc-invoke-command` where installed).
 
 ## Specifications
 

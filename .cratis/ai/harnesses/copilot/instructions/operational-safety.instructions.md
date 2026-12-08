@@ -29,7 +29,7 @@ Stop conditions for scripts, hooks, workflows and sessions that reach a running 
 
 ## Screenplay and Chronicle
 
-- Never bypass a refused model change with a scripted text edit; use `cratis-screenplay-edit-workspace`.
+- Never bypass a refused model change with a scripted text edit. Use `cratis-screenplay-edit-workspace` where installed.
 - Run `cratis render --force` only with approval for that effect and resolved destination, never past changed or unreadable stored event identities. Never stage `.cratis-render/`; recover by re-rendering.
 - Run unattended `cratis prologue interpret` with `--no-llm` unless the brief records approved disclosure.
 - Never expose MongoDB unauthenticated, never reset SQL storage to bypass a database-ownership failure, verify an erased subject stays erased after a restore before reopening traffic, and never renumber or reuse a persisted enum member number.

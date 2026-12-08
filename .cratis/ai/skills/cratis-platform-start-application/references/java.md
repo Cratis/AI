@@ -61,7 +61,7 @@ The generated `cratisArc { }` block in `build.gradle.kts`:
 | `proxies.segmentsToSkip` | `5` | Package segments dropped from proxy folders, so the frontend imports `Api/Register` |
 | `proxies.removeStaleGeneratedFiles` | `true` | Deletes proxies whose command or query no longer exists |
 
-Every other plugin option is in `cratis-arc-generate-proxies`. The plugin also compiles Java with
+Every other plugin option is in `cratis-arc-generate-proxies` (where installed). The plugin also compiles Java with
 `-Xlint:all -Werror` at the toolchain's language level, so treat every javac warning (unchecked
 conversion, raw type, deprecation) as a build error to fix.
 
@@ -84,7 +84,7 @@ Done when the backend logs `Chronicle artifacts registered with event store 'MyA
 - **Chronicle binding.** `cratis.chronicle.connection-string` is not in `application.properties`, so
   the backend uses its default: the local development Chronicle on `localhost:35000` with the
   well-known development client credentials. Set it, and `cratis.chronicle.event-store`, for any other
-  Chronicle; see `cratis-platform-configure-environment`.
+  Chronicle; see `cratis-platform-configure-environment` (where installed).
 
 - **Build before Vite** after a fresh clone and after changing a command or query, because the proxies
   are git-ignored build output. `./gradlew generateArcProxies` compiles and regenerates them without
@@ -175,7 +175,7 @@ below are illustrative names.
 - **Authentication comes before real slices.** The scaffold configures no authentication, and Arc
   rejects an unauthenticated call to any command or query without `@AllowAnonymous` with
   `An authenticated caller is required.` The samples are anonymous only for the demo; set up
-  authentication with `cratis-arc-authorize-request` instead of marking real operations anonymous.
+  authentication with `cratis-arc-authorize-request` (where installed) instead of marking real operations anonymous.
 - **Follow the sample's concept shape.** A concept record implements both the Fundamentals `ConceptAs`,
   which Arc reads and whose `value()` the record component provides, and Chronicle's `ConceptAs`, which
   needs an explicit `getValue()`. Back primitive values with boxed types (`Integer`, `Long`), because
@@ -226,6 +226,6 @@ below are illustrative names.
 - **`cratis-chronicle-console` and `cratis-chronicle-web`:** there is no Chronicle-only Java template.
   Scaffold `cratis` and remove what you do not need, or add the Chronicle Spring Boot starter
   `io.cratis:chronicle-spring-boot-starter` (or the plain client `io.cratis:chronicle` for a console
-  program) to your own project, without Arc or a frontend; see `cratis-chronicle-connect-application`.
+  program) to your own project, without Arc or a frontend; see `cratis-chronicle-connect-application` (where installed).
 - **`--Framework`:** C# only. The Java level is the toolchain declared in `build.gradle.kts`.
 - **Maven:** the template and Arc's proxy generation are Gradle only; keep the generated Gradle build.

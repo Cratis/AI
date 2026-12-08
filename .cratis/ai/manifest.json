@@ -16,6 +16,7 @@
     "cratis/application/arc-only",
     "cratis/application/chronicle-dotnet",
     "cratis/application/csharp",
+    "cratis/application/csharp-react",
     "cratis/application/elixir",
     "cratis/application/java",
     "cratis/application/kotlin",

@@ -44,7 +44,7 @@ Arc scans the OTP application's artifacts; configure `artifacts: [Parking.Permit
 
 - `many: false`: `{:ok, permit}` or `{:ok, nil}` for a legitimate miss. A successful nil omits wire `data`; do not translate storage failure into a miss.
 - Collection is the default (`@query []`): `{:ok, permits}`. `Cratis.Chronicle.all(Parking.Permit, ctx.chronicle)` reads all instances; use it only for bounded collections and handle storage errors separately.
-- GET reserves `page`, `pageSize`, `sortBy`, `sortDirection` case-insensitively. QUERY uses e.g. `{"paging":{"page":0,"pageSize":20},"sorting":{"field":"id","direction":"desc"},"arguments":{}}`. Arc sorts a returned list before paging, zero-based. For large collections use `ctx.query` to sort/page in storage, then `{:ok, %Cratis.Arc.Page{items: items, total: filtered_count, page: page, size: size}}`; Arc does not page those items twice. See `cratis-arc-page-query`.
+- GET reserves `page`, `pageSize`, `sortBy`, `sortDirection` case-insensitively. QUERY uses e.g. `{"paging":{"page":0,"pageSize":20},"sorting":{"field":"id","direction":"desc"},"arguments":{}}`. Arc sorts a returned list before paging, zero-based. For large collections use `ctx.query` to sort/page in storage, then `{:ok, %Cratis.Arc.Page{items: items, total: filtered_count, page: page, size: size}}`; Arc does not page those items twice. See `cratis-arc-page-query` (where installed).
 - Return `{:error, validation_result}` or `{:error, results}` for business validation, `{:retryable, reason}` for temporary unavailability. Unexpected exceptions become failed envelopes; do not expose sensitive details.
 
 ```elixir
@@ -76,7 +76,7 @@ A LiveView reads queries in process. Add `use Cratis.Arc.LiveView, application: 
 - The data goes to the key, and the full `Cratis.Arc.QueryResult` goes to `:<key>_result` (here `:permit_result`). A failed or denied query still assigns `[]`, or `nil` for `many: false`. Decide denial or failure from the result assign (`Cratis.Arc.QueryResult.success?/1` and the result's `authorized?` and `authorization_failure_reason` fields), never from empty data.
 - The caller and tenant come from the socket assigns (for `assign_observable`, captured at subscription; see the LiveView reference for identity or tenant changes).
 
-For forms, identity, tenant changes and availability, read the LiveView binding reference (`references/elixir-liveview.md`) in the `cratis-arc-invoke-command` skill.
+For forms, identity, tenant changes and availability, read the LiveView binding reference (`references/elixir-liveview.md`) in the `cratis-arc-invoke-command` (where installed) skill.
 
 ## Not supported in this SDK
 

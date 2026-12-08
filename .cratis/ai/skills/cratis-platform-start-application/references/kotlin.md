@@ -56,7 +56,7 @@ The generated `cratisArc { }` block in `build.gradle.kts`:
 | `proxies.segmentsToSkip` | `5` | Package segments dropped from proxy folders, so the frontend imports `Api/Register` |
 | `proxies.removeStaleGeneratedFiles` | `true` | Deletes proxies whose command or query no longer exists |
 
-Every other plugin option is in `cratis-arc-generate-proxies`. Retain the generated Gradle dependency
+Every other plugin option is in `cratis-arc-generate-proxies` (where installed). Retain the generated Gradle dependency
 management, including both coroutines entries in `dependencyManagement`, so the runtime stays
 compatible with the Cratis Kotlin client libraries.
 
@@ -157,7 +157,7 @@ illustrative names.
 - **Authentication comes before real slices.** The scaffold configures no authentication, and Arc
   rejects an unauthenticated call to any command or query without `@AllowAnonymous` with
   `An authenticated caller is required.` The samples are anonymous only for the demo; set up
-  authentication with `cratis-arc-authorize-request` instead of marking real operations anonymous.
+  authentication with `cratis-arc-authorize-request` (where installed) instead of marking real operations anonymous.
 - **Follow the sample's concept shape.** `SomeId` and `SomeName` implement both the Fundamentals
   `ConceptAs` (`fun value()`) and Chronicle's `ConceptAs` (`val value`, imported as
   `ChronicleConceptAs`), so Arc and Chronicle each read them as their plain value. Likewise `Listing`
@@ -194,5 +194,5 @@ illustrative names.
   Scaffold `cratis` and remove what you do not need, or add the Chronicle Spring Boot starter
   `io.cratis:chronicle-spring-boot-starter` to your own Spring Boot application (or the plain client
   `io.cratis:chronicle` for a console program), without Arc or a frontend; see
-  `cratis-chronicle-connect-application`.
+  `cratis-chronicle-connect-application` (where installed).
 - **`--Framework`:** C# only. The Java level is the toolchain declared in `build.gradle.kts`.

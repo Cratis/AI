@@ -50,8 +50,8 @@ export function profileLinkProblems(files: InstalledFiles, profiles: Profile[], 
     }).sort();
 }
 
-/** The profiles whose installed text must name only skills they install. #1471 extends this to the application profiles. */
-export const leanProfileIds = ['cratis/modeling/screenplay-stage'];
+/** The profiles whose installed text must qualify mentions of skills they do not install. */
+export const leanProfileIds = ['cratis/modeling/screenplay-stage', 'cratis/application/csharp-react'];
 
 /** A mention is allowed when its own line names a profile that installs the skill, or says it is only used where installed. */
 const whereInstalled = /\b(?:where|if) installed/i;

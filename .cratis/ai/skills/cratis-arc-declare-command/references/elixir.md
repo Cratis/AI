@@ -45,7 +45,7 @@ end
 - Assuming `MembershipId` wraps a string, the example records an event and returns the ID. Check `/.cratis/commands` or generate proxies with `mix arc.gen.proxies`. POST `/api/memberships/starting/start-membership` executes; POST the same path plus `/validate` to check without preparation or effects. `route_prefix` defaults to `"api"`; `segments_to_skip` defaults to one leading module segment.
 - The route follows the module name; `use Cratis.Arc.Command, id: "start-membership"` sets an explicit kebab-case id instead.
 - `response :string` declares the type returned to the client for the generated proxy.
-- No authorization declaration is open at the artifact level. Use `authorize :authenticated`, `authorize roles: ["registrar"]` (any listed role), or `authorize policy: :can_enroll`; `allow_anonymous()` explicitly allows anonymous access. See `cratis-arc-authorize-request`.
+- No authorization declaration is open at the artifact level. Use `authorize :authenticated`, `authorize roles: ["registrar"]` (any listed role), or `authorize policy: :can_enroll`; `allow_anonymous()` explicitly allows anonymous access. See `cratis-arc-authorize-request` (where installed).
 - For configured availability gates, `available for: ["Staff", "Partners"], not: "Suspended", with: "Enrollment", when: Gym.EnrollmentOpen` requires any named audience, none excluded, the named block, and the condition. `with:` also accepts a list; `when:` accepts condition data or a condition module. Multiple declarations must all hold. Availability is not authorization.
 
 ## Fields

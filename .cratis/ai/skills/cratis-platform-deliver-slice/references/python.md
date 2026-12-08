@@ -1,6 +1,6 @@
 # Deliver a slice in Python
 
-Prerequisite: an Arc for Python application with the Chronicle integration (`cratis-arc-select-backend-sdk`, `cratis-arc-host-application`). Names (`library`, `Borrow`, `BookBorrowed`) are illustrative.
+Prerequisite: an Arc for Python application with the Chronicle integration (`cratis-arc-select-backend-sdk` (where installed), `cratis-arc-host-application` where installed). Names (`library`, `Borrow`, `BookBorrowed`) are illustrative.
 
 ## Layout
 
@@ -24,7 +24,7 @@ tests/
 2. **State view.** A `@projection` (or `@reducer`) builds the read model; a `@query` in the `@read_model` class serves it (`cratis-chronicle-project-view`, `cratis-arc-expose-query`).
 3. **Reaction.** A `@reactor` for side effects, idempotent (`cratis-chronicle-react-to-fact`).
 4. **Specifications.** `CommandScenario` with `FakeEventStores` for the command; prove projections, reducers and reactors against a development kernel (`cratis-specifications-exercise-backend`).
-5. **Client.** `cratis-arc proxies` for the frontend (`cratis-arc-generate-proxies`).
+5. **Client.** `cratis-arc proxies` for the frontend (`cratis-arc-generate-proxies` where installed).
 
 ## Gates
 

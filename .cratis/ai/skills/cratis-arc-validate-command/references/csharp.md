@@ -42,7 +42,7 @@ For a relationship rule, take the related model as a typed validator constructor
 
 ## Specify the rule
 
-Give every rule a direct spec: construct the validator, passing any read-model state its constructor takes, and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). These helpers always validate as a command, so they cannot reach a `WhenQuery` or `IsQuery()` branch: for that, build a `ValidationContext<T>`, call `SetQuery()` on it (from `Cratis.Arc.Validation`) and pass it to `Validate` or `ValidateAsync`. No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior`. Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a validator never built because the spec did not seed the read model its constructor takes.
+Give every rule a direct spec: construct the validator, passing any read-model state its constructor takes, and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). These helpers always validate as a command, so they cannot reach a `WhenQuery` or `IsQuery()` branch: for that, build a `ValidationContext<T>`, call `SetQuery()` on it (from `Cratis.Arc.Validation`) and pass it to `Validate` or `ValidateAsync`. No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior` (where installed). Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a validator never built because the spec did not seed the read model its constructor takes.
 
 ## Avoid
 
@@ -67,7 +67,7 @@ Cancellation, a decision read that could not be acquired, an unavailable context
 
 ## Reuse a value rule
 
-To require a nonempty value wherever `DestinationCode` is itself validated, put `public class DestinationCodeValidator : ConceptValidator<DestinationCode> { public DestinationCodeValidator() => RuleFor(name => name.Value).NotEmpty(); }` next to `DestinationCode`. Import `Cratis.Arc.Validation` and `FluentValidation`. `DestinationCode` contributes only supported literal, unconditional rules to generated clients; see the C# reference in `cratis-arc-generate-proxies` for the extractable families.
+To require a nonempty value wherever `DestinationCode` is itself validated, put `public class DestinationCodeValidator : ConceptValidator<DestinationCode> { public DestinationCodeValidator() => RuleFor(name => name.Value).NotEmpty(); }` next to `DestinationCode`. Import `Cratis.Arc.Validation` and `FluentValidation`. `DestinationCode` contributes only supported literal, unconditional rules to generated clients; see the C# reference in `cratis-arc-generate-proxies` (where installed) for the extractable families.
 
 ## Where each kind of check belongs
 
@@ -83,7 +83,7 @@ To require a nonempty value wherever `DestinationCode` is itself validated, put 
 | A known exception type from code you cannot change (such as a vendor SDK) that callers should see as a finding, for every command that hits it | `ICommandExceptionMapper` that matches the exception type and returns a failed `CommandResult` with `context.CorrelationId` and `ValidationResult.Error(message, [member])` |
 | A fault | Exception |
 
-Exception mappers are discovered. Return `false` for any exception you don't own, and match on the type, never the message. The mapped result is still a failure, so execution scopes complete with it, and scopes that commit only on success do not commit pending work. The C# reference in `cratis-arc-invoke-command` covers the contract.
+Exception mappers are discovered. Return `false` for any exception you don't own, and match on the type, never the message. The mapped result is still a failure, so execution scopes complete with it, and scopes that commit only on success do not commit pending work. The C# reference in `cratis-arc-invoke-command` (where installed) covers the contract.
 
 A test that calls `Handle()` directly proves none of these guards; execute through the pipeline.
 
