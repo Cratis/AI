@@ -34,4 +34,13 @@ public class when_describing_support : Specification
     [Fact]
     void should_refuse_a_truncated_subscription_record() =>
         _support.SupportsCredential(Harness.Pi, """{"type":"oauth","access":"tok""").ShouldBeFalse();
+
+    [Fact] void should_support_codex() => _support.SupportedHarnesses.ShouldContain(Harness.Codex);
+    [Fact] void should_support_open_code() => _support.SupportedHarnesses.ShouldContain(Harness.OpenCode);
+    [Fact] void should_let_codex_use_an_api_key() => _support.SupportsCredential(Harness.Codex, "sk-openai-key").ShouldBeTrue();
+    [Fact] void should_let_open_code_use_an_api_key() => _support.SupportsCredential(Harness.OpenCode, "sk-openai-key").ShouldBeTrue();
+    [Fact] void should_not_let_codex_use_a_subscription() => _support.SupportsCredential(Harness.Codex, SubscriptionRecord).ShouldBeFalse();
+    [Fact] void should_not_let_open_code_use_a_subscription() => _support.SupportsCredential(Harness.OpenCode, SubscriptionRecord).ShouldBeFalse();
+    [Fact] void should_map_an_api_key_to_the_codex_variable() => _support.ApiKeyVariableFor(Harness.Codex, "sk-openai-key").ShouldEqual("CODEX_API_KEY");
+    [Fact] void should_map_an_api_key_to_the_vendor_variable_for_open_code() => _support.ApiKeyVariableFor(Harness.OpenCode, "sk-openai-key").ShouldEqual("OPENAI_API_KEY");
 }

@@ -32,6 +32,23 @@ provider has not had its selection configured, while an empty list with `true` m
 deliberately disabled. An unconfigured provider's list can also materialize as empty.
 Do not expose `ConfiguredAIProvider` to a client: it contains the provider's secret.
 
+## Codex and OpenCode
+
+This repository ships neither a Codex nor an OpenCode worker image. Select these harnesses only
+for providers whose jobs are dispatched to a runner that advertises `codex` or `opencode`, respectively.
+
+| Provider and credential | Codex | OpenCode |
+| --- | --- | --- |
+| Anthropic API key | No | Yes |
+| Anthropic OAuth token | No | No |
+| OpenAI API key | Yes | Yes |
+| OpenAI ChatGPT subscription | No | No |
+| `OpenAICodex`, `AzureOpenAI`, `OpenAICompatible`, `ZAI`, `Copilot` | No | No |
+
+Codex receives the OpenAI API key as `CODEX_API_KEY`. OpenCode receives the API key as
+`ANTHROPIC_API_KEY` for Anthropic or `OPENAI_API_KEY` for OpenAI. Pi still receives an OpenAI
+ChatGPT subscription record as `DIRECT_PI_OAUTH_CREDENTIAL`.
+
 ## Preview a tier change
 
 Before submitting `ConfigureAgent`, call `AgentTierPreview.PreviewAgentTier(agentId, tier)`
