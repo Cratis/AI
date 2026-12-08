@@ -673,13 +673,19 @@ function managed_script(    i) {
             if (W[i] !~ /^--(body-file|label|add-label|remove-label|pr|base|repo)$/) return 0
             if (++i > argc || W[i] == "" || W[i] ~ /^-/ || globbed[i]) return 0
         }
-        return 1
+        return "check-pr"
     }
     if (W[1] == "bash" && W[2] == ".cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh") {
         for (i = 3; i <= argc; i++) if (W[i] !~ /^--(dry-run|quiet|no-fetch|reclaim|no-reclaim)$/) return 0
-        return 1
+        return "cleanup"
     }
     return 0
+}
+# These are pre-push follow-ups, not read-only admissions. Fetch may update configured tracking refs;
+# no explicit remote or refspec is modeled. Keep the Git text subject to reference classification.
+function git_pr_followup() {
+    if (W[2] == "fetch") return argc == 2 || (argc == 3 && W[3] ~ /^(-q|--quiet)$/)
+    return W[2] == "rev-list" && argc == 4 && W[3] == "--count" && W[4] ~ /^[A-Za-z0-9][A-Za-z0-9_\/-]*\.\.[A-Za-z0-9][A-Za-z0-9_\/-]*$/
 }
 function list_pattern_allowed(verb, first,    i) {
     if (W[first] != "--list" && !(verb == "git tag" && W[first] == "-l")) return 0
@@ -835,11 +841,16 @@ function index_restore(    i, staged, paths, skip, w) {
     }
     return staged && paths
 }
-function allow_command(    verb, first, i) {
+function allow_command(separator, upto,    verb, first, i, managed) {
     if (!argc) return
     if (++commands > 64) { fail(); return }
     for (i = 1; i <= argc; i++) if (leading[i] && !glob_safe()) { cmd_failed = 1; return }
-    if (managed_script()) return
+    managed = managed_script()
+    if (managed) {
+        if (managed == "check-pr" && seg_start == 1 && !cmd_redirect && separator ~ /^(;|\n|&&)$/) check_pr_end = upto
+        return
+    }
+    if (check_pr_end && !changed_cwd && W[1] == "git" && git_pr_followup()) { pr_followup = bad = 1; return }
     verb = W[1]; first = 2
     if (verb == "cd") {
         directory_only = 1
@@ -881,7 +892,7 @@ function allow_command(    verb, first, i) {
 # A command whose policy accepts it, with no redirect and no directory change, is a pure reader and its words
 # are not write targets; every other command keeps all of its raw text classified.
 function command_end(separator, upto, resume,    silent) {
-    endword(); cmd_failed = 0; allow_command()
+    endword(); cmd_failed = 0; allow_command(separator, upto)
     if (cmd_failed) { bad = 1; unparsed = 1 }
     if (W[1] == "cd" && (separator == "|" || previous_pipe)) fail()
     silent = argc && !cmd_failed && !input_redirect && !force_emit && W[1] != "cd"
@@ -941,6 +952,7 @@ function readonly(s,    i, c, c2, sq, dq) {
     }
     command_end("", length(s) + 1, length(s) + 1)
     if (sq || dq || redirect || (conditional_only && (nonconditional_separator || has_pipeline)) ||
+        (pr_followup && (directory_only || other_separator || has_pipeline)) ||
         (directory_only && (other_separator || (has_pipeline && changed_index))) ||
         (directory_only && nonconditional_separator && (file_redirect || changed_index || copy_seen))) fail()
     return !bad
@@ -1021,6 +1033,9 @@ BEGIN {
         # Reducing data must never erase a protected reference and skip the final
         # read-only check, even when the reduced command itself has no targets.
         if (unparsed || reduced != text) emit_text(text)
+        # For a modeled pre-push sequence, omit only the already admitted initial check-pr segment.
+        # Every later segment, even a recognized reader, still contributes references.
+        else if (pr_followup) emit_text(substr(text, check_pr_end))
         else for (i = 1; i <= emitted_count; i++) emit_text(emitted[i])
         exit 0
     }
