@@ -28,17 +28,17 @@ All tags are BCP 47. An invalid `locale` falls back to `en-US` for the UI langua
 
 1. **The app uses Arc's locale (default).** Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Arc>`, in place of `CratisComponentsProvider`. It follows Arc's UI language and Arc's format locale separately and takes every `CratisComponentsProvider` prop except `messagePacks`.
 2. **Configure the languages in Arc**, not here: see `cratis-arc-localize-application`.
-3. **Pass `value.catalog`** for the current UI language (see Supply a catalog below).
+3. **Pass one stable `catalogRegistry`**; the provider loads the catalog for the current UI language (see Supply a catalog below).
 4. **Add `LanguageSelector`** where the user switches language.
 
 ```tsx
 import { Arc } from '@cratis/arc.react';
-import { ArcComponentsProvider, LanguageSelector, type ComponentsCatalog } from '@cratis/components/Localization';
-import { locale } from './locale'; // the Arc locale store
+import { ArcComponentsProvider, LanguageSelector } from '@cratis/components/Localization';
+import { components, locale } from './locale'; // the Arc locale store and one stable Components catalog registry
 
-export const App = ({ catalog }: { catalog: ComponentsCatalog }) => (
+export const App = () => (
     <Arc locale={locale}>
-        <ArcComponentsProvider value={{ catalog }} toaster>
+        <ArcComponentsProvider catalogRegistry={components} toaster>
             <LanguageSelector />
             {/* routes */}
         </ArcComponentsProvider>
@@ -48,7 +48,7 @@ export const App = ({ catalog }: { catalog: ComponentsCatalog }) => (
 
 - Set `value.locale` or `value.formatLocale` on `ArcComponentsProvider` only to override that one setting; the other still follows Arc.
 - `ArcComponentsProvider` is the application's Components provider. Never mount a `CratisComponentsProvider` next to it or around it.
-- When `<Arc>` has no locale configured, `ArcComponentsProvider` behaves like a standalone provider: `en-US`, and English labels unless a catalog is supplied.
+- When `<Arc>` has no locale configured, `ArcComponentsProvider` behaves like a standalone provider: `en-US`, and English labels unless a registry or catalog is supplied.
 
 **Without Arc's locale:** mount `CratisComponentsProvider` with `value.locale` and `value.catalog`. The application owns the language state.
 
@@ -73,7 +73,8 @@ const catalog = await registry.load('fr-FR');
 ```
 
 - English is built in. A catalog may be partial.
-- Load a fresh translator whenever the UI language changes, and pass the new one.
+- With Arc, pass the registry as `catalogRegistry` on `ArcComponentsProvider` (a `ComponentsCatalogRegistry`, exported from `@cratis/components/Localization`: any object with `load(tag): Promise<ComponentsCatalog>`, such as the `createCatalogRegistry` result above). Create it once and keep the reference stable. The provider loads the catalog for the current UI language, and loads again when it changes. While a language loads, or when a load fails, the last loaded catalog stays in use. An explicit `value.catalog` takes precedence and stops the automatic loads. This needs `@cratis/components` 4.84.0 or later.
+- Without Arc's locale, load a fresh translator whenever the UI language changes and pass the new one as `value.catalog`.
 - For Norwegian Bokmål put the needed `components.*` translations in `locales/nb/overrides.json`; do not install `@cratis/components.locale.nb` by default, because `cratis-l10n check` rejects it (see `cratis-arc-localize-application`, `references/typescript-tooling.md`).
 - Inputs of the templates (the named values a message uses):
 
@@ -87,7 +88,7 @@ const catalog = await registry.load('fr-FR');
 | `components.command.validationAnnouncement` | `count`, `firstMessage` |
 | `components.controls.removeItem` | `item` |
 
-- The legacy `messagePacks="builtin"` prop and the automatic Bokmål registration of `ArcComponentsProvider` without a catalog still work and log a deprecation warning. Never use them in new code.
+- The legacy `messagePacks="builtin"` prop and the automatic Bokmål registration of `ArcComponentsProvider` without a catalog or registry still work and log a deprecation warning. Never use them in new code.
 
 ## Override a label
 
@@ -184,7 +185,7 @@ const DueDate = ({ year, month, day }: { year: number; month: number; day: numbe
 ## Avoid
 
 - Changing `locale` to get a date or number format. Set `formatLocale`.
-- Setting `locale` and expecting translated labels without a `value.catalog`.
+- Setting `locale` and expecting translated labels without a `catalogRegistry` or `value.catalog`.
 - Formatting a date-only value with `formatInstant`, or building a `Date` from one to format it. Use `formatCalendarDate`.
 - Translating by hand what a catalog already covers. Override single keys only.
 - Replacing a function-valued key with a string.

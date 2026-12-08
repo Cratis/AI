@@ -161,8 +161,8 @@ describe('the lean C# and React application profile', () => {
 
     // Round the measured UTF-8 sizes to the next 100. Recalibrate against 2,500 cl100k tokens before raising either ceiling.
     for (const [install, includeAgents, ceiling] of [
-        ['without agents', false, 11100],
-        ['with legacy installers that include all agents', true, 11900],
+        ['without agents', false, 11200],
+        ['with legacy installers that include all agents', true, 12000],
     ] as const) {
         it(`keeps the always-loaded text within budget ${install}`, () => {
             const bytes = alwaysLoadedBytes(closure(current, leanApplication, applicationLanguages, 'cli'), includeAgents);

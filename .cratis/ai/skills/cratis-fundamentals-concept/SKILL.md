@@ -1,6 +1,6 @@
 ---
 name: cratis-fundamentals-concept
-description: Use when declaring a single-primitive domain concept or fixing its binding, validation, routing or persistence; also for Fundamentals value types, JSON and naming policies. Not for generating IDs or placing shared concepts (`cratis-fundamentals-name-value` where installed), multi-field values or closed sets.
+description: Use when declaring a single-primitive domain concept or fixing its binding, validation, routing or persistence; also for Fundamentals value types (polymorphic `_derivedTypeId`, object-keyed maps, date/time/duration, GeoJSON, option/result), JSON and naming policies. Not for generating IDs or placing shared concepts (`cratis-fundamentals-name-value` where installed), multi-field values or closed sets.
 license: MIT
 ---
 
