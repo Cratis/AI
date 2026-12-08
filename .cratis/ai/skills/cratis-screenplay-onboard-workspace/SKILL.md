@@ -62,7 +62,7 @@ Use this when the root has no `.play` files. If it already has some, the applica
 4. Run `screenplay test <root>`. With no specifications yet, expect `passed: 0 discovered` and exit `0`. Exit `3` means the model did not bind (or execution was unsupported): read the diagnostics before going on. This only proves that the workspace loads. It says nothing about business behaviour.
 
    Without the .NET tool, run the same checks through Docker: `docker run --rm -v "<absolute root>:/work:ro" cratis/screenplay /work`, and `... cratis/screenplay test /work`.
-5. Commit `application.play`. Next, declare the first slice from the agreed timeline (`cratis-screenplay-declare-slice`); see the [smallest complete model](references/smallest-model.md).
+5. Commit `application.play`. First run `cratis screenplay guide` (CLI 3.171.0+) for slice syntax; use the [smallest complete model](references/smallest-model.md) otherwise. Declare the agreed slice (`cratis-screenplay-declare-slice`).
 
 If systems reference extensions, run `screenplay restore <root>` before standalone validation, tests or export. Those commands reject unpinned or unrestored contracts.
 
@@ -175,6 +175,6 @@ File directives:
 
 - `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir; only the project's languages are installed): read it to embed the compiler in your own tool or host a `.play` editor in a web page.
 - [Command selection and flags](references/cli.md): read it for standalone and Cratis CLI options, migration versions, delivery commands, desktop integration verbs and VS Code editor defaults.
-- [Smallest complete model](references/smallest-model.md): read it for one slice that compiles and passes its specifications.
+- [Smallest complete model](references/smallest-model.md): compiled example and specs for older CLIs.
 - [Workspace request catalog](references/workspace-mcp.md): read it for the arguments, views and paging of each workspace MCP tool.
 - [Exchange a model with Studio](references/studio.md): read it before importing into, exporting from or Git-syncing a Studio board.
