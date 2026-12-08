@@ -69,9 +69,9 @@ public record OpenAccount(OwnerName Owner)
 | `CompleteStream` | Closes a non-default stream after the events commit. |
 | `Result<TEvent, ValidationResult>` | The event is appended, or the blocking validation result refuses the command and rolls back the pending events. |
 
-Which of these to pick, next to the returns that record nothing, is in "What `Handle` may return" in `references/csharp.md`.
+Which of these to pick, next to the returns that record nothing, is in [What `Handle` may return](csharp-return.md#what-handle-may-return).
 
-Returned events commit together and roll back together. An immediate event-log append, an explicit early commit and an external service call are outside that boundary; see "Transaction boundary" below.
+Returned events commit together and roll back together. An immediate event-log append, an explicit early commit and an external service call are outside that boundary; see [Transaction boundary](csharp-chronicle-record.md#transaction-boundary).
 
 ## Which event source receives the events
 
@@ -135,7 +135,7 @@ public IEnumerable<EventForEventSourceId> Handle() =>
 
 ## Server-allocated identity
 
-`[GeneratedValue]` on an identity parameter (see "Server-generated values" in `references/csharp.md`) works with returned events:
+`[GeneratedValue]` on an identity parameter (see [Server-generated values](csharp-handle.md#server-generated-values)) works with returned events:
 
 ```csharp
 [Command]

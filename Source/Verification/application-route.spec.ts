@@ -35,7 +35,9 @@ const referenceCeilingChars = 10_000;
 
 /**
  * The C# and TypeScript references of the skills a C# + React slice reaches, listed explicitly so a new oversized file fails here.
- * Node-server, other-language and unrelated references are not listed.
+ * Node-server, other-language and unrelated references are not listed. The route card itself is excluded: it is read whole
+ * as the default path and is held to its own byte ceiling (`cardCeilingBytes`) and compiled above, so splitting it would
+ * defeat its purpose.
  */
 const routeReferences: Record<string, string[]> = {
     'cratis-arc-expose-query': ['csharp.md', 'csharp-declare.md', 'csharp-route-options.md', 'csharp-observable.md', 'csharp-live-guards.md', 'csharp-filters.md'],
@@ -44,8 +46,8 @@ const routeReferences: Record<string, string[]> = {
     'cratis-chronicle-protect-decision': ['csharp.md', 'csharp-decision.md', 'csharp-decision-scope.md', 'csharp-decision-wiring.md', 'csharp-scopes.md', 'csharp-scopes-result.md', 'csharp-standalone.md', 'csharp-standalone-owner.md'],
     'cratis-chronicle-project-view': ['csharp.md', 'csharp-registration.md', 'csharp-storage.md', 'csharp-model-bound.md', 'csharp-model-bound-shapes.md', 'csharp-fluent.md', 'csharp-fluent-shapes.md', 'csharp-reading.md', 'csharp-reading-operate.md'],
     'cratis-platform-start-application': ['csharp.md', 'csharp-template.md', 'csharp-run.md', 'csharp-topology.md'],
-    'cratis-arc-react-bind-slice': ['typescript-host.md', 'typescript-host-requests.md', 'typescript-host-context.md', 'typescript-commands.md', 'typescript-commands-scope.md', 'typescript-queries.md', 'typescript-queries-streams.md', 'typescript-identity.md', 'typescript-identity-proxy.md'],
-    'cratis-components-submit-form': ['typescript-commandform.md', 'typescript-commandform-extend.md', 'typescript-fields.md', 'typescript-fields-custom.md', 'typescript-commanddialog.md', 'typescript-commanddialog-layout.md'],
+    'cratis-arc-react-bind-slice': ['typescript.md', 'typescript-host.md', 'typescript-host-requests.md', 'typescript-host-context.md', 'typescript-commands.md', 'typescript-commands-scope.md', 'typescript-queries.md', 'typescript-queries-streams.md', 'typescript-identity.md', 'typescript-identity-proxy.md'],
+    'cratis-components-submit-form': ['typescript.md', 'typescript-commandform.md', 'typescript-commandform-extend.md', 'typescript-fields.md', 'typescript-fields-custom.md', 'typescript-commanddialog.md', 'typescript-commanddialog-layout.md'],
     'cratis-components-display-list': ['typescript.md', 'typescript-query.md']
 };
 

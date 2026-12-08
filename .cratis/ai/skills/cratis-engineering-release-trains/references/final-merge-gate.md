@@ -77,7 +77,8 @@ satisfy the merge turn, predecessor and publication checks in
    workflow cannot tell that event from a real merge, so each one queues a
    release run of its own: one train once queued 34 such runs behind its real
    release, all cancelled by hand. A pull request closed without merging
-   publishes nothing. If the train is abandoned, reopen them.
+   does not satisfy a `merged == true` release condition, though other
+   workflows can still react to the close. If the train is abandoned, reopen them.
 
 ## Submit by the applicable route
 
