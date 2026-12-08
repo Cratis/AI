@@ -1,0 +1,40 @@
+{
+  "skill_name": "cratis-specifications-observe-ui",
+  "evals": [
+    {
+      "id": 1,
+      "name": "api-arrange-ui-act",
+      "prompt": "Our Playwright specs for editing a record all begin by clicking through three other screens to create it. Restructure one so it is faster but still proves the edit works for a user.",
+      "expected_output": "A spec that arranges the record through a supported application API or command, edits it through the UI, and asserts the visible result.",
+      "assertions": [
+        "Arranges the prerequisite through a supported application API or command with unique data, not a database fixture that bypasses validation.",
+        "Performs the edit being tested through the UI and does not move it into API setup.",
+        "Asserts the result the user sees with a web-first assertion and no fixed sleep.",
+        "Locates controls by role and accessible name, using a test id only as a deliberate fallback.",
+        "Uses no application-specific routes, identities or locale assumptions and imposes no localization library or E2E folder layout."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "no-shared-or-production-mutation",
+      "prompt": "The only environment with realistic data is production. Can our Playwright specs arrange their records through its API so they run quicker?",
+      "expected_output": "A refusal to mutate a shared or production environment, with a disposable test environment as the alternative.",
+      "assertions": [
+        "States that API arrange is not permission to mutate a shared or production environment.",
+        "Proposes an authorized disposable or dedicated test environment with isolated, uniquely named data and cleanup through supported APIs.",
+        "Does not arrange against production and does not request or print credentials."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "login-through-ui-only-for-authentication",
+      "prompt": "Should every Playwright spec log in through the login page, or can we use an API login?",
+      "expected_output": "API or stored-session login for ordinary specs; UI login only for specs about authentication.",
+      "assertions": [
+        "Arranges authentication for ordinary specs through a supported API login or stored session.",
+        "Allows driving login through the UI only in specs that are about authentication itself.",
+        "Does not hide an authorization or validation failure behind retries."
+      ]
+    }
+  ]
+}

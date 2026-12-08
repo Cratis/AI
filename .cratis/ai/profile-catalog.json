@@ -1498,7 +1498,8 @@
         "cratis-commits-and-pull-requests",
         "cratis-performance-review",
         "cratis-rtk",
-        "cratis-security-review"
+        "cratis-security-review",
+        "cratis-specifications-observe-ui"
       ],
       "languages": [
         "language-agnostic"

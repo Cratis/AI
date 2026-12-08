@@ -92,6 +92,11 @@ const restoredCapabilities: { profile: string; language: string; skills: string[
     { profile: `${app}/python`, language: 'python', skills: ['arc-write-localized-text', ...sharedEngineeringSkills] },
     // A language filter can skip the composed Kotlin application while keeping the Stage tooling.
     { profile: `${full}/kotlin`, language: 'go', skills: ['stage-run-sandbox', ...sharedEngineeringSkills] },
+    // The opt-in Playwright profile resolves the language-neutral browser-specification guide with or without a language filter.
+    ...['', 'typescript', 'csharp'].map(language => ({
+        profile: 'cratis/playwright', language, skills: ['specifications-observe-ui'],
+        references: ['specifications-observe-ui/browser-specification.md'],
+    })),
     { profile: screenplay, language: '', skills: ['screenplay-author-extension'] },
     { profile: stage, language: '', skills: ['onboarding-runtime'] },
 ];
