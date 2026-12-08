@@ -25,11 +25,11 @@ const sliceSetSkills = ['cratis-platform-start-application', 'cratis-chronicle-p
 
 /**
  * UTF-8 byte ceilings, the measured bytes rounded up to 100; raise one only with a measured reason.
- * cl100k tokens (`gpt-tokenizer` 4.1.2) at the time of writing: card 2,686; route 7,876; five-to-six-slice set 37,293 (the route plus eight more SKILL.md files, build-application skipped).
+ * cl100k tokens (`gpt-tokenizer` 4.1.2) at the time of writing: card 2,746; route 7,936; five-to-six-slice set 37,353 (the route plus eight more SKILL.md files, build-application skipped).
  */
-const cardCeilingBytes = 11_200;
-const routeCeilingBytes = 35_300;
-const sliceSetCeilingBytes = 170_500;
+const cardCeilingBytes = 11_500;
+const routeCeilingBytes = 35_500;
+const sliceSetCeilingBytes = 170_800;
 const fileCeilingChars = 20_000;
 
 /** The complete files the card writes, each opened by a path comment; the set the card must carry, by extension's language. */

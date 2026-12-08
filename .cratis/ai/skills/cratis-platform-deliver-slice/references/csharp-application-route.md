@@ -99,7 +99,7 @@ public record Workshop(WorkshopId Id, string Title, int Seats, [Count<SeatBooked
 
 ## Specification
 
-`Slice<T>` (`Cratis.Arc.Chronicle.Testing.Slices`) runs the command in process, with validation and the read-protected decision, and needs no Chronicle server. The scaffold has no specs project: add `Specs/Specs.csproj` (below) and `dotnet sln add Specs/Specs.csproj`, and add `<DefaultItemExcludes>$(DefaultItemExcludes);Specs/**</DefaultItemExcludes>` to a `PropertyGroup` in `CratisApp.csproj`, or the web app compiles the specs. Match the app's target framework. One specification per file.
+`Slice<T>` (`Cratis.Arc.Chronicle.Testing.Slices`) runs the command in process, with validation and the read-protected decision, and needs no Chronicle server. The scaffold has no specs project: add `Specs/Specs.csproj` (below) and `dotnet sln add Specs/Specs.csproj`, and add `<DefaultItemExcludes>$(DefaultItemExcludes);Specs/**</DefaultItemExcludes>` to a `PropertyGroup` in `CratisApp.csproj`, or the web app compiles the specs. Match the app's target framework. Every `Version="*"` is a placeholder: before restoring, set the `Cratis.*` package to the exact `Cratis` version the app resolved (`dotnet list CratisApp.csproj package`), and the test packages to the versions in the Cratis/AI compatibility table. One specification per file.
 
 ```xml
 <!-- Specs/Specs.csproj -->
