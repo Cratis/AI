@@ -250,6 +250,7 @@
       "composes": [
         "cratis/arc/core",
         "cratis/fundamentals",
+        "cratis/review",
         "cratis/screenplay",
         "cratis/specifications/dotnet"
       ],
@@ -387,6 +388,7 @@
         "cratis/arc/elixir",
         "cratis/chronicle/client-elixir",
         "cratis/language/elixir",
+        "cratis/review",
         "cratis/screenplay"
       ],
       "availableTargets": [
@@ -431,6 +433,7 @@
         "cratis/arc/client-kotlin",
         "cratis/chronicle/client-java",
         "cratis/language/java",
+        "cratis/review",
         "cratis/screenplay"
       ],
       "availableTargets": [
@@ -477,6 +480,7 @@
         "cratis/arc/client-kotlin",
         "cratis/chronicle/client-kotlin",
         "cratis/language/kotlin",
+        "cratis/review",
         "cratis/screenplay"
       ],
       "availableTargets": [
@@ -523,6 +527,7 @@
         "cratis/arc/python",
         "cratis/chronicle/client-python",
         "cratis/language/python",
+        "cratis/review",
         "cratis/screenplay"
       ],
       "availableTargets": [
@@ -538,6 +543,7 @@
         "cratis-arc-page-query",
         "cratis-arc-select-backend-sdk",
         "cratis-arc-validate-command",
+        "cratis-arc-write-localized-text",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",
@@ -612,6 +618,7 @@
       "composes": [
         "cratis/chronicle/client-typescript",
         "cratis/language/typescript",
+        "cratis/review",
         "cratis/screenplay",
         "cratis/specifications/typescript"
       ],
@@ -1633,6 +1640,7 @@
       "composes": [
         "cratis/application/elixir",
         "cratis/chronicle/elixir",
+        "cratis/review",
         "cratis/screenplay",
         "cratis/stage"
       ],
@@ -1670,6 +1678,7 @@
         "cratis/application/java",
         "cratis/arc/java",
         "cratis/chronicle/java",
+        "cratis/review",
         "cratis/screenplay",
         "cratis/stage"
       ],
@@ -1707,6 +1716,7 @@
         "cratis/application/kotlin",
         "cratis/arc/kotlin",
         "cratis/chronicle/kotlin",
+        "cratis/review",
         "cratis/screenplay",
         "cratis/stage"
       ],
@@ -1744,6 +1754,7 @@
         "cratis/application/typescript",
         "cratis/arc/typescript",
         "cratis/chronicle/typescript",
+        "cratis/review",
         "cratis/screenplay",
         "cratis/stage"
       ],
@@ -2087,25 +2098,18 @@
         "cratis-security-review"
       ],
       "languages": [
-        "csharp",
-        "typescript",
-        "react"
+        "language-agnostic"
       ]
     },
     {
       "id": "cratis/screenplay",
       "composes": [],
       "availableTargets": [
-        "cratis-arc-write-localized-text",
-        "cratis-code-review",
-        "cratis-commits-and-pull-requests",
         "cratis-event-model-diagram",
         "cratis-modeling-design-event-model",
         "cratis-modeling-discover-timeline",
         "cratis-modeling-review-event-model",
         "cratis-modeling-trace-existing-behavior",
-        "cratis-performance-review",
-        "cratis-rtk",
         "cratis-screenplay-accept-model",
         "cratis-screenplay-authentication-and-onboarding",
         "cratis-screenplay-author-extension",
@@ -2119,8 +2123,7 @@
         "cratis-screenplay-onboard-workspace",
         "cratis-screenplay-recover-intent",
         "cratis-screenplay-specify-outcome",
-        "cratis-screenplay-streams-and-consistency",
-        "cratis-security-review"
+        "cratis-screenplay-streams-and-consistency"
       ],
       "languages": [
         "language-agnostic"
@@ -2175,12 +2178,7 @@
       "id": "cratis/stage",
       "composes": [],
       "availableTargets": [
-        "cratis-code-review",
-        "cratis-commits-and-pull-requests",
         "cratis-onboarding-runtime",
-        "cratis-performance-review",
-        "cratis-rtk",
-        "cratis-security-review",
         "cratis-stage-render-slice",
         "cratis-stage-run-sandbox"
       ],

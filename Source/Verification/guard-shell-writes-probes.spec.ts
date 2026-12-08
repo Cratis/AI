@@ -23,6 +23,7 @@ const probes = [
     'grep -rn --include=*.cs -B2 -A12 -m1 -I needle Source', 'grep -rn needle Source --max-count=3 -o',
     // find without a name predicate, and with pruning.
     'find . -path ./node_modules -prune -o -type f -print', 'find .cratis -type f', 'find Source \\( -name a -o -name b \\) -maxdepth 2',
+    "find Source -type f -name '*.ts' | grep -e example",
     // cd followed by reads, including a discarded stderr.
     'cd Source; ls', 'cd Source 2>/dev/null; ls', 'cd Source && ls 2>/dev/null; ls',
     // Small read-only tools and version probes.
@@ -49,6 +50,7 @@ const refused = [
     'echo hi | tee .mcp.json', 'grep --max-count=x a b', 'ls --include=*.cs', 'cat --include=*.cs a',
     // find actions that execute or write.
     'find . -exec rm {} \\;', 'find . -delete', 'find . -name x -fprint out', 'find . -ok rm {} \\;', 'find . -newer x',
+    'find Source -delete | grep -e example',
     // cd chains: a failed cd must not retarget later writes.
     'cd Source; echo x > out.json', 'cd Source; cp a b', 'cd Source; git add a', 'cd Source & ls', 'cd Source | cat', 'cd Source || ls',
     'echo a > out.json; cd Source; ls', 'cd Source; echo a > /dev/null; cp a b',

@@ -761,6 +761,51 @@ test('fixed-suffix reader globs allow ordinary matches but refuse protected matc
     } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
 
+test('read-only cd chains probe suffix globs in every directory reachable after a semicolon', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-glob-chain-'));
+    try {
+        mkdirSync(join(cwd, 'sources'));
+        writeFileSync(join(cwd, 'sources', 'notes.xml'), 'synthetic fixture');
+        const command = 'cd sources && grep -l needle notes.xml 2>/dev/null; grep needle *.xml 2>/dev/null | head -3';
+        assertVerdicts([
+            [ALLOW, command],
+            [BLOCK, 'cd sources && ls; grep needle *.xml 2>report.xml | head -3'],
+            [BLOCK, 'cd sources && rg --pre helper needle .; grep needle *.xml | head -3'],
+            [BLOCK, 'cd sources && ls; grep needle *.xml | grep -f patterns'],
+            [BLOCK, 'cd sources && ls; grep needle *.xml | grep -e needle patterns'],
+            [BLOCK, "cd sources && ls; grep needle *.xml | grep '-f'patterns"],
+            [BLOCK, "cd sources && ls; grep needle *.xml | grep ''-fpatterns"],
+        ], {}, { cwd });
+        writeFileSync(join(cwd, 'oauth_token.xml'), 'synthetic fixture');
+        assertVerdicts([
+            [ALLOW, 'cd sources && grep needle *.xml | grep -e needle'],
+            [BLOCK, command],
+        ], {}, { cwd });
+        writeFileSync(join(cwd, 'sources', 'oauth_token.xml'), 'synthetic fixture');
+        assertVerdicts([[BLOCK, 'cd sources && grep needle *.xml | head -3']], {}, { cwd });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('a filename inventory can pipe to a grep pattern before a bounded glob read', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'cratis-glob-inventory-'));
+    try {
+        writeFileSync(join(cwd, 'notes.xml'), 'synthetic fixture');
+        assertVerdicts([
+            [ALLOW, "find . -path ./archive -prune -o -type f -print | grep -v 'archive|draft'; cat *.xml"],
+            [BLOCK, 'find . -delete | grep -e example; cat *.xml'],
+            [BLOCK, 'find . -print | grep -e example .env; cat *.xml'],
+        ], {}, { cwd });
+    } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('Object.keys over literal data is not a keystore path', () => {
+    assertVerdicts([
+        [ALLOW, 'node -e \'console.log(Object.keys({"width":3,"ready":true}))\''],
+        [BLOCK, 'node -e \'console.log(Object.keys(require("fs").readFileSync("data.keystore")))\''],
+        [BLOCK, 'node -e \'console.log(Object.keys({"width":3})); console.log(process.env)\''],
+    ]);
+});
+
 test('glob probes never trust a preceding command or lose filesystem context', () => {
     const directory = mkdtempSync(join(tmpdir(), 'cratis-glob-context-'));
     try {

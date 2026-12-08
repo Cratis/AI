@@ -38,13 +38,16 @@ describe('the model-only profile', () => {
     });
 
     const baseline = spawnSync('git', ['show', `${baseCommit}:.cratis/ai/profile-catalog.json`], { cwd: root, encoding: 'utf8' });
-    it('leaves every other profile with the skills it had', { skip: baseline.status !== 0 && `${baseCommit} is not in this clone` }, () => {
+    it('retains existing profile skills except the generic skills removed from standalone Screenplay and Stage', { skip: baseline.status !== 0 && `${baseCommit} is not in this clone` }, () => {
         const before = profilesOf(baseline.stdout);
         const own = (profile: Profile) => (profile.languages ?? []).filter(language => language !== 'language-agnostic');
         const selections = (profile: Profile) => own(profile).length ? [[], own(profile)] : [[], ['csharp'], ['typescript'], ['csharp', 'typescript'], ['python'], ['go']];
         const lost = before.filter(profile => profile.id !== leanProfile).flatMap(profile => selections(profile).flatMap(selection => (['cli', 'pi'] as const).flatMap(selector => {
             const after = new Set(closure(current, profile.id, selection, selector));
-            return closure(before, profile.id, selection, selector).filter(skill => !after.has(skill)).map(skill => `${profile.id} [${selection}] ${selector}: ${skill}`);
+            const allowedLosses = profile.id === 'cratis/screenplay' ? genericSkills
+                : profile.id === 'cratis/stage' ? genericSkills.filter(skill => skill !== 'cratis-arc-write-localized-text') : [];
+            return closure(before, profile.id, selection, selector).filter(skill => !after.has(skill) && !allowedLosses.includes(skill))
+                .map(skill => `${profile.id} [${selection}] ${selector}: ${skill}`);
         })));
         assert.deepEqual(lost, []);
     });
