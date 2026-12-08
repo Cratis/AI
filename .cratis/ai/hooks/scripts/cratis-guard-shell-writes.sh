@@ -238,13 +238,17 @@ function emit_text(t) {
         scan(t); scan(unquote(t)); raw_brace_scan(t)
     }
 }
-function destination_allowed(w, implicit,    s) {
-    if (!implicit && w ~ /[$`*?\[{~()]/) return 0
+function operand_references(w) { candidate(w); emit_text(w) }
+function reference_allowed(w,    s) {
     delete collected; collected_count = 0; collecting = 1
-    candidate(w); emit_text(w)
+    operand_references(w)
     collecting = 0
     for (s in collected) if (protected(s)) return 0
     return 1
+}
+function destination_allowed(w, implicit) {
+    if (!implicit && w ~ /[$`*?\[{~()]/) return 0
+    return reference_allowed(w)
 }
 function endword() {
     if (!inword) return
@@ -672,6 +676,9 @@ function managed_script(    i) {
             if (W[i] == "--strict") continue
             if (W[i] !~ /^--(body-file|label|add-label|remove-label|pr|base|repo)$/) return 0
             if (++i > argc || W[i] == "" || W[i] ~ /^-/ || globbed[i]) return 0
+            # Classify operands even when the targets pass omits the check-pr segment itself.
+            if (ENVIRON["GSW_MODE"] == "targets") operand_references(W[i])
+            else if (!reference_allowed(W[i])) return 0
         }
         return "check-pr"
     }
