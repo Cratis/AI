@@ -44,7 +44,7 @@ person's decision on one reviewed revision (`cratis-screenplay-accept-model`).
 | `cratis screenplay mcp --project-root <dir>` | Resolves the model root from that project's `.cratis/ai.json` instead of the working directory |
 | `cratis screenplay mcp --project-root-env <VARIABLE>` | Reads the project directory from an environment variable the AI host sets; refuses when the host does not supply an absolute path |
 | `cratis screenplay desktop install`, `status`, `update`, `uninstall` | Installs, inspects, updates or removes the Screenplay server in Claude Desktop and ChatGPT Desktop |
-| `cratis screenplay validate [path]` | Compiles the `.play` files and reports diagnostics; nothing needs to be running |
+| `cratis screenplay validate [path]` | Compiles the `.play` files and reports diagnostics; nothing needs to be running. In an iteration loop add `-o plain --min-severity warning`: it hides information diagnostics without changing exit codes. Run once without it for final evidence. Older `cratis` without `--min-severity`: drop that flag |
 | `cratis screenplay diff <before> <after>` | Compares two model folders or `.play` files and reports the differences; `--format json` for a machine report |
 | `cratis screenplay export [path] [--scope <address>] [-o <file>]` | Emits the executable semantic model as JSON |
 | `cratis screenplay rename <address> <new-name> [folder]` | Renames a declaration without changing its identity; `--kind` disambiguates the address |
@@ -73,7 +73,7 @@ Rendering writes files. Plan with `--check` first and publish only when the pers
 | Command | What it does |
 | --- | --- |
 | `cratis render [path] --name <App> --destination <dir>` | Renders the model into an application. Skill: `cratis-stage-render-slice` |
-| `cratis render ... --check` | Plans without writing: exit 0 when current, 6 when changes are pending, 5 when planning or publication is refused |
+| `cratis render ... --check` | Plans without writing (loop with `-o plain --min-severity warning`, as for `validate`): exit 0 when current, 6 when changes are pending, 5 when planning or publication is refused |
 | `cratis render ... --strict` | Requires strict acceptance after a safe publication; a publication that is not strictly accepted exits 9 |
 | `cratis render ... --scope <Module[.Feature[.Slice]]>` | Renders only the named scope; repeat for several. Other scopes' files are preserved |
 | `cratis render ... --target cratis\|axon` | Selects the renderer; `cratis` is the default |

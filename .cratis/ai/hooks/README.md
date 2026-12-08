@@ -865,7 +865,7 @@ build (with `-p:CratisProxiesSkip=true -p:CratisProxiesOutputPath=`, so the prox
 re-run and touch already-correct generated files), frontend lint / compile / compile-specs /
 test, and Screenplay executable validation (including Cratis target admission in model-only installs).
 
-`screenplay-validate` runs `cratis screenplay validate --executable` once per affected model when
+`screenplay-validate` runs `cratis screenplay validate --executable` (with `-o plain --min-severity warning` when the CLI supports it; exit codes are unchanged) once per affected model when
 `cratis` is on `PATH`. If `.cratis/ai.json` lists the `cratis/modeling/screenplay-stage` profile or a
 child profile, the gate also passes `--target cratis` to check target admission without rendering
 files. It validates a persisted Screenplay workspace as a folder so the CLI can use the workspace's

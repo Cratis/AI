@@ -173,7 +173,7 @@ From that folder, with `screenplay` and `cratis` available:
 ```bash
 screenplay rooms.play --warnaserror
 screenplay test rooms.play
-cratis screenplay validate rooms.play --executable --target cratis --name TrainingRooms
+cratis screenplay validate rooms.play --executable --target cratis --name TrainingRooms -o plain --min-severity warning
 ```
 
 Require zero compiler errors and warnings, all specifications passed with none unsupported, and passed target admission. Screen and form declarations are deferred by the backend specification runner; passing specs do not prove the UI. If any check fails, fix the reported model error or record the unsupported capability before trying to start Stage.

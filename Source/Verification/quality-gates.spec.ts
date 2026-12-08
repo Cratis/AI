@@ -77,7 +77,7 @@ const badBinding = 'numbers exact\n';
 
 function validatePlay(
     committed: Record<string, string>, changed: Record<string, string>, expectedTargets: string[],
-    options: { stage?: Record<string, string>; exit?: number; beforeChanges?: (root: string) => void; admission?: Record<string, string[]> } = {},
+    options: { stage?: Record<string, string>; exit?: number; beforeChanges?: (root: string) => void; admission?: Record<string, string[]>; legacyCli?: boolean } = {},
 ): string {
     return plan(committed, changed, {}, {
         dryrun: false,
@@ -86,6 +86,9 @@ function validatePlay(
             mkdirSync(join(root, '.bin'));
             const cli = join(root, '.bin', 'cratis');
             writeFileSync(cli, `#!/bin/bash
+if [ "$3" = --help ]; then
+    ${options.legacyCli ? 'exit 2' : "printf -- '--min-severity <SEVERITY>\\n'; exit 0"}
+fi
 printf '%s\\0' "$@" '' >> .bin/validated
 [ "$#" -ge 4 ] || exit 97
 target="\${!#}"
@@ -110,7 +113,7 @@ fi
         afterPlan: root => {
             const calls = join(root, '.bin', 'validated');
             const expectedCalls = expectedTargets.map(target => [
-                'screenplay', 'validate', '--executable', ...(options.admission?.[target] ?? []), target,
+                'screenplay', 'validate', '--executable', ...(options.legacyCli ? [] : ['-o', 'plain', '--min-severity', 'warning']), ...(options.admission?.[target] ?? []), target,
             ].join('\0'));
             const actualCalls = existsSync(calls) ? readFileSync(calls, 'utf8').split('\0\0').filter(Boolean) : [];
             assert.deepEqual(actualCalls.sort(), expectedCalls.sort());
@@ -149,6 +152,10 @@ test('Screenplay validation is unverified without calling the CLI when ai.json c
 
 test('Screenplay validation is unverified without calling the CLI when ai.json holds several JSON documents', () => {
     validatePlay({ '.cratis/ai.json': '{"profiles":["cratis/modeling/screenplay-stage"]}\n{}' }, { 'Model/application.play': validModel }, [], { exit: 2 });
+});
+
+test('Screenplay validation drops the severity filter for a CLI that does not support it', () => {
+    validatePlay({}, { 'Model/application.play': validModel }, ['./Model/application.play'], { legacyCli: true });
 });
 
 test('Screenplay validates each affected model once, preferring the configured or closest ancestor entry point', () => {

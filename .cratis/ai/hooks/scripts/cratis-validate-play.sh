@@ -106,6 +106,12 @@ if [ "$complete" -ne 1 ] || [ "${#roots[@]}" -eq 0 ]; then
     exit 2
 fi
 
+# Information diagnostics dominate the output and never change the exit code. Older CLIs lack the flag.
+quiet_args=()
+if cratis screenplay validate --help 2>/dev/null | grep -q -- '--min-severity'; then
+    quiet_args=(-o plain --min-severity warning)
+fi
+
 failed=0
 unverified=0
 for ((i=0; i<${#roots[@]}; i++)); do
@@ -149,7 +155,7 @@ for ((i=0; i<${#roots[@]}; i++)); do
         unverified=1
         continue
     fi
-    args=(screenplay validate --executable)
+    args=(screenplay validate --executable ${quiet_args[@]+"${quiet_args[@]}"})
     if [ "$target_admission" = true ]; then
         args+=(--target cratis)
         if [ "$workspace" -eq 0 ]; then

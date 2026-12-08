@@ -79,7 +79,8 @@ reported as release-baseline warnings (`STAGE-BASELINE-001` to `004`) that never
 
 1. **Start from the accepted handoff** (`cratis-screenplay-handoff-slice`): full source, its revision,
    the application name, the scope and the outcomes the target must demonstrate.
-2. **Preflight a whole-application Cratis delivery** with `cratis screenplay validate model --executable --target cratis --name Shop`.
+2. **Preflight a whole-application Cratis delivery** with `cratis screenplay validate model --executable --target cratis --name Shop -o plain --min-severity warning`.
+   While iterating, keep `-o plain --min-severity warning` on `validate` and `render`: information diagnostics bury the errors and the exit codes do not change.
    It always plans the whole application and rejects a validation scope, including one from a gate
    file. For scoped delivery, use the scoped check in step 3 for target admission instead.
 3. **Plan against the real destination.** For a new application use an empty destination separate
@@ -87,14 +88,14 @@ reported as release-baseline warnings (`STAGE-BASELINE-001` to `004`) that never
    unmanaged and collide with planned paths.
 
    ```sh
-   cratis render model --name Shop --destination out --check
+   cratis render model --name Shop --destination out --check -o plain --min-severity warning
    ```
 
    When the handoff covers part of the application, keep the name and add the approved scope as
    `Module[.Feature...][.Slice]`, without the application name:
 
    ```sh
-   cratis render model --name Shop --destination out --scope Orders.Placing.PlaceOrder --check
+   cratis render model --name Shop --destination out --scope Orders.Placing.PlaceOrder --check -o plain --min-severity warning
    ```
 
    `CLI-RENDER-014` names declarations the scope needs that no published slice owns yet; agree before
