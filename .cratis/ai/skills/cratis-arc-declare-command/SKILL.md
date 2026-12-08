@@ -37,7 +37,7 @@ Use the project's reference for the supported forms. Use optional mechanisms onl
 - **Generated argument:** Allocate a server-owned input per invocation; name a capture for reuse and opt out of guarded freshness only deliberately (C# only).
 - **Response declaration:** Expose only the value the caller needs; use the SDK’s success form for work without a useful payload.
 - **Updated view:** Do not return the read model the command affects. Return an identity or a value the decision produced; the caller reads the view through a query.
-- **Return type:** For C#, "What `Handle` may return" in `references/csharp.md` is the guide to which return type fits and what refuses a command.
+- **Return type:** For C#, "What `Handle` may return" in `references/csharp-return.md` is the guide to which return type fits and what refuses a command.
 - **Composite outcome:** Combine effects and at most one response; use an explicit alternatives wrapper for mutually exclusive outcomes rather than returning an error-shaped success object.
 - **Declaration faults:** an unresolvable dependency, a requested state lookup without a command key, or more than one unconsumed return value is a programming error. It surfaces as an execution fault, not as validation feedback; fix the declaration rather than catching it.
 - **Refusal:** Return recognized validation feedback when the decision cannot proceed; put rules that should run on preflight in `cratis-arc-validate-command`.
