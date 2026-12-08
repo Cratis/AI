@@ -87,15 +87,8 @@ public class OpenAIHarnessSupport : IHarnessSupport
             (harness == Harness.Pi && OpenAICredential.IsUsableSubscriptionCredential(apiKey)));
 
     /// <inheritdoc/>
-    public string ApiKeyVariableFor(Harness harness, AIProviderApiKey apiKey)
-    {
-        if (OpenAICredential.IsSubscriptionCredential(apiKey))
-        {
-            return "DIRECT_PI_OAUTH_CREDENTIAL";
-        }
-
-        return harness == Harness.Codex ? "CODEX_API_KEY" : "OPENAI_API_KEY";
-    }
+    public string ApiKeyVariableFor(Harness harness, AIProviderApiKey apiKey) =>
+        OpenAICredential.IsSubscriptionCredential(apiKey) ? "DIRECT_PI_OAUTH_CREDENTIAL" : harness == Harness.Codex ? "CODEX_API_KEY" : "OPENAI_API_KEY";
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, string> VariablesFor(Harness harness, AIProviderEndpoint? endpoint) => HarnessSupportVariables.None;

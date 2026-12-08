@@ -26,6 +26,7 @@ public class when_describing_support : Specification
     [Fact] void should_map_an_oauth_token_to_the_claude_code_variable() => _support.ApiKeyVariableFor(Harness.Claude, "sk-ant-oat01-token").ShouldEqual("CLAUDE_CODE_OAUTH_TOKEN");
 
     [Fact] void should_support_open_code() => _support.SupportedHarnesses.ShouldContain(Harness.OpenCode);
+
     // Default dispatch takes the first supported harness, so the new harness must come last.
     [Fact] void should_keep_the_existing_harnesses_first() => _support.SupportedHarnesses.SequenceEqual([Harness.Claude, Harness.Pi, Harness.OpenCode]).ShouldBeTrue();
     [Fact] void should_not_support_codex() => _support.SupportedHarnesses.ShouldNotContain(Harness.Codex);
