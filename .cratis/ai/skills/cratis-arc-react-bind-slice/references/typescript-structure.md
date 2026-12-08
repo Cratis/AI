@@ -105,9 +105,9 @@ Take the first step that is enough:
 
 1. **A decision the screen makes** (which rows to show, which notice applies, whether an action is enabled): move it into a plain function in its own module beside the screen and specify the function. This is the default.
 2. **Behaviour that needs the component lifecycle** (effects, subscriptions, state shared by two screens of the slice): a `use<Thing>.ts` hook module beside the screen.
-3. **Behaviour that needs injected collaborators, or that is specified without rendering:** a view model; see `cratis-arc-react-separate-view-model`.
+3. **Behaviour that needs injected collaborators, or that is specified without rendering:** a view model; see `cratis-arc-react-separate-view-model` (where installed).
 
-For the specs, see `cratis-specifications-test-typescript-behavior`.
+For the specs, see `cratis-specifications-test-typescript-behavior` (where installed).
 
 ## Avoid
 

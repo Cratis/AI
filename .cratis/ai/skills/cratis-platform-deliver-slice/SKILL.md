@@ -20,14 +20,14 @@ description: Use when implementing one accepted slice by hand in a Cratis applic
 
 A slice is one behaviour of the event model delivered as one vertical unit: the backend that decides or
 serves it, the specifications that prove it, and any client or screen that uses it. Its type, chosen
-in the model (`cratis-modeling-design-event-model`), decides what you build.
+in the model (`cratis-modeling-design-event-model` where installed), decides what you build.
 
 | Type | At runtime | You build | Skills |
 | --- | --- | --- | --- |
-| State Change | Accepts or refuses a command; an acceptance appends events | Command, validation, decision, event types | `cratis-arc-declare-command`, `cratis-arc-validate-command`, `cratis-chronicle-record-event` |
-| State View | Builds a read model from events and serves it through queries | Read model, projection or reducer, queries | `cratis-chronicle-project-view`, `cratis-chronicle-reduce-state`, `cratis-arc-expose-query` |
+| State Change | Accepts or refuses a command; an acceptance appends events | Command, validation, decision, event types | `cratis-arc-declare-command`, `cratis-arc-validate-command`, `cratis-chronicle-record-event` (where installed) |
+| State View | Builds a read model from events and serves it through queries | Read model, projection or reducer, queries | `cratis-chronicle-project-view`, `cratis-chronicle-reduce-state` (where installed), `cratis-arc-expose-query` |
 | Automation | Reacts to a committed event with a follow-up command or an outside call | Reactor and what it triggers | `cratis-chronicle-react-to-fact` |
-| Translation | Turns input from another service or system into this application's own facts | The boundary adapter and the command or events it records | `cratis-chronicle-react-to-fact`, `cratis-chronicle-publish-contract`, `cratis-arc-invoke-command` |
+| Translation | Turns input from another service or system into this application's own facts | The boundary adapter and the command or events it records | `cratis-chronicle-react-to-fact`, `cratis-chronicle-publish-contract` (where installed), `cratis-arc-invoke-command` (where installed) |
 
 A user-facing behaviour is usually a State Change plus the State View that shows its result: deliver
 both as one piece of work, each in its own slice folder. A slice reaches another slice only through a
@@ -42,21 +42,19 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - One accepted slice, implemented by hand: follow the default path below.
 - Several accepted slices: read [coordinate slices](references/coordinate-slices.md) first, then deliver each slice here.
 - The slice is in an accepted Screenplay model and the project renders code with Stage:
-  `cratis-stage-render-slice`.
-- An expected outcome is still undecided: settle it in the model first (`cratis-modeling-design-event-model`).
+  `cratis-stage-render-slice` (where installed).
+- An expected outcome is still undecided: settle it in the model first (`cratis-modeling-design-event-model` where installed).
 - A delivered slice misbehaves and the failing boundary is unknown: `cratis-platform-diagnose-slice`.
 
 ## How a slice behaves at runtime
 
-- **Command.** The host authorizes the command, validates it, then runs its handler. A refusal before
-  append commits none of the command's returned events. Returned events normally use the command's key
-  as their event source. A uniqueness or concurrency violation rejects the atomic append batch, not
-  necessarily the entire command's writes. Prefer a single source and batch. If writes span batches,
-  earlier batches can stay committed after a later failure; verify what committed before retrying.
-- **Read model.** Projections and reducers are observers. They update the stored read model after the
-  append, so a query made immediately afterwards can return older state. An observable query pushes the
-  change to an open screen when it lands. What each kind of reader can rely on after a write is in
-  [eventual consistency](references/eventual-consistency.md).
+- **Command.** The host authorizes, validates, then runs the handler. A refusal before append commits
+  no returned events. Those events normally use the command key as their source. Uniqueness or concurrency
+  violations reject the atomic append batch, not necessarily every write. Prefer one source and batch.
+  Earlier batches can survive a later failure; verify what committed before retrying.
+- **Read model.** Projections and reducers update stored read models after append. A query can return old
+  state; an observable query pushes the change to the open screen when it lands. See guarantees by reader
+  in [eventual consistency](references/eventual-consistency.md).
 - **Reactor.** It runs after commit and can receive the same event again. Report unexpected handler
   or follow-up failures so the observer can recover, and make effects idempotent for redelivery and
   replay. Follow-up commands go through the same authorization and validation as a caller's; see Reactions
@@ -68,24 +66,20 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 **Before you start.**
 
-- **The contract.** Take the slice from the accepted Screenplay model (`cratis-screenplay-handoff-slice`)
-  or, where the project does not use Screenplay, from the agreed event-model outline. An accepted model
-  does not require Stage: hand-written code is checked against it. If an outcome is undecided (what
-  happens on an empty value, who may do this), resolve it with the owner before coding the rule.
-  `cratis-platform-build-application` explains when the model changes first and when the code does.
-- **Studio and Direct, when used.** Treat Studio's exported agent context as supplemental; check its
-  gaps and verify the underlying documents against the accepted workspace pin and artifact revision
-  (`cratis-screenplay-handoff-slice`, `cratis-studio-mcp-safety-guidance`). If Direct governs the issue,
-  carry that pin and the slice address into the work brief, check the journey's gates and required
-  evidence, and report the actual witnesses against them. Request governed work only when authorized;
-  do not work around pending approval. Read the latest gate (`direct_gate_latest`) and its recorded
-  evidence (`direct_evidence_list`); see Direct tools and access in `cratis-platform-build-application`.
-- **The host.** Without an application, create one with `cratis-platform-start-application`. Confirm the
-  host reaches the intended event store (`cratis-chronicle-connect-application`) and its read-model
-  storage (`cratis-arc-connect-storage`). Work in a disposable namespace so trial events never reach
-  shared data.
-- **Ownership.** Check what the target already generates or renders. Do not edit generated or rendered
-  output, and do not write a second implementation of a behaviour that already has an owner.
+- **The contract.** Use the accepted Screenplay model (`cratis-screenplay-handoff-slice` where installed),
+  or the agreed event-model outline without Screenplay. Check hand-written code against the accepted model;
+  Stage is optional. Resolve undecided outcomes (e.g. empty input or who may act) with the owner before coding.
+  For model-first versus code-first changes, see `cratis-platform-build-application` (where installed).
+- **Studio and Direct, when used.** Studio's exported context is supplemental. Check its gaps and verify
+  source documents against the accepted workspace pin and artifact revision. See
+  `cratis-screenplay-handoff-slice` (where installed) and `cratis-studio-mcp-safety-guidance` (where installed).
+  If Direct governs the issue, put the pin and slice address in the brief. Check the latest gate (`direct_gate_latest`), its evidence
+  (`direct_evidence_list`) and any other required journey gates; report actual witnesses. Request governed work only
+  when authorized; never bypass pending approval. For Direct tools and access, see `cratis-platform-build-application` (where installed).
+- **The host.** Scaffold a missing application with `cratis-platform-start-application`. Confirm it reaches
+  the intended event store (`cratis-chronicle-connect-application` where installed) and read-model store
+  (`cratis-arc-connect-storage` where installed). Use a disposable namespace; keep trial events out of shared data.
+- **Ownership.** Check what the target generates or renders. Never edit that output or duplicate an owned behaviour.
 
 Establish the backend contract before wiring a consumer. Put the slice at `<Module>/<Feature>/<Slice>/`;
 see Layout and Gates in your language reference. Generate required backend metadata or adapters before
@@ -93,7 +87,7 @@ compilation when the SDK needs them.
 
 1. **Backend.** State Change: declare the command, its validation, the event types and the decision that
    turns an accepted command into events. Give each event type a stable identifier; once events are
-   stored, evolve it with `cratis-chronicle-evolve-event` rather than renaming it. State View: declare the
+   stored, evolve it with `cratis-chronicle-evolve-event` (where installed) rather than renaming it. State View: declare the
    read model, how events build it, and its queries. Automation or Translation: declare the reactor or the
    boundary adapter. **Gate:** the affected backend project builds without errors or warnings.
 2. **Specifications.** Every slice type gets them (`cratis-specifications-exercise-backend`). Prove the
@@ -102,17 +96,15 @@ compilation when the SDK needs them.
    separate batches. For one accepted invocation, prove the exact expected appends. For a State View,
    prove the read model after given events; for a reactor, prove what it produces for a delivered event.
    **Gate:** the slice's specifications executed and passed; zero executed specifications is not a pass.
-3. **Client, if generated.** Generate from the SDK's actual inputs (`cratis-arc-generate-proxies`);
+3. **Client, if generated.** Generate from the SDK's actual inputs (`cratis-arc-generate-proxies` where installed);
    follow the order in your language reference. **Gate:** the generated commands and queries match
    the backend's names and shapes; run the SDK's drift check where available.
-4. **Frontend, if present.** Submit the command once and show the state from the query rather than also
-   inserting the row into local state; the one exception, a gesture that must show its result in the same
-   frame, is in `cratis-arc-react-bind-slice`, `references/typescript-instant-feedback.md`. Wire the screen
-   using the project's stack. For React (`cratis-arc-react-bind-slice`): export the screen from the slice
-   folder, mount it in the feature's composition page, and add a route for the feature only when it has
-   none yet, as with a new feature or one getting its first screen. Where each React file goes is in that
-   skill's `references/typescript-structure.md`. Another stack follows its own language reference. **Gate:** applicable
-   frontend lint and build checks pass, plus frontend specifications where screen behaviour changed.
+4. **Frontend, if present.** Submit once and show query state, not a manually inserted row. For a gesture
+   that must reflect its result in the same frame, see `references/typescript-instant-feedback.md` in
+   `cratis-arc-react-bind-slice`. In React, export the screen from the slice, mount it in the feature
+   composition page and add a feature route only if missing. Follow `references/typescript-structure.md`
+   in that skill, or the language reference for another stack. **Gate:** applicable lint and build checks
+   pass, plus frontend specs when screen behaviour changed.
 5. **See it work.** In the bound running application, exercise the slice once with fresh data as an
    authorized caller. Check exact appends for a State Change, fresh query results for a State View, and
    the start-up check below for a reactor. If the slice has a live screen, observe the change without
@@ -153,30 +145,30 @@ its SDK does not support.
   new event source (`cratis-arc-declare-command`). C# only.
 - Secret field — where the SDK writes a command's field values into the causation of the events it
   appends, mark a password, token or key not audited so it never reaches the permanent log; personal
-  data is marked as PII instead (`cratis-fundamentals-name-value`). Your language reference says
+  data is marked as PII instead (`cratis-fundamentals-name-value` where installed). Your language reference says
   whether this SDK records field values.
-- Event type — a stable identifier per fact (`cratis-chronicle-record-event`); a new generation when its
-  shape must change (`cratis-chronicle-evolve-event`).
+- Event type — a stable identifier per fact (`cratis-chronicle-record-event` where installed); a new generation when its
+  shape must change (`cratis-chronicle-evolve-event` where installed).
 - Input validation — declarative rules or a validator for the command's own fields
   (`cratis-arc-validate-command`).
 - Rule over stored state — a decision read that stays valid until the append, for capacity, stock or
   status rules (`cratis-chronicle-protect-decision`).
 - Uniqueness — a constraint when a value must be unique or something must happen once
   (`cratis-chronicle-constrain-append`).
-- Authorization — roles or a policy on the command (`cratis-arc-authorize-request`).
+- Authorization — roles or a policy on the command (`cratis-arc-authorize-request` where installed).
 - Command operation — an outside call that must succeed before the commit and be reversed if it does not
-  (`cratis-arc-declare-operation`).
+  (`cratis-arc-declare-operation` where installed).
 
 **Serving (State View)**
 
 - Read model with a projection — the default way to turn events into stored state
   (`cratis-chronicle-project-view`).
 - Reducer — when each step is easier to write as a fold over the previous state
-  (`cratis-chronicle-reduce-state`).
+  (`cratis-chronicle-reduce-state` where installed).
 - Snapshot query — returns the state once (`cratis-arc-expose-query`).
 - Observable query — keeps an open screen current without polling; the default for a list or detail the
   user watches (`cratis-arc-expose-query`).
-- Paging and sorting — for collections that can grow without bound (`cratis-arc-page-query`).
+- Paging and sorting — for collections that can grow without bound (`cratis-arc-page-query` where installed).
 
 **Reacting (Automation and Translation)**
 
@@ -193,9 +185,9 @@ its SDK does not support.
   The adapter records each outside message once, by the sender's message identity. C# has a keyed append
   for this; see Translation in the C# language reference. In another SDK the adapter keeps that record.
 - Received facts — react to facts published by another event store through the local inbox
-  (`cratis-chronicle-publish-contract`).
+  (`cratis-chronicle-publish-contract` where installed).
 - Outside input — a job, import or webhook that executes an existing command
-  (`cratis-arc-invoke-command`).
+  (`cratis-arc-invoke-command` where installed).
 
 **Proving and inspecting**
 
@@ -204,22 +196,22 @@ its SDK does not support.
 - Given events and pinned read models — set up history and decision state for a scenario.
 - Read-model and reactor scenarios — prove a projection, reducer or reactor in isolation.
 - Screen specifications — prove what the screen decides, such as a draft surviving a refusal
-  (`cratis-specifications-test-application-ui`).
+  (`cratis-specifications-test-application-ui` where installed).
 - Running catalog — when mapped, `/.cratis/commands` and `/.cratis/queries` list exposed operations; use `cratis arc commands list` and `cratis arc queries list` with the host's configured access.
-- Event check — use `cratis chronicle events get` scoped to the store, namespace, sequence, source and test range to verify exact appends for the invocation (`cratis-chronicle-cli-operations`).
+- Event check — use `cratis chronicle events get` scoped to the store, namespace, sequence, source and test range to verify exact appends for the invocation (`cratis-chronicle-cli-operations` where installed).
 - Event tail — use `cratis chronicle events tail` to read the highest used sequence position, not the number of events or proof of exactly-once delivery.
-- Observer check — use `cratis chronicle observers list` and `cratis chronicle observers show` to check subscription and progress (`cratis-chronicle-inspect-observer`).
+- Observer check — use `cratis chronicle observers list` and `cratis chronicle observers show` to check subscription and progress (`cratis-chronicle-inspect-observer` where installed).
 - Code against model — use `cratis screenplay conform` for structural comparison (C# only); the invocation is under "Inspecting" in `references/csharp.md`; see [what it does not prove](references/contract-reconciliation.md).
-- Namespace against model — use `cratis screenplay conform-namespace` for observed registry, appends and subscriptions; see `cratis-chronicle-cli-operations` for scan bounds and exit semantics.
-- Namespace audit over MCP — use `audit_screenplay_conformance` with an explicit sequence and scan range; see `cratis-chronicle-mcp-inspection` for inputs, limits and coverage.
+- Namespace against model — use `cratis screenplay conform-namespace` for observed registry, appends and subscriptions; see `cratis-chronicle-cli-operations` (where installed) for scan bounds and exit semantics.
+- Namespace audit over MCP — use `audit_screenplay_conformance` with an explicit sequence and scan range; see `cratis-chronicle-mcp-inspection` (where installed) for inputs, limits and coverage.
 - Executed witnesses — use specs and targeted live checks to prove outcomes; neither a clean structural comparison nor a namespace observation replaces them. No observed append is informational or unknown, not proof of missing implementation.
 
 **Off the default path**
 
 - Publish as an MCP tool — when an agent must call the slice's command or query
-  (`cratis-arc-expose-mcp-operation`); C# only.
+  (`cratis-arc-expose-mcp-operation` where installed); C# only.
 - Cross-service proof — when the slice's fact must change what another service shows
-  (`cratis-platform-verify-service-handoff`).
+  (`cratis-platform-verify-service-handoff` where installed).
 
 ## Automations and translations need a start-up check
 
@@ -248,7 +240,7 @@ appended.
 
 ## When it does not work
 
-- A fresh query returns the right state but the open screen stays stale: `cratis-arc-diagnose-live-query`.
+- A fresh query returns the right state but the open screen stays stale: `cratis-arc-diagnose-live-query` (where installed).
 - You do not know which boundary fails: trace it with `cratis-platform-diagnose-slice` before changing the
   form or the projection.
 

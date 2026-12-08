@@ -21,7 +21,7 @@
 
 ## Setup
 
-Use this reference for Chronicle append, fold, reactor and real-kernel proofs. For setting up the Arc Node.js command, query and host pipeline itself, use `cratis-arc-testing-typescript`; the Arc snippets here show how its results fit Chronicle proofs. Use the project’s own test runner.
+Use this reference for Chronicle append, fold, reactor and real-kernel proofs. For setting up the Arc Node.js command, query and host pipeline itself, use `cratis-arc-testing-typescript` (where installed); the Arc snippets here show how its results fit Chronicle proofs. Use the project’s own test runner.
 
 | Package | Harnesses |
 | --- | --- |
@@ -133,7 +133,7 @@ const quote = Object.assign(new QuoteShipping(), { weight: new ParcelWeight(2.5)
 quote.handle(new RatePerKilogram(4)).value.should.equal(10);
 ```
 
-A direct call runs neither validators, `provide()`, nor authorization. Check a validator through `scenario.validate(values)` with `shouldHaveValidationErrorForMember`. Use `cratis-specifications-test-typescript-behavior` for direct specs.
+A direct call runs neither validators, `provide()`, nor authorization. Check a validator through `scenario.validate(values)` with `shouldHaveValidationErrorForMember`. Use `cratis-specifications-test-typescript-behavior` (where installed) for direct specs.
 
 ## Authorization check and wiring check
 
@@ -224,7 +224,7 @@ Not supported in this SDK. Test graph-backed behavior against the real store in 
 - `await scenario.shouldHaveReadModel(Type, id, predicate?)` performs one keyed lookup after the awaited seed or command. It returns the model or throws if missing or not matching. It does not wait, poll or subscribe.
 - `store()` returns the real `IEventStore`; `eventStoreName` names the isolated store. Set the caller on `context` if needed, but leave its tenant at `Default`: the fixture’s store, seed and assertion helpers remain in `Default` if command context changes. `await scenario.dispose()` releases the scenario and client.
 
-**HTTP.** Use `cratis-arc-testing-typescript` for host and transport setup. `ArcScenario` takes the same options as `ArcServer` and delegates to a real server without a listener:
+**HTTP.** Use `cratis-arc-testing-typescript` (where installed) for host and transport setup. `ArcScenario` takes the same options as `ArcServer` and delegates to a real server without a listener:
 
 ```typescript
 const scenario = new ArcScenario({ commands: [defineCommand({ /* name, schema, validate, handle */ })] });

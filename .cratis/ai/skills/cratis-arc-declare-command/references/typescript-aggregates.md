@@ -66,7 +66,7 @@ The aggregate class is not registered or discovered; `commandAggregate(Departure
 
 ## Specifications
 
-The in-memory `ChronicleCommandScenario` cannot load aggregates and fails the command. Specify aggregate commands with `ChronicleKernelScenario` (`cratis-arc-testing-typescript`).
+The in-memory `ChronicleCommandScenario` cannot load aggregates and fails the command. Specify aggregate commands with `ChronicleKernelScenario` (`cratis-arc-testing-typescript` where installed).
 
 ## Not supported in this SDK
 

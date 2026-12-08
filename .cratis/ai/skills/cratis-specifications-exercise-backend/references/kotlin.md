@@ -20,7 +20,7 @@ Names in the examples are illustrative.
 
 ## Setup
 
-For Arc JVM in-process command and query pipeline setup, use `cratis-arc-testing-kotlin`. Use this reference for Chronicle-specific assertions and real-store or HTTP integration.
+For Arc JVM in-process command and query pipeline setup, use `cratis-arc-testing-kotlin` (where installed). Use this reference for Chronicle-specific assertions and real-store or HTTP integration.
 
 - Arc pipeline specs: `io.cratis:arc-testing` on the test classpath. Scenarios run the real command, query and observable-query pipelines in process. They do not start Spring Boot.
 - Arc commands that append to Chronicle: the application already depends on `io.cratis:arc-chronicle-spring-boot-starter`. With `arc-testing` on the test classpath, that starter registers its scenario extender through `ServiceLoader`, so every `CommandScenario` gets an in-memory Chronicle event log. No kernel is needed.

@@ -83,12 +83,8 @@ describe('the dangling skill name check', () => {
     }
 });
 
-/**
- * The always-loaded text of an install of the model-only profile: `general.md`, every rule for all paths, and one index
- * line per installed skill and per agent (the current CLI installs every agent). About 2,440 cl100k tokens, measured
- * with `.ai-work/1465/measure-always-loaded.mjs` on a `cratis ai install --profiles cratis/modeling/screenplay-stage`.
- */
-function alwaysLoadedBytes(): number {
+/** Count `general.md`, every all-path rule and one index line per skill, plus agents for installers that load them all. */
+function alwaysLoadedBytes(installed: string[], includeAgents: boolean): number {
     const field = (content: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(/^---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1] ?? '')?.[1].trim().replace(/^"|"$/g, '') ?? '';
     const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
     const rules = readdirSync(join(corpus, 'rules')).filter(name => name.endsWith('.md'));
@@ -97,15 +93,86 @@ function alwaysLoadedBytes(): number {
         const content = readFileSync(path, 'utf8');
         return `- ${field(content, 'name') || fallback}: ${field(content, 'description')}\n`;
     };
-    const skills = closure(current, leanProfile, [], 'cli').map(skill => entry(join(corpus, 'skills', skill, 'SKILL.md'), skill));
-    const agents = readdirSync(join(corpus, 'agents')).filter(name => name.endsWith('.md')).map(name => entry(join(corpus, 'agents', name), name.slice(0, -3)));
+    const skills = installed.map(skill => entry(join(corpus, 'skills', skill, 'SKILL.md'), skill));
+    const agents = includeAgents ? readdirSync(join(corpus, 'agents')).filter(name => name.endsWith('.md')).map(name => entry(join(corpus, 'agents', name), name.slice(0, -3))) : [];
     return [...universal.map(name => readFileSync(join(corpus, 'rules', name), 'utf8')), ...skills, ...agents].reduce((total, text) => total + bytes(text), 0);
 }
 
-/** The measured bytes, rounded up to the next 100; raise it only with a measured reason, never to admit a new always-loaded entry. */
+/** About 2,440 cl100k tokens for the model-only install, rounded up to the next 100 bytes. Re-measure before raising. */
 const alwaysLoadedCeilingBytes = 11800;
 
 it('keeps the model-only install within its always-loaded budget', () => {
-    const bytes = alwaysLoadedBytes();
+    const bytes = alwaysLoadedBytes(closure(current, leanProfile, [], 'cli'), true);
     assert.ok(bytes <= alwaysLoadedCeilingBytes, `${bytes} bytes of always-loaded content exceed ${alwaysLoadedCeilingBytes}.`);
+});
+
+const leanApplication = 'cratis/application/csharp-react';
+const applicationLanguages = ['csharp', 'react', 'typescript'];
+const applicationRoute = [
+    'cratis-arc-declare-command',
+    'cratis-arc-expose-query',
+    'cratis-arc-react-bind-slice',
+    'cratis-arc-validate-command',
+    'cratis-chronicle-constrain-append',
+    'cratis-chronicle-project-view',
+    'cratis-chronicle-protect-decision',
+    'cratis-chronicle-react-to-fact',
+    'cratis-components-display-list',
+    'cratis-components-submit-form',
+    'cratis-fundamentals-concept',
+    'cratis-platform-deliver-slice',
+    'cratis-platform-diagnose-slice',
+    'cratis-platform-start-application',
+    'cratis-specifications-exercise-backend',
+];
+const selectors = ['cli', 'pi'] as const;
+
+/** The catalog before the lean application profile was added. */
+const applicationBase = '8846bd4589bce3073d3413cf8c147ae6c55fdc1f';
+
+/** All language-filter combinations, including the unfiltered selection and a filter matching only language-agnostic. */
+function languageSelections(profiles: Profile[]): string[][] {
+    const languages = new Set(profiles.flatMap(profile => profile.languages ?? []));
+    return [...languages].reduce<string[][]>((filters, language) => [...filters, ...filters.map(filter => [...filter, language])], [[]]);
+}
+
+function lostSkills(before: Profile[], after: Profile[], selector: Selector): string[] {
+    const baseline = byId(before);
+    const currentProfiles = byId(after);
+    const lost = new Set<string>();
+    for (const languages of languageSelections([...before, ...after])) {
+        for (const { id } of before) {
+            const selection = { profiles: [id], languages };
+            const kept = new Set(skillClosure(currentProfiles, selection, selector));
+            const missing = skillClosure(baseline, selection, selector).filter(skill => !kept.has(skill));
+            missing.forEach(skill => lost.add(`${id} ${selector}: ${skill}`));
+        }
+    }
+    return [...lost];
+}
+
+describe('the lean C# and React application profile', () => {
+    it('installs exactly the code-first route in CLI and Pi without requesting agents', () => {
+        for (const selector of selectors) {
+            assert.deepEqual(closure(current, leanApplication, applicationLanguages, selector), applicationRoute, selector);
+        }
+        assert.deepEqual((current.find(profile => profile.id === leanApplication) as { agents?: string[] })?.agents, []);
+    });
+
+    // Round the measured UTF-8 sizes to the next 100. Recalibrate against 2,500 cl100k tokens before raising either ceiling.
+    for (const [install, includeAgents, ceiling] of [
+        ['without agents', false, 11100],
+        ['with legacy installers that include all agents', true, 11900],
+    ] as const) {
+        it(`keeps the always-loaded text within budget ${install}`, () => {
+            const bytes = alwaysLoadedBytes(closure(current, leanApplication, applicationLanguages, 'cli'), includeAgents);
+            assert.ok(bytes <= ceiling, `${bytes} bytes of always-loaded content exceed ${ceiling}.`);
+        });
+    }
+
+    const baseline = spawnSync('git', ['show', `${applicationBase}:.cratis/ai/profile-catalog.json`], { cwd: root, encoding: 'utf8' });
+    it('retains every skill existing profiles installed before this profile was added', { skip: baseline.status !== 0 && `${applicationBase} is not in this clone` }, () => {
+        const before = profilesOf(baseline.stdout);
+        assert.deepEqual(selectors.flatMap(selector => lostSkills(before, current, selector)), []);
+    });
 });

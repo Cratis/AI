@@ -15,7 +15,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 1. In an Arc host, declare one model-bound command in the owning slice. For example, “pause membership” takes an existing membership identity and a pause date. Names are illustrative. Put only caller-supplied data in the input; mark the target key rather than assuming its name identifies it.
 2. Declare the access requirement and input rules. Supply dependencies to the handler from the server, not from the request. Prepare additional data only if the decision needs it.
 3. Implement one handler. Perform the requested change through its owning service, or, for a Chronicle slice, return the fact for the integration to append. Do not both append and return it. Declare one client response shape if the caller needs a value.
-4. Discover or register the declaration as required by the host. Check the generated contract for the expected route, fields and response. If absent, check registration and exposure before changing the handler. Submit through the pipeline (`cratis-arc-invoke-command`); verify an accepted request changes state once and a refused one does not reach the handler.
+4. Discover or register the declaration as required by the host. Check the generated contract for the expected route, fields and response. If absent, check registration and exposure before changing the handler. Submit through the pipeline (`cratis-arc-invoke-command` where installed); verify an accepted request changes state once and a refused one does not reach the handler.
 
 ## Runtime contract
 
@@ -41,14 +41,14 @@ Use the project's reference for the supported forms. Use optional mechanisms onl
 - **Composite outcome:** Combine effects and at most one response; use an explicit alternatives wrapper for mutually exclusive outcomes rather than returning an error-shaped success object.
 - **Declaration faults:** an unresolvable dependency, a requested state lookup without a command key, or more than one unconsumed return value is a programming error. It surfaces as an execution fault, not as validation feedback; fix the declaration rather than catching it.
 - **Refusal:** Return recognized validation feedback when the decision cannot proceed; put rules that should run on preflight in `cratis-arc-validate-command`.
-- **Exception failures:** a failure raised as an exception, such as an unavailable dependency or a state that needs an operator, stays a failure. Where the SDK offers exception response mapping (C# today; `cratis-arc-host-application`), give it a public status and constant error code; do not convert it into validation feedback or a successful result.
-- **Policy gates:** Set availability, authorization and validation policy where required; keep access control separate from ordinary validation (`cratis-arc-authorize-request`).
+- **Exception failures:** a failure raised as an exception, such as an unavailable dependency or a state that needs an operator, stays a failure. Where the SDK offers exception response mapping (C# today; `cratis-arc-host-application` where installed), give it a public status and constant error code; do not convert it into validation feedback or a successful result.
+- **Policy gates:** Set availability, authorization and validation policy where required; keep access control separate from ordinary validation (`cratis-arc-authorize-request` where installed).
 - **Event return:** Return one fact or a batch for Chronicle; check the SDK’s atomicity boundary before targeting multiple sources.
 - **Event routing:** Select the source, source type, stream type and stream identity when defaults do not identify the history; supply explicit concurrency scopes when guarding that history.
 - **Stream completion:** Return a completion for a non-default stream that must close. Completion follows event commit; if only completion failed, retry it without appending the facts again.
 - **Event metadata:** Attach subject, tags or other supported metadata when the fact needs this context.
 - **Audit exclusion:** Exclude sensitive input from recorded command causation; this is not authorization or encryption.
-- **Operation return:** Return server-executed work when the decision should describe a side effect rather than perform it (`cratis-arc-declare-operation`).
+- **Operation return:** Return server-executed work when the decision should describe a side effect rather than perform it (`cratis-arc-declare-operation` where installed).
 - **Response handler:** Register an interpreter for a returned type shared by commands; declare what tooling should treat as server-consumed.
 - **Execution context:** Use invocation facts such as correlation and principal; add named values for cross-cutting data, never as proof of identity.
 - **Filters and scopes:** Extend pipeline gates or bracket execution for infrastructure; authorization must produce an access verdict, not a generic filter failure.

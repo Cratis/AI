@@ -193,4 +193,4 @@ Arc reconnects on its own and re-subscribes the mounted queries; a screen needs 
 - **A direct server-sent-events stream:** the browser's `EventSource` reconnects by its own rules; Arc applies no schedule and no attempt limit.
 - **Polling:** there is no connection to restore; failed polls back off within the configured polling options and continue.
 
-When updates stop arriving, diagnose with `cratis-arc-diagnose-live-query`.
+When updates stop arriving, diagnose with `cratis-arc-diagnose-live-query` (where installed).

@@ -24,7 +24,7 @@ A slice's result crosses six boundaries. Follow the existing request to the firs
 | Event → observer | The observer's last handled position is at or past the event, with no failed partition for its key | Lag, a paused partition, or an observer that is not registered or not connected |
 | Observer → read model | The stored instance for the expected key | Mapping or key selection put the change elsewhere, or removed it |
 | Read model → query | The query, run as the same caller and tenant, returns the exact ID | Scope, filter or authorization excludes a stored row |
-| Query → live view | The rendered list shows the ID the fresh query returns | Delivery or rendering; hand off to `cratis-arc-diagnose-live-query` |
+| Query → live view | The rendered list shows the ID the fresh query returns | Delivery or rendering; hand off to `cratis-arc-diagnose-live-query` (where installed) |
 
 - **Scope depends on the read.** Definitions and subscription listings are store-wide. Observer state and stored data are namespace-specific; event positions are also sequence-specific. Use the running application's tenant-to-namespace mapping, not the tenant name.
 - **Positions.** A tail is the highest used position, not a count. On a successful read, `18446744073709551615` is the no-match sentinel. An observer that has handled nothing shows `(never)` in the CLI observer list; the JSON position is null or omitted.
@@ -35,14 +35,14 @@ A slice's result crosses six boundaries. Follow the existing request to the firs
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
-Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk`); this skill has no Python reference, so apply its steps to those APIs and name any gap.
+Python applications use Arc for Python and the Chronicle Python client (`cratis-arc-select-backend-sdk` where installed); this skill has no Python reference, so apply its steps to those APIs and name any gap.
 
 ## Default path
 
 Use the `cratis` CLI for Chronicle reads and the application's own route for the query. Names in examples are illustrative.
 
 1. **Fix the evidence first.** Record the original caller, tenant, request time, expected read-model key and command result with `correlationId`. Stop at a confirmed pre-append rejection, such as authorization or validation that prevented execution. A later command scope can fail after commit; if committed or uncertain (including a lost response), trace by correlation without resubmitting.
-2. **Bind the scope.** Confirm where the CLI points before reading: `--server` wins, then `CHRONICLE_CONNECTION_STRING`, then the current CLI context (`cratis context show`), then `chronicle://localhost:35000`. Have the secret provider supply the connection string; never put credentials in shell history or output. If the endpoint, store or namespace the running app used is in doubt, run the app-side fixture check in `cratis-platform-configure-environment` first; a successful CLI read proves the CLI's binding, not the app's.
+2. **Bind the scope.** Confirm where the CLI points before reading: `--server` wins, then `CHRONICLE_CONNECTION_STRING`, then the current CLI context (`cratis context show`), then `chronicle://localhost:35000`. Have the secret provider supply the connection string; never put credentials in shell history or output. If the endpoint, store or namespace the running app used is in doubt, run the app-side fixture check in `cratis-platform-configure-environment` (where installed) first; a successful CLI read proves the CLI's binding, not the app's.
 
    ```sh
    cratis chronicle diagnose --debug
@@ -65,7 +65,7 @@ Use the `cratis` CLI for Chronicle reads and the application's own route for the
    ```
 
    A matching position is not proof of this request. If authorized to read content, use `events get` with the same scope and filters, a narrow range and `-o json`, then match correlation. Otherwise ask an authorized operator to confirm the match and return the position only. **Do not use empty, zero, sentinel or not-found CLI output as proof of absence.** Some commands consume initialized payloads without checking Chronicle query success. Corroborate a negative with a result-checking read in the same scope, for example Chronicle MCP `get_events` or `get_tail_sequence_number`; if unavailable, report unknown.
-5. **Did the observer handle it?** Compare the correlated position with the observer's last handled position in that exact scope. Use `cratis chronicle failed-partitions list --observer "$observer" -e "$store" -n "$ns"` and check the affected key even if the checkpoint has advanced. Write at 12, checkpoint at 11 means not yet caught up; if it remains behind within a bounded observation window, check state and failures. A confirmed failed partition, quarantine or stuck replay hands off to `cratis-chronicle-inspect-observer`.
+5. **Did the observer handle it?** Compare the correlated position with the observer's last handled position in that exact scope. Use `cratis chronicle failed-partitions list --observer "$observer" -e "$store" -n "$ns"` and check the affected key even if the checkpoint has advanced. Write at 12, checkpoint at 11 means not yet caught up; if it remains behind within a bounded observation window, check state and failures. A confirmed failed partition, quarantine or stuck replay hands off to `cratis-chronicle-inspect-observer` (where installed).
 6. **Is the row stored?** Use the listed `Identifier` and the mapping's key, not an assumed event source ID.
 
    ```sh
@@ -75,7 +75,7 @@ Use the `cratis` CLI for Chronicle reads and the application's own route for the
 
    For client-owned state read from the owning app; passive results do not prove storage. Confirm a negative against the owning store or a successful scoped instance read. If the event was handled and the expected row is absent, check key selection and mapping with `cratis chronicle projections show "$projection" -e "$store"` for a projection.
 7. **Does the query return it?** Repeat the original read with the same caller, tenant, arguments, filters, sorting and page. For an observable query see First result in your language reference. Use an overall deadline: bound a supported first-result wait or poll pending snapshots with a delay, never indefinitely. A first-result timeout means no ready result within the budget; a client/network timeout leaves the read unconfirmed. Only a ready, successful result can prove the query excludes the ID.
-8. **Is it rendered?** Only when the fresh query includes the ID, hand off to `cratis-arc-diagnose-live-query` to separate missed delivery from rendering.
+8. **Is it rendered?** Only when the fresh query includes the ID, hand off to `cratis-arc-diagnose-live-query` (where installed) to separate missed delivery from rendering.
 
 Use `cratis <group> --help` or `cratis llm-context` to check the installed command surface. Inspect only authorized records; retain identifiers, not raw payloads.
 
@@ -86,7 +86,7 @@ When the missing outcome is a reaction (a follow-up command, an outside call), t
 - Find the reactor with `observers list -t reactor` in the app's scope. If absent on a confirmed successful read, verify start-up discovery and registration. If disconnected or behind the trigger, check the live connection, state and failed key. `diagnose --require-observer` checks running state, not handling of this event.
 - A passing reactor specification proves the reaction's logic, not the running subscription or completion of its external effect.
 
-For a cross-store update, check the subscription leg in this order; see `cratis-platform-verify-service-handoff` for the full check. Corroborate negative reads and compare positions only within one sequence.
+For a cross-store update, check the subscription leg in this order; see `cratis-platform-verify-service-handoff` (where installed) for the full check. Corroborate negative reads and compare positions only within one sequence.
 
 1. Confirm the correlated event in the source namespace's `outbox`; apply step 4 with `--sequence outbox`. Appending only to `event-log` does not publish through the subscription.
 2. The target lists a subscription for that source and event type: `cratis chronicle subscriptions list -e "$target_store"`.
@@ -178,7 +178,7 @@ Use the [alternate evidence catalog](references/evidence.md) when CLI results ne
 
 **Not for diagnosis**
 
-Replays, retries, fast-forward, quarantine clearing, observer removal, job stop/resume/delete, performing or ignoring recommendations, constraint reindexing and reopening closed streams all change state. They belong to `cratis-chronicle-inspect-observer` and `cratis-chronicle-cli-operations`, after the boundary is known. `cratis chronicle workbench` is an interactive dashboard for a human.
+Replays, retries, fast-forward, quarantine clearing, observer removal, job stop/resume/delete, performing or ignoring recommendations, constraint reindexing and reopening closed streams all change state. They belong to `cratis-chronicle-inspect-observer` (where installed) and `cratis-chronicle-cli-operations` (where installed), after the boundary is known. `cratis chronicle workbench` is an interactive dashboard for a human.
 
 ## Report
 

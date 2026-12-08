@@ -202,7 +202,7 @@ Where supported: append events and read the nodes and edges graph projections bu
 - **Fixture configuration**: where supported, replace host services such as an external dependency, list the artifacts a context registers instead of discovering them, and keep a spec-only artifact out of discovery.
 - **Stored state**: where supported, read the persisted event store or read-model database directly, and revise or redact stored events to prove how the application reacts.
 - **Fixture failures**: a kernel that stopped or a host that could not start fails every later spec the same way. It is an environment fault: fix the cause and rerun; do not retry the spec.
-- **Keep them few and separate**: put these specs in their own project so unit and filtered runs never start infrastructure. Start the expensive host once per fixture, isolate state per spec, and bound every wait and every cleanup with a timeout. For a database server or container that no Chronicle fixture provides, C# specs start it once per session and lease an isolated part per spec with Cratis Specifications shared resources; see `cratis-specifications-isolate-behavior`.
+- **Keep them few and separate**: put these specs in their own project so unit and filtered runs never start infrastructure. Start the expensive host once per fixture, isolate state per spec, and bound every wait and every cleanup with a timeout. For a database server or container that no Chronicle fixture provides, C# specs start it once per session and lease an isolated part per spec with Cratis Specifications shared resources; see `cratis-specifications-isolate-behavior` (where installed).
 
 ## Read your SDK reference
 

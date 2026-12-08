@@ -117,14 +117,14 @@ public record PermitIssued(string Plate);
 | Returned events | Return one event, a collection, or a tuple with a response value; never append inside `Handle()` |
 | Response value | A tuple element; a returned `EventSourceId<T>` also retargets the append |
 | Server-generated value | A `[GeneratedValue("permitId")]` `Handle` parameter whose concept implements `IGeneratable<TSelf>` (static `New()`); it is not part of the request or the proxy. As an append target it must be a new event source, refused as `GeneratedIdentifierCollision` otherwise; `Freshness = GeneratedValueFreshness.Unguarded` opts out (`cratis-arc-declare-command`) |
-| Secret field | `[NotAudited]` on the property (positional record: `[property: NotAudited]`) or the whole command keeps its value out of the causation recorded with every appended event; personal data takes Chronicle's `[PII]` instead (`cratis-fundamentals-name-value`) |
+| Secret field | `[NotAudited]` on the property (positional record: `[property: NotAudited]`) or the whole command keeps its value out of the causation recorded with every appended event; personal data takes Chronicle's `[PII]` instead (`cratis-fundamentals-name-value` where installed) |
 | Refusal from the decision | Return `Result<TEvent, ValidationResult>` with `ValidationResult.Error("...")`; an empty return is not a refusal |
-| Event type | `[EventType]`; its id is the record's name unless given, so renaming a stored event changes its identity (`cratis-chronicle-evolve-event`) |
+| Event type | `[EventType]`; its id is the record's name unless given, so renaming a stored event changes its identity (`cratis-chronicle-evolve-event` where installed) |
 | Input validation | `CommandValidator<T>` with FluentValidation rules, or validation attributes (`cratis-arc-validate-command`) |
 | Rule over stored state | Inject the read model into `Handle` or the validator; read protection is on by default (`cratis-chronicle-protect-decision`) |
 | Uniqueness | `[property: Unique("Name")]` on the event, or an `IConstraint` (`cratis-chronicle-constrain-append`) |
-| Authorization | `[Roles("...")]` or `[Authorize(Policy = "...")]` on the command (`cratis-arc-authorize-request`) |
-| Command operation | Return an `ICommandOperation` with `Execute` and `Compensate` from `Handle` (`cratis-arc-declare-operation`) |
+| Authorization | `[Roles("...")]` or `[Authorize(Policy = "...")]` on the command (`cratis-arc-authorize-request` where installed) |
+| Command operation | Return an `ICommandOperation` with `Execute` and `Compensate` from `Handle` (`cratis-arc-declare-operation` where installed) |
 
 ## Serving
 
@@ -140,12 +140,12 @@ public record ActivePermit(Guid Id, string Plate)
 
 - `[FromEvent<T>]` maps same-named event properties; the `Id` property receives the event source id.
   Use `IProjectionFor<T>` for joins, children or removals the attributes cannot express
-  (`cratis-chronicle-project-view`), and `IReducerFor<T>` for a fold (`cratis-chronicle-reduce-state`).
+  (`cratis-chronicle-project-view`), and `IReducerFor<T>` for a fold (`cratis-chronicle-reduce-state` where installed).
 - A static method on the read model is a query. Returning `ISubject<...>` from `.Observe()` makes it
   observable; returning the value makes it a snapshot. With Entity Framework Core inject the
   `DbContext` and call `.Observe()` on its set (`cratis-arc-expose-query`).
 - Return `IQueryable<T>` for a collection that can grow: Arc applies the caller's page and sort
-  (`cratis-arc-page-query`).
+  (`cratis-arc-page-query` where installed).
 
 ## Reactions
 
@@ -175,8 +175,8 @@ public class PermitNotifications : IReactor
 - **Once-only.** `[OnceOnly]` on the class excludes the reactor from replay. On a method it skips only
   that handler during replay. Neither stops recovery from redelivering after a failure, which reruns
   commands that already succeeded, so keep follow-ups idempotent.
-- Received facts from another event store: `cratis-chronicle-publish-contract`. A job, import or webhook
-  executing an existing command: `cratis-arc-invoke-command`.
+- Received facts from another event store: `cratis-chronicle-publish-contract` (where installed). A job, import or webhook
+  executing an existing command: `cratis-arc-invoke-command` (where installed).
 
 ### Returning commands or injecting the pipeline
 
@@ -266,10 +266,10 @@ public class PermitExpiryFailed(PermitId permit) : Exception($"Could not expire 
 - Recovery retries a failed sweep within its retry budget, and a retried sweep runs from the start.
   Commands that already succeeded are not rolled back, which is why the recheck in the command is
   required. A partition that keeps failing at the same event is quarantined and is not retried again
-  until an operator clears it (`cratis-chronicle-inspect-observer`).
+  until an operator clears it (`cratis-chronicle-inspect-observer` where installed).
 - `[OnceOnly]` keeps a replay from sweeping again for every historical trigger.
 - The reactor has no caller. If the command requires a role, an injected pipeline does not get one from
-  `[ExecuteCommandsAsSystem]`; give it a trusted principal as described in `cratis-arc-invoke-command`.
+  `[ExecuteCommandsAsSystem]`; give it a trusted principal as described in `cratis-arc-invoke-command` (where installed).
 - The list is read from the store that holds the read model; use the application's own read for a store
   other than MongoDB.
 
@@ -323,7 +323,7 @@ public class VehicleImportFailed() : Exception("Vehicle registration failed.");
   source id with a keyed append (`AppendOnce`), the key derived from the sender's message identity and never from personal data. It
   acknowledges upstream only after a confirmed append or a matching repeat; a key conflict is a different
   message under the same key and is never acknowledged as done. Keyed appends and their results:
-  `cratis-chronicle-record-event`.
+  `cratis-chronicle-record-event` (where installed).
 - A retry after a failure executes the command again. If the command creates a new identity on each
   execution, the retry creates a second entity or is refused by a uniqueness constraint. Keep a durable
   mapping from the outside key to the local identity, and decide what a repeated message means. Never
@@ -383,7 +383,7 @@ public class when_issuing_a_permit_without_a_plate : Specification
   is set. `-p:CratisProxiesSkip=true` (or `DisableProxyGenerator=true`) skips them, for example
   `dotnet build -c Release -p:CratisProxiesSkip=true`.
 - Drift check without writing: build with `-p:CratisProxiesSkip=true`, then run the packaged generator
-  with `--check` (exit 0 clean, 2 drift, 1 error). `cratis-arc-generate-proxies` gives the invocation.
+  with `--check` (exit 0 clean, 2 drift, 1 error). `cratis-arc-generate-proxies` (where installed) gives the invocation.
 
 ## Inspecting
 
@@ -406,7 +406,7 @@ public class when_issuing_a_permit_without_a_plate : Specification
   - It is structural evidence only; `contract-reconciliation.md` says what it does not prove.
 - To publish a command or query as an MCP tool, use a stable snake_case name and a nonblank description:
   `[ExposeOverMcp("issue_permit", Description = "Issue a parking permit for a registration plate.")]`
-  (`cratis-arc-expose-mcp-operation`).
+  (`cratis-arc-expose-mcp-operation` where installed).
 
 ## Common mistakes
 

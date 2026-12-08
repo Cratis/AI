@@ -66,10 +66,10 @@ Pass options after the handler. A repeated singular option or a second handler f
 | `WithDescriptor[C](metadata.Command{...})` | Pins the whole descriptor; individual options override it. |
 | `WithExcludeFromDiscovery[C](true)` | Hides discovery, not the execution or validation routes. |
 | `WithKey[C](func(C) (string, bool))` | Selects the command key. |
-| `WithAuthorization[C](metadata.Authorization{...})` | Declares access (`cratis-arc-authorize-request` skill). |
+| `WithAuthorization[C](metadata.Authorization{...})` | Declares access (`cratis-arc-authorize-request` skill where installed). |
 | `WithValidator[C]`, `WithScopedValidator[C]`, `WithoutModelValidation[C]`, `WithBlockOnValidationSeverity[C]` | Validation (`cratis-arc-validate-command`). |
 | `WithResponseType[C, R]()`, `WithNoResponse[C]()` | Enforces the client response contract. |
-| `WithOperations[C]()` | Declares that an `Outcome` may carry operations (`cratis-arc-declare-operation` skill). |
+| `WithOperations[C]()` | Declares that an `Outcome` may carry operations (`cratis-arc-declare-operation` skill where installed). |
 | `WithPreparationDependencies[C](keys...)`, `WithHandlingDependencies[C](keys...)` | Declares the dependency keys each stage resolves so `Build` can check them. |
 
 For example, pass `commands.WithPath[RegisterParcel]("/parcels/register")` to stabilize the route, or `commands.WithBlockOnValidationSeverity[RegisterParcel](validation.Warning)` to block warnings as well as errors. `WithAuthorization` replaces rather than adds to the descriptor’s access declaration.

@@ -1,6 +1,6 @@
 # Implement a screen from an accepted model
 
-Use this when a screen has been specified in an accepted model (`cratis-screenplay-accept-model` skill) and the application owns the React code. Never edit generated or tool-managed screen output; if the task disagrees with the model, resolve that before writing JSX.
+Use this when a screen has been specified in an accepted model (`cratis-screenplay-accept-model` skill where installed) and the application owns the React code. Never edit generated or tool-managed screen output; if the task disagrees with the model, resolve that before writing JSX.
 
 1. **Map each declaration.** Screen data maps to the generated query hook or a query-backed list; columns and summary fields map to returned properties; actions map to controls; triggers map to the matching gesture. Use the model's labels. Bind command inputs to the matching generated command properties and seed them from the source the model names.
 2. **Seed from the right key.** Row-scoped inputs come from the selected row when the form opens. When the model populates from a keyed query, wait for that key's data and seed once. Never seed from another key's last result, and never let a late query update overwrite a draft the user has changed. Keep derived-field logic explicit; when the model does not specify a derivation, report it instead of guessing.

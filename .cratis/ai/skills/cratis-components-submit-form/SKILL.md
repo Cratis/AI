@@ -33,7 +33,7 @@ Submitting requests a state change. Success means the command was accepted, not 
 | One command gathered over several stages, in a modal | `StepperCommandDialog` with one `StepperPanel` per step |
 | The same, embedded in a page | `CommandStepper` |
 | A command whose properties map one-to-one to default editors | `AutoCommandForm`, or `AutoCommandFields` inside a form or dialog |
-| Yes/no question, busy indicator, dialog returning a non-command value | `cratis-components-coordinate-feedback` |
+| Yes/no question, busy indicator, dialog returning a non-command value | `cratis-components-coordinate-feedback` (where installed) |
 
 Every container already creates a `CommandForm` and its instance. Never nest `CommandForm` or `AutoCommandForm` inside a container: the inner form has its own instance, so its fields never reach the command that runs.
 
@@ -141,7 +141,7 @@ Seventeen fields, by bound type: text (`InputTextField`, `TextAreaField`, `Passw
 
 - Steppers have no auto-generated fields; declare them per panel.
 - A refused command needs a correction (validation) or a caller with permission (authorization), never a silent retry or a second command on close.
-- For a destructive or Enter-armed dialog choose `initialFocus` per `cratis-components-accessibility`. For translated server messages, send the locale through Arc's request headers and return member names with each rule.
+- For a destructive or Enter-armed dialog choose `initialFocus` per `cratis-components-accessibility` (where installed). For translated server messages, send the locale through Arc's request headers and return member names with each rule.
 
 ## Verify
 

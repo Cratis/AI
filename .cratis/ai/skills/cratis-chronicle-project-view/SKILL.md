@@ -20,7 +20,7 @@ A projection maps events to a read model. The application declares it and reads 
 ## When to use it
 
 - **Projection**: the view can be stated as "this event sets, adds to, counts into or removes that". The default for every read model.
-- **Reducer** (`cratis-chronicle-reduce-state`): the next state needs code over the previous state that no projection operation expresses.
+- **Reducer** (`cratis-chronicle-reduce-state` where installed): the next state needs code over the previous state that no projection operation expresses.
 - **Passive projection**: one event source's state is wanted on demand and nothing is stored.
 - **Graph projection**: the question traverses relationships instead of looking up a document.
 
@@ -161,10 +161,10 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Decision read | When a command depends on the state, use an admitted decision read and guard the append, not a display lookup. See `cratis-chronicle-protect-decision`. |
 | Snapshots | Reconstruct historical instances grouped by correlation, with the contributing events and occurrence time. |
 | Wait | Wait for observer completion after an append, or for a projection to become active or reach a sequence number. |
-| Replay | Rebuild from the start of the sequence; where the SDK has no call, use the CLI (`cratis-chronicle-cli-operations`). A `Global` or `Both` projection cannot be replayed, fully or by partition: the kernel refuses before anything changes, and a persisted replay job ends `Failed`; do not resume it. |
+| Replay | Rebuild from the start of the sequence; where the SDK has no call, use the CLI (`cratis-chronicle-cli-operations` where installed). A `Global` or `Both` projection cannot be replayed, fully or by partition: the kernel refuses before anything changes, and a persisted replay job ends `Failed`; do not resume it. |
 | Definition evolution | Adding only event types with no history needs no replay. For changes that affect history, `definitionEvolution` defaults to `Automatic`; `PartialOnly` and `Manual` recommend rather than run a required full replay. Check Workbench recommendations and replay progress before trusting the view. |
 | FastForward | Skip the unhandled backlog and discard failed partitions; repairs nothing. |
-| State / failed partitions | Running state and positions; partitions stopped on a failing event. Diagnosis is taught by `cratis-chronicle-inspect-observer`. |
+| State / failed partitions | Running state, positions and partitions stopped on failure. See `cratis-chronicle-inspect-observer` (where installed). |
 | Projection declaration language | Use a textual definition for authoring in the Workbench or for inspection; it compiles to the same kernel definition. Select the projection name, document or graph target, and source. |
 | Join AutoMap override | Put `automap` or `no automap` inside a join’s `with` block; omit it to inherit the enclosing scope. Keep the declaration as the source of truth: C#, Kotlin and TypeScript code generation loses the override. |
 | Named document target | Bind to a named model, a named inline shape, or an anonymous inferred shape for a one-off query. |

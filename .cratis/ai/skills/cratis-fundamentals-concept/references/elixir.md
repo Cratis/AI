@@ -41,7 +41,7 @@ defmodule MyApp.Customers.Registration.RegisterCustomer do
 end
 ```
 
-Construct with `%MyApp.Customers.CustomerName{value: "Ada"}` and read `.value`. A new UUID identity comes from `Cratis.Arc.new_id()`; generation strategies are in `cratis-fundamentals-name-value`.
+Construct with `%MyApp.Customers.CustomerName{value: "Ada"}` and read `.value`. A new UUID identity comes from `Cratis.Arc.new_id()`; generation strategies are in `cratis-fundamentals-name-value` (where installed).
 
 ## Event-source identity
 

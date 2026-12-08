@@ -25,7 +25,7 @@ Use one `CommandValidator<T>` for operation-specific checks. Import `Cratis.Arc.
 
 ## Data annotations
 
-For declarative metadata use `System.ComponentModel.DataAnnotations`. On positional records target the generated property, e.g. `[property: Required, StringLength(40, MinimumLength = 2)] string Destination`. Other independent property examples: `[MinLength(2)]`, `[MaxLength(40)]`, `[Range(1, 99)]`, `[RegularExpression("[A-Z]{2}")]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]`. A custom `ValidationAttribute` runs server-side. On a command implementing `IValidatableObject`, `Validate` runs after successful member and type attribute checks. Do not assume all server rules project: simple unconditional literal rules and recognized annotations can generate proxy metadata, not arbitrary server logic. See `cratis-arc-generate-proxies` for extractable families.
+For declarative metadata use `System.ComponentModel.DataAnnotations`. On positional records target the generated property, e.g. `[property: Required, StringLength(40, MinimumLength = 2)] string Destination`. Other independent property examples: `[MinLength(2)]`, `[MaxLength(40)]`, `[Range(1, 99)]`, `[RegularExpression("[A-Z]{2}")]`, `[EmailAddress]`, `[Phone]`, `[Url]`, `[CreditCard]`. A custom `ValidationAttribute` runs server-side. On a command implementing `IValidatableObject`, `Validate` runs after successful member and type attribute checks. Do not assume all server rules project: simple unconditional literal rules and recognized annotations can generate proxy metadata, not arbitrary server logic. See `cratis-arc-generate-proxies` (where installed) for extractable families.
 
 On a model-bound command, annotations behave as follows:
 

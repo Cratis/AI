@@ -14,7 +14,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 1. Declare a read model and one uniquely named snapshot query. For example, **Permit by number** returns one parking permit or no match (names are illustrative).
 2. Declare the permit number as a caller argument. Obtain storage and caller context on the server. Apply access restrictions and the number predicate **before** fetching data; a caller-supplied owner is not evidence of identity.
 3. Return the model, not a hand-built HTTP response. Register or discover the query using the project's SDK. Match route settings in the host and proxy generator.
-4. Generate the client with `cratis-arc-generate-proxies`. Write automated query specs with `cratis-specifications-exercise-backend`, which runs snapshot, observable and Chronicle-backed query scenarios through the real pipeline. Cover each case:
+4. Generate the client with `cratis-arc-generate-proxies` (where installed). Write automated query specs with `cratis-specifications-exercise-backend`, which runs snapshot, observable and Chronicle-backed query scenarios through the real pipeline. Cover each case:
    - a matching number;
    - a well-formed number with no match: a successful empty answer;
    - an omitted required argument, or any supplied argument that cannot convert: 400 with a validation entry naming the argument, and the query method does not run;
@@ -31,7 +31,7 @@ Choose live delivery only when the view must follow changes. Return the provider
 
 - **Ownership and selection:** declare the returned model and discover eligible methods or explicitly register operations; select explicitly when unrelated factories must stay private.
 - **Metadata:** override inferred name, namespace, identity, field types or discovery visibility when the public model differs from the storage type; describe consumed events when ownership cannot be inferred.
-- **Result shape:** return one optional item for a lookup, a collection for a bounded list, a provider query or counted page for remote paging, or a supported stream of one or many for observation. See `cratis-arc-page-query` before materializing an unbounded list.
+- **Result shape:** return one optional item for a lookup, a collection for a bounded list, a provider query or counted page for remote paging, or a supported stream of one or many for observation. See `cratis-arc-page-query` (where installed) before materializing an unbounded list.
 - **Caller arguments:** declare name, wire type, collection element type, requiredness and defaults. Omission is not the same as malformed input. Use presence-aware binding when omitted and explicitly supplied values have different meanings.
 - **Lists and maps:** use repeated GET keys for supported lists; use body arrays when commas are significant. Use a named object for a supported string-keyed map rather than flattening its members into separate arguments.
 - **Execution inputs:** request services, caller, tenant, paging/sorting and cancellation through the execution context or dependency mechanism, not through public arguments.
@@ -39,7 +39,7 @@ Choose live delivery only when the view must follow changes. Return the provider
 - **Verb:** GET binds query-string arguments; QUERY carries `arguments`, `paging` and `sorting` in a body. Prefer QUERY for structured or URL-sensitive values; automatic preference permits fallback where supported. The host must enable the verb, including in CORS.
 - **Request reader:** customize verb-specific decoding only for a nonstandard request contract; do not implement a reader for an ordinary search predicate.
 - **Alternative endpoint:** use a controller when an existing HTTP contract requires custom response or routing; use an explicit low-level definition when generated discovery is unavailable. Do not assume either has model-bound proxy or full pipeline parity. Where the SDK wraps controller queries, they still get the result envelope and read-model interceptors; only an explicit native-response opt-out bypasses both.
-- **MCP tool:** publish a finite query as a scoped tool for agent callers with `cratis-arc-expose-mcp-operation`; streaming queries are refused as tools. C#-only.
+- **MCP tool:** publish a finite query as a scoped tool for agent callers with `cratis-arc-expose-mcp-operation` (where installed); streaming queries are refused as tools. C#-only.
 - **Transport metadata:** distinguish a request/response result from an observable result when return-type inference is insufficient.
 
 ### Execution and results
@@ -69,7 +69,7 @@ Choose live delivery only when the view must follow changes. Return the provider
 - **Subscription lifetime:** bind arguments and caller context at open; scope resources to the subscription and clean up on disconnect, cancellation, failure or completion.
 - **Connection policy:** configure WebSocket enablement, allowed origins, keep-alive, handshake, connection and shutdown timeouts to match the deployment.
 - **Load limits:** bound connections and subscriptions globally, per caller and per connection; bound inbound/outbound frames, bytes, queued emissions and retained removals. Do not enlarge buffers to hide a stalled consumer.
-- **Health:** use the protected or opt-in query health feed for operational diagnosis; see `cratis-arc-diagnose-live-query` for a subscription that stops updating.
+- **Health:** use the protected or opt-in query health feed for operational diagnosis; see `cratis-arc-diagnose-live-query` (where installed) for a subscription that stops updating.
 
 ### Chronicle-backed reads
 

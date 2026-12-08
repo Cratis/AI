@@ -59,7 +59,7 @@ public record ParkingPermit(String id, String zone) {
 | `@FromServices` | The Spring container |
 | `QueryRequest` | The request: `getArguments()`, `getPaging()`, `getSorting()` |
 | `QueryContext` | The execution context: principal, tenant, correlation |
-| Spring Data `Pageable` / `Sort` | The request's paging and sorting; see `cratis-arc-page-query` |
+| Spring Data `Pageable` / `Sort` | The request's paging and sorting; see `cratis-arc-page-query` (where installed) |
 
 - `page`, `pageSize`, `sortBy` and `sortDirection` are reserved names.
 - With a Jakarta `Validator` bean present, `@Valid` argument models are checked before the query runs. Direct Jakarta constraints on static Java query parameters are rejected at compile time.

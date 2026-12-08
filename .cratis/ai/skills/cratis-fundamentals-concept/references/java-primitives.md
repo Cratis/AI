@@ -122,7 +122,7 @@ NamingPolicy prefixed = type -> "app_" + type.getSimpleName();   // getPropertyN
 - A policy must return the same non-blank name for the same class every time and must not read request state.
 - The name must equal the collection the read model is really stored in. A mismatch reads an empty collection without an error.
 - A class's own name annotation is not consulted by these policies.
-- Where a policy is plugged in belongs to the integration: Arc's Spring Data MongoDB support in `cratis-arc-spring-data-kotlin`. Chronicle names read-model containers with its own policy type.
+- Where a policy is plugged in belongs to the integration: Arc's Spring Data MongoDB support in `cratis-arc-spring-data-kotlin` (where installed). Chronicle names read-model containers with its own policy type.
 
 ## Geospatial values
 
@@ -142,14 +142,14 @@ var zone = new Polygon(new LinearRing(new Point(0.0, 0.0), new Point(4.0, 0.0), 
 | `LinearRing(points)` | A closed ring: at least four points, the last equal to the first; list or varargs. |
 | `Polygon(shell, holes)` | An outer ring and optional inner rings; `holes` defaults to empty. |
 
-They are plain value types with value equality. The constructors validate nothing, so check the rules above yourself. For GeoJSON on a mapper you own, see [Standalone JSON](java-json.md). Geospatial properties on Chronicle events and read models belong to `cratis-chronicle-record-event`.
+They are plain value types with value equality. The constructors validate nothing, so check the rules above yourself. For GeoJSON on a mapper you own, see [Standalone JSON](java-json.md). Geospatial properties on Chronicle events and read models belong to `cratis-chronicle-record-event` (where installed).
 
 ## Not in this SDK
 
 | .NET Fundamentals capability | Do this instead |
 | --- | --- |
-| Type discovery and convention binding | `cratis-fundamentals-type-discovery`. |
-| Typed metrics and spans | `cratis-fundamentals-telemetry`. |
+| Type discovery and convention binding | `cratis-fundamentals-type-discovery` (where installed). |
+| Typed metrics and spans | `cratis-fundamentals-telemetry` (where installed). |
 | Correlation id that flows across async calls | Bind per thread, as above. |
 | Option type | `java.util.Optional<T>`. |
 | Implicit conversion between a concept and its value | Construct and call `value()`. |

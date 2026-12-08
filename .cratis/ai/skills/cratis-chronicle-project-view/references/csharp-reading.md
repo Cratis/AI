@@ -95,7 +95,7 @@ Check `result.IsSuccess` before waiting and `completion.IsSuccess` before queryi
 
 | Call on `IProjections` | Effect |
 |---|---|
-| `Replay<TProjection>()`, `Replay(projectionId)` | Rebuild from the start of the sequence; returns a job id. Call it from code for automation; an operator-driven replay goes through the CLI (`cratis-chronicle-cli-operations`) or the Workbench. |
+| `Replay<TProjection>()`, `Replay(projectionId)` | Rebuild from the start of the sequence; returns a job id. Call it from code for automation; an operator-driven replay goes through the CLI (`cratis-chronicle-cli-operations` where installed) or the Workbench. |
 | `FastForward<TProjection>()`, `FastForward(projectionId)` | Skip the unhandled backlog and discard failed partitions. Nothing is repaired; use only to abandon that backlog. |
 | `GetStateFor<TProjection>()`, `GetStateForModel<TReadModel>()` | `ProjectionState`: running state, subscribed, next, last handled and tail sequence numbers. |
 | `GetFailedPartitionsFor<TProjection>()`, `GetFailedPartitionsForModel<TReadModel>()` | Partitions that stopped on a failing event. |
@@ -103,7 +103,7 @@ Check `result.IsSuccess` before waiting and `completion.IsSuccess` before queryi
 
 After an authorized replay, reject `JobId.NotSet`: there is no accepted job to wait for. With `using Cratis.Chronicle.Jobs;`, call `var job = await eventStore.Jobs.WaitTillJobCompletesOrIsDeleted(jobId, timeout);`. A timeout is inconclusive. If a job is returned, require `job.Status == JobStatus.CompletedSuccessfully`. The command job can disappear and its completion means the replay started, not that the rebuild finished. In either case, wait with a deadline for the target projection to leave replay and handle the expected position, check its failed partitions, and read back the expected rebuilt result.
 
-Diagnosis of a stuck or failed projection is taught by `cratis-chronicle-inspect-observer`.
+Diagnosis of a stuck or failed projection is taught by `cratis-chronicle-inspect-observer` (where installed).
 
 ## Ad-hoc declaration query
 

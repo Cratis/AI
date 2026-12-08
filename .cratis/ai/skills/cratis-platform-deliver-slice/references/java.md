@@ -179,7 +179,7 @@ public final class PermitReducer {
   `org.reactivestreams.Publisher`. Use the bridge shown above, which is cold per subscriber, or an
   `ObservableState<T>`.
 - **Paging and sorting.** By default the client's paging and sorting are applied in memory to the
-  returned list. For collections that grow without bound, page at the store (`cratis-arc-page-query`).
+  returned list. For collections that grow without bound, page at the store (`cratis-arc-page-query` where installed).
 
 ## Reactions
 
@@ -227,7 +227,7 @@ public class ExpiryReactor {
   "<source store>", b -> EventStoreSubscriptionBuilderJavaBridge.withEventType(b, X.class))`. This is
   idempotent per subscription id.
 - **Outside input.** A scheduled job or webhook executes the existing command through Arc
-  (`cratis-arc-invoke-command`). It never appends the event itself.
+  (`cratis-arc-invoke-command` where installed). It never appends the event itself.
 
 ## Specifications
 
@@ -267,7 +267,7 @@ class when_issuing_a_permit {
   or reactor and call its handler methods with constructed events in a plain JUnit test. Assert the
   returned state, or the returned events. Projections and model-bound read models cannot be proven in
   process. Prove them against the running store; see Inspecting.
-- Screen specifications are TypeScript (`cratis-specifications-test-application-ui`).
+- Screen specifications are TypeScript (`cratis-specifications-test-application-ui` where installed).
 
 ## Gates
 

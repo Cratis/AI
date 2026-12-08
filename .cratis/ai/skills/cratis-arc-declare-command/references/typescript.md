@@ -156,7 +156,7 @@ Bind it with `commandContext()`; that is the only way to get the `CommandContext
 
 ## Access and pipeline extensions
 
-Use `@authorize()` for authenticated access, `@roles('dispatcher', 'supervisor')` for a role gate (any listed role), `@authorize('DispatchPolicy')` for a named policy, or the options form `@authorize({ policy, roles, schemes })` to combine them. Use `@allowAnonymous()` only for deliberately public work. See `cratis-arc-authorize-request` for host configuration. Put preflight rules in a command validator (`cratis-arc-validate-command`), not `provide()`.
+Use `@authorize()` for authenticated access, `@roles('dispatcher', 'supervisor')` for a role gate (any listed role), `@authorize('DispatchPolicy')` for a named policy, or the options form `@authorize({ policy, roles, schemes })` to combine them. Use `@allowAnonymous()` only for deliberately public work. See `cratis-arc-authorize-request` (where installed) for host configuration. Put preflight rules in a command validator (`cratis-arc-validate-command`), not `provide()`.
 
 For application-wide infrastructure, register the filter service, then use the matching builder stage:
 
@@ -191,7 +191,7 @@ export class AuditEntryHandler implements CommandResponseValueHandler {
 }
 ```
 
-Add or discover the class (it is registered as scoped), or register a token and call `builder.addCommandResponseValueHandler(token)`. Every matching handler runs. A handler may return `rejected(...)` or `denied(...)`, never a response. Two values that no handler accepts fail the command. Set `incompatibleWithOperations: true` on a handler whose effects cannot be combined with command operations. For server-owned work return a `CommandOperation`, or `return tuple(operations(reserve, notify), this.id)` to run multiple operations in order and return only the ID. Ordinary operation arrays are not batches. See `cratis-arc-declare-operation`. Runtime custom handlers do not teach proxy generation to hide arbitrary types; use a recognized operation for a generated contract.
+Add or discover the class (it is registered as scoped), or register a token and call `builder.addCommandResponseValueHandler(token)`. Every matching handler runs. A handler may return `rejected(...)` or `denied(...)`, never a response. Two values that no handler accepts fail the command. Set `incompatibleWithOperations: true` on a handler whose effects cannot be combined with command operations. For server-owned work return a `CommandOperation`, or `return tuple(operations(reserve, notify), this.id)` to run multiple operations in order and return only the ID. Ordinary operation arrays are not batches. See `cratis-arc-declare-operation` (where installed). Runtime custom handlers do not teach proxy generation to hide arbitrary types; use a recognized operation for a generated contract.
 
 ## Return Chronicle events
 

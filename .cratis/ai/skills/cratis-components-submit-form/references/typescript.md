@@ -110,6 +110,6 @@ Pass the selection as dialog input: `useDialog<TResponse, TInput>(EditOperator)`
 ## When it goes off the usual path
 
 - **UI language and translated validation text:** see `cratis-arc-react-bind-slice`, `references/typescript-localization.md`. Do not send `Accept-Language` yourself.
-- **Initial focus or Enter safety:** see `cratis-components-accessibility`.
-- **Choosing a control or runtime-defined fields:** see `cratis-components-choose-control` and `cratis-components-edit-schema-data`.
-- **Shared confirmation and busy dialogs:** see `cratis-components-coordinate-feedback`.
+- **Initial focus or Enter safety:** see `cratis-components-accessibility` (where installed).
+- **Choosing a control or runtime-defined fields:** see `cratis-components-choose-control` (where installed) and `cratis-components-edit-schema-data` (where installed).
+- **Shared confirmation and busy dialogs:** see `cratis-components-coordinate-feedback` (where installed).

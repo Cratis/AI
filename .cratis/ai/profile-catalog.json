@@ -383,6 +383,33 @@
       ]
     },
     {
+      "id": "cratis/application/csharp-react",
+      "composes": [],
+      "agents": [],
+      "availableTargets": [
+        "cratis-arc-declare-command",
+        "cratis-arc-expose-query",
+        "cratis-arc-react-bind-slice",
+        "cratis-arc-validate-command",
+        "cratis-chronicle-constrain-append",
+        "cratis-chronicle-project-view",
+        "cratis-chronicle-protect-decision",
+        "cratis-chronicle-react-to-fact",
+        "cratis-components-display-list",
+        "cratis-components-submit-form",
+        "cratis-fundamentals-concept",
+        "cratis-platform-deliver-slice",
+        "cratis-platform-diagnose-slice",
+        "cratis-platform-start-application",
+        "cratis-specifications-exercise-backend"
+      ],
+      "languages": [
+        "csharp",
+        "react",
+        "typescript"
+      ]
+    },
+    {
       "id": "cratis/application/elixir",
       "composes": [
         "cratis/arc/elixir",

@@ -109,7 +109,7 @@ func Register(builder *arc.Builder) error {
   `integration.Events(...)` names the target explicitly; it wins over the response. Use `EventsWithScopes`
   for concurrency scopes (`cratis-arc-declare-command`).
 - **Event type.** `chronicle.RegisterEvent[E](registry)` gives the stable identifier; register every type
-  you return (`cratis-chronicle-record-event`, `cratis-chronicle-evolve-event`).
+  you return (`cratis-chronicle-record-event` (where installed), `cratis-chronicle-evolve-event` where installed).
 - **Validation.** `validate:"required"` rejects nil and blank strings, not zero numbers or false; portable
   `rules` tags and `commands.WithValidator[C]` cover the rest (`cratis-arc-validate-command`). A rule
   checked in the handler returns `validation.Reject(validation.Result{Severity: validation.Error,
@@ -117,8 +117,8 @@ func Register(builder *arc.Builder) error {
 - **Rule over stored state.** `sdk.EnableDecisions(builder, adapter)` and `sdk.ReadDecision` inside the
   command (`cratis-chronicle-protect-decision`).
 - **Uniqueness, authorization, operations.** `cratis-chronicle-constrain-append`,
-  `cratis-arc-authorize-request` (`commands.WithAuthorization`, or `authorize:"roles=Clerk"` on a blank
-  `_ struct{}` field), `cratis-arc-declare-operation`.
+  `cratis-arc-authorize-request` (where installed) (`commands.WithAuthorization`, or `authorize:"roles=Clerk"` on a blank
+  `_ struct{}` field), `cratis-arc-declare-operation` (where installed).
 - **Secret field.** Command field values reach the causation of appended events only through the
   integration's explicit `Audit` function; without one, none are recorded. There is no not-audited
   marker: never return a secret or personal data from `Audit`.
@@ -129,7 +129,7 @@ func Register(builder *arc.Builder) error {
   projections.ModelBound(model, ...))`; mark the identity field `chronicle:"key"`. Mapping tags are in
   `cratis-chronicle-project-view`. `projections.Passive()` computes the model on read instead of observing;
   do not use it for a view that must stay current. Reducers: `chronicle.RegisterReducer[R, M]`
-  (`cratis-chronicle-reduce-state`).
+  (`cratis-chronicle-reduce-state` where installed).
 - **Snapshot query.** Register with `queries.Register[M](builder, "ByPermit", queries.Function(...))` and
   read inside it with `readmodels.For(store.ReadModels(), model).Get(ctx, readmodels.Key(id))`, where
   `store, err := client.EventStore(ctx, "parking", chronicle.WithNamespace(ns))` uses the request tenant's
@@ -137,7 +137,7 @@ func Register(builder *arc.Builder) error {
 - **Observable query.** `queries.RegisterObservable[M]` returning an `observable.Source`. Arc does not
   watch a Chronicle read model by itself: feed the source from the storage the projection writes or
   from the actual change source, as Live hosting in the `cratis-arc-expose-query` Go reference shows.
-- **Paging and sorting.** `cratis-arc-page-query`.
+- **Paging and sorting.** `cratis-arc-page-query` (where installed).
 
 ## Reactions
 
@@ -212,7 +212,7 @@ func TestIssuingWithoutAPlateIsRefused(t *testing.T) {
   `GOWORK=off GOTOOLCHAIN=local arc-gen -config arc-gen.json ./permits/...`. It writes
   `zz_arc_generated.go` per package with `RegisterArtifacts(builder)`; call that instead of hand
   registration. Mark the command `//arc:command`; a command whose return type is not `Outcome[R]`
-  needs `response=none` or a value contract. Details: `cratis-arc-generate-proxies`.
+  needs `response=none` or a value contract. Details: `cratis-arc-generate-proxies` (where installed).
 - `/.cratis/commands` and `/.cratis/queries` are anonymous by default in `Development` and require
   authentication by default elsewhere. Override with `Introspection.RequireAuthentication`, or set
   `Introspection.Roles` to require authentication and any listed role. Without configured authentication,

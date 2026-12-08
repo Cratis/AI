@@ -10,7 +10,7 @@ A command rule checks a bound command and returns findings against wire member n
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
-This skill does not cover Node (TypeScript) or JVM (Kotlin, Java) servers: use `cratis-arc-validation-typescript` or `cratis-arc-validation-kotlin` instead, which own rule authoring and its defaults for those SDKs.
+This skill does not cover Node (TypeScript) or JVM (Kotlin, Java) servers: use `cratis-arc-validation-typescript` (where installed) or `cratis-arc-validation-kotlin` (where installed) instead, which own rule authoring and its defaults for those SDKs.
 
 ## Default path
 

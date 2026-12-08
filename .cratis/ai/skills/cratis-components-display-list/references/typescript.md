@@ -182,7 +182,7 @@ const statusOptions = [
 </DataTableForQuery>
 ```
 
-The query declares `status`, `excludedStatus` and `search` as optional parameters and applies each one that has a value before Arc sorts and pages: keep rows whose status equals `status`, drop rows whose status equals `excludedStatus`, and keep rows whose reference contains `search`. It returns a result Arc can sort and page (see `cratis-arc-page-query`). `globalFilterFields` is still needed to show the search box. `DataPage` takes the same `serverQuery` prop.
+The query declares `status`, `excludedStatus` and `search` as optional parameters and applies each one that has a value before Arc sorts and pages: keep rows whose status equals `status`, drop rows whose status equals `excludedStatus`, and keep rows whose reference contains `search`. It returns a result Arc can sort and page (see `cratis-arc-page-query` where installed). `globalFilterFields` is still needed to show the search box. `DataPage` takes the same `serverQuery` prop.
 
 A `sortFields` value (or the column `field` when unlisted) is sent as the server's sort field, so make it one top-level property of the returned rows, never a dotted path. The .NET host converts the camelCase name to PascalCase and sorts by that top-level property; the Node host uses the name exactly as sent and rejects anything that is not a plain identifier. Map a nested or renamed column to a flat property the query returns, as `destination.city` → `destinationCity` above.
 

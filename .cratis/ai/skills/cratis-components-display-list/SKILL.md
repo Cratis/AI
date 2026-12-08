@@ -1,6 +1,6 @@
 ---
 name: cratis-components-display-list
-description: Use when building a list or table from a generated live or snapshot Arc collection query, or from rows the host already holds, with Cratis Components — DataPage (toolbar actions, table, details pane), query-bound DataTables, DataTableCore over rows the host already holds, columns, selection, column filters, search, paging and server-side sort, filter and search. Not for declaring or paging the backend query (use cratis-arc-expose-query and cratis-arc-page-query), hand-written query markup or hooks (use cratis-arc-react-bind-slice), grouped cards or dated snapshots (use cratis-components-explore-data), or forms that collect command input (use cratis-components-submit-form).
+description: Use when displaying live or snapshot Arc query results or local rows with DataPage, DataTables or DataTableCore, including selection, filtering, search and paging. Not for declaring or paging backend queries, custom React query markup, PivotViewer card grids, TimeMachine version history or forms that collect command input.
 compatibility: Requires react, @cratis/components and @cratis/arc.react.
 ---
 
@@ -35,13 +35,13 @@ Give a query-bound surface the generated query **type**, never rows fetched else
 | Search, filters or sorting must cover the whole collection | `serverQuery` on the query-bound surface |
 | Opening a record on its own screen | A DataPage action that navigates with the selected row's identity |
 | A count, summary or custom cards, not a table | The query hook: `references/typescript-custom-panel.md` |
-| Grouping, row expansion, multi-column sort, grouped cards, dated snapshots | An application-owned table, or `cratis-components-explore-data` |
+| Grouping, row expansion, multi-column sort, grouped cards, dated snapshots | An application-owned table, or `cratis-components-explore-data` (where installed) |
 
 DataPage picks the snapshot or live table from the query type; use an observable query when the list must follow changes; DataPage cannot refetch a snapshot list. A new row shows once the query delivers it on the shown page, perhaps after its command succeeds.
 
 ## Default path
 
-1. Load the Components stylesheet once at the application entry (see `cratis-components-theme-application`); without it the details split grows to its content and clips the paginator.
+1. Load the Components stylesheet once at the application entry (see `cratis-components-theme-application` where installed); without it the details split grows to its content and clips the paginator.
 2. Place DataPage under an ancestor with a definite height (viewport unit, pixel height, grid row, or a shrinkable flex child).
 3. Render DataPage with `query` (the generated query type), `title`, `emptyMessage` and `dataKey` (the row's identity property, such as `id`). Add `queryArguments` when the list depends on context.
 4. In `DataPage.Columns`, declare one `Column` per value with `field` and `header`; add `sortable` where readers order by it. Format values with `body`, keeping `field` so sorting and filtering still work.
@@ -49,7 +49,7 @@ DataPage picks the snapshot or live table from the query type; use an observable
 6. To inspect the selected row beside the table, pass a `detailsComponent`; it receives `item`.
 7. Name the table through the `table` part in `tablePt`; `title` is not rendered.
 8. Decide the search scope: whole-collection search, filters or sorting need `serverQuery` and a query that applies them; otherwise they cover the loaded page.
-9. Confirm destructive actions before running the command (see `cratis-components-coordinate-feedback`).
+9. Confirm destructive actions before running the command (see `cratis-components-coordinate-feedback` where installed).
 
 ## How it behaves at runtime
 
@@ -61,7 +61,7 @@ DataPage picks the snapshot or live table from the query type; use an observable
 
 **Loaded-page processing (default).** Sorting, column filters and search apply only to the 20 loaded rows; the paginator keeps the server total.
 
-**Server mode (`serverQuery`).** Sorting goes to Arc as one field name and a direction; send a top-level property of the rows, mapping a nested or renamed column through `sortFields` (host naming: see Server query in your language reference). Applied filters (value and match mode) and the settled search text go to `toArguments`, whose result is merged over `queryArguments`; Components never guesses argument names or operators: translate every offered mode. A sort change, an applied or cleared filter and a settled search change return to the first page; a `queryArguments` change does not. Rows render as returned and the paginator shows the filtered total. The query must apply the arguments itself and return a result Arc can sort and page (see `cratis-arc-page-query`).
+**Server mode (`serverQuery`).** Send Arc one sort field (a top-level row property) and direction. Map nested or renamed columns through `sortFields` (see Server query in your language reference). `toArguments` translates applied filters (value and match mode) and settled search text; its result overrides `queryArguments`. Translate every offered mode: Components guesses neither names nor operators. Sort, applied or cleared filters and settled search changes reset to page one; `queryArguments` changes do not. Rows render as returned; the paginator shows the filtered total. The query applies arguments and returns a sortable, pageable result (`cratis-arc-page-query` where installed).
 
 **Selection.** Query tables and DataPage select one row by default. Click, Enter or Space selects; each row is a tab stop without arrow-key movement. Rows match by `dataKey`, otherwise by object identity, so replaced row objects lose the selection. On refresh the selected row is replaced by its fresh copy, or cleared when gone; controlled selection only receives this proposal through its callback and must accept it.
 
@@ -209,7 +209,7 @@ Custom names start with a letter and use letters, digits, `.`, `:`, `_` or `-`; 
 | Table, paginator and column-filter parts | Style or label one element through `pt`, `tablePt`, `paginatorPt` or `filterPt`; every part name is in [parts-and-messages.md](references/parts-and-messages.md). |
 | Provider `dataTable`, `paginator`, `columnFilter` messages and icons | Product-wide texts and sort and paging glyphs; every key is in the same reference. |
 
-Set product-wide texts once on the provider (see `cratis-components-theme-application`). Other types: see Types in your language reference.
+Set product-wide texts once on the provider (see `cratis-components-theme-application` where installed). Other types: see Types in your language reference.
 
 ## Limits and alternatives
 

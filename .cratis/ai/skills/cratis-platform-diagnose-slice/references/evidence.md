@@ -11,7 +11,7 @@
 
 ## Chronicle MCP
 
-Check the configured server. Pass `eventStore` to store-level reads, add `namespace` for runtime state, and pass the resolved `eventSequenceId` to position-based reads that accept it. Treat tool failures as unknown. Event and snapshot tools may expose payloads; use position-only reads or ask an authorized operator when content is off limits. See `cratis-chronicle-mcp-inspection` for tool selection and authorization.
+Check the configured server. Pass `eventStore` to store-level reads, add `namespace` for runtime state, and pass the resolved `eventSequenceId` to position-based reads that accept it. Treat tool failures as unknown. Event and snapshot tools may expose payloads; use position-only reads or ask an authorized operator when content is off limits. See `cratis-chronicle-mcp-inspection` (where installed) for tool selection and authorization.
 
 - `list_event_stores`: discover stores on this server.
 - `list_namespaces`: confirm the namespace exists in the selected store.
@@ -83,7 +83,7 @@ When the deployed semantics might differ from the intended model, validate the i
 
 ## Stage sandbox evidence
 
-Use a sandbox of the same model revision to distinguish a modeling or target gap from deployed wiring. It proves only what happened in that sandbox. Use `cratis-stage-run-sandbox` to arrange a controlled run, not to modify a running slice while collecting evidence. Published applications intentionally omit sandbox tooling routes.
+Use a sandbox of the same model revision to distinguish a modeling or target gap from deployed wiring. It proves only what happened in that sandbox. Use `cratis-stage-run-sandbox` (where installed) to arrange a controlled run, not to modify a running slice while collecting evidence. Published applications intentionally omit sandbox tooling routes.
 
 - `GET /stage/status`: read the session state before testing routes.
 - `wait=<seconds>` on `/stage/status`: wait while loading, up to 300 seconds.

@@ -55,7 +55,7 @@ Revising a constrained event schedules a refold: the index is refolded from the 
 
 ## Upgrading a kernel that holds unique claims
 
-Edge case: upgrading from a kernel that may have persisted unhashed claims. General upgrade order and rollback are in the `cratis-chronicle-deploy-kernel` skill, `references/upgrade-and-recovery.md`.
+Edge case: upgrading from a kernel that may have persisted unhashed claims. General upgrade order and rollback are in the `cratis-chronicle-deploy-kernel` (where installed) skill, `references/upgrade-and-recovery.md`.
 
 1. Back up every namespace database before starting the new kernel.
 2. Start the new kernel. Its startup patch permanently deletes every unique claim whose stored value is not a 64-character lowercase hexadecimal hash, for all sequences and scopes and for both retention modes. The match is case-sensitive, so an uppercase value is deleted too. In-memory storage has nothing to clean.

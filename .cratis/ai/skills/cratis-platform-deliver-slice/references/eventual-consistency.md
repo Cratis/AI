@@ -109,7 +109,7 @@ client and then reads a stored read model:
   observers that handle the appended event types; the TypeScript and Elixir clients wait for the tail of
   the append without narrowing by event type, so an observer the read does not need can make the wait time
   out.
-- Which observers the wait covers and how to read its result: `cratis-chronicle-inspect-observer`.
+- Which observers the wait covers and how to read its result: `cratis-chronicle-inspect-observer` (where installed).
 
 ## A reactor
 
@@ -145,6 +145,6 @@ A passive read is still not a guard for a later append: see A command that decid
 - Sleeping, or polling with a fixed delay, after a command.
 - Reading the stored read model in the same request that appended and trusting the result.
 - Making a read model passive only to hide a slow or failing projection. Find out why it lags
-  (`cratis-chronicle-inspect-observer`).
+  (`cratis-chronicle-inspect-observer` where installed).
 - Checking a rule in a query on a stored read model and then sending the command.
 - Building read-model state on the client to stand in for the server's.
