@@ -10,7 +10,7 @@
 
 ## Effect of each command
 
-Use the `cratis llm-context` catalog when it differs from this table. Effects are `read-only`, `local`, `mutating` and `destructive`; every other or unknown
+Use the catalog entry from `cratis llm-context --topic "<command>"` (CLI 3.172.0+; plain `cratis llm-context` prints the full catalog on older CLIs) when it differs from this table. Effects are `read-only`, `local`, `mutating` and `destructive`; every other or unknown
 effect is a state change. `requiresConfirmation=true` fails non-interactively
 without `--yes`, independently of effect. Confirmation is not authorization.
 

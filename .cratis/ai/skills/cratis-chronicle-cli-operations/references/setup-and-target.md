@@ -8,7 +8,7 @@
 - Install and set up
 - Reach the right server
 
-Check the command catalog (`cratis llm-context`) before using a flag.
+Check the command catalog before using a flag: `cratis llm-context --topic "<group or command>"` (find the name with `--index`; both need CLI 3.172.0 or later, and plain `cratis llm-context` is the full catalog on older CLIs).
 
 ## Install and set up
 
@@ -39,7 +39,7 @@ and `--no-commands` skips generating slash commands and prompt files.
 
 Two things worth knowing before running it:
 
-- The project's embedded catalog is a **snapshot**. Use `cratis llm-context` for the installed CLI's current surface. If `cratis init` reports a mismatch, run `cratis init --refresh`.
+- The project's embedded catalog is a **snapshot**. Use `cratis llm-context --index` and `--topic` (CLI 3.172.0+; plain `cratis llm-context` is the full catalog) for the installed CLI's current surface. If `cratis init` reports a mismatch, run `cratis init --refresh`.
 - If the repository's instruction file is supplied by a shared package or a
   generated adapter, pass `--no-context`. Keep project-specific Chronicle
   connection guidance in a repository-owned project context file; never patch

@@ -77,7 +77,7 @@ Use the `cratis` CLI for Chronicle reads and the application's own route for the
 7. **Does the query return it?** Repeat the original read with the same caller, tenant, arguments, filters, sorting and page. For an observable query see First result in your language reference. Use an overall deadline: bound a supported first-result wait or poll pending snapshots with a delay, never indefinitely. A first-result timeout means no ready result within the budget; a client/network timeout leaves the read unconfirmed. Only a ready, successful result can prove the query excludes the ID.
 8. **Is it rendered?** Only when the fresh query includes the ID, hand off to `cratis-arc-diagnose-live-query` (where installed) to separate missed delivery from rendering.
 
-Use `cratis <group> --help` or `cratis llm-context` to check the installed command surface. Inspect only authorized records; retain identifiers, not raw payloads.
+Use `cratis <group> --help` or `cratis llm-context --topic <group>` (CLI 3.172.0+; plain `cratis llm-context` on older CLIs) to check the installed command surface. Inspect only authorized records; retain identifiers, not raw payloads.
 
 ## Reactions and cross-store flow
 
