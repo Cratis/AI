@@ -70,6 +70,15 @@ satisfy the merge turn, predecessor and publication checks in
    "repos/$repo/rules/branches/$base_branch"` for this base, with the branch
    name URL-encoded as a path segment). If already queued, don't submit again;
    check progress. If the route or method is unclear or incompatible, stop.
+5. Close every pull request folded into the train that is still open, with
+   `gh pr close <n> --comment "Shipped in #<train>"`, and confirm each reads
+   `CLOSED`. If one is still open when the train merges, GitHub marks it as
+   merged and fires `pull_request: closed` with `merged == true`. A release
+   workflow cannot tell that event from a real merge, so each one queues a
+   release run of its own: one train once queued 34 such runs behind its real
+   release, all cancelled by hand. A pull request closed without merging
+   does not satisfy a `merged == true` release condition, though other
+   workflows can still react to the close. If the train is abandoned, reopen them.
 
 ## Submit by the applicable route
 

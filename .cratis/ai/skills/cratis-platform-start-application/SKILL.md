@@ -24,7 +24,7 @@ directory.
 - **No agreed design:** `cratis-platform-build-application` (where installed) routes from business understanding to code.
 - **No backend template:** see Not supported in this SDK in your language reference, then wire the host with `cratis-arc-host-application` (where installed).
 - **Existing host reads the wrong Chronicle data:** use `cratis-platform-configure-environment` (where installed).
-- **Cratis CLI unavailable:** use `Cratis.Templates` with `dotnet new` for C#. It writes `.cratis/ai.json` but installs no AI content. See Scaffolding with dotnet new in `references/csharp.md`.
+- **Cratis CLI unavailable:** use `Cratis.Templates` with `dotnet new` for C#. It writes `.cratis/ai.json` but installs no AI content. See Scaffolding with dotnet new in `references/csharp-template.md`.
 
 Python has no reference here: use Arc for Python and its Chronicle client (`cratis-arc-select-backend-sdk` where installed), apply these steps and name any gap.
 

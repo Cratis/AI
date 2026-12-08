@@ -92,9 +92,9 @@ Pass the selection as dialog input: `useDialog<TResponse, TInput>(EditOperator)`
 
 ## Topic references
 
-- [Fields](typescript-fields.md): every field with an example, nested data, custom fields and generated forms.
-- [Command dialogs and steppers](typescript-commanddialog.md): transforms, confirmation, submitting through `formRef`, step rules, steppers and their parts, controlled visibility and the dialog footer.
-- [Inline CommandForm](typescript-commandform.md): the inline form, `formRef.execute()` and its result contract, form context operations, computed displays, dependent dropdowns, autosave, validation freshness, display customization and shared defaults.
+- [Fields](typescript-fields.md): every field with an example, nested data, custom fields and generated forms (nested data, custom fields and generated forms are in [Nested data, custom fields and generated forms](typescript-fields-custom.md)).
+- [Command dialogs and steppers](typescript-commanddialog.md): transforms, confirmation, submitting through `formRef`, step rules, steppers and their parts, controlled visibility and the dialog footer (stepper styling, controlled visibility and the footer are in [Stepper layout and dialog presentation](typescript-commanddialog-layout.md)).
+- [Inline CommandForm](typescript-commandform.md): the inline form, `formRef.execute()` and its result contract, form context operations, computed displays, dependent dropdowns, autosave, validation freshness, display customization and shared defaults (extending, autosave, validation state and shared defaults are in [Extend and customize an inline CommandForm](typescript-commandform-extend.md)).
 
 ## Avoid
 
@@ -104,7 +104,7 @@ Pass the selection as dialog input: `useDialog<TResponse, TInput>(EditOperator)`
 - Required values known to the caller in `onBeforeExecute`; a dialog or stepper keeps Submit disabled while the form is invalid, and that gate is evaluated before the transform runs (the command's own validation at execution runs after it), so they belong in `initialValues`.
 - Returning a spread copy (`{ ...command }`) from `onBeforeExecute`; mutate and return the instance you receive.
 - Constructing the `initialValues` object inline when it holds a fresh `Guid.create()`; capture it once with `useState`.
-- Calling the generated command's `use()` (or `useCommand`) for the command a form already edits; that is a second instance and it can submit different values from those on screen. Read and submit through the form: see [Inline CommandForm](typescript-commandform.md), "Extend the form".
+- Calling the generated command's `use()` (or `useCommand`) for the command a form already edits; that is a second instance and it can submit different values from those on screen. Read and submit through the form: see [Extend and customize an inline CommandForm](typescript-commandform-extend.md), "Extend the form".
 - Passing a command instance, or a spread of one, as `initialValues`; spreading a generated command does not copy its properties. Pass a plain object of values.
 
 ## When it goes off the usual path

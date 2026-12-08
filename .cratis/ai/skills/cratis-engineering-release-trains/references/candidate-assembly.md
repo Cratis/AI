@@ -90,7 +90,8 @@ gh pr close <n> --comment "Folded into <candidate branch or pull request>"
 
 Use `Will be folded into <candidate>` while assembly is still pending. Do not
 wait for the candidate's push to retire a pull request already known to be
-superseded.
+superseded. Never leave a folded pull request open when the train merges: the
+final merge gate closes any that remain with `Shipped in #<train>`.
 
 Move its delivered release-note bullets into the candidate's release note and
 keep only the issues the diff actually delivers. Recalculate intent from the

@@ -51,7 +51,7 @@ delete a contract-derived specification to make code pass: change the code, or r
 the contract. Change such a specification only after an accepted contract revision, and keep every
 assertion the revision does not touch. List specifications that were skipped or not executed.
 
-`cratis screenplay conform` (.NET source only; "Inspecting" in `references/csharp.md` has the invocation) seeds the
+`cratis screenplay conform` (.NET source only; "Inspecting" in `references/csharp-verify.md` has the invocation) seeds the
 structural comparison. It compares declarations by address and never executes behaviour. It reports
 specification differences as informational, so a clean comparison does not show that the specifications
 are intact. Model-only declarations and missing extraction coverage are not proof of a missing
