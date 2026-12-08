@@ -441,7 +441,7 @@ while [ "$idx" -lt "$gate_count" ]; do
 $(jq -r --argjson i "$idx" '.gates[$i].command // [] | .[]' "$config")
 EOF
 
-    gate_timeout="$(jq -r --argjson i "$idx" 'if .gates[$i].timeoutSeconds == null then "" else .gates[$i].timeoutSeconds end' "$config")"
+    gate_timeout="$(jq -r --argjson i "$idx" '(.gates[$i].timeoutSeconds) as $t | if $t == null then "" elif ($t | type) == "number" then ($t | floor | tostring) else ($t | tostring) end' "$config")"
     timeout_hint="$(jq -r --argjson i "$idx" '.gates[$i].timeoutHint // empty' "$config")"
     if ! jq -e --argjson i "$idx" '
         .gates[$i].timeoutSeconds | . == null or (type == "number" and . >= 1 and . <= 86400 and floor == .)

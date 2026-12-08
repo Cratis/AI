@@ -33,3 +33,7 @@ Identify a diagnostic's subject from its code and `arguments`, never from the me
 On a missing result without diagnostics, check file reachability, whether the query is looking up the full identity, and whether the target actually supports the bound feature. Preserve comments the model owner relies on before applying an edit that canonically prints the file. Use a model note rather than a comment for a question the acceptance gate must detect.
 
 Existing `cratis screenplay validate` scripts may spell `--warnings-as-errors` as `--warnaserror`; neither flag is implied.
+
+## Read the message guidance first
+
+Several frequent diagnostics (for example `PLAY0141`, `PLAY0158`, `PLAY0268`, `PLAY0273`) carry did-you-mean guidance: a valid form, a suggestion or a documented alternative next to the failure. Where the tool prints it, read it and apply the valid form it names before retrying; do not retry blindly. Still identify the subject from the code and `arguments`, never from the message text. `cratis validate` does not print this guidance yet (Cratis/cli#776), so do not rely on it there.
