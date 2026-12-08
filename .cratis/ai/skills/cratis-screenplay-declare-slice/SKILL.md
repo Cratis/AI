@@ -19,7 +19,7 @@ Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-o
 
 ## Default path
 
-For basic slice syntax, first run `cratis screenplay guide` (CLI 3.171.0+); use this example on older CLIs and the catalog for detail. Use domain concepts at the root, one `StateChange` per decision and one `StateView` per question.
+For basic slice syntax, first run `cratis screenplay guide` (CLI 3.171.0+); use this example on older CLIs and the catalog for detail. Use domain concepts at the root, one `StateChange` per decision and one `StateView` per question, named in the application's own domain language.
 
 ```play
 domain Example.Parking
