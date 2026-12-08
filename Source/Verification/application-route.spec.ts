@@ -43,7 +43,10 @@ const routeReferences: Record<string, string[]> = {
     'cratis-platform-deliver-slice': ['csharp.md', 'csharp-structure.md', 'csharp-reactions.md', 'csharp-reactions-time.md', 'csharp-verify.md'],
     'cratis-chronicle-protect-decision': ['csharp.md', 'csharp-decision.md', 'csharp-decision-scope.md', 'csharp-decision-wiring.md', 'csharp-scopes.md', 'csharp-scopes-result.md', 'csharp-standalone.md', 'csharp-standalone-owner.md'],
     'cratis-chronicle-project-view': ['csharp.md', 'csharp-registration.md', 'csharp-storage.md', 'csharp-model-bound.md', 'csharp-model-bound-shapes.md', 'csharp-fluent.md', 'csharp-fluent-shapes.md', 'csharp-reading.md', 'csharp-reading-operate.md'],
-    'cratis-platform-start-application': ['csharp.md', 'csharp-template.md', 'csharp-run.md', 'csharp-topology.md']
+    'cratis-platform-start-application': ['csharp.md', 'csharp-template.md', 'csharp-run.md', 'csharp-topology.md'],
+    'cratis-arc-react-bind-slice': ['typescript-host.md', 'typescript-host-requests.md', 'typescript-host-context.md', 'typescript-commands.md', 'typescript-commands-scope.md', 'typescript-queries.md', 'typescript-queries-streams.md', 'typescript-identity.md', 'typescript-identity-proxy.md'],
+    'cratis-components-submit-form': ['typescript-commandform.md', 'typescript-commandform-extend.md', 'typescript-fields.md', 'typescript-fields-custom.md', 'typescript-commanddialog.md', 'typescript-commanddialog-layout.md'],
+    'cratis-components-display-list': ['typescript.md', 'typescript-query.md']
 };
 
 /** The complete files the card writes, each opened by a path comment; the set the card must carry, by extension's language. */
