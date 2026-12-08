@@ -86,6 +86,13 @@ test('managed Pi attaches path-scoped rules by applyTo and paths', () => {
     assert.ok(spec.includes('specs.typescript.md'), `expected the specs rule for a for_/when_ path, got ${spec.join(', ')}`);
 
     assert.deepEqual(rulesForPath(repositoryRoot, 'README.md'), []);
+
+    // Browser specifications reach the frontend-testing handoff whether they are colocated or in their own folder.
+    const frontendTesting = readFileSync(join(repositoryRoot, '.cratis', 'ai', 'rules', 'frontend-testing.md'), 'utf8');
+    const applyTo = /^applyTo:\s*"(.+)"$/m.exec(frontendTesting)![1].split(',').map(glob => glob.trim());
+    for (const path of ['Web/Items/for_Items/when_renaming.tsx', 'e2e/rename.spec.ts', 'Web/playwright/items.spec.ts']) {
+        assert.ok(applyTo.some(glob => globToRegExp(glob).test(path)), `${path} gets frontend-testing.md`);
+    }
 });
 
 test('managed Pi glob dialect covers the forms the corpus uses', () => {
