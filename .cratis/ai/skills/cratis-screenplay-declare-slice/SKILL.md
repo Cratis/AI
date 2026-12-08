@@ -21,7 +21,7 @@ Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-o
 
 Declare identities and meaningful values as concepts at the application root, then one `StateChange` slice per decision and one `StateView` slice per question. Use the application's own domain language.
 
-```play excerpt
+```play
 domain Example.Parking
 
 concept PermitId : Uuid
@@ -45,7 +45,6 @@ module Parking
         returns id
 
       event PermitIssued
-        description "A permit became valid for one vehicle in one zone."
         plate PlateNumber
         zone ZoneCode
 
@@ -76,12 +75,17 @@ module Parking
       query ActivePermits => observable Permit[]
       query PermitById => Permit optional
         by id PermitId
+
+      screen Permits
+        data Permit[] via query ActivePermits
+        action IssuePermit for screen
+        action RevokePermit for item
 ```
 
 - `identifier` names the event source; `for id` appends there. `generated` lets the system create it; `returns id` hands it back.
 - `produces` maps every required event property; nothing is copied by name. A projection does copy same-named properties, so only `id` needs a line.
-- The store holds one active permit per plate across event sources until revoked; a read-then-decide check would race.
-- The list query is `observable` because the screen's own commands change it and the read model follows the append; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write behavior: `cratis-platform-deliver-slice`, `references/eventual-consistency.md`.
+- The store enforces one active permit per plate; a read-then-decide check would race.
+- The list query is `observable` because the screen's own commands change it; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write behavior: `cratis-platform-deliver-slice`, `references/eventual-consistency.md`.
 
 ## How it behaves at runtime
 

@@ -118,7 +118,10 @@ An explicit line wins over automatic mapping for the same target. A mapping whos
 
 ## Projection fragment
 
-```play excerpt
+```play
+concept TripId : Uuid
+concept Distance : Decimal
+
 type TripLine
   tripId TripId
   distance Distance
@@ -176,9 +179,14 @@ module Fleet
             policyNumber = policyNumber
           clear with InsuranceCancelled
         remove with VehicleRetired
+
+      event TripVoided
+        tripId TripId
+
+      event VehicleRetired
 ```
 
-The fragment assumes the concepts and the events are declared elsewhere in the model; `plate` and `depotId` arrive through automatic mapping from `VehicleAdded`.
+The other events and concepts are declared elsewhere in the model; `plate` and `depotId` arrive through automatic mapping from `VehicleAdded`.
 
 ## Joins
 

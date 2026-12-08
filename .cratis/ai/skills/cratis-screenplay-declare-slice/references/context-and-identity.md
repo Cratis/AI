@@ -66,7 +66,9 @@ Each detail has exactly one source. The declaration states intent; it compiles, 
 
 `provide` adds a named, typed value to `$context` for everything beneath the level where it is written: application root, module, feature or slice.
 
-```play excerpt
+```play
+concept DepotId : Uuid
+
 module Fleet
   provide region String from "Nordics"
   provide depot Depot optional from host
@@ -74,6 +76,21 @@ module Fleet
   feature Vehicles
     slice StateView Depots
       provide depot Depot optional from query DepotByKey by $context.arguments.depotId
+
+      readmodel Depot
+        id DepotId key
+        name String
+
+      projection DepotProjection => Depot
+        from DepotOpened
+          id = $eventSourceId
+          name = name
+
+      event DepotOpened
+        name String
+
+      query DepotByKey => Depot optional
+        by id DepotId
 ```
 
 | Source | Meaning |
