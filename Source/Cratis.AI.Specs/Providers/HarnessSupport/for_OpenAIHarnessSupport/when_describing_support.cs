@@ -35,6 +35,8 @@ public class when_describing_support : Specification
     void should_refuse_a_truncated_subscription_record() =>
         _support.SupportsCredential(Harness.Pi, """{"type":"oauth","access":"tok""").ShouldBeFalse();
 
+    // Default dispatch takes the first supported harness, so the new harnesses must come after Pi.
+    [Fact] void should_keep_pi_first() => _support.SupportedHarnesses.SequenceEqual([Harness.Pi, Harness.Codex, Harness.OpenCode]).ShouldBeTrue();
     [Fact] void should_support_codex() => _support.SupportedHarnesses.ShouldContain(Harness.Codex);
     [Fact] void should_support_open_code() => _support.SupportedHarnesses.ShouldContain(Harness.OpenCode);
     [Fact] void should_let_codex_use_an_api_key() => _support.SupportsCredential(Harness.Codex, "sk-openai-key").ShouldBeTrue();
