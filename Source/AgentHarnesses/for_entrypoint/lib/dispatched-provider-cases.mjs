@@ -14,10 +14,14 @@ const method = (source, name) => {
 
 function variablesFor(source, harness) {
     const expression = method(source, 'ApiKeyVariableFor');
-    const variables = strings(expression);
+    let variables = strings(expression);
+    // A Codex-only variable is not inherited by any other harness.
+    if (expression.includes('harness == Harness.Codex') && harness !== 'Codex') {
+        variables = variables.filter(variable => variable !== 'CODEX_API_KEY');
+    }
     if (expression.includes('harness == Harness.Pi')) return [variables[harness === 'Pi' ? 0 : 1]];
     if (harness === 'Pi' && expression.includes('IsOAuthToken')) {
-        assert.ok(source.includes('!(harness == Harness.Pi && AnthropicCredential.IsOAuthToken(apiKey))'));
+        assert.ok(source.includes('!(harness is Harness.Pi or Harness.OpenCode && AnthropicCredential.IsOAuthToken(apiKey))'));
         return [variables[1]];
     }
     return variables;

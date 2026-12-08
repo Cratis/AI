@@ -17,7 +17,7 @@ description: Use when trying a Screenplay model without building an application 
 
 `cratis run` starts Stage in Docker to execute a Screenplay model. Stage compiles the `.play` sources, checks what its engine can execute, exposes modeled commands, queries and screens, and appends facts to the container's in-memory Chronicle kernel. It neither builds nor proves an application and does not authorize rendering or deployment.
 
-The sandbox uses CLI and HTTP, not an application SDK.
+The sandbox uses CLI and HTTP, not an application SDK. For the validate, specs and run loop, first run `cratis screenplay guide` (CLI 3.171.0+).
 
 ## When to use it
 

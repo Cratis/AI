@@ -14,7 +14,7 @@ namespace Cratis.AI.Providers.HarnessSupport;
 /// talk to nothing else; Claude Code speaks only Anthropic's API, and Pi has no Copilot provider at
 /// all (its provider catalog has no entry for one, and a Copilot credential is not an API key any of
 /// its providers could send). So a Copilot provider is dispatchable under
-/// <see cref="Harness.Copilot"/> and refused under either of the others - refused at dispatch, where
+/// <see cref="Harness.Copilot"/> and refused under every other harness - refused at dispatch, where
 /// the work stays scheduled and the log says why, rather than in a container that 401s against a
 /// vendor it was never going to reach (issue #103's lesson, third application).
 /// <para>

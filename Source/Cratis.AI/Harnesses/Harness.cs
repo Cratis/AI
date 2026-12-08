@@ -32,4 +32,18 @@ public enum Harness
     /// CLI reads - so it runs against a Copilot provider and no other vendor.
     /// </summary>
     Copilot = 2,
+
+    /// <summary>
+    /// OpenAI's Codex CLI (<c>@openai/codex</c>), driven with <c>codex exec</c>. It runs against
+    /// an OpenAI provider with an API key delivered as <c>CODEX_API_KEY</c>. This repository's
+    /// worker images do not run this CLI; use a runner that advertises <c>codex</c>.
+    /// </summary>
+    Codex = 3,
+
+    /// <summary>
+    /// The OpenCode CLI, driven with <c>opencode run</c>. It runs against an Anthropic or OpenAI
+    /// provider with an API key delivered as <c>ANTHROPIC_API_KEY</c> or <c>OPENAI_API_KEY</c>.
+    /// This repository's worker images do not run this CLI; use a runner that advertises <c>opencode</c>.
+    /// </summary>
+    OpenCode = 4,
 }

@@ -10,9 +10,9 @@ using Cratis.DependencyInjection;
 namespace Cratis.AI.Providers.HarnessSupport;
 
 /// <summary>
-/// The <see cref="IHarnessSupport"/> for Anthropic - both harnesses speak it, but Pi's Anthropic
-/// provider authenticates the API-key way only. It sends whatever <c>ANTHROPIC_API_KEY</c> holds as
-/// an <c>x-api-key</c> header and has no bearer-token mode, so a subscription OAuth token minted by
+/// The <see cref="IHarnessSupport"/> for Anthropic - Claude, Pi and OpenCode speak it, but Pi and
+/// OpenCode only accept API keys. Pi sends whatever <c>ANTHROPIC_API_KEY</c> holds as an
+/// <c>x-api-key</c> header and has no bearer-token mode, so a subscription OAuth token minted by
 /// <c>claude setup-token</c> is rejected with an HTTP 401 that never names the real cause. Refusing
 /// the dispatch leaves the work scheduled and says why in the log, which beats a container that
 /// burns its retries against an unauthenticated API. An OAuth token is instead handed to the Claude
@@ -26,7 +26,7 @@ public class AnthropicHarnessSupport : IHarnessSupport
     public AIProviderType Type => AIProviderType.Anthropic;
 
     /// <inheritdoc/>
-    public IReadOnlySet<Harness> SupportedHarnesses { get; } = new HashSet<Harness> { Harness.Claude, Harness.Pi };
+    public IReadOnlySet<Harness> SupportedHarnesses { get; } = new HashSet<Harness> { Harness.Claude, Harness.Pi, Harness.OpenCode };
 
     /// <inheritdoc/>
     public string PiProviderIdFor(AIProviderApiKey apiKey) => "anthropic";
@@ -34,7 +34,7 @@ public class AnthropicHarnessSupport : IHarnessSupport
     /// <inheritdoc/>
     public bool SupportsCredential(Harness harness, AIProviderApiKey apiKey) =>
         SupportedHarnesses.Contains(harness) &&
-        !(harness == Harness.Pi && AnthropicCredential.IsOAuthToken(apiKey));
+        !(harness is Harness.Pi or Harness.OpenCode && AnthropicCredential.IsOAuthToken(apiKey));
 
     /// <inheritdoc/>
     public string ApiKeyVariableFor(Harness harness, AIProviderApiKey apiKey) =>
@@ -45,12 +45,13 @@ public class AnthropicHarnessSupport : IHarnessSupport
 }
 
 /// <summary>
-/// The <see cref="IHarnessSupport"/> for OpenAI - only Pi speaks it, and it reaches the vendor two
-/// different ways depending on the credential.
+/// The <see cref="IHarnessSupport"/> for OpenAI - Pi, Codex and OpenCode accept API keys, but only
+/// Pi accepts ChatGPT subscriptions.
 /// <list type="bullet">
 /// <item>
 /// An <b>API key</b> runs on Pi's built-in <c>openai</c> provider against <c>api.openai.com</c>,
-/// over the vendor-standard <c>OPENAI_API_KEY</c>.
+/// over the vendor-standard <c>OPENAI_API_KEY</c>. OpenCode uses <c>OPENAI_API_KEY</c> as well;
+/// Codex uses <c>CODEX_API_KEY</c>.
 /// </item>
 /// <item>
 /// A <b>ChatGPT subscription</b> runs on Pi's built-in <c>openai-codex</c> provider against
@@ -73,7 +74,7 @@ public class OpenAIHarnessSupport : IHarnessSupport
     public AIProviderType Type => AIProviderType.OpenAI;
 
     /// <inheritdoc/>
-    public IReadOnlySet<Harness> SupportedHarnesses { get; } = new HashSet<Harness> { Harness.Pi };
+    public IReadOnlySet<Harness> SupportedHarnesses { get; } = new HashSet<Harness> { Harness.Pi, Harness.Codex, Harness.OpenCode };
 
     /// <inheritdoc/>
     public string PiProviderIdFor(AIProviderApiKey apiKey) =>
@@ -82,11 +83,12 @@ public class OpenAIHarnessSupport : IHarnessSupport
     /// <inheritdoc/>
     public bool SupportsCredential(Harness harness, AIProviderApiKey apiKey) =>
         SupportedHarnesses.Contains(harness) &&
-        (!OpenAICredential.IsSubscriptionCredential(apiKey) || OpenAICredential.IsUsableSubscriptionCredential(apiKey));
+        (!OpenAICredential.IsSubscriptionCredential(apiKey) ||
+            (harness == Harness.Pi && OpenAICredential.IsUsableSubscriptionCredential(apiKey)));
 
     /// <inheritdoc/>
     public string ApiKeyVariableFor(Harness harness, AIProviderApiKey apiKey) =>
-        OpenAICredential.IsSubscriptionCredential(apiKey) ? "DIRECT_PI_OAUTH_CREDENTIAL" : "OPENAI_API_KEY";
+        OpenAICredential.IsSubscriptionCredential(apiKey) ? "DIRECT_PI_OAUTH_CREDENTIAL" : harness == Harness.Codex ? "CODEX_API_KEY" : "OPENAI_API_KEY";
 
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, string> VariablesFor(Harness harness, AIProviderEndpoint? endpoint) => HarnessSupportVariables.None;
