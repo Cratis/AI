@@ -10,6 +10,8 @@ For each field ask who owns it: did the user enter it, did the caller identify a
 
 For a required `Date` named `night`, use `night >= today` in `validate` if the business rule allows the current local date. Pin the clock and the business time zone in the example: the same instant can be two different booking dates. This validation does not schedule work when midnight passes.
 
+A derived date such as a due date is not an input: the command's `produces` mapping can compute it (`dueDate = today + 14 days`, see `cratis-screenplay-declare-slice`). Do not add a field for it, and it is not a caller-overridable default.
+
 Separate enforcement boundaries. Portable concept rules validate command inputs and query arguments, including concept values within collections or composite inputs. Do not infer validation on an unrelated host path. A policy admits a caller, not a persona label or seeded row. Command authorization runs before property checks; required reads follow property checks and precede the requirements using them. For a missing instance or unusable protected key the result is `<ReadModel> does not exist.` Do not add the key to that message. A preflight read cannot settle a race for a unique value: enforce the invariant at append and prove that the losing attempt appends no fact. Keep actor identity, the person the data is about, the tenant and the addressed stream separate.
 
 A text `not empty` rule rejects Unicode whitespace-only input. If a pattern matters, check that the portable `match` expression accepts and rejects the owner's exact samples; don't import host regex behavior by assumption. Use only values available in the decision's typed context: event-production metadata is not client input, and a performer is not a command handler.
