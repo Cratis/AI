@@ -796,6 +796,22 @@ for (const exit of [0, 17, 124]) {
     });
 }
 
+test('a deadline timer that fails before the deadline stops the gate as unverified instead of disabling the deadline', () => {
+    const output = plan(
+        {
+            [overrideFile]: JSON.stringify({ gates: [{
+                id: 'backend-specs', workingDirectory: '.', requires: {}, timeoutSeconds: 1,
+                command: ['/bin/sh', '-c', 'exec /bin/sleep 5'],
+            }] }),
+            '.bin/sleep': '#!/bin/sh\nexit 127\n',
+        },
+        { 'Source/example.cs': 'class Example {}' },
+        {},
+        { dryrun: false, expectedStatus: 2, beforeChanges: root => chmodSync(join(root, '.bin', 'sleep'), 0o755) },
+    );
+    assert.match(output, /QUALITY GATE TIMED OUT: backend-specs after 1s \(cwd: \.\) — NOT VERIFIED/);
+});
+
 test('a timeout remains a failure when failFast is false and later directories still run', () => {
     const output = plan(
         {
