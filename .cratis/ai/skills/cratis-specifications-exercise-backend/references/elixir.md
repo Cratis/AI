@@ -23,7 +23,7 @@ The harnesses ship inside the `cratis_arc` and `cratis_chronicle` libraries; no 
 
 The in-memory kernel models appends, reads, concurrency scopes and the two uniqueness constraints. An operation it does not model is answered with `{:error, {:not_supported_in_memory, rpc}}`: most prominently read-model and projection queries, and also copying events from one event source to another within a sequence, and compensation. `closes_stream` constraints are the exception: they are dropped without an error, so an append to a closed stream is not rejected by `closes_stream`; the modelled constraints and the concurrency scope can still reject it. Prove those against a running kernel with the integration helper (see Running kernel and HTTP host).
 
-Specs are `.exs` scripts beside the code, named `for_<unit>/when_<behavior>/<and|with|without>_<condition>.exs`, each case `test "should ..."`. Point Mix at them:
+Specs are `.exs` scripts beside the code, named `for_<Unit>/when_<behavior>/<and|with|without>_<condition>.exs`, where `<Unit>` is the PascalCase name of the type or source file under spec (`for_BookRoom`, not `for_book_room`), and the `when_`/`with_` files stay `snake_case`. Each case `test "should ..."`. Point Mix at them:
 
 ```elixir
 # mix.exs, inside project/0
@@ -113,7 +113,7 @@ Only events appended by the act (and by reactors it triggered) count; given even
 ## Seeding before the act
 
 - `given_events(scenario, event_source_id, event_or_events)` — appends history, then lets observers run. A refused given append fails setup, so given history must itself satisfy the constraints.
-- Given contexts — reusable facts named for the situation, in `for_<unit>/given/<situation>.exs`:
+- Given contexts — reusable facts named for the situation, in `for_<Unit>/given/<situation>.exs`:
 
 ```elixir
 defmodule Rooms.Booking.ForBookRoom.Given.ABookedSlot do
