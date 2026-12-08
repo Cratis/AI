@@ -71,7 +71,7 @@ If systems reference extensions, run `screenplay restore <root>` before standalo
 - an assistant should propose changes that a person reviews byte for byte before anything is written, or
 - declaration identities must survive renames and moves, which only the server's `.screenplay/identities.json` tracks.
 
-Of the MCP tool calls, only `apply` and `recover-workspace` write files. Apply only when the user's request covers the reviewed change; `recover-workspace` always needs separate approval. Server startup has separate filesystem effects.
+`apply` and `recover-workspace` are the only writing tools. Apply reviewed changes on request; get separate approval for recovery. Startup has separate filesystem effects.
 
 ## Connect an MCP server
 

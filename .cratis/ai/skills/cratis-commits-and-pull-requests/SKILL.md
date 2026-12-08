@@ -74,6 +74,8 @@ For label repair and concurrent-tag retries, read [Release labels and publicatio
 
 ## Default path
 
+An authorized ship or land request runs this path through exact-head checks, merge and worktree cleanup without pausing between steps unless delivery policy or a review hold requires it.
+
 1. Read the diff; stage named paths for one logical, buildable unit and review `git diff --cached`. Before running affected checks, make the working-tree inputs match the index, including affected dependencies, build inputs and fixtures. Commit with an imperative subject only when exactly those inputs passed.
 2. If authorized to deliver and the repository's rules do not declare its workflow governed by Cratis Direct (if they do, stop here and use `cratis-engineering-work-in-direct`), check for an open train in the target repository first. Join it through `cratis-engineering-release-trains` instead of opening a competing pull request; only a documented train exception allows a split. The orchestrator owns opening the verified train.
 3. Fetch the actual target with `git fetch <target-remote> <target-branch>`. On success, run `git merge --no-ff FETCH_HEAD` before another fetch. Run applicable local gates on the final state; push only the verified state, when authorized.

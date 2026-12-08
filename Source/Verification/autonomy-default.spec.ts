@@ -9,7 +9,7 @@ import { repositoryRoot } from './screenplay-tool.ts';
 
 const rules = join(repositoryRoot, '.cratis/ai/rules');
 
-/** Claude Code always loads general.md and every rule applying to all paths. */
+/** General guidance and all-path rules apply during normal edits. */
 const alwaysLoaded = readdirSync(rules)
     .filter(name => name.endsWith('.md'))
     .map(name => readFileSync(join(rules, name), 'utf8'))
@@ -25,6 +25,29 @@ describe('the always-loaded autonomy default', () => {
     ] as [string, RegExp][]) {
         it(`states ${name}`, () => assert.match(alwaysLoaded, phrase));
     }
+
+    it('blocks only the effect with a missing answer and continues in scope', () => {
+        assert.match(alwaysLoaded, /missing answers? blocks? only that effect; continue in scope/i);
+    });
+
+    it('recognizes the user as sufficient authority without a second approval', () => {
+        assert.match(alwaysLoaded, /user authority suffices: no second approver, decision record or reconfirmation/i);
+    });
+
+    it('limits questions to the listed decisions and effects', () => {
+        const askOnly = alwaysLoaded.match(/ask only [^.]+/i)?.[0] ?? '';
+        for (const reason of [/credentials/, /money/, /majors/, /undecided product choices/, /unnamed effects/, /hard-to-reverse changes of unclear scope/, /requested checkpoints/]) {
+            assert.match(askOnly, reason);
+        }
+        assert.match(alwaysLoaded, /otherwise decide and report/i);
+    });
+
+    it('requires delivery and fresh tier results before reporting done', () => {
+        const done = alwaysLoaded.match(/^Done:[^\n]+/m)?.[0] ?? '';
+        for (const criterion of [/delivered/, /fresh passing tier gates/, /warning-free builds/, /relevant specs run and passed/, /public docs updated/, /partial with gaps/, /skips/]) {
+            assert.match(done, criterion);
+        }
+    });
 
     it('qualifies every unconditional ask-before-deploy with the request not naming it', () => {
         const asks = alwaysLoaded.split(/(?<=[.;])\s|\n/).filter(sentence => /ask before[^.;]*\bdeploy/i.test(sentence));

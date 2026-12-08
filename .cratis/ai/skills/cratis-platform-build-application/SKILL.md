@@ -104,10 +104,10 @@ weaken a gate.
 
 ## Acceptance and approval
 
-Accepting a model or plan is not permission to execute. A direct request to render, apply, build or
-publish authorizes that effect. Ask before effects the request doesn't name (such as builder commits
-or pushes, Studio or Direct changes, or running-store repairs), `--force` over edited files, MCP
-configuration changes, or sending captures to a model provider (`cratis prologue interpret` without `--no-llm`).
+Accepting a model or plan isn't execution approval. A direct request to render, apply, build or publish
+authorizes that effect. Ask before unnamed effects (builder commits or pushes, Studio or Direct changes,
+running-store repairs), `--force` over edited files, MCP configuration changes or sending captures to a
+model provider (`cratis prologue interpret` without `--no-llm`).
 
 Each check proves only its own thing: `cratis screenplay validate` that the model compiles; model
 specifications in the reference evaluator that the model behaves; `cratis screenplay conform` that the

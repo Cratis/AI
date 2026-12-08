@@ -7,7 +7,7 @@ paths:
 
 # Verification discipline
 
-Run the smallest fresh check that crosses the changed boundary and can disprove the change. Report command, exit status (not filtered output) and omissions; CI confirms later.
+Run the smallest fresh check across the changed boundary. Report command, exit code (not filtered output), failures/skips. Never self-assess done; rerun failed gates after fixes. CI confirms.
 
 - Prove behavior, not artifact presence: no checksums, receipts, ledgers or ad hoc `verify-*` unless requested by workflow or user.
 - If test cost may change, measure cold suite and focused loop before/after under comparable conditions; report both and fix slowdowns.

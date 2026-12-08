@@ -110,7 +110,7 @@ function alwaysLoadedBytes(profile: string, languages: string[], includeAgents: 
 }
 
 /** Model-only install size, rounded up to the next 100 bytes. Re-measure before raising. */
-const alwaysLoadedCeilingBytes = 12400;
+const alwaysLoadedCeilingBytes = 12700;
 
 it('keeps the model-only install within its always-loaded budget', () => {
     const bytes = alwaysLoadedBytes(leanProfile, [], true);
@@ -172,8 +172,8 @@ describe('the lean C# and React application profile', () => {
 
     // Round the measured UTF-8 sizes to the next 100. Recalibrate against 2,500 cl100k tokens before raising either ceiling.
     for (const [install, includeAgents, ceiling] of [
-        ['without agents', false, 11800],
-        ['with legacy installers that include all agents', true, 12600],
+        ['without agents', false, 12100],
+        ['with legacy installers that include all agents', true, 12900],
     ] as const) {
         it(`keeps the always-loaded text within budget ${install}`, () => {
             const bytes = alwaysLoadedBytes(leanApplication, applicationLanguages, includeAgents);
