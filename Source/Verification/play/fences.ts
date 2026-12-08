@@ -14,32 +14,58 @@ interface CodeBlock {
 
 const containerPrefix = /^[\s>]*(?:(?:[-*+]|\d{1,9}[.)])\s+)*/;
 
-/** Collects fenced code blocks from a Markdown lexer tree, whatever container (blockquote, list, nested) holds them. */
+/**
+ * Collects fenced code blocks from a Markdown lexer tree, whatever container (blockquote, list, nested) holds them.
+ * A top-level block's line comes from the lexer's token spans; a block nested in a container is searched for only inside
+ * that container's span, in document order, and the search skips past each block's whole body, so a literal fence line
+ * inside another block is never mistaken for an opener.
+ */
 function codeBlocks(content: string): CodeBlock[] {
-    const lines = content.split(/\r?\n/);
+    const source = content.replace(/\r\n|\r/g, '\n');
+    const tokens = new Lexer().lex(source);
+    if (tokens.map(token => token.raw).join('') !== source) throw new Error('The Markdown lexer did not account for the whole document, so fence positions cannot be trusted.');
+    const lines = source.split('\n');
     const blocks: CodeBlock[] = [];
-    let cursor = 0;
-    const visit = (tokens: Token[]): void => {
-        for (const token of tokens) {
-            if (token.type === 'code') {
-                const code = token as Tokens.Code;
-                const opening = /^ *(`{3,}|~{3,})(.*)$/.exec(code.raw.split('\n')[0]);
-                if (code.codeBlockStyle === 'indented' || !opening) continue;
-                const fenceLine = code.raw.split('\n')[0].trim();
-                let index = cursor;
-                while (index < lines.length && !lines[index].replace(containerPrefix, '').startsWith(fenceLine)) index++;
-                if (index >= lines.length) index = cursor;
-                cursor = index + 1;
-                const last = code.raw.replace(/\n+$/, '').split('\n').pop() ?? '';
-                const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(last);
-                blocks.push({ information: opening[2].trim(), text: code.text, line: index + 1, closed: code.raw.includes('\n') && !!closing && closing[1][0] === opening[1][0] && closing[1].length >= opening[1].length });
-            }
-            const container = token as { tokens?: Token[]; items?: Token[] };
-            if (container.items) visit(container.items);
-            if (container.tokens) visit(container.tokens);
-        }
+
+    const describe = (code: Tokens.Code, line: number): CodeBlock | undefined => {
+        const opening = /^ *(`{3,}|~{3,})(.*)$/.exec(code.raw.split('\n')[0]);
+        if (code.codeBlockStyle === 'indented' || !opening) return undefined;
+        const last = code.raw.replace(/\n+$/, '').split('\n').pop() ?? '';
+        const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(last);
+        return { information: opening[2].trim(), text: code.text, line, closed: code.raw.includes('\n') && !!closing && closing[1][0] === opening[1][0] && closing[1].length >= opening[1].length };
     };
-    visit(new Lexer().lex(content));
+
+    let offset = 0;
+    for (const token of tokens) {
+        const startLine = source.slice(0, offset).split('\n').length - 1;
+        const endLine = startLine + token.raw.replace(/\n+$/, '').split('\n').length;
+        offset += token.raw.length;
+        if (token.type === 'code') {
+            const block = describe(token as Tokens.Code, startLine + 1);
+            if (block) blocks.push(block);
+            continue;
+        }
+        let cursor = startLine;
+        const visit = (children: Token[]): void => {
+            for (const child of children) {
+                if (child.type === 'code') {
+                    const code = child as Tokens.Code;
+                    const fenceLine = code.raw.split('\n')[0].trim();
+                    let index = cursor;
+                    while (index < endLine && !lines[index].replace(containerPrefix, '').startsWith(fenceLine)) index++;
+                    if (index >= endLine) throw new Error('A fenced code block was not found inside the container the lexer reported it in.');
+                    const block = describe(code, index + 1);
+                    if (block) blocks.push(block);
+                    cursor = index + code.raw.replace(/\n+$/, '').split('\n').length;
+                    continue;
+                }
+                const container = child as { tokens?: Token[]; items?: Token[] };
+                if (container.items) visit(container.items);
+                if (container.tokens) visit(container.tokens);
+            }
+        };
+        visit([token]);
+    }
     return blocks;
 }
 

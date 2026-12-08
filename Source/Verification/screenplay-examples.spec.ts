@@ -92,6 +92,16 @@ it('ignores backticks inside an indented code block that contains a list-looking
     assert.deepEqual(parsed.fences.map(fence => fence.source), ['module Real\n']);
 });
 
+it('never maps a fence onto a literal opener inside another block', () => {
+    const parsed = find('````markdown', '```play', 'literal', '````', '', 'text', '```play', 'module A', '```', 'text', '```play', 'module A', '```');
+    assert.deepEqual(parsed.fences.map(fence => [fence.line, fence.source]), [[7, 'module A\n'], [11, 'module A\n']]);
+});
+
+it('maps two identical fences in one container in order and tolerates CRLF', () => {
+    const parsed = parseFences('sample.md', ['> ```play', '> module A', '> ```', '>', '> ```play', '> module A', '> ```', ''].join('\r\n'));
+    assert.deepEqual(parsed.fences.map(fence => fence.line), [1, 5]);
+});
+
 it('reports an unclosed Screenplay fence', () => {
     assert.equal(find('```play', 'module A').problems.length, 1);
 });
