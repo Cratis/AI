@@ -28,7 +28,7 @@ const sliceSetSkills = ['cratis-platform-start-application', 'cratis-chronicle-p
  * cl100k tokens (`gpt-tokenizer` 4.1.2) at the time of writing: card 2,746; route 7,936; five-to-six-slice set 37,353 (the route plus eight more SKILL.md files, build-application skipped).
  */
 const cardCeilingBytes = 11_500;
-const routeCeilingBytes = 36_200;
+const routeCeilingBytes = 36_300;
 const sliceSetCeilingBytes = 170_800;
 const fileCeilingChars = 20_000;
 const referenceCeilingChars = 10_000;

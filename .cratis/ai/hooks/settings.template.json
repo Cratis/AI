@@ -76,8 +76,5 @@
         ]
       }
     ]
-  },
-  "permissions": {
-    "ask": ["Bash(git push *)", "Bash(gh pr *)"]
   }
 }

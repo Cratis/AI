@@ -1001,13 +1001,10 @@ the intended action and the permitted alternative; it does not loosen its own co
 Supply credentials through the environment, never echo them or place them in committed files.
 A missing or disabled hook is not evidence that a protected action is safe.
 
-The shipped `permissions.ask` rules (`git push`, `gh pr`) are for a person at a terminal. In
-`claude -p` an `ask` rule wins over `--dangerously-skip-permissions`, and with nobody to answer,
-the call is denied. A runner whose work includes pushing or opening pull requests answers those
-prompts with `--permission-prompt-tool` (an MCP tool that returns an allow decision); `deny` rules
-and denying hooks are settled first and still refuse. Do not drop the project settings with
-`--setting-sources user` instead: on Claude Code 2.1.280 that also stops the repository's
-`CLAUDE.md`, skills and hooks from loading.
+The template does not add Claude permission prompts for pushes or pull requests. Authority
+comes from the request, and the PR-body and secrets guards still apply. If a repository adds
+its own `ask` rules, keep project settings loaded rather than using `--setting-sources user`:
+on Claude Code 2.1.280 that also stops the repository's `CLAUDE.md`, skills and hooks from loading.
 
 ## Method lineage
 
@@ -1114,9 +1111,3 @@ versions genuinely disagree: 0.9.0 flags `A && B || C` (SC2015) where 0.11.0 doe
 run can be green while CI is red. The scripts are currently clean under **both** 0.9.0 and 0.11.0.
 If a runner image upgrade introduces a new finding, fix the script — the version line at the top of
 the step log says which version changed its mind.
-
-## Note on `.claude/settings.local.json`
-
-If that file carries `allow` entries for `Bash(git push *)` and `Bash(gh pr *)`, they win: local
-settings take precedence over project settings, so they override the `ask` entries the template
-puts in `.claude/settings.json`. Remove them there if you want the confirmation prompt back.

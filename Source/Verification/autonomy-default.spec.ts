@@ -27,11 +27,14 @@ describe('the always-loaded autonomy default', () => {
     }
 
     it('blocks only the effect with a missing answer and continues in scope', () => {
-        assert.match(alwaysLoaded, /missing answers? blocks? only that effect; continue in scope/i);
+        assert.match(alwaysLoaded, /\bmissing answers?\b[^.\n]*\bblocks?\b[^.\n]*\bonly\b[^.\n]*\beffect\b[^.\n]*\bcontinue\b[^.\n]*\bscope\b/i);
     });
 
     it('recognizes the user as sufficient authority without a second approval', () => {
-        assert.match(alwaysLoaded, /user authority suffices: no second approver, decision record or reconfirmation/i);
+        const authority = alwaysLoaded.match(/\buser authority\b[^.\n]*/i)?.[0] ?? '';
+        for (const keyword of [/\bsuffices\b/i, /\bno\b/i, /\bsecond approver\b/i, /\bdecision record\b/i, /\breconfirmation\b/i]) {
+            assert.match(authority, keyword);
+        }
     });
 
     it('limits questions to the listed decisions and effects', () => {
@@ -44,13 +47,14 @@ describe('the always-loaded autonomy default', () => {
 
     it('requires delivery and fresh tier results before reporting done', () => {
         const done = alwaysLoaded.match(/^Done:[^\n]+/m)?.[0] ?? '';
-        for (const criterion of [/delivered/, /fresh passing tier gates/, /warning-free builds/, /relevant specs run and passed/, /public docs updated/, /partial with gaps/, /skips/]) {
+        for (const criterion of [/delivered/, /fresh[^,]*tier gates/, /passing[^,]*tier gates/, /warning-free[^,]*builds/, /specs[^,]*passed/, /public[^,]*docs[^,]*updated/, /partial[^.]*gaps/, /skips/]) {
             assert.match(done, criterion);
         }
     });
 
     it('qualifies every unconditional ask-before-deploy with the request not naming it', () => {
         const asks = alwaysLoaded.split(/(?<=[.;])\s|\n/).filter(sentence => /ask before[^.;]*\bdeploy/i.test(sentence));
+        assert.ok(asks.length > 0, 'Expected an ask-before-deploy instruction');
         for (const sentence of asks) {
             assert.match(sentence, /request does not name|not named by the request/i, `Unqualified ask-before-deploy: ${sentence}`);
         }

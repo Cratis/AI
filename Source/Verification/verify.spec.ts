@@ -105,8 +105,9 @@ describe('verify corpus', () => {
 
     it('measures the general cap in UTF-8 bytes', async () => {
         const general = '.cratis/ai/rules/general.md';
-        assert.deepEqual(await failuresFor(files => { files[general] = 'é'.repeat(2600); }), []);
-        assert.equal((await failuresFor(files => { files[general] = 'é'.repeat(2600) + '!'; })).length, 1);
+        const atCap = 'é'.repeat(2650);
+        assert.deepEqual(await failuresFor(files => { files[general] = atCap; }), []);
+        assert.equal((await failuresFor(files => { files[general] = atCap + '!'; })).length, 1);
     });
 
     const catalog = (profile: object) => JSON.stringify({ publicProfiles: [{ id: 'cratis/application', availableTargets: ['demo-skill'], ...profile }] });

@@ -101,6 +101,15 @@ test('Copilot link rewriting preserves destinations, fragments, query strings an
     assert.equal(rewriteCopilotLinks(body, source, adapters, generated), expected);
 });
 
+function assertCopilotFallback(content: string, fallback: string): void {
+    assert.deepEqual(frontmatter(fallback).get('applyTo'), ['**/*']);
+    const sections = content.split('\n## ');
+    for (const heading of ['Task preflight', 'Report']) {
+        const section = sections.find(part => part.startsWith(`${heading}\n`));
+        assert.ok(section && fallback.includes(`## ${section.trimEnd()}`), `Copilot fallback needs the shared ${heading} instructions`);
+    }
+}
+
 test('every supported harness resolves canonical rules or shared project instructions', () => {
     assert.equal(realpathSync(join(repositoryRoot, '.claude', 'rules')), realpathSync(join(corpusRoot, 'rules')));
     const copilotDirectory = join(repositoryRoot, '.github/instructions');
@@ -124,9 +133,7 @@ test('every supported harness resolves canonical rules or shared project instruc
     for (const name of readdirSync(join(corpusRoot, 'rules'))) {
         const content = readFileSync(join(corpusRoot, 'rules', name), 'utf8');
         if (name === 'general.md') {
-            const fallback = readFileSync(join(copilotDirectory, 'general.instructions.md'), 'utf8');
-            assert.deepEqual(frontmatter(fallback).get('applyTo'), ['**/*']);
-            assert.ok(fallback.includes(content.split('## Task preflight')[1].split('\n## ')[0].trim()));
+            assertCopilotFallback(content, readFileSync(join(copilotDirectory, 'general.instructions.md'), 'utf8'));
         } else if (!frontmatter(content).has('applyTo')) {
             assert.ok(!existsSync(join(copilotDirectory, name.replace(/\.md$/, '.instructions.md'))), `${name}: universal rules are not path adapters`);
         }

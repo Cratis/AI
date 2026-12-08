@@ -13,7 +13,8 @@ skills. It also loads packaged rules, path guidance, the Cratis MCP bridge and
 the Cratis guard and quality hooks. When no `.cratis/ai.json` exists, it exposes the complete
 packaged skill set. It therefore gives Pi the complete single-harness Cratis
 experience without requiring the Cratis CLI. It ships no agents, prompt
-templates or delegation tool.
+templates or delegation tool. Corpus v8 removed the `subagent` extension;
+Pi delegation requires a separate extension such as `@tintinweb/pi-subagents`.
 
 The managed CLI path remains the choice when one repository must configure and
 synchronize several harnesses. It writes the resolved corpus to `.cratis/ai`,

@@ -1973,7 +1973,7 @@ run_claude_code() {
     # subshell, where PIPESTATUS is not visible from here.
     #
     # --permission-prompt-tool: a cloned repository's .claude/settings.json may hold `ask` rules
-    # written for a person at a terminal (the Cratis corpus asks before `git push` and `gh pr`). In
+    # written for a person at a terminal, including on older Cratis corpus installations. In
     # -p mode an `ask` rule wins over --dangerously-skip-permissions and, with nobody to answer, the
     # call is denied - workers resolving merge conflicts and failing checks stopped there. The CLI
     # hands those prompts to this tool instead (headless-approval-mcp-server.mjs), which approves
