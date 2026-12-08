@@ -11,19 +11,31 @@ Read this for a Playwright (or equivalent) browser specification of a user journ
 ```ts
 import { test, expect, type APIRequestContext } from '@playwright/test';
 
+// Refuse to write unless the target is one the project lists as a dedicated test environment.
+function authorizedTestTarget(): string {
+    const baseUrl = process.env.TEST_BASE_URL;
+    const allowed = (process.env.TEST_TARGET_ALLOWLIST ?? '').split(',').filter(Boolean);
+    if (!baseUrl || !allowed.includes(new URL(baseUrl).origin)) throw new Error('No authorized test target configured.');
+    return baseUrl;
+}
+
 // Arrange: a supported command creates the prerequisite with a unique name.
 async function arrangeItem(request: APIRequestContext, baseUrl: string, name: string) {
-    const response = await request.post(`${baseUrl}/${process.env.ARRANGE_ITEM_PATH}`, { data: { name } });
-    expect(response.ok()).toBeTruthy();
+    // No redirects: a sign-in redirect that ends in 200 must not pass as a created item.
+    const response = await request.post(new URL(process.env.ARRANGE_ITEM_PATH!, baseUrl).href, { data: { name }, maxRedirects: 0 });
+    expect(response.status()).toBe(200);
+    // Check the endpoint's documented success result; an Arc command returns a command result.
+    expect((await response.json()).isSuccess).toBe(true);
 }
 
 test('renaming an item shows the new name', async ({ page, request }) => {
+    const baseUrl = authorizedTestTarget();
     const original = `item-${crypto.randomUUID()}`;
     const renamed = `${original}-renamed`;
-    await arrangeItem(request, process.env.TEST_BASE_URL!, original);
+    await arrangeItem(request, baseUrl, original);
 
     // Act: the behavior under test goes through the UI.
-    await page.goto(process.env.TEST_BASE_URL!);
+    await page.goto(baseUrl);
     await page.getByRole('row', { name: original }).getByRole('button', { name: 'Rename' }).click();
     await page.getByRole('textbox', { name: 'Name' }).fill(renamed);
     await page.getByRole('button', { name: 'Save' }).click();
@@ -33,7 +45,7 @@ test('renaming an item shows the new name', async ({ page, request }) => {
 });
 ```
 
-Take the path, base URL and test identity from the project's own configuration; the names above are placeholders, as are the control labels, which come from the application's accessible names in its own language.
+Take the path, base URL, allowlist, test identity and namespace from the project's own configuration, and select the isolated test namespace in the authenticated request context (for example in a fixture) before the first write; the names above are placeholders, as are the control labels, which come from the application's accessible names in its own language.
 
 ## Boundaries
 

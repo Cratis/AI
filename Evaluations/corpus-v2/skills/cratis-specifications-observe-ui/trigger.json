@@ -22,6 +22,10 @@
       "query": "Prove the backend rejects a duplicate name with the right refusal.",
       "shouldTrigger": false,
       "sibling": "cratis-specifications-exercise-backend"
+    },
+    {
+      "query": "Add a Chronicle projection that counts renamed items per tenant.",
+      "shouldTrigger": false
     }
   ]
 }
