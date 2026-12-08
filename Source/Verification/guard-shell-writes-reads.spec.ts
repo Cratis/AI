@@ -31,6 +31,11 @@ export const allowCommands = [
     `git show HEAD -- ${P}`,
     // #1255 case 2: only these two named corpus scripts are admitted.
     `node ${checker} --body-file .ai-work/b.md --label patch`,
+    // #1479 (pi-setup#211): the reported pre-push check and jq object filter, verbatim in shape.
+    `node ${checker} --body-file .ai-work/b.md --label no-release; echo exit=$?; git fetch -q; git rev-list --count HEAD..origin/main`,
+    "gh pr view 1 --repo o/r --json mergedAt,labels,body --jq '{m:.mergedAt,l:[.labels[].name],b:.body}' | head -c 2500",
+    "gh pr list --jq '{c: .[0].number}'",
+    "git log --format='%h%x09%s' | awk -F'\\t' '{print $1}'",
     'bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh --dry-run',
     // #1255 case 4: quoted search patterns are data, including beside a stdin filter.
     "rg 'a]*b' .cratis", "rg 'a]*b' .cratis | sort",
@@ -221,6 +226,9 @@ for (const present of [false, true]) {
         try {
             await checkCases([
                 ...blockCommands,
+                `node ${checker} --body-file .ai-work/b.md --label no-release; git fetch -q > ${M}`,
+                `node ${checker} --body-file .ai-work/b.md --label no-release; git fetch origin main:main`,
+                `node ${checker} --body-file .ai-work/b.md --label no-release; git fetch -q; echo x > ${M}`,
                 `cd ${repo.root} && node ${checker} --body-file .ai-work/b.md --label patch`,
                 `cd ${repo.root} && node ${handoff} --json .ai-work/handoff.md`,
                 `cd ${repo.root} && node ${checker}; echo $?`,

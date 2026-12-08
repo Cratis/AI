@@ -354,6 +354,18 @@ test('an application source change still triggers the frontend gates next to a m
     assert.ok(ran(output, 'frontend-specs'));
 });
 
+for (const tracked of [true, false]) {
+    test(`a ${tracked ? 'modified' : 'new'} source file with a non-ASCII name selects the frontend gates`, () => {
+        const path = 'Source/Bøker/visning.ts';
+        const output = plan(
+            { 'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', 'g:compile': 'x', test: 'x' } }), ...(tracked ? { [path]: 'export {};\n' } : {}) },
+            { [path]: 'export const changed = 1;\n' },
+        );
+        assert.ok(ran(output, 'frontend-lint'), output);
+        assert.ok(ran(output, 'frontend-compile'), output);
+    });
+}
+
 test('the compile gates are no-ops when the repository does not define their scripts', () => {
     const output = plan(
         { 'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', compile: 'x', test: 'x' } }) },
