@@ -1,12 +1,7 @@
 # Guard a standalone append
 
-## Contents
+- [`csharp-standalone-owner.md`](csharp-standalone-owner.md) — read when completing as owner or running a nested invocation under the frame.
 
-- Keep nested appends inside the transaction or receipt
-- Acquire the read
-- Complete as owner
-- Run a nested invocation under the frame
-- Not supported in this SDK
 
 Choose this path for a writer outside the Arc command pipeline. Use the same `IEventStore` (including namespace) for the decision and write. Import `Cratis.Chronicle`, `Cratis.Chronicle.Events`, `Cratis.Chronicle.EventSequences` and `Cratis.Chronicle.ReadModels`. Here `source` is the trip's `EventSourceId`, and the enclosing method returns `Task<bool>`:
 
@@ -66,52 +61,6 @@ Use the configured `Cratis.Chronicle` client with discovered event and model typ
 | `GenerationDeliveryNotSupported` | The decision fold cannot honor a projection pinned to an event generation; use compatibility delivery for that projection. |
 
 A definition refusal is not remembered: the read re-checks once before refusing, the next read checks again, and agreement is re-established after every connect or disconnect. Once the matching definition is registered, reads recover without restarting the application.
-
-## Complete as owner
-
-In a custom orchestrator (not an Arc handler), use the native `Cratis.Chronicle.Transactions.UnitOfWork` and open enforcement **before** any enrollment:
-
-```csharp
-using var unit = (UnitOfWork)eventStore.UnitOfWorkManager.Begin(correlationId);
-using var frame = unit.EnforceReadProtection();
-var owner = unit.ClaimDecisionReadCommitOwnership();
-try
-{
-    var read = await reads.GetFor<TripCapacity>(unit, source.Value);
-    if (read.Instance is not { Available: > 0 })
-    {
-        await unit.RollbackAsOwner(owner);
-        return false;
-    }
-    unit.AddEvent(EventSequenceId.Log, source, new SeatReserved(), Causation.Unknown());
-    await unit.CommitAsOwner(owner);
-    return unit.IsSuccess;
-}
-catch
-{
-    if (!unit.IsCompleted) await unit.RollbackAsOwner(owner);
-    throw;
-}
-```
-
-`Causation` is in `Cratis.Chronicle.Auditing`. Inspect `unit.GetDecisionConflicts()` on a refused commit; don't translate every failure into “no seats.” Set `ChronicleOptions.UnitOfWorkLifecyclePolicy` to `UnitOfWorkLifecyclePolicy.Strict` to reject staging during or after completion even outside enforced units (default `Compatibility`).
-
-In a request owned by Chronicle ASP.NET Core middleware, obtain `HttpContext.Features.Get<IUnitOfWorkCompletionFeature>()` (`Cratis.Chronicle.AspNetCore.Transactions`); require the feature, then `var unit = await feature.CommitAsync();` **before writing the response**. Inspect `unit.IsSuccess` and conflicts. Don't claim the request's unit yourself.
-
-## Run a nested invocation under the frame
-
-Under an enforced frame, raw reads and `GetDetached` are refused unless the frame's unit opens a read allowance: `using var allowance = unit.AllowReads(ReadAllowance.Advisory, "shown to the dispatcher only");` (`Cratis.Chronicle.Transactions`; the reason must be non-empty). `Advisory` guards nothing; `Contributed` is for a read you enroll with `unit.EnrolContributedRead(...)` before using its value. Neither permits an immediate append.
-
-Allowances follow the async flow, so a nested invocation your host runs under the same frame (one handler invoking another) would inherit the caller's allowance. Suspend it for the nested invocation:
-
-```csharp
-using (unit.SuspendReadRegions())
-{
-    await RunNestedInvocation();
-}
-```
-
-Inside the suspension, reads are refused as if no region were open; regions the nested invocation opens itself apply as usual. Disposal restores the caller's regions without ending protection or removing any enrolled guard. Suspensions nest. Call it on the frame's unit; another unit throws `ReadProtectionUnitMismatch`. Arc's command pipeline already does this for nested commands.
 
 ## Not supported in this SDK
 

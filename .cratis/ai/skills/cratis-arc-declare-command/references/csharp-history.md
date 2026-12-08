@@ -99,7 +99,7 @@ public record AddItemToOrder(OrderId OrderId, ProductId Product, Quantity Quanti
 - Never call `Commit()` in a command whose `Handle` can return a command operation: it throws `InvalidCommandOperation`. The pipeline commits there after the operation ran, and that deferred commit does not see `Failed` results, so make the refusal in the handler before returning the operation (`cratis-arc-declare-operation` where installed).
 - The aggregate guards its own history: a concurrent append to it rejects the commit. It does not guard read models or other aggregates the command uses.
 - Without `[EventSource<TSource>]`, an existing aggregate guards only the event types it handles. A new aggregate, or one with no handler methods, guards every event type on its event source ID, so two competing creations cannot both commit.
-- A subject declared on or returned by the command does not reach events the aggregate applies. Those events take their subject from the event's own subject metadata; see "Subject and tags" in `references/csharp-chronicle.md`.
+- A subject declared on or returned by the command does not reach events the aggregate applies. Those events take their subject from the event's own subject metadata; see "Subject and tags" in `references/csharp-chronicle-record.md`.
 - There are no snapshots: every command replays the handled history, so keep it bounded.
 
 ## Aggregate root catalog

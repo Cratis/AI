@@ -1,6 +1,6 @@
 # C#: controller-based commands
 
-Choose a controller action only when extending an existing MVC API or when MVC must own routing, binding and action-level control. The default is a model-bound `[Command]` (`references/csharp.md`): only that form runs through the command pipeline and can be executed in-process.
+Choose a controller action only when extending an existing MVC API or when MVC must own routing, binding and action-level control. The default is a model-bound `[Command]` (`references/csharp-handle.md`): only that form runs through the command pipeline and can be executed in-process.
 
 Prerequisite: an ASP.NET Core host with Arc's MVC integration and controllers mapped.
 

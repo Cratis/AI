@@ -31,6 +31,25 @@ const cardCeilingBytes = 11_500;
 const routeCeilingBytes = 35_500;
 const sliceSetCeilingBytes = 170_800;
 const fileCeilingChars = 20_000;
+const referenceCeilingChars = 10_000;
+
+/**
+ * The C# and TypeScript references of the skills a C# + React slice reaches, listed explicitly so a new oversized file fails here.
+ * Node-server, other-language and unrelated references are not listed. The route card itself is excluded: it is read whole
+ * as the default path and is held to its own byte ceiling (`cardCeilingBytes`) and compiled above, so splitting it would
+ * defeat its purpose.
+ */
+const routeReferences: Record<string, string[]> = {
+    'cratis-arc-expose-query': ['csharp.md', 'csharp-declare.md', 'csharp-route-options.md', 'csharp-observable.md', 'csharp-live-guards.md', 'csharp-filters.md'],
+    'cratis-arc-declare-command': ['csharp.md', 'csharp-handle.md', 'csharp-return.md', 'csharp-state.md', 'csharp-state-failures.md', 'csharp-pipeline.md', 'csharp-chronicle.md', 'csharp-chronicle-events.md', 'csharp-chronicle-streams.md', 'csharp-chronicle-record.md'],
+    'cratis-platform-deliver-slice': ['csharp.md', 'csharp-structure.md', 'csharp-reactions.md', 'csharp-reactions-time.md', 'csharp-verify.md'],
+    'cratis-chronicle-protect-decision': ['csharp.md', 'csharp-decision.md', 'csharp-decision-scope.md', 'csharp-decision-wiring.md', 'csharp-scopes.md', 'csharp-scopes-result.md', 'csharp-standalone.md', 'csharp-standalone-owner.md'],
+    'cratis-chronicle-project-view': ['csharp.md', 'csharp-registration.md', 'csharp-storage.md', 'csharp-model-bound.md', 'csharp-model-bound-shapes.md', 'csharp-fluent.md', 'csharp-fluent-shapes.md', 'csharp-reading.md', 'csharp-reading-operate.md'],
+    'cratis-platform-start-application': ['csharp.md', 'csharp-template.md', 'csharp-run.md', 'csharp-topology.md'],
+    'cratis-arc-react-bind-slice': ['typescript.md', 'typescript-host.md', 'typescript-host-requests.md', 'typescript-host-context.md', 'typescript-commands.md', 'typescript-commands-scope.md', 'typescript-queries.md', 'typescript-queries-streams.md', 'typescript-identity.md', 'typescript-identity-proxy.md'],
+    'cratis-components-submit-form': ['typescript.md', 'typescript-commandform.md', 'typescript-commandform-extend.md', 'typescript-fields.md', 'typescript-fields-custom.md', 'typescript-commanddialog.md', 'typescript-commanddialog-layout.md'],
+    'cratis-components-display-list': ['typescript.md', 'typescript-query.md']
+};
 
 /** The complete files the card writes, each opened by a path comment; the set the card must carry, by extension's language. */
 const expectedCardFiles: Record<string, string> = {
@@ -79,6 +98,17 @@ describe('the C# + React application route', () => {
         assert.ok(route <= routeCeilingBytes, `The route is ${route} bytes; the ceiling is ${routeCeilingBytes}.`);
         const set = routeFiles.concat(sliceSetSkills).reduce((total, file) => total + bytes(file), 0);
         assert.ok(set <= sliceSetCeilingBytes, `The five-to-six-slice set is ${set} bytes; the ceiling is ${sliceSetCeilingBytes}.`);
+    });
+
+    it('keeps every C# reference of the route skills within 10,000 characters', () => {
+        for (const [skill, names] of Object.entries(routeReferences)) {
+            for (const name of names) {
+                const path = join(skills, skill, 'references', name);
+                assert.ok(existsSync(path), `${skill}/references/${name} is missing.`);
+                const length = readFileSync(path, 'utf8').length;
+                assert.ok(length <= referenceCeilingChars, `${skill}/references/${name} is ${length} characters; split it by task (ceiling ${referenceCeilingChars}).`);
+            }
+        }
     });
 
     it('is reached from the rules and from the skills that start a slice', () => {
