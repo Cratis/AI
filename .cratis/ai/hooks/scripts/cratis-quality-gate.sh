@@ -354,8 +354,8 @@ EOF
 # may still be running. Only configured gates use this wrapper; other gates remain unchanged.
 run_timed_gate() (
     set -m
-    local worker timer rc=0 marker="$log.timeout"
-    rm -f "$marker"
+    local worker timer rc=0 marker="$log.timeout" cancelled="$log.cancelled.$$"
+    rm -f "$marker" "$cancelled"
     stop_group() {
         kill -TERM -- "-$1" 2>/dev/null || return 0
         sleep 1
@@ -363,6 +363,7 @@ run_timed_gate() (
     }
     cleanup() {
         trap '' TERM INT
+        : >"$cancelled"
         kill -TERM -- "-$timer" 2>/dev/null || true
         stop_group "$worker"
         wait "$timer" 2>/dev/null || true
@@ -371,12 +372,15 @@ run_timed_gate() (
     (cd -P "$root/$wd" && exec "${cmd[@]}") </dev/null &
     worker=$!
     (
-        sleep "$gate_timeout"
+        # A timer that cleanup cancelled must not mark the gate timed out. Any other end of the
+        # sleep, including a failure, stops the worker and leaves the gate unverified.
+        if ! sleep "$gate_timeout" && [ -f "$cancelled" ]; then exit 0; fi
         printf 'timed out\n' >"$marker"
         stop_group "$worker"
     ) &
     timer=$!
-    trap 'cleanup; exit 2' TERM INT
+    # The cancellation flag is per invocation ($$), so an overlapping run sharing the log path never reads it.
+    trap 'cleanup; rm -f "$cancelled"; exit 2' TERM INT
     wait "$worker" || rc=$?
     if [ -f "$marker" ]; then
         wait "$timer" || true
@@ -385,6 +389,7 @@ run_timed_gate() (
         cleanup
     fi
     trap - TERM INT
+    rm -f "$cancelled"
     exit "$rc"
 )
 
