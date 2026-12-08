@@ -263,7 +263,7 @@ Reading needs no authority. Every write needs an authorized shipping scope.
 | Update the release note | `gh pr edit <pr> --body-file <pr-body>` | After joining, folding or evicting; recalculate intent, check the proposed body and label and verify the edit |
 | Leave draft | `gh pr ready <pr>` | Existing draft ready to ship; does not stop version-branch prereleases |
 | Request integration | The repository's requested-integration label, such as `run-integration` | Train pull request only, when repository policy requires it |
-| Fold a superseded pull request | `gh pr close <n> --comment "Folded into <candidate>"` | Fold decided, closed before the train merges; `Will be folded into <candidate>` while assembly is pending |
+| Fold a superseded pull request | `gh pr close <n> --comment "Shipped in #<train>"` | Fold decided, closed before the train merges; `Will be folded into <candidate>` while assembly is pending |
 | Cancel a superseded run | `gh run cancel <id>` per `cratis-engineering-ci-gates` | Only runs from this session's own superseded pushes |
 | Merge directly | `mergePullRequest` with `expectedHeadOid` via `gh api graphql` | Final gate passed, no required queue, merge commit permitted |
 | Enqueue | `enqueuePullRequest` with `expectedHeadOid` via `gh api graphql` | Final gate passed, required queue uses merge commits; never request auto-merge |
