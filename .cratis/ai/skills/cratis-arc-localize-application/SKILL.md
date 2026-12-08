@@ -27,7 +27,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 ## Rules
 
 - **Match descriptors, never prose.** Server text can be reworded or translated. Show framework and mapped refusals from the descriptor; show unmapped authored text as written.
-- **Widget text and accessible names stay configurable.** Supply Components' labels and accessible names through `value.catalog` or `value.messages`, and name custom controls from the catalog, so assistive technology matches the screen.
+- **Widget text and accessible names stay configurable.** Supply Components' labels and accessible names through `catalogRegistry` (or an explicit `value.catalog`) or `value.messages`, and name custom controls from the catalog, so assistive technology matches the screen.
 - **Localize user-facing text only.** Tool names and descriptions, agent prompts and resource text for a model stay English; see the `localized-text` rule (application profile).
 - **Tag foreign text.** Text in another language than the UI carries its own `lang`.
 - **Never keep a user's language in process-wide server state**; requests would share it.
@@ -42,7 +42,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | `locales/<tag>/<area>.json` | A language translates one feature's texts. |
 | `locales/<tag>/overrides.json` | Reword a few platform (`arc.*`, `components.*`) texts. |
 | Optional pack | A maintained translation of platform text exists for the language. |
-| `value.catalog` on Components | Components-owned labels must follow the UI language. |
+| `catalogRegistry` on Components | Components-owned labels must follow the UI language. |
 | Format locale | Dates and numbers follow a regional convention other than the UI language. |
 | `LanguageSelector` | The user picks the language; use your own control only when it cannot fit. |
 | `cratis-l10n build`, `add`, `export`, `check` | Generate loaders and types, add a language, write exchange files, validate. |

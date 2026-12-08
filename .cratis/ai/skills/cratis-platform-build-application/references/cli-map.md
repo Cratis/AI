@@ -240,7 +240,7 @@ Skill: `cratis-chronicle-cli-operations`.
 | `--debug` | Accepted everywhere. On a `cratis chronicle` command that connects, prints the resolved configuration, context, connection (credentials redacted) and output format to standard error before it runs. On any command, an unexpected failure prints its full exception instead of a short message |
 | `--environment <name>` | Selects the project environment for this run, over `CRATIS_ENVIRONMENT` and `cratis env select`; `development` when none is set |
 
-A command can narrow these: `cratis llm-context` prints JSON for the catalog, `--topic` and `--schema` whatever `-o` says (`--index` prints text unless `-o json`), an MCP server keeps standard output
+A command can narrow these: `cratis llm-context` prints JSON for the catalog, `--topic` and `--schema` whatever `-o` says, while `--index` follows the resolved format (compact JSON in an agent environment; `-o plain` forces text), an MCP server keeps standard output
 for the protocol, and `cratis extension new` uses `-o` for its output folder.
 
 ## Commands kept in other skills
