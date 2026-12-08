@@ -1006,7 +1006,13 @@ function check_links_in(A, n, dir,    k, cmd, line, kind) {
     }
     if (close(cmd) != 0) report("link resolution failed", "name the real non-credential file")
 }
-function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter) {
+# Prove the entire program is a projection of inert object-literal data. Only this shape
+# can treat its call parentheses as JavaScript syntax rather than as possible shell globs.
+function literal_object_keys(A, M, n) {
+    return n == 3 && A[1] == "node" && A[2] == "-e" && M[1] == "uuuu" && M[2] == "uu" && M[3] ~ /^l+$/ &&
+        A[3] ~ /^[ \t]*console\.log\(Object\.keys\(\{[ \t]*("[A-Za-z_][A-Za-z0-9_]*"[ \t]*:[ \t]*(null|true|false|[0-9]+)[ \t]*(,[ \t]*"[A-Za-z_][A-Za-z0-9_]*"[ \t]*:[ \t]*(null|true|false|[0-9]+)[ \t]*)*)?\}\)\);?[ \t]*$/
+}
+function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter, mode) {
     flush_word()
     if (nw > 0) {
         note_link_dirs()
@@ -1027,7 +1033,8 @@ function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter)
             if (exempt && RP[k] < 0) continue
             w = exempt ? substr(W[k], 1, RP[k]) : W[k]
             test_filter = test_filter_option(W[k - 1]) || (w ~ /^--[^=]+=/ && test_filter_option(substr(w, 1, index(w, "=") - 1)))
-            hit = stem_scan(w, "raw", expands(w, WM[k]) ? "expanding" : 0, test_filter, (k in CF)); if (TAINT == "") TAINT = hit
+            mode = (k == 3 && !WT[k] && literal_object_keys(W, WM, nw)) ? "resolved" : "raw"
+            hit = stem_scan(w, mode, expands(w, WM[k]) ? "expanding" : 0, test_filter, (k in CF)); if (TAINT == "") TAINT = hit
             # Command output may supply any text, including several names: judge it as an unresolved wildcard.
             if (!exempt && index(WM[k], "c") + index(WM[k], "C") > 0) {
                 hit = stem_scan(output_wild(W[k], WM[k]), "raw", "expanding"); if (TAINT == "") TAINT = hit
@@ -1758,30 +1765,77 @@ function path_probe(a, probe,    path_parts, probe_parts, n, m, k, tail) {
 }
 # Resolve only one star between literal path fragments against the filesystem.
 # The fixed probe receives those fragments as quoted positional arguments: no input is evaluated as code.
-# Recognize only && or ; chains with one reader, plain ls listings and literal read-only Git metadata.
-# Quoted regex/format text is opaque data; expansions and other shell syntax fail
-# closed. The semantic command index binds a probe to that reader, not a later one.
-function probe_read_chain(text, prior,    i, c, q, normal, n, k, readers, reader_index, clause, parts, semicolon) {
+# Accept only filters that consume stdin. A grep pattern after -e is never a filename or switch.
+# A bare pattern must be a plain literal or one nonempty quoted fragment that cannot be a switch.
+function stdin_filter(clause) {
+    return clause ~ /^(head|tail)([ \t]+(-[0-9]+|-[nc][ \t]+[0-9]+))?$/ ||
+        clause ~ /^grep([ \t]+-[EFGivwxcnoq]+)*[ \t]+(-e[ \t]+[^ \t]+|[.\/A-Za-z0-9_][.\/A-Za-z0-9_-]*|\035)$/
+}
+# Only a filename inventory can precede a pipeline here: no actions, dereference flags,
+# unquoted glob roots or expression operands that could be interpreted as other predicates.
+function inventory_clause(clause,    words, n, i, w) {
+    n = split(clause, words, /[ \t]+/)
+    if (words[1] != "find" || n < 2 || words[2] !~ /^[.\/A-Za-z0-9_][.\/A-Za-z0-9_-]*$/) return 0
+    for (i = 3; i <= n; i++) {
+        w = words[i]
+        if (w ~ /^(-print|-prune|-o)$/) continue
+        if (w == "-type" && ++i <= n && words[i] ~ /^[df]$/) continue
+        if (w ~ /^-(name|path)$/ && ++i <= n && words[i] ~ /^([.\/A-Za-z0-9_][.\/A-Za-z0-9_-]*|[\035\036])$/) continue
+        return 0
+    }
+    return 1
+}
+# Additional readers must not invoke helpers or accept a glob in an option position.
+function companion_reader(clause,    path) {
+    path = "([./A-Za-z0-9_][./A-Za-z0-9_-]*|\035)"
+    return clause ~ ("^cat([ \t]+" path ")+$") ||
+        clause ~ ("^grep([ \t]+-[EFGivwxcnoqhrRlLHsI]+)*[ \t]+" path "([ \t]+-r)?([ \t]+" path ")+$")
+}
+# Recognize && or ; chains with readers, plain ls listings, literal read-only Git metadata,
+# and stdin-only filters after a reader. Expansions and other shell syntax fail closed.
+# The semantic command index binds each probe to the reader that supplied the glob.
+function probe_read_chain(text, prior,    i, c, q, normal, n, k, reader_found, pipe_reader, clause, parts, separators, last_separator, semicolon, reader_after_semicolon) {
     for (i = 1; i <= length(text); i++) {
         c = substr(text, i, 1)
         if (c ~ /[\001-\010\012-\037\177]/) return 0
         if (q == "\047") { if (c == q) q = ""; continue }
         if (c ~ /[$`\\]/) return 0
         if (q == "\"") { if (c == q) q = ""; continue }
-        if (c == "\047" || c == "\"") { q = c; normal = normal "Q"; continue }
-        if (c == "&" && substr(text, i + 1, 1) == "&") { normal = normal "\034"; i++; continue }
-        if (c == ";") { normal = normal "\034"; semicolon = 1; continue }
-        if (c ~ /[&|(){}<>]/) return 0
+        if (c == "\047" || c == "\"") {
+            q = c
+            # Never confuse a quoted switch or an empty quoted fragment with a non-option pattern.
+            c = substr(text, i + 1, 1); normal = normal ((c == q || c == "-") ? "\036" : "\035")
+            continue
+        }
+        # Ignore exactly one inert redirect spelling, never an arbitrary output path or descriptor.
+        if (c == "2" && i > 1 && substr(text, i - 1, 1) ~ /[ \t]/ && substr(text, i, 11) == "2>/dev/null" &&
+            (i + 11 > length(text) || substr(text, i + 11, 1) ~ /[ \t;|&]/)) { i += 10; continue }
+        if (c == "&" && substr(text, i + 1, 1) == "&") { normal = normal "\034"; separators[++last_separator] = "&&"; i++; continue }
+        if (c == "|" || c == ";") { normal = normal "\034"; separators[++last_separator] = c; continue }
+        if (c ~ /[&(){}<>]/) return 0
         normal = normal c
     }
     if (q != "") return 0
     n = split(normal, parts, "\034")
+    for (k = 1; k < n; k++) if (separators[k] == ";") semicolon = 1
     for (k = 1; k <= n; k++) {
         clause = parts[k]; sub(/^[ \t]+/, "", clause); sub(/[ \t]+$/, "", clause)
-        if (clause ~ /^(cat|rg|grep|egrep|fgrep|head|tail|wc)[ \t]/) {
-            glob_recursive = reader_may_recurse(PROBE_WORDS, PROBE_COUNT)
-            readers++; reader_index = prior + k; continue
+        if (separators[k - 1] == ";") reader_after_semicolon = 1
+        if (separators[k - 1] == "|") {
+            if (!pipe_reader || !stdin_filter(clause)) return 0
+            continue
         }
+        pipe_reader = clause ~ /^(cat|rg|grep|egrep|fgrep|head|tail|wc)[ \t]/
+        if (pipe_reader) {
+            if (prior + k == commands) {
+                reader_found = 1
+                glob_recursive = reader_may_recurse(PROBE_WORDS, PROBE_COUNT)
+                glob_check_caller = prior && reader_after_semicolon
+            } else if (!companion_reader(clause)) return 0
+            continue
+        }
+        if (inventory_clause(clause)) { pipe_reader = 1; continue }
+        if (separators[k] == "|") return 0
         if (clause ~ /^ls([ \t]+-[A-Za-z]+)*$/) continue
         # Git metadata stays admitted only in an && chain; a ; chain may contain only readers and plain ls.
         if (semicolon && clause ~ /^git[ \t]/) return 0
@@ -1790,7 +1844,7 @@ function probe_read_chain(text, prior,    i, c, q, normal, n, k, readers, reader
         if (clause ~ /^git[ \t]+(branch[ \t]+--show-current|rev-parse[ \t]+HEAD|status[ \t]+--short)$/) continue
         return 0
     }
-    return readers == 1 && reader_index == commands
+    return reader_found
 }
 # Options are decoded by tokenize, not inferred from quote-masked command text.
 # Only known nonrecursive grep flags can justify skipping a directory. Unknown/value options refuse.
@@ -1812,7 +1866,7 @@ function reader_may_recurse(A, n,    i, j, w, b, ended, pattern) {
     return 0
 }
 function glob_directory(    text, head, dir, prior) {
-    dir = ENVIRON["GS_CWD"]; text = CMD
+    dir = ENVIRON["GS_CWD"]; text = CMD; glob_check_caller = 0
     if (dir == "" && recursive_search(PROBE_WORDS, 1, PROBE_COUNT)) dir = ENVIRON["GS_CWD_FALLBACK"]
     if (ENVIRON["GS_GLOB_SAFE"] != "1" || dir == "" || dir !~ /^\//) return ""
     if (text ~ /^[ \t]*cd([ \t]|&&|$)/) {
@@ -1828,7 +1882,7 @@ function glob_directory(    text, head, dir, prior) {
     if (dir ~ /(^|\/)\.\.(\/|$)/ || qi != 1 || !probe_read_chain(text, prior)) return ""
     return dir
 }
-function glob_secret_match(a, with_suffix,    star, suffix, prefix, parent, dir, script, cmd, line, count, ok, kind, found, name, original, basename, k) {
+function glob_secret_match(a, with_suffix,    star, suffix, prefix, parent, dir, caller, kind, k) {
     if (!with_suffix && substr(a, length(a), 1) != "\004") return "a key or certificate file"
     star = index(a, "\004"); prefix = substr(a, 1, star - 1); suffix = substr(a, star + 1)
     if (!star || (!with_suffix && prefix == "") || prefix ~ /[^A-Za-z0-9._\/@+=,:%-]/ || suffix ~ /[^A-Za-z0-9._@+=,:%-]/) return "a key or certificate file"
@@ -1840,6 +1894,14 @@ function glob_secret_match(a, with_suffix,    star, suffix, prefix, parent, dir,
             (base(PROBE_WORDS[1]) ~ /^(grep|egrep|fgrep)$/ && PROBE_WORDS[k] ~ /^-[^-]*R/)) return "a key or certificate file"
     }
     if (dir == "" || parent ~ /(^|\/)\.\.(\/|$)/) return "a key or certificate file"
+    kind = glob_matches_in(dir, prefix, suffix)
+    if (kind != "" || !glob_check_caller || prefix ~ /^\//) return kind
+    # A semicolon before the reader can reach it even if the initial cd failed.
+    caller = ENVIRON["GS_CWD"]
+    if (caller !~ /^\// || caller ~ /(^|\/)\.\.(\/|$)/) return "a key or certificate file"
+    return caller == dir ? "" : glob_matches_in(caller, prefix, suffix)
+}
+function glob_matches_in(dir, prefix, suffix,    script, cmd, line, count, ok, kind, found, name, original, basename, k) {
     # Compare the actual directories reached under both cd modes before probing.
     script = "unset GLOBIGNORE CDPATH; shopt -u failglob; shopt -s nullglob dotglob nocaseglob; " \
         "checked_cd() { local logical; logical=$(cd -L -- \"$1\" && pwd -P) || return 3; " \
@@ -1870,8 +1932,7 @@ function glob_secret_match(a, with_suffix,    star, suffix, prefix, parent, dir,
         for (k = 1; k <= nextension; k++) if (tolower(name) ~ ("\\." EXT[k] "$")) kind = "a key or certificate file"
         if (kind != "" && found == "") { found = kind; matched_file = name }
     }
-    close(cmd)
-    if (!ok) { matched_file = ""; return "a key or certificate file" }
+    if (close(cmd) != 0 || !ok) { matched_file = ""; return "a key or certificate file" }
     # Explicit credential-name prefixes stay protected even before those files exist.
     if (!count && base(prefix) != "") for (k = 1; k <= nprobe; k++) {
         if (index(PROBE[k], tolower(base(prefix))) == 1 && sensitive_path(PROBE[k]) != "") return sensitive_path(PROBE[k])
