@@ -12,7 +12,7 @@
 - Design in Studio
 - Design operations
 
-Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written once the referenced slices exist.
+Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written; names are illustrative.
 
 ## Shell skeleton
 
@@ -38,7 +38,6 @@ layout Workbench
 ui profile Desk
   target platform web
   target size regular
-  theme Plain
   root template Workbench
   identity
     name "Facilities"
@@ -54,6 +53,8 @@ sample data Demo
   shape WorkOrder
     row
       location = "Lobby"
+
+concept WorkOrderId : Uuid
 
 module Facilities
   dialog template ConfirmClose
@@ -77,6 +78,39 @@ module Facilities
     navigate to WorkOrders
     label "Work orders"
     order 10
+
+  feature WorkOrders
+    slice StateChange ReportFault
+      command ReportFault
+        id WorkOrderId generated identifier
+        location String
+        produces FaultReported
+          for id
+          location = location
+
+      event FaultReported
+        location String
+
+      screen ReportFaultPage
+        action ReportFault for screen
+
+    slice StateView OpenWorkOrders
+      readmodel WorkOrder
+        id WorkOrderId key
+        location String
+
+      projection WorkOrderProjection => WorkOrder
+        from FaultReported
+          id = $eventSourceId
+          location = location
+
+      query OpenWorkOrders => observable WorkOrder[]
+
+      screen WorkOrders
+        title "Work orders"
+        data WorkOrder[] via query OpenWorkOrders
+        table WorkOrder
+          column location label "Location"
 ```
 
 - A layout or template lists outlet items as `default <id> …`. A refinement (`outlet <name> extends`) or a `contribute to` uses the item keyword (`button`, `group`, `filter`, `tab`, `stat`, `item`).
@@ -91,7 +125,7 @@ module Facilities
 
 A `ui profile` selects and configures the shell around every screen:
 
-```play
+```play excerpt
 ui profile Web
   packages
     core

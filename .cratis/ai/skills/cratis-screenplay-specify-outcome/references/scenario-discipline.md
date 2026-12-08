@@ -17,7 +17,7 @@ Apply this to every specification you write or review. Names are illustrative: a
 
 This specification passes and proves nothing about seats:
 
-```play
+```play excerpt
 specification RefusingAFullWorkshop
   description "Robin cannot book Pottery basics because Sam took the only seat"
   given caller as Attendee
@@ -27,7 +27,7 @@ specification RefusingAFullWorkshop
 
 No workshop exists in its history, so the command is refused because the view is missing, and a bare `then error` accepts any refusal other than an authorization denial. Move every fact of the description into a step:
 
-```play
+```play excerpt
 example PotteryScheduled : WorkshopScheduled
   for "11111111-1111-4111-8111-111111111111"
   title = "Pottery basics"

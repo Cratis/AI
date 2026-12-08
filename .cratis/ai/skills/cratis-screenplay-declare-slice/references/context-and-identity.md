@@ -47,7 +47,7 @@ An unknown path warns (`PLAY0153`). In `produces` mappings only `occurred`, `cau
 
 Declares what the application knows about a caller beyond the built-in members. At most one block in the model, at the application root.
 
-```play
+```play excerpt
 identity
   employeeId EmployeeId from claim "employee_id"
   department String optional from claim "department"
@@ -67,13 +67,45 @@ Each detail has exactly one source. The declaration states intent; it compiles, 
 `provide` adds a named, typed value to `$context` for everything beneath the level where it is written: application root, module, feature or slice.
 
 ```play
+concept DepotId : Uuid
+
 module Fleet
   provide region String from "Nordics"
   provide depot Depot optional from host
 
   feature Vehicles
     slice StateView Depots
+      readmodel Depot
+        id DepotId key
+        name String
+
+      projection DepotProjection => Depot
+        from DepotOpened
+          id = $eventSourceId
+          name = name
+
+      event DepotOpened
+        name String
+
+      query DepotByKey => Depot optional
+        by id DepotId
+
+    slice StateView DepotVehicles
       provide depot Depot optional from query DepotByKey by $context.arguments.depotId
+
+      readmodel DepotActivity
+        depotId DepotId key
+        parked Int
+
+      projection DepotActivityProjection => DepotActivity
+        from VehicleParked
+          depotId = $eventSourceId
+          count parked
+
+      event VehicleParked
+
+      query ActivityByDepot => DepotActivity optional
+        by depotId DepotId
 ```
 
 | Source | Meaning |
@@ -87,7 +119,7 @@ module Fleet
 - `tenant`, `identity`, `causedBy`, `causation`, `occurred`, `audiences`, `command` and `arguments` are reserved names.
 - Provided values may not read each other in a cycle.
 
-Use a provided value for something many slices need about the current call, such as the selected site or plan, instead of repeating a read in every command.
+In the example, the query's `depotId` argument is what `$context.arguments.depotId` reads, and `DepotByKey` receives it as its `id`. Use a provided value for something many slices need about the current call, such as the selected site or plan, instead of repeating a read in every command.
 
 ## The `context` block and business time
 

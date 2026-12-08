@@ -20,7 +20,7 @@ Screens, forms, the shell, design systems and strings are Screenplay language an
 
 Declare the read first: return type, `by`, `filter`, `authorize` and a projection or reducer that builds the read model. Attach a `performer` only when that cannot express the result. The compiler reports `PLAY0270` (information, "performed by code") and leaves the query out of the executable model's queries; a `QueryPerformer` requirement carries its shape (read model, cardinality, delivery, `by`, filters, authorization) so a target can render it. The reference evaluator never runs the body; prove it in the rendered target.
 
-````play
+````play excerpt
 query LongestWaiting => Ticket[]
   filter queue String
   performer
@@ -34,7 +34,7 @@ query LongestWaiting => Ticket[]
 
 Or put the same statements in a file next to the model; the file holds only the method body, not a class:
 
-```play
+```play excerpt
 query LongestWaiting => Ticket[]
   filter queue String
   performer
@@ -60,7 +60,7 @@ What the body sees:
 
 For `=> observable T[]`, the body works on a stream instead of a snapshot:
 
-````play
+````play excerpt
 query QueueBoard => observable Ticket[]
   filter queue String
   performer

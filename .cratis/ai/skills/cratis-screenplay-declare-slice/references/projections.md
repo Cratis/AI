@@ -87,7 +87,7 @@ For each event, write down its event source, its payload and the row it should c
 
 A target may end in a dynamic key, so one property holds one entry per distinct key value:
 
-```play
+```play excerpt
 from SlotAssigned
   slots.$eventContent.slot = series
   count assignmentsByCaller.$causedBy.subject
@@ -118,7 +118,7 @@ An explicit line wins over automatic mapping for the same target. A mapping whos
 
 ## Projection fragment
 
-```play
+```play excerpt
 type TripLine
   tripId TripId
   distance Distance
@@ -176,6 +176,7 @@ module Fleet
             policyNumber = policyNumber
           clear with InsuranceCancelled
         remove with VehicleRetired
+
 ```
 
 The fragment assumes the concepts and the events are declared elsewhere in the model; `plate` and `depotId` arrive through automatic mapping from `VehicleAdded`.
@@ -208,7 +209,7 @@ Declare the item shape as an application-root `type` and the property as `Type[]
 
 ## Variants
 
-```play
+```play excerpt
 projection VehicleState
   variant OnRoad
     enters on VehicleAdded

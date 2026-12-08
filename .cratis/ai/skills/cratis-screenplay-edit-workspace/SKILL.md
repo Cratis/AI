@@ -119,7 +119,7 @@ Proposals require `expectedRevision` and `expectedCatalogRevision`. All accept `
 - `read-workspace` — page documents, semantics, event contracts, diagnostics, `repairs`, `repair-intents`, routes, streams and executable outputs.
 - `repair-capabilities` — discover no-input `actions`, author-confirmed `intentActions`, evidence support and formatting.
 - `read-ast` — AST occurrences with handles, owners and locations, filtered by `documentId`, `path`, `kind`, `name` or `semanticId`; `includeContent` returns typed nodes to edit and submit as replacements.
-- `syntax-schema` (`kind`) — the supported AST kinds, or one kind's exact typed JSON schema; read it before building a node.
+- `syntax-schema` (`kind`) — the supported AST kinds, or one kind's typed members; follow each `#/$defs/<Kind>` reference with another `syntax-schema` call, before building a node.
 - `read-document` (`path`) — exact source bytes as base64 chunks.
 - `merged-document` — the composed model as `source`, `syntax` or `both`.
 - `describe-application` — model counts, or the logical children under a parent; trust it over directory names.

@@ -6,7 +6,7 @@ A scoped projection can defer a child fact until its parent exists. The referenc
 
 Suppose `TrailView` is created by `TrailOpened` and has `markers` children identified by `markerNumber`. `MarkerPlaced` uses its `trailId` payload as the parent key. Put the projection and these specifications in the same slice:
 
-```play
+```play excerpt
 example Junction : MarkerPlaced
   trailId = "ridge"
   markerNumber = 1

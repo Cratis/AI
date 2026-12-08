@@ -2,7 +2,7 @@
 
 Suppose the query is `TicketByCode`, declared with `by code TicketCode` and guarded by `authorize IsChef`. The concept `TicketCode` requires at least three characters, and the query returns an optional `TicketView`. Write each answer as its own specification:
 
-```play
+```play excerpt
 specification RejectingAShortCode
   given caller as Chef
   when query TicketByCode

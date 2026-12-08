@@ -2,7 +2,7 @@
 
 Use a case table when every step is identical and only the values change:
 
-```play
+```play excerpt
 specification RefusingVariants
   parameter day Date
   parameter reason String

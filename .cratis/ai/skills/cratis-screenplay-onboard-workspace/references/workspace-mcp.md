@@ -22,7 +22,7 @@ Use `open-workspace` before reading or proposing. Reopening or switching the wor
 - `workspaceJson`: reopen the canonical snapshot from `export-workspace` against matching disk documents. It cannot replace a different persisted catalog or document mapping.
 - `includeContent`: opt into inline snapshot and diagnostics when the workspace is small; page larger content instead.
 
-Use `syntax-schema` to discover supported concrete syntax kinds; set `kind` for the exact schema of one kind. Use `offset` and `limit` when listing kinds.
+Use `syntax-schema` to discover supported concrete syntax kinds; set `kind` for that kind's typed members, and follow each `#/$defs/<Kind>` reference with another `syntax-schema` call for that kind. Use `offset` and `limit` when listing kinds.
 
 Use `export-workspace` to transfer or back up the snapshot. `expectedRevision` selects the exact current revision; with `proposalId`, use that proposal's candidate revision instead. Use `offset` and `limit` for byte pages. Follow `nextOffset` until absent or null, decode `bytesBase64` per page, and concatenate the decoded chunks to recover the complete UTF-8 JSON.
 

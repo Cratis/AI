@@ -44,7 +44,7 @@ Names below are illustrative. This path builds a package with a backend and one 
    This creates `contract.play`, assets, placeholders, sources, scripts and `.extensionignore`. Its `Dockerfile` packages `dist/extension` for distribution; it does not run the backend.
 2. Write the contract first and keep it the single source of truth:
 
-   ```screenplay
+   ```screenplay excerpt
    extension ParcelCarrier
      display name "Parcel carrier"
      description "Books parcel pickups and reports deliveries"

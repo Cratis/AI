@@ -38,7 +38,7 @@ A `command` lives in a `StateChange` slice. A slice may hold several commands wh
 
 ## Properties and the identifier
 
-```play
+```play excerpt
 command IssuePermit
   id PermitId generated identifier
   plate PlateNumber
@@ -80,7 +80,7 @@ For state that exists only so that commands can decide, declare the read model `
 
 ## Validation
 
-```play
+```play excerpt
 validate
   plate not empty message "A plate is required"
   fee >= 0 message "A fee cannot be negative"
@@ -156,7 +156,7 @@ A specification fixes the clock with `given clock` and the zone with `given time
 | `produces when <condition>` with the event and its block indented beneath | The fact is recorded only when the condition holds. Several conditional productions are evaluated independently; when none holds the command is accepted and records nothing. |
 | `produces operation <Name>` | The command performs declared external work; see the `cratis-screenplay-model-automation` (profile `cratis/screenplay`) skill. |
 
-```play
+```play excerpt
 produces PermitIssued
   for id
   tag permits
@@ -215,7 +215,7 @@ Declare at most one response, as a sibling of the productions. A response repeat
 
 ## Concurrency
 
-```play
+```play excerpt
 concurrency
   eventSource
   events PermitIssued, PermitRevoked
@@ -235,7 +235,7 @@ The executable model does not bind this block: it records the intended scope, an
 
 Prefer plain `produces` when mappings can express the payload. When code is needed, first declare the output contract and record the pending work:
 
-```play
+```play excerpt
 command ExtendPermit
   permitId PermitId identifier
   extraDays Int

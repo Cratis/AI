@@ -18,7 +18,7 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 ## When to use what
 
 - **Screen placement.** Declare a screen inside the slice that owns its query (StateView) or its command (StateChange). Declare a *free* screen at document, module or feature level only when several slices reuse it; each slice then adopts it with `uses screen`.
-- **Offering a command.** A plain `action <Command>` is the default. Use a guarded `action "<label>"` when the row's values decide which command runs or whether the action shows. Use a toolbar `item` or `button` when placement matters. Use `on click` with `execute` only for gestures that are not an action.
+- **Offering a command.** A plain `action <Command>` is the default. Use a guarded `action "<label>"` when the row's values decide which command runs or whether the action shows. Use a toolbar `item` or `button` when placement matters. Use `on click` with `execute` only for non-action gestures.
 - **Forms.** Without a `form`, the renderer derives the input form from the command. Declare `form <Name> for <Command>` only to change labels, prefill, pickers, layout or what happens after submit.
 - **Behaviors.** Write `on <trigger>` inline for one-off wiring; declare a top-level `behavior` and attach it with `uses` when several places share it.
 - **Shell.** Put shared chrome in a `layout` and `screen template`s; extend it with `outlet … extends` and `contribute to` instead of repeating it per screen.
@@ -47,7 +47,7 @@ Plan the flow first: [Screen design](references/screen-design.md).
 4. Add a `form` only for what the defaults get wrong, such as labels or opening the new item after submit.
 5. Compile, inspect the UI contract, and check ESM admission. Check the list-to-detail navigation and run each action in the intended renderer.
 
-```play
+```play excerpt
 module Facilities
   form ReportFaultForm for ReportFault
     field location label "Location"

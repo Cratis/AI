@@ -12,7 +12,7 @@ A value uses ICU MessageFormat 1 apostrophe quoting: `''` is an apostrophe, `'{'
 
 Use the same dotted keys and preserve `{number}` and any other placeholders in each locale's file, such as `invoicing.nb.strings`. At a screen label or title, use the unquoted reference; for example, a form field can use:
 
-```play
+```play excerpt
 field invoiceNumber label $strings.invoices.fields.number
 ```
 
