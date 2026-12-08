@@ -23,6 +23,9 @@ module Induction
       event MemberRegistered
         name String
 
+      screen Registration
+        action RegisterMember for screen
+
     slice StateChange RequestWelcome
       event WelcomeRequested
         name String
@@ -77,7 +80,7 @@ The Automation specification above checks only the handoff. A cross-slice `then 
 
 To check the branch in memory, use a same-slice fixture containing the reaction, invoked command, its output event and its constraint (keep the triggering event). Add a successful first delivery that asserts `WelcomeRequested` for the addressed member; this establishes that the local command's fact is observable. Then add this recovery scenario in that same Automation slice:
 
-```play
+```play excerpt
 specification AcknowledgingAnAlreadyRequestedWelcome
   given MemberRegistered
     for "11111111-1111-4111-8111-111111111111"

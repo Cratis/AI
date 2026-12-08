@@ -14,7 +14,7 @@ Names in the examples are illustrative.
 
 `reducer <Name> => <ReadModel>` builds a read model by folding each event into the previous state with code. Use it only when "previous state plus this event" cannot be said with projection operations.
 
-```play
+```play excerpt
 reducer OdometerReducer => Odometer
   on TripLogged
     file <path to the reducer source>
@@ -30,7 +30,7 @@ reducer OdometerReducer => Odometer
 
 A `graph` is a read model of nodes and edges for questions about paths and relationships rather than the latest keyed document. Declare it in the slice that owns it; at the application root it is a syntax error.
 
-```play
+```play excerpt
 graph Assignments
   node Vehicle
     id VehicleId key
@@ -47,7 +47,7 @@ graph Assignments
 
 ## Graph projections
 
-```play
+```play excerpt
 projection AssignmentsProjection => graph Assignments
   node Vehicle
     from VehicleAdded key $eventSourceId
@@ -70,7 +70,7 @@ projection AssignmentsProjection => graph Assignments
 
 A query reads a graph by naming it after its result and describing a pattern. The result is an ordinary read model.
 
-```play
+```play excerpt
 query DriversOf => DriverRow[] graph Assignments
   filter vehicleId VehicleId
   match vehicle:Vehicle -link:DrivenBy-> driver:Driver
@@ -90,7 +90,7 @@ query DriversOf => DriverRow[] graph Assignments
 
 A sink names where read models or graphs are stored. Every application has one implicit default sink for read models and one for graphs, so most models declare none.
 
-```play
+```play excerpt
 sink Reporting for readmodels
 sink Network for graphs
 ```

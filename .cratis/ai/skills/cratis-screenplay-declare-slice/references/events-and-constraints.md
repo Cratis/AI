@@ -16,7 +16,7 @@ Names in the examples are illustrative.
 
 An event is a fact that happened, named in the past tense with its subject: `PermitIssued`, never `Created` or `PermitUpdated`. Declare it in the slice whose command or capture records it. Each event has one purpose; if an optional property exists only to cover a second situation, declare a second event.
 
-```play
+```play excerpt
 event PermitIssued
   description "A permit became valid for one vehicle in one zone."
   plate PlateNumber
@@ -38,7 +38,7 @@ An event with no properties is valid: the fact and its source are the informatio
 
 `produces event <Name>` inside a command declares the event where it is produced, with each property typed and mapped on one line. Use it for a single-producer event. Inline declarations allow a rename-only `id "<old name>"`; extract to a standalone event for `generation` or `public`.
 
-```play
+```play excerpt
 produces event DeskReleased
   releasedBy String = $identity.id
 ```
@@ -58,7 +58,7 @@ A specification asserts tags with `tag` and `no tags` under `then <Event>`.
 
 An event is about its event source unless it says otherwise. When the payload identifies a different person, mark that property `subject` as its last modifier:
 
-```play
+```play excerpt
 event ContactChanged
   customerId CustomerId subject
   note String
@@ -70,7 +70,7 @@ One `subject` per event, on a required scalar `String`, `Uuid` or concept over t
 
 An event without `generation` is generation 1. To change the shape of an event that has been stored, keep every earlier shape and add the next one in the same slice:
 
-```play
+```play excerpt
 event ProjectRegistered generation 1
   projectId Uuid
   name String
@@ -94,7 +94,7 @@ Unmarked events are private. Commands cannot produce public events; only `Transl
 
 A constraint is a rule the event store enforces when events are appended, so it holds under concurrency where a read-then-decide rule cannot. Declare it in the `StateChange` slice whose events it guards.
 
-```play
+```play excerpt
 constraint OneActivePermitPerPlate
   unique plate on PermitIssued
   released by PermitRevoked

@@ -15,7 +15,7 @@ Each pattern assumes the slice declares the events, views and personas it uses.
 
 This pattern uses a command that reads a view and is guarded by a policy:
 
-```play
+```play excerpt
 command reads protected
 
 policy CanBook
@@ -39,7 +39,7 @@ command BookSeat
 
 Replay the facts that build the view, setting `for` to the view's key. Then give the caller:
 
-```play
+```play excerpt
 example RobinBooks : BookSeat
   workshopId = "11111111-1111-4111-8111-111111111111"
   attendee = "Robin"
@@ -79,7 +79,7 @@ specification DenyingAGuest
 
 Pin every generated value the scenario reaches. On `when`, `for` supplies a `generated identifier`. `generated <property> = <value>` pins any other generated property. `then returns` checks the response:
 
-```play
+```play excerpt
 command PlaceOrder
   orderId OrderId generated identifier
   dish String
@@ -116,7 +116,7 @@ specification PlacingASoup
 
 The pattern below uses these declarations: a trigger guarded by `where`, a reaction that invokes a command in the same slice, and another that hands over to a command in a different slice:
 
-```play
+```play excerpt
 reaction OnAlarm
   when OvenAlarm
     ovenId
@@ -135,7 +135,7 @@ reaction CoolOnOverheat
       ovenId = ovenId
 ```
 
-```play
+```play excerpt
 specification AnAlarmAboveFiveOverheats
   given generated RequestCooling.requestId = "22222222-2222-4222-8222-222222222222"
   when trigger OvenAlarm
@@ -164,7 +164,7 @@ specification ALowAlarmDoesNothing
 
 Scheduled reactions run from the clock. For a reaction declared `every 1 hour`:
 
-```play
+```play excerpt
 specification TheHourStrikes
   given clock "2026-10-05T07:00:00Z"
   when clock "2026-10-05T09:00:00Z"
@@ -187,7 +187,7 @@ To deliver one existing fact to one reaction again, use `when redelivered <Event
 
 When a reaction invokes `<System>.<Ability>`, state its answer as a fixture and branch on it:
 
-```play
+```play excerpt
 specification BookingABerth
   given Harbour.BookBerth returns
     berth = "B-7"

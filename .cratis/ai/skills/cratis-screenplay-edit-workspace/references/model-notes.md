@@ -71,7 +71,7 @@ On the CLI, `screenplay <root> --open-questions report` lists open questions and
 
 A storyline names an ordered path through the model, such as a user journey. It is declared at the top level of one document and never changes what the model executes:
 
-```screenplay
+```screenplay excerpt
 storyline CancelAStay "A guest cancels a stay"
   description "From the request to the updated stay list"
   command CancelStay "The guest asks to cancel"

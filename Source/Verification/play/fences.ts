@@ -8,15 +8,15 @@ export function parseFences(file: string, content: string): { fences: Fence[]; p
     const fences: Fence[] = [];
     const problems: string[] = [];
     const lines = content.split(/\r?\n/);
-    let opening: { character: string; length: number; line: number; information: string } | undefined;
+    let opening: { character: string; length: number; line: number; information: string; indent: number } | undefined;
     let number = 0;
     for (let index = 0; index < lines.length; index++) {
         if (opening) {
             const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lines[index]);
             if (!closing || closing[1][0] !== opening.character || closing[1].length < opening.length) continue;
-            if (/^screenplay(?:\s|$)/.test(opening.information)) {
+            if (/^(?:screenplay|play)(?:\s|$)/.test(opening.information)) {
                 number++;
-                const fence: Fence = { file, line: opening.line + 1, number, source: lines.slice(opening.line + 1, index).join('\n') + '\n', excerpt: false, expectedCodes: [], unbound: false };
+                const fence: Fence = { file, line: opening.line + 1, number, source: lines.slice(opening.line + 1, index).map(line => line.slice(Math.min(opening!.indent, /^ */.exec(line)![0].length))).join('\n') + '\n', excerpt: false, expectedCodes: [], unbound: false };
                 const tokens = opening.information.split(/\s+/).slice(1);
                 const seen = new Set<string>();
                 for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
@@ -43,10 +43,10 @@ export function parseFences(file: string, content: string): { fences: Fence[]; p
             opening = undefined;
             continue;
         }
-        const match = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(lines[index]);
-        if (match && (match[1][0] !== '`' || !match[2].includes('`'))) opening = { character: match[1][0], length: match[1].length, line: index, information: match[2].trim() };
+        const match = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(lines[index]);
+        if (match && (match[2][0] !== '`' || !match[3].includes('`'))) opening = { character: match[2][0], length: match[2].length, line: index, information: match[3].trim(), indent: match[1].length };
     }
-    if (opening && /^screenplay(?:\s|$)/.test(opening.information)) problems.push(`${file}:${opening.line + 1} unclosed Screenplay fence.`);
+    if (opening && /^(?:screenplay|play)(?:\s|$)/.test(opening.information)) problems.push(`${file}:${opening.line + 1} unclosed Screenplay fence.`);
     return { fences, problems };
 }
 

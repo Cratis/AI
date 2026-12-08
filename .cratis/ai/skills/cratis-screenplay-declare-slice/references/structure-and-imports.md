@@ -78,7 +78,7 @@ An address is `Module.Feature[.SubFeature].Slice.Declaration`. Addresses, not fi
 
 A file matched by several imports is imported once, at the deepest placement.
 
-```play
+```play excerpt
 domain Example.Parking
 
 import "shared/*.play"
@@ -123,7 +123,7 @@ Bodies are accepted on: a `policy`, a concept or command `validate`, a named `ru
 
 Screenplay has no JSON; inline `{...}` or `[...]` is `PLAY0833`. An object or list is an indented block under the line that names it.
 
-```play
+```play excerpt
 shipTo
   street = "1 Harbor Road"
   city = "Bergen"
@@ -154,7 +154,7 @@ An empty list, an object without members and `null` are three different values; 
 
 `seed` at the application root lists starting facts grouped by event source. It is operational metadata, not behavior in the executable model. Stage replay-checks each group before appending anything, warns and omits the entire group on refusal, and skips a source that already has events.
 
-```play
+```play excerpt
 seed "demo"
   for "11111111-1111-4111-8111-111111111111"
     DepotOpened
@@ -163,7 +163,7 @@ seed "demo"
 
 `example <Name> : <Command or Event>` names a reusable filled-in value. Declare it in a slice, feature or module, and use it in a specification's `given` or `when` or as screen design data.
 
-```play
+```play excerpt
 example BookTomorrow : BookDesk
   deskId = "22222222-2222-4222-8222-222222222222"
   day = "2030-01-02"

@@ -47,7 +47,7 @@ An unknown path warns (`PLAY0153`). In `produces` mappings only `occurred`, `cau
 
 Declares what the application knows about a caller beyond the built-in members. At most one block in the model, at the application root.
 
-```play
+```play excerpt
 identity
   employeeId EmployeeId from claim "employee_id"
   department String optional from claim "department"
@@ -66,7 +66,7 @@ Each detail has exactly one source. The declaration states intent; it compiles, 
 
 `provide` adds a named, typed value to `$context` for everything beneath the level where it is written: application root, module, feature or slice.
 
-```play
+```play excerpt
 module Fleet
   provide region String from "Nordics"
   provide depot Depot optional from host

@@ -18,7 +18,7 @@ Names in the examples are illustrative.
 
 A `readmodel` is the shape a consumer reads, declared in a `StateView` slice. Design it from the question a screen, a command or an automation asks, not from the events. One read model per question; do not share one wide shape between unrelated consumers.
 
-```play
+```play excerpt
 readmodel DeskRow
   deskId DeskId key
   floor Int
@@ -49,7 +49,7 @@ Write a bare `passive` line when a view exists only so commands can decide. It i
 
 ## Queries
 
-```play
+```play excerpt
 query AllDesks => observable DeskRow[]
   authorize Staff
 

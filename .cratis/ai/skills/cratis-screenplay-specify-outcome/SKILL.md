@@ -31,7 +31,7 @@ Use it to verify a slice's command, read and automation contracts before impleme
 
 Names are illustrative. Start from a declared slice whose command has an identifier, rules and a produced event:
 
-```play
+```play excerpt
 command ScheduleWorkshop
   workshopId WorkshopId identifier
   title WorkshopTitle
@@ -51,7 +51,7 @@ command ScheduleWorkshop
 5. For the view, append the fact and assert both the read model and the query a caller would use.
 6. Run `screenplay test <model folder>` and require exit code `0` **and** a `passed` result for every intended scenario and case. Zero selected specifications can exit `0`; neither that nor a missing result proves coverage. To run one scenario, add `--filter <Module>.<Feature>.<Slice>.<Specification>`. Add `--format json` to check `results` by address in automation.
 
-```play
+```play excerpt
 example Pottery : ScheduleWorkshop
   workshopId = "11111111-1111-4111-8111-111111111111"
   title = "Pottery basics"
@@ -72,7 +72,7 @@ specification RefusingNoSeats
 
 The view specification goes in the slice that declares the projection and query:
 
-```play
+```play excerpt
 specification CountingDownSeats
   given WorkshopScheduled
     for "11111111-1111-4111-8111-111111111111"

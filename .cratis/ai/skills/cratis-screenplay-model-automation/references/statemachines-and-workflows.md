@@ -6,7 +6,7 @@ A top-level state machine holds the state of one entity; its `follows` read mode
 
 These excerpts assume a keyed `Invoice` read model, `InvoiceRegistered`, `InvoiceSent` and `InvoicePaid` facts on the invoice stream, `NotifyPaid`, `WriteOff` and `OfferPlan` commands, and a `Controller` persona. Supply every required fixture property in the actual model.
 
-```play
+```play excerpt
 statemachine InvoiceLifecycle
   follows Invoice
   state Draft initial
@@ -21,7 +21,7 @@ statemachine InvoiceLifecycle
     then is Sent
 ```
 
-```play
+```play excerpt
 workflow Collect
   for Invoice
   trigger Sent on InvoiceSent

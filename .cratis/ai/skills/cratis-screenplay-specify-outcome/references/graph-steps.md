@@ -6,7 +6,7 @@ Use `given graph` for state that already exists before the action. It accepts on
 
 Suppose `PersonRemoved` removes one node from `Organization`. Seed two distinct `Person` nodes:
 
-```play
+```play excerpt
 specification RemovingOnePerson
   given graph Organization
     has node Person "6fa459ea-ee8a-4ca4-894e-db77e160355e"
@@ -22,7 +22,7 @@ specification RemovingOnePerson
 
 When `TAGGED` edges use `identified by role` and `Untagged` removes the role-specific edge, seed alternatives via the real projection so removal can't pass by deleting every edge between those endpoints:
 
-```play
+```play excerpt
 specification RemovingOnlyOneRole
   given Joined
     for "6fa459ea-ee8a-4ca4-894e-db77e160355e"
@@ -51,7 +51,7 @@ Use `then query <GraphQuery>` against the graph after setup and any `when append
 
 For a query that returns each Depot and collects the Bays reachable by `HAS_BAY`, assert a populated collection and one empty collection. Seed the graph directly to isolate the query; use events instead to prove the projection as well.
 
-```play
+```play excerpt
 specification ListingDepotsAndTheirBays
   given graph DepotNetwork
     has node Depot "north"

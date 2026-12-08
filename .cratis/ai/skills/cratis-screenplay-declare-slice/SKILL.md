@@ -21,7 +21,7 @@ Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-o
 
 Declare identities and meaningful values as concepts at the application root, then one `StateChange` slice per decision and one `StateView` slice per question. Use the application's own domain language.
 
-```play
+```play excerpt
 domain Example.Parking
 
 concept PermitId : Uuid

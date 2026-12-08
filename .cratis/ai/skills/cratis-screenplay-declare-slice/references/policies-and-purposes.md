@@ -78,7 +78,7 @@ A host-wide sign-in requirement can still stop a caller before a public operatio
 
 A `persona` names a kind of person the application serves, at the application root.
 
-```play
+```play excerpt
 persona Dispatcher
   goal "Keep every vehicle assigned and moving."
   policy Dispatchers
