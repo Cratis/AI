@@ -227,6 +227,8 @@ for (const present of [false, true]) {
             await checkCases([
                 ...blockCommands,
                 `node ${checker} --body-file .ai-work/b.md --label no-release; git fetch -q > ${M}`,
+                `node ${checker} --body-file .ai-work/b.md --label no-release; git fetch origin main:main`,
+                `node ${checker} --body-file .ai-work/b.md --label no-release; git fetch -q; echo x > ${M}`,
                 `cd ${repo.root} && node ${checker} --body-file .ai-work/b.md --label patch`,
                 `cd ${repo.root} && node ${handoff} --json .ai-work/handoff.md`,
                 `cd ${repo.root} && node ${checker}; echo $?`,
