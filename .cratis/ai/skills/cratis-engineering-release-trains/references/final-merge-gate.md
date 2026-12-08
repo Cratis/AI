@@ -6,6 +6,7 @@
 - Readiness before a merge or queue write
 - Submit by the applicable route
 - Confirm what happened
+- Close folded pull requests first
 
 ## Main overlap
 
@@ -125,3 +126,7 @@ or hand off the queue state. If the head or release decision changes while queue
 stop and coordinate a safe withdrawal before any replacement submission; if the
 queue rejects the PR or it leaves without merging, report the blocker. A merge
 is not proof of batch entry or publication.
+
+## Close folded pull requests first
+
+Close every folded pull request with a "Shipped in #<train>" comment before the train merges. GitHub marks a still-open folded pull request as merged when the train lands and fires a closed event with merged true, queuing one release run each (Direct once queued 34). If the train is abandoned, reopen them.

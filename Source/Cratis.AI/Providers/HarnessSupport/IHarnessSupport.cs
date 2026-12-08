@@ -48,7 +48,7 @@ public interface IHarnessSupport
 
     /// <summary>
     /// The environment variable the credential actually travels in for the given harness dispatch.
-    /// A vendor can authenticate its two harnesses differently - Z.ai's Claude-harness sessions go
+    /// A vendor can authenticate its harnesses differently - Z.ai's Claude-harness sessions go
     /// through the Claude CLI's <c>ANTHROPIC_AUTH_TOKEN</c> bearer slot, its Pi sessions through
     /// Pi's native <c>ZAI_API_KEY</c> - which is why the harness is part of the question.
     /// </summary>

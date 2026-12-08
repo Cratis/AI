@@ -24,4 +24,13 @@ public class when_describing_support : Specification
 
     [Fact] void should_map_an_api_key_to_the_vendor_variable() => _support.ApiKeyVariableFor(Harness.Claude, "sk-ant-api03-key").ShouldEqual("ANTHROPIC_API_KEY");
     [Fact] void should_map_an_oauth_token_to_the_claude_code_variable() => _support.ApiKeyVariableFor(Harness.Claude, "sk-ant-oat01-token").ShouldEqual("CLAUDE_CODE_OAUTH_TOKEN");
+
+    [Fact] void should_support_open_code() => _support.SupportedHarnesses.ShouldContain(Harness.OpenCode);
+
+    // Default dispatch takes the first supported harness, so the new harness must come last.
+    [Fact] void should_keep_the_existing_harnesses_first() => _support.SupportedHarnesses.SequenceEqual([Harness.Claude, Harness.Pi, Harness.OpenCode]).ShouldBeTrue();
+    [Fact] void should_not_support_codex() => _support.SupportedHarnesses.ShouldNotContain(Harness.Codex);
+    [Fact] void should_let_open_code_use_an_api_key() => _support.SupportsCredential(Harness.OpenCode, "sk-ant-api03-key").ShouldBeTrue();
+    [Fact] void should_not_let_open_code_use_an_oauth_token() => _support.SupportsCredential(Harness.OpenCode, "sk-ant-oat01-token").ShouldBeFalse();
+    [Fact] void should_map_an_api_key_to_the_vendor_variable_for_open_code() => _support.ApiKeyVariableFor(Harness.OpenCode, "sk-ant-api03-key").ShouldEqual("ANTHROPIC_API_KEY");
 }
