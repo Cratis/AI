@@ -11,7 +11,7 @@ Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`) or
 
 ## What a specification is
 
-A `specification` is a named, concrete scenario declared in the slice it checks, or in a `statemachine` or `workflow`. `given` lines set up history, state, the caller and the clock. A single `when` performs one action. `then` lines state the outcome: the new facts, the read-model or query state, the response, the invocations, or the refusal.
+A `specification` names a concrete scenario in its slice, `statemachine` or `workflow`. `given` sets history, state, caller and clock. One `when` performs the action. `then` asserts new facts, read model or query state, a response, invocations or a refusal.
 
 `screenplay test` (or the read-only MCP `run-specifications` tool) binds the model to its executable semantic model and runs the selected executable specifications in memory. The default runner starts no Arc, Chronicle, database or network, and runs no attached code. A specification that calls a query implemented by a performer is omitted with informational `PLAY0270`; it does not appear as unsupported. Each selected scenario ends as one of:
 
@@ -19,7 +19,7 @@ A `specification` is a named, concrete scenario declared in the slice it checks,
 - **failed**: the report shows expected and actual facts, state, response or rows, and each fixture value's origin.
 - **unsupported**: the scenario reached something the evaluator cannot execute, such as an opaque body, a policy predicate or a generated value nobody pinned. It reports a capability and a reason. An unsupported scenario never counts as a pass, and it never satisfies `then error`.
 
-Read the [scenario discipline](references/scenario-discipline.md) before writing or reviewing one.
+Before writing or reviewing, read [scenario discipline](references/scenario-discipline.md).
 
 A specification runs **only its own slice's** reactions, captures and outbound publications until no new facts remain. A command invoked in another slice is decided, and its refusal reaches `on refused`, but its events are not kept. Assert the handover with `then invokes`, not the other slice's events (`PLAY0285`).
 
@@ -29,7 +29,7 @@ Use it to verify a slice's command, read and automation contracts before impleme
 
 ## Default path: one success, one refusal, one view
 
-Names are illustrative. Start from a declared slice whose command has an identifier, rules and a produced event:
+First run `cratis screenplay guide` (CLI 3.171.0+) for success, refusal and view syntax; see [scenarios](references/scenarios.md) for detail or older CLIs. Start with a command with an identifier, rules and a produced event:
 
 ```play excerpt
 command ScheduleWorkshop
@@ -209,7 +209,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **The portable query is the action.** Use `when query` followed by `then result` or `then no result`.
 - **The query is implemented by a performer.** Exercise it in a backend specification (`cratis-specifications-exercise-backend`); neither `when query` nor `then query` proves it in the reference runner.
 - **The difference between a refused read and an empty answer matters.** See [query rejections](references/query-rejections.md).
-- **The command generates values or returns a response.** See Generated values and responses in [scenarios](references/scenarios.md).
+- **Beyond a generated ID or scalar return.** See Generated values and responses in [scenarios](references/scenarios.md).
 - **Automation reacts** to a fact, a trigger, the clock or an ability answer. See Reactions, triggers and clocks in [scenarios](references/scenarios.md).
 - **A graph changes or a graph query returns rows.** See [graph steps and query assertions](references/graph-steps.md).
 - **A projection can see a child before its parent, or a command compares dates.** See [projection ordering and date boundaries](references/boundary-scenarios.md).

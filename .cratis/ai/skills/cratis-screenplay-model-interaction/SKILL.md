@@ -39,13 +39,13 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 
 ## Default path
 
-Plan the flow first: [Screen design](references/screen-design.md).
+Plan with [Screen design](references/screen-design.md). For tables and actions, first run `cratis screenplay guide` (CLI 3.171.0+); use the example below on older CLIs.
 
-1. Put the list screen in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, a `table` with columns, and `on row-click navigate to <Detail> by <key>`.
-2. For a command that needs no selection (create), add `action <Command> for screen` with a `label`.
-3. Put the item action on the list. Use `presentation placement "row-menu"` so the one table supplies the row without triggering navigation. Put a keyed query and a read-only `summary` on the detail screen.
-4. Add a `form` only for what the defaults get wrong, such as labels or opening the new item after submit.
-5. Compile, inspect the UI contract, and check ESM admission. Check the list-to-detail navigation and run each action in the intended renderer.
+1. Put the list in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, `table` columns and `on row-click navigate to <Detail> by <key>`.
+2. For commands needing no selection, add `action <Command> for screen` with a `label`.
+3. Use `presentation placement "row-menu"` for the list's item action so the table supplies the row without navigating. Use a keyed query and read-only `summary` for details.
+4. Add a `form` only to change defaults, such as labels or opening the item after submit.
+5. Compile, inspect the UI contract and check ESM admission. Try navigation and each action in the intended renderer.
 
 ```play excerpt
 module Facilities
