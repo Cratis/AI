@@ -75,8 +75,6 @@ module Fleet
 
   feature Vehicles
     slice StateView Depots
-      provide depot Depot optional from query DepotByKey by $context.arguments.depotId
-
       readmodel Depot
         id DepotId key
         name String
@@ -91,6 +89,23 @@ module Fleet
 
       query DepotByKey => Depot optional
         by id DepotId
+
+    slice StateView DepotVehicles
+      provide depot Depot optional from query DepotByKey by $context.arguments.depotId
+
+      readmodel DepotActivity
+        depotId DepotId key
+        parked Int
+
+      projection DepotActivityProjection => DepotActivity
+        from VehicleParked
+          depotId = $eventSourceId
+          count parked
+
+      event VehicleParked
+
+      query ActivityByDepot => DepotActivity optional
+        by depotId DepotId
 ```
 
 | Source | Meaning |
@@ -104,7 +119,7 @@ module Fleet
 - `tenant`, `identity`, `causedBy`, `causation`, `occurred`, `audiences`, `command` and `arguments` are reserved names.
 - Provided values may not read each other in a cycle.
 
-Use a provided value for something many slices need about the current call, such as the selected site or plan, instead of repeating a read in every command.
+In the example, the query's `depotId` argument is what `$context.arguments.depotId` reads, and `DepotByKey` receives it as its `id`. Use a provided value for something many slices need about the current call, such as the selected site or plan, instead of repeating a read in every command.
 
 ## The `context` block and business time
 

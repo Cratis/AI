@@ -12,7 +12,7 @@ import { fixCommand, repositoryRoot, toolPath } from './screenplay-tool.ts';
 
 /** Node strips types only, so the enum-based classifier under play/ cannot load; this is the same rule for a complete example. */
 function isClean(result: { exit: number | null; output: string; unavailable?: string }, expectedCodes: string[]): boolean {
-    if (result.unavailable || result.exit === null) return false;
+    if (result.unavailable || (result.exit !== 0 && result.exit !== 1)) return false;
     if (expectedCodes.length === 0) return result.exit === 0 && /\b[1-9]\d* file\(s\) compiled - 0 error\(s\), 0 warning\(s\)/.test(result.output);
     const codes = [...new Set([...result.output.matchAll(/\b(?:error|warning|info) (PLAY\d{4}):/g)].map(match => match[1]))].sort();
     return codes.join() === expectedCodes.join();
@@ -55,6 +55,14 @@ it('reads play fences, dedents indented ones and honours the excerpt marker', ()
     assert.deepEqual(parsed.problems, []);
     assert.deepEqual(parsed.fences.map(fence => fence.excerpt), [false, false, true]);
     assert.equal(parsed.fences[1].source, 'module B\n  feature C\n');
+});
+
+it('finds fences inside blockquotes and list items but not in indented code', () => {
+    const source = ['> ```play', '> module Quoted', '>   feature Q', '> ```', '', '- item', '', '    ```play', '    module Listed', '    ```', '', '> 1. nested', '>', '>    ```play excerpt', '>    module Both', '>    ```', '', 'Paragraph', '', '        ```play', '        module Code', '        ```', ''].join('\n');
+    const parsed = parseFences('sample.md', source);
+    assert.deepEqual(parsed.problems, []);
+    assert.deepEqual(parsed.fences.map(fence => fence.source), ['module Quoted\n  feature Q\n', 'module Listed\n', 'module Both\n']);
+    assert.deepEqual(parsed.fences.map(fence => fence.excerpt), [false, false, true]);
 });
 
 it('compiles every complete Screenplay example in the skills with the pinned tool', async context => {

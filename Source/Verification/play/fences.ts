@@ -4,19 +4,29 @@
 import type { Fence } from './Fence.ts';
 import { skillAssertionFileProblem } from '../skill-structure.ts';
 
+const quotePrefix = /^(?: {0,3}> ?)+/;
+const listItem = /^( *)(?:[-*+]|\d{1,9}[.)])( +)\S/;
+
+/** Removes blockquote markers, leaving the container-relative text of a line. */
+function unquote(line: string): string {
+    return line.replace(quotePrefix, '');
+}
+
 export function parseFences(file: string, content: string): { fences: Fence[]; problems: string[] } {
     const fences: Fence[] = [];
     const problems: string[] = [];
     const lines = content.split(/\r?\n/);
     let opening: { character: string; length: number; line: number; information: string; indent: number } | undefined;
     let number = 0;
+    let listContent = 0;
     for (let index = 0; index < lines.length; index++) {
+        const text = unquote(lines[index]);
         if (opening) {
-            const closing = /^ {0,3}(`{3,}|~{3,})\s*$/.exec(lines[index]);
+            const closing = new RegExp(`^ {0,${opening.indent + 3}}(\`{3,}|~{3,})\\s*$`).exec(text);
             if (!closing || closing[1][0] !== opening.character || closing[1].length < opening.length) continue;
             if (/^(?:screenplay|play)(?:\s|$)/.test(opening.information)) {
                 number++;
-                const fence: Fence = { file, line: opening.line + 1, number, source: lines.slice(opening.line + 1, index).map(line => line.slice(Math.min(opening!.indent, /^ */.exec(line)![0].length))).join('\n') + '\n', excerpt: false, expectedCodes: [], unbound: false };
+                const fence: Fence = { file, line: opening.line + 1, number, source: lines.slice(opening.line + 1, index).map(line => unquote(line)).map(line => line.slice(Math.min(opening!.indent, /^ */.exec(line)![0].length))).join('\n') + '\n', excerpt: false, expectedCodes: [], unbound: false };
                 const tokens = opening.information.split(/\s+/).slice(1);
                 const seen = new Set<string>();
                 for (let tokenIndex = 0; tokenIndex < tokens.length; tokenIndex++) {
@@ -43,7 +53,11 @@ export function parseFences(file: string, content: string): { fences: Fence[]; p
             opening = undefined;
             continue;
         }
-        const match = /^( {0,3})(`{3,}|~{3,})(.*)$/.exec(lines[index]);
+        const item = listItem.exec(text);
+        const leading = /^ */.exec(text)![0].length;
+        if (item) listContent = item[0].length - 1;
+        else if (text.trim() !== '' && leading < listContent) listContent = 0;
+        const match = new RegExp(`^( {0,${listContent + 3}})(\`{3,}|~{3,})(.*)$`).exec(text);
         if (match && (match[2][0] !== '`' || !match[3].includes('`'))) opening = { character: match[2][0], length: match[2].length, line: index, information: match[3].trim(), indent: match[1].length };
     }
     if (opening && /^(?:screenplay|play)(?:\s|$)/.test(opening.information)) problems.push(`${file}:${opening.line + 1} unclosed Screenplay fence.`);
