@@ -371,7 +371,8 @@ run_timed_gate() (
     (cd -P "$root/$wd" && exec "${cmd[@]}") </dev/null &
     worker=$!
     (
-        sleep "$gate_timeout"
+        # A timer stopped by cleanup must not mark the gate timed out: only a completed sleep is a deadline.
+        sleep "$gate_timeout" || exit 0
         printf 'timed out\n' >"$marker"
         stop_group "$worker"
     ) &
