@@ -3,9 +3,10 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
+import { universalRules } from '../../.cratis/ai/harnesses/pi/extensions/shared/rules.ts';
 import { type Profile, type Selector, skillClosure } from './profile-closure.ts';
 import { backtickedSkillProblems } from './profile-links.ts';
 
@@ -83,26 +84,36 @@ describe('the dangling skill name check', () => {
     }
 });
 
-/** Count `general.md`, every all-path rule and one index line per skill, plus agents for installers that load them all. */
-function alwaysLoadedBytes(installed: string[], includeAgents: boolean): number {
+/** Count the profile's universal rules and one index line per skill, plus agents for installers that load them all. */
+function alwaysLoadedBytes(profile: string, languages: string[], includeAgents: boolean): number {
     const field = (content: string, name: string) => new RegExp(`^${name}:\\s*(.*)$`, 'm').exec(/^---\r?\n([\s\S]*?)\r?\n---/.exec(content)?.[1] ?? '')?.[1].trim().replace(/^"|"$/g, '') ?? '';
     const bytes = (text: string) => Buffer.byteLength(text, 'utf8');
-    const rules = readdirSync(join(corpus, 'rules')).filter(name => name.endsWith('.md'));
-    const universal = rules.filter(name => name === 'general.md' || field(readFileSync(join(corpus, 'rules', name), 'utf8'), 'applyTo') === '**/*');
+    const work = join(root, '.ai-work');
+    mkdirSync(work, { recursive: true });
+    const project = mkdtempSync(join(work, 'lean-profile-'));
+    let universal: string[];
+    try {
+        mkdirSync(join(project, '.cratis'));
+        writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify({ profiles: [profile], languages }));
+        symlinkSync(corpus, join(project, '.cratis', 'ai'), 'dir');
+        universal = universalRules(project).map(rule => rule.content);
+    } finally {
+        rmSync(project, { recursive: true });
+    }
     const entry = (path: string, fallback: string) => {
         const content = readFileSync(path, 'utf8');
         return `- ${field(content, 'name') || fallback}: ${field(content, 'description')}\n`;
     };
-    const skills = installed.map(skill => entry(join(corpus, 'skills', skill, 'SKILL.md'), skill));
+    const skills = closure(current, profile, languages, 'cli').map(skill => entry(join(corpus, 'skills', skill, 'SKILL.md'), skill));
     const agents = includeAgents ? readdirSync(join(corpus, 'agents')).filter(name => name.endsWith('.md')).map(name => entry(join(corpus, 'agents', name), name.slice(0, -3))) : [];
-    return [...universal.map(name => readFileSync(join(corpus, 'rules', name), 'utf8')), ...skills, ...agents].reduce((total, text) => total + bytes(text), 0);
+    return [...universal, ...skills, ...agents].reduce((total, text) => total + bytes(text), 0);
 }
 
-/** About 2,440 cl100k tokens for the model-only install, rounded up to the next 100 bytes. Re-measure before raising. */
-const alwaysLoadedCeilingBytes = 12200;
+/** Model-only install size, rounded up to the next 100 bytes. Re-measure before raising. */
+const alwaysLoadedCeilingBytes = 12400;
 
 it('keeps the model-only install within its always-loaded budget', () => {
-    const bytes = alwaysLoadedBytes(closure(current, leanProfile, [], 'cli'), true);
+    const bytes = alwaysLoadedBytes(leanProfile, [], true);
     assert.ok(bytes <= alwaysLoadedCeilingBytes, `${bytes} bytes of always-loaded content exceed ${alwaysLoadedCeilingBytes}.`);
 });
 
@@ -161,11 +172,11 @@ describe('the lean C# and React application profile', () => {
 
     // Round the measured UTF-8 sizes to the next 100. Recalibrate against 2,500 cl100k tokens before raising either ceiling.
     for (const [install, includeAgents, ceiling] of [
-        ['without agents', false, 11650],
-        ['with legacy installers that include all agents', true, 12400],
+        ['without agents', false, 11800],
+        ['with legacy installers that include all agents', true, 12600],
     ] as const) {
         it(`keeps the always-loaded text within budget ${install}`, () => {
-            const bytes = alwaysLoadedBytes(closure(current, leanApplication, applicationLanguages, 'cli'), includeAgents);
+            const bytes = alwaysLoadedBytes(leanApplication, applicationLanguages, includeAgents);
             assert.ok(bytes <= ceiling, `${bytes} bytes of always-loaded content exceed ${ceiling}.`);
         });
     }

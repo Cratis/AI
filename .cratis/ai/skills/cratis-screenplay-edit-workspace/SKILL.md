@@ -36,7 +36,7 @@ The MCP server edits in three steps:
 
 1. **Open.** `open-workspace` reads disk bytes and identity state, returning `revision` (source), `catalogRevision` (identity catalog), `notesRevision`, `applicationIdentity`, and notes, baseline and container-identity status.
 2. **Propose.** A proposal tool pins those revisions, parses in final import placement, checks references and identity continuity, binds when asked, and keeps the result for this connection. It never writes files.
-3. **Apply.** `apply`, the only source write, rechecks revisions and disk bytes, journals to `pending.json`, installs source, identity state and notes together, verifies, then removes the journal. Only `apply` and `recover-workspace` are marked as writing, so the client asks for approval.
+3. **Apply.** `apply`, the only source write, rechecks revisions and disk bytes, journals to `pending.json`, installs source, identity state and notes together, verifies, then removes the journal. Only `apply` and `recover-workspace` are marked as writing. The client may require confirmation for `apply`; `recover-workspace` always needs separate approval.
 
 `read-ast` returns handles (`revision`, `documentId`, `path`) that name one occurrence in one revision. MCP addresses are typed `{kind, parts}` objects, taken from `read-ast` items or the `read-workspace` `semantics` view. The CLI uses dotted addresses such as `Hotel.Bookings.ReserveRoom`. Names in this skill are illustrative.
 
@@ -70,7 +70,7 @@ The command `ReserveRoom` renames its input `guests` to `guestCount`; the event 
 2. Call `read-ast` with `expectedRevision`, `kind: "PropertySyntax"` and `name: "guests"`. From `page.items`, choose the occurrence owned by the command. The event payload and read-model members share the name, so check the owner and source location. Keep its `handle`.
 3. Call `propose-property` with `action: "rename"`, `target` (the handle), `expectedName: "guests"`, `newName: "guestCount"`, `expectedRevision`, `expectedCatalogRevision` and `validation: "Executable"`. Mappings are repaired without renaming the event payload.
 4. Review the proposal (next section). The production mapping must read `guests = guestCount`: the event side unchanged, the command side renamed. Unrelated same-named fields appear in `property.notChanged`, untouched.
-5. Get the user's approval for this proposal at these revisions. Call `apply` with `proposalId` and the **before** `expectedRevision` and `expectedCatalogRevision`. Require `success: true`, then read `status` and `recovery`.
+5. If the user requested this edit and the proposal matches it with no extra changes, proceed; otherwise show the proposal at these revisions and get approval. Call `apply` with `proposalId` and the **before** `expectedRevision` and `expectedCatalogRevision`. Require `success: true`, then read `status` and `recovery`.
 6. Continue from the returned revision; old handles and every other proposal are now stale. Compile the model and run its specifications with the CLI. Commit the `.play` changes together with `.screenplay/identities.json`.
 
 ## Review a proposal

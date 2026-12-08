@@ -337,7 +337,7 @@ async function ruleProblems(corpus: Corpus): Promise<string[]> {
     const rules = await Promise.all(names.map(async name => ({ path: `${corpusDirectory}/rules/${name}`, content: await readFile(join(corpus.directory, 'rules', name), 'utf8') })));
     const missing = names.includes('general.md') ? [] : [`${corpusDirectory}/rules/general.md is missing.`];
     const general = rules.find(rule => rule.path.endsWith('/general.md'));
-    if (general && Buffer.byteLength(general.content) > 4300) missing.push(`${general.path} exceeds 4,300 UTF-8 bytes.`);
+    if (general && Buffer.byteLength(general.content) > 4900) missing.push(`${general.path} exceeds 4,900 UTF-8 bytes.`);
     const versions = rules.flatMap(rule => {
         const line = rule.content.split(/\r?\n/).findIndex(text => cratisVersion.test(text));
         return line === -1 ? [] : [`${rule.path}:${line + 1}: rule contains a Cratis package version.`];

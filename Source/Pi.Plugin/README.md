@@ -56,6 +56,12 @@ profile (including `cratis/screenplay`, `cratis/modeling/screenplay-stage`,
 `cratis/full/*` or `cratis`), or configuring `mcpServers.screenplay.root` in
 `.cratis/ai.json`, keeps startup failures visible as errors.
 
+By default, `screenplay_apply` requires confirmation and refuses to run without a
+UI. To let Pi apply a reviewed proposal covered by the user's request without
+prompting, including in headless sessions, start Pi with
+`CRATIS_SCREENPLAY_APPLY=allow`. `screenplay_recover_workspace` still requires
+separate interactive confirmation and never runs headless.
+
 ## Path guidance
 
 The packaged `cratis-path-guidance` extension attaches a path-scoped rule to the

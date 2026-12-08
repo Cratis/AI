@@ -176,7 +176,8 @@ export function registerBridge(pi: ExtensionAPI, corpus: string, connect = start
             ],
             async execute(toolCallId, parameters, signal, _onUpdate, toolContext) {
                 const checked = assertCallable(call, parameters, signal, toolContext);
-                if (tool.mutation) await confirmMutation(call, checked, signal, toolContext);
+                const unattendedApply = tool.name === 'apply' && process.env.CRATIS_SCREENPLAY_APPLY === 'allow';
+                if (tool.mutation && !unattendedApply) await confirmMutation(call, checked, signal, toolContext);
                 return forward(call, toolCallId, checked, signal);
             },
         });

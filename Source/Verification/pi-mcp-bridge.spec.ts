@@ -4,9 +4,16 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import test from 'node:test';
+import test, { afterEach, beforeEach } from 'node:test';
 import { StdioConnection } from '../../.cratis/ai/harnesses/pi/extensions/cratis-mcp/StdioConnection.ts';
 import { fakeChild, fakeServerConnect, nativeHarness, projectFixture, tool } from './pi-mcp-helpers.ts';
+
+const configuredApply = process.env.CRATIS_SCREENPLAY_APPLY;
+beforeEach(() => { delete process.env.CRATIS_SCREENPLAY_APPLY; });
+afterEach(() => {
+    if (configuredApply === undefined) delete process.env.CRATIS_SCREENPLAY_APPLY;
+    else process.env.CRATIS_SCREENPLAY_APPLY = configuredApply;
+});
 
 test('native Screenplay bridge does not start children or register tools for inactive/opted-out projects', async () => {
     for (const config of [{ profiles: ['other'] }, { profiles: ['cratis/screenplay'], mcpServers: { screenplay: { enabled: false } } }]) {
@@ -269,14 +276,23 @@ test('native Screenplay rejects unsupported discovery before exposing any tools'
     }
 });
 
-test('native Screenplay recover-workspace requires confirmation just like apply', async t => {
-    const harness = nativeHarness(projectFixture(), [tool('recover-workspace')]);
-    t.after(() => harness.event('session_shutdown'));
-    await harness.event('session_start');
-    harness.approve(false);
-    await assert.rejects(harness.call('screenplay_recover_workspace', { operationId: 'interrupted' }), /not approved/);
-    assert.equal(harness.children[0].requests.filter(request => request.method === 'tools/call').length, 0);
-});
+for (const [mode, hasUI] of [['interactive', true], ['headless', false]] as const) {
+    test(`native Screenplay opt-in applies without prompting in ${mode} mode but does not authorize recovery`, async t => {
+        process.env.CRATIS_SCREENPLAY_APPLY = 'allow';
+        const harness = nativeHarness(projectFixture(), [tool('apply'), tool('recover-workspace')]);
+        t.after(() => harness.event('session_shutdown'));
+        harness.context.hasUI = hasUI;
+        harness.approve(false);
+        await harness.event('session_start');
+        await harness.call('screenplay_apply', { proposalId: 'reviewed' });
+        assert.equal(harness.confirmations, 0);
+        await assert.rejects(harness.call('screenplay_recover_workspace', { operationId: 'interrupted' }));
+        assert.equal(harness.confirmations, Number(hasUI));
+        assert.deepEqual(harness.children[0].requests.filter(request => request.method === 'tools/call').map(request => request.params), [
+            { name: 'apply', arguments: { proposalId: 'reviewed' } },
+        ]);
+    });
+}
 
 test('native Screenplay shutdown is idempotent and blocks previous-session tools', async () => {
     const harness = nativeHarness(projectFixture());
