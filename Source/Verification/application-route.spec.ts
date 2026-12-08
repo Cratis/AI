@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative } from 'node:path';
 import { describe, it } from 'node:test';
 import { repositoryRoot } from './screenplay-tool.ts';
 
@@ -25,12 +25,48 @@ const sliceSetSkills = ['cratis-platform-start-application', 'cratis-chronicle-p
 
 /**
  * UTF-8 byte ceilings, the measured bytes rounded up to 100; raise one only with a measured reason.
- * cl100k tokens (`gpt-tokenizer` 4.1.2) at the time of writing: card 2,382; route 7,572; five-to-six-slice set 36,989 (the route plus eight more SKILL.md files, build-application skipped).
+ * cl100k tokens (`gpt-tokenizer` 4.1.2) at the time of writing: card 2,686; route 7,876; five-to-six-slice set 37,293 (the route plus eight more SKILL.md files, build-application skipped).
  */
-const cardCeilingBytes = 10_100;
-const routeCeilingBytes = 34_100;
-const sliceSetCeilingBytes = 169_600;
+const cardCeilingBytes = 11_200;
+const routeCeilingBytes = 35_300;
+const sliceSetCeilingBytes = 170_500;
 const fileCeilingChars = 20_000;
+
+/** The complete files the card writes, each opened by a path comment; the set the card must carry, by extension's language. */
+const expectedCardFiles: Record<string, string> = {
+    'Workshops/WorkshopId.cs': 'csharp',
+    'Workshops/Registration/RegisterWorkshop.cs': 'csharp',
+    'Workshops/Booking/BookSeat.cs': 'csharp',
+    'Workshops/Listing/Workshop.cs': 'csharp',
+    'Specs/Specs.csproj': 'xml',
+    'Specs/when_booking_a_seat_with_one_free.cs': 'csharp',
+    'Specs/when_booking_a_seat_in_a_full_workshop.cs': 'csharp',
+    'Workshops/Registration/RegisterWorkshopDialog.tsx': 'tsx',
+    'Workshops/Workshops.tsx': 'tsx'
+};
+const languageOf: Record<string, string> = { '.cs': 'csharp', '.tsx': 'tsx', '.csproj': 'xml' };
+
+/** The released versions the example compiles against: the compatibility rows, plus the two test-host packages they do not list. */
+function pinned() {
+        const compatibility = readFileSync(join(repositoryRoot, 'Documentation/compatibility.md'), 'utf8');
+        const row = (name: string) => new RegExp(`^\\| ${name} \\| (\\d+\\.\\d+\\.\\d+) \\|`, 'm').exec(compatibility)?.[1] ?? assert.fail(`${name} row missing.`);
+        const [arc, chronicle, components, fundamentals, specifications] = ['Arc', 'Chronicle', 'Components', 'Fundamentals', 'Specifications'].map(row);
+        const xunit = /`xunit\.v3` (\d+\.\d+\.\d+)/.exec(compatibility)?.[1] ?? assert.fail('xunit.v3 pin missing.');
+    const pins: Record<string, string> = {
+            Cratis: arc, 'Cratis.Arc.MongoDB': arc, 'Cratis.Arc.Chronicle.Testing': arc, 'Cratis.Chronicle': chronicle, 'Cratis.Fundamentals': fundamentals,
+            'Cratis.Specifications.XUnit.v3': specifications, 'xunit.v3': xunit, 'Microsoft.NET.Test.Sdk': '18.12.0', 'xunit.runner.visualstudio': '4.0.1'
+    };
+    return { arc, components, fundamentals, pins };
+}
+
+function cardFiles(): { path: string; source: string }[] {
+    const matches = [...readFileSync(card, 'utf8').matchAll(/^```(csharp|tsx|xml)\n((?:\/\/|<!--) (\S+?)(?: -->)?\n[\s\S]*?)^```/gm)];
+    return matches.map(([, language, source, path]) => {
+        assert.ok(!isAbsolute(path) && !relative('app', join('app', path)).startsWith('..'), `Card path ${path} must stay inside the application.`);
+        assert.equal(language, languageOf[extname(path)], `Card path ${path} has the wrong fence language.`);
+        return { path, source };
+    });
+}
 
 describe('the C# + React application route', () => {
     it('keeps every route file readable and the route within its budget', () => {
@@ -59,22 +95,21 @@ describe('the C# + React application route', () => {
         }
     });
 
+    it('carries exactly the files of the slice, each once', () => {
+        const paths = cardFiles().map(file => file.path);
+        assert.deepEqual([...paths].sort(), Object.keys(expectedCardFiles).sort());
+        for (const [path, language] of Object.entries(expectedCardFiles)) assert.equal(languageOf[extname(path)], language);
+    });
+
     it('pins the example to the compatibility rows', () => {
-        const compatibility = readFileSync(join(repositoryRoot, 'Documentation/compatibility.md'), 'utf8');
-        const row = (name: string) => new RegExp(`^\\| ${name} \\| (\\d+\\.\\d+\\.\\d+) \\|`, 'm').exec(compatibility)?.[1] ?? assert.fail(`${name} row missing.`);
-        const [arc, chronicle, components, fundamentals, specifications] = ['Arc', 'Chronicle', 'Components', 'Fundamentals', 'Specifications'].map(row);
-        const xunit = /`xunit\.v3` (\d+\.\d+\.\d+)/.exec(compatibility)?.[1] ?? assert.fail('xunit.v3 pin missing.');
-        const pins: Record<string, string> = {
-            Cratis: arc, 'Cratis.Arc.MongoDB': arc, 'Cratis.Arc.Chronicle.Testing': arc, 'Cratis.Chronicle': chronicle, 'Cratis.Fundamentals': fundamentals,
-            'Cratis.Specifications.XUnit.v3': specifications, 'xunit.v3': xunit
-        };
+        const { arc, components, fundamentals, pins } = pinned();
         let checked = 0;
-        for (const file of ['CratisApp.csproj', 'ArcSpecs.props']) {
-            for (const [, name, version] of readFileSync(join(scaffold, file), 'utf8').matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)) {
-                if (name in pins) { assert.equal(version, pins[name], `${name} in ${file}`); checked++; }
-            }
+        for (const [, name, version] of readFileSync(join(scaffold, 'CratisApp.csproj'), 'utf8').matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)) {
+            if (name in pins) { assert.equal(version, pins[name], `${name} in CratisApp.csproj`); checked++; }
         }
-        assert.ok(checked >= 7, 'The example must pin Arc, Chronicle, Fundamentals and Specifications packages.');
+        const specs = cardFiles().find(file => file.path === 'Specs/Specs.csproj')?.source ?? '';
+        for (const [, name] of specs.matchAll(/<PackageReference Include="([^"]+)"/g)) assert.ok(name in pins, `Specs package ${name} has no pinned version.`);
+        assert.ok(checked >= 4, 'The example must pin Arc, Chronicle, Fundamentals and Specifications packages.');
         const npm = JSON.parse(readFileSync(join(scaffold, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
         assert.deepEqual(
             [npm.dependencies['@cratis/arc'], npm.dependencies['@cratis/arc.react'], npm.dependencies['@cratis/components'], npm.dependencies['@cratis/fundamentals']],
@@ -86,8 +121,8 @@ describe('the C# + React application route', () => {
             context.skip('Set CRATIS_REQUIRE_APPLICATION_EXAMPLE=1 to build the application example locally.');
             return;
         }
-        const files = [...readFileSync(card, 'utf8').matchAll(/^```(?:csharp|tsx)\n\/\/ (\S+)\n([\s\S]*?)^```/gm)].map(([, path, body]) => ({ path, source: `// ${path}\n${body}` }));
-        assert.ok(files.length >= 8, 'The card must carry the complete slice.');
+        const files = cardFiles();
+        assert.equal(files.length, Object.keys(expectedCardFiles).length, 'The card must carry the complete slice.');
         const scratch = join(repositoryRoot, '.ai-work');
         mkdirSync(scratch, { recursive: true });
         const directory = mkdtempSync(join(scratch, 'application-route-'));
@@ -103,7 +138,7 @@ describe('the C# + React application route', () => {
             for (const { path, source } of files) {
                 const target = join(app, path);
                 mkdirSync(dirname(target), { recursive: true });
-                writeFileSync(target, source);
+                writeFileSync(target, source.replace(/(<PackageReference Include=")([^"]+)(" Version=")\*"/g, (_, a, name, b) => `${a}${name}${b}${pinned().pins[name]}"`));
             }
             run('dotnet', ['build', '-c', 'Release', '-warnaserror', 'CratisApp.csproj'], app);
             run('dotnet', ['run', '-c', 'Release', '--project', 'Specs/Specs.csproj'], app);

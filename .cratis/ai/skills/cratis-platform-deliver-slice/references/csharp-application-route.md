@@ -99,7 +99,29 @@ public record Workshop(WorkshopId Id, string Title, int Seats, [Count<SeatBooked
 
 ## Specification
 
-`Slice<T>` (`Cratis.Arc.Chronicle.Testing.Slices`) runs the command in process, with validation and the read-protected decision, and needs no Chronicle server. One specification per file; the `Specs` project references the application and `Cratis.Arc.Chronicle.Testing`.
+`Slice<T>` (`Cratis.Arc.Chronicle.Testing.Slices`) runs the command in process, with validation and the read-protected decision, and needs no Chronicle server. The scaffold has no specs project: add `Specs/Specs.csproj` (below) and `dotnet sln add Specs/Specs.csproj`, and add `<DefaultItemExcludes>$(DefaultItemExcludes);Specs/**</DefaultItemExcludes>` to a `PropertyGroup` in `CratisApp.csproj`, or the web app compiles the specs. Match the app's target framework. One specification per file.
+
+```xml
+<!-- Specs/Specs.csproj -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <IsTestProject>true</IsTestProject>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Cratis.Arc.Chronicle.Testing" Version="*" />
+    <PackageReference Include="Cratis.Specifications.XUnit.v3" Version="*" />
+    <PackageReference Include="xunit.v3" Version="*" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="*" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="*" PrivateAssets="all" />
+    <ProjectReference Include="../CratisApp.csproj" />
+  </ItemGroup>
+</Project>
+```
 
 ```csharp
 // Specs/when_booking_a_seat_with_one_free.cs
@@ -230,7 +252,7 @@ Add `<Route path='/workshops' element={<Workshops />} />` to `App.tsx` (the scaf
 - Specs: `dotnet run --project Specs/Specs.csproj` (xUnit v3 executable; or `dotnet test`).
 - Frontend types: `yarn tsc --noEmit` (or the package manager you chose).
 - Run: `docker compose up -d`; wait until `curl --insecure https://localhost:35000/health` prints `Healthy`; `dotnet run` (backend `http://localhost:5000`); `yarn dev` in a second terminal (Vite `http://localhost:9000`, route `/workshops`).
-- Prove it without a browser; the projection is eventually consistent, so repeat the query if the row is missing. Take the id from `data[0].id`.
+- Prove it without a browser. The registration response carries the new id (`response`); use it as `<id>`. The projection is eventually consistent, so poll `all-workshops` until that id's row shows `booked` 1 after booking.
 
 ```sh
 curl -s -X POST http://localhost:5000/api/workshops/registration -H 'Content-Type: application/json' \
@@ -239,7 +261,7 @@ curl -s http://localhost:5000/api/workshops/listing/all-workshops
 curl -s -X POST http://localhost:5000/api/workshops/booking -H 'Content-Type: application/json' -d '{"id":"<id>"}'
 ```
 
-The first and third return `"isSuccess":true`; repeating the third returns `"isSuccess":false` with `Workshop is full` in `validationResults`, and `booked` is 1.
+Expected: registration and the first booking return `"isSuccess":true`; repeating the booking returns `"isSuccess":false` with `Workshop is full` in `validationResults`, and that row's `booked` is 1.
 
 ## Leave this card
 
