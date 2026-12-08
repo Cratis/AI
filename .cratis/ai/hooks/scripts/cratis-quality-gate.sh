@@ -106,11 +106,12 @@ fi
 
 # ── What changed in the working tree ─────────────────────────────────────────
 git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+# -z keeps non-ASCII and quote characters literal; git otherwise C-quotes such names.
 changed="$(
     {
-        git -C "$root" diff --name-only HEAD 2>/dev/null || true
-        git -C "$root" ls-files --others --exclude-standard 2>/dev/null || true
-    } | LC_ALL=C sort -u
+        git -C "$root" diff --name-only -z HEAD 2>/dev/null || true
+        git -C "$root" ls-files -z --others --exclude-standard 2>/dev/null || true
+    } | tr '\0' '\n' | LC_ALL=C sort -u
 )"
 [ -n "$changed" ] || exit 0
 
@@ -126,9 +127,9 @@ repository_paths() {
         repo_paths_read=1
         repo_paths="$(
             {
-                git -C "$root" ls-files 2>/dev/null || true
-                git -C "$root" ls-files --others --exclude-standard 2>/dev/null || true
-            } | LC_ALL=C sort -u
+                git -C "$root" ls-files -z 2>/dev/null || true
+                git -C "$root" ls-files -z --others --exclude-standard 2>/dev/null || true
+            } | tr '\0' '\n' | LC_ALL=C sort -u
         )"
     fi
     printf '%s\n' "$repo_paths"
