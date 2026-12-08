@@ -280,7 +280,7 @@ for (const [mode, hasUI] of [['interactive', true], ['headless', false]] as cons
     test(`native Screenplay opt-in applies without prompting in ${mode} mode but does not authorize recovery`, async t => {
         process.env.CRATIS_SCREENPLAY_APPLY = 'allow';
         const harness = nativeHarness(projectFixture(), [tool('apply'), tool('recover-workspace')]);
-        t.after(() => harness.event('session_shutdown'));
+        t.after(async () => { delete process.env.CRATIS_SCREENPLAY_APPLY; await harness.event('session_shutdown'); });
         harness.context.hasUI = hasUI;
         harness.approve(false);
         await harness.event('session_start');
@@ -293,6 +293,16 @@ for (const [mode, hasUI] of [['interactive', true], ['headless', false]] as cons
         ]);
     });
 }
+
+test('native Screenplay apply still prompts when the opt-in is any value other than allow', async t => {
+    process.env.CRATIS_SCREENPLAY_APPLY = 'true';
+    const harness = nativeHarness(projectFixture(), [tool('apply')]);
+    t.after(async () => { delete process.env.CRATIS_SCREENPLAY_APPLY; await harness.event('session_shutdown'); });
+    harness.approve(false);
+    await harness.event('session_start');
+    await assert.rejects(harness.call('screenplay_apply', { proposalId: 'reviewed' }), /not approved/);
+    assert.equal(harness.confirmations, 1);
+});
 
 test('native Screenplay shutdown is idempotent and blocks previous-session tools', async () => {
     const harness = nativeHarness(projectFixture());
