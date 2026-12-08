@@ -1,0 +1,23 @@
+{
+  "name": "cratis-platform-deliver-slice-example",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@cratis/arc": "24.9.0",
+    "@cratis/arc.react": "24.9.0",
+    "@cratis/components": "4.63.1",
+    "@cratis/fundamentals": "7.34.5",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "reflect-metadata": "0.2.2",
+    "tsyringe": "4.10.0"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/react": "19.2.0",
+    "@types/react-dom": "19.2.0"
+  }
+}

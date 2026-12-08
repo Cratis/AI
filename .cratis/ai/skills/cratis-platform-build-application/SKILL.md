@@ -24,6 +24,8 @@ a skill that is not installed in your selection is added with `cratis ai install
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Before a project exists, choose its SDK with `cratis-arc-select-backend-sdk`. Python has no reference here: for a Python service use `cratis-arc-select-backend-sdk`, then the Python references of the skills it names.
 
+For a C# backend with React and a first or routine slice, skip the map: read `cratis-platform-deliver-slice` `references/csharp-application-route.md`.
+
 ## The route
 
 Work left to right. Each step produces the input of the next, and a later step never invents what an
