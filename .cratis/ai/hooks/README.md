@@ -20,6 +20,15 @@ Two layers:
 
 Claude’s `Stop` gate runs at the end of a turn and checks the working tree, which can differ from the staged changes; it is not a pre-commit hook.
 
+### Read-only exemptions to the secrets guard
+
+The baseline decides first. Only ambiguous file or pattern denials can be exempted, and only for a
+fully understood sequence of read-only commands. The exemption recognizes search filters, tag-list
+patterns, Git pathspecs, find name/path tests, and literal file lists in simple loops. It checks the
+actual operands against the baseline's credential list, including resolved home paths and candidate
+files of content searches. Substitutions, wrappers, arbitrary filter programs, unsafe links, and
+unknown syntax retain the baseline verdict. Failure in the exemption checker retains the denial.
+
 ### Inline interpreter policy
 
 Inline interpreter argv programs (`node -e`/`--eval`/`-p`/`--print`, Python `-c`, Ruby/Perl/Lua/

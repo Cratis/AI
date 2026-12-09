@@ -11,7 +11,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
@@ -24,6 +24,129 @@ const guard = join(repositoryRoot, '.cratis', 'ai', 'hooks', 'scripts', 'cratis-
 
 const BLOCK = 'block';
 const ALLOW = 'allow';
+
+const safeReadShapes = [
+    "git tag -l '*19.208.0*'",
+    "git -C . tag -l '*19.208.0*'",
+    "rg -n foo Source --glob '*.md' | head",
+    "rg x Source/Kernel -g '*.cs'",
+    "rg -n foo Source --glob='*.md'; git tag -l '*19.208.0*'",
+    'for f in a.md b.md; do cat "$f"; done',
+    'cat Source/MetricSet.cs | sed -n 1,5p; rg y Source',
+    "git log | awk 'tolower($0) !~ /secret|password|credential/'",
+    'ls Specs/for_ApplicationCredentials',
+    'cat Directory.Build.props',
+    "git grep foo -- '*.cs'",
+    "grep -n 'credential|password' a.md; git tag -l '*19.208.0*'",
+    "find Source -name '*.md'; git tag -l '*19.208.0*'",
+    "git tag -l '*19.208.0*'; grep x < a.md",
+    "git tag -l '*19.208.0*'; grep -e x a.md",
+    "git tag -l '*19.208.0*'; grep a.md --regexp='x'",
+    "git tag -l '*19.208.0*'; grep a.md --file='b.md'",
+];
+
+const reviewedReads = [
+    'cat .env | sort', 'cat .env | tr a b', 'cat .env | jq .', 'cat ~/.ssh/id_rsa | sort', String.raw`cat /proc/self/environ | tr "\0" "\n"`,
+    'cat .env 2>&1 | sort', 'cat ~/.ssh/id_rsa | tr a a', "cat .env | awk '{print}' | sort", 'grep -r . .env | sort',
+    'cat < .env', 'grep . < .env', 'less < .env', String.raw`tr "\0" "\n" < /proc/self/environ`, 'cat < ~/.ssh/id_rsa',
+    String.raw`tr '\0' '\n' < /proc/self/environ`, 'xargs -0 -n1 < /proc/self/environ', 'while read l; do echo $l; done < .env',
+    'sort .env', 'cut -c1- .env', 'jq . .env', 'yq . secrets.yaml', 'diff .env /dev/null', 'dd if=.env',
+    'perl -ne print .env', 'git show HEAD:.env', 'source .env; echo $X',
+    'export', 'export -p', 'declare -x', 'typeset -x', 'jq -n env', 'printenv DB_DSN',
+    'timeout 5 env', 'nice env', 'xargs printenv </dev/null', 'watch env', 'sudo env', 'doas env', 'xargs env </dev/null',
+    'sudo cat .env', 'timeout 5 cat .env', 'bash -c "cat .env"', 'docker exec c cat /app/.env', 'ssh h "cat ~/.ssh/id_rsa"',
+    'python3 -c "import os;print(os.environ)"', 'node -e "console.log(process.env)"',
+    'cat $HOME/.ssh/id_rsa', 'cat ${HOME}/.ssh/id_rsa', 'cat "$HOME/.ssh/id_rsa"',
+    'podman inspect c', 'docker-compose config', 'docker compose -f compose.yaml config',
+    'ssh host "cat .env"', 'kubectl exec pod -- cat /var/run/secrets/x', 'docker exec c cat /run/secrets/db',
+    'kubectl --context dev config view --raw', 'gh auth status --show-token',
+];
+
+const opaqueStores = [
+    '.config/gh/hosts.yml', '.microsoft/usersecrets/id/secrets.json', '.nuget/NuGet/NuGet.Config', '.m2/settings.xml',
+    '.config/gcloud/credentials.db', '.config/op/config', '.config/hub',
+];
+
+const unsafeReadShapes = [
+    'for f in a.md .env; do cat "$f"; done', 'for f in *.md; do cat "$f"; done',
+    'for f in a.md link.md; do cat "$f"; done', 'for f in a.md hard.md; do cat "$f"; done',
+    'for f in a.md .ssh/id_rsa; do cat "$f"; done', 'for f in a.md; do cat "$f" .env; done',
+    'for f in a.md; do cat "$f" < .env; done', 'for f in a.md; do cat "$f" | xargs cat; done',
+    'for f in a.md; do cat "$f" | sed -n \'r .env\'; done', 'for f in a.md; do cat "$f" | jq -n env; done',
+    "git tag -l '*19.208.0*'; cat .env", "git tag -l '*19.208.0*'; cat $HOME/.ssh/id_rsa",
+    "git tag -l '*19.208.0*'; rg x Source --glob '*.json'", "git tag -l '*19.208.0*'; rg x Source --glob '*.cs' --glob '!*.md'",
+    "git tag -l '*19.208.0*'; grep -r --exclude '*.md' --include '*.cs' x Source",
+    "git tag -l '*19.208.0*'; rg -f .env Source", "git tag -l '*19.208.0*'; git grep foo -- '.env'",
+    "git tag -l '*19.208.0*'; git grep foo -- 'link.md'", "git tag -l '*19.208.0*'; find Source -exec cat .env {} +",
+    "git tag -l '*19.208.0*'; cat <(.env)", "git tag -l '*19.208.0*'; git diff --output=.env",
+    'for f in a.md; do cat "$f" | grep -r x; done', 'for f in a.md; do cat "$f" | grep -R x; done',
+    'for f in a.md; do cat "$f" | grep --recursive x; done', 'for f in a.md; do cat "$f" | rg x; done',
+    "git tag -l '*19.208.0*'; grep -r x < a.md", "git tag -l '*19.208.0*'; grep x 2<a.md",
+    "git tag -l '*19.208.0*'; grep -r -e x .", "git tag -l '*19.208.0*'; grep -e x -r somedir",
+    'for f in Source/Kernel; do grep -r somedir -e x "$f"; done',
+    'for f in Source/Kernel; do grep -r somedir --regexp=x "$f"; done',
+    'for f in Source/Kernel; do grep -r somedir -f a.md "$f"; done',
+    'for f in Source/Kernel; do rg -f .env "$f"; done',
+    "git tag -l '*x*'; cat /proc/1/task/1/environ", "git tag -l '*19.208.0*'; uniq a.md b.md",
+    ...opaqueStores.map(path => `for f in $HOME/${path}; do cat $f; done`),
+];
+
+function exemptionFixture(t: import('node:test').TestContext): string {
+    const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'cratis-secrets-exemptions-')));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    mkdirSync(join(cwd, 'Source', 'Kernel'), { recursive: true });
+    mkdirSync(join(cwd, 'Specs', 'for_ApplicationCredentials'), { recursive: true });
+    mkdirSync(join(cwd, '.ssh'));
+    for (const file of ['a.md', 'b.md', 'Source/notes.md', 'Source/MetricSet.cs', 'Source/Kernel/Thing.cs', 'Directory.Build.props', '.env', '.ssh/id_rsa', 'Source/credentials.json', 'somedir/.env', ...opaqueStores]) {
+        mkdirSync(dirname(join(cwd, file)), { recursive: true });
+        writeFileSync(join(cwd, file), 'synthetic fixture\n');
+    }
+    symlinkSync('.env', join(cwd, 'link.md'));
+    linkSync(join(cwd, '.env'), join(cwd, 'hard.md'));
+    for (const args of [['init', '--quiet'], ['add', '--', 'a.md', 'link.md', '.env', 'Source/MetricSet.cs']]) {
+        const result = spawnSync('git', args, { cwd, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr);
+    }
+    return cwd;
+}
+
+test('known read-only shapes may clear an ambiguous denial', t => {
+    const cwd = exemptionFixture(t);
+    assertVerdicts(safeReadShapes.map(command => [ALLOW, command]), {}, { cwd });
+});
+
+test('confirmed baseline denials and unsafe neighbors remain blocked', t => {
+    const cwd = exemptionFixture(t);
+    assertVerdicts([...reviewedReads, ...unsafeReadShapes].map(command => [BLOCK, command]), { HOME: cwd }, { cwd });
+    assertVerdicts([[BLOCK, "git tag -l '*19.208.0*'; grep -i a --regexp=x"], [BLOCK, "git tag -l '*19.208.0*'; grep a.md --regexp='x'"]], { POSIXLY_CORRECT: '1' }, { cwd });
+    const large = runGuard(`cat .env # ${'x'.repeat(1_100_000)}`, {}, cwd);
+    assert.equal(large.code, 2, large.stderr);
+});
+
+test('Git grep checks credential paths in initialized submodules', t => {
+    const cwd = exemptionFixture(t);
+    const origin = join(cwd, 'submodule-origin');
+    mkdirSync(origin);
+    writeFileSync(join(origin, 'tracked.key'), 'synthetic fixture\n');
+    const git = (directory: string, ...args: string[]): void => {
+        const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: directory, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr);
+    };
+    git(origin, 'init', '--quiet');
+    git(origin, 'add', '--force', '--', 'tracked.key');
+    git(origin, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgSign=false', 'commit', '--quiet', '-m', 'Add synthetic file');
+    git(cwd, '-c', 'protocol.file.allow=always', 'submodule', 'add', '--quiet', origin, 'vendor');
+    git(cwd, 'config', 'submodule.recurse', 'true');
+    assertVerdicts([[BLOCK, "git grep -e . -- '*.k*'"], [BLOCK, "git tag -l '*19.208.0*'; git grep -e . -- '*.k*'"]], {}, { cwd });
+});
+
+test('exemption startup failure cannot clear a baseline denial', t => {
+    const cwd = exemptionFixture(t);
+    const stubs = join(cwd, 'stubs');
+    mkdirSync(stubs);
+    writeFileSync(join(stubs, 'node'), '#!/bin/sh\nprintf "/tmp\\n"\nexit 1\n', { mode: 0o755 });
+    assertVerdicts([[BLOCK, "git tag -l '*19.208.0*'"], [BLOCK, 'cat .env']], { PATH: `${stubs}:${process.env.PATH}` }, { cwd });
+});
 
 function runGuard(command: string, env: NodeJS.ProcessEnv = {}, cwd = repositoryRoot): { verdict: string; code: number | null; stderr: string; stdout: string } {
     const result = spawnSync('bash', [guard], {

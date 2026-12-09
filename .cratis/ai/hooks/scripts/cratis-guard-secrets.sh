@@ -238,6 +238,7 @@ run_parser() {
     # The parser exceeds Linux's per-argument limit. Feed its source on a separate descriptor.
     GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_TOKEN_DIRECTORY_PROGRAM="$token_directory_program" \
         GS_COMMAND="$command_text" GS_CWD="$command_cwd" GS_CWD_FALLBACK="${command_cwd:-$PWD}" GS_GLOB_SAFE="$glob_shell_safe" \
+        GS_EXEMPTION_PATHS="${1:-}" \
         LC_ALL=C awk -f /dev/fd/3 </dev/null 3<<'AWK'
 function report(what, alt) {
     if (what in seen) return
@@ -2837,6 +2838,14 @@ BEGIN {
     ninterp = split(".env|env .env.local|name .env.production|name .envrc|name id_rsa|name id_ed25519|name id_ecdsa|name id_dsa|name .netrc|name .npmrc|name .pgpass|name .pypirc|name .git-credentials|name kubeconfig|name .kube/|path .aws/|path .docker/|path credentials|word credential|word secrets.yaml|name secrets.yml|name /environ|name run/secrets|path .pem|suffix .key|ext .p12|ext .pfx|ext .jks|ext .keystore|ext .kdbx|ext", INTERP_SPEC, " ")
     for (i = 1; i <= ninterp; i++) { split(INTERP_SPEC[i], L, "|"); INTERP[i] = L[1]; INTERP_KIND[i] = L[2] }
     nstem = split(".env .pem .key .p12 .pfx .jks .keystore .kdbx id_rsa id_ed25519 id_ecdsa id_dsa .netrc .npmrc .pgpass .pypirc .git-credentials .kube/ kubeconfig credentials credential secrets.yaml secrets.yml .docker/ /environ run/secrets", STEM, " ")
+    # Separate path-only query used by the exemption layer. The baseline command classifier is unchanged.
+    if (ENVIRON["GS_EXEMPTION_PATHS"] != "") {
+        count = split(ENVIRON["GS_EXEMPTION_PATHS"], paths, "\n")
+        ncd = 1; CWD[1] = ENVIRON["GS_CWD"]
+        for (i = 1; i <= count; i++) if (paths[i] !~ /^\// || sensitive_path(paths[i]) != "") exit 1
+        print "safe"
+        exit
+    }
     CMD = ENVIRON["GS_COMMAND"]
     for (pass = 1; pass <= 2; pass++) {
         delete queue; delete QUEUE_DIR; delete QUEUE_COUNT; delete QUEUE_LINK; delete QUEUE_LINKS; queued = 0; qi = 0; delete seen; reports = ""
@@ -2863,6 +2872,26 @@ AWK
 
 findings="$(run_parser)" || parser_failed
 [ -n "$findings" ] || exit 0
+
+# Never reconsider a parser failure or a positive credential finding. Only the baseline's
+# ambiguous file/pattern findings can be exempted, with an independent proof of the reads.
+exempt_read() {
+    local reason paths checked
+    [ -n "$command_cwd" ] && [ "$glob_shell_safe" = 1 ] || return 1
+    while IFS=$'\t' read -r reason _; do
+        case "$reason" in
+            'the command names a protected file ('*') and is not a single literal read'|\
+            *' has an unresolved file name that may name a protected file'|\
+            *' of a glob that may match '*' prints credentials') ;;
+            *) return 1 ;;
+        esac
+    done <<<"$findings"
+    paths="$(NODE_OPTIONS='' NODE_PATH='' node "$(dirname "${BASH_SOURCE[0]}")/cratis-guard-secrets-exemptions.mjs" "$command_cwd" <<<"$command_text" 2>/dev/null)" || return 1
+    [ -n "$paths" ] || return 1
+    checked="$(run_parser "$paths" 2>/dev/null)" || return 1
+    [ "$checked" = safe ]
+}
+if exempt_read; then exit 0; fi
 
 {
     while IFS=$'\t' read -r what alternative; do
