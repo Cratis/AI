@@ -220,7 +220,7 @@ if [ -z "$command_cwd" ]; then
     probe=${probe//[\'\"\\]/}
     probe_lower="$(printf '%s' "$probe" | tr '[:upper:]' '[:lower:]')" || parser_failed
     case "$probe_lower" in
-        *kubectl*|*printenv*|*env*|*docker*|*podman*|*"gh "*|*vault*|*pulumi*|*show-secret*|*aws*|*"az "*|*gcloud*|*kubeconfig*|*.kube*|\
+        *kubectl*|*printenv*|*env*|*docker*|*podman*|*nerdctl*|*"gh "*|*vault*|*pulumi*|*show-secret*|*aws*|*"az "*|*gcloud*|*kubeconfig*|*.kube*|\
         *sh*|*extglob*|*set*|*emulate*|*'-o'*|*'+o'*|*globignore*|*export*|*declare*|*id_rsa*|*id_ed25519*|*id_ecdsa*|*id_dsa*|*.pem*|*.key*|*.p12*|*.pfx*|*.jks*|*.kdbx*|*token*|*.netrc*|*.npmrc*|\
         *credential*|*.pgpass*|*pypirc*|*secrets*|*oc*|*grep*|*rg*|*ag*|*find*|*tar*|*cp*|*rsync*|*zip*|*diff*|*cd*) ;;
         *) case "$command_text" in
@@ -1141,9 +1141,29 @@ function interpreter_hit(body,    t, k, stem, from, p, before, after, kind) {
 function interpreter_name(b) {
     return b ~ /^(node(js)?|deno|bun|python[0-9.]*|ruby|perl|php|lua|osascript|pwsh|powershell|dotnet|java|jshell|rscript|tclsh|julia|groovy|tsx|ts-node|bash|sh|zsh|dash|ksh)$/
 }
+# Match only direct printing forms, not arbitrary uses of the environment object.
+function ruby_environment_each(code,    k, params, key, value) {
+    if (!sub(/^ENV[.]each[[:space:]]*([{]|do[[:space:]]+)[[:space:]]*[|]/, "", code)) return 0
+    k = index(code, "|"); if (!k) return 0
+    params = substr(code, 1, k - 1); gsub(/[[:space:]]/, "", params)
+    if (params !~ /^[a-zA-Z_][a-zA-Z0-9_]*(,[a-zA-Z_][a-zA-Z0-9_]*)?$/) return 0
+    key = params; sub(/,.*/, "", key)
+    value = params; sub(/.*,/, "", value)
+    code = substr(code, k + 1)
+    if (!sub(/^[[:space:]]*(p|pp|puts|print)([[:space:]]+[(]?|[(])[[:space:]]*/, "", code)) return 0
+    return code ~ ("^(" key "[[:space:]]*,[[:space:]]*)?" value "[[:space:]]*([)};]|end|$)") ||
+        code ~ ("^\"([^\"\\\\]|\\\\.)*#[{][[:space:]]*" value "[[:space:]]*[}]")
+}
+function interpreter_environment_dump(b, code,    env, end) {
+    sub(/^[[:space:]]+/, "", code)
+    end = "[[:blank:]]*([;#\n]|$)"
+    if (b == "perl") return code ~ ("^(print|say)([[:space:]]+(for[[:space:]]+)?%ENV|[[:space:]]*[(][[:space:]]*%ENV[[:space:]]*[)])" end)
+    env = "ENV([.]to_h)?"
+    return code ~ ("^(p|pp|puts|print)([[:space:]]+" env "|[[:space:]]*[(][[:space:]]*" env "[[:space:]]*[)])" end) || ruby_environment_each(code)
+}
 # Inspect only the executable selected after shell wrappers; later script operands are data, not flags.
 # Unknown startup switches fail closed when vocabulary is present rather than guessing their arity.
-function interpreter_invocation(A, s, n, b,    k, option) {
+function interpreter_invocation(A, s, n, b,    k, option, code) {
     if (nheredoc > 0) { hd_interp = 1; INLINE = 1 }
     if (b ~ /^(bash|sh|zsh|dash|ksh)$/) return
     for (k = s + 1; k <= n; k++) {
@@ -1152,6 +1172,11 @@ function interpreter_invocation(A, s, n, b,    k, option) {
         if (b ~ /^node(js)?$/ && option == "--test") continue
         if (b == "deno" && option == "eval") { INLINE = 1; return }
         if (b ~ /^(pwsh|powershell)$/ && option ~ /^-(c|command)$/) { INLINE = 1; return }
+        if (b == "perl" && A[k] ~ /^-[eE]/ || b == "ruby" && A[k] ~ /^-e/) {
+            code = length(A[k]) > 2 ? substr(A[k], 3) : A[k + 1]
+            if (interpreter_environment_dump(b, code))
+                report(b " one-liner prints the process environment, including credentials", "print only the one non-credential variable you need, e.g. printenv HOME")
+        }
         if (b ~ /^python/ && option ~ /^-c/ || b == "php" && option ~ /^-r/ ||
             b ~ /^(node(js)?|bun|ruby|perl|lua|osascript|tsx|ts-node)$/ && option ~ /^-[ep]/ ||
             b ~ /^(node(js)?|bun|tsx|ts-node)$/ && option ~ /^--(eval|print)(=|$)/) { INLINE = 1; return }
@@ -1499,7 +1524,7 @@ function sensitive_path(w, non_token_file,    l, b, mount, normalized, k) {
         b ~ /secrets\.ya?ml([.]|$)/) return "a credentials file"
     if (l ~ /\.docker\/config\.json$/) return "the Docker registry credentials"
     if (l ~ /(^|\/)(\.ssh|\.aws)\/?$/) return "a credential directory"
-    if (l ~ /\/proc\/[^\/]*\/environ$/) return "a process environment"
+    if (l ~ /\/proc\/[^\/]*\/environ$/ || l ~ /\/proc\/(self|[0-9]+)\/task\/([0-9]+|[*\004])\/environ$/) return "a process environment"
     for (k = 1; k <= ncd; k++) {
         normalized = tolower(absolute_path(w, cwd_at(k)))
         for (mount in SECRET_MOUNT) if (l == mount || index(l, mount "/") == 1 || normalized == mount || index(normalized, mount "/") == 1) return "mounted secrets"
@@ -2167,13 +2192,16 @@ function fmt_leaks(f) {
     f = tolower(f)
     return f ~ /env|json|\.args/ || f ~ /[{][{] *\.? *[}][}]/ || f ~ /\.config *[}][}]/
 }
-function dock(A, s, n,    off, sub1, nxt, insp, k, listing) {
+function dock(A, s, n,    off, sub1, nxt, insp, k, listing, engine) {
     kparse(A, s + 1, n, "Hceuwlpfv")
     off = (P[1] == "compose") ? 1 : 0
     sub1 = P[1 + off]; nxt = P[2 + off]
-    insp = (sub1 == "inspect") || ((sub1 == "container" || sub1 == "image" || sub1 == "service") && nxt == "inspect")
+    engine = base(A[s]) == "nerdctl" ? "nerdctl" : "docker"
+    if (engine == "nerdctl") insp = (P[1] == "inspect")
+    else insp = (sub1 == "inspect") || ((sub1 == "container" || sub1 == "image" || sub1 == "service") && nxt == "inspect")
     if (insp && (fmtval == "" || fmt_leaks(fmtval)))
-        report("docker inspect prints the container environment, including credentials", "docker inspect --format " SQ "{{.State.Status}}" SQ " (or {{.Config.Image}}, {{.NetworkSettings.IPAddress}}), docker ps, or docker logs")
+        report(engine " inspect prints the container environment, including credentials", engine " inspect --format " SQ "{{.State.Status}}" SQ " (or {{.Config.Image}}, {{.NetworkSettings.IPAddress}}), " engine " ps, or " engine " logs")
+    if (engine == "nerdctl") return
     if (off && sub1 == "config") {
         for (k = s + 1; k <= n; k++) if (A[k] ~ /^(--services|--volumes|--profiles|--images|--networks|--quiet|-q)$/) listing = 1
         if (!listing) report("docker compose config prints the resolved environment, including credentials", "docker compose config --services, or read the compose file and name the variables instead of printing their values")
@@ -2699,7 +2727,22 @@ function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec,
         if (w == "secrets.json") report("git " subcommand " of a credentials file prints credentials", "name only non-credential source files; list filenames with git ls-files")
     }
 }
-function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
+function env_command_start(A, s, n, unwrap,    w, dir) {
+    while (s <= n) {
+        w = A[s]
+        if (is_assign(w)) { if (unwrap && protected_config(w)) config_report(); s++ }
+        else if (w ~ /^[0-9]*[<>]/) s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1
+        else if (w == "-C" || w == "--chdir" || w ~ /^(--chdir=|-C.)/) {
+            if (w == "-C" || w == "--chdir") { dir = A[s + 1]; s += 2 }
+            else { dir = substr(w, w ~ /^--chdir=/ ? 9 : 3); s++ }
+            if (unwrap) { WRAP_DIR[++nwrap] = dir; note_link_wrap(dir) }
+        } else if (w == "-u" || w == "-S" || w == "--unset" || w == "--split-string") s += 2
+        else if (substr(w, 1, 1) == "-") s++
+        else break
+    }
+    return s
+}
+function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_only) {
     # Preserve decoded evidence before search-pattern, Git-path and source/template exemptions.
     for (k = s; k <= n; k++) if (interpreter_hit(A[k]) != "") INLINE_HIT = 1
     nrt = 0; nwrap = 0; delete REDIRECT_TOKENS; delete ROFF; first = s
@@ -2715,20 +2758,16 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
         if (b == "nice" || b == "watch") { s = skipopts(A, s + 1, n, "n"); continue }
         if (b == "nohup" || b == "time" || b == "exec" || b == "setsid") { s = skipopts(A, s + 1, n, ""); continue }
         if (b == "rtk") { s++; if (s <= n && base(A[s]) == "proxy") s++; continue }
+        # These wrappers add only the no-command/no-name environment dump checks.
+        if (b == "stdbuf") {
+            k = skipopts(A, s + 1, n, "ioe")
+            if (base(A[k]) ~ /^(env|printenv)$/) { dump_only = 1; s = k; continue }
+        }
+        if (b == "busybox" && A[s + 1] ~ /^(env|printenv)$/) { dump_only = 1; s++; continue }
         if (b == "env") {
-            s++
-            while (s <= n) {
-                w = A[s]
-                if (is_assign(w)) { if (protected_config(w)) config_report(); s++ }
-                else if (w ~ /^[0-9]*[<>]/) s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1
-                else if (w == "-C" || w == "--chdir") { WRAP_DIR[++nwrap] = A[s + 1]; note_link_wrap(A[s + 1]); s += 2 }
-                else if (w ~ /^--chdir=/) { WRAP_DIR[++nwrap] = substr(w, 9); note_link_wrap(substr(w, 9)); s++ }
-                else if (w ~ /^-C./) { WRAP_DIR[++nwrap] = substr(w, 3); note_link_wrap(substr(w, 3)); s++ }
-                else if (w == "-u" || w == "-S" || w == "--unset" || w == "--split-string") s += 2
-                else if (substr(w, 1, 1) == "-") s++
-                else break
-            }
+            s = env_command_start(A, s + 1, n, !dump_only)
             if (s > n) { report("env with no command prints the whole environment, including credentials (env | ... is blocked too)", "printenv NAME for one variable that is not a credential, or [ -n \"${NAME:-}\" ] && echo set to test that a variable exists"); return }
+            if (dump_only) return
             continue
         }
         break
@@ -2758,7 +2797,7 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
     if (b == "bash" || b == "sh" || b == "zsh" || b == "dash" || b == "ksh") { if (pipe_input || (cwd_depth > 0 && PIPE_SCOPE[cwd_depth])) read_pending_find(); shell_invocation(A, s, n); return }
     if (b == "eval") { p = ""; for (k = s + 1; k <= n; k++) p = p " " A[k]; enqueue(p); return }
     if (b == "kubectl" || b == "oc") return kube(A, s, n)
-    if (b == "docker" || b == "podman") return dock(A, s, n)
+    if (b == "docker" || b == "podman" || b == "nerdctl") return dock(A, s, n)
     if (b == "docker-compose") { delete T; T[1] = "docker"; T[2] = "compose"; for (k = s + 1; k <= n; k++) T[k - s + 2] = A[k]; return dock(T, 1, n - s + 2) }
     if (b == "gh") return gh(A, s, n)
     if (b == "vault") return vault(A, s, n)
@@ -2787,7 +2826,7 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
         for (k = s + 1; k <= n; k++) {
             if (substr(A[k], 1, 1) == "-") continue
             names++
-            if (tolower(A[k]) ~ /token|secret|key|pass|pwd|credential|auth|cert|conn|dsn/) report("printenv " A[k] " prints a credential", "[ -n \"${" A[k] ":-}\" ] && echo set, which confirms it exists without printing it")
+            if (!dump_only && tolower(A[k]) ~ /token|secret|key|pass|pwd|credential|auth|cert|conn|dsn/) report("printenv " A[k] " prints a credential", "[ -n \"${" A[k] ":-}\" ] && echo set, which confirms it exists without printing it")
         }
         if (names == 0) report("printenv with no variable name prints the whole environment, including credentials", "printenv with the one non-credential variable you need, e.g. printenv HOME")
         return
@@ -2799,9 +2838,16 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first) {
         return
     }
     if (b == "declare" || b == "typeset") {
-        names = 0; p = 0
-        for (k = s + 1; k <= n; k++) { if (A[k] ~ /^-[a-zA-Z]*[px][a-zA-Z]*$/) p = 1; else if (substr(A[k], 1, 1) != "-") names++ }
-        if (p && names == 0) report(b " -p/-x with no variable name prints the whole environment, including credentials", "printenv with the one non-credential variable you need")
+        p = 0
+        for (k = s + 1; k <= n; k++) {
+            w = A[k]
+            if (w == "--" && k == n) break
+            # Names (including assignments), function listings and names-only +flags do not dump values.
+            if (w !~ /^-[aAgiIlnprtux]+$/) return
+            if (w ~ /[px]/) p = 1
+        }
+        if (p) report(b " -p/-x with no variable name prints the whole environment, including credentials", "printenv with the one non-credential variable you need")
+        else report(b " with no variable name lists variable values, including credentials", "printenv with the one non-credential variable you need")
         return
     }
     if (b ~ /^(cat|tac|nl|less|more|head|tail|bat|batcat|strings|xxd|od|hexdump|cut|sort|uniq|base64|wc|grep|egrep|fgrep|rg|ag|sed|awk|gawk|mawk|nawk|busybox|jq|yq|gojq|jaq)$/) {
@@ -2834,7 +2880,7 @@ BEGIN {
         mount = PROBE2[i]; sub(/\/[^\/]*$/, "", mount); SECRET_MOUNT[mount] = 1
     }
     nextension = split("pem key p12 pfx jks keystore kdbx kubeconfig env", EXT, " ")
-    ndispatch = split("cat tac nl less more head tail bat batcat strings xxd od hexdump cut sort uniq base64 wc dd cp mv ln rsync scp tar zip shopt set setopt unsetopt emulate grep egrep fgrep rg ag sed awk gawk mawk nawk busybox jq yq gojq jaq kubectl oc docker podman docker-compose gh vault aws az gcloud pulumi cratis printenv export declare typeset env bash sh zsh dash ksh eval", DN, " ")
+    ndispatch = split("cat tac nl less more head tail bat batcat strings xxd od hexdump cut sort uniq base64 wc dd cp mv ln rsync scp tar zip shopt set setopt unsetopt emulate grep egrep fgrep rg ag sed awk gawk mawk nawk busybox jq yq gojq jaq kubectl oc docker podman nerdctl docker-compose gh vault aws az gcloud pulumi cratis printenv export declare typeset env bash sh zsh dash ksh eval", DN, " ")
     ninterp = split(".env|env .env.local|name .env.production|name .envrc|name id_rsa|name id_ed25519|name id_ecdsa|name id_dsa|name .netrc|name .npmrc|name .pgpass|name .pypirc|name .git-credentials|name kubeconfig|name .kube/|path .aws/|path .docker/|path credentials|word credential|word secrets.yaml|name secrets.yml|name /environ|name run/secrets|path .pem|suffix .key|ext .p12|ext .pfx|ext .jks|ext .keystore|ext .kdbx|ext", INTERP_SPEC, " ")
     for (i = 1; i <= ninterp; i++) { split(INTERP_SPEC[i], L, "|"); INTERP[i] = L[1]; INTERP_KIND[i] = L[2] }
     nstem = split(".env .pem .key .p12 .pfx .jks .keystore .kdbx id_rsa id_ed25519 id_ecdsa id_dsa .netrc .npmrc .pgpass .pypirc .git-credentials .kube/ kubeconfig credentials credential secrets.yaml secrets.yml .docker/ /environ run/secrets", STEM, " ")
