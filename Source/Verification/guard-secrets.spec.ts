@@ -118,6 +118,7 @@ test('known read-only shapes may clear an ambiguous denial', t => {
 test('confirmed baseline denials and unsafe neighbors remain blocked', t => {
     const cwd = exemptionFixture(t);
     assertVerdicts([...reviewedReads, ...unsafeReadShapes].map(command => [BLOCK, command]), { HOME: cwd }, { cwd });
+    assertVerdicts([[BLOCK, "git tag -l '*19.208.0*'; grep -i a --regexp=x"], [BLOCK, "git tag -l '*19.208.0*'; grep a.md --regexp='x'"]], { POSIXLY_CORRECT: '1' }, { cwd });
     const large = runGuard(`cat .env # ${'x'.repeat(1_100_000)}`, {}, cwd);
     assert.equal(large.code, 2, large.stderr);
 });

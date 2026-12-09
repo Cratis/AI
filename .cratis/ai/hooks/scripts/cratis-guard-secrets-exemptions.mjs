@@ -120,7 +120,7 @@ function checkSearchFiles(files, { recurse, exclude, suffixes }, validatePath, p
 }
 
 function search(args, verb, validatePath, piped) {
-    if ((verb === 'rg' && process.env.RIPGREP_CONFIG_PATH) || (verb === 'grep' && process.env.GREP_OPTIONS)) decline();
+    if ((verb === 'rg' && process.env.RIPGREP_CONFIG_PATH) || (verb === 'grep' && (process.env.GREP_OPTIONS || process.env.POSIXLY_CORRECT !== undefined))) decline();
     const suffixes = [], files = [];
     let explicitPattern = false, options = true, recurse = verb === 'rg', exclude = false;
     const shortFlags = verb === 'grep' ? /^-[inFwvEchrR]+$/ : /^-[inFwvch]+$/;
