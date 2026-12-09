@@ -71,7 +71,7 @@ If systems reference extensions, run `screenplay restore <root>` before standalo
 - an assistant should propose changes that a person reviews byte for byte before anything is written, or
 - declaration identities must survive renames and moves, which only the server's `.screenplay/identities.json` tracks.
 
-Of the MCP tool calls, only `apply` and `recover-workspace` write files. Require explicit client approval for either; server startup has separate filesystem effects.
+`apply` and `recover-workspace` are the only writing tools. Apply reviewed changes on request; get separate approval for recovery. Startup has separate filesystem effects.
 
 ## Connect an MCP server
 
@@ -116,7 +116,7 @@ The `visualize-model` board is listed only when the server was built with the bo
 
    Proceed only on a successful proposal. `SourceParseFailed` returns located diagnostics and no proposal.
 3. With the returned `proposalId`, page `read-proposal` with `view: "changes"`. For each changed document with an `afterPath`, call it with `view: "after"` and that `documentId`. Follow `result.content.nextOffset`, decode each `result.content.bytesBase64` chunk, and concatenate the decoded bytes in order. Review those bytes and the `diagnostics` and `executable-diagnostics` views. With read-only access, return the proposal and stop.
-4. Only with the owner's explicit approval of the reviewed change, call `apply` with `proposalId`, `expectedRevision` and `expectedCatalogRevision` from the original base. A stale revision means reopen and propose again; never substitute fresh revisions into an old proposal.
+4. When the user's request covers the reviewed change, call `apply` with `proposalId`, `expectedRevision` and `expectedCatalogRevision` from the original base. A stale revision means reopen and propose again; never substitute fresh revisions into an old proposal.
 5. Reopen, then call `read-workspace` with the reopened `revision` as `expectedRevision`. The document inventory lists `application.play`; `screenplay <root>` compiles it. Put each later declaration in one owning document, such as `Watering/scheduling.play`, restating its module and feature headers for folder compilation.
 
 Opening another root, or reopening the same one, discards outstanding proposals. Re-read revisions before proposing again.

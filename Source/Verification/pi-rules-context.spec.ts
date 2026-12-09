@@ -86,6 +86,23 @@ function appendedPrompt(prompt: string, project: string, omitGeneral = false): s
     return `${prompt}\n\n${contents.join('\n\n')}`;
 }
 
+for (const [profile, includesDelivery] of [
+    ['cratis/engineering/core', true],
+    ['cratis/application/csharp-react', false],
+] as const) {
+    test(`managed Pi loads the autonomy default for ${profile}`, async () => {
+        await withFixture(async ({ project }) => {
+            writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify({ profiles: [profile] }));
+            const rules = universalRules(project);
+            const prompt = rules.map(rule => rule.content).join('\n\n');
+            assert.match(prompt, /\bact\b[^.\n]*\bend to end\b/i);
+            assert.match(prompt, /\bmissing answers?\b[^.\n]*\bonly\b[^.\n]*\beffect\b[^.\n]*\bcontinue\b/i);
+            assert.match(prompt, /^Done:[^\n]*\bdelivered\b[^\n]*\btier gates\b/m);
+            assert.equal(rules.some(rule => rule.name === 'local-verification-and-delivery.md'), includesDelivery);
+        });
+    });
+}
+
 function assertLoaded(loaded: Awaited<ReturnType<typeof loadFixture>>, path: string, content: string): void {
     assert.deepEqual(loaded.options.contextFiles, [{ path, content }]);
     assert.ok(loaded.systemPrompt.includes(content));

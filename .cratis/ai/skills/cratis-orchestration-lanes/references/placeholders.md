@@ -29,7 +29,7 @@ brief may override, within the bounds shown.
 | Blocked-report threshold | 20 minutes waiting | 5 to 60 minutes |
 | Review round cap | 3 per work item, owned by `cratis-engineering-review-rounds` | Lower only; never raise |
 | Targeted-check time box | 120 seconds | Up to the build or test phase time box; a silent command is diagnosed, not given more time |
-| Build or test phase time box | 300 seconds | Up to 600 seconds; longer needs the operator's explicit approval |
+| Build or test phase time box | 300 seconds | Above 600 seconds, explain why and proceed if the user requested the suite; otherwise ask |
 | Detach threshold for long work | 600 seconds | At most 600 seconds; work beyond it runs detached and reports through a completion notification |
 | Work root | The main checkout's `.ai-work` | Must be that folder or a folder inside it, given as an absolute path |
 

@@ -103,9 +103,10 @@ reported as release-baseline warnings (`STAGE-BASELINE-001` to `004`) that never
 4. **Review the plan** with [review the render plan](references/review-render-plan.md). Exit `6` means changes are pending,
    `0` that the destination is current, `5` a refusal; a refusal is not an empty plan. Never reach for
    `--force` to get past edited or colliding files.
-5. **Publish with approval.** Get approval for the checked writes and removals, then repeat the exact
-   command without `--check`. If inputs or destination changed, check again first. Compare the result
-   with the approved plan, including deletions, then rerun the check: it must exit `0`.
+5. **Publish when requested.** If the request asked for the render and the checked plan has only expected
+   writes, repeat the exact command without `--check`. Ask first if it removes files, overwrites hand-edited
+   files or exceeds the request. If inputs or destination changed, check again first. Compare the result
+   with the checked plan, including deletions, then rerun the check: it must exit `0`.
 6. **Reconcile the whole delivered slice.** Account for every modeled contract and scenario against
    generated code and executable specs. Read diagnostics and gap reports even after exit `0`; record
    the requirement, missing behavior, owner and unmet check. See [the reconciliation checklist](references/review-render-plan.md).

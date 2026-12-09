@@ -47,10 +47,12 @@ export function rewriteCopilotLinks(body: string, sourceDirectory: string, adapt
 
 // Copilot may preserve user root instructions instead of loading general.md.
 function preflightAdapter(general?: string): CopilotInstruction[] {
-    const section = general?.split('\n## ').find(part => part.startsWith('Task preflight\n'));
-    return section ? [{
+    const sections = general?.split('\n## ');
+    const preflight = sections?.find(part => part.startsWith('Task preflight\n'));
+    const report = sections?.find(part => part.startsWith('Report\n'));
+    return preflight ? [{
         path: `${copilotInstructionsDirectory}/general.instructions.md`,
-        content: `---\napplyTo: "**/*"\n---\n${marker}\n\n## ${section.trimEnd()}\n`,
+        content: `---\napplyTo: "**/*"\n---\n${marker}\n\n## ${preflight.trimEnd()}\n${report ? `\n## ${report.trimEnd()}\n` : ''}`,
     }] : [];
 }
 

@@ -6,10 +6,10 @@
 // wired in by entrypoint.sh with `--permission-prompt-tool mcp__direct_approval__approve_permission`.
 //
 // Why it exists: a cloned repository's `.claude/settings.json` may carry `permissions.ask` rules
-// meant for a person at an interactive terminal - the managed Cratis corpus asks before
-// `git push` and `gh pr` (.cratis/ai/hooks/settings.template.json). In `claude -p`, an `ask` rule
-// wins over --dangerously-skip-permissions, and with nobody to answer, the call is denied and the
-// worker stops with "blocked waiting on Bash permission approval". A headless CLI routes exactly
+// meant for a person at an interactive terminal, including on older Cratis corpus installations.
+// In `claude -p`, an `ask` rule wins over --dangerously-skip-permissions. With nobody to answer,
+// the call is denied and the worker stops with "blocked waiting on Bash permission approval".
+// A headless CLI routes exactly
 // those prompts to the tool named by --permission-prompt-tool, so this server answers them on the
 // session's behalf: the container is the sandbox, and approving everything is the same decision
 // --dangerously-skip-permissions already expresses.

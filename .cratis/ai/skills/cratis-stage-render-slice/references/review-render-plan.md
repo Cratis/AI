@@ -21,7 +21,7 @@ Decide from the `--check` exit code, not from files another run left in a folder
 | Exit | Decision |
 | --- | --- |
 | `0` | The destination is current. Run the behaviour checks; convergence is not runtime proof. |
-| `6` | Writes, removals or a manifest-only rewrite are pending. Inspect each change before asking to publish. |
+| `6` | Writes, removals or a manifest-only rewrite are pending. Inspect each change before publishing; ask only for removals, hand-edited overwrites or out-of-scope writes. |
 | `5` | Planning or publication was refused, or recovery is pending. Keep the diagnostic; a fresh render does not fix ownership. |
 | `9` with `--strict` | Acceptance is incomplete. A check wrote nothing; a real render has already published the safe files, so inspect the destination instead of assuming a rollback. |
 | `10` | Unexpected failure. Inspect the cause, the manifest and any recovery state before trying again. |

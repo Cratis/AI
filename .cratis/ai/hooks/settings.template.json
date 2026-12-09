@@ -78,6 +78,6 @@
     ]
   },
   "permissions": {
-    "ask": ["Bash(git push *)", "Bash(gh pr *)"]
+    "ask": ["Bash(git push --force*)", "Bash(git push -f*)", "Bash(git push *--force*)", "Bash(git push * -f*)"]
   }
 }

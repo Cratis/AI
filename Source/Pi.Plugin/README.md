@@ -13,7 +13,8 @@ skills. It also loads packaged rules, path guidance, the Cratis MCP bridge and
 the Cratis guard and quality hooks. When no `.cratis/ai.json` exists, it exposes the complete
 packaged skill set. It therefore gives Pi the complete single-harness Cratis
 experience without requiring the Cratis CLI. It ships no agents, prompt
-templates or delegation tool.
+templates or delegation tool. Corpus v8 removed the `subagent` extension;
+Pi delegation requires a separate extension such as `@tintinweb/pi-subagents`.
 
 The managed CLI path remains the choice when one repository must configure and
 synchronize several harnesses. It writes the resolved corpus to `.cratis/ai`,
@@ -55,6 +56,12 @@ Selecting any profile that also reaches Screenplay without going through an appl
 profile (including `cratis/screenplay`, `cratis/modeling/screenplay-stage`,
 `cratis/full/*` or `cratis`), or configuring `mcpServers.screenplay.root` in
 `.cratis/ai.json`, keeps startup failures visible as errors.
+
+By default, `screenplay_apply` requires confirmation and refuses to run without a
+UI. To let Pi apply a reviewed proposal covered by the user's request without
+prompting, including in headless sessions, start Pi with
+`CRATIS_SCREENPLAY_APPLY=allow`. `screenplay_recover_workspace` still requires
+separate interactive confirmation and never runs headless.
 
 ## Path guidance
 

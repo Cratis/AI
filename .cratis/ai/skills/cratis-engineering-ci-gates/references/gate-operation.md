@@ -16,8 +16,8 @@
 ## Phase execution
 
 - Budget targeted checks around 120 seconds and build/test phases around 300 seconds;
-  explain any longer budget first, and obtain explicit approval before a phase exceeds
-  600 seconds. Do not blindly retry or repeat passing tests on unchanged inputs without
+  explain any longer budget first. Above 600 seconds, proceed if the user requested
+  the suite; otherwise ask. Do not blindly retry or repeat passing tests on unchanged inputs without
   a flaky-test hypothesis or required matrix.
 - Separate status/fetch from builds, Debug from Release, each test project, and frontend
   lint/compile/test/build. Do not combine these into an opaque command with a large

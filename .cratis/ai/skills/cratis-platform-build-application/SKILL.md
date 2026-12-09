@@ -104,10 +104,10 @@ weaken a gate.
 
 ## Acceptance and approval
 
-Accepting a model or plan is not permission to execute. Ask separately before rendering or publishing
-(`cratis render` without `--check`, or with `--force`), applying model edits, starting a builder that
-commits or pushes, changing Studio or Direct, repairing a running store, changing MCP configuration, or
-sending captured evidence to a model provider (`cratis prologue interpret` without `--no-llm`).
+Accepting a model or plan isn't execution approval. A direct request to render, apply, build or publish
+authorizes that effect. Ask before unnamed effects (builder commits or pushes, Studio or Direct changes,
+running-store repairs), `--force` over edited files, MCP configuration changes or sending captures to a
+model provider (`cratis prologue interpret` without `--no-llm`).
 
 Each check proves only its own thing: `cratis screenplay validate` that the model compiles; model
 specifications in the reference evaluator that the model behaves; `cratis screenplay conform` that the
@@ -210,7 +210,7 @@ One line each; commands and options are in [the CLI map](references/cli-map.md),
 - **`screenplay baseline check` / `admit`** — CI gate on released event revisions / release-job record of what shipped.
 - **`extension restore`** — restore the extension packages a model uses; `--locked` in CI.
 - **`cratis run` / `stop`** — try a model in a disposable sandbox; never proof of the application.
-- **`cratis render`** — C#-only; plan with `--check`, publish with approval, `--scope` to coexist with hand-written slices.
+- **`cratis render`** — C#-only; plan with `--check`, then publish when requested; use `--scope` to coexist with hand-written slices.
 - **`cratis build`** — connect and approval, init a kit, run or once at a level, status, an always-on service, kit validate; see Build with a builder in [the CLI map](references/cli-map.md).
 - **`screenplay generate` / `conform` / `view`** — C#-only model recovery, structural comparison, browser view.
 - **`screenplay conform-namespace`** — compare the model with what a Chronicle namespace observed; any SDK.
