@@ -9,8 +9,8 @@ using Cratis.Monads;
 namespace Cratis.AI.Configuration.Seeding;
 
 /// <summary>
-/// Command for adding the OpenAI provider a startup seed describes, under an identity derived from
-/// the seed's name rather than a fresh one.
+/// Command run only through <see cref="AISeeder"/> to add the OpenAI provider a startup seed describes,
+/// under an identity derived from the seed's name rather than a fresh one.
 /// </summary>
 /// <remarks>
 /// <see cref="Providers.Adding.AddOpenAIProvider"/> opens a new provider stream on every call, which
@@ -24,7 +24,8 @@ namespace Cratis.AI.Configuration.Seeding;
 /// <param name="Id">The provider's identity, derived from the seed name.</param>
 /// <param name="Name">The provider's display name.</param>
 /// <param name="ApiKey">The API key, protected at rest by its type.</param>
-[Command]
+// In-process seeding command: intentionally not [Command] so Arc never maps it to HTTP or proxies (#1384).
+#pragma warning disable ARC0002
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record AddSeededOpenAIProvider(AIProviderId Id, AIProviderName Name, AIProviderApiKey ApiKey) : ICanProvideEventSourceId
 {
@@ -52,6 +53,7 @@ public record AddSeededOpenAIProvider(AIProviderId Id, AIProviderName Name, AIPr
         return Result<IEnumerable<object>, ValidationResult>.Success([new OpenAIProviderAdded(Name, ApiKey, MaxConcurrentJobs.NotSet)]);
     }
 }
+#pragma warning restore ARC0002
 
 /// <summary>
 /// Represents the validator for the <see cref="AddSeededOpenAIProvider"/> command.

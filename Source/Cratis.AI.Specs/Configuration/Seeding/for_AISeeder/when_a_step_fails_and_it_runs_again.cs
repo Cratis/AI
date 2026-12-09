@@ -20,7 +20,7 @@ public class when_a_step_fails_and_it_runs_again : Specification
         pipeline.Execute(Arg.Any<object>()).Returns(CommandResult.Error(CorrelationId.New(), "refused"));
         var requests = new HttpRequestContextAccessor();
         var services = new ServiceCollection()
-            .AddSingleton(pipeline)
+            .AddSingleton(new StartupSeedCommandPipeline(pipeline))
             .AddSingleton<IHttpRequestContextAccessor>(requests)
             .AddSingleton<ISystemExecution>(new SystemExecution(new CurrentPrincipalAccessor(requests)))
             .AddLogging()

@@ -11,7 +11,7 @@ using Cratis.Monads;
 namespace Cratis.AI.Configuration.Seeding;
 
 /// <summary>
-/// Command for giving a seeded provider its tier models, only while it has none.
+/// Command run only through <see cref="AISeeder"/> to give a seeded provider its tier models, only while it has none.
 /// </summary>
 /// <remarks>
 /// <see cref="SetAIProviderTierModels"/> replaces the whole table, which is right for an administrator
@@ -23,7 +23,8 @@ namespace Cratis.AI.Configuration.Seeding;
 /// </remarks>
 /// <param name="Provider">The provider to set the models on.</param>
 /// <param name="Models">The models to set.</param>
-[Command]
+// In-process seeding command: intentionally not [Command] so Arc never maps it to HTTP or proxies (#1384).
+#pragma warning disable ARC0002
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record SeedAIProviderTierModels(AIProviderId Provider, TierModels Models)
 {
@@ -47,6 +48,7 @@ public record SeedAIProviderTierModels(AIProviderId Provider, TierModels Models)
         return Result<IEnumerable<object>, ValidationResult>.Success([new AIProviderTierModelsSet(Models)]);
     }
 }
+#pragma warning restore ARC0002
 
 /// <summary>
 /// Records that a provider's tier models were set at least once, whatever they were set to - read from

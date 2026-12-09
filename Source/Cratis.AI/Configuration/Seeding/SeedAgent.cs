@@ -26,7 +26,7 @@ namespace Cratis.AI.Configuration.Seeding;
 public record SeededAgentPresence(AgentId Id, AgentName Name);
 
 /// <summary>
-/// Command for connecting a purpose to a seeded provider, only while the purpose has no agent.
+/// Command run only through <see cref="AISeeder"/> to connect a purpose to a seeded provider, only while the purpose has no agent.
 /// </summary>
 /// <remarks>
 /// <see cref="ConfigureAgent"/> overwrites the agent, which would put back what an administrator
@@ -38,7 +38,8 @@ public record SeededAgentPresence(AgentId Id, AgentName Name);
 /// <param name="Description">What the agent does, in a sentence.</param>
 /// <param name="Tier">The capability tier the agent asks for.</param>
 /// <param name="ProviderId">The provider the agent runs on.</param>
-[Command]
+// In-process seeding command: intentionally not [Command] so Arc never maps it to HTTP or proxies (#1384).
+#pragma warning disable ARC0002
 [Authorize(Policy = AIManagementPolicy.Name)]
 public record SeedAgent(LanguageModelPurpose Purpose, AgentName Name, AgentDescription Description, ModelTier Tier, AIProviderId ProviderId) : ICanProvideEventSourceId
 {
@@ -66,6 +67,7 @@ public record SeedAgent(LanguageModelPurpose Purpose, AgentName Name, AgentDescr
             [new AgentRoleConfigured(Purpose, Name, Description, Tier, Harness.Pi, Effort.High), new AgentAssignedToProvider(ProviderId)]);
     }
 }
+#pragma warning restore ARC0002
 
 /// <summary>
 /// Represents the validator for the <see cref="SeedAgent"/> command.

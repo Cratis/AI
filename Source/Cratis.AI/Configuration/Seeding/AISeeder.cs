@@ -57,7 +57,7 @@ public class AISeeder(
             services.GetRequiredService<ISystemExecution>(),
             services.GetRequiredService<IHttpRequestContextAccessor>());
         using var seedingScope = StartupSeedingScope.Begin();
-        var seeding = ActivatorUtilities.CreateInstance<AISeeding>(services);
+        var seeding = ActivatorUtilities.CreateInstance<AISeeding>(services, services.GetRequiredService<StartupSeedCommandPipeline>().Pipeline);
         var complete = true;
         foreach (var seed in seeds)
         {
