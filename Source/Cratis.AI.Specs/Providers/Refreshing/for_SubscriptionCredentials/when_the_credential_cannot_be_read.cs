@@ -14,10 +14,10 @@ public class when_the_credential_cannot_be_read : given.all_dependencies
 {
     AIProviderApiKey? _result;
 
-    async Task Because() => _result = await _credentials.EnsureCurrent(_provider, """{"type":"oauth","access":"at""");
+    async Task Because() => _result = await EnsureCurrent("""{"type":"oauth","access":"at""");
 
     [Fact] void should_not_hand_back_a_credential() => _result.ShouldBeNull();
     [Fact] void should_not_exchange_anything() => _tokens.DidNotReceive().Refresh(Arg.Any<OpenAISubscriptionCredential>(), Arg.Any<CancellationToken>());
-    [Fact] void should_not_record_a_rotation() => _commandPipeline.DidNotReceive().Execute(Arg.Any<RecordRefreshedOpenAISubscription>());
+    [Fact] void should_not_record_a_rotation() => _published.ShouldBeEmpty();
     [Fact] void should_raise_an_alert() => _alerts.Received(1).Raise(Arg.Any<AIAlert>());
 }

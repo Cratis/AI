@@ -37,7 +37,7 @@ public class when_running_startup_seeds : Specification
         var requests = new HttpRequestContextAccessor();
         var system = new SystemExecution(new CurrentPrincipalAccessor(requests));
         await using var services = new ServiceCollection()
-            .AddSingleton(pipeline)
+            .AddSingleton(new StartupSeedCommandPipeline(pipeline))
             .AddSingleton<IHttpRequestContextAccessor>(requests)
             .AddSingleton<ISystemExecution>(system)
             .AddLogging()

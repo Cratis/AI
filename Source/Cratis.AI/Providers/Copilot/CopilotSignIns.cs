@@ -1,7 +1,6 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-using Cratis.AI.Common;
 using Cratis.AI.Providers.SigningIn;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
@@ -56,6 +55,9 @@ public class CopilotSignIns(
     /// <inheritdoc/>
     public async Task<CopilotSignInStarted?> Begin(AIProviderId provider)
     {
+        var target = new SignInRecordingTarget(options.Value.EventStore, tenants.Current);
+        var store = await target.GetEventStore(client);
+        var opening = await SignInOpening.Capture(store, provider);
         var authorization = await tokens.Begin();
         if (authorization is null)
         {
@@ -64,25 +66,26 @@ public class CopilotSignIns(
 
         logger.SignInStarted(provider);
 
-        // Detached deliberately - see the class remarks. Exceptions are caught inside rather than
-        // left to fault an unobserved task.
-        var target = new SignInRecordingTarget(options.Value.EventStore, tenants.Current);
+        CopilotSignInStarted started = new(authorization.UserCode, authorization.VerificationUrl, authorization.ExpiresAt);
+        var attempt = new SignInAttempt(store, provider, opening, started, new CopilotSignInCompleted(), reason => new CopilotSignInFailed(reason));
         using (ExecutionContext.SuppressFlow())
         {
-            _ = Task.Run(() => WaitForAuthorization(provider, authorization, target));
+            _ = Task.Run(() => WaitForAuthorization(provider, authorization, attempt));
         }
 
-        return new(authorization.UserCode, authorization.VerificationUrl, authorization.ExpiresAt);
+        return started;
     }
 
-    async Task WaitForAuthorization(AIProviderId provider, CopilotDeviceAuthorization authorization, SignInRecordingTarget target)
+    async Task WaitForAuthorization(AIProviderId provider, CopilotDeviceAuthorization authorization, SignInAttempt attempt)
     {
         try
         {
-            var interval = TimeSpan.FromSeconds(authorization.IntervalSeconds);
+            if (!await attempt.WaitForStart(authorization.ExpiresAt))
+            {
+                return;
+            }
 
-            // The first wait also lets the command's own CopilotSignInStarted event land before
-            // anything could try to end the sign-in it describes.
+            var interval = TimeSpan.FromSeconds(authorization.IntervalSeconds);
             while (DateTimeOffset.UtcNow < authorization.ExpiresAt)
             {
                 await Task.Delay(interval);
@@ -98,7 +101,7 @@ public class CopilotSignIns(
 
                 if (result.Credential is { } credential)
                 {
-                    await CompleteSignIn(target, provider, credential);
+                    await Complete(provider, attempt, credential);
                     return;
                 }
 
@@ -111,79 +114,34 @@ public class CopilotSignIns(
                 // here rather than left to expire, so the reason reaches the person while they are
                 // still looking at the row that shows it.
                 logger.SignInRefused(provider, result.Failure);
-                await Record(target, new EndCopilotSignIn(provider, false, result.Failure));
+                await attempt.Fail(result.Failure);
                 return;
             }
 
             logger.SignInExpired(provider);
-            await Record(target, new EndCopilotSignIn(provider, false, "Nobody authorized the sign-in before the code expired. Start another one."));
+            await attempt.Fail("Nobody authorized the sign-in before the code expired. Start another one.");
         }
         catch (Exception exception)
         {
             logger.SignInFailed(provider, exception);
-            await Record(target, new EndCopilotSignIn(provider, false, "The sign-in could not be completed. Start another one."));
-        }
-    }
-
-    /// <summary>
-    /// Records the credential and marks the sign-in complete only after the credential is recorded.
-    /// </summary>
-    /// <param name="target">The destination captured before the sign-in task detached.</param>
-    /// <param name="provider">The provider being signed in.</param>
-    /// <param name="credential">The credential returned by GitHub.</param>
-    /// <returns>A task that represents the recording attempt.</returns>
-    internal async Task CompleteSignIn(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
-    {
-        try
-        {
-            if (await RecordCredential(target, provider, credential) &&
-                await Record(target, new EndCopilotSignIn(provider, true, string.Empty)))
+            try
             {
-                logger.SignInCompleted(provider);
+                // A lost reply can mean the completion committed. Fail checks the attempt again.
+                await attempt.Fail("The sign-in could not be completed. Start another one.");
+            }
+            catch (Exception recordingException)
+            {
+                logger.SignInFailed(provider, recordingException);
             }
         }
-        catch (Exception)
-        {
-            // The append may have committed. Do not turn an unknown outcome into another sign-in fact.
-            logger.CommandNotSuccessful(nameof(CompleteSignIn), nameof(WaitForAuthorization), "The sign-in recording outcome is unknown");
-        }
     }
 
-    async Task<bool> RecordCredential(SignInRecordingTarget target, AIProviderId provider, AIProviderApiKey credential)
+    async Task Complete(AIProviderId provider, SignInAttempt attempt, AIProviderApiKey credential)
     {
-        var store = await target.GetEventStore(client);
-        var current = await store.ReadModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)provider);
-        var result = new ReconfigureCopilotProvider(provider, credential).Handle(current);
-        if (result.TryGetResult(out var connected))
+        if (await attempt.Complete(current => new ReconfigureCopilotProvider(provider, credential).Handle(current).TryGetResult(out var connected) ? [connected] : null))
         {
-            var appended = await store.EventLog.Append((EventSourceId)provider, connected);
-            return Report(appended.ToCommandResult(), nameof(ReconfigureCopilotProvider));
+            logger.SignInCompleted(provider);
         }
-
-        if (result.TryGetError(out var error))
-        {
-            logger.CommandNotSuccessful(nameof(ReconfigureCopilotProvider), nameof(WaitForAuthorization), error.Message);
-        }
-
-        // Without an attempt identity, a refusal cannot safely end whichever sign-in is pending now.
-        return false;
-    }
-
-    async Task<bool> Record(SignInRecordingTarget target, EndCopilotSignIn command)
-    {
-        var store = await target.GetEventStore(client);
-        var result = await store.EventLog.Append(command.GetEventSourceId(), command.Handle());
-        return Report(result.ToCommandResult(), nameof(EndCopilotSignIn));
-    }
-
-    bool Report(CommandResult result, string command)
-    {
-        if (!result.IsSuccess)
-        {
-            logger.CommandNotSuccessful(command, nameof(WaitForAuthorization), result.Describe());
-        }
-
-        return result.IsSuccess;
     }
 }
 

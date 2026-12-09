@@ -16,11 +16,11 @@ public class when_the_credential_has_plenty_of_life : given.all_dependencies
 
     AIProviderApiKey? _result;
 
-    async Task Because() => _result = await _credentials.EnsureCurrent(_provider, _stored);
+    async Task Because() => _result = await EnsureCurrent(_stored);
 
     [Fact] void should_hand_back_the_stored_credential() => _result.ShouldEqual(_stored);
     [Fact] void should_not_exchange_anything() => _tokens.DidNotReceive().Refresh(Arg.Any<OpenAISubscriptionCredential>(), Arg.Any<CancellationToken>());
-    [Fact] void should_not_record_a_rotation() => _commandPipeline.DidNotReceive().Execute(Arg.Any<RecordRefreshedOpenAISubscription>());
+    [Fact] void should_not_record_a_rotation() => _published.ShouldBeEmpty();
 
     // Nothing went wrong, so nothing may page anybody - an alert that fires on the happy path is an
     // alert people learn to ignore.

@@ -21,6 +21,9 @@ stale provider after a pool, or the reverse. A "cleared" agent has no explicit a
 change records the stored assignment only - routing and refusal policy for an agent with no
 assignment is unchanged.
 
+The startup seeding commands run only on the server through `AISeeder` and have no HTTP routes or
+client proxies.
+
 `SeedAgent` now records `AgentRoleConfigured` then `AgentAssignedToProvider`, and still records
 nothing when the purpose already has an agent. Its passive presence reads both the legacy and the
 new role events, so a cleared agent is not reseeded.
