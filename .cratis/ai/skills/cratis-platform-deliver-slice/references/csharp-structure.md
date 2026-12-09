@@ -116,8 +116,8 @@ public record PermitIssued(string Plate);
 | Secret field | `[NotAudited]` on the property (positional record: `[property: NotAudited]`) or the whole command keeps its value out of the causation recorded with every appended event; personal data takes Chronicle's `[PII]` instead (`cratis-fundamentals-name-value` where installed) |
 | Refusal from the decision | Return `Result<TEvent, ValidationResult>` with `ValidationResult.Error("...")`; an empty return is not a refusal |
 | Event type | `[EventType]`; its id is the record's name unless given, so renaming a stored event changes its identity (`cratis-chronicle-evolve-event` where installed) |
-| Input validation | `CommandValidator<T>` with FluentValidation rules, or validation attributes (`cratis-arc-validate-command`) |
-| Rule over stored state | Inject the read model into `Handle` or the validator; read protection is on by default (`cratis-chronicle-protect-decision`) |
+| Input validation | Dependency-free `CommandValidator<T>` with built-in FluentValidation rules, or validation attributes (`cratis-arc-validate-command`) |
+| Rule over stored state | Take the read model as a `Handle` parameter and return the refusal; acquire or combine data in `Provide` first when needed. Read protection is on by default (`cratis-chronicle-protect-decision`) |
 | Uniqueness | `[property: Unique("Name")]` on the event, or an `IConstraint` (`cratis-chronicle-constrain-append`) |
 | Authorization | `[Roles("...")]` or `[Authorize(Policy = "...")]` on the command (`cratis-arc-authorize-request` where installed) |
 | Command operation | Return an `ICommandOperation` with `Execute` and `Compensate` from `Handle` (`cratis-arc-declare-operation` where installed) |

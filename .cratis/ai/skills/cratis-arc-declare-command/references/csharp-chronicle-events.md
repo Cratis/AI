@@ -101,7 +101,7 @@ Queries never use this resolution. A query argument is bound by name, and Chroni
 
 ## Refuse without recording
 
-A business rule decided in `Handle` returns `Result<TEvent, ValidationResult>` (`Cratis.Monads`, `Cratis.Arc.Validation`): the event, or a failure. Never return a nullable event or an empty collection, since returning no events does not fail the command, and do not move a decision that needs loaded state into a validator class.
+A business rule decided in `Handle` returns `Result<TEvent, ValidationResult>` (`Cratis.Monads`, `Cratis.Arc.Validation`): the event, or a failure. Never return a nullable event or an empty collection, since returning no events does not fail the command, and keep a decision that needs loaded state out of a validator class: take the read model as a `Handle` parameter, or acquire it in `Provide`.
 
 A single `ValidationResult` is the business refusal; give it error severity when the return also carries an operation, where a result below the command's blocking severity does not refuse (an unauthorized `AuthorizationResult` refuses as unauthorized). An error DTO as the other `Result` alternative is response data: the command succeeds, and events already pending in its transaction commit.
 
@@ -116,7 +116,7 @@ public record WithdrawFunds(AccountId AccountId, Amount Amount)
 }
 ```
 
-Put a rule that should give feedback before submission in a validator instead. Reading state to decide needs the decision guard: `cratis-chronicle-protect-decision` skill.
+Input rules (presence, format, range) go in a dependency-free validator. A validator over a read model is an opt-in early-feedback hint that guards nothing; repeat the rule here. Under read protection `On`, the read-model parameter is enrolled in the unit of work, so a concurrent append refuses the command: `cratis-chronicle-protect-decision` skill.
 
 ## Events for another event source
 

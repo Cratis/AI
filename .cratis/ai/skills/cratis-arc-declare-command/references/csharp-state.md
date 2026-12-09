@@ -3,7 +3,7 @@
 
 ## Current state as a parameter
 
-A read model whose storage integration can load it by key may be a parameter of the validator constructor, `Provide` or `Handle`; Arc loads it once per command by the command key and shares the instance.
+A read model whose storage integration can load it by key may be a parameter of `Provide` or `Handle`, where state-dependent rules refuse; Arc loads it once per command by the command key and shares the instance. A validator constructor may also take it, only as an opt-in early-feedback hint (see `cratis-arc-validate-command`).
 
 ```csharp
 using System.ComponentModel.DataAnnotations;

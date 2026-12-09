@@ -46,14 +46,8 @@ On a model-bound command, annotations behave as follows:
 
 ## Request-scoped checks
 
-Inject application services through the discoverable validator constructor, not static fields. In the constructor, for example:
+A validator takes no constructor dependencies: it holds input rules only, so it stays cheap on every validate-only request and the proxy generator can project its built-in rules to the client. A check that needs a service, such as whether a slot is available, is a decision on state: acquire the answer in `Provide()` or ask the service in `Handle()`, and return the refusal there (see "Where each kind of check belongs" in the C# validation reference). A service outage is not evidence that a slot is taken: don't catch dependency faults and turn them into a refusal. A successful availability check alone does not reserve anything.
 
-```csharp
-RuleFor(x => x.Slot).MustAsync(async (_, slot, context, cancellation) =>
-    await slots.IsAvailable(context.GetTenant(), slot, cancellation))
-    .WithMessage("Choose an available slot")
-    .WithState(new { code = "slotTaken" })
-    .WithSeverity(ValidationResultSeverity.Error);
-```
+A rule can still use the request context that Arc supplies to the rule callback.
 
-Use `context.GetCausedBy()` for the operation's causing identity and `context.IsSystem()` for the trusted system actor. These accessors, including `GetTenant()`, need a live Arc operation snapshot. Calling one outside Arc's command or query pipeline, such as from a validator that MVC model validation runs for a controller body type, refuses the request as unauthorized, whatever severity the caller allows. For request-provided values use `context.ValuesAs<RoutingInputs>()`, `context.Values().region`, or `context.ProvidedValues()` for the typed values container. Outside the pipeline provided values are absent. A service outage is not evidence that a slot is taken: don't catch dependency faults and turn them into a failed predicate. A successful availability check alone does not reserve anything.
+Use `context.GetCausedBy()` for the operation's causing identity and `context.IsSystem()` for the trusted system actor. These accessors, including `GetTenant()`, need a live Arc operation snapshot. Calling one outside Arc's command or query pipeline, such as from a validator that MVC model validation runs for a controller body type, refuses the request as unauthorized, whatever severity the caller allows. For request-provided values use `context.ValuesAs<RoutingInputs>()`, `context.Values().region`, or `context.ProvidedValues()` for the typed values container. Outside the pipeline provided values are absent.

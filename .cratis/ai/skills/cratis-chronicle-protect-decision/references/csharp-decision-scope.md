@@ -25,13 +25,13 @@ The full pattern, other routes and failures are in the `cratis-arc-declare-comma
 
 ## Validators outside On
 
-Prefer `On` with convention-discovered transient validators: there a validator takes a plain read-model parameter and no provider setup is needed.
+Prefer `On`, with the state rule in `Handle` on a plain read-model parameter: no provider setup is needed and the read is guarded. A validator that takes a read model is only an opt-in early-feedback hint.
 
 Outside `On` (`Off` or `Measure`), a `[ProtectedDecision]` command by default runs a discoverable validator only when it has exactly one public parameterless constructor. A validator whose constructor takes anything, including a plain read model, `DecisionRead<T>` or a service, or that has more than one public constructor, is refused with `DiscoverableValidatorRefusedInProtectedDecision`. The plain model is not the cause and swapping it for another dependency does not help; a factory or instance registered for the validator, in the host or in a spec, does not change the refusal either. Choose in this order:
 
 1. Keep the validator input-only (parameterless) and move the state check into `Handle` on a `DecisionRead<T>` parameter.
-2. Move the command to `On` and take the plain model in the validator constructor.
-3. Only when the validator itself must read state outside `On`, opt into certified construction, described next.
+2. Move the command to `On` and take the plain model in `Handle`.
+3. Only when the validator itself must read state for early feedback outside `On`, opt into certified construction, described next.
 
 With certified construction the validator takes `DecisionRead<T>` or `IDecisionReads` rather than plain models or raw store readers. This opt-in path requires untrimmed JIT; it does not support trimmed JIT or NativeAOT. After `AddCratisArc`, install `Cratis.Arc.DependencyInjection.ProtectedDecisionServiceProviderFactory` as the host's actual DI factory; pass `ServiceProviderOptions` if you want provider validation because host defaults do not carry over. Execute in a native child scope or let the pipeline open one. An opaque or forwarding provider cannot prove ownership.
 

@@ -9,7 +9,7 @@
 - Reuse a value rule
 - Where each kind of check belongs
 - Severity
-- Read models as validator inputs
+- Read models as decision inputs
 - Dates and malformed input
 - Result details
 - Not supported in this SDK
@@ -36,20 +36,20 @@ Derive from `CommandValidator<T>`, never FluentValidation's `AbstractValidator<T
 
 The execute pipeline applies blocking validation before `Handle`. A separate `/validate` request can provide early feedback, but is not needed to enforce the rule. For a one-off wiring check, execute the command with an empty destination. Expect `IsValid` and `IsSuccess` to be false, `ValidationResults` to identify `destination`, and no event to be appended. With `Aster`, expect success and one delivery.
 
-Refuse with a message → request the decision model in the validator. Need the state to build the event → take it as a `Handle` parameter. An eligible Chronicle decision read guards the append only under **effective `On`**. Resolve the command first: `[Unprotected]` forces `Off`; otherwise use its read-protection declaration, then the assembly's, then `Off`. Projects importing `Cratis.Arc.Chronicle` build properties default the unset `CratisReadProtection` to `On`. Cap the resolved mode at `Cratis:Arc:ReadProtection:MaximumMode`; consult `ReadProtection:MaximumMode` only if the namespaced key is absent. In a committed-path test, advance the protected state after validation but before append. Expect a concurrency refusal and no event from the stale decision; a passing validator test alone cannot prove that guard.
+A validator holds input rules only: presence, format, range and cross-field input, with no dependencies. Prefer the built-in rules (`NotNull`, `NotEmpty`, `Length`, `Matches`): the proxy generator projects them to the client, while a `Must` rule runs only on the server. A rule that depends on stored state is a decision: take the read model as a `Handle` parameter and return the refusal, or acquire and combine data in `Provide` first (see "Where each kind of check belongs"). An eligible Chronicle decision read guards the append only under **effective `On`**. Resolve the command first: `[Unprotected]` forces `Off`; otherwise use its read-protection declaration, then the assembly's, then `Off`. Projects importing `Cratis.Arc.Chronicle` build properties default the unset `CratisReadProtection` to `On`. Cap the resolved mode at `Cratis:Arc:ReadProtection:MaximumMode`; consult `ReadProtection:MaximumMode` only if the namespaced key is absent. In a committed-path test, advance the protected state after the read but before append. Expect a concurrency refusal and no event from the stale decision.
 
-For a relationship rule, take the related model as a typed validator constructor parameter (for example, `[LookUpBy(nameof(CancelReservation.ReservationId))] Reservation? reservation`, from `Cratis.Arc.Commands`). Check both existence and the relationship to the entity being changed. Nullable allows an absent instance; it doesn't turn an invalid key into a valid one. For a committed spec of this relationship rule, supply an existing reservation belonging to a different shipment: the command must still be rejected.
+For a relationship rule, take the related model as a typed `Handle` parameter (for example, `[LookUpBy(nameof(CancelReservation.ReservationId))] Reservation? reservation`, from `Cratis.Arc.Commands`) and refuse in `Handle`. Check both existence and the relationship to the entity being changed. Nullable allows an absent instance; it doesn't turn an invalid key into a valid one. For a committed spec of this relationship rule, supply an existing reservation belonging to a different shipment: the command must still be rejected.
 
 ## Specify the rule
 
-Give every rule a direct spec: construct the validator, passing any read-model state its constructor takes, and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). These helpers always validate as a command, so they cannot reach a `WhenQuery` or `IsQuery()` branch: for that, build a `ValidationContext<T>`, call `SetQuery()` on it (from `Cratis.Arc.Validation`) and pass it to `Validate` or `ValidateAsync`. No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior` (where installed). Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a validator never built because the spec did not seed the read model its constructor takes.
+Give every rule a direct spec: construct the validator (it takes no dependencies) and assert with `ShouldAccept` / `ShouldReject` from `Cratis.Arc.Testing.Validation` (`ShouldAcceptAsync` / `ShouldRejectAsync` when the validator has `MustAsync` rules). These helpers always validate as a command, so they cannot reach a `WhenQuery` or `IsQuery()` branch: for that, build a `ValidationContext<T>`, call `SetQuery()` on it (from `Cratis.Arc.Validation`) and pass it to `Validate` or `ValidateAsync`. No pipeline, discovery or dependency resolution runs, so a failure points at the rule; see `cratis-specifications-isolate-behavior` (where installed). Add a `CommandScenario<TCommand>` pipeline spec only where wiring matters, such as discovery, authorization, read-model resolution, read protection or append constraints; see `cratis-specifications-exercise-backend`. There, assert the refusal with `ShouldHaveValidationErrors()` or `ShouldHaveValidationErrorBecauseOf(reason)`, not `ShouldNotBeSuccessful()` alone: that also passes for an exception, or for a decision whose read model the spec did not seed. Test a state rule through `Handle` with the read model as an argument, or through the pipeline when read protection or resolution matters.
 
 ## Avoid
 
 - Do not throw from `Handle` for a missing field; attach the rule to that field.
 - Do not register a validator per rule. Add operation-specific rules to the existing validator.
 - Do not invent command members: `CommandContext` has `AuthorizedPrincipal`, not `User`. Read host identity from `ICurrentPrincipalAccessor`, and use `IHttpContextAccessor` only for ASP.NET data. Express a refusal as `ValidationResult.Error` or a typed event, not `CommandResult.Forbidden()` or a `CommandResult` returned from `Handle`.
-- Do not substitute a database lookup for a protected model parameter. For uniqueness across writers use an append constraint.
+- Do not give a validator constructor dependencies for a state rule; the rule belongs in `Handle` or `Provide`. Do not substitute a database lookup for a protected model parameter. For uniqueness across writers use an append constraint.
 - Declare exactly one discovered validator per command, concept or model type, and put all rules for that type in it. A second one for the same type makes validator discovery throw, which stops an ASP.NET Core host at start-up, and it fails proxy generation.
 - A plain `AbstractValidator<T>` for a command is worse than unused. When the command has no discovered validator the proxy generator still reads the plain one, so the generated client can enforce any of its rules the generator supports, while the server runs none of them.
 - Give a validator exactly one public constructor. With several, Arc constructs the validator through the public constructor with the most parameters, under read protection `On` as well; outside `On` your own registration supplies the instance instead. Do not depend on that choice: stricter protected activation outside `On` refuses a validator that has more than one public constructor.
@@ -73,10 +73,11 @@ To require a nonempty value wherever `DestinationCode` is itself validated, put 
 
 | Check | Place |
 | --- | --- |
-| Shape of the input | Rule on the field in the validator |
-| Business refusal from a read model the provider loads | Validator that takes the decision model |
-| Acquiring data from a service | `Provide()` on the command, which may itself refuse with `Result<T, ValidationResult>` |
+| Input: presence, format, range, cross-field input | Rule on the field in the validator, no dependencies; built-in rules reach the client |
+| Business refusal from state a read model holds | `Handle()` taking the read model as a parameter and returning `Result<TEvent, ValidationResult>` |
+| Acquiring or combining data the decision needs (read models and services, including a service called with data taken from a read model) | `Provide()` on the command, which may itself refuse with `Result<T, ValidationResult>` |
 | The decision on acquired data | `Handle()` taking the provided value as a parameter and returning `Result<T, ValidationResult>` |
+| Early feedback on state before submission (opt-in hint) | Validator that takes a read model; see "Read models as decision inputs" |
 | "Are you sure?" before a risky but permitted change | Validator rule with `.WithSeverity(Severity.Warning)` |
 | An answer that must still hold at append | Eligible Chronicle read model parameter with effective protection `On` |
 | An invariant of the store, such as uniqueness | Append constraint |
@@ -87,7 +88,7 @@ Exception mappers are discovered. Return `false` for any exception you don't own
 
 A test that calls `Handle()` directly proves none of these guards; execute through the pipeline.
 
-When a service lookup feeds the decision, keep loading and deciding apart instead of doing both in a validator. `Provide` matches the lookup's own signature, synchronous when the service is:
+When a decision first needs data acquired or combined, keep loading and deciding apart. `Provide` reads read models and calls services, including a service called with data taken from a read model, and may refuse when something cannot be acquired. It matches the lookup's own signature, synchronous when the service is:
 
 ```csharp
 [Command]
@@ -105,7 +106,7 @@ public record ApproveClaim(ClaimId ClaimId, Amount Amount)
 }
 ```
 
-`Result<,>` is in `Cratis.Monads` and `ValidationResult` in `Cratis.Arc.Validation`. Return the `Result`, not a bare `ValidationResult` or a `CommandResult`. A validate-only request runs neither method, so a rule that must give feedback before submission belongs in the validator.
+`Result<,>` is in `Cratis.Monads` and `ValidationResult` in `Cratis.Arc.Validation`. Return the `Result`, not a bare `ValidationResult` or a `CommandResult`. A validate-only request runs neither method, so the refusal costs nothing there. Under read protection `On`, read-model parameters of `Provide` and `Handle` are enrolled in the command's unit of work, so a concurrent append between read and write refuses the command; a decision read is never cached across requests, so it reflects every event appended so far.
 
 ## Severity
 
@@ -131,13 +132,13 @@ For example, `await pipeline.Validate(command, allowedSeverity: ValidationResult
 
 MVC `[TreatWarningsAsErrors]` is a controller/action filter policy, not a model-bound command floor, and not a floor at all: a caller waives it by sending `X-Ignore-Warnings: true`. When a warning must never be waived, use a model-bound command with `[BlockOnValidationSeverity]`. Controller severity handling is in the `cratis-arc-declare-command` skill, `references/csharp-controller.md`.
 
-## Read models as validator inputs
+## Read models as decision inputs
 
-`[ReadModel]` marks a type; it does not load it. The provider that owns the type does: Chronicle, an EF Core `ReadOnlyDbContext` or MongoDB. Work out which one before debugging a missing instance, and tell apart no instance for a valid key, no provider for the type, and an invalid key. Declare the parameter non-nullable when the rule needs the state, so absence refuses; use a nullable parameter only when the rule handles absence. A missing or removed materialized projection or reducer (including a passive reducer) returns null. A never-created `[Passive]` projection instead returns a default-valued instance, so neither nullability path detects it. Project an explicit existence flag, such as `[SetValue<ShipmentCreated>(true)] bool Exists`, with one assignment per creation event, and check `Exists`. Renumbering an enum does not establish existence. `CommandScenario` returns null for unseeded IDs; also seed a default-valued instance and assert that the decision refuses it.
+`[ReadModel]` marks a type; it does not load it. The provider that owns the type does: Chronicle, an EF Core `ReadOnlyDbContext` or MongoDB. Work out which one before debugging a missing instance, and tell apart no instance for a valid key, no provider for the type, and an invalid key. Declare the `Handle` or `Provide` parameter non-nullable when the decision needs the state, so absence refuses; use a nullable parameter only when the decision handles absence. A missing or removed materialized projection or reducer (including a passive reducer) returns null. A never-created `[Passive]` projection instead returns a default-valued instance, so neither nullability path detects it. Project an explicit existence flag, such as `[SetValue<ShipmentCreated>(true)] bool Exists`, with one assignment per creation event, and check `Exists`. Renumbering an enum does not establish existence. `CommandScenario` returns null for unseeded IDs; also seed a default-valued instance and assert that the decision refuses it.
 
-Attach a state rule to the member the user chose, usually the key: `RuleFor(c => c.LedgerId).Must(_ => balance.Balance > 0)` reports `ledgerId` although it checks the model.
+Attach the refusal to the member the user chose, usually the key: `ValidationResult.Error("The ledger is empty.", [nameof(LedgerId)])` reports `ledgerId` although it checks the model.
 
-Let Arc construct the validator: discovery registers it as transient. Do not add your own scoped, singleton, factory or instance registration for it; under read protection `On` such a validator is refused and the command fails.
+A validator over a read model is an opt-in early-feedback hint, for forms that enable `autoServerValidate`. On every validate-only request it runs as a detached, unguarded, full up-to-date read (under read protection `On`, a replay of all the key's events) that protects nothing; validate followed by execute is two reads. Choose it only when feedback before submission is worth that cost, and repeat the rule in `Handle`, because only the `Handle` read is guarded. Let Arc construct such a validator: discovery registers it as transient. Do not add your own scoped, singleton, factory or instance registration for it; under read protection `On` such a validator is refused and the command fails. Keep one public constructor, and in its spec construct it with the read-model state it takes.
 
 For explicitly protected validators outside `On`, use the "Validators outside On" guidance in `cratis-chronicle-protect-decision` (in `cratis/chronicle`).
 
@@ -149,12 +150,12 @@ Authorization takes precedence in the response, so a caller refused by authoriza
 
 ## Result details
 
-FluentValidation failures normally carry `ValidationResultReason.Rule`. Where an operation explicitly returns an Arc result, for example `ValidationResult.Error("Choose an available slot", ["slot"], state: new { retryable = true }, reason: ValidationResultReason.Rule, reasonDetail: "slotTaken")`, `Information` and `Warning` take the same arguments. Do not use a handler result to implement a pre-handler rule. Handle `malformedRequest`, `validatorFailed`, `dependencyUnavailable`, `frameworkFailure`, `concurrencyViolation` and `constraintViolation` separately from authored rules; retain a fallback for unknown reasons. Do not expose sensitive state or branch on message text.
+FluentValidation failures normally carry `ValidationResultReason.Rule`. Where an operation explicitly returns an Arc result, for example `ValidationResult.Error("Choose an available slot", ["slot"], state: new { retryable = true }, reason: ValidationResultReason.Rule, reasonDetail: "slotTaken")`, `Information` and `Warning` take the same arguments. Return a state-dependent refusal from `Handle` or `Provide`; keep the validator for input rules. Handle `malformedRequest`, `validatorFailed`, `dependencyUnavailable`, `frameworkFailure`, `concurrencyViolation` and `constraintViolation` separately from authored rules; retain a fallback for unknown reasons. Do not expose sensitive state or branch on message text.
 
 - An append constraint refusal arrives as an `Error` with reason `constraintViolation` and the constraint's name in `reasonDetail`; declaring and naming constraints is in the `cratis-chronicle-constrain-append` skill, `references/csharp.md`.
 - A missing required read model is reported with reason `dependencyUnavailable`. Under effective read protection `On`, a missing protected one is reported with reason `rule` instead, like an authored rule. Do not rely on the reason to recognize a missing instance: when the caller must be told, take the parameter as nullable and write the existence rule yourself.
 - FluentValidation's `WithErrorCode` does not reach the caller. Use `WithState` for a machine-readable code on a validator rule, and `reasonDetail` on a `ValidationResult` you return yourself.
-- `Handle()` refuses by returning a `ValidationResult` value. Do not return an array or sequence of them: each returned value is recognized on its own, so separate `ValidationResult` values in a tuple are each reported and merged, while a collection is not recognized as a refusal and may instead end up as ordinary response data or clash with another returned value. Put several findings in the validator. Return types are in the `cratis-arc-declare-command` skill, `references/csharp-return.md`, "What `Handle` may return".
+- `Handle()` refuses by returning a `ValidationResult` value. Do not return an array or sequence of them: each returned value is recognized on its own, so separate `ValidationResult` values in a tuple are each reported and merged, while a collection is not recognized as a refusal and may instead end up as ordinary response data or clash with another returned value. Put several input findings in the validator; a decision returns one refusal. Return types are in the `cratis-arc-declare-command` skill, `references/csharp-return.md`, "What `Handle` may return".
 
 ## Not supported in this SDK
 
