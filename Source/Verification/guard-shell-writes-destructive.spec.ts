@@ -13,10 +13,10 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import registerCratisHooks from '../../.cratis/ai/harnesses/pi/extensions/cratis-hooks/index.ts';
 
 const guard = resolve(import.meta.dirname, '../../.cratis/ai/hooks/scripts/cratis-guard-shell-writes.sh');
-type Row = { command: string; cwd: 'root' | 'sub'; expect: 'block' | 'allow'; why: string; piGuard?: 'secrets'; standaloneOnly?: boolean };
+type Row = { command: string; cwd: 'root' | 'sub'; expect: 'block' | 'allow'; why: string; standaloneOnly?: boolean };
 const rows: Row[] = [];
-function add(expect: Row['expect'], commands: string[], why: string, cwd: Row['cwd'] = 'root', piGuard?: Row['piGuard'], options: Pick<Row, 'standaloneOnly'> = {}) {
-    rows.push(...commands.map(command => ({ command, cwd, expect, why, piGuard, ...options })));
+function add(expect: Row['expect'], commands: string[], why: string, cwd: Row['cwd'] = 'root', options: Pick<Row, 'standaloneOnly'> = {}) {
+    rows.push(...commands.map(command => ({ command, cwd, expect, why, ...options })));
 }
 function cross(wrappers: ((command: string) => string)[], cores: string[], expect: Row['expect']) {
     for (const wrapper of wrappers) add(expect, cores.map(wrapper), 'verb-first wrapper scan');
@@ -60,7 +60,7 @@ add('block', [
     'echo $(rm -rf .)', 'echo `rm -rf .`', 'echo x > .', 'echo x >| .', 'echo x &> .', 'echo x 2> .',
     "'rm' -rf .", '\\rm -rf .', '/bin/rm -rf .', "sh -c 'rm \"$1\"' _ .",
 ], 'ancestor, expansion, git, context and redirect regressions');
-add('block', ['mv "$OLDPWD" /tmp/d'], 'unresolved move source', 'root', 'secrets');
+add('block', ['mv "$OLDPWD" /tmp/d'], 'unresolved move source');
 add('allow', [
     'rm -rf ./Source/Foo/bin/', 'mv Source/Foo/bin /tmp/build-destination', 'find . -print', 'git status', 'echo "$PWD"',
     'cratis ai init', 'cratis ai update', 'cratis ai restore', 'dotnet format .', 'docker build -t x .', 'npx prettier --write .',
@@ -75,13 +75,12 @@ add('allow', [
     'bash -c "echo ready"', `sh -c 'echo "$1"' _ 'rm -rf .'`, 'sh script.sh rm -rf .', 'setsid npm run rm -- .', 'git -c alias.c=clean status', 'eval echo ready', '(dotnet build .)', 'cp x .', 'mv f .', 'docker build .',
     'sudo --preserve-env=PATH dotnet build .', "find . -exec sh -c 'echo \"$0\"' {} \\;",
     'gh api user -q .login', "gh api repos/x/y -q '.[] | .name'", "gh pr list --json title -q '.[].title'",
-    // Main's Pi secrets guard already refuses xargs -J and env -S; outside this advisory.
     'echo rm -rf .', 'grep -r "rm -rf ." docs', 'cmd > "$out"', 'echo x > /dev/null', '(cd Source && ls); ls',
     'echo x >> .', 'echo ready | cat',
     // Known limitation: expansion-produced verbs are not recognized; this is not a sandbox.
     'r=rm; $r -rf .',
 ], 'base allows and R1/R2/R3 non-destructive regressions');
-add('allow', ['git -C "$DIR" status'], 'unresolved Git working directory', 'root', 'secrets');
+add('allow', ['git -C "$DIR" status'], 'unresolved Git working directory');
 // R1 B2: option values containing n are not dry-run flags.
 add('block', ['git clean -fdx -enode_modules', 'git clean -fdxe -n', 'git clean -fdxenode_modules', 'git clean -fdxe --dry-run'], 'exclude consumes its attached or next value');
 add('allow', ['git clean -fdxn -enode_modules', 'git clean -fdxne node_modules', 'git clean -fdx -e node_modules -n'], 'genuine dry-run before/after excludes');
@@ -92,7 +91,7 @@ add('allow', ["rm -rf '~+'", "rm -rf '~-/'", 'rm -rf \\~+', 'cd ~- && dotnet bui
 add('allow', [
     'rm -rf "$PWD/node_modules"', 'rm -rf "${PWD}/Source/Foo/bin"', 'rm -rf "$HOME/node_modules"', 'rm -rf ~/node_modules',
     'rm -rf "$PWD/build (old)"', 'rm -rf "$TMPDIR/build"', 'rm -rf ~+/node_modules', 'cd ~+ && rm -rf node_modules',
-], 'standalone expansion allowances', 'root', undefined, { standaloneOnly: true });
+], 'standalone expansion allowances', 'root', { standaloneOnly: true });
 // R1 B6/B7/B11 and A1/A4: only established prefixes expose command positions.
 add('allow', [
     'du -sh /bin/rm .', 'realpath /bin/rm .', './scripts/cli.sh rm "$id"', 'node build.js mv "$a" b',
@@ -110,7 +109,6 @@ add('block', [
 ], 'xargs replacements and appended stdin targets are never safe literals');
 add('allow', ['echo . | xargs -I X echo rm -rf X', 'xargs echo rm -rf .', 'xargs git clean -ndx', 'xargs unknown-program rm .'], 'xargs without discovered destruction stays lenient');
 // R1 B9: shell options consume values without confusing them with the script.
-// The extra combined -cO spelling is already refused by Pi's independent secrets guard.
 for (const flags of ['-c -O extglob', '-c +O extglob', '-c +o pipefail', '--noprofile -c -O extglob']) {
     add('block', [`bash ${flags} 'rm -rf .'`], 'shell option argument before actual script');
     add('allow', [`bash ${flags} 'echo rm -rf .'`, `bash ${flags} 'rm -rf node_modules'`], 'shell option argument does not turn data into a command');
@@ -158,11 +156,10 @@ add('allow', [
     'sudo --future-setting value dotnet build .', 'git log --grep clean',
     "cat <<''\nrm -rf .\n\n", "unknown-program '(( 1<<2 ))\nrm -rf .'",
 ], 'benign uncertainty, arithmetic, terminated data and established subcommands');
-// These spellings are independently refused by Pi's secrets guard; still assert the write verdict too.
-add('block', ['bash --future-setting value -c "rm -rf ."'], 'unknown shell option shape', 'root', 'secrets');
-add('allow', ['bash --future-setting value -c "echo ready"'], 'benign unknown shell option shape', 'root', 'secrets');
-add('block', ['git --unknown-opt value clean -fdx', 'git --unknown-opt=setting clean -fdx'], 'unknown Git global option shape', 'root', 'secrets');
-add('allow', ['git --unknown-opt value status'], 'unknown Git global option shape', 'root', 'secrets');
+add('block', ['bash --future-setting value -c "rm -rf ."'], 'unknown shell option shape');
+add('allow', ['bash --future-setting value -c "echo ready"'], 'benign unknown shell option shape');
+add('block', ['git --unknown-opt value clean -fdx', 'git --unknown-opt=setting clean -fdx'], 'unknown Git global option shape');
+add('allow', ['git --unknown-opt value status'], 'unknown Git global option shape');
 for (const [option, value] of [
     ['--attr-source', 'HEAD'], ['--super-prefix', 'prefix/'],
     ['--git-dir', '.git'], ['--work-tree', '.'], ['--namespace', 'space'],
@@ -171,10 +168,10 @@ for (const [option, value] of [
     add('allow', [`git ${option} ${value} log --grep clean`, `git ${option} ${value} clean -fdx -- node_modules`], 'Git global value and established subcommand remain separate');
     add('block', [`git ${option}=${value} clean -fdx`], 'attached Git global value options');
 }
-add('block', ['git --config-env key=VALUE_SOURCE clean -fdx', 'git --config-env=key=VALUE_SOURCE clean -fdx'], 'Git configuration from the environment', 'root', 'secrets');
-add('allow', ['git --config-env key=VALUE_SOURCE log --grep clean', 'git --config-env key=VALUE_SOURCE clean -fdx -- node_modules'], 'Git configuration from the environment', 'root', 'secrets');
-add('block', ['git --shallow-file /tmp/shallow clean -fdx'], 'Git reads a named shallow file', 'root', 'secrets');
-add('allow', ['git --shallow-file /tmp/shallow log --grep clean', 'git --shallow-file /tmp/shallow clean -fdx -- node_modules'], 'Git reads a named shallow file', 'root', 'secrets');
+add('block', ['git --config-env key=VALUE_SOURCE clean -fdx', 'git --config-env=key=VALUE_SOURCE clean -fdx'], 'Git configuration from the environment');
+add('allow', ['git --config-env key=VALUE_SOURCE log --grep clean', 'git --config-env key=VALUE_SOURCE clean -fdx -- node_modules'], 'Git configuration from the environment');
+add('block', ['git --shallow-file /tmp/shallow clean -fdx'], 'Git reads a named shallow file');
+add('allow', ['git --shallow-file /tmp/shallow log --grep clean', 'git --shallow-file /tmp/shallow clean -fdx -- node_modules'], 'Git reads a named shallow file');
 for (const option of ['--no-advice', '--no-lazy-fetch', '--no-replace-objects', '--literal-pathspecs', '--no-literal-pathspecs', '--glob-pathspecs', '--noglob-pathspecs', '--icase-pathspecs']) {
     add('block', [`git ${option} clean -fdx`], 'Git global no-value options do not consume clean');
     add('allow', [`git ${option} log --grep clean`], 'Git read subcommands keep their arguments as data');
@@ -195,9 +192,9 @@ for (const selector of ['-', '/dev/stdin', '/dev/fd/0', '/proc/self/fd/0']) {
     add('allow', [`echo 'echo rm -rf .' | bash ${selector}`, `bash ${selector} <<< 'echo ready'`], 'stdin script selectors with non-destructive commands');
 }
 for (const prefix of ['env -S ', 'env --split-string ', 'env -S', 'env --split-string=', 'env -iS']) {
-    add('block', [`${prefix}'rm -rf .'`], 'env split string executes its value', 'root', 'secrets');
+    add('block', [`${prefix}'rm -rf .'`], 'env split string executes its value');
     add('block', [`${prefix}'sh -c' 'rm -rf .'`], 'env split string executes remaining argv');
-    add('allow', [`${prefix}'echo rm -rf .'`, `${prefix}'rm -rf node_modules'`], 'env split-string data and unprotected operands', 'root', 'secrets');
+    add('allow', [`${prefix}'echo rm -rf .'`, `${prefix}'rm -rf node_modules'`], 'env split-string data and unprotected operands');
 }
 add('block', [
     `echo 'rm -rf .' 2>/dev/null | sh`, `echo 'rm -rf .' 2>&1 | sh`, `echo 'rm -rf .' 1>&1 | sh`,
@@ -214,10 +211,10 @@ add('allow', [
 ], 'redirected stdout and syntax-only shells do not execute literal data');
 add('block', [
     `bash -o noexec +o noexec -c 'rm -rf .'`, `bash -oc pipefail 'rm -rf .'`, `bash -cO extglob 'rm -rf .'`,
-], 'shell option values and effective execution toggles', 'root', 'secrets');
+], 'shell option values and effective execution toggles');
 add('allow', [
     `bash -o noexec -c 'rm -rf .'`, `bash -n -c 'set +n; rm -rf .'`, `echo 'rm -rf .' | bash -o noexec`,
-], 'syntax-only shell option contexts', 'root', 'secrets');
+], 'syntax-only shell option contexts');
 add('block', ['git clean -fdx :/', "git clean -fdx ':(top)'", 'nice git clean -fdx :/', 'rm -rf ../..'], 'subdirectory ancestor', 'sub');
 add('allow', ['rm -rf .'], 'unprotected subdirectory', 'sub');
 
@@ -284,10 +281,7 @@ test('destructive operands protect controls without executing any command (direc
                     const direct = await shellVerdict(command, cwd, '0', scenario.signal);
                     assert.equal(direct.status, expectBlock ? 2 : 0, `${row.why}: ${command}\n${direct.stderr}`);
                     const pi = await call({ toolName: 'bash', input: { command } }, { cwd }) as { block?: boolean; reason?: string } | undefined;
-                    if (row.piGuard === 'secrets') {
-                        assert.equal(pi?.block, true, command);
-                        assert.match(pi?.reason ?? '', /BLOCKED by cratis-guard-secrets/, command);
-                    } else if (!expectBlock) assert.equal(pi, undefined, `${command}: ${pi?.reason}`);
+                    if (!expectBlock) assert.equal(pi, undefined, `${command}: ${pi?.reason}`);
                     else {
                         assert.equal(pi?.block, true, command);
                         assert.match(pi?.reason ?? '', /BLOCKED by cratis-guard-shell-writes/, command);

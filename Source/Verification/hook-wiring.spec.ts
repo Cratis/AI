@@ -54,7 +54,7 @@ test('the wired secrets guard still blocks when its script has lost the execute 
             chmodSync(join(scripts, file), 0o644);
         }
         const run = spawnSync('bash', ['-c', command!], {
-            input: JSON.stringify({ session_id: 't', cwd: project, tool_name: 'Bash', tool_input: { command: 'kubectl get pods -o json' } }),
+            input: JSON.stringify({ session_id: 't', cwd: project, tool_name: 'Bash', tool_input: { command: 'kubectl get secrets -o json' } }),
             cwd: project, encoding: 'utf8',
             env: { ...process.env, CLAUDE_PROJECT_DIR: project, CRATIS_HOOKS_ALLOW_SECRET_READS: '0' },
         });
@@ -123,11 +123,13 @@ test('the scanner returns fixed advice only for small regular project sources', 
         return result.stdout;
     };
     for (const name of ['untrusted.cs', 'tls.pem.cs', 'generated.g.cs']) writeFileSync(join(dir, name), 'untrusted.AutoMap ()');
-    const advice = scan('untrusted.cs');
-    assert.match(advice, /AutoMap/);
-    assert.doesNotMatch(advice, /untrusted/);
+    for (const name of ['untrusted.cs', 'tls.pem.cs']) {
+        const advice = scan(name);
+        assert.match(advice, /AutoMap/);
+        assert.doesNotMatch(advice, /untrusted/);
+    }
     symlinkSync('untrusted.cs', join(dir, 'linked.cs'));
-    for (const path of ['missing.cs', 'linked.cs', 'tls.pem.cs', 'generated.g.cs']) assert.equal(scan(path), '');
+    for (const path of ['missing.cs', 'linked.cs', 'generated.g.cs']) assert.equal(scan(path), '');
     assert.equal(scan('untrusted.cs', 'x'.repeat(16385)), '');
     writeFileSync(join(dir, 'untrusted.cs'), '.AutoMap()' + ' '.repeat(65536));
     assert.equal(scan('untrusted.cs'), '');
