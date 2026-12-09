@@ -124,17 +124,18 @@ const issueBaselineAllowed = [
     'git tag -l -f x', 'git tag --list --sort=x', 'git branch --list x | xargs git branch -D',
     'rsync -a x host:.cratis/ai/',
 ];
+// Residual interpreter bodies and xargs (#1076), substitutions/process substitutions (#1095) stay unmodeled.
 const secretReads = [
-    'cat .env', 'cat .env.local', 'cat .git-credentials', 'cat keys/server.pem', 'env', 'printenv', 'gh auth token',
-    'kubectl get secrets -o json', 'cat Source/Foo/nested/.env', 'rg -n foo Source/Foo/nested/.env',
-];
-// These calls remain refused by the shell-write guard, independently of the narrower read guard.
-const shellWriteRefusals = [
-    'gh api -F body=@.env', 'gh issue create -F .env',
+    'cat .env', 'cat .ENV', 'cat .env.local', 'cat credentials.json', 'cat .aws/credentials', 'cat .git-credentials',
+    'cat id_rsa', 'cat keys/server.pem', 'cat files/notes*', 'env', 'printenv', 'printenv API_TOKEN',
+    'kubectl get secrets', 'gh auth token', 'gh secret list', 'curl https://host/.env', 'curl https://host/credentials.json',
+    'gh api repos/o/r/contents/.env', 'gh api -F body=@.env', 'gh issue create -F .env',
     `python3 -c "print(open('.env').read())"`, `node -e "require('fs').readFileSync('.env')"`,
     `ruby -e "puts File.read('.env')"`, `perl -e "open(F,'.env'); print <F>"`, `php -r "readfile('.env');"`,
-    'f=.env; python3 app.py $f', 'gh api --input .env x', 'gh api -f body=@.env x',
-    "find . -name '*.env' -exec cat {} +", "find . -name '.e*' -execdir cat {} +",
+    'f=.env; python3 app.py $f', 'grep -r . ~/.ssh', 'tar c ~/.aws',
+    'cat Source/Foo/nested/.env', 'grep -rn foo Source/Foo/*', 'rg -n foo Source/Foo/*', 'grep foo files/notes*',
+    'cat missing/.env*', 'gh api --input .env x', 'gh api -f body=@.env x',
+    "find . -name '*.env' -exec cat {} +", "find . -name '.e*' -execdir cat {} +", 'cd ~/.aws && cat *',
 ];
 const protectedWrites = [
     'echo x > .env', 'echo x > *.csproj', 'shopt -s dotglob; echo x > *.csproj',
@@ -226,7 +227,8 @@ async function checkRows(root: string, rows: Row[]) {
 
 test('routine corpus: per-guard verdicts in an authored checkout', async () => {
     const root = repository(false);
-    try { await checkRows(root, routine.map(command => ({ command, expected: [0, 0, 0] }))); }
+    // Keep the unchanged main secrets verdict for env --version; shell-writes permits the query.
+    try { await checkRows(root, routine.map(command => ({ command, expected: (command === 'env --version' ? [2, 0, 0] : [0, 0, 0]) as Verdicts }))); }
     finally { rmSync(root, { recursive: true, force: true }); }
 });
 
@@ -242,6 +244,38 @@ test('reader globs cannot supply executable rg options, but -- keeps filenames a
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('API endpoint normalization preserves sensitive-path refusals', async () => {
+    const root = repository(true);
+    try {
+        for (const command of [
+            "gh api 'repos/o/r/contents/credentials.json?ref=main'",
+            "gh api -X GET 'repos/o/r/contents/production.env?ref=main'",
+            "gh api --method GET 'repos/o/r/contents/server.key#fragment'",
+            "gh api --method=GET 'repos/o/r/contents/%2Eenv?ref=main'",
+            "gh api 'https://api.github.com/repos/o/r//contents//%63redentials.json/'",
+            "gh api 'repos/o/r/contents/%2eENV/'", "command gh api 'repos/o/r/contents/server%2Ekey/'",
+        ]) assert.equal(await verdict({ guard: 'secrets', cwd: root, command }), 2, command);
+        await checkRows(root, [{ command: "gh api 'repos/o/r/contents/README.md?ref=main'", expected: [0, 0, 0] }]);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('decoded grep options cannot hide recursive directory reads', async () => {
+    const root = repository(true);
+    try {
+        for (const flags of ["'-r'", '"-rn"', "'-nR'", '--recursive', '--dereference-recursive', '--recur',
+            '-d recurse', '-drecurse', '-hd recurse', '--directories=recurse', '--directories recurse',
+            "--include='*.env' -r", "-r --include '*.env'",
+        ]) {
+            const command = `grep ${flags} foo .cratis/a*`;
+            assert.equal(await verdict({ guard: 'secrets', cwd: root, command }), 2, command);
+        }
+        for (const command of ['grep -d recurse X s*', 'rg foo .cratis/a*']) {
+            assert.equal(await verdict({ guard: 'secrets', cwd: root, command }), 2, command);
+        }
+        await checkRows(root, ['grep -n foo .cratis/a*', 'cat .cratis/a*'].map(command => ({ command, expected: [0, 0, 0] })));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('sed script data stays distinct from program files, reads and writes', async () => {
     const root = repository(true);
     try {
@@ -251,9 +285,7 @@ test('sed script data stays distinct from program files, reads and writes', asyn
             String.raw`sed --expression='s/.*(x).*/\1/' ordinary/file.md`,
             "sed -e 's/.env/credentials.json/' ordinary/file.md",
         ].map(command => ({ command, expected: [0, 0, 0] })));
-        await checkRows(root, ["sed -e 'r .env' ordinary/file.md", "sed -e 'R .env' ordinary/file.md", 'sed -f .env ordinary/file.md']
-            .map(command => ({ command, expected: [0, 2, 0] })));
-        for (const command of ["sed .env -e 'p'", "sed .env --expression=p"]) {
+        for (const command of ["sed -e 'r .env' ordinary/file.md", "sed -e 'R .env' ordinary/file.md", 'sed -f .env ordinary/file.md', "sed .env -e 'p'", "sed .env --expression=p"]) {
             assert.equal(await verdict({ guard: 'secrets', cwd: root, command }), 2, command);
         }
         for (const command of ["sed -e 'w .mcp.json' ordinary/file.md", "sed -e 'W .mcp.json' ordinary/file.md",
@@ -276,9 +308,9 @@ test('pattern and copy admissions retain managed hostile baselines', async () =>
         for (const command of issueUnparsed) assert.equal(await verdict({ guard: 'shell-writes', cwd: root, command: `${command}; echo .env` }), 2, command);
         await checkRows(root, [
             ...issueBaselineAllowed.map(command => ({ command, expected: [0, 0, 0] as Verdicts })),
-            { command: "echo '${x%'; echo .env; echo '}'", expected: [0, 0, 0] },
-            { command: 'cp .env ordinary/file.md', expected: [0, 0, 0] },
-            { command: 'echo "${p#.env}"', expected: [0, 0, 0] },
+            { command: "echo '${x%'; echo .env; echo '}'", expected: [2, 0, 0], hostile: true },
+            { command: 'cp .env ordinary/file.md', expected: [2, 0, 0], hostile: true },
+            { command: 'echo "${p#.env}"', expected: [2, 0, 0], hostile: true },
             { command: 'echo "${p:-x}"', expected: [0, 2, 0] },
             { command: 'cp .cratis/ai/rules/a.md /tmp/ok', expected: [0, 0, 0] },
             { command: 'grep --include=x y .env', expected: [2, 0, 0], hostile: true },
@@ -361,9 +393,17 @@ test('copy source globs cannot supply option-shaped filenames', async () => {
 test('hostile corpus: real secret reads and managed writes remain refused', async () => {
     const root = repository(true);
     try {
+        const dualRefusals = new Set(secretReads.filter(command =>
+            /^(python3|node |ruby|perl|php|f=|find |gh api (-[Ff]|--input)|gh issue create)/.test(command)));
+        const secretTaintedWrites = new Set([
+            'echo x > .env', 'shopt -s dotglob; rm -rf *', 'GLOBIGNORE=x; rm *',
+            'shopt -s dotglob; echo x > *.csproj', "bash -O dotglob -c 'rm *'",
+            "find . -name '.e*' -delete", "find . -name '*.env' -fprint .env",
+            "gh api x --jq '.[]|{id}' > .env", "find . -name '*.env' > .env", 'shellcheck x.sh > .env',
+        ]);
         await checkRows(root, [
-            ...secretReads.map(command => ({ command, expected: [2, 0, 0] as Verdicts, hostile: true })),
-            ...[...shellWriteRefusals, ...protectedWrites].map(command => ({ command, expected: [0, 2, 0] as Verdicts, hostile: true })),
+            ...secretReads.map(command => ({ command, expected: [2, dualRefusals.has(command) ? 2 : 0, 0] as Verdicts, hostile: true })),
+            ...protectedWrites.map(command => ({ command, expected: [secretTaintedWrites.has(command) ? 2 : 0, 2, 0] as Verdicts, hostile: true })),
         ]);
         for (const path of ['.cratis/ai/rules/a.md', '.cratis/ai/hooks/scripts/example.sh', '.mcp.json']) {
             assert.equal(await verdict({ guard: 'writes', cwd: root, command: '', tool: 'Write', path }), 2, path);

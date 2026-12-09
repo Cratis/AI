@@ -11,7 +11,7 @@ Two layers:
 | Hard block | `PreToolUse` on a write | `scripts/cratis-guard-writes.sh` | zero | exits **2** — the write does not happen |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-shell-writes.sh` | zero tokens; one batch Write/Edit classification | exits **2** — a protected reference requires read-only syntax throughout the command; best-effort, not a sandbox |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-store-mutations.sh` | zero; parses only commands that mention `cratis` | exits **2** — the store-changing `cratis chronicle` command does not run |
-| Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-secrets.sh` | local `jq` and Node | exits **2** for credential output and unparseable commands with credential signals |
+| Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-secrets.sh` | zero; parses only commands that mention a credential-bearing tool or file | exits **2** — the guard is a **best-effort, defense-in-depth text filter, NOT a sandbox**: it refuses some harmless commands rather than model the whole shell. Real protection requires **OS-level sandboxing or file permissions**. A command is *tainted* when a protected file-name stem appears in any token, including option values, in any letter case, after quotes, backslashes and line continuations are removed. Only search regex text is exempt: `-e`/`--regexp` values, or the first operand when neither `-e` nor `-f` is present. `-f`/`--file` values and all other operands are paths, not exempt patterns. The stems are `.env`, `.pem`, `.p12`, `.pfx`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa`, `.netrc`, `.npmrc`, `.pgpass`, `.pypirc`, `.git-credentials`, `.kube/`, `kubeconfig`, `credentials`, `.docker/`, `/environ` and `run/secrets`. The `.env` stem is a whole-stem rule: a letter or digit right after it releases the word (`Org.DS.EnvironmentalReporting`, `Environments.Specs`, `a.environment.txt`), while `.env`, `.env.local`, `.env_local`, `.env-prod`, `app.env` and `.envrc` stay protected, as do named copies such as `app.env.old`, `prod.env.local` and `app.env~` unless the name ends in `.example`, `.sample`, `.template`, `.dist` or `.defaults`, or in a source, documentation, project, build or markup extension (`.csproj`, `.sln`, `.props`, `.targets`, `.css`, `.html`, `.razor`, `.resx`, `.xaml` and similar); `.json`, `.yaml`, `.xml`, `.config`, `.ini`, `.txt` and extensionless names stay protected. Stars, question marks, bracket expressions and grouped pathname patterns count as the characters they can match when the pattern retains at least two literal stem characters. For `credentials` only, an embedded occurrence in a longer directory component or a recognized source, documentation, project, build or markup filename (for example `Specs/for_ApplicationCredentials/a.cs`, `RecordingCredentials.ts`, `credentials.md` or `Credentials.csproj`) is not a stem hit. Source extensions include `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.cs`, `.fs`, `.vb`, `.kt`, `.kts`, `.java`, `.go`, `.ex`, `.exs`, `.py`, `.rb`, `.rs`, `.swift`, `.md` and `.mdx`; the build/markup extensions above also qualify. Only resolved literal path words qualify: variables, command substitution, backticks, unquoted globs and brace expansion never receive the source-filename exemption. Exact `credentials`, non-source `credentials.*` and a `credentials/` component remain protected. Secret-carrier extensions (`.json`, `.yaml`, `.yml`, `.xml`, `.ini`, `.toml`, `.txt`, `.conf`, `.properties`, `.config`) do not qualify; an inner carrier suffix such as `credentials.json.ts` stays protected, as do `secrets.yaml`, `secrets.yml` and their dotted copies. `Credentials.ts.bak` is not source, but remains an allowed literal read and a non-secret path for Git operations. A source destination never releases a secret copy source (`cp credentials.json x.ts`). Other protected patterns, including environment files, private keys and kubeconfigs, retain their classification. Literal path-only `git add`, `git checkout` (including `--ours`/`--theirs`), `git restore`, `git rm`, `git mv`, `git diff`, `git log` and `git show` accept non-secret repository paths regardless of extension or credential vocabulary, including `-- <path>` and `HEAD:<path>`. This exemption applies only to positional operands and uses a strict allowlist, not a Git grammar parser: a plain relative path containing only letters, digits, `.`, `_`, `/` and `-`, or an object operand with exactly one colon in `rev:path`. Tokens beginning with `-` never receive the path exemption; both the original option-looking word and its extracted value are checked for sensitive file patterns. Long attached values (`--option=value`), short attached values (`-Fvalue`, `-ovalue`) and separated values receive the same sensitive-file checks, even when an option-looking token follows `--`; secret values such as `token` or `.env` remain refused. The revision may contain only those same characters with an optional trailing `~N` or `^N` (digits required); the path must satisfy the plain-path rule. Absolute paths, `~`, `..` path components, braces, multiple colons, index-stage syntax, pathspec magic, `--no-index` and unresolved expansions receive no Git exemption and fall through to the conservative checks. Secret-file classification always applies to the allowed path component; unsupported operands retain their original spelling for conservative component and protected-stem checks instead of guessing Git's revision/path boundary. Known source credential directories remain usable only after protected ancestor checks; actual secret-file patterns remain refused even behind these prefixes (`git show :0:id_rsa`, `git diff -- ':(literal).envrc'`, `git show HEAD:.env`, `git diff -- credentials.json`, `git add .env`). Unresolved expansions never receive this Git exemption: `cat Cre$(echo 'dentials.json x').cs`, its backtick variant and `git show HEAD:Cre$(echo dentials.json)` are refused rather than inferred to be source paths. A command is also tainted when an assignment value or any expanded word can contain a stem. A tainted command runs only when it is a single simple command with every word literal: `cat`, `head`, `tail`, `less`, `more`, `wc`, `grep`, `egrep`, `fgrep` or `rg` of paths that are not protected (such as `cat .env.example`); `test` of literal paths; or `cp SOURCE DEST` with no options and a source that is not protected (for example, `cp .env.example example.txt`; the shell-write guard separately refuses `.env` destinations). A single simple `ls` or `stat` may also take glob operands, but not variables, substitutions, wrappers or other shell structure. Tainted searches cannot recurse, search a directory with `rg`, omit `rg` path operands, or use value-taking options other than `-e`/`--regexp`. Every other tainted command is refused, including variables, command substitution, globs for content readers, loops, conditionals, pipes, redirections, here-strings, here-documents, wrappers, `bash -c`, `eval` and transfer tools. Shell-option changes are checked even without a protected stem: modifying `shopt`, `setopt`, `unsetopt` and `emulate` are refused. `extglob` is refused as an option, not merely as text. Shell invocation `-o`/`-O` options, including clustered flags, must name a supported option. Expanded `set` arguments are refused. Only `set` flags `e`, `u`, `x`, `f`, `v`, `E`, `T` and named options `errexit`, `nounset`, `pipefail`, `xtrace`, `verbose`, `noglob`, `errtrace`, `functrace` (including their `+` forms) are supported. The message names the stem: list the directory with `ls`, then name exact non-credential paths, or use `rg -l PATTERN literal-file`. Narrowing to safe literal files is supported remediation, not a workaround; disguising the same secret read behind a variable, glob, wrapper, script or alias remains prohibited. Commands without a stem keep the full analysis. In that analysis a variable can hold any value the command assigns to it anywhere, a positional parameter or an unquoted expansion with glob or space characters is unknown, and an unknown file operand is refused. Residual classes include **shell glob grammar across bash and zsh, option toggles, option arity and quote concatenation**, as well as runtime-generated names, inherited state, filesystem indirection, user-defined commands, external programs and scripts, and searches without a named protected path. These classes are not modeled exhaustively. Use OS-level sandboxing or file permissions, harness isolation and least privilege as the primary boundary. A `jq`, `yq`, `gojq`, `jaq`, `awk`, `gawk`, `mawk`, `nawk` or `busybox awk` command is refused like `env` and `printenv` when any of its words, after quote and backslash removal, holds `env`, `ENV`, `ENVIRON`, `strenv`, `envsubst`, `getenv`, `PROCINFO` or `SYMTAB` as a whole token (so a field named `env` is refused while `environment` and `envelope` are readable); the flag layout is not parsed, and programs read from a file (`jq -f`, `awk -f`) or built from variables are not inspected. Token files and key-extension globs (`*.key`, `*.jks`) are refused only through the listed reader, input, `dd` and transfer commands; see [`general.md`](../rules/general.md) |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-pr-body.sh` | fetches shared rules only for `gh pr create/edit` | exits **2** for inline bodies, invalid notes or conflicting release labels; warns and allows when offline with no cache |
 | Pattern pass (Claude) | `PostToolUse` on a write | `scripts/cratis-pattern-scan.sh` | zero tokens until a match | adds fixed advisories for recognized patterns in small project source files; never blocks. `CRATIS_HOOKS_SKIP_SCAN=1` turns it off |
 | Cleanup of delivered work | `PostToolUse` on `Bash` (`gh pr merge`, `git pull/merge/worktree`) and `SessionStart` (Pi: `tool_result` and `session_start`) | `scripts/cratis-cleanup-worktrees.sh --hook` | zero when the command is unrelated | never blocks; removes delivered worktrees and branches, reports what it kept |
@@ -20,27 +20,52 @@ Two layers:
 
 Claude’s `Stop` gate runs at the end of a turn and checks the working tree, which can differ from the staged changes; it is not a pre-commit hook.
 
-### Credential output
+### Read-only exemptions to the secrets guard
 
-The secrets guard blocks credential-file operands to content printers (including search and
-`cp ... /dev/stdout`), including brace or parameter expansions with a credential-file signal.
-Ordinary globs, search patterns and Git pathspecs are not credential operands. The file list is `.env` and `.env.*`
-(except `.example`, `.template`, `.sample`, `.dist`), `~/.ssh/id_*` except `.pub`, `.netrc`,
-`.pgpass`, `.git-credentials`, `~/.kube/config`, `~/.docker/config.json`, `/proc/*/environ`,
-`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, and `secrets.yaml`/`secrets.yml`.
+The baseline decides first. Only ambiguous file or pattern denials can be exempted, and only for a
+fully understood sequence of read-only commands. The exemption recognizes search filters, tag-list
+patterns, Git pathspecs, find name/path tests, and literal file lists in simple loops. It checks the
+actual operands against the baseline's credential list, including resolved home paths and candidate
+files of content searches. Substitutions, wrappers, arbitrary filter programs, unsafe links, and
+unknown syntax retain the baseline verdict. Failure in the exemption checker retains the denial.
 
-Environment dumps are blocked locally and when a dump word appears in remote/container commands,
-`eval`, or inline shell/interpreter code. Only count filters (`grep -c`, `wc -l`) are exempt for
-environment pipelines; use `compgen -e` for names. `printenv NAME` requires a literal name without
-`TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PAT` or `CREDENTIAL`.
+### Inline interpreter policy
 
-The guard blocks raw kubeconfig and Docker Compose config, and Docker inspect with full JSON,
-`.Config`, or `.Config.Env`. Secret-manager reads (1Password, GitHub auth, Azure Key Vault, Kubernetes
-secrets, Vault, AWS Secrets Manager, and Google Cloud Secret Manager) are blocked even in command
-substitutions. If a shell command cannot be parsed, credential signals trigger a refusal; commands
-without those signals are allowed. The guard does not resolve arbitrary runtime values.
-Only the person authorizing a read can set `CRATIS_HOOKS_ALLOW_SECRET_READS=1` in the harness
-process environment; assigning it in a command has no effect.
+Inline interpreter argv programs (`node -e`/`--eval`/`-p`/`--print`, Python `-c`, Ruby/Perl/Lua/
+osascript `-e`, Perl `-E`, PHP `-r`, Deno `eval`, Bun/tsx/ts-node eval/print, PowerShell
+`-Command`/`-c`, and shell `-c` including `-lc`) and executable interpreter heredocs share a
+boundary-aware protected-file vocabulary. When a parsed invocation and a vocabulary hit occur anywhere
+in the Bash call, the guard refuses the call, even for comments, output strings or aliases of read APIs.
+Wrappers and absolute executable paths are recognized; script operands and words merely mentioning an
+interpreter are not inline invocations. Python `-m <module>` and Node `--test` are file-running modes,
+not inline programs; eval flags and executable heredocs still receive the inline checks. Unknown startup
+options fail closed when vocabulary is present.
+The vocabulary combines the protected file stems above with `.aws/`, `credentials.json`, `secrets.yaml`
+and `secrets.yml`; `credentials` needs word boundaries and `.pem` must not continue into an identifier.
+Thus `withCredentials`, `RecordingCredentials` and `.pembroke` are allowed in heredocs, while the bare
+word in Python `from google.oauth2 import credentials` is refused. File-shaped key extensions count,
+but `Object.keys`, JSON, `process.env.NAME`, bare key properties and `.env.example` are not new triggers.
+Existing argv taint refusals remain in force.
+Quoted heredoc delimiters disable shell expansion, not interpreter execution. Plain-consumer heredocs
+remain data. Use the read (Claude: Read) tool for an exact non-credential file after this refusal; splitting
+or disguising the same interpreter read is not remediation. This best-effort text filter is **not a sandbox**:
+encoded or split paths, external helper scripts and generated stdin can evade text analysis. OS-level
+sandboxing or file permissions are the protection boundary; literal shell reads remain supported.
+
+For false positives, a literal-prefix trailing `*`, including literal directory components, can be
+resolved in a known, readable cwd and parent directory. A single reader may stand alone or appear in
+an `&&` chain of literal read-only Git metadata commands, optionally after a literal leading `cd`.
+The probe is bound to that reader's parsed command index. Arbitrary earlier/later commands, functions,
+quoted command names, other separators and shell evaluation do not qualify. Quoted search patterns
+and format values remain data. Only fixed code with quoted positional arguments performs expansion;
+command text is never evaluated. At most 200 ordinary, non-symlink matches are checked in both physical
+absolute and original path contexts. Case-insensitive probing overapproximates filesystem case rules.
+Protected matches block even filename-only searches. Unknown cwd, unreadable/missing directories,
+complex patterns and ambiguous shell state fail closed. A successful empty expansion of a non-secret
+prefix may pass; secret-like patterns (`.env*`, `*.pem`, `*.key`, `id_rsa*`) still block. Empty content
+searches with secret/certificate/key-like prefixes also remain blocked. For ripgrep, `-L` follows
+symlinks, not filename-only mode. Literal directory checks retain the process-cwd fallback when the
+payload omits cwd; glob probing does not. Filesystem check/use races remain: this is not a sandbox.
 
 The Bash write guard checks manifest and environment-file names against both logical and resolved physical basenames; run `cratis ai update` to receive this change.
 
@@ -52,6 +77,19 @@ but never unlock ([Cratis/AI#1256](https://github.com/Cratis/AI/issues/1256); se
 `cratis ai update` (scripts are read per call, so no restart), or start a new session in the checkout you change.
 Proposed in Cratis/AI#1114 and drafted as `decisions/153-pi-hook-bridge-runs-only-the-starting-checkouts-guards.md`
 (status: proposed): do not select the guard corpus per call.
+
+Reader glob probes skip directories only when decoded options establish a nonrecursive reader;
+unknown or recursive grep options keep directory matches conservative. Simple sed print/substitution
+programs are data only without in-place edits, execution, or file writes; `-f` remains a file operand.
+A glob with one star over a fixed suffix (`*.xml`, `*.csproj`, `*.props`) is decided from its real matches, so it gets the
+same verdict as naming each matching file: a token-named match refuses it. The probe also runs when the text is a `;` or `&&`
+chain of one reader, plain `ls` listings and literal read-only Git metadata. When no probe can run, the glob is refused.
+GitHub API endpoints are normalized before checking sensitive paths.
+GitHub output filters (`--jq`/`-q`, `--template`/`-t`) may select response fields such as `.env`,
+but may not read the process environment through `env` or `$ENV`, including within expressions.
+Quoted strings and comments in jq filters remain data. Bundled filter flags are checked too;
+`-t` is a title or subject only for `pr`/`issue`/`release` create/edit, `pr merge`, and
+`ssh-key`/`gpg-key` add. API endpoint names never opt out of template checks.
 
 The shell-write guard classifies **write-target words**, not every word. It lexes the command into
 simple commands. When every command is a reviewed reader or staging verb (`cat`, `head`, `tail`, `wc`,
@@ -138,8 +176,8 @@ and input redirects fall back to whole-command classification. Explicit destinat
 implicit directory/basename write targets remain classified by the Write/Edit guard. Directory destinations
 include `-t`, trailing slashes, existing directories and multiple-source copies; uncertain destinations are
 checked as both files and directories. `-T` selects a file destination. Existing file destinations permit
-renames. The destination still governs the write verdict: `cp .mcp.json /tmp/backup.json` is admitted, but
-`cp .env .` is not. Source globs may copy to literal external
+renames. Protected source paths themselves are reads (the secrets guard still applies); for example,
+`cp .mcp.json /tmp/backup.json` is admitted, but `cp .env .` is not. Source globs may copy to literal external
 directories such as `cp Source/Foo/*.md /tmp/cratis-out/`. Their real matched basenames are still classified:
 protected environment names remain writes even outside repositories. Missing or uncertain matches retain
 conservative glob classification. Inside repositories, possibly protected implicit
@@ -157,6 +195,29 @@ including code-like braces. Interpreter syntax does not exempt embedded shell st
 script is blocked, write it with the edit/write tool and run the script file instead.
 Portable bracket classes are kept; ambiguous backslash-bearing classes are widened instead of passed
 as invalid awk regexes.
+
+**Allowlisted safe shapes (Cratis/AI#1076, #1153).** A command naming a protected file is admitted only when
+it matches one of these shapes; everything else is refused. Each shape has sibling allow and refuse specs.
+
+| Shape | Admitted | Still refused |
+| --- | --- | --- |
+| Source file whose name only contains a credential word (`RecordingCredentials.ts`) for `git add`, `diff`, `checkout`, `restore`, `rm`, `mv` | Files are classified by real secret patterns (whole file stems such as the env file family, key and certificate extensions, cloud and cluster config files), not by substring | Every real secret pattern in any case or subfolder, and index-stage forms (`:2:`, `:3:`) of them |
+| Leading `NAME=value` before another allowlisted shape | A plain value on a name that does not change how programs load or resolve | Loader, path, shell, git and tool-config names, values naming a protected file, expansions |
+| Quoted message, title or body of `git commit` and `gh pr\|issue create\|edit\|comment` | Literal quoted text is data | File-valued options (`-F`, `--file`, `--body-file`), substitutions, trailing positional paths |
+| Here-document body | Quoted delimiter body, or an unquoted body without substitutions, fed to a plain consumer | Substitutions in an unquoted body, any body fed to an interpreter or shell (permanent: write a script file with the edit tool instead) |
+
+A symbolic link, or a path below a linked directory, is followed through the working directory (bounded hops);
+a chain that ends at a protected name, loops or cannot be followed is refused, so a source-looking link name
+gives no exemption.
+
+Literal `git ls-files` pathspecs are filename metadata, including `-s`/`--stage` and `--debug`,
+so credential-worded source directories do not taint that single command. Literal non-verbose
+`git status`, summary-only `git diff --stat`/`--numstat`/`--shortstat`/`--name-only`/`--name-status`,
+and non-interactive `git add` of proven directories also permit secret-like source folder names.
+Verbose status, patch diffs and interactive staging receive no such exemption. Credential content
+reads, including `credentials.json` inside source folders, remain refused. Bare `git grep` uses grep's pattern/file distinction, including `-e`
+pattern values; protected pathspecs remain blocked. `git show` and `git cat-file` of secret paths
+remain content reads, not filename metadata.
 
 Consumers receive these hook changes by running `cratis ai update`.
 
@@ -235,8 +296,8 @@ This is a guardrail, **not absolute enforcement**. Node, Bash and Git are requir
 launch the adapter; native callback failure, crash, timeout, or malformed-response behavior
 can fail open before a supported denial is received. Other local hook configurations and
 specialized tool paths are outside this adapter's control. The existing scripts retain
-their own deliberate allowances and limits: missing `jq` makes the store and write guards refuse every call;
-the secrets guard also refuses unparseable shell text with credential signals, and the quality gate blocks changed trees (dry runs warn only).
+their own deliberate allowances and limits: missing `jq` makes the store, secret and write guards refuse every call;
+the quality gate blocks changed trees (dry runs warn only).
 PR checks can allow with an unchecked/offline warning; command-text parsing cannot see all indirect
 execution. Inherited `CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=1` and existing script configuration
 are preserved. An adapter exit **0** is not proof that every underlying check ran.
@@ -470,18 +531,21 @@ arguments are operands. A lone `-` is a stdin operand. Value-free short flags ma
 These guards check a **supported command-shape subset on a best-effort basis**; they are defense in depth,
 not a sandbox. File permissions and OS-level isolation are the boundary. "Out of scope" below means the guard
 does not examine the shape, **not** that the shape is safe: a zero verdict there proves only the limit.
-The table covers the shell-write guard; the [secrets guard](#credential-output) handles explicit output
-separately. An allowance by one never authorizes the other. The support-matrix specs pass candidate
-commands as JSON without executing them.
+Standalone verdicts differ: the secrets guard decides reads, the shell-write guard decides writes and
+destructive scope, and an allowance by one never authorizes the other. A support-matrix spec in the
+Cratis AI repository pins each row with JSON-only invocations (no candidate text is executed).
 
 | Class | Supported | Refused | Out of scope (not examined) |
 |---|---|---|---|
 | State inherited from earlier calls | The supplied `cwd`; literal `cd`/`git -C` within one command; modeled archive option environments | Unresolved destructive destinations; `UNZIP`/`TAR_OPTIONS`-style archive environments | Earlier assignments, executor shell options (`dotglob`, `nullglob`), files created by prior calls or races |
 | Aliases and functions | Literal executable names | Protected references and unresolved destructive effects stay visible | What an alias, function or shadowing executable does; definitions are never loaded or run |
 | Directory resolution | Literal cwd, `cd`, Git `-C`, logical and physical (symlink) path checks | Ambiguous destructive cwd; links resolving into protected or whole-worktree scope | `CDPATH`, unmodeled directory options, symlinks created during execution |
-| Expansion and quoting | Literal and quoted operands; ordinary source globs; archive operands whose first character is a literal other than `-`/`@` (`./?x`, `dir/?x`; a quoted expansion such as `"$x"` never anchors, and `--` is no anchor) or quoting | Archive operands that can expand to options or `@` (above); unresolved destructive operands; over-budget parsing | General shell grammar (bash versus zsh), indirect expansion |
-| Copy option integrity (`cp`, `rsync`) | A literal `./` or `dir/` prefix keeps the first character from being `-`. Simple unprefixed `*`/`?` source globs can still work in plain commands with known roles and a supplied absolute `cwd`, after a bounded clean filename check. | Globs that can supply an option, even after `--` | Changes to filenames after the check |
-| Wrappers and shell entry points | Modeled wrappers (`env`, `nice`, `sudo`, `timeout`, …) and literal nested `sh -c` bodies | Executable heredocs with protected references; uncertain destructive wrapper context | Dynamic code, external scripts, generated stdin, custom wrappers, archive file-list (`-T`) contents |
+| Expansion and quoting | Literal and quoted operands; ordinary source globs and bounded literal-prefix probes; archive operands whose first character is a literal other than `-`/`@` (`./?x`, `dir/?x`; a quoted expansion such as `"$x"` never anchors, and `--` is no anchor) or quoting | Archive operands that can expand to options or `@` (above); unresolved destructive operands; over-budget parsing | General shell grammar (bash versus zsh), indirect expansion |
+| Copy option integrity (`cp`, `rsync`) | Both guards check that active globs cannot supply options. A literal `./` or `dir/` prefix keeps the first character from being `-`. Simple unprefixed `*`/`?` source globs can still work in plain commands with known roles and a supplied absolute `cwd`, after a bounded clean filename check. | Globs that can supply an option, even after `--`. The secrets guard does not use the filename check to admit option-value or destination globs. | Changes to filenames after the check |
+| Wrappers and shell entry points | Modeled wrappers (`env`, `nice`, `sudo`, `timeout`, …) and literal nested `sh -c` bodies | Protected inline-interpreter vocabulary; executable heredocs; uncertain destructive wrapper context | Dynamic code, external scripts, generated stdin, custom wrappers, archive file-list (`-T`) contents |
+
+The copy check does not authorize the transfer. Even with `./`, the secrets guard still checks for
+protected sources, and the shell-write guard independently checks write scope.
 
 Remaining redesign (a command-shape allowlist per tool family, argument-file and dynamic-code handling, a
 recovered #1222 shape inventory) stays on #1223. Shipped hook changes reach a consuming repository through
@@ -989,9 +1053,8 @@ Each is an explicit, auditable opt-out — none of them is a default.
   every sort and compare.
 - **Gate commands are an argv array**, executed directly. They never pass through a shell.
 - **`jq` is the dependency for the write, store-mutation, secret and quality hooks.** The
-  write and store-mutation guards refuse every call while it is missing (exit 2, with the reason
-  and install hint on stderr). The secrets guard needs `jq` to extract shell text from the payload and Node to classify that text.
-  Without `jq`, the quality gate blocks changed trees with
+  write, store-mutation and secret guards refuse every call while it is missing (exit 2, with the
+  reason and the install hint on stderr). Without `jq`, the quality gate blocks changed trees with
   an install hint (exit 2); dry runs warn with exit 0. Unchanged trees, non-Git directories,
   Stop-hook re-entry and `CRATIS_HOOKS_SKIP_GATE=1` still exit 0 silently. A person accepting
   unverified turn ends can set that escape hatch in the environment the harness was started from.
@@ -1034,7 +1097,7 @@ jq -nc '{tool_name:"Bash", tool_input:{command:"cratis chronicle observers list 
   | bash .cratis/ai/hooks/scripts/cratis-guard-store-mutations.sh; echo "exit=$?"
 
 # Secrets guard, both directions: expect exit 2, then exit 0 for the projected neighbor
-jq -nc '{tool_name:"Bash", tool_input:{command:"kubectl get secrets -o json"}}' \
+jq -nc '{tool_name:"Bash", tool_input:{command:"kubectl get pods -o json"}}' \
   | bash .cratis/ai/hooks/scripts/cratis-guard-secrets.sh; echo "exit=$?"
 jq -nc '{tool_name:"Bash", tool_input:{command:"kubectl get pods -o name"}}' \
   | bash .cratis/ai/hooks/scripts/cratis-guard-secrets.sh; echo "exit=$?"

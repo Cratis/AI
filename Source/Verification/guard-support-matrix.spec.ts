@@ -45,8 +45,8 @@ const rows: Row[] = [
     { area: 'expansion', guard: 'secrets', command: 'rg -n foo Source', outcome: 'allow' },
     { area: 'expansion', guard: 'writes', command: 'cp ?x /tmp/d', outcome: 'refuse' },
     { area: 'expansion', guard: 'writes', command: 'rsync -a ?x /tmp/d', outcome: 'refuse' },
-    { area: 'copy prints to stdout', guard: 'secrets', command: 'cp .env /dev/stdout', outcome: 'refuse' },
-    { area: 'copy does not print', guard: 'secrets', command: 'cp .env /tmp/d', outcome: 'allow' },
+    { area: 'copy option integrity', guard: 'secrets', command: 'cp ?x /tmp/d', outcome: 'refuse' },
+    { area: 'copy option integrity', guard: 'secrets', command: 'rsync -a ?x /tmp/d', outcome: 'refuse' },
     // File-list content and generated scripts are not read or evaluated.
     { area: 'file list: payload is not inspected', guard: 'writes', command: 'tar -cf /tmp/o.tar -T files.txt', outcome: 'limit' },
     { area: 'external script: behaviour is not inspected', guard: 'secrets', command: './generate-report.sh', outcome: 'limit' },

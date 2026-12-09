@@ -9,30 +9,8 @@ import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 const scripts = resolve(import.meta.dirname, '../../.cratis/ai/hooks/scripts');
-const guards = ['cratis-guard-store-mutations', 'cratis-guard-writes', 'cratis-guard-shell-writes'];
+const guards = ['cratis-guard-secrets', 'cratis-guard-store-mutations', 'cratis-guard-writes', 'cratis-guard-shell-writes'];
 const payload = JSON.stringify({ tool_input: { command: 'cat .env; cratis chronicle observers list', file_path: 'README.md' } });
-
-test('the secrets guard allows malformed payloads and failed parsing, even after partial output', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'cratis-secrets-parser-failure-'));
-    try {
-        // The stub emits a sensitive operand before failing. Its output must not be acted on.
-        writeFileSync(join(directory, 'jq'), '#!/bin/sh\nprintf "cat .env\\n"\nexit 2\n', { mode: 0o755 });
-        const cases = [
-            { input: 'not json', path: process.env.PATH },
-            { input: `${payload}\nnot json`, path: process.env.PATH },
-            { input: payload, path: `${directory}:${process.env.PATH}` },
-        ];
-        for (const { input, path } of cases) {
-            const result = spawnSync('bash', [join(scripts, 'cratis-guard-secrets.sh')], {
-                input, encoding: 'utf8', env: { ...process.env, PATH: path, CRATIS_HOOKS_ALLOW_SECRET_READS: '0' },
-            });
-            assert.ifError(result.error);
-            assert.equal(result.status, 0, result.stderr);
-            assert.equal(result.stdout, '');
-            assert.equal(result.stderr, '');
-        }
-    } finally { rmSync(directory, { recursive: true, force: true }); }
-});
 
 function assertRefused(guard: string, input: string, path: string = process.env.PATH ?? ''): void {
     const result = spawnSync('bash', [join(scripts, `${guard}.sh`)], {
@@ -127,6 +105,15 @@ function assertAwkCase(variant: string, entry: [string, string, number | null], 
     assert.doesNotMatch(result.stderr, /parser failed|syntax error|nonterminated/, `${variant}: ${command}`);
 }
 
+function assertMissingCwd(variant: string, env: NodeJS.ProcessEnv): void {
+    const result = spawnSync('bash', [join(scripts, 'cratis-guard-secrets.sh')], {
+        cwd: resolve(import.meta.dirname, '../..'), input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'rg -n PASSWORD Source .env.example' } }),
+        encoding: 'utf8', timeout: 10_000, env,
+    });
+    assert.equal(result.status, 2, `${variant}: missing cwd: ${result.stderr}`);
+    assert.doesNotMatch(result.stderr, /parser failed/);
+}
+
 function prepareAwkFixture(directory: string): void {
     assert.equal(spawnSync('git', ['init', '-q', directory]).status, 0);
     writeFileSync(join(directory, 'Directory.Build.props'), 'synthetic fixture');
@@ -155,6 +142,64 @@ function interpreterBraceCases(): [string, string, number][] {
 
 function workflowRegressionCases(directory: string): [string, string, number][] {
     return [
+        ['cratis-guard-secrets.sh', 'git status --short -- Source/AuthProxy/Credentials', 0],
+        ['cratis-guard-secrets.sh', 'git diff --stat -- Source/AuthProxy/Credentials', 0],
+        ['cratis-guard-secrets.sh', 'git add Source/AuthProxy/Credentials', 0],
+        ['cratis-guard-secrets.sh', 'git status --verbose -- Source/AuthProxy/Credentials', 2],
+        ['cratis-guard-secrets.sh', 'git diff --stat -p -- Source/AuthProxy/Credentials', 0],
+        ['cratis-guard-secrets.sh', 'git add -p Source/AuthProxy/Credentials', 0],
+        ['cratis-guard-secrets.sh', 'git checkout --theirs -- Source/AuthProxy/Credentials/handler.proto', 0],
+        ['cratis-guard-secrets.sh', 'git show HEAD:Source/RecordingCredentials.fs', 0],
+        ['cratis-guard-secrets.sh', 'git diff -- credentials.json', 2],
+        ['cratis-guard-secrets.sh', "cat Cre$(echo 'dentials.json x').cs", 2],
+        ['cratis-guard-secrets.sh', "cat Cre`echo 'dentials.json x'`.cs", 2],
+        ['cratis-guard-secrets.sh', 'git show HEAD:Cre$(echo dentials.json)', 2],
+        ['cratis-guard-secrets.sh', 'git show :0:id_rsa', 2],
+        ['cratis-guard-secrets.sh', 'git show :3:id_rsa', 2],
+        ['cratis-guard-secrets.sh', "git diff -- ':(literal)id_rsa'", 2],
+        ['cratis-guard-secrets.sh', "git diff -- ':(literal).envrc'", 2],
+        ['cratis-guard-secrets.sh', "git diff -- ':(top,literal)id_rsa'", 2],
+        ['cratis-guard-secrets.sh', "git diff -- ':!id_rsa'", 2],
+        ['cratis-guard-secrets.sh', 'git diff --no-index /var/empty /run/secrets', 2],
+        ['cratis-guard-secrets.sh', 'git diff --no-index /var/empty ~/.kube', 2],
+        ['cratis-guard-secrets.sh', 'git diff --no-index /var/empty ~/.docker/', 2],
+        ['cratis-guard-secrets.sh', 'git diff --no-index /var/empty /var/run/secrets', 2],
+        ['cratis-guard-secrets.sh', 'git show :2:CredentialsProvider.cs', 0],
+        ['cratis-guard-secrets.sh', "git diff -- ':(top,literal)CredentialsProvider.cs'", 2],
+        ['cratis-guard-secrets.sh', 'git show HEAD^{/:}:id_rsa', 2],
+        ['cratis-guard-secrets.sh', "git show 'HEAD@{0}:.env'", 2],
+        ['cratis-guard-secrets.sh', 'git show HEAD:a:id_rsa', 2],
+        ['cratis-guard-secrets.sh', 'git show HEAD:src/CredentialsProvider.cs', 0],
+        ['cratis-guard-secrets.sh', 'git add CredentialsProvider.cs', 0],
+        ['cratis-guard-secrets.sh', 'git diff -- Credentials.cs', 0],
+        ['cratis-guard-secrets.sh', 'git add --dry-run --pathspec-from-file=token', 2],
+        ['cratis-guard-secrets.sh', 'git add --pathspec-from-file token', 2],
+        ['cratis-guard-secrets.sh', 'git diff --output=.env', 2],
+        ['cratis-guard-secrets.sh', 'git log -- --pathspec-from-file=.env', 2],
+        ['cratis-guard-secrets.sh', 'git log --file=token', 2],
+        ['cratis-guard-secrets.sh', 'git log --file token', 2],
+        ['cratis-guard-secrets.sh', 'git log -Ftoken', 2],
+        ['cratis-guard-secrets.sh', 'git log -F token', 2],
+        ['cratis-guard-secrets.sh', 'git diff -o.env', 2],
+        ['cratis-guard-secrets.sh', 'git diff -o .env', 2],
+        ['cratis-guard-secrets.sh', 'git log --patch-from=token', 2],
+        ['cratis-guard-secrets.sh', 'git log --patch-from token', 2],
+        ['cratis-guard-secrets.sh', 'git log --file=Source/RecordingCredentials.fs', 0],
+        ['cratis-guard-secrets.sh', 'git log --file -token', 2],
+        ['cratis-guard-secrets.sh', 'cat Source/AuthProxy/Credentials/credentials.json', 2],
+        ['cratis-guard-secrets.sh', 'git grep -e x -- Source/AuthProxy/Credentials/.env', 2],
+        ['cratis-guard-secrets.sh', "node -e '/* .aws/config */ 1'", 2],
+        ['cratis-guard-secrets.sh', "node -e '1' .a'ws'/config", 2],
+        ['cratis-guard-secrets.sh', "python3 <<'EOF'\n# .aws/config\nEOF", 2],
+        ['cratis-guard-secrets.sh', "sh -lc 'printf 1' # .aws/config", 2],
+        ['cratis-guard-secrets.sh', "node -e 'Object.keys(JSON.parse(\"{}\"))'", 0],
+        ['cratis-guard-secrets.sh', "node <<'EOF'\nObject.keys(JSON.parse('{}')); process.env.HOME\nEOF", 0],
+        ['cratis-guard-secrets.sh', "echo 'node -e .aws/config'", 0],
+        ['cratis-guard-secrets.sh', "node <<'EOF'\nconst x = { withCredentials: true }; const { RecordingCredentials } = require('./x'); console.log('.pembroke')\nEOF", 0],
+        ['cratis-guard-secrets.sh', "python3 <<'EOF'\nfrom google.oauth2 import credentials\nEOF", 2],
+        ['cratis-guard-secrets.sh', 'python3 -m pytest tests/test_credentials.py', 0],
+        ['cratis-guard-secrets.sh', 'node --test tests/test_credentials.js .aws/config', 0],
+        ['cratis-guard-secrets.sh', "node --test -e '/* .aws/config */ 1'", 2],
         ['cratis-guard-shell-writes.sh', 'git add --all .cratis/ai/prompts/*.md .pi/prompts/reverse-engineer.md', 0],
         ['cratis-guard-shell-writes.sh', `git -C ${directory} add -v .cratis && git -C ${directory} commit --message 'Update AI'`, 0],
         ['cratis-guard-shell-writes.sh', `cd ${directory} && cat .ai-work/v2/report.md .ai-work/v2/brief.md .ai-work/v2/report-step2.md && ls .cratis/ai/rules/project && rg --files .ai-work/v2 | rg -i 'arc|spec|md$' && df -h ~`, 0],
@@ -169,6 +214,43 @@ function workflowRegressionCases(directory: string): [string, string, number][] 
 
 function awkCases(directory: string): [string, string, number | null][] {
     return [
+        ['cratis-guard-secrets.sh', String.raw`x=[fail\]; cat $x`, null],
+        ['cratis-guard-secrets.sh', String.raw`for f in [fail\]; do cat $f; done`, null],
+        ['cratis-guard-secrets.sh', 'cat ${x:-[fail\\]}', null],
+        ['cratis-guard-secrets.sh', String.raw`cat {a,[fail\]}`, null],
+        ['cratis-guard-secrets.sh', String.raw`rg -n '\[FAIL\]' gate.log`, 0],
+        ['cratis-guard-secrets.sh', String.raw`rg -n '\[FAIL\]' *.log`, 0],
+        ['cratis-guard-secrets.sh', 'cat [.]env', 2],
+        ['cratis-guard-secrets.sh', 'cat .[e]nv', 2],
+        ['cratis-guard-secrets.sh', 'cat id_[r]sa', 2],
+        ['cratis-guard-secrets.sh', 'cat secret.p[[:digit:]]m', 0],
+        ['cratis-guard-secrets.sh', 'cat [a-[:digit:]]', null],
+        ['cratis-guard-secrets.sh', 'cat secret.*', 2],
+        ['cratis-guard-secrets.sh', "c''d keys; cat server*", 2],
+        ['cratis-guard-secrets.sh', String.raw`c\d keys; cat server*`, 2],
+        ['cratis-guard-secrets.sh', 'rg -L foo cert*', 2],
+        ['cratis-guard-secrets.sh', 'rg -n foo Directory.Build.*', 0],
+        ['cratis-guard-secrets.sh', "rg -l 'Identity|Hosting' .cratis/ai/rules/project*", 0],
+        ['cratis-guard-secrets.sh', "git diff --cc && rg -n 'Docker|Testcontainers' Directory.Build.* Source/Directory.Build.* && git log -6 --format='%H %s'", 0],
+        ['cratis-guard-secrets.sh', 'rg -n foo keys/server*', 2],
+        ['cratis-guard-secrets.sh', 'cd keys/link/.. && cat server*', 2],
+        ['cratis-guard-secrets.sh', 'cat keys/link/../server*', 2],
+        ['cratis-guard-secrets.sh', 'git diff --cc && rg -n foo Source/Directory.Build.* && z', 2],
+        ['cratis-guard-secrets.sh', 'git add Specs/for_ApplicationCredentials/given/a.cs', 0],
+        ['cratis-guard-secrets.sh', 'git add credentials.json', 2],
+        ['cratis-guard-secrets.sh', 'git commit -m "mentions .env file"', 0],
+        ['cratis-guard-secrets.sh', 'git commit -m "$(cat .env)"', 2],
+        ['cratis-guard-secrets.sh', 'CI=1 cat .env.example', 0],
+        ['cratis-guard-secrets.sh', 'CI=1 cat .env', 2],
+        ['cratis-guard-secrets.sh', 'RIPGREP_CONFIG_PATH=/tmp/config rg -e x .env.example', 2],
+        ['cratis-guard-secrets.sh', 'cat <<EOF\nmentions .env here\nEOF', 0],
+        ['cratis-guard-secrets.sh', 'cat <<EOF\n$(cat .env)\nEOF', 2],
+        ['cratis-guard-secrets.sh', "node <<EOF\nrequire('fs').readFileSync('.env')\nEOF", 2],
+        ['cratis-guard-secrets.sh', 'git grep -n -e credentials -e .env -- Source/AuthProxy', 0],
+        ['cratis-guard-secrets.sh', 'git ls-files Source/AuthProxy/Credentials', 0],
+
+        ['cratis-guard-secrets.sh', 'git grep -e x -- secrets.json', 2],
+        ['cratis-guard-secrets.sh', 'git show HEAD:.env', 2],
         ['cratis-guard-shell-writes.sh', 'git ls-files --debug -- .env', 0],
         ...bulkOptionCases.map(([command, expected]): [string, string, number] => ['cratis-guard-shell-writes.sh', command, expected]),
 
@@ -201,7 +283,7 @@ function awkCases(directory: string): [string, string, number | null][] {
     ];
 }
 
-test('available awk variants preserve shell-reference decisions', t => {
+test('available awk variants preserve credential and shell-reference decisions', t => {
     const variants = [
         ['BSD/system', '/usr/bin/awk'],
         ...['gawk', 'mawk'].map(name => [name, spawnSync('which', [name], { encoding: 'utf8' }).stdout.trim()]),
@@ -219,11 +301,13 @@ test('available awk variants preserve shell-reference decisions', t => {
             const env = {
                 ...process.env,
                 PATH: `${bin}:${process.env.PATH}`,
+                CRATIS_HOOKS_ALLOW_SECRET_READS: '0',
                 CRATIS_HOOKS_ALLOW_PROTECTED_WRITES: '0',
             };
             const cases = awkCases(directory);
             for (const entry of cases) assertAwkCase(name, entry, directory, env);
-            t.diagnostic(`${name}: ${cases.length}/${cases.length} passed`);
+            assertMissingCwd(name, env);
+            t.diagnostic(`${name}: ${cases.length + 1}/${cases.length + 1} passed`);
         }
     } finally { rmSync(directory, { recursive: true, force: true }); }
 });
@@ -234,7 +318,7 @@ for (const tool of ['awk', 'jq']) {
         try {
             for (const output of ['', "printf 'partial output\\n'", "printf '\\0\\0\\0\\0\\0'", "printf '\\0\\0\\0\\0\\0%s\\0' 0"]) {
                 writeFileSync(join(directory, tool), `#!/bin/sh\n${output}\necho parser-stub-error >&2\nexit 2\n`, { mode: 0o755 });
-                for (const guard of tool === 'awk' ? guards.slice(0, 1) : guards) {
+                for (const guard of tool === 'awk' ? guards.slice(0, 2) : guards) {
                     assertRefused(guard, payload, `${directory}:${process.env.PATH}`);
                 }
             }
