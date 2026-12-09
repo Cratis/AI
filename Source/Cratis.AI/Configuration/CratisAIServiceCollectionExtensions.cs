@@ -9,7 +9,6 @@ using Cratis.AI.Providers.OpenAI;
 using Cratis.AI.Providers.Pools;
 using Cratis.AI.Providers.Refreshing;
 using Cratis.Arc.Authorization;
-using Cratis.Arc.Http;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
 using Microsoft.Extensions.DependencyInjection;
@@ -99,16 +98,11 @@ public static class CratisAIServiceCollectionExtensions
             provider.GetRequiredService<IOptions<ChronicleClientOptions>>(),
             provider.GetRequiredService<ITenantIdAccessor>()));
         services.TryAddSingleton<ISubscriptionCredentials>(provider => new SubscriptionCredentials(
+            provider.GetRequiredService<SubscriptionRotation>(),
             provider.GetRequiredService<IOpenAISubscriptionTokens>(),
-            provider.GetRequiredService<ICommandPipeline>(),
-            provider.GetRequiredService<ISystemExecution>(),
-            provider.GetRequiredService<IHttpRequestContextAccessor>(),
             provider.GetRequiredService<IAIAlerts>(),
             provider.GetRequiredService<IOptions<AIProviderOptions>>(),
-            provider.GetRequiredService<ILogger<SubscriptionCredentials>>())
-        {
-            Rotation = provider.GetRequiredService<SubscriptionRotation>()
-        });
+            provider.GetRequiredService<ILogger<SubscriptionCredentials>>()));
 
         AssertLoadedIntoTypeUniverse();
 

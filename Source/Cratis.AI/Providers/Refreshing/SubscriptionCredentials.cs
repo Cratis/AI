@@ -47,7 +47,8 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
     // Serializes exchanges and pending-token recovery in this process.
     readonly SemaphoreSlim _gate = new(1, 1);
     readonly IOpenAISubscriptionTokens _tokens;
-    readonly IHttpRequestContextAccessor _requests;
+    readonly IHttpRequestContextAccessor? _requests;
+    readonly SubscriptionRotation? _rotation;
     readonly IAIAlerts _alerts;
     readonly IOptions<AIProviderOptions> _options;
     readonly ILogger<SubscriptionCredentials> _logger;
@@ -71,18 +72,38 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
         IAIAlerts alerts,
         IOptions<AIProviderOptions> options,
         ILogger<SubscriptionCredentials> logger)
+        : this(tokens, alerts, options, logger)
     {
         _ = commandPipeline;
         _ = systemExecution;
-        _tokens = tokens;
         _requests = requests;
+    }
+
+    /// <summary>Initializes subscription refresh for both request and background dispatch.</summary>
+    /// <param name="rotation">The revision-aware persistence path.</param>
+    /// <param name="tokens">Performs the exchange against OpenAI's token endpoint.</param>
+    /// <param name="alerts">Where a credential failure that stops all work is reported.</param>
+    /// <param name="options">Where the refresh margin is read from.</param>
+    /// <param name="logger">The logger.</param>
+    internal SubscriptionCredentials(
+        SubscriptionRotation rotation,
+        IOpenAISubscriptionTokens tokens,
+        IAIAlerts alerts,
+        IOptions<AIProviderOptions> options,
+        ILogger<SubscriptionCredentials> logger)
+        : this(tokens, alerts, options, logger) => _rotation = rotation;
+
+    SubscriptionCredentials(
+        IOpenAISubscriptionTokens tokens,
+        IAIAlerts alerts,
+        IOptions<AIProviderOptions> options,
+        ILogger<SubscriptionCredentials> logger)
+    {
+        _tokens = tokens;
         _alerts = alerts;
         _options = options;
         _logger = logger;
     }
-
-    /// <summary>Gets the revision-aware persistence path registered by the host.</summary>
-    internal SubscriptionRotation? Rotation { get; init; }
 
     /// <inheritdoc/>
     public async Task<AIProviderApiKey?> EnsureCurrent(AIProviderId provider, AIProviderApiKey revealed, CancellationToken cancellationToken = default)
@@ -110,10 +131,13 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
         GC.SuppressFinalize(this);
     }
 
+    // Preserve request-based resolution for the compatibility constructor only.
+    SubscriptionRotation ResolveRotation() => _rotation ?? _requests?.Current?.RequestServices.GetService<SubscriptionRotation>()
+        ?? throw new InvalidOperationException("Subscription rotation is not configured. Register AddCratisAI and resolve ISubscriptionCredentials from the host.");
+
     async Task<AIProviderApiKey?> RefreshUnderGate(AIProviderId provider, CancellationToken cancellationToken)
     {
-        var rotation = Rotation ?? _requests.Current?.RequestServices.GetService<SubscriptionRotation>();
-        var attempt = rotation is null ? null : await rotation.Load(provider);
+        var attempt = await ResolveRotation().Load(provider);
         if (attempt?.Current is not { } current || current == AIProviderApiKey.NotSet)
         {
             return null;

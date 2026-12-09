@@ -40,6 +40,7 @@ public class a_detached_sign_in : Specification
     protected bool _supersede;
     protected bool _changeCredential;
     protected bool _disconnectBeforeCompletion;
+    protected Func<object, object> _persistStart = static started => started;
     protected int _batches;
     readonly List<AppendedEvent> _history = [];
     readonly TaskCompletionSource _committed = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -147,7 +148,7 @@ public class a_detached_sign_in : Specification
         try
         {
             Commit(new Refreshing.OpenAISubscriptionCredentialRefreshed(AIProviderApiKey.NotSet));
-            var started = await begin();
+            var started = _persistStart(await begin());
             Commit(started);
             if (_supersede)
             {

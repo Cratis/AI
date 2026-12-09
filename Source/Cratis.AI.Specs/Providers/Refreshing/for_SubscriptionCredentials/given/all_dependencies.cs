@@ -3,13 +3,13 @@
 
 using System.Collections.Immutable;
 using Cratis.AI.Abstractions;
+using Cratis.AI.Configuration;
 using Cratis.AI.Providers.OpenAI;
-using Cratis.Arc.Authorization;
-using Cratis.Arc.Http;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
 using Cratis.Chronicle.EventSequences.Concurrency;
 using Cratis.Execution;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -19,7 +19,6 @@ public class all_dependencies : Specification
 {
     protected SubscriptionCredentials _credentials;
     protected IOpenAISubscriptionTokens _tokens;
-    protected ICommandPipeline _commandPipeline;
     protected IAIAlerts _alerts;
     protected AIProviderOptions _options;
     protected AIProviderId _provider;
@@ -47,8 +46,6 @@ public class all_dependencies : Specification
     {
         _provider = AIProviderId.New();
         _tokens = Substitute.For<IOpenAISubscriptionTokens>();
-        _commandPipeline = Substitute.For<ICommandPipeline>();
-        _commandPipeline.Execute(Arg.Any<object>()).Returns(CommandResult.Success(CorrelationId.New()));
         _alerts = Substitute.For<IAIAlerts>();
         _options = new AIProviderOptions();
         _client = Substitute.For<IChronicleClient>();
@@ -94,15 +91,22 @@ public class all_dependencies : Specification
         _credentials = NewCredentials(NewRotation());
     }
 
-    SubscriptionRotation NewRotation() => new(_client, Options.Create(new ChronicleClientOptions { EventStore = "store" }), _tenants);
+    private protected ServiceProvider BuildServices() => new ServiceCollection()
+        .AddCratisAI(_ => { })
+        .AddLogging()
+        .AddSingleton(_tokens)
+        .AddSingleton(_client)
+        .AddSingleton(_tenants)
+        .AddSingleton(Options.Create(_options))
+        .AddSingleton(Options.Create(new ChronicleClientOptions { EventStore = "store" }))
+        .BuildServiceProvider(validateScopes: true);
 
     private protected SubscriptionCredentials Restart() => NewCredentials(NewRotation());
 
+    SubscriptionRotation NewRotation() => new(_client, Options.Create(new ChronicleClientOptions { EventStore = "store" }), _tenants);
+
     SubscriptionCredentials NewCredentials(SubscriptionRotation rotation) =>
-        new(_tokens, _commandPipeline, Substitute.For<ISystemExecution>(), new HttpRequestContextAccessor(), _alerts, Options.Create(_options), Substitute.For<ILogger<SubscriptionCredentials>>())
-        {
-            Rotation = rotation
-        };
+        new(rotation, _tokens, _alerts, Options.Create(_options), Substitute.For<ILogger<SubscriptionCredentials>>());
 
     static EventType TypeFor(Type type) => new(type.Name, EventTypeGeneration.First);
 

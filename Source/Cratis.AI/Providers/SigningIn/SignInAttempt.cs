@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.AI.Providers.Configuring;
+using Cratis.AI.Providers.Copilot;
 using Cratis.AI.Providers.Removing;
 using Cratis.Chronicle;
 using Cratis.Chronicle.EventSequences.Concurrency;
@@ -37,7 +38,7 @@ internal sealed class SignInAttempt(IEventStore store, EventSourceId source, Sig
         do
         {
             var events = await store.EventLog.GetFromSequenceNumber(opening.FirstPossibleStart, source, types);
-            _start = events.FirstOrDefault(item => Equals(item.Content, started) &&
+            _start = events.FirstOrDefault(item => MatchesStart(item.Content) &&
                 (opening.Correlation is null || item.Context.CorrelationId == opening.Correlation));
             if (_start is not null)
             {
@@ -109,6 +110,15 @@ internal sealed class SignInAttempt(IEventStore store, EventSourceId source, Sig
             }
         }
     }
+
+    // Storage can reduce the precision of ExpiresAt; the provider's user code identifies the start.
+    bool MatchesStart(object persisted) =>
+        persisted.GetType() == started.GetType() && (started, persisted) switch
+        {
+            (OpenAISubscriptionSignInStarted expected, OpenAISubscriptionSignInStarted actual) => expected.UserCode == actual.UserCode,
+            (CopilotSignInStarted expected, CopilotSignInStarted actual) => expected.UserCode == actual.UserCode,
+            _ => false
+        };
 
     async Task<bool> TryAppendCompletion(IEnumerable<object> events, ConcurrencyScope scope)
     {
