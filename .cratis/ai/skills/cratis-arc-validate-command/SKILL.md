@@ -1,12 +1,12 @@
 ---
 name: cratis-arc-validate-command
-description: Use when an Arc command on a .NET, Go or Elixir backend must reject invalid input or report a business refusal before its handler runs. Not for a Node server (use cratis-arc-validation-typescript), a Kotlin or Java server (use cratis-arc-validation-kotlin), or uniqueness across writers (use cratis-chronicle-constrain-append).
+description: Use when an Arc command on a .NET, Go or Elixir backend must reject invalid input, or place a business refusal in `Provide` or `Handle`. Not for a Node server (use cratis-arc-validation-typescript), a Kotlin or Java server (use cratis-arc-validation-kotlin), or uniqueness across writers (use cratis-chronicle-constrain-append).
 compatibility: Requires an Arc backend with the command already declared.
 ---
 
 # Validate a command before it runs
 
-A command rule checks a bound command and returns findings against wire member names. Blocking findings stop execution before the handler. Validation is neither authorization nor a reservation of the state that was checked.
+A command rule checks a bound command and returns findings against wire member names. Blocking findings stop execution before the handler. A validator holds input rules only (presence, format, range, cross-field input) and takes no dependencies; a rule that depends on stored state is a decision, made in `Handle`, or in `Provide` when data must first be acquired or combined. Validation is neither authorization nor a reservation of the state that was checked.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
@@ -43,8 +43,7 @@ Choose the smallest rule that expresses the requirement. Presence and format are
 - **Exclusive range:** exclude both endpoints.
 - **Credit card:** check number format, not payment authorization.
 - **Digit limits:** limit integer and fractional digits.
-- **Custom predicate:** use a server rule for cross-field logic.
-- **Asynchronous predicate:** await a dependency without blocking.
+- **Custom predicate:** use a server-only rule for cross-field input logic; built-in rules are the ones a generated client can run.
 
 ## Composition and execution catalog
 
@@ -58,9 +57,10 @@ Choose the smallest rule that expresses the requirement. Presence and format are
 - **Operation-specific condition:** restrict shared rules to command or query use when the same type serves both.
 - **Positive / inverse conditions:** run a rule when or unless a model predicate holds; select the current check rather than the preceding chain when only one check is conditional.
 - **Registered callback:** attach a validation callback to an explicit command definition when the project uses registration rather than discoverable validators.
-- **Scoped dependency:** resolve services for this request when a validator needs them; a failed dependency is not an authored business refusal.
+- **Dependencies:** keep them out of the validator. Acquire services and read models in `Provide`, or take them in `Handle`; a failed dependency is not an authored business refusal.
 - **Operation context:** use the enclosing operation's tenant, actor or supplied values when the rule depends on request context. Do not infer permissions from tenant selection.
-- **Decision read:** use a supported command-scoped read when a business refusal depends on state. Check existence and ownership. If it must still hold at append, use `cratis-chronicle-protect-decision`; a preflight lookup alone races other writers.
+- **Decision read:** when a business refusal depends on state, take the read model in `Handle` (or acquire it in `Provide`, which may refuse) and return the refusal. Check existence and ownership. Under read protection `On` the read is enrolled in the unit of work, so a concurrent append refuses the command (`cratis-chronicle-protect-decision`); a preflight lookup alone races other writers, and a decision read is never cached across requests.
+- **Validator over a read model:** an opt-in early-feedback hint only. Every validate-only request runs it as a detached, unguarded, full up-to-date read that protects nothing, so choose it only for forms that call the server validate route.
 - **Message:** supply actionable feedback for the failed member rather than throwing for ordinary invalid input.
 - **State:** attach safe structured data when consumers need more than the message.
 - **Reason / reason detail:** distinguish authored rules from malformed requests, unavailable dependencies, validator faults, framework failures, concurrency and constraint refusals. Handle unknown reasons; never branch on prose.
@@ -68,5 +68,5 @@ Choose the smallest rule that expresses the requirement. Presence and format are
 - **Caller allowance:** where permitted, tolerate findings up to a threshold. Tolerated findings can disappear from the result; do not rely on success carrying the warnings.
 - **HTTP allowance cap / opt-out:** restrict or ignore caller-requested severity when untrusted callers must not relax policy.
 - **Blocking floor:** require a severity to block even if the caller offers to tolerate it; check command versus host policy precedence.
-- **Validate only:** use the service's validation route for early feedback without handler effects. Execute still checks independently and can refuse.
+- **Validate only:** use the service's validation route for early feedback on input without handler effects. It runs no `Provide` or `Handle`; execute still checks independently and can refuse.
 - **Generated client rules:** use extractable unconditional rules for immediate feedback. Never assume a client executed conditional logic, server reads or custom callbacks.

@@ -48,10 +48,12 @@ public class RegisterWorkshopValidator : CommandValidator<RegisterWorkshop>
 }
 ```
 
-With `CratisReadProtection` `On` (the scaffold default), a passive read model injected into a validator is folded from the key's events and guards the append: a competing booking makes it fail instead of overbooking. A missing instance means no history yet, so accept `null` deliberately.
+With `CratisReadProtection` `On` (the scaffold default), a passive read model taken as a `Handle` parameter is folded from the key's events and guards the append: a competing booking makes it fail instead of overbooking. A missing instance means no history yet, so accept `null` deliberately.
 
 ```csharp
 // Workshops/Booking/BookSeat.cs
+using Cratis.Arc.Validation;
+using Cratis.Monads;
 using CratisApp.Workshops.Registration;
 
 namespace CratisApp.Workshops.Booking;
@@ -67,15 +69,10 @@ public record WorkshopCapacity(
 [Command]
 public record BookSeat(WorkshopId Id)
 {
-    public SeatBooked Handle() => new();
-}
-
-public class BookSeatValidator : CommandValidator<BookSeat>
-{
-    public BookSeatValidator(WorkshopCapacity? capacity) =>
-        RuleFor(command => command.Id)
-            .Must(_ => capacity is { Available: > 0 })
-            .WithMessage("Workshop is full");
+    public Result<SeatBooked, ValidationResult> Handle(WorkshopCapacity? capacity) =>
+        capacity is { Available: > 0 }
+            ? new SeatBooked()
+            : ValidationResult.Error("Workshop is full", [nameof(Id)]);
 }
 ```
 

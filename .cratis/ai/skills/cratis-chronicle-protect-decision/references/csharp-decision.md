@@ -2,10 +2,10 @@
 
 
 
-Names are illustrative. Inject the model into the validator for refusals or `Handle` to build the event. Both are protected under `On`.
+Names are illustrative. Inject the model into `Handle` (or `Provide`) to refuse and to build the event; it is enrolled in the unit of work under `On`, so a competing append refuses the command. A validator constructor can take it too, but only as an opt-in early-feedback hint: on each validate-only request it is a detached, unguarded, full up-to-date read that protects nothing.
 
 1. The ASP.NET Core host references the `Cratis` package, which brings Arc with its Chronicle integration (`Cratis.Arc.Chronicle`) and that package's build props; host setup is in `cratis-arc-host-application` (where installed). Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
-2. Share the source ID and event declarations across commands for the same trip. Request `TripCapacity?` in the validator constructor. For a trip with no events the validator receives `null` or an instance with `Available` 0; the rule refuses both.
+2. Share the source ID and event declarations across commands for the same trip. Request `TripCapacity?` in `Handle`. For a trip with no events `Handle` receives `null` or an instance with `Available` 0; the rule refuses both.
 3. Leave `CratisReadProtection` unset: the `Cratis.Arc.Chronicle` build props default it to `On`. Without those props do not assume the default. Check with `dotnet msbuild -getProperty:CratisReadProtection`. In deployment, leave `Cratis__Arc__ReadProtection__MaximumMode` unset or set it to `On`; don't lower the maximum when competing writes must be refused.
 
 ```csharp
@@ -16,7 +16,8 @@ using Cratis.Arc.Queries.ModelBound;
 using Cratis.Chronicle.Events;
 using Cratis.Chronicle.Projections.ModelBound;
 using Cratis.Chronicle.ReadModels;
-using FluentValidation;
+using Cratis.Arc.Validation;
+using Cratis.Monads;
 
 namespace Dispatch.Features.Trips.Reservations;
 
@@ -33,15 +34,10 @@ public record TripCapacity(TripId Id, [Increment<SeatOffered>, Decrement<SeatRes
 [Command]
 public record ReserveSeat(TripId TripId)
 {
-    public SeatReserved Handle() => new();
-}
-
-public class ReserveSeatValidator : CommandValidator<ReserveSeat>
-{
-    public ReserveSeatValidator(TripCapacity? stock) =>
-        RuleFor(command => command.TripId)
-            .Must(_ => stock is { Available: > 0 })
-            .WithMessage("The trip has no seats left.");
+    public Result<SeatReserved, ValidationResult> Handle(TripCapacity? stock) =>
+        stock is { Available: > 0 }
+            ? new SeatReserved()
+            : ValidationResult.Error("The trip has no seats left.", [nameof(TripId)]);
 }
 ```
 
@@ -53,23 +49,24 @@ public class ReserveSeatValidator : CommandValidator<ReserveSeat>
 
 ## Check the capacity rule
 
-In the validator spec, validate a `ReserveSeat` against `null`, `new TripCapacity(tripId, 0)` and `new TripCapacity(tripId, 1)`; only the last should pass. This checks the rule, not the guard.
+In the `Handle` spec, decide a `ReserveSeat` against `null`, `new TripCapacity(tripId, 0)` and `new TripCapacity(tripId, 1)`; only the last should return the event. This checks the rule, not the guard.
 
-Optional manual check: in a disposable host with one seat left, pause at `Handle()` after validation. Append `SeatReserved` from another process to the same trip and namespace. Confirm that append, then resume. Expect a concurrency refusal and no second reservation.
+Optional manual check: in a disposable host with one seat left, pause in `Handle()` after the read. Append `SeatReserved` from another process to the same trip and namespace. Confirm that append, then resume. Expect a concurrency refusal and no second reservation.
 
 ## Check which read actually guards the append
 
-For a three-reservation limit, give `ReserveSeat` a `RiderId` property. Count `ReservationAdded` and `ReservationCancelled` facts appended **to the rider**, not trip events grouped by a payload property. The validator constructor selects each source separately:
+For a three-reservation limit, give `ReserveSeat` a `RiderId` property. Count `ReservationAdded` and `ReservationCancelled` facts appended **to the rider**, not trip events grouped by a payload property. `Handle` selects each source separately:
 
 ```csharp
-public ReserveSeatValidator(
+public Result<IEnumerable<EventForEventSourceId>, ValidationResult> Handle(
     [LookUpBy(nameof(ReserveSeat.TripId))] TripCapacity? stock,
     [LookUpBy(nameof(ReserveSeat.RiderId))] RiderReservations? reservations)
 {
-    RuleFor(c => c.TripId).Must(_ => stock is { Available: > 0 })
-        .WithMessage("The trip has no seats left.");
-    RuleFor(c => c.RiderId).Must(_ => reservations is null || reservations.Active < 3)
-        .WithMessage("The rider has reached the reservation limit.");
+    if (stock is not { Available: > 0 })
+        return ValidationResult.Error("The trip has no seats left.", [nameof(TripId)]);
+    if (reservations is { Active: >= 3 })
+        return ValidationResult.Error("The rider has reached the reservation limit.", [nameof(RiderId)]);
+    // return the events described below
 }
 ```
 
@@ -81,4 +78,4 @@ Return both events in one `IEnumerable<EventForEventSourceId>` batch: `SeatReser
 - For a key on another protected model in the same member, use `[LookUpBy("order", nameof(OrderSummary.CustomerId))]`. The property must match the target key type; both reads are guarded under `On`.
 - For keys injection can't express (such as a service-computed hash, or a key only an application service can supply), compute the key in `Handle` under `On` and await the injected `IDecisionReads`. Use `Get<T>(key)` for a source-scoped model. For a per-stream model, use `Get<T>(eventSourceId, eventStreamType, eventStreamId, eventSourceType)`, always passing the declaration's event source type and stream type for an `[EventStream<TSource>]` model (an omitted or different value is refused with `StreamScopeDoesNotMatchReadModel`); a key-only read of a per-stream model is refused with `ReadModelRequiresStreamScope`. Keep the reader in `Handle`; never move it into `Provide()` to silence `ARCCHR0040`. `ARCCHR0040` is Info only: it has no code fix and changes no runtime behaviour. Suppress it only around that declaration (`#pragma warning disable ARCCHR0040` … `restore`), with a concrete reason and a link to the issue tracking the missing binding; never project-wide. Suppression does not waive concurrency, authorization or acquisition-failure handling.
 
-A null or blank secondary scalar key gives a nullable model parameter `null` without a read or guard. A valid key with no instance still keeps its guard: if no matching event exists yet, the first matching append by someone else refuses this one. For required keys, reject blanks before invocation if you need a field message: acquisition can fail before validator rules run.
+A null or blank secondary scalar key gives a nullable model parameter `null` without a read or guard. A valid key with no instance still keeps its guard: if no matching event exists yet, the first matching append by someone else refuses this one. For required keys, reject blanks before invocation if you need a field message: acquisition can fail before `Handle` runs.

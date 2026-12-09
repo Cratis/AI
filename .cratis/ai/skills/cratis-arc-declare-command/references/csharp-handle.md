@@ -45,7 +45,8 @@ Decide where each part of the work goes before writing `Handle`:
 
 | Need | Put it in |
 | --- | --- |
-| Look up data the decision depends on | `Provide()`, received as a `Handle` parameter |
+| Read state the decision depends on | A read-model parameter of `Handle` (or of `Provide`) |
+| Acquire or combine data first, from read models and services, including a service called with data taken from a read model | `Provide()`, received as a `Handle` parameter |
 | Refuse because of that data | `Result<T, ValidationResult>` from `Provide` or `Handle` |
 | The one change the command is named for | `Handle`, through the owning service or a returned event |
 | A further side effect (audit entry, notification, external call) | A returned `ICommandOperation`, in a tuple beside the response |
@@ -54,7 +55,7 @@ To record events instead of calling a service, read [Chronicle commands](csharp-
 
 ## Dependencies and `Provide`
 
-Add `Provide()` when the decision needs data fetched first: `Provide` loads, `Handle` decides from what it is given. Prefer it to loading inside `Handle` or a validator whenever loaded state drives the decision, so `Handle` can be exercised with plain values. `Provide` runs after authorization, validation and filters pass, and before `Handle`; it never runs for a validate-only request. Its return value is matched to `Handle` parameters by type.
+Add `Provide()` when the decision first needs data acquired or combined, from read models and services alike, including a service called with data taken from a read model: `Provide` acquires, `Handle` decides from what it is given. Prefer it to loading inside `Handle` or a validator, so `Handle` can be exercised with plain values. A state rule over a single read model needs no `Provide`: take the read model in `Handle` and refuse there. `Provide` may itself refuse when something cannot be acquired. Under read protection `On`, read-model parameters of both are enrolled in the unit of work, so a concurrent append between read and write refuses the command. `Provide` runs after authorization, validation and filters pass, and before `Handle`; it never runs for a validate-only request. Its return value is matched to `Handle` parameters by type.
 
 ```csharp
 [Command]
