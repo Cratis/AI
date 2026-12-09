@@ -11,6 +11,8 @@ const literalPath = /^(?:\.?\.?\/|\/)?[a-zA-Z0-9._/-]+\/?$/;
 const glob = /[*?\[\]]/;
 const word = /'([^'\n]*)'|"([^"`!\\\n]*)"|([a-zA-Z0-9_./:=,+!%$@~*?\[\]{}\-]+)|([;|<\n])/y;
 const sourceGlob = /^\*\.(?:cs|fs|ts|tsx|js|md|mdx|json|xml|yml|yaml|csproj|props)$/i;
+// These stores are outside the baseline's literal matcher. Never clear a denial for them.
+const opaqueStore = /(?:^|\/)(?:\.config\/(?:gh|gcloud|op|hub)|\.microsoft\/usersecrets|\.nuget\/nuget|\.m2)(?:\/|$)/i;
 const destinations = new Set();
 let remaining = 4096;
 let recognizedPattern = false;
@@ -24,8 +26,10 @@ function tokenize(text) {
         if (!match) decline();
         const [, single, double, plain, operator] = match;
         at = word.lastIndex;
+        // An attached descriptor (e.g. 2<file) does not necessarily redirect stdin.
+        if (!operator && text[at] === '<') decline();
         if (!operator && at < text.length && !/[ \t;|<\n]/.test(text[at])) {
-            if (/^(--glob=|-g|--include=|--exclude=)$/.test(plain ?? '') && /['"]/.test(text[at])) {
+            if (/^(--(?:glob|include|exclude|regexp|file)=|-g)$/.test(plain ?? '') && /['"]/.test(text[at])) {
                 tokens.push({ value: plain.replace(/=$/, ''), quote: '', operator: undefined });
                 continue;
             }
@@ -67,6 +71,7 @@ function path(token, bindings) {
 function checkEntry(value) {
     // Refuse links in the operand, even when the name it exposes is innocuous. Inspect names only.
     if (--remaining < 0 || !literalPath.test(value)) decline();
+    if (/^\/proc(?:\/|$)/.test(value) || opaqueStore.test(value)) decline();
     destinations.add(value);
     const stat = lstatSync(value, { throwIfNoEntry: false });
     if (stat && !stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1)) decline();
@@ -102,29 +107,9 @@ function filterText(token) {
     return value;
 }
 
-function search(args, verb, validatePath, piped) {
-    if ((verb === 'rg' && process.env.RIPGREP_CONFIG_PATH) || (verb === 'grep' && process.env.GREP_OPTIONS)) decline();
-    const suffixes = [], files = [];
-    let pattern = false, options = true, recurse = verb === 'rg', exclude = false;
-    for (let i = 0; i < args.length; i++) {
-        const arg = args[i].value;
-        if (options && arg === '--') { options = false; continue; }
-        if (options && arg.startsWith('-') && arg !== '-') {
-            if ((verb === 'rg' && /^(-g|--glob)(?:=|$)/.test(arg)) || (verb === 'grep' && /^--(?:include|exclude)(?:=|$)/.test(arg))) {
-                // No negative or complex filters: the walk below must cover every file the filter can select.
-                const sameWord = arg.indexOf('=');
-                const filter = sameWord < 0 ? data(args[++i]) : data({ ...args[i], value: arg.slice(sameWord + 1) });
-                if (!sourceGlob.test(filter)) decline();
-                recognizedPattern = true;
-                if (arg.startsWith('--exclude')) exclude = true;
-                else suffixes.push(filter.slice(1).toLowerCase());
-            } else if (arg === '-e' || arg === '--regexp') { filterText(args[++i]); pattern = true; }
-            else if ((verb === 'grep' ? /^-[inFwvEchr]+$/ : /^-[inFwvch]+$/).test(data(args[i]))) recurse ||= arg.includes('r');
-            else decline();
-        } else if (!pattern) { filterText(args[i]); pattern = true; }
-        else files.push(args[i]);
-    }
-    if (!pattern || (!files.length && !piped)) decline();
+function checkSearchFiles(files, { recurse, exclude, suffixes }, validatePath, piped) {
+    // Recursion can use the current directory even when stdin is piped or redirected.
+    if (!files.length && (recurse || !piped)) decline();
     // An initial grep exclusion can leave unmatched files in scope even with later includes.
     for (const file of files) {
         const name = validatePath(file, { recurse, suffixes: exclude ? [] : suffixes }, piped);
@@ -132,6 +117,41 @@ function search(args, verb, validatePath, piped) {
         // Explicit files can override search filters. Do not exempt an out-of-filter operand.
         if (!suffixes.some(suffix => basename(name).toLowerCase().endsWith(suffix))) decline();
     }
+}
+
+function search(args, verb, validatePath, piped) {
+    if ((verb === 'rg' && process.env.RIPGREP_CONFIG_PATH) || (verb === 'grep' && process.env.GREP_OPTIONS)) decline();
+    const suffixes = [], files = [];
+    let explicitPattern = false, options = true, recurse = verb === 'rg', exclude = false;
+    const shortFlags = verb === 'grep' ? /^-[inFwvEchrR]+$/ : /^-[inFwvch]+$/;
+    const filterOption = verb === 'grep' ? /^--(?:include|exclude)$/ : /^(?:-g|--glob)$/;
+    for (let i = 0; i < args.length; i++) {
+        const token = args[i];
+        const arg = token.value;
+        if (options && arg === '--') { options = false; continue; }
+        if (!options || !arg.startsWith('-') || arg === '-') { files.push(token); continue; }
+        const equal = arg.startsWith('--') ? arg.indexOf('=') : -1;
+        const option = equal < 0 ? arg : arg.slice(0, equal);
+        const argument = () => equal < 0 ? args[++i] : { ...token, value: arg.slice(equal + 1) };
+        if (filterOption.test(option)) {
+            const filter = data(argument());
+            // No negative or complex filters: the walk must cover every file the filter can select.
+            if (!sourceGlob.test(filter)) decline();
+            recognizedPattern = true;
+            if (option === '--exclude') exclude = true;
+            else suffixes.push(filter.slice(1).toLowerCase());
+        } else if (/^(?:-e|--regexp)$/.test(option)) {
+            explicitPattern = true;
+            filterText(argument());
+        } else if (/^(?:-f|--file)$/.test(option)) {
+            explicitPattern = true;
+            validatePath(argument(), {}, piped);
+        } else if (verb === 'grep' && /^(?:--recursive|--dereference-recursive)$/.test(data(token))) recurse = true;
+        else if (shortFlags.test(data(token))) recurse ||= /[rR]/.test(arg);
+        else decline();
+    }
+    if (!explicitPattern) filterText(files.shift());
+    checkSearchFiles(files, { recurse, exclude, suffixes }, validatePath, piped);
 }
 
 function git(args, validatePath) {
@@ -159,8 +179,8 @@ function git(args, validatePath) {
     if (rest.shift() === undefined || rest.shift() !== '--' || !rest.length || !rest.every(safePathspec)) decline();
     recognizedPattern = true;
     // `git grep` without a revision, --untracked or --no-index reads tracked working-tree paths.
-    // Ask Git to expand the same pathspecs; do not approximate their semantics with shell globs.
-    const result = spawnSync('git', ['ls-files', '-z', '--', ...rest], { cwd: cwd ?? process.cwd(), encoding: 'utf8', timeout: 500, maxBuffer: 48000 });
+    // Enumerate submodule paths too: submodule.recurse can widen grep but not ls-files by default.
+    const result = spawnSync('git', ['ls-files', '--recurse-submodules', '-z', '--', ...rest], { cwd: cwd ?? process.cwd(), encoding: 'utf8', timeout: 500, maxBuffer: 48000 });
     if (result.status !== 0 || (result.stdout && !result.stdout.endsWith('\0'))) decline();
     for (const file of result.stdout.split('\0').filter(Boolean)) {
         if (file.startsWith('/') || file.split('/').includes('..')) decline();
@@ -238,6 +258,7 @@ function simpleCommand(tokens, cwd, bindings, piped) {
     }
     readerOptions(verb, args);
     if (args[0]?.value === '--') args.shift();
+    if (verb === 'uniq' && args.length > 1) decline(); // The second operand is an output file.
     const directory = verb === 'ls';
     if (!args.length && !stdin && !directory) decline();
     if (!args.length && directory) validatePath({ value: '.' }, { directory });

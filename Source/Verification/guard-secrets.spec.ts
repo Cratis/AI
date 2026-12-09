@@ -39,6 +39,10 @@ const safeReadShapes = [
     "git grep foo -- '*.cs'",
     "grep -n 'credential|password' a.md; git tag -l '*19.208.0*'",
     "find Source -name '*.md'; git tag -l '*19.208.0*'",
+    "git tag -l '*19.208.0*'; grep x < a.md",
+    "git tag -l '*19.208.0*'; grep -e x a.md",
+    "git tag -l '*19.208.0*'; grep a.md --regexp='x'",
+    "git tag -l '*19.208.0*'; grep a.md --file='b.md'",
 ];
 
 const reviewedReads = [
@@ -58,6 +62,11 @@ const reviewedReads = [
     'kubectl --context dev config view --raw', 'gh auth status --show-token',
 ];
 
+const opaqueStores = [
+    '.config/gh/hosts.yml', '.microsoft/usersecrets/id/secrets.json', '.nuget/NuGet/NuGet.Config', '.m2/settings.xml',
+    '.config/gcloud/credentials.db', '.config/op/config', '.config/hub',
+];
+
 const unsafeReadShapes = [
     'for f in a.md .env; do cat "$f"; done', 'for f in *.md; do cat "$f"; done',
     'for f in a.md link.md; do cat "$f"; done', 'for f in a.md hard.md; do cat "$f"; done',
@@ -70,6 +79,16 @@ const unsafeReadShapes = [
     "git tag -l '*19.208.0*'; rg -f .env Source", "git tag -l '*19.208.0*'; git grep foo -- '.env'",
     "git tag -l '*19.208.0*'; git grep foo -- 'link.md'", "git tag -l '*19.208.0*'; find Source -exec cat .env {} +",
     "git tag -l '*19.208.0*'; cat <(.env)", "git tag -l '*19.208.0*'; git diff --output=.env",
+    'for f in a.md; do cat "$f" | grep -r x; done', 'for f in a.md; do cat "$f" | grep -R x; done',
+    'for f in a.md; do cat "$f" | grep --recursive x; done', 'for f in a.md; do cat "$f" | rg x; done',
+    "git tag -l '*19.208.0*'; grep -r x < a.md", "git tag -l '*19.208.0*'; grep x 2<a.md",
+    "git tag -l '*19.208.0*'; grep -r -e x .", "git tag -l '*19.208.0*'; grep -e x -r somedir",
+    'for f in Source/Kernel; do grep -r somedir -e x "$f"; done',
+    'for f in Source/Kernel; do grep -r somedir --regexp=x "$f"; done',
+    'for f in Source/Kernel; do grep -r somedir -f a.md "$f"; done',
+    'for f in Source/Kernel; do rg -f .env "$f"; done',
+    "git tag -l '*x*'; cat /proc/1/task/1/environ", "git tag -l '*19.208.0*'; uniq a.md b.md",
+    ...opaqueStores.map(path => `for f in $HOME/${path}; do cat $f; done`),
 ];
 
 function exemptionFixture(t: import('node:test').TestContext): string {
@@ -78,7 +97,8 @@ function exemptionFixture(t: import('node:test').TestContext): string {
     mkdirSync(join(cwd, 'Source', 'Kernel'), { recursive: true });
     mkdirSync(join(cwd, 'Specs', 'for_ApplicationCredentials'), { recursive: true });
     mkdirSync(join(cwd, '.ssh'));
-    for (const file of ['a.md', 'b.md', 'Source/notes.md', 'Source/MetricSet.cs', 'Source/Kernel/Thing.cs', 'Directory.Build.props', '.env', '.ssh/id_rsa', 'Source/credentials.json']) {
+    for (const file of ['a.md', 'b.md', 'Source/notes.md', 'Source/MetricSet.cs', 'Source/Kernel/Thing.cs', 'Directory.Build.props', '.env', '.ssh/id_rsa', 'Source/credentials.json', 'somedir/.env', ...opaqueStores]) {
+        mkdirSync(dirname(join(cwd, file)), { recursive: true });
         writeFileSync(join(cwd, file), 'synthetic fixture\n');
     }
     symlinkSync('.env', join(cwd, 'link.md'));
@@ -100,6 +120,23 @@ test('confirmed baseline denials and unsafe neighbors remain blocked', t => {
     assertVerdicts([...reviewedReads, ...unsafeReadShapes].map(command => [BLOCK, command]), { HOME: cwd }, { cwd });
     const large = runGuard(`cat .env # ${'x'.repeat(1_100_000)}`, {}, cwd);
     assert.equal(large.code, 2, large.stderr);
+});
+
+test('Git grep checks credential paths in initialized submodules', t => {
+    const cwd = exemptionFixture(t);
+    const origin = join(cwd, 'submodule-origin');
+    mkdirSync(origin);
+    writeFileSync(join(origin, 'tracked.key'), 'synthetic fixture\n');
+    const git = (directory: string, ...args: string[]): void => {
+        const result = spawnSync('git', ['-c', 'core.hooksPath=/dev/null', ...args], { cwd: directory, encoding: 'utf8' });
+        assert.equal(result.status, 0, result.stderr);
+    };
+    git(origin, 'init', '--quiet');
+    git(origin, 'add', '--force', '--', 'tracked.key');
+    git(origin, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgSign=false', 'commit', '--quiet', '-m', 'Add synthetic file');
+    git(cwd, '-c', 'protocol.file.allow=always', 'submodule', 'add', '--quiet', origin, 'vendor');
+    git(cwd, 'config', 'submodule.recurse', 'true');
+    assertVerdicts([[BLOCK, "git grep -e . -- '*.k*'"], [BLOCK, "git tag -l '*19.208.0*'; git grep -e . -- '*.k*'"]], {}, { cwd });
 });
 
 test('exemption startup failure cannot clear a baseline denial', t => {
