@@ -105,6 +105,74 @@ test('the secrets hook blocks output filters that read the process environment a
     assert.equal(shellVerdict(blocked[0], import.meta.dirname, '1'), 0);
 });
 
+test('the secrets hook blocks whole-environment dumps but allows commands and single-variable projections', () => {
+    const dumps = [
+        'declare',
+        'typeset',
+        'declare -p',
+        'declare -x',
+        'declare +x',
+        'declare -x +r',
+        'typeset -x',
+        'typeset +i',
+        'declare -r',
+        'typeset > listing.txt',
+        'stdbuf -o0 env',
+        'stdbuf -o 0 printenv',
+        'busybox env',
+        'busybox printenv',
+        'nice env',
+        'nohup env',
+        'timeout 5 env',
+        'command env',
+        'exec env',
+        "perl -e 'print %ENV'",
+        "perl -E 'say for %ENV'",
+        "perl -le 'print %ENV'",
+        "perl -we 'print %ENV'",
+        "perl -lE'say for %ENV'",
+        `perl -e 'print "$_=$ENV{$_}" for keys %ENV'`,
+        `perl -e 'foreach (keys %ENV) { print "$_=$ENV{$_}" }'`,
+        `perl -e 'print join(",", sort keys %ENV)'`,
+        String.raw`perl -MData::Dumper -e 'print Dumper(\%ENV)'`,
+        "ruby -e 'p ENV'",
+        "ruby -we 'p ENV'",
+        "ruby -we'p ENV'",
+        "ruby -e 'puts ENV.to_h'",
+        "ruby -e 'p ENV.to_a'",
+        "ruby -e 'pp ENV.to_hash'",
+        "ruby -e 'print ENV.inspect'",
+        `ruby -e 'ENV.each { |key, value| puts "#{key}=#{value}" }'`,
+        "python3 -c 'import os; print(os.environ)'",
+        "python -c 'import os; print(dict(os.environ))'",
+        "node -e 'console.log(process.env)'",
+        "node --print='JSON.stringify(process.env)'",
+        'nerdctl inspect x',
+        'nerdctl -n k8s.io inspect x',
+        'nerdctl container inspect x',
+        'nerdctl image inspect x',
+        "nerdctl inspect --format '{{.Config.Env}}' x",
+        'cat /proc/123/task/456/environ',
+        'cat /proc/self/task/*/environ',
+    ];
+    const projections = [
+        'declare -f',
+        'declare -F',
+        'declare NAME=value',
+        'declare +x FOO',
+        'env FOO=1 somecmd',
+        "perl -we 'print $ENV{HOME}'",
+        `perl -e 'print "for keys %ENV"'`,
+        `ruby -e "p ENV['HOME']"`,
+        `ruby -we "p ENV['HOME']"`,
+        "nerdctl inspect --format '{{.State.Status}}' x",
+        "nerdctl inspect -f '{{.Config.Image}}' x",
+        "nerdctl -n k8s.io container inspect --format '{{.State.Status}}' x",
+    ];
+    for (const command of dumps) assert.equal(shellVerdict(command, import.meta.dirname), 2, command);
+    for (const command of projections) assert.equal(shellVerdict(command, import.meta.dirname), 0, command);
+});
+
 test('Pi applies the same environment-filter decisions without executing the commands', async () => {
     const project = mkdtempSync(join(tmpdir(), 'cratis-filter-environment-'));
     const saved = process.env.CRATIS_HOOKS_ALLOW_SECRET_READS;
