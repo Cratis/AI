@@ -11,7 +11,7 @@ Two layers:
 | Hard block | `PreToolUse` on a write | `scripts/cratis-guard-writes.sh` | zero | exits **2** — the write does not happen |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-shell-writes.sh` | zero tokens; one batch Write/Edit classification | exits **2** — a protected reference requires read-only syntax throughout the command; best-effort, not a sandbox |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-store-mutations.sh` | zero; parses only commands that mention `cratis` | exits **2** — the store-changing `cratis chronicle` command does not run |
-| Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-secrets.sh` | local `jq` and Node | exits **2** for explicit credential output; allows on parse failure |
+| Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-secrets.sh` | local `jq` and Node | exits **2** for credential output and unparseable commands with credential signals |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-pr-body.sh` | fetches shared rules only for `gh pr create/edit` | exits **2** for inline bodies, invalid notes or conflicting release labels; warns and allows when offline with no cache |
 | Pattern pass (Claude) | `PostToolUse` on a write | `scripts/cratis-pattern-scan.sh` | zero tokens until a match | adds fixed advisories for recognized patterns in small project source files; never blocks. `CRATIS_HOOKS_SKIP_SCAN=1` turns it off |
 | Cleanup of delivered work | `PostToolUse` on `Bash` (`gh pr merge`, `git pull/merge/worktree`) and `SessionStart` (Pi: `tool_result` and `session_start`) | `scripts/cratis-cleanup-worktrees.sh --hook` | zero when the command is unrelated | never blocks; removes delivered worktrees and branches, reports what it kept |
@@ -22,18 +22,23 @@ Claude’s `Stop` gate runs at the end of a turn and checks the working tree, wh
 
 ### Credential output
 
-The secrets guard blocks literal credential-file operands to content printers (including search
-and `cp ... /dev/stdout`), not patterns or option values. The file list is `.env` and `.env.*`
+The secrets guard blocks credential-file operands to content printers (including search and
+`cp ... /dev/stdout`), including brace or parameter expansions with a credential-file signal.
+Ordinary globs, search patterns and Git pathspecs are not credential operands. The file list is `.env` and `.env.*`
 (except `.example`, `.template`, `.sample`, `.dist`), `~/.ssh/id_*` except `.pub`, `.netrc`,
 `.pgpass`, `.git-credentials`, `~/.kube/config`, `~/.docker/config.json`, `/proc/*/environ`,
 `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, and `secrets.yaml`/`secrets.yml`.
 
-It also blocks full environment dumps and value-printing filters on them, Docker inspect without
-a format or with `.Config.Env`, Docker Compose config output, Kubernetes secret YAML/JSON/JSONPath
-and raw kubeconfig, and stdout from `op read`, `op item get --reveal`, `az keyvault secret show`,
-and `gh auth token`. Named environment reads, name-only or count-only environment pipelines,
-and captured secret-manager output are allowed. The guard does not resolve globs or variables, or
-inspect text in interpreter scripts, heredocs or command substitutions. It is not a sandbox.
+Environment dumps are blocked locally and when a dump word appears in remote/container commands,
+`eval`, or inline shell/interpreter code. Only count filters (`grep -c`, `wc -l`) are exempt for
+environment pipelines; use `compgen -e` for names. `printenv NAME` requires a literal name without
+`TOKEN`, `KEY`, `SECRET`, `PASSWORD`, `PAT` or `CREDENTIAL`.
+
+The guard blocks raw kubeconfig and Docker Compose config, and Docker inspect with full JSON,
+`.Config`, or `.Config.Env`. Secret-manager reads (1Password, GitHub auth, Azure Key Vault, Kubernetes
+secrets, Vault, AWS Secrets Manager, and Google Cloud Secret Manager) are blocked even in command
+substitutions. If a shell command cannot be parsed, credential signals trigger a refusal; commands
+without those signals are allowed. The guard does not resolve arbitrary runtime values.
 Only the person authorizing a read can set `CRATIS_HOOKS_ALLOW_SECRET_READS=1` in the harness
 process environment; assigning it in a command has no effect.
 
@@ -231,7 +236,7 @@ launch the adapter; native callback failure, crash, timeout, or malformed-respon
 can fail open before a supported denial is received. Other local hook configurations and
 specialized tool paths are outside this adapter's control. The existing scripts retain
 their own deliberate allowances and limits: missing `jq` makes the store and write guards refuse every call;
-the secrets guard allows on parser failure, and the quality gate blocks changed trees (dry runs warn only).
+the secrets guard also refuses unparseable shell text with credential signals, and the quality gate blocks changed trees (dry runs warn only).
 PR checks can allow with an unchecked/offline warning; command-text parsing cannot see all indirect
 execution. Inherited `CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=1` and existing script configuration
 are preserved. An adapter exit **0** is not proof that every underlying check ran.
@@ -985,7 +990,7 @@ Each is an explicit, auditable opt-out — none of them is a default.
 - **Gate commands are an argv array**, executed directly. They never pass through a shell.
 - **`jq` is the dependency for the write, store-mutation, secret and quality hooks.** The
   write and store-mutation guards refuse every call while it is missing (exit 2, with the reason
-  and install hint on stderr). The secrets guard allows if `jq` or Node cannot parse the call.
+  and install hint on stderr). The secrets guard needs `jq` to extract shell text from the payload and Node to classify that text.
   Without `jq`, the quality gate blocks changed trees with
   an install hint (exit 2); dry runs warn with exit 0. Unchanged trees, non-Git directories,
   Stop-hook re-entry and `CRATIS_HOOKS_SKIP_GATE=1` still exit 0 silently. A person accepting
@@ -1031,7 +1036,7 @@ jq -nc '{tool_name:"Bash", tool_input:{command:"cratis chronicle observers list 
 # Secrets guard, both directions: expect exit 2, then exit 0 for the projected neighbor
 jq -nc '{tool_name:"Bash", tool_input:{command:"kubectl get secrets -o json"}}' \
   | bash .cratis/ai/hooks/scripts/cratis-guard-secrets.sh; echo "exit=$?"
-jq -nc '{tool_name:"Bash", tool_input:{command:"kubectl get secrets -o name"}}' \
+jq -nc '{tool_name:"Bash", tool_input:{command:"kubectl get pods -o name"}}' \
   | bash .cratis/ai/hooks/scripts/cratis-guard-secrets.sh; echo "exit=$?"
 
 # Quality gate — show the dispatch plan without running anything

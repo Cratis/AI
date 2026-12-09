@@ -13,7 +13,7 @@ Treat stdout and stderr as recorded. Prevent disclosure before output, rather th
 | Do not run | Run instead |
 | --- | --- |
 | `cratis config get <KEY> --show-secret`, bulk `cratis config` or `config get` on unverified entries | Use the presence and storage checks above. Redaction only applies to entries already stored as secrets. |
-| `env`, `printenv`, `export -p`, also piped | `printenv <ONE_NON_SECRET_NAME>`, or test presence: `[ -n "$NAME" ] && echo set` |
+| `env`, `printenv`, `export -p`, also piped | `compgen -e` for names, `printenv <ONE_NON_SECRET_NAME>`, or test presence: `[ -n "$NAME" ] && echo set` |
 | `kubectl get <kind> -o yaml` or `-o json`, `kubectl describe` on pods, deployments, statefulsets, daemonsets, jobs, configmaps or secrets; `kubectl get secret` | `kubectl get <kind> -o name`, `-o jsonpath='{.spec.containers[*].image}'`, `-o custom-columns=...`, or a specific non-sensitive status field |
 | `kubectl config view --raw` | `kubectl config current-context` |
 | `docker inspect <container>` | `docker inspect --format '{{.State.Status}}' <container>` |
@@ -24,7 +24,7 @@ Treat stdout and stderr as recorded. Prevent disclosure before output, rather th
 
 - Reference a secret by name only, never by value. Redact handoffs, logs, captures and other artifacts before sharing or archiving. Do not bypass a guard refusal to obtain evidence.
 - When the installed secrets guard blocks a command, run the narrower command named after `Use instead` in its message. Reading a literal non-credential file or a single non-secret field is the supported fix; rephrasing the same secret read is a bypass.
-- The guard checks explicit credential output only. It does not inspect interpreter text, heredocs or command substitutions, or resolve variables, globs or recursive searches. The transcript rules still apply even when the hook allows a call.
+- The guard checks credential signals in shell commands, including inline runner commands and captured secret-manager reads. It does not resolve arbitrary runtime values. The transcript rules still apply even when the hook allows a call.
 - `CRATIS_HOOKS_ALLOW_SECRET_READS=1` lifts the guard. Only the person who authorized the read sets it, in the environment the assistant was started from; an agent never sets it, and an assignment inside a command is ignored.
 - When a value appears in output anyway: stop, do not copy it onward, do not retry the command in another form. Report it as a security incident with the location and the kind of credential, and ask for rotation.
 - A credential never goes into a log line, metric label, span attribute, event or other recorded fact, URL (a token in a query string, a signed or magic link) or exported file. This includes connection strings and webhook credentials. Record a non-secret identifier or a keyed hash.

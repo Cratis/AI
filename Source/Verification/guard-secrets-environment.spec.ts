@@ -12,7 +12,9 @@ import registerCratisHooks from '../../.cratis/ai/harnesses/pi/extensions/cratis
 const rows = [
     { command: 'env', blocked: true },
     { command: "env | grep -i '^PI_'", blocked: true },
-    { command: 'env | cut -d= -f1', blocked: false },
+    { command: 'env | cut -d= -f1', blocked: true },
+    { command: 'compgen -e | sort', blocked: false },
+    { command: 'printenv API_TOKEN', blocked: true },
     { command: 'printenv PI_MODEL', blocked: false },
     { command: 'printenv NAME >/dev/null', blocked: false },
     { command: 'gh api user --jq env', blocked: false },

@@ -13,9 +13,9 @@ import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import registerCratisHooks from '../../.cratis/ai/harnesses/pi/extensions/cratis-hooks/index.ts';
 
 const guard = resolve(import.meta.dirname, '../../.cratis/ai/hooks/scripts/cratis-guard-shell-writes.sh');
-type Row = { command: string; cwd: 'root' | 'sub'; expect: 'block' | 'allow'; why: string; standaloneOnly?: boolean };
+type Row = { command: string; cwd: 'root' | 'sub'; expect: 'block' | 'allow'; why: string; standaloneOnly?: boolean; secretsSignal?: boolean };
 const rows: Row[] = [];
-function add(expect: Row['expect'], commands: string[], why: string, cwd: Row['cwd'] = 'root', options: Pick<Row, 'standaloneOnly'> = {}) {
+function add(expect: Row['expect'], commands: string[], why: string, cwd: Row['cwd'] = 'root', options: Pick<Row, 'standaloneOnly' | 'secretsSignal'> = {}) {
     rows.push(...commands.map(command => ({ command, cwd, expect, why, ...options })));
 }
 function cross(wrappers: ((command: string) => string)[], cores: string[], expect: Row['expect']) {
@@ -213,8 +213,10 @@ add('block', [
     `bash -o noexec +o noexec -c 'rm -rf .'`, `bash -oc pipefail 'rm -rf .'`, `bash -cO extglob 'rm -rf .'`,
 ], 'shell option values and effective execution toggles');
 add('allow', [
-    `bash -o noexec -c 'rm -rf .'`, `bash -n -c 'set +n; rm -rf .'`, `echo 'rm -rf .' | bash -o noexec`,
+    `bash -o noexec -c 'rm -rf .'`, `echo 'rm -rf .' | bash -o noexec`,
 ], 'syntax-only shell option contexts');
+add('allow', [`bash -n -c 'set +n; rm -rf .'`], 'syntax-only for the standalone write guard; Pi also checks shell env signals',
+    'root', { secretsSignal: true });
 add('block', ['git clean -fdx :/', "git clean -fdx ':(top)'", 'nice git clean -fdx :/', 'rm -rf ../..'], 'subdirectory ancestor', 'sub');
 add('allow', ['rm -rf .'], 'unprotected subdirectory', 'sub');
 
@@ -281,10 +283,10 @@ test('destructive operands protect controls without executing any command (direc
                     const direct = await shellVerdict(command, cwd, '0', scenario.signal);
                     assert.equal(direct.status, expectBlock ? 2 : 0, `${row.why}: ${command}\n${direct.stderr}`);
                     const pi = await call({ toolName: 'bash', input: { command } }, { cwd }) as { block?: boolean; reason?: string } | undefined;
-                    if (!expectBlock) assert.equal(pi, undefined, `${command}: ${pi?.reason}`);
+                    if (!expectBlock && !row.secretsSignal) assert.equal(pi, undefined, `${command}: ${pi?.reason}`);
                     else {
                         assert.equal(pi?.block, true, command);
-                        assert.match(pi?.reason ?? '', /BLOCKED by cratis-guard-shell-writes/, command);
+                        assert.match(pi?.reason ?? '', row.secretsSignal ? /BLOCKED by cratis-guard-secrets/ : /BLOCKED by cratis-guard-shell-writes/, command);
                     }
                 }
             })

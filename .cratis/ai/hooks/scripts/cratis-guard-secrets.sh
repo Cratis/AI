@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PreToolUse — deny explicit credential output, not possible runtime expansions.
+# PreToolUse — deny explicit credential output and ambiguous reads with credential signals.
 set -euo pipefail
 
 # shellcheck source=SCRIPTDIR/hook-lib.sh
@@ -18,14 +18,18 @@ probe="${probe//\"/}"
 probe="${probe//\'/}"
 probe="${probe//\\/}"
 case "$probe" in
-    *cat*|*less*|*more*|*head*|*tail*|*bat*|*base64*|*xxd*|*od*|*strings*|*nl*|*tac*|*hexdump*|*fold*|*cp*|*grep*|*rg*|*awk*|*sed*|*env*|*set*|*export*|*docker*|*kubectl*|*op*|*az*|*gh*) ;;
+    *cat*|*less*|*more*|*head*|*tail*|*bat*|*base64*|*xxd*|*od*|*strings*|*nl*|*tac*|*hexdump*|*fold*|*cp*|*grep*|*rg*|*awk*|*sed*|\
+    *env*|*set*|*export*|*declare*|*compgen*|*oc*|*kubectl*|*op*|*az*|*gh*|*vault*|*aws*|*gcloud*|\
+    *.pem*|*.key*|*.p12*|*.pfx*|*.jks*|*.ssh*|*.kube*|*.netrc*|*.pgpass*|*.git-credentials*|*secrets.y*) ;;
     *) exit 0 ;;
 esac
 
 check_command() {
     node - "$command_text" <<'JS'
+const { spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
-const text = process.argv[2];
+const source = process.argv[2];
+let text = source;
 const home = process.env.HOME;
 const fail = () => { throw new Error('Unsupported shell syntax'); };
 const basename = word => word.split('/').at(-1);
@@ -42,9 +46,10 @@ const credential = word => {
         ['.kube/config', '.docker/config.json'].includes(homePath);
 };
 
-// Read shell words without evaluating them. Quoting can form a literal path; an expansion or
-// active glob cannot. Substitutions and heredoc bodies are opaque, not commands to classify.
+// Words retain their surface spelling for the conservative checks. Substitution bodies are
+// checked separately; quoted prose and literal heredoc text are never treated as commands.
 let pos = 0;
+const substitutions = new Set();
 const operator = /(?:[0-9]+(?=[<>]))?(?:<<<|<<-|<<|<>|<&|>&|&>>|&>|>>|>\||[<>])|&&|\|\||\|&|[;&|()\n]/y;
 function quoted(quote, depth) {
     let value = '';
@@ -64,9 +69,10 @@ function quoted(quote, depth) {
 function expansion(c, depth) {
     if (depth > 32) fail();
     if (c === '`') {
+        const start = pos;
         while (pos < text.length) {
             const next = text[pos++];
-            if (next === '`') return true;
+            if (next === '`') { substitutions.add(text.slice(start, pos - 1)); return true; }
             if (next === '\\') pos++;
         }
         fail();
@@ -75,10 +81,14 @@ function expansion(c, depth) {
     const next = text[pos];
     if ('({['.includes(next ?? '-')) {
         const close = { '(': ')', '{': '}', '[': ']' }[text[pos++]];
+        const start = pos;
         let nesting = 1;
         while (pos < text.length) {
             const part = text[pos++];
-            if (part === close && --nesting === 0) return true;
+            if (part === close && --nesting === 0) {
+                if (next === '(' && text[start] !== '(') substitutions.add(text.slice(start, pos - 1));
+                return true;
+            }
             if (part === next) nesting++;
             else if (part === '\\') pos++;
             else if (part === '"' || part === "'") quoted(part, depth + 1);
@@ -90,9 +100,11 @@ function expansion(c, depth) {
 }
 
 function word() {
+    const start = pos;
     let value = '';
     let dynamic = false;
     let plain = true;
+    let expands = false;
     while (pos < text.length && !/[ \t\n;&|<>()]/.test(text[pos])) {
         const c = text[pos++];
         if (c === '"' || c === "'") {
@@ -106,14 +118,17 @@ function word() {
             pos++;
             plain = false;
         } else if (expansion(c, 0)) {
-            dynamic = true;
-            value += c;
+            expands = dynamic = true;
+            if (c === '$' && /[a-zA-Z_]/.test(text[pos] ?? '')) {
+                while (/\w/.test(text[pos] ?? '')) pos++;
+            }
         } else {
+            expands ||= c === '{';
             dynamic ||= '*?[{'.includes(c);
             value += c;
         }
     }
-    return { value, dynamic, plain };
+    return { value, dynamic, plain, expands, raw: text.slice(start, pos) };
 }
 
 function* tokens() {
@@ -132,17 +147,32 @@ function* tokens() {
             if (pos === text.length || /[\n;&|<>()#]/.test(text[pos])) fail();
             const delimiter = word();
             if (delimiter.dynamic) fail();
-            heredocs.push({ delimiter: delimiter.value, tabs: op.endsWith('-') });
+            heredocs.push({ delimiter, tabs: op.endsWith('-') });
             yield delimiter;
         }
         if (op === '\n') {
             for (const { delimiter, tabs } of heredocs) {
+                const start = pos;
                 let found = false;
                 while (pos < text.length) {
                     const end = text.indexOf('\n', pos);
                     const line = text.slice(pos, end < 0 ? text.length : end);
-                    pos = end < 0 ? text.length : end + 1;
-                    if ((tabs ? line.replace(/^\t+/, '') : line) === delimiter) { found = true; break; }
+                    const next = end < 0 ? text.length : end + 1;
+                    if ((tabs ? line.replace(/^\t+/, '') : line) === delimiter.value) {
+                        if (delimiter.plain) {
+                            const boundary = pos;
+                            for (pos = start; pos < boundary;) {
+                                const c = text[pos++];
+                                if (c === '\\') pos++;
+                                else if (c === '`' || (c === '$' && text[pos] === '(')) expansion(c, 0);
+                            }
+                            if (pos > boundary) fail();
+                        }
+                        pos = next;
+                        found = true;
+                        break;
+                    }
+                    pos = next;
                 }
                 if (!found) fail();
             }
@@ -246,12 +276,42 @@ function searchInput(verb, args) {
     return { opts, program, files: explicitProgram ? files : files.slice(1) };
 }
 
+function envCommand(words, index) {
+    let options = true;
+    for (; index < words.length; index++) {
+        const { value, dynamic } = words[index];
+        if (dynamic) return index;
+        if (/^[a-zA-Z_]\w*=/.test(value)) { options = false; continue; }
+        if (!options) break;
+        if (value === '--') { options = false; continue; }
+        if (/^(-[uC]|--unset|--chdir)$/.test(value)) { if (++index >= words.length) fail(); continue; }
+        if (/^(-[i0v]+|--ignore-environment|--null|--debug|-u.+|-C.+|--unset=.+|--chdir=.+)$/.test(value)) continue;
+        break;
+    }
+    return index;
+}
+
 function invocation({ words, stdout, stdin }) {
     let index = 0;
-    while (words[index] && (/^[a-zA-Z_]\w*=/.test(words[index].value) ||
-        (words[index].plain && /^(if|then|elif|else|while|until|do|!|\{)$/.test(words[index].value)))) index++;
-    const command = words[index];
-    let verb = command && !command.dynamic ? basename(command.value) : '';
+    let verb = '';
+    for (;;) {
+        while (words[index] && (/^[a-zA-Z_]\w*=/.test(words[index].value) ||
+            (words[index].plain && /^(if|then|elif|else|while|until|do|!|\{)$/.test(words[index].value)))) index++;
+        const command = words[index];
+        verb = command && !command.dynamic ? basename(command.value) : '';
+        const next = words[index + 1]?.value;
+        if (['command', 'exec', 'time', 'nohup'].includes(verb) && next && (!next.startsWith('-') || next === '--')) {
+            index += next === '--' ? 2 : 1;
+            continue;
+        }
+        if (verb === 'env') {
+            const program = envCommand(words, index + 1);
+            // A metadata flag does not execute a program. Don't reinterpret other options as verbs.
+            if (words[program] && !words[program].value.startsWith('-')) { index = program; continue; }
+            if (program === words.length) return { verb, args: [], stdout, stdin, raw: '' };
+        }
+        break;
+    }
     let args = words.slice(index + 1);
     if (verb === 'case' || verb === '[[') fail();
     if (verb === 'egrep' || verb === 'fgrep') verb = 'grep';
@@ -259,14 +319,37 @@ function invocation({ words, stdout, stdin }) {
         while (args.length && /^(-C|-c)(?:.|$)/.test(args[0].value)) args = args.slice(args[0].value.length === 2 ? 2 : 1);
         if (args[0]?.value === 'grep') { verb = 'git grep'; args = args.slice(1); }
     }
-    return { verb, args, stdout, stdin };
+    return { verb, args, stdout, stdin, raw: words.slice(index).map(word => word.raw).join(' ') };
+}
+
+const crunched = raw => raw.replace(/\\\n/g, '').replace(/["'\\]/g, '');
+const anySpelling = (raw, check) => check(raw) || check(crunched(raw));
+const envSignal = /(?:^|[\s;|&()=/'"`])(?:env|printenv|set|(?:export|declare|typeset)\s+-[a-z]*p[a-z]*|compgen\s+-[a-z]*v[a-z]*)(?=$|[\s;|&()<>'"`])/;
+const managerSignal = /(?:^|[\s;|&()=/'"`])(?:op\s+(?:read\b|item\s+get\b[^;|&\n]*\s--reveal\b)|gh\s+auth\s+token\b|az\s+keyvault\s+secret\s+show\b|(?:kubectl|oc)\s+get\s+secrets?(?=$|[\s./,;|&)])|vault\s+(?:kv\s+(?:get|read)|read)\b|aws\s+secretsmanager\s+get-secret-value\b|gcloud\s+secrets\s+versions\s+access\b)/;
+const dockerSignal = /(?:^|[\s;|&()=/'"`])docker\s+(?:(?:[a-z]+\s+)?inspect\b|compose\s+config\b)/;
+const fileHints = raw => raw.replace(/\$\{[a-zA-Z_]\w*:?[-+=?]/g, ' ').split(/[\s;|&()<>='"`{},:]+/).some(credential);
+const signal = raw => anySpelling(raw, value => envSignal.test(value) || managerSignal.test(value) || dockerSignal.test(value) ||
+    /\b(?:kubectl|oc)\s+config\s+view\b[^;|&\n]*--raw\b/.test(value) || fileHints(value));
+
+// A plain glob is still just a filter. Only credential-bearing brace/parameter expansions
+// are ambiguous reads; an unknown variable alone does not identify a credential file.
+function credentialOperand(file, budget = { remaining: 64 }) {
+    if (--budget.remaining < 0) fail();
+    if (!file.dynamic) return credential(file.value);
+    if (!file.expands) return !/[*?[{]/.test(file.value) && credential(file.value);
+    const brace = /\{([^{}]*)\}/.exec(file.value);
+    if (brace?.[1].includes(',')) {
+        return brace[1].split(',').some(alternative => credentialOperand({ ...file,
+            value: file.value.slice(0, brace.index) + alternative + file.value.slice(brace.index + brace[0].length) }, budget));
+    }
+    return credential(file.value) || anySpelling(file.raw, fileHints);
 }
 
 function readsCredential({ verb, args }) {
     if (Object.hasOwn(search, verb)) {
         const result = searchInput(verb, args);
         return result && (verb === 'awk' || verb === 'sed' || !metadata(verb, result.opts)) && result.files.some(file =>
-            !file.dynamic && !(verb === 'git grep' && /[*?\[:]/.test(file.value)) && credential(file.value));
+            !(verb === 'git grep' && /[*?\[:]/.test(file.value)) && credentialOperand(file));
     }
     if (!Object.hasOwn(printers, verb)) return false;
     const parsed = options(args, ...printers[verb]);
@@ -280,7 +363,7 @@ function readsCredential({ verb, args }) {
         const input = opts.get('i') ?? opts.get('input');
         if (input && credential(input)) return true;
     }
-    return files.some(file => !file.dynamic && credential(file.value));
+    return files.some(credentialOperand);
 }
 
 function printsValues({ verb, args, stdout, stdin }) {
@@ -308,57 +391,142 @@ function printsValues({ verb, args, stdout, stdin }) {
 
 const advice = {
     file: ['the command prints a protected credential file', 'read a template or request non-secret metadata'],
-    env: ['the command prints the environment', 'request a single non-secret variable by name or print only the names'],
+    env: ['the command can print environment values', 'request a non-secret variable by name or use compgen -e for names'],
     docker: ['the command prints Docker configuration that can contain credentials', 'request a specific non-secret field'],
     kubectl: ['the command prints Kubernetes credentials', 'request a name or non-secret status field'],
-    manager: ['the command prints a secret-manager value', 'request metadata without values'],
+    manager: ['the command requests a secret-manager value', 'request metadata without values'],
+    uncertain: ['credential output cannot be ruled out because the command could not be parsed', 'use a literal command without credential-output signals'],
 };
+const sensitiveName = /TOKEN|KEY|SECRET|PASSWORD|PAT|CREDENTIAL/i;
+const usesPrintFlag = arg => !arg.dynamic && /^-[a-z]*p[a-z]*$/.test(arg.value);
+const envDump = ({ verb, args }) => {
+    if (verb === 'env' || verb === 'set') return args.length === 0;
+    if (verb === 'printenv') return args.every(arg => !arg.dynamic && ['--', '-0', '--null'].includes(arg.value));
+    if (verb === 'compgen') return args.some(arg => !arg.dynamic && /^-[a-z]*v/.test(arg.value));
+    return ['export', 'declare', 'typeset'].includes(verb) && args.some(usesPrintFlag);
+};
+
+function countOnly({ verb, args }) {
+    if (verb === 'wc') return args.length === 1 && !args[0].dynamic && ['-l', '--lines'].includes(args[0].value);
+    const result = verb === 'grep' && searchInput(verb, args);
+    return result && (result.opts.has('c') || result.opts.has('count'));
+}
+
+function envFinding(command, next) {
+    const { verb, args, stdout } = command;
+    if (verb === 'printenv' && args.some(arg => arg.dynamic || sensitiveName.test(arg.value))) return advice.env;
+    const dump = envDump(command);
+    if (next && (dump || verb === 'printenv')) return countOnly(next) ? undefined : advice.env;
+    if (dump && stdout) return advice.env;
+}
+
+const simpleRunners = new Set('ssh rsh mosh multipass limactl docker podman nerdctl compose docker-compose nsenter chroot systemd-run srun eval'.split(' '));
+const remoteKubectl = /^(exec|run|debug|attach)$/;
+const shell = /^(?:ba|da|k|z)?sh$/;
+const interpreter = /^(?:python[\d.]*|pypy[\d.]*|node(?:js)?|ruby[\d.]*|perl[\d.]*|php[\d.]*|lua[\d.]*|deno|bun|pwsh|powershell|osascript|Rscript)$/;
+function isRunner(verb, args) {
+    const values = args.map(arg => arg.value);
+    if (simpleRunners.has(verb)) return true;
+    if (verb === 'gcloud') return values.includes('compute') && values.includes('ssh');
+    if (verb === 'vagrant') return values.includes('ssh');
+    if (verb === 'kubectl' || verb === 'oc') return values.some(value => remoteKubectl.test(value));
+    if (verb === 'sudo') return values.some(value => /^(-u|--user(?:=|$))/.test(value));
+    if (shell.test(verb)) return values.some(value => /^-[a-z]*c/.test(value));
+    return interpreter.test(verb) && values.some(value => /^-[a-zA-Z]*[ce]|^--(?:eval|print)(?:=|$)/.test(value));
+}
+
+const secretResource = /(?:^|,)secrets?(?:[./,]|$)/;
+function clusterGetSecret(args, get) {
+    const parsed = options(args.slice(get + 1), 'Aw', 'onlf', 'all-namespaces watch ignore-not-found show-labels',
+        'output namespace selector field-selector context kubeconfig');
+    if (parsed) return !parsed.files[0]?.dynamic && secretResource.test(parsed.files[0]?.value ?? '');
+    // Options we don't model can hide the resource. Use an explicit resource signal for that case.
+    return args.slice(get + 1).some(arg => !arg.dynamic && secretResource.test(arg.value));
+}
+
+function manager(verb, args) {
+    const values = args.map(arg => arg.dynamic ? '' : arg.value);
+    const has = (...words) => values.some((_, index) => words.every((word, offset) => values[index + offset] === word));
+    if (verb === 'op') return values[0] === 'read' || (has('item', 'get') && values.some(value => /^--reveal(?:=true)?$/.test(value)));
+    if (verb === 'gh') return has('auth', 'token');
+    if (verb === 'az') return has('keyvault', 'secret', 'show');
+    if (verb === 'vault') return values[0] === 'read' || has('kv', 'get') || has('kv', 'read');
+    if (verb === 'aws') return has('secretsmanager', 'get-secret-value');
+    if (verb === 'gcloud') return has('secrets', 'versions', 'access');
+    const get = values.indexOf('get');
+    return ['kubectl', 'oc'].includes(verb) && get >= 0 && clusterGetSecret(args, get);
+}
+
+function dockerFinding(args) {
+    let offset = 0;
+    for (; args[offset]?.value.startsWith('-'); offset++) {
+        const option = args[offset].value;
+        if (/^(-H|-c|--host|--context|--config|--log-level)$/.test(option)) offset++;
+    }
+    args = args.slice(offset);
+    const [first, second] = args.map(arg => arg.value);
+    const inspect = first === 'inspect' ? 0 : (second === 'inspect' ? 1 : -1);
+    if (inspect >= 0) {
+        const parsed = options(args.slice(inspect + 1), 's', 'f', 'size', 'format type');
+        const format = parsed?.opts.get('format') ?? parsed?.opts.get('f')?.replace(/^=/, '');
+        if (!format || /^json$/i.test(format.trim()) || /{{[^}]*\.Config(?:\.Env\b|(?![\w.]))/.test(format) ||
+            /{{\s*(?:json\s+)?\.\s*}}/.test(format)) return advice.docker;
+    }
+    if (first === 'compose' && second === 'config' &&
+        !args.slice(2).some(arg => /^(-q|--quiet|--services|--profiles|--images|--volumes|--networks|--hash)$/.test(arg.value))) return advice.docker;
+}
+
 function finding({ verb, args }) {
     if (readsCredential({ verb, args })) return advice.file;
     if (args.some(arg => !arg.dynamic && arg.value === '--help')) return;
-    const [first, second, third] = args.map(arg => arg.dynamic ? '' : arg.value);
-    if (((verb === 'env' || verb === 'set') && args.length === 0) ||
-        (verb === 'printenv' && args.every(arg => !arg.dynamic && ['--', '-0', '--null'].includes(arg.value))) ||
-        (verb === 'export' && first === '-p' && args.length === 1)) return advice.env;
-    if (verb === 'docker' && first === 'inspect') {
-        const parsed = options(args.slice(1), 's', 'f', 'size', 'format type');
-        if (!parsed) return;
-        const format = parsed.opts.get('format') ?? parsed.opts.get('f');
-        if ((!parsed.opts.has('format') && !parsed.opts.has('f')) || /{{[^}]*\.Config\.Env\b/.test(format ?? '')) return advice.docker;
-    }
-    if (verb === 'docker' && first === 'compose' && second === 'config' &&
-        !args.slice(2).some(arg => /^(-q|--quiet|--services|--profiles|--images|--volumes|--networks|--hash)$/.test(arg.value))) return advice.docker;
-    if (verb === 'kubectl' && first === 'get') {
-        const parsed = options(args.slice(1), 'Aw', 'onl', 'all-namespaces watch ignore-not-found show-labels', 'output namespace selector field-selector context kubeconfig');
-        const resource = parsed?.files[0];
-        const format = parsed?.opts.get('output') ?? parsed?.opts.get('o')?.replace(/^=/, '');
-        if (resource && !resource.dynamic && /(^|,)secrets?(?:[\/,]|$)/.test(resource.value) &&
-            /^(yaml|json|jsonpath)(?:=|$)/.test(format ?? '')) return advice.kubectl;
-    }
-    if (verb === 'kubectl' && first === 'config' && second === 'view' &&
+    if (verb === 'docker') return dockerFinding(args);
+    const [first, second] = args.map(arg => arg.dynamic ? '' : arg.value);
+    if (['kubectl', 'oc'].includes(verb) && first === 'config' && second === 'view' &&
         args.slice(2).some(arg => !arg.dynamic && /^(--raw|--raw=true)$/.test(arg.value))) return advice.kubectl;
-    if ((verb === 'op' && (first === 'read' || (first === 'item' && second === 'get' && args.some(arg => !arg.dynamic && arg.value === '--reveal')))) ||
-        (verb === 'az' && first === 'keyvault' && second === 'secret' && third === 'show' &&
-            !args.some((arg, index) => /^(--output=none|-onone)$/.test(arg.value) ||
-                (['--output', '-o'].includes(arg.value) && args[index + 1]?.value === 'none'))) ||
-        (verb === 'gh' && first === 'auth' && second === 'token')) return advice.manager;
 }
 
-for (const pipeline of pipelines().map(pipe => pipe.map(invocation))) {
-    for (let index = 0; index < pipeline.length; index++) {
-        const command = pipeline[index];
-        if (!command.stdout || !pipeline.slice(index + 1).every(printsValues)) continue;
-        const match = finding(command);
-        if (match) { console.log(match.join('\t')); process.exit(0); }
+function scan(fragment, captured = false) {
+    text = fragment;
+    pos = 0;
+    try {
+        for (const pipeline of pipelines().map(pipe => pipe.map(invocation))) {
+            for (const [index, command] of pipeline.entries()) {
+                const { verb, args, raw, stdout } = command;
+                if (manager(verb, args)) return advice.manager;
+                const runner = isRunner(verb, args);
+                if (runner && anySpelling(raw, value => envSignal.test(value))) return advice.env;
+                if ((runner || verb === 'sudo') && anySpelling(raw, value => managerSignal.test(value))) return advice.manager;
+                const environment = envFinding(command, pipeline[index + 1]);
+                if (environment) return environment;
+                if (captured || !stdout || !pipeline.slice(index + 1).every(printsValues)) continue;
+                const match = finding(command);
+                if (match) return match;
+            }
+        }
+        if (signal(fragment)) {
+            const syntax = spawnSync('bash', ['--noprofile', '--norc', '-n'], {
+                input: fragment, env: { ...process.env, BASH_ENV: '', ENV: '' }, stdio: ['pipe', 'ignore', 'pipe'], timeout: 1000,
+            });
+            if (syntax.status !== 0 || /here-document.*delimited by end-of-file/.test(syntax.stderr?.toString() ?? '')) return advice.uncertain;
+        }
+    } catch {
+        if (signal(fragment)) return advice.uncertain;
     }
 }
+
+let match = scan(source);
+if (!match) {
+    for (const fragment of substitutions) {
+        match = scan(fragment, true);
+        if (match) break;
+    }
+}
+if (match) console.log(match.join('\t'));
 JS
 }
 
 findings="$(check_command 2>/dev/null)" || exit 0
 [ -n "$findings" ] || exit 0
-# Validate only a potential refusal. Syntax errors (including ones outside the lexer model) allow.
-BASH_ENV='' ENV='' bash --noprofile --norc -n 2>/dev/null <<<"$command_text" || exit 0
 
 {
     IFS=$'\t' read -r what alternative <<<"$findings"
