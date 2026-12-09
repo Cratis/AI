@@ -22,13 +22,13 @@ public class when_the_refresh_is_rejected : given.all_dependencies
         _tokens.Refresh(Arg.Any<OpenAISubscriptionCredential>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<OpenAISubscriptionCredential?>(null));
 
-    async Task Because() => _result = await _credentials.EnsureCurrent(_provider, _stored);
+    async Task Because() => _result = await EnsureCurrent(_stored);
 
     [Fact] void should_not_hand_back_a_credential() => _result.ShouldBeNull();
 
     // Nothing was minted, so nothing may be recorded - writing the stored one back would look like a
     // successful rotation in the log.
-    [Fact] void should_not_record_a_rotation() => _commandPipeline.DidNotReceive().Execute(Arg.Any<RecordRefreshedOpenAISubscription>());
+    [Fact] void should_not_record_a_rotation() => _published.ShouldBeEmpty();
 
     // The cluster runs by itself, so a log line would leave the queue quietly not moving. This is the
     // one failure that ends a subscription, and it has to reach somebody.

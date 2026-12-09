@@ -5,10 +5,16 @@ using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
 using Cratis.AI.Conversations;
 using Cratis.AI.Providers;
+using Cratis.AI.Providers.OpenAI;
 using Cratis.AI.Providers.Pools;
+using Cratis.AI.Providers.Refreshing;
 using Cratis.Arc.Authorization;
+using Cratis.Arc.Tenancy;
+using Cratis.Chronicle;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Cratis.AI.Configuration;
 
@@ -87,6 +93,16 @@ public static class CratisAIServiceCollectionExtensions
         // be visible to the next (Cratis/AI#337).
         services.AddSingleton<IAIProviderQuotaTracker, AIProviderQuotaTracker>();
         services.AddTransient<IAIProviderPoolDispatcher, AIProviderPoolDispatcher>();
+        services.TryAddSingleton(provider => new SubscriptionRotation(
+            provider.GetRequiredService<IChronicleClient>(),
+            provider.GetRequiredService<IOptions<ChronicleClientOptions>>(),
+            provider.GetRequiredService<ITenantIdAccessor>()));
+        services.TryAddSingleton<ISubscriptionCredentials>(provider => new SubscriptionCredentials(
+            provider.GetRequiredService<SubscriptionRotation>(),
+            provider.GetRequiredService<IOpenAISubscriptionTokens>(),
+            provider.GetRequiredService<IAIAlerts>(),
+            provider.GetRequiredService<IOptions<AIProviderOptions>>(),
+            provider.GetRequiredService<ILogger<SubscriptionCredentials>>()));
 
         AssertLoadedIntoTypeUniverse();
 
