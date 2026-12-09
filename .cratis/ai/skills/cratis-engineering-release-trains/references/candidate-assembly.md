@@ -85,7 +85,7 @@ the old branch. Close the superseded pull request with a one-line reason and
 keep its branch:
 
 ```bash
-gh pr close <n> --comment "Folded into <candidate branch or pull request>"
+gh pr close <n> --comment "Shipped in #<train pull request>"
 ```
 
 Use `Will be folded into <candidate>` while assembly is still pending. Do not
