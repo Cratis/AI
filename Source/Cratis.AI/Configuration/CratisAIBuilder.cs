@@ -106,6 +106,7 @@ public class CratisAIBuilder(IServiceCollection services)
     {
         Services.AddSingleton(seed);
         Services.TryAddEnumerable(ServiceDescriptor.Singleton<IHostedService, AISeeder>());
+        Services.TryAddSingleton(StartupSeedCommandPipeline.Create);
         Services.TryAddSingleton(TimeProvider.System);
         return this;
     }
