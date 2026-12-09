@@ -48,7 +48,7 @@ public class RegisterWorkshopValidator : CommandValidator<RegisterWorkshop>
 }
 ```
 
-With `CratisReadProtection` `On` (the scaffold default), a passive read model taken as a `Handle` parameter is folded from the key's events and guards the append: a competing booking makes it fail instead of overbooking. A validator that took it would only give early feedback and guard nothing. A missing instance means no history yet, so accept `null` deliberately.
+With `CratisReadProtection` `On` (the scaffold default), a passive read model taken as a `Handle` parameter is folded from the key's events and guards the append: a competing booking makes it fail instead of overbooking. A missing instance means no history yet, so accept `null` deliberately.
 
 ```csharp
 // Workshops/Booking/BookSeat.cs

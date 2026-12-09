@@ -1,6 +1,6 @@
 ---
 name: cratis-arc-validate-command
-description: Use when an Arc command on a .NET, Go or Elixir backend must reject invalid input, or place a state-dependent business refusal in the validator, `Provide` or `Handle`. Not for a Node server (use cratis-arc-validation-typescript), a Kotlin or Java server (use cratis-arc-validation-kotlin), or uniqueness across writers (use cratis-chronicle-constrain-append).
+description: Use when an Arc command on a .NET, Go or Elixir backend must reject invalid input, or place a business refusal in `Provide` or `Handle`. Not for a Node server (use cratis-arc-validation-typescript), a Kotlin or Java server (use cratis-arc-validation-kotlin), or uniqueness across writers (use cratis-chronicle-constrain-append).
 compatibility: Requires an Arc backend with the command already declared.
 ---
 
