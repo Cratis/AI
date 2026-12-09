@@ -1154,11 +1154,25 @@ function ruby_environment_each(code,    k, params, key, value) {
     return code ~ ("^(" key "[[:space:]]*,[[:space:]]*)?" value "[[:space:]]*([)};]|end|$)") ||
         code ~ ("^\"([^\"\\\\]|\\\\.)*#[{][[:space:]]*" value "[[:space:]]*[}]")
 }
+function perl_environment_dump(code, end,    emit, keys, env, arg, iterator, dumper) {
+    # Quoted strings can be print arguments, but not iteration or dump syntax.
+    gsub(/"([^"\\]|\\.)*"|\047([^\047\\]|\\.)*\047/, "\"\"", code)
+    sub(/^use[[:space:]]+Data::Dumper[[:blank:]]*;[[:space:]]*/, "", code)
+    emit = "(print|say|printf)"
+    keys = "(sort[[:space:]]+)?keys[[:space:]]+%ENV"
+    env = "(%ENV|" keys ")"
+    dumper = "(Data::Dumper::)?Dumper[[:space:]]*[(][[:space:]]*\\\\%ENV[[:space:]]*[)]"
+    arg = "(" env "|" dumper "|join[[:space:]]*[(][[:space:]]*\"\"[[:space:]]*,[[:space:]]*" keys "[[:space:]]*[)])"
+    if (code ~ ("^" emit "([[:space:]]+(for[[:space:]]+)?" arg "|[[:space:]]*[(][[:space:]]*" arg "[[:space:]]*[)])" end)) return 1
+    if (code ~ ("^" emit "([[:space:]]+|[(])[^;#\n]+[[:space:]]+for[[:space:]]+" keys end)) return 1
+    iterator = "((my[[:space:]]+)?[$][a-zA-Z_][a-zA-Z0-9_]*[[:space:]]*)?"
+    return code ~ ("^for(each)?[[:space:]]*" iterator "[(][[:space:]]*" keys "[[:space:]]*[)][[:space:]]*[{][[:space:]]*" emit "([[:space:](;}]|$)")
+}
 function interpreter_environment_dump(b, code,    env, end) {
     sub(/^[[:space:]]+/, "", code)
     end = "[[:blank:]]*([;#\n]|$)"
-    if (b == "perl") return code ~ ("^(print|say)([[:space:]]+(for[[:space:]]+)?%ENV|[[:space:]]*[(][[:space:]]*%ENV[[:space:]]*[)])" end)
-    env = "ENV([.]to_h)?"
+    if (b == "perl") return perl_environment_dump(code, end)
+    env = "ENV([.](to_h|to_a|to_hash|inspect))?"
     return code ~ ("^(p|pp|puts|print)([[:space:]]+" env "|[[:space:]]*[(][[:space:]]*" env "[[:space:]]*[)])" end) || ruby_environment_each(code)
 }
 # Inspect only the executable selected after shell wrappers; later script operands are data, not flags.
@@ -1172,8 +1186,11 @@ function interpreter_invocation(A, s, n, b,    k, option, code) {
         if (b ~ /^node(js)?$/ && option == "--test") continue
         if (b == "deno" && option == "eval") { INLINE = 1; return }
         if (b ~ /^(pwsh|powershell)$/ && option ~ /^-(c|command)$/) { INLINE = 1; return }
-        if (b == "perl" && A[k] ~ /^-[eE]/ || b == "ruby" && A[k] ~ /^-e/) {
-            code = length(A[k]) > 2 ? substr(A[k], 3) : A[k + 1]
+        if (b == "perl" && A[k] ~ /^-[mM][A-Za-z_]/) { INLINE = 1; continue }
+        # The first eval letter ends the switch cluster; any remaining characters are the code.
+        code = A[k]
+        if (b == "perl" && sub(/^-[a-df-zA-DF-Z]*[eE]/, "", code) || b == "ruby" && sub(/^-[a-df-zA-Z]*e/, "", code)) {
+            if (code == "") code = A[k + 1]
             if (interpreter_environment_dump(b, code))
                 report(b " one-liner prints the process environment, including credentials", "print only the one non-credential variable you need, e.g. printenv HOME")
         }
@@ -2193,12 +2210,11 @@ function fmt_leaks(f) {
     return f ~ /env|json|\.args/ || f ~ /[{][{] *\.? *[}][}]/ || f ~ /\.config *[}][}]/
 }
 function dock(A, s, n,    off, sub1, nxt, insp, k, listing, engine) {
-    kparse(A, s + 1, n, "Hceuwlpfv")
-    off = (P[1] == "compose") ? 1 : 0
-    sub1 = P[1 + off]; nxt = P[2 + off]
     engine = base(A[s]) == "nerdctl" ? "nerdctl" : "docker"
-    if (engine == "nerdctl") insp = (P[1] == "inspect")
-    else insp = (sub1 == "inspect") || ((sub1 == "container" || sub1 == "image" || sub1 == "service") && nxt == "inspect")
+    kparse(A, s + 1, n, engine == "nerdctl" ? "Hceuwlpfvn" : "Hceuwlpfv")
+    off = (engine != "nerdctl" && P[1] == "compose") ? 1 : 0
+    sub1 = P[1 + off]; nxt = P[2 + off]
+    insp = (sub1 == "inspect") || ((sub1 == "container" || sub1 == "image" || engine != "nerdctl" && sub1 == "service") && nxt == "inspect")
     if (insp && (fmtval == "" || fmt_leaks(fmtval)))
         report(engine " inspect prints the container environment, including credentials", engine " inspect --format " SQ "{{.State.Status}}" SQ " (or {{.Config.Image}}, {{.NetworkSettings.IPAddress}}), " engine " ps, or " engine " logs")
     if (engine == "nerdctl") return
@@ -2842,9 +2858,9 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_o
         for (k = s + 1; k <= n; k++) {
             w = A[k]
             if (w == "--" && k == n) break
-            # Names (including assignments), function listings and names-only +flags do not dump values.
-            if (w !~ /^-[aAgiIlnprtux]+$/) return
-            if (w ~ /[px]/) p = 1
+            # Names (including assignments) and function listings do not dump variable values.
+            if (w !~ /^[-+][aAgiIlnprtux]+$/) return
+            if (w ~ /^-.*[px]/) p = 1
         }
         if (p) report(b " -p/-x with no variable name prints the whole environment, including credentials", "printenv with the one non-credential variable you need")
         else report(b " with no variable name lists variable values, including credentials", "printenv with the one non-credential variable you need")
