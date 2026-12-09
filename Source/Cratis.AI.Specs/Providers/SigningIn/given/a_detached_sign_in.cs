@@ -1,12 +1,14 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
+using System.Collections.Immutable;
 using System.Security.Claims;
 using Cratis.AI.Providers.Copilot;
 using Cratis.Arc.Authorization;
 using Cratis.Arc.Http;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
+using Cratis.Chronicle.EventSequences.Concurrency;
 using Cratis.Chronicle.ReadModels;
 using Cratis.Execution;
 using Microsoft.Extensions.Options;
@@ -35,6 +37,13 @@ public class a_detached_sign_in : Specification
     protected string? _ambientDuringRecording;
     protected bool _throwOnFirstFailure;
     protected bool _refuseCredentialAppend;
+    protected bool _supersede;
+    protected bool _changeCredential;
+    protected bool _disconnectBeforeCompletion;
+    protected Func<object, object> _persistStart = static started => started;
+    protected int _batches;
+    readonly List<AppendedEvent> _history = [];
+    readonly TaskCompletionSource _committed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     protected int _failureAttempts;
     protected TenantId _tenant = new("sign-in-tenant");
     static readonly AppendError[] _credentialAppendErrors = [new("Refused")];
@@ -51,34 +60,64 @@ public class a_detached_sign_in : Specification
         _client.GetEventStore(Arg.Any<EventStoreName>(), Arg.Any<EventStoreNamespaceName>()).Returns(call =>
         {
             _destinations.Add((call.Arg<EventStoreName>(), call.Arg<EventStoreNamespaceName>()));
-            _internalDuringRecording = AIInternalExecution.IsActive;
-            _requestDuringRecording = _requests.Current;
-            _principalDuringRecording = new CurrentPrincipalAccessor(_requests).Current;
-            _ambientDuringRecording = _ambient.Value;
             return Task.FromResult(_store);
         });
         _store.ReadModels.GetInstanceById<ConfiguredAIProvider>(Arg.Any<ReadModelKey>()).Returns(_ => Task.FromResult(_current!));
-        _store.EventLog.Append(Arg.Any<EventSourceId>(), Arg.Any<object>()).Returns(call =>
+        _store.EventTypes.GetEventTypeFor(Arg.Any<Type>()).Returns(call => TypeFor(call.Arg<Type>()));
+        _store.EventLog.GetNextSequenceNumber().Returns(new EventSequenceNumber(1));
+        _store.EventLog.GetTailSequenceNumber((EventSourceId)_provider, filterEventTypes: Arg.Any<IEnumerable<EventType>>()).Returns(new EventSequenceNumber(0));
+        _store.EventLog.GetFromSequenceNumber(Arg.Any<EventSequenceNumber>(), (EventSourceId)_provider, Arg.Any<IEnumerable<EventType>>()).Returns(call => ReadCommitted(call.Arg<EventSequenceNumber>(), call.Arg<IEnumerable<EventType>>()));
+        _store.EventLog.GetForEventSourceIdAndEventTypes((EventSourceId)_provider, Arg.Any<IEnumerable<EventType>>()).Returns(call => Read(call.Arg<IEnumerable<EventType>>()));
+        _store.EventLog.Append(Arg.Any<EventSourceId>(), Arg.Any<object>(), concurrencyScope: Arg.Any<ConcurrencyScope>()).Returns(call =>
             Task.FromResult(Append(call.Arg<EventSourceId>(), call.Arg<object>())));
-        _store.EventLog.AppendMany(Arg.Any<EventSourceId>(), Arg.Any<IEnumerable<object>>()).Returns(call =>
+        _store.EventLog.AppendMany(Arg.Any<EventSourceId>(), Arg.Any<IEnumerable<object>>(), concurrencyScope: Arg.Any<ConcurrencyScope>()).Returns(call =>
         {
-            if (_refuseCredentialAppend)
+            if (_disconnectBeforeCompletion)
+            {
+                Commit(new Codex.OpenAICodexProviderDisconnected(AIProviderApiKey.NotSet));
+            }
+
+            if (_refuseCredentialAppend || call.Arg<ConcurrencyScope>().SequenceNumber != _history[^1].Context.SequenceNumber)
             {
                 return Task.FromResult(AppendManyResult.Failed(CorrelationId.New(), _credentialAppendErrors));
             }
 
-            _events.AddRange(call.Arg<IEnumerable<object>>().Select(@event => (call.Arg<EventSourceId>(), @event)));
+            _batches++;
+            foreach (var item in call.Arg<IEnumerable<object>>())
+            {
+                Append(call.Arg<EventSourceId>(), item);
+            }
+
             return Task.FromResult(new AppendManyResult());
         });
     }
 
+    static EventType TypeFor(Type type) => new(type.Name, EventTypeGeneration.First);
+
+    async Task<IImmutableList<AppendedEvent>> ReadCommitted(EventSequenceNumber from, IEnumerable<EventType> types)
+    {
+        await _committed.Task;
+        return Read(types).Where(item => item.Context.SequenceNumber.Value >= from.Value).ToImmutableList();
+    }
+
+    IImmutableList<AppendedEvent> Read(IEnumerable<EventType> types) => _history.Where(item => types.Contains(item.Context.EventType)).ToImmutableList();
+
+    void Commit(object item)
+    {
+        var context = EventContext.Empty with
+        {
+            EventType = TypeFor(item.GetType()),
+            SequenceNumber = new EventSequenceNumber((ulong)_history.Count)
+        };
+        _history.Add(new(context, item));
+    }
+
     AppendResult Append(EventSourceId source, object @event)
     {
-        if (_refuseCredentialAppend && @event is CopilotProviderConnected)
-        {
-            return AppendResult.Failed(CorrelationId.New(), _credentialAppendErrors);
-        }
-
+        _internalDuringRecording = AIInternalExecution.IsActive;
+        _requestDuringRecording = _requests.Current;
+        _principalDuringRecording = new CurrentPrincipalAccessor(_requests).Current;
+        _ambientDuringRecording = _ambient.Value;
         if (@event is CopilotSignInFailed or OpenAISubscriptionSignInFailed)
         {
             _failureAttempts++;
@@ -89,7 +128,8 @@ public class a_detached_sign_in : Specification
         }
 
         _events.Add((source, @event));
-        if (@event is CopilotSignInCompleted or CopilotSignInFailed or OpenAISubscriptionSignInCompleted or OpenAISubscriptionSignInFailed)
+        Commit(@event);
+        if (@event is CopilotSignInCompleted or CopilotSignInFailed or OpenAISubscriptionSignInCompleted or OpenAISubscriptionSignInFailed or ProviderDeviceSignInSuperseded)
         {
             _finished.TrySetResult();
         }
@@ -97,7 +137,7 @@ public class a_detached_sign_in : Specification
         return new AppendResult();
     }
 
-    protected async Task RunDetached(Func<Task> begin)
+    protected async Task RunDetached(Func<Task<object>> begin)
     {
         _request.User = _principal;
         _requests.Current = _request;
@@ -107,7 +147,20 @@ public class a_detached_sign_in : Specification
         _denied = !await policy.IsAuthorized(new(_principal, typeof(AIManagementAuthorization), new object()), CancellationToken.None);
         try
         {
-            await begin();
+            Commit(new Refreshing.OpenAISubscriptionCredentialRefreshed(AIProviderApiKey.NotSet));
+            var started = _persistStart(await begin());
+            Commit(started);
+            if (_supersede)
+            {
+                Commit(started);
+            }
+
+            if (_changeCredential)
+            {
+                Commit(new Refreshing.OpenAISubscriptionCredentialRefreshed(AIProviderApiKey.NotSet));
+            }
+
+            _committed.TrySetResult();
             _requests.Current.ShouldEqual(_request);
             _request.User.ShouldEqual(_principal);
             _tenants.Current.Returns(new TenantId("different-tenant"));
