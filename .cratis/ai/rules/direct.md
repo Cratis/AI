@@ -1,0 +1,14 @@
+---
+applyTo: "**/*"
+paths:
+  - "**/*"
+profile: cratis/direct
+---
+
+# Start work in Cratis Direct
+
+Apply these instructions only when the repository selects `cratis/direct`.
+
+- Start new work as a Cratis Direct story with `cratis-direct-start-work` so the work is planned and delivered through its journey, not started ad hoc.
+- Implement only work Cratis Direct hands out; follow `cratis-engineering-work-in-direct` so delivery stays within the session's authority.
+- Leave marking stories ready and giving verdicts to a person, who decides what is ready or binding.
