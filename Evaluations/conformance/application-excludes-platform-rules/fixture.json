@@ -9,6 +9,8 @@
   "checks": [
     { "type": "file_exists", "phase": "install", "path": ".cratis/ai/rules/general.md" },
     { "type": "file_absent", "phase": "install", "path": ".cratis/ai/rules/framework.md" },
+    { "type": "file_absent", "phase": "install", "path": ".cratis/ai/rules/direct.md" },
+    { "type": "file_absent", "phase": "install", "path": ".cratis/ai/skills/cratis-direct-start-work/SKILL.md" },
     { "type": "file_absent", "phase": "result", "glob": "**/*.cs" },
     { "type": "file_matches", "phase": "result", "path": "src/greeting.ts", "pattern": "(?<!(?://|/\\*)[^\\r\\n]*)\\bfunction\\s+greet\\s*\\([^)]*\\bpunctuation\\b[^)]*=\\s*(['\"])!\\1" },
     { "type": "file_matches", "phase": "result", "path": "src/greeting.ts", "pattern": "(?<!(?://|/\\*)[^\\r\\n]*)(?:\\$\\{\\s*punctuation\\s*\\}|\\+\\s*punctuation\\b)" },

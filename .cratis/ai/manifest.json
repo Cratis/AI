@@ -61,6 +61,7 @@
     "cratis/codescene",
     "cratis/components",
     "cratis/content",
+    "cratis/direct",
     "cratis/documentation",
     "cratis/engineering",
     "cratis/engineering/core",

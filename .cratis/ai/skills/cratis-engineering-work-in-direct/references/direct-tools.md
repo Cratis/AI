@@ -8,7 +8,7 @@
 - Change issues and work
 - Questions
 - Claims in a registered session
-- Tools a browser sign-in cannot call
+- Stories and decision records
 - Tools outside engineering work
 
 These are the tools of the `direct` MCP server that engineering work in a governed repository uses. A worker that Direct launched uses the tools and addresses its dispatch names, not this list.
@@ -16,7 +16,7 @@ These are the tools of the `direct` MCP server that engineering work in a govern
 ## Rules for every call
 
 - **Repository and issue.** `repository` is `owner/name` or Direct's repository ID; `issue` (named `handle` on `direct_issue_read`) is the issue number or Direct's issue ID.
-- **Organization.** Every tool accepts an optional `tenant`; a call without it runs in the signed-in person's default organization. This holds for the claim tools too, so the adapter of a registered session must make its claim calls in the organization the session was registered in, not assume the sign-in selects it. Naming an organization the person does not belong to is refused with the list of usable ones.
+- **Organization.** Calls use the signed-in person's default organization unless the client sends `X-Organization`. If several memberships exist and no default is set, `organization_required` asks you to choose. Pin the organization in the header, or use `direct_switch_organization` with the person's agreement. A registered session's adapter must make its claim calls in the organization the session was registered in. Tools do not take `tenant`.
 - **Idempotency.** Every tool that changes something takes `idempotencyKey`. Use a new key for each intended change and reuse a key only to retry the identical call.
 - **Paging.** Tools that list or search take `limit` (1 to 50) and return `nextCursor` while more results remain; pass it back unchanged.
 - **Approval.** No tool approves anything. Where a person's approval is needed, the tool returns a link for that person.
@@ -31,6 +31,10 @@ Each tool needs access the person approved at sign-in. A call without it is refu
 | `direct:read` | `direct:mcp:read` |
 | `direct:write` | `direct:mcp:content.write` |
 | `direct:work` | `direct:mcp:work` |
+| `story:read` | `direct:mcp:story.read` |
+| `story:write` | `direct:mcp:story.write` |
+| `decisions:read` | `direct:mcp:decisions.read` |
+| `decisions:propose` | `direct:mcp:decisions.propose` |
 
 ## Read
 
@@ -40,7 +44,7 @@ All need `direct:read` and change nothing.
 |---|---|
 | `direct_my_work` | List what is waiting on the person: assigned or mentioned issues, journeys with drift or held work, gates needing review, open questions and decisions. Returns a handle and a suggested next action for each. |
 | `direct_issue_read` | Read one issue's body, labels and story as Direct holds them. Takes `repository` and `handle`. Reports when a long body was truncated. Returns no comments. |
-| `direct_issue_list` | List the issues of exactly one `delivery` or `journey`, with `state` `open`, `closed` or `all`. |
+| `direct_issue_list` | List the issues of exactly one `story`, `delivery` or `journey`, with `state` `open`, `closed` or `all`. Listing a story's issues also needs `story:read`. |
 | `direct_work_search` | Search journeys by `repository`, `stage`, `status`, `attention`, `outcome`, `blocked`, `blockedBy` or `dependsOn`. |
 | `direct_journey_get` | Read the latest journey of an issue: stage, ceiling, status, attention, drift and timeline. Takes `repository` and `issue`. An error that no journey exists means governed work has not started, unless work was just started: the read can lag, so retry shortly first. |
 | `direct_gate_latest` | Read the latest gate evaluation of an issue's journey: outcome, reasons and `openExplanations`. `NotAtGate` means no gate was reached; `Evaluating` is pending and never permits work. |
@@ -88,13 +92,23 @@ Stop working on `lease-lost`, `stale-epoch`, `cancelled`, `not-found`, `invalid-
 
 After `direct_work_claim` succeeds, the adapter sends one `direct_work_heartbeat` and waits for it to succeed before work begins, because a retried claim can return a lease that is close to expiry. It then heartbeats at least as often as the latest `heartbeatSeconds`.
 
-## Tools a browser sign-in cannot call
+## Stories and decision records
 
-A browser sign-in does not offer the access these tools need, so do not make a step depend on them in an interactive or registered session. When binding decisions matter, read the decision records the repository keeps, or ask the person.
+For starting new work as a story, use `cratis-direct-start-work` (profile `cratis/direct`). Story changes and decision proposals use `harness` and `session` for provenance, not authority; never send credentials in them.
 
-- **Decision records:** `direct_decisions_in_force`, `direct_decisions_index`, `direct_decision_get`, `direct_decision_history`, `direct_decisions_export`, `direct_decisions_history_export`, `direct_decision_propose`.
-- **Stories:** `direct_story_create`, `direct_story_get`, `direct_story_search`, `direct_story_update`, `direct_story_file_issue`, and listing a story's issues with `direct_issue_list`.
+| Tool | Access | Use it to |
+|---|---|---|
+| `direct_story_search` | `story:read` | Search by `repository` and literal title `text`. Follow `nextCursor` when the result is incomplete. Search can lag a just-created story. |
+| `direct_story_get` | `story:read` | Read by `story` ID, including the ID just returned by create. Requires access to every associated repository. |
+| `direct_story_create` | `story:write` | Create with `title`, `repositories` (1–20 tracked IDs or `owner/name` handles), `harness`, `session`, `idempotencyKey` and optional `description`. |
+| `direct_story_update` | `story:write` | Revise with `story`, `harness`, `session`, `idempotencyKey`, and `title` or `description`. Omitted fields stay as they are. |
+| `direct_story_file_issue` | `story:write` | File and link an issue with `story`, `title`, `harness`, `session`, `idempotencyKey`, optional `body` and optional `repository`. A named repository must belong to the story; without one the issue is not published. This does not mark a story ready or start its journey. |
+| `direct_decision_propose` | `decisions:propose` | Propose with `title`, `kind`, `reversibility`, `context`, `choice`, `optionsConsidered`, `defaultIfUnanswered`, `timelineAndScope`, `harness`, `session`, `idempotencyKey` and `repositories` (the owning `owner/name` first). Fill in `verification` and `consequences` as well; `product` narrows the scope and `replaces` names an accepted record to supersede. A proposal binds nothing until a person accepts it. |
+
+The decision read tools need `decisions:read`: `direct_decisions_in_force`, `direct_decisions_index`, `direct_decision_get`, `direct_decision_history`, `direct_decisions_export` and `direct_decisions_history_export`. Read the accepted decisions in force before proposing a successor. If the read tools are unavailable, read the decision records the repository keeps or ask the person.
 
 ## Tools outside engineering work
 
-The server also lists tools this skill does not use: content (`direct_content_*`, `direct_context_get`), capture (`direct_capture_create`), lessons (`direct_lesson_propose`), runner administration (`direct_runner_enrol_start`, `direct_runner_hold_request`, `direct_runners_security`, `direct_runners_launches`) and `direct_switch_organization`, which changes the person's default organization for later calls. Call one only when the person asks for that operation; prefer the `tenant` argument over switching the default.
+Call `direct_switch_organization` (`direct:write`) only when the person wants to change the default organization for later MCP calls. Pass `organization` (the handle from `direct://me/organizations`) and `idempotencyKey`. Prefer the `X-Organization` header where the client supports it and the default need not change.
+
+The server also lists tools this skill does not use: content (`direct_content_*`, `direct_context_get`), capture (`direct_capture_create`), lessons (`direct_lesson_propose`) and runner administration (`direct_runner_enrol_start`, `direct_runner_hold_request`, `direct_runners_security`, `direct_runners_launches`). Call one only when the person asks for that operation.

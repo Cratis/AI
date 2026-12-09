@@ -51,8 +51,12 @@ At sign-in the person approves what the client may do. Ask for only what the tas
 | `direct:mcp:read` | Reading work, issues, journeys, gates, evidence and product knowledge |
 | `direct:mcp:content.write` | Filing issues, asking and answering questions, supplying gate explanations, asking Direct to start governed work |
 | `direct:mcp:work` | Commenting on and labeling issues; the claim tools of a registered session |
+| `direct:mcp:story.read` | Reading stories and their issues |
+| `direct:mcp:story.write` | Creating or updating stories and filing their issues |
+| `direct:mcp:decisions.read` | Reading decision records |
+| `direct:mcp:decisions.propose` | Proposing decision records; a person decides whether to accept them |
 
-To change the access, the person signs in again and approves different access. One sign-in covers every organization the person belongs to: a call works in the default organization unless it passes `tenant`.
+To change the access, the person signs in again and approves different access. One sign-in covers every organization the person belongs to. A call uses the default organization unless the client pins it with an `X-Organization` header.
 
 ## Check the connection
 
@@ -64,5 +68,5 @@ List the client's MCP tools. Done when names starting with `direct_` appear and 
 | `401` after it worked | The sign-in expired and could not be renewed. The person authenticates again. |
 | `403` with `insufficient_scope` | The response names the missing access. The person authenticates again and approves it. |
 | `403` saying the person is not an active member | An administrator invites the person, who accepts in Direct and connects again. |
-| Results from another organization | Pass the `tenant` argument. |
+| `organization_required` or results from another organization | Send `X-Organization` with the intended organization, or ask the person whether to set the default with `direct_switch_organization`. |
 | `404` from the address | Check that the address is exactly `https://app.cratis.direct/mcp`. |
