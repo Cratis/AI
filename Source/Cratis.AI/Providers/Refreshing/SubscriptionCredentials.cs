@@ -2,11 +2,10 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.AI.Abstractions;
-using Cratis.AI.Common;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Authorization;
 using Cratis.Arc.Http;
-using Cratis.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -43,33 +42,47 @@ public interface ISubscriptionCredentials
 /// not expire and has nothing to rotate.
 /// </para>
 /// </summary>
-/// <param name="tokens">Performs the exchange against OpenAI's token endpoint.</param>
-/// <param name="commandPipeline">Records the rotation, so the credential survives this process.</param>
-/// <param name="systemExecution">Scopes internal command execution.</param>
-/// <param name="requests">The current request context accessor.</param>
-/// <param name="alerts">Where a credential failure that stops all work is reported.</param>
-/// <param name="options">Where the refresh margin is read from.</param>
-/// <param name="logger">The logger.</param>
-[Singleton]
-public class SubscriptionCredentials(
-    IOpenAISubscriptionTokens tokens,
-    ICommandPipeline commandPipeline,
-    ISystemExecution systemExecution,
-    IHttpRequestContextAccessor requests,
-    IAIAlerts alerts,
-    IOptions<AIProviderOptions> options,
-    ILogger<SubscriptionCredentials> logger) : ISubscriptionCredentials, IDisposable
+public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
 {
-    /// <summary>
-    /// The system these alerts come from.
-    /// </summary>
+    // Serializes exchanges and pending-token recovery in this process.
+    readonly SemaphoreSlim _gate = new(1, 1);
+    readonly IOpenAISubscriptionTokens _tokens;
+    readonly IHttpRequestContextAccessor _requests;
+    readonly IAIAlerts _alerts;
+    readonly IOptions<AIProviderOptions> _options;
+    readonly ILogger<SubscriptionCredentials> _logger;
 
     /// <summary>
-    /// Serializes refreshes, because two dispatches racing on one rotating credential would each
-    /// spend a refresh token and one of them would lose. In-process is the right scope: the
-    /// dispatcher is the only thing that refreshes, and it is a single scheduled pass.
+    /// Initializes a new instance of the <see cref="SubscriptionCredentials"/> class.
     /// </summary>
-    readonly SemaphoreSlim _gate = new(1, 1);
+    /// <param name="tokens">Performs the exchange against OpenAI's token endpoint.</param>
+    /// <param name="commandPipeline">Retained for compatibility; rotations no longer use the public command path.</param>
+    /// <param name="systemExecution">Retained for compatibility.</param>
+    /// <param name="requests">The current request context accessor.</param>
+    /// <param name="alerts">Where a credential failure that stops all work is reported.</param>
+    /// <param name="options">Where the refresh margin is read from.</param>
+    /// <param name="logger">The logger.</param>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Style", "IDE0290:Use primary constructor", Justification = "The shipped constructor has compatibility parameters that are no longer used.")]
+    public SubscriptionCredentials(
+        IOpenAISubscriptionTokens tokens,
+        ICommandPipeline commandPipeline,
+        ISystemExecution systemExecution,
+        IHttpRequestContextAccessor requests,
+        IAIAlerts alerts,
+        IOptions<AIProviderOptions> options,
+        ILogger<SubscriptionCredentials> logger)
+    {
+        _ = commandPipeline;
+        _ = systemExecution;
+        _tokens = tokens;
+        _requests = requests;
+        _alerts = alerts;
+        _options = options;
+        _logger = logger;
+    }
+
+    /// <summary>Gets the revision-aware persistence path registered by the host.</summary>
+    internal SubscriptionRotation? Rotation { get; init; }
 
     /// <inheritdoc/>
     public async Task<AIProviderApiKey?> EnsureCurrent(AIProviderId provider, AIProviderApiKey revealed, CancellationToken cancellationToken = default)
@@ -82,53 +95,7 @@ public class SubscriptionCredentials(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            var credential = OpenAISubscriptionCredential.TryParse(revealed);
-            if (credential is null)
-            {
-                logger.SubscriptionCredentialUnusable(provider);
-                var unreadable = $"Provider {provider} holds a subscription credential that could not be parsed, so no work can be dispatched on it. " +
-                    "Sign in again and reconfigure the provider in Settings under AI.";
-                await Alert(provider, "A subscription credential cannot be read", unreadable);
-                return null;
-            }
-
-            if (!credential.NeedsRefresh(options.Value.SubscriptionRefreshMargin, DateTimeOffset.UtcNow))
-            {
-                return revealed;
-            }
-
-            logger.RefreshingSubscriptionCredential(provider, credential.ExpiresAt);
-            var refreshed = tokens is OpenAISubscriptionTokens { Egress: not null } builtIn
-                ? await builtIn.RefreshFor(provider, credential, cancellationToken)
-                : await tokens.Refresh(credential, cancellationToken);
-            if (refreshed is null)
-            {
-                // The exchange already logged why. Answering null leaves the work scheduled rather
-                // than launching a container that cannot authenticate.
-                //
-                // It also raises an alert, because this is the failure that ends a subscription and
-                // it happens where nobody is looking - in a scheduling pass, on a cluster running by
-                // itself. A log line would leave the queue quietly not moving, which is precisely the
-                // shape of failure this whole path was built to avoid.
-                var refused = $"OpenAI refused to refresh the subscription credential for provider {provider}, so no work can be dispatched on it. " +
-                    "The stored credential has most likely been retired - signing in again elsewhere does that - and the provider needs a newly minted one from Settings under AI.";
-                await Alert(provider, "A subscription credential could not be refreshed", refused);
-                return null;
-            }
-
-            // Recorded before it is handed out. If this throws, the credential that was just minted
-            // would otherwise be spent by a container and lost, leaving the stored one retired at the
-            // vendor - the exact dead end central refreshing exists to prevent.
-            var recorded = refreshed.ToApiKey();
-            using var systemScope = AIInternalExecution.Begin(systemExecution, requests);
-            var result = await commandPipeline.ExecuteAndReport(new RecordRefreshedOpenAISubscription(provider, recorded), logger);
-            if (!result.IsSuccess)
-            {
-                return null;
-            }
-
-            logger.RefreshedSubscriptionCredential(provider, refreshed.ExpiresAt);
-            return recorded;
+            return await RefreshUnderGate(provider, cancellationToken);
         }
         finally
         {
@@ -143,6 +110,82 @@ public class SubscriptionCredentials(
         GC.SuppressFinalize(this);
     }
 
+    async Task<AIProviderApiKey?> RefreshUnderGate(AIProviderId provider, CancellationToken cancellationToken)
+    {
+        var rotation = Rotation ?? _requests.Current?.RequestServices.GetService<SubscriptionRotation>();
+        var attempt = rotation is null ? null : await rotation.Load(provider);
+        if (attempt?.Current is not { } current || current == AIProviderApiKey.NotSet)
+        {
+            return null;
+        }
+
+        if (await attempt.Recover() is { } replacement)
+        {
+            return await Record(provider, attempt, replacement);
+        }
+
+        if (!OpenAICredential.IsSubscriptionCredential(current))
+        {
+            return current;
+        }
+
+        var credential = OpenAISubscriptionCredential.TryParse(current);
+        if (credential is null)
+        {
+            _logger.SubscriptionCredentialUnusable(provider);
+            var unreadable = $"Provider {provider} holds a subscription credential that could not be parsed, so no work can be dispatched on it. " +
+                "Sign in again and reconfigure the provider in Settings under AI.";
+            await Alert(provider, "A subscription credential cannot be read", unreadable);
+            return null;
+        }
+
+        if (!credential.NeedsRefresh(_options.Value.SubscriptionRefreshMargin, DateTimeOffset.UtcNow))
+        {
+            return current;
+        }
+
+        _logger.RefreshingSubscriptionCredential(provider, credential.ExpiresAt);
+        var refreshed = _tokens is OpenAISubscriptionTokens { Egress: not null } builtIn
+            ? await builtIn.RefreshFor(provider, credential, cancellationToken)
+            : await _tokens.Refresh(credential, cancellationToken);
+        if (refreshed is null)
+        {
+            // The exchange already logged why. Answering null leaves the work scheduled rather
+            // than launching a container that cannot authenticate.
+            //
+            // It also raises an alert, because this is the failure that ends a subscription and
+            // it happens where nobody is looking - in a scheduling pass, on a cluster running by
+            // itself. A log line would leave the queue quietly not moving, which is precisely the
+            // shape of failure this whole path was built to avoid.
+            var refused = $"OpenAI refused to refresh the subscription credential for provider {provider}, so no work can be dispatched on it. " +
+                "The stored credential has most likely been retired - signing in again elsewhere does that - and the provider needs a newly minted one from Settings under AI.";
+            await Alert(provider, "A subscription credential could not be refreshed", refused);
+            return null;
+        }
+
+        return await Record(provider, attempt, refreshed.ToApiKey());
+    }
+
+    async Task<AIProviderApiKey?> Record(AIProviderId provider, SubscriptionRotationAttempt attempt, AIProviderApiKey replacement)
+    {
+        try
+        {
+            if (!await attempt.Record(replacement))
+            {
+                return null;
+            }
+
+            _logger.RefreshedSubscriptionCredential(provider, OpenAISubscriptionCredential.TryParse(replacement)!.ExpiresAt);
+            return replacement;
+        }
+        catch (Exception)
+        {
+            // The replacement remains protected for retry. Never log a credential or a storage error
+            // that might include it.
+            return null;
+        }
+    }
+
     /// <summary>
     /// Raises an alert against the provider, naming it in the detail so an operator reading the
     /// alert knows which provider stopped without going looking.
@@ -152,5 +195,5 @@ public class SubscriptionCredentials(
     /// <param name="detail">What it means and what to do about it.</param>
     /// <returns>Awaitable task.</returns>
     Task Alert(AIProviderId provider, string title, string detail) =>
-        alerts.Raise(new AIAlert(title, $"{detail} (provider {provider})", AIAlertSeverity.Error));
+        _alerts.Raise(new AIAlert(title, $"{detail} (provider {provider})", AIAlertSeverity.Error));
 }

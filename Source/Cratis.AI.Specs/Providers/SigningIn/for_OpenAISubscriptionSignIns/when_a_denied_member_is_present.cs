@@ -16,6 +16,7 @@ public class when_a_denied_member_is_present : given.a_sign_in
     [Fact] void should_record_the_credential_first() => _events[0].Event.ShouldEqual(new OpenAISubscriptionCredentialRefreshed(_credential.ToApiKey()));
     [Fact] void should_record_the_expiry_second() => _events[1].Event.ShouldEqual(new OpenAISubscriptionCredentialConfigured(_credential.ExpiresAt));
     [Fact] void should_complete_the_sign_in_last() => _events[2].Event.ShouldBeOfExactType<OpenAISubscriptionSignInCompleted>();
+    [Fact] void should_commit_the_credential_and_completion_together() => _batches.ShouldEqual(1);
     [Fact] void should_only_record_the_expected_events() => _events.Count.ShouldEqual(3);
     [Fact] void should_use_the_provider_stream() => _events.TrueForAll(entry => entry.Source == (EventSourceId)_provider).ShouldBeTrue();
     [Fact] void should_keep_the_captured_destination() => _destinations.TrueForAll(destination => destination == (new EventStoreName("sign-in-store"), new EventStoreNamespaceName(_tenant.Value))).ShouldBeTrue();

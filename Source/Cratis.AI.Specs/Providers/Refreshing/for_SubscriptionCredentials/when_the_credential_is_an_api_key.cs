@@ -14,9 +14,9 @@ public class when_the_credential_is_an_api_key : given.all_dependencies
 {
     AIProviderApiKey? _result;
 
-    async Task Because() => _result = await _credentials.EnsureCurrent(_provider, "sk-proj-abc");
+    async Task Because() => _result = await EnsureCurrent("sk-proj-abc");
 
     [Fact] void should_hand_back_the_same_credential() => _result!.Value.ShouldEqual("sk-proj-abc");
     [Fact] void should_not_exchange_anything() => _tokens.DidNotReceive().Refresh(Arg.Any<OpenAISubscriptionCredential>(), Arg.Any<CancellationToken>());
-    [Fact] void should_not_record_a_rotation() => _commandPipeline.DidNotReceive().Execute(Arg.Any<RecordRefreshedOpenAISubscription>());
+    [Fact] void should_not_record_a_rotation() => _published.ShouldBeEmpty();
 }

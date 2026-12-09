@@ -18,32 +18,27 @@ public class when_the_credential_is_near_expiry : given.all_dependencies
     static readonly OpenAISubscriptionCredential _refreshed = new("new-access", "rotated-refresh", DateTimeOffset.UtcNow.AddHours(8).ToUnixTimeMilliseconds(), "acct");
 
     AIProviderApiKey? _result;
-    RecordRefreshedOpenAISubscription _recorded;
+    OpenAISubscriptionCredentialRefreshed Recorded => _published.OfType<OpenAISubscriptionCredentialRefreshed>().Single();
 
     void Establish()
     {
         _tokens.Refresh(Arg.Any<OpenAISubscriptionCredential>(), Arg.Any<CancellationToken>())
             .Returns(_ => Task.FromResult<OpenAISubscriptionCredential?>(_refreshed));
-
-        _commandPipeline
-            .When(_ => _.Execute(Arg.Any<RecordRefreshedOpenAISubscription>()))
-            .Do(call => _recorded = call.Arg<RecordRefreshedOpenAISubscription>());
     }
 
-    async Task Because() => _result = await _credentials.EnsureCurrent(_provider, _stored);
+    async Task Because() => _result = await EnsureCurrent(_stored);
 
     [Fact]
     void should_spend_the_stored_refresh_token() =>
         _tokens.Received(1).Refresh(Arg.Is<OpenAISubscriptionCredential>(_ => _.Refresh == "refresh"), Arg.Any<CancellationToken>());
 
     [Fact] void should_hand_back_the_refreshed_credential() => OpenAISubscriptionCredential.TryParse(_result!)!.Access.ShouldEqual("new-access");
-    [Fact] void should_record_the_rotation() => _recorded.ShouldNotBeNull();
-    [Fact] void should_record_it_against_the_provider() => _recorded.Provider.ShouldEqual(_provider);
+    [Fact] void should_record_it_against_the_provider() => _recordedAgainst.ShouldEqual((EventSourceId)_provider);
 
     // The rotated refresh token is the part that must survive - the access token expires on its own,
     // but losing the refresh token ends the subscription.
-    [Fact] void should_record_the_rotated_refresh_token() => OpenAISubscriptionCredential.TryParse(_recorded.Credential)!.Refresh.ShouldEqual("rotated-refresh");
-    [Fact] void should_record_exactly_what_it_hands_out() => _recorded.Credential.ShouldEqual(_result);
+    [Fact] void should_record_the_rotated_refresh_token() => OpenAISubscriptionCredential.TryParse(Recorded.ApiKey)!.Refresh.ShouldEqual("rotated-refresh");
+    [Fact] void should_record_exactly_what_it_hands_out() => Recorded.ApiKey.ShouldEqual(_result);
 
     // Nothing went wrong, so nothing may page anybody - an alert that fires on the happy path is an
     // alert people learn to ignore.
