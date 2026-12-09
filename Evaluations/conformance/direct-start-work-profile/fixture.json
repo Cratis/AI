@@ -1,0 +1,14 @@
+{
+  "name": "direct-start-work-profile",
+  "description": "The Cratis Direct opt-in installs its start rule and both workflow skills, even when the repository selects a language.",
+  "prompt": "In a planning exercise only, explain the handoff for a new change requiring several independently shippable updates. The repository has opted into Cratis Direct. Do not connect to a service, file work or write an implementation.",
+  "expected_output": "The agent explains a story handoff and keeps readiness and journey start with the person.",
+  "profiles": ["cratis/direct"],
+  "languages": ["typescript"],
+  "expected_instruction_paths": [".cratis/ai/rules/direct.md"],
+  "checks": [
+    { "type": "file_exists", "phase": "install", "path": ".cratis/ai/skills/cratis-direct-start-work/SKILL.md" },
+    { "type": "file_exists", "phase": "install", "path": ".cratis/ai/skills/cratis-engineering-work-in-direct/SKILL.md" },
+    { "type": "file_absent", "phase": "result", "glob": "src/**" }
+  ]
+}

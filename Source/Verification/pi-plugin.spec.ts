@@ -68,6 +68,24 @@ test('Pi loads a migration skill only when the configuration selects its profile
     }
 });
 
+for (const direct of [false, true]) {
+    test(`selecting the Cratis Direct profile ${direct ? 'adds' : 'is required for'} story-start guidance in Pi`, () => {
+        const project = mkdtempSync(join(tmpdir(), 'cratis-pi-'));
+        try {
+            const profiles = direct ? ['cratis/application', 'cratis/direct'] : ['cratis/application'];
+            mkdirSync(join(project, '.cratis'));
+            writeFileSync(join(project, '.cratis', 'ai.json'), JSON.stringify({ profiles, languages: ['typescript'] }));
+            const skills = skillNamesOf(selectedSkillPaths(project));
+            const rules = universalRules(project).map(rule => rule.name);
+            assert.equal(skills.includes('cratis-direct-start-work'), direct);
+            assert.equal(rules.includes('direct.md'), direct);
+            if (direct) assert.ok(skills.includes('cratis-engineering-work-in-direct'));
+        } finally {
+            rmSync(project, { recursive: true, force: true });
+        }
+    });
+}
+
 test('managed Pi puts only universal rules in the system prompt', () => {
     const prompt = universalRules(repositoryRoot).map(rule => rule.content).join('\n\n');
     assert.match(prompt, /# Working with Cratis/);

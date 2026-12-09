@@ -1560,6 +1560,22 @@
       ]
     },
     {
+      "id": "cratis/direct",
+      "composes": [],
+      "availableTargets": [
+        "cratis-code-review",
+        "cratis-commits-and-pull-requests",
+        "cratis-direct-start-work",
+        "cratis-engineering-work-in-direct",
+        "cratis-performance-review",
+        "cratis-rtk",
+        "cratis-security-review"
+      ],
+      "languages": [
+        "language-agnostic"
+      ]
+    },
+    {
       "id": "cratis/documentation",
       "composes": [],
       "availableTargets": [
