@@ -133,6 +133,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `when append <Event | Example>` with indented `for` and values: append one occurrence. This enforces constraints, projects the event and runs this slice's reactions.
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
+  For a query with a `tone <name>` block, pin `given clock` and `given time zone` and assert the generated `<name>` words and `<name>Tone` in the `result` blocks; an unmatched row without `otherwise` asserts `null` for both. Cover overdue, due today, future and the no-fallback row.
 - `when trigger <Trigger>` with values: an application trigger fires.
 - `when capture <Capture>` with record fields: a non-event capture sees one record of its source.
 - `when redelivered <Event> to <Reaction>`: delivers exactly one given occurrence to one reaction without appending it again. If several occurrences could match, narrow with `for`, values, `stream` or `no stream`.

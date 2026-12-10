@@ -11,6 +11,7 @@
 - Scope
 - Authorization and availability
 - Performer
+- Row status tones
 
 Names in the examples are illustrative.
 
@@ -120,3 +121,35 @@ Stage supplies the declared arguments and query context to the C# body:
 - **Observable single or optional:** not supported for performers. Use a snapshot performer or a declarative observable keyed lookup if the target admits it.
 
 Use `cratis-stage-render-slice` (profile `cratis/stage`) and its language reference for host body APIs and admission checks.
+
+## Row status tones
+
+For a list that must show a server-computed status, such as invoices by due date, declare a `tone` block on the query. Cases are first-match, read the row's own properties and compare dates with `today`; `otherwise` is the fallback.
+
+```play excerpt
+query ListOpenInvoices => observable InvoiceSummary[]
+  tone dueState
+    danger "Overdue" when dueDate < today
+    warning "Due today" when dueDate < today + 1 days
+    otherwise success "Not due"
+```
+
+The query result gains two generated properties: `dueState` (the words) and `dueStateTone` (`danger`, `warning` or `success`). Neither is a read-model field, so never declare a tone or status property on the read model and never persist one. A row that matches no case and has no `otherwise` gets `null` for both, so add the fallback unless unmatched rows should have no status.
+
+- Show the words with `column dueState label "Due"` in the table. The words must stay visible so the tone is never the only cue; a tone-driven table without that column warns `PLAY1185`.
+- Do not write `row tone dueState when …` inside a table (`PLAY0110`); the tone belongs to the query.
+- The server's calendar and clock decide `today`, in the server time zone. Never compute status from browser time or store it.
+- In a specification, pin `given clock` and `given time zone`, then assert `dueState` and `dueStateTone` in `then query` `result` blocks.
+- A guarded action reads the generated words, with no clock comparison of its own: `enabled when item.dueState == "Overdue"`. Comparing `item.dueDate < today` there is refused (`PLAY0344`).
+
+```play excerpt
+table InvoiceSummary
+  column number
+  column dueState label "Due"
+toolbar
+  item remind action SendReminder for item
+    label "Send reminder"
+    enabled when item.dueState == "Overdue"
+```
+
+Executable anchor: Screenplay `Conformance/query-tones.play` (overdue, due today, future and no fallback, with deterministic `given clock`).
