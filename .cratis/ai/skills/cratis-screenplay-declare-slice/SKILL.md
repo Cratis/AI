@@ -213,7 +213,7 @@ See [queries](references/queries.md) for result shapes, parameters and scope.
 - `query <Name> => <ReadModel>[]` or `<ReadModel> optional` with `by`: list or keyed lookup. Declarative required singles and unkeyed optional singles do not bind.
 - `observable`: live delivery instead of snapshot; use for open views.
 - `by <name> <Type>`: caller key for optional lookup or list narrowing; a `by` block names composite parts for an optional lookup.
-- `filter <name> <Type> [optional]`: for read-model lists only; equality on a same-named property with matching scalar type. `from <source>` is authoring-only.
+- `filter <name> <Type> [optional]`: for read-model lists only; equality on a same-named property with matching scalar type.  A child-collection value is matched with `matching <collection>.<member> contains <filter>` (see queries). `from <source>` is authoring-only.
 - `scoped to identity|global`: rows beyond the tenant default. Authoring-only; pair `global` with `authorize`.
 - `authorize <policy expression>`: a refusal is a denial, not an empty list.
 - `narrow <Policy>`: drops each row of a list the policy denies for the caller; one per query.

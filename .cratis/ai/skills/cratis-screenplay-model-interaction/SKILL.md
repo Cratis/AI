@@ -86,6 +86,14 @@ module Facilities
 - `screen <Name>` — owned by a slice, or free at document, module or feature level.
 - `title "…"|$strings.<key>`; `description "…"` (one per screen).
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
+- `filter <argument> = <literal>` under `data … via query`: the screen passes a fixed value for one caller-supplied filter of that query, so a list such as overdue invoices reuses the query without a second one. The literal is typed, non-null and matches the filter's type; the caller owns the argument. Refused: a `by` key, a `from`-sourced filter or an undeclared filter `PLAY1196`; a null, mistyped or non-literal value `PLAY1197`; a second assignment of one argument, including `search sets` for the same argument on the screen `PLAY1198`. It is not a control, toggle or inline `where`, and consumers must apply it rather than fetch the unfiltered list.
+
+```play excerpt
+screen OverdueInvoices
+  title "Overdue invoices"
+  data InvoiceRow[] via query ListInvoices
+    filter status = "overdue"
+```
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
 - `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. Unadopted: design-only (`PLAY1164`, information). Unprovided need: warning (`PLAY1155`). Misfit provision: error. See [adoption checks](references/shell-and-data.md).
