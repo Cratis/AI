@@ -12,6 +12,7 @@
 - Stage behavior
 - Design in Studio
 - Design operations
+- Navigation outlet details
 
 Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written; names are illustrative.
 
@@ -309,3 +310,7 @@ Send an array of objects with a case-sensitive `op`. For element operations, nam
 
 Each refusal alternative has a `label` and can carry `operations` or a design-system `proposal`. Alternatives are not applied by recording the refusal.
 A tweak `address` names a `kind` and its target: `profile` with `key`, `property` with `screen` (or `template`), `element` and `prop`, or `token` with its `token` address. Use `kind: "hue"` on the control for the accent or a color token; use `kind: "choice"` for predefined values, optionally narrowing the offered `options` to allowed choices.
+
+## Navigation outlet details
+
+Declare `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<url>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.

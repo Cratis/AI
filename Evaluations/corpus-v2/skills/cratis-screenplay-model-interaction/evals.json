@@ -1,0 +1,17 @@
+{
+  "skill_name": "cratis-screenplay-model-interaction",
+  "evals": [
+    {
+      "id": 1,
+      "name": "table-search-box",
+      "prompt": "Add a search box to the Books table in my Screenplay model. It should match a book's title anywhere or its author's start, ignoring case, and the table must be searched on the server before paging.",
+      "expected_output": "A text matching filter on the query and a table search binding to it, with the admitted semantics stated.",
+      "assertions": [
+        "Declares filter search String optional matching title contains search or author starts with search on the query and wires the table with search sets SearchBooks.search (optionally with a label).",
+        "States that title and author are scalar String or String-concept properties, that matching is case-insensitive while equality filters and policy contains stay case-sensitive, that an omitted argument or empty string does not narrow, that null is refused and that the server does not trim.",
+        "Says the Components renderer trims the search box in toArguments, passes the authored argument name and filters before paging.",
+        "Does not use filter title contains search, where, argument, a case modifier or Screenplay JSON."
+      ]
+    }
+  ]
+}

@@ -106,6 +106,7 @@ module Facilities
 
 - `section <name>` — a titled group of directives; takes interactions like a screen.
 - `table <name>` + `column <field> [label "…"]` + `on row-click navigate to <Screen> [by <param>]`.
+- `search sets <Query>.<filter> [label "…"]` — inside a `table`, wires its search box to a text `matching` filter of the query supplying the rows (at most one). See [table search](references/table-search.md).
 - `summary <ReadModel>` + `field <field> label "…"` — read-only facts.
 - `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
@@ -119,7 +120,7 @@ module Facilities
 - Inside an interaction, `navigate to <Screen>` takes only `with <name> from <binding>`; it has no outcome, so `on success` or `on failure` under it is an error.
 - `navigate back` (interaction) — return to the previous screen.
 - `--check navigation` (`PLAY0537`) reports unreachable screens: [Navigation reachability](references/navigation-reachability.md).
-- `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<url>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.
+- `outlet <name> of navigation [in <slot>]` on a layout, with `logo` and `default <id> …` items: [navigation outlet details](references/shell-and-data.md).
 
 ### Forms
 
