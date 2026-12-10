@@ -67,6 +67,6 @@ as the kit specifies.
 ## The model's own run is not your test
 
 The Screenplay tools can run a model's specifications against an in-memory reference evaluator
-(`run-specifications` or `screenplay test`). That proves the **model** is consistent; it does not test
+(`run-specifications` or `screenplay specs`). That proves the **model** is consistent; it does not test
 your code. Use it to understand the expected outcome when a specification is hard to read, and still
 write and run the test in the kit's stack.

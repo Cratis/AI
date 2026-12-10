@@ -8,6 +8,8 @@
 - Queries
 - Result shape and `observable`
 - Parameters: `by` and `filter`
+- Text search filters
+- Filter by a value in a child collection
 - Scope
 - Authorization and availability
 - Performer
@@ -67,6 +69,7 @@ query DesksByCause => DeskRow[]
 | `by <name> <Type>` | The identifying lookup parameter. |
 | `by` block of `<name> <Type>` lines | Composite lookup: every key part of the read model. |
 | `filter <name> <Type> [optional]` | Narrows a list by equality with a same-named property of the same scalar type. |
+| `filter <name> String optional matching <condition>` | Searches one or more text properties with one argument; see Text search filters. |
 | `scoped to <scope>` | Whose rows the query returns. |
 | `authorize <policy expression>` | Who may call it. |
 | `narrow <Policy>` | Drops each row of a list the policy denies for the caller. |
@@ -93,6 +96,38 @@ Required singles (`=> Row`), optional singles without `by`, and filters on singl
 - A composite lookup is a bare `by` line followed by at least two `<name> <Type>` lines naming the read model's key parts. Pair it with an `optional` single result.
 - Supply executable parameters from the caller. A `from <source>` suffix and a composite `by` on a collection compile but are refused at binding (`PLAY0268`).
 - Concept `validate` rules apply to parameters: a malformed value is a validation rejection, not an empty result.
+
+## Text search filters
+
+For a search box, declare one optional `String` filter with `matching`. A bare `filter title contains search` is not valid (`PLAY0049`), and neither `where`, an `argument` binding nor a case modifier is part of this syntax.
+
+```play excerpt
+query SearchBooks => Book[]
+  filter search String optional matching title contains search or author starts with search
+```
+
+- `title` and `author` are scalar `String` or String-concept properties of the result's read model. Each comparison puts a row property on the left, this filter's name on the right and uses `contains` or `starts with`; join comparisons with `and`, `or` or parentheses.
+- Comparisons inside `matching` are case-insensitive. Equality filters and policy `contains` stay ordinal and case-sensitive.
+- An omitted optional argument or `""` does not narrow the result; a supplied `null` is refused. The server does not trim.
+- It needs a declarative read-model collection query, not a single result, a `from` source, a graph or a performer (`PLAY0268`). It combines with `by` and other filters using AND.
+- Wire a table's search box with `search sets` (see `cratis-screenplay-model-interaction`). In a specification, `when query SearchBooks` takes `search = "..."` like any filter argument.
+
+Language: query search filters. Table wiring: table search (see the Screenplay documentation).
+
+## Filter by a value in a child collection
+
+A bare `filter` stays equality on the same-named read-model property. To match rows whose child collection holds a value, say so with `matching ... contains`: a direct member of a collection of objects, or the elements of a collection of scalars.
+
+```play excerpt
+query ListTasks => TaskRow[]
+  filter label LabelTitle optional matching labels.label contains label
+  filter tag LabelTitle optional matching tags contains tag
+```
+
+- A bare `filter label LabelTitle` with no same-named property but a collection that could match is refused with `PLAY1199`; the message gives the `matching` replacement. Use that instead of renaming the filter or adding a duplicate property.
+- The collection must be non-optional, the element or member must have the argument's scalar type, and only one member level is admitted (`PLAY1200` otherwise).
+- `contains` here is exact, case-sensitive equality, not text search. An omitted optional argument or `""` leaves rows unfiltered; missing or null members never match.
+- A membership-only filter is not a table search input: `search sets Query.<filter>` on it is `PLAY1178`. Search needs a text `matching` filter over `String` properties.
 
 ## Scope
 

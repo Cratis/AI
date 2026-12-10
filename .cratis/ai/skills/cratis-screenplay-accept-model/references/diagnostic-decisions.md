@@ -8,7 +8,7 @@ Identify a diagnostic's subject from its code and `arguments`, never from the me
 | --- | --- |
 | `PLAY0029` | The parser skipped an unknown construct in a slice. Look at its indentation and spelling; confirm the expected declaration is in the resulting model. |
 | `PLAY0533` | On by default: a StateChange command nothing issues (no screen action, hook, attached `execute` or reaction). It fails a warnings-as-errors gate. Ask how the caller issues the command and model that issuer; a form alone is not one. Automation and Translate commands are exempt. |
-| `PLAY0524` | `screenplay test` reports `unbound`: a specification step lacks a required property after expansion, usually because a command or event gained a required property. Supply it in the example or step, then confirm the owner accepted the new property. |
+| `PLAY0524` | `screenplay specs` reports `unbound`: a specification step lacks a required property after expansion, usually because a command or event gained a required property. Supply it in the example or step, then confirm the owner accepted the new property. |
 | `PLAY0268` | The model is valid but not executable: a construct the executable model cannot represent yet. Accept at source level only and record the target gap; do not delete the construct to make binding pass. |
 | `PLAY0980` | An exposed agent operation has no effective `authorize` gate, so any token holder with the scope can call it. Add the gate; the allowlist entry is not a substitute. |
 | `PLAY0982` | A performed or graph query is in the `agents` block. It has no portable operation identity, so remove it from the allowlist or expose a plain query instead. |

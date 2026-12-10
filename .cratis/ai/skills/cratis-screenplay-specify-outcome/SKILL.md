@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-specify-outcome
-description: Use when writing, fixing or running Given/When/Then specifications in a Screenplay .play model (command success and refusal, read-model and query results, reactions, clocks, triggers, captures, abilities, graphs, state machines, workflows) with `screenplay test`. Not for declaring the slice (use cratis-screenplay-declare-slice) or testing a running backend or rendered app (use cratis-specifications-exercise-backend or cratis-stage-run-sandbox).
+description: Use when writing, fixing or running Given/When/Then specifications in a Screenplay .play model (command success and refusal, read-model and query results, reactions, clocks, triggers, captures, abilities, graphs, state machines, workflows) with `screenplay specs`. Not for declaring the slice (use cratis-screenplay-declare-slice) or testing a running backend or rendered app (use cratis-specifications-exercise-backend or cratis-stage-run-sandbox).
 compatibility: Requires the Screenplay CLI.
 license: LICENSE
 ---
@@ -13,7 +13,7 @@ Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`) or
 
 A `specification` names a concrete scenario in its slice, `statemachine` or `workflow`. `given` sets history, state, caller and clock. One `when` performs the action. `then` asserts new facts, read model or query state, a response, invocations or a refusal.
 
-`screenplay test` (or the read-only MCP `run-specifications` tool) binds the model to its executable semantic model and runs the selected executable specifications in memory. The default runner starts no Arc, Chronicle, database or network, and runs no attached code. A specification that calls a query implemented by a performer is omitted with informational `PLAY0270`; it does not appear as unsupported. Each selected scenario ends as one of:
+`screenplay specs` (or the read-only MCP `run-specifications` tool) binds the model to its executable semantic model and runs the selected executable specifications in memory. The default runner starts no Arc, Chronicle, database or network, and runs no attached code. A specification that calls a query implemented by a performer is omitted with informational `PLAY0270`; it does not appear as unsupported. Each selected scenario ends as one of:
 
 - **passed**: every stated outcome matched.
 - **failed**: the report shows expected and actual facts, state, response or rows, and each fixture value's origin.
@@ -49,7 +49,7 @@ command ScheduleWorkshop
 3. Write one refusal for each rule the slice promises. Override only the offending input on the `when` line and expect `then error "<the rule's message>"`.
 4. Add `given` facts only for state the decision reads.
 5. For the view, append the fact and assert both the read model and the query a caller would use.
-6. Run `screenplay test <model folder>` and require exit code `0` **and** a `passed` result for every intended scenario and case. Zero selected specifications can exit `0`; neither that nor a missing result proves coverage. To run one scenario, add `--filter <Module>.<Feature>.<Slice>.<Specification>`. Add `--format json` to check `results` by address in automation.
+6. Run `screenplay specs <model folder>` and require exit code `0` **and** a `passed` result for every intended scenario and case. Zero selected specifications can exit `0`; neither that nor a missing result proves coverage. To run one scenario, add `--filter <Module>.<Feature>.<Slice>.<Specification>`. Add `--format json` to check `results` by address in automation.
 
 ```play excerpt
 example Pottery : ScheduleWorkshop
@@ -132,6 +132,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
   - `generated <property> = <value>` pins any other generated property.
 - `when append <Event | Example>` with indented `for` and values: append one occurrence. This enforces constraints, projects the event and runs this slice's reactions.
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
+  A text search filter takes `search = "…"`; see [text search outcomes](references/text-search.md).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
   For a query with a `tone <name>` block, see [tone outcomes](references/tone-outcomes.md).
 - `when trigger <Trigger>` with values: an application trigger fires.
@@ -195,7 +196,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 
 ### Running
 
-- `screenplay test [path] [--filter <address>] [--format json]`: a folder is one application; a file runs with its imports only.
+- `screenplay specs [path] [--filter <address>] [--format json]`: a folder is one application; a file runs with its imports only.
 - `--filter` takes one exact, case-sensitive address or semantic id. A table address runs every case; `<Specification>_<Case>` one.
 - Exit codes: `0` all selected passed (possibly zero); `1` at least one failed; `2` invalid input or selection; `3` the model did not bind, or nothing failed but something was unsupported.
 - MCP `run-specifications`: use when working through a model workspace; with no selector it runs all executable specifications. Its selectors and paging are in [running through MCP](references/running-mcp.md).
