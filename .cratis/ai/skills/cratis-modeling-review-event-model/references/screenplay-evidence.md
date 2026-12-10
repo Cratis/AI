@@ -58,8 +58,8 @@ Use `privilege` when the question is whether a caller can reach a privileged eff
 
 | Command or tool | Use when |
 | --- | --- |
-| `screenplay test <root> [--filter <specification address>] [--format json]` | Run the model's specifications; `unsupported` is not a pass |
-| MCP `run-specifications` | MCP form of `screenplay test` |
+| `screenplay specs <root> [--filter <specification address>] [--format json]` | Run the model's specifications; `unsupported` is not a pass |
+| MCP `run-specifications` | MCP form of `screenplay specs` |
 | MCP `find-assertion-gaps` | Slices without a specification that declares a `then` assertion |
 | MCP `find-specification-obligations` | Per-declaration obligations, met or unmet |
 

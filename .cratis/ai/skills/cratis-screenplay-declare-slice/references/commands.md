@@ -70,7 +70,7 @@ Declare the application-root `command reads protected` preamble whenever a comma
 A view a command reads has exactly one admitted shape, because the guard watches the one history the view is keyed by:
 
 - Every instance is routed by event-source identity: the view has one `key` property filled from `$eventSourceId`, and no `from` or `remove with` carries a payload `key`.
-- The command looks it up by one required, non-generated scalar command property of type `String`, `Uuid` or a non-enum concept backed by either. Its type must match the view's key. An unsupported or incompatible key is refused with `PLAY0781`.
+- The command looks it up by one required, non-generated scalar command property of type `String`, `Uuid` or a non-enum concept backed by either. Its type must match the view's key. An unsupported or incompatible key is refused with `PLAY0781`. The message names the refusal reason keyword and states the documented fix next to it, so read the message before looking up the reason table.
 - It handles a finite, non-empty set of events, each named in an explicit `from <Event>`.
 - It declares removal: `remove with <Event>`.
 
@@ -260,7 +260,7 @@ command ExtendPermit
 
 **Variable output.** Put `may produce` first in `handler` instead of `produces`. List each allowed event identity once, with a destination and optional `stream` and `tag` lines. `for <property>` selects a required scalar command property (only the identifier may be generated). `for one of <collection>` requires a non-generated required collection and the body must return a destination in that collection. Omit `for` only with exactly one identifier. A provider can return an empty batch, reorder events or repeat an allowed event, supplying whole payloads. It cannot return an undeclared event or choose a destination outside the declared rule (`PLAY0822`/`PLAY0823` for invalid declarations). Use pending `implementation` here too when the body is not ready.
 
-**Execution and Stage admission.** Validate the model root with `screenplay <folder> --warnaserror`; run `screenplay test <folder>` separately. The standalone runner can prove refusals that occur before the body; reaching the body is Unsupported (`ImplementationBody`), with no append, not a passing spec. Stage refuses pending and foreign-language handlers (`STAGE-IMPL-002`); its attached handler path is C# and fixed-output. Stage still checks declarative destinations and restrictions on any supplied mappings (for example, unsupported occurrence sources), even though the handler supplies the payload. Do not assume reference binding proves Stage admission. For body APIs and target checks use the target skill, such as `cratis-stage-render-slice` (profile `cratis/stage`).
+**Execution and Stage admission.** Validate the model root with `screenplay <folder> --warnaserror`; run `screenplay specs <folder>` separately. The standalone runner can prove refusals that occur before the body; reaching the body is Unsupported (`ImplementationBody`), with no append, not a passing spec. Stage refuses pending and foreign-language handlers (`STAGE-IMPL-002`); its attached handler path is C# and fixed-output. Stage still checks declarative destinations and restrictions on any supplied mappings (for example, unsupported occurrence sources), even though the handler supplies the payload. Do not assume reference binding proves Stage admission. For body APIs and target checks use the target skill, such as `cratis-stage-render-slice` (profile `cratis/stage`).
 
 ## Execution order and outcomes
 

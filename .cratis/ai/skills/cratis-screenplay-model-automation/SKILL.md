@@ -183,10 +183,10 @@ Compile, then run the specifications:
 
 ```bash
 screenplay <model-folder>
-screenplay test <model-folder> --format json
+screenplay specs <model-folder> --format json
 ```
 
-`screenplay` exits 0 clean, 1 on defects, 2 when it could not run. `screenplay test [PATH] --format text|json` selects the report; `--filter <specification-address>` narrows it. Exit 0 means passed, 1 failed, 2 could not run, 3 unbound or unsupported. Inspect per-spec outcomes and plan issues.
+`screenplay` exits 0 clean, 1 on defects, 2 when it could not run. `screenplay specs [PATH] --format text|json` selects the report; `--filter <specification-address>` narrows it. Exit 0 means passed, 1 failed, 2 could not run, 3 unbound or unsupported. Inspect per-spec outcomes and plan issues.
 
 ## Runtime targets
 

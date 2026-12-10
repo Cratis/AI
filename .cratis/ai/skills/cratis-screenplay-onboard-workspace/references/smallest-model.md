@@ -66,7 +66,7 @@ Indentation is the structure. Indent with spaces: a tab reports warning `PLAY000
 Run both commands on the fresh root, in this order:
 
 1. `screenplay <root> --warnaserror --no-gate-file`. `--no-gate-file` keeps the run independent of a `screenplay.json` in a folder above the root: a fresh subfolder inherits the nearest one up to the repository boundary, and an inherited scope that this model lacks makes the check exit `2`. Expect `1 file(s) compiled - 0 error(s), 0 warning(s)` and exit `0`.
-2. `screenplay test <root>`. Expect a `passed:` line for each of the two specifications, the summary `2 discovered, 2 selected, 2 executed; 2 passed, 0 failed, 0 unsupported` and exit `0`.
+2. `screenplay specs <root>`. Expect a `passed:` line for each of the two specifications, the summary `2 discovered, 2 selected, 2 executed; 2 passed, 0 failed, 0 unsupported` and exit `0`.
 
 The test run also prints information `PLAY0269` for the screen: screens are deferred from the backend executable model by default and enter it only when explicitly admitted (`screenplay export --format esm --screens`, or the `screens` argument of an MCP executable-model read). It is not a failure.
 

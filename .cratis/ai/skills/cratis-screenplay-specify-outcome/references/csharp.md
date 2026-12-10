@@ -2,7 +2,7 @@
 
 ## Embedded specification runs
 
-Use `screenplay test` for ordinary work. In a .NET host with a `SemanticCompilation`, call `new SemanticSpecificationRunner().Run(compilation, specificationId)` for a source-aware result. Use `RunWithCancellation` for caller cancellation. Check both `Passed` and `Execution`; an unsupported execution is not a domain refusal. `Failures` contains deterministic comparison failures, and `Invocations` records reaction calls in order. With an already admitted plan, call `Run(plan, specificationId)` instead.
+Use `screenplay specs` for ordinary work. In a .NET host with a `SemanticCompilation`, call `new SemanticSpecificationRunner().Run(compilation, specificationId)` for a source-aware result. Use `RunWithCancellation` for caller cancellation. Check both `Passed` and `Execution`; an unsupported execution is not a domain refusal. `Failures` contains deterministic comparison failures, and `Invocations` records reaction calls in order. With an already admitted plan, call `Run(plan, specificationId)` instead.
 
 For an authoring tool that inspects a case table, use `SpecificationExamples.ExpandAll(specification, declarations, scope)` rather than `Expand`, which refuses tables. Expansion gives effective fixtures, not execution results.
 

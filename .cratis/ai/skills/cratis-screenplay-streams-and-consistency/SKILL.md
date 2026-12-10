@@ -145,7 +145,7 @@ Names here are illustrative. Model authoring uses the Screenplay DSL, not an app
 
 - Each identifier has a membership decision; each invariant names every writer and its enforcement or gap; changed contracts name an owner or `ASSUMED`.
 - `screenplay <model-folder> --warnaserror` checks parsing and authoring binding. Compiling alone does not prove executable binding.
-- `screenplay test <model>` runs reference specifications; `--filter <specification-address>` selects one and `--format json` returns a structured report. Exit 0 passed, 1 failed, 2 invocation/read error, 3 unsupported or unbound. Report refusals; do not weaken rules.
+- `screenplay specs <model>` runs reference specifications; `--filter <specification-address>` selects one and `--format json` returns a structured report. Exit 0 passed, 1 failed, 2 invocation/read error, 3 unsupported or unbound. Report refusals; do not weaken rules.
 - After the first release, `screenplay baseline check <model-folder>` passes.
 - Report parsing, binding, reference specifications, target admission and running tests separately. Races, rollback across reactions and replay compatibility need tests against the target store; specifications and rendering do not prove them.
 - Reconcile every rule found only in code or only in a description with the invariant table; mark a description-only promise as stated intent with an owner.

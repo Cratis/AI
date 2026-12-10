@@ -24,8 +24,8 @@ The evidence has separate levels. Each level proves only what it says:
 | Level | Proves | Produced by |
 | --- | --- | --- |
 | Valid | Documents parse, merge into one application and pass source checks | `screenplay <root>` |
-| Executable | The application binds into an executable semantic model | `screenplay test` (a model that does not bind reports `unbound`), `cratis screenplay validate --executable` |
-| Specified | Selected specifications pass in the reference evaluator | `screenplay test` |
+| Executable | The application binds into an executable semantic model | `screenplay specs` (a model that does not bind reports `unbound`), `cratis screenplay validate --executable` |
+| Specified | Selected specifications pass in the reference evaluator | `screenplay specs` |
 | Target-admitted | The bundled Cratis planner reports no error diagnostics; refusals and implementation gaps are reported separately and can remain | `cratis screenplay validate --executable --target cratis` |
 | Changed | What differs structurally from the last accepted revision | `screenplay diff` |
 | Release-safe | Admitted event revisions are unchanged | `screenplay baseline check` |
@@ -54,7 +54,7 @@ Names in the examples are illustrative.
 
 1. **Pin what is under review.** Record the model root, the candidate, the baseline (the last accepted revision, if any) and the decision owner (the requesting user unless they name someone else). Pin the candidate as a commit of the whole model root: the `.play` files, `screenplay.json` and the `.screenplay/` folder (identities, notes, release baseline). The `sourceRevision` the tools print hashes document paths and bytes only, so it never identifies an acceptance on its own. Check out baseline and candidate as separate folders (for example `git worktree add`). Compile both with the same Screenplay CLI. How to read each report: [read the evidence](references/read-the-evidence.md).
 2. **Source gate on the candidate.** Run `screenplay <candidate> --print-gate` and keep its output with the evidence, then `screenplay <candidate> --warnaserror --open-questions fail`. A `screenplay.json` at the model root also applies; if it declares a `scope`, the report is scoped, so gate the whole application with `--no-gate-file` plus the file's checks and open-questions mode. Exit `0` is clean, `1` means model defects, promoted warnings or open questions, and `2` means the check could not run. No files found is not evidence.
-3. **Run the specifications.** Run `screenplay test <candidate> --format json`. Require `outcome: passed`, `selected` = `executed` = `passed`, and `failed` = `unsupported` = `0`. Check `results[].outcome` for each specification address you rely on. Zero discovered specifications is not coverage.
+3. **Run the specifications.** Run `screenplay specs <candidate> --format json`. Require `outcome: passed`, `selected` = `executed` = `passed`, and `failed` = `unsupported` = `0`. Check `results[].outcome` for each specification address you rely on. Zero discovered specifications is not coverage.
 4. **Diff against the baseline.** If there is a baseline, run `screenplay diff <baseline> <candidate> --format json` and list every changed or removed decision, denial, read, event contract and specification. A baseline that fails to compile is not an empty baseline. With address matching, a side that does not bind reduces the diff to declarations, so say so in the review. If this is the first revision, review the whole model and all its specifications.
 5. **Check released event contracts.** If the model has persisted identities (`.screenplay/identities.json`), run `screenplay baseline check <candidate>`. Exit `1` (`BaselinedRevisionChanged` or `BaselinedRevisionMissing`) means a released event changed or disappeared. That is a contract break, not a comment. Without `.screenplay/release-baseline.json` the check exits `0` having compared nothing; report "no released baseline" rather than "release-safe".
 6. **Check coverage.** Map every obligation in [coverage obligations](references/coverage-obligations.md) to a specification address, an owner-approved exemption, an open item, a question or a gap. That includes retained behaviour, not only changed behaviour. Require the coverage worksheet from `cratis-screenplay-specify-outcome` before sign-off.
@@ -97,7 +97,7 @@ Use the default path unless a line's condition applies.
 
 ### Screenplay CLI: other review commands
 
-- `screenplay test [PATH]` — run specifications in the reference evaluator. `--filter <address>` selects one exact, case-sensitive specification address or printed semantic id (a table address selects all its cases; `<Specification>_<Case>` selects one). State machine, workflow and graph specifications are included. `--format json` gives the machine report. An unknown `--filter` is an error, not an empty pass.
+- `screenplay specs [PATH]` — run specifications in the reference evaluator. `--filter <address>` selects one exact, case-sensitive specification address or printed semantic id (a table address selects all its cases; `<Specification>_<Case>` selects one). State machine, workflow and graph specifications are included. `--format json` gives the machine report. An unknown `--filter` is an error, not an empty pass. `test` remains an alias of `specs`. The bundled `cratis screenplay` group has no `specs`; use the standalone `screenplay` tool or `cratis specs`.
 - `screenplay diff <before> <after>` — structural comparison of two folders or files. `--format json` gives the machine report. Agent exposure is included.
 - `screenplay baseline check <ROOT>` — read-only release gate for CI.
 - `screenplay baseline admit <ROOT> --release <label>` — at release time, record every current event revision in `.screenplay/release-baseline.json` and commit it. Admission never removes entries or re-admits a changed revision. It requires a model that binds, persisted identities and no pending recovery. Add `--from-esm <file>` to admit an earlier release from its shipped executable model. Admission is a release step, not part of acceptance.
@@ -156,7 +156,7 @@ For in-process checks in a .NET host, read `references/<language>.md` for the pr
 
 ## Worked example
 
-A help-desk model (illustrative) has a command `OpenTicket` with the rule `title not empty message "Title is required"` and the specification `RejectingAnEmptyTitle`. The candidate deletes both. `screenplay test` on the candidate passes (`1 discovered, 1 selected, 1 executed; 1 passed`), so the suite alone hides the change. The diff against the accepted baseline shows it (excerpt):
+A help-desk model (illustrative) has a command `OpenTicket` with the rule `title not empty message "Title is required"` and the specification `RejectingAnEmptyTitle`. The candidate deletes both. `screenplay specs` on the candidate passes (`1 discovered, 1 selected, 1 executed; 1 passed`), so the suite alone hides the change. The diff against the accepted baseline shows it (excerpt):
 
 ```text
 Comparing before -> after, matched by address.
