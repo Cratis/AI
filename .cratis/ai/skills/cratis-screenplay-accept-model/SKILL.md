@@ -97,7 +97,7 @@ Use the default path unless a line's condition applies.
 
 ### Screenplay CLI: other review commands
 
-- `screenplay specs [PATH]` — run specifications in the reference evaluator. `--filter <address>` selects one exact, case-sensitive specification address or printed semantic id (a table address selects all its cases; `<Specification>_<Case>` selects one). State machine, workflow and graph specifications are included. `--format json` gives the machine report. An unknown `--filter` is an error, not an empty pass. `test` remains an alias of `specs`. The bundled `cratis screenplay` group has no `specs`; use the standalone `screenplay` tool or `cratis specs`.
+- `screenplay specs [PATH]` — run specifications in the reference evaluator. `--filter <address>` selects one exact, case-sensitive specification address or printed semantic id (a table address selects all its cases; `<Specification>_<Case>` selects one). State machine, workflow and graph specifications are included. `--format json` gives the machine report. An unknown `--filter` is an error, not an empty pass. See [the specs command](references/specs-command.md).
 - `screenplay diff <before> <after>` — structural comparison of two folders or files. `--format json` gives the machine report. Agent exposure is included.
 - `screenplay baseline check <ROOT>` — read-only release gate for CI.
 - `screenplay baseline admit <ROOT> --release <label>` — at release time, record every current event revision in `.screenplay/release-baseline.json` and commit it. Admission never removes entries or re-admits a changed revision. It requires a model that binds, persisted identities and no pending recovery. Add `--from-esm <file>` to admit an earlier release from its shipped executable model. Admission is a release step, not part of acceptance.
@@ -120,7 +120,7 @@ Use the default path unless a line's condition applies.
 
 ### Screenplay MCP server (read-only review tools)
 
-Use these when the review happens inside an MCP session. Page with `offset` and `limit`; on continuation echo the tool's token (a changed input refuses): `expectedSourceRevision` (the response's `sourceRevision`) for `run-specifications`, `semantic-diff`, `find-specification-obligations`, `find-assertion-gaps`, `diagnostics`, `find-modeling-smells` and `trace-lineage`; `expectedNotesRevision` (`notesRevision`) for `list-model-notes`; `expectedReleaseBaselineRevision` for `list-release-baseline`; `expectedStateRevision` for `workspace-state`; `expectedRevision` (the workspace `revision`, always required) for `read-workspace`.
+Use these when the review happens inside an MCP session. Continuation tokens: [MCP paging](references/mcp-paging.md).
 
 - `run-specifications` — run all specifications, or select by `specification` address, semantic id or `scope`. It can also run against an unapplied proposal (`proposalId`).
 - `semantic-diff` — compare `before` and `after`. Each side is the active workspace, a folder or Git worktree path, or a `workspaceJson` export. `includeAgentExposure` adds allowlist changes. The active workspace is never changed.
