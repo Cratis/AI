@@ -78,6 +78,19 @@ Never key such a view by a payload property (`from <Event> key <property>`), not
 
 For state that exists only so that commands can decide, declare the read model `passive` on its own line inside the declaration.
 
+### Name the refusal of a missing read
+
+A protected read that finds no state rejects with `Validation` and `<ReadModel> does not exist.` Name the refusal with `message` on the `reads` line, either literal text or a `$strings.<key>` reference (localized):
+
+```play excerpt
+command RenameProject
+  id ProjectId identifier
+  reads ProjectView message "No such project"
+```
+
+The text replaces only that default message; the order of checks is unchanged. An empty, unquoted or non-`$strings` message is `PLAY1191`. A message on a reaction or policy `reads`, or on a command read outside `command reads protected`, is `PLAY1192`, because no refusal could show it. A `$strings` key no catalog defines follows `PLAY0357`.
+
+
 ## Validation
 
 ```play excerpt
