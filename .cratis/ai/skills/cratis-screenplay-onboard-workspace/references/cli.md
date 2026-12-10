@@ -21,7 +21,7 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--format text|json`: choose JSON for programmatic diagnostics.
   - `--print-gate`: print effective settings and their sources in text without compiling.
   - `--no-gate-file`: ignore even a refused `screenplay.json`; explicitly carry forward the checks needed for the run.
-- **Run specifications without external services:** `screenplay test [<file.play|folder>]`. Taught by `cratis-screenplay-accept-model`.
+- **Run specifications without external services:** `screenplay specs [<file.play|folder>]`. Taught by `cratis-screenplay-accept-model`.
   - `--filter <specification-address-or-id>`: select by exact case-sensitive specification, table or derived case address, or by a printed semantic ID.
   - `--format text|json`: choose JSON for programmatic specification results.
 - **Serve workspace tools over stdio:** `screenplay mcp [<root-directory>]`. Omit the root to bind on open; `--create-root <directory>` instead creates a folder at startup. Standalone startup with a configured root and extension package source can write lock/cache files. See Connect an MCP server in this skill.
@@ -51,7 +51,7 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--output <path>`: write the artifact instead of printing it.
   - `--screens`: require screen admission in an executable semantic model export.
 - **Compare two model revisions:** `screenplay diff <before> <after>`; use `--format json` for machine-readable findings. Taught by `cratis-screenplay-accept-model`.
-- **Rename and keep the declaration's identity:** `screenplay rename <address> <new-name> [<folder>]`; use `--kind <kind>` to disambiguate the declaration. Taught by `cratis-screenplay-edit-workspace`.
+- **Rename and keep the declaration's identity:** `screenplay rename <address> <new-name> [<folder>]`; use `--kind <kind>` to disambiguate the declaration. Taught by `cratis-screenplay-edit-workspace`. `rename` refuses a system or ability address; edit the declaration and its `invokes <System>.<Ability>` lines together. An `invokes` line does not block other renames.
 - **Trace a property's dependencies:** `screenplay lineage <address> [<file.play|folder>]`. Taught by `cratis-screenplay-accept-model`.
   - `--direction upstream|downstream|both`: select origins, dependents or both.
   - `--format text|json`: choose JSON for tooling.

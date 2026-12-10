@@ -97,7 +97,7 @@ test pass. When a specification cannot be expressed in the stack, report it as b
 2. Run every verification command the kit lists, unchanged. The build loop runs them again and trusts
    their result over your report.
 3. With Screenplay tools available, run the slice's specifications in the model (`run-specifications`
-   with `scope` set to the slice, or `screenplay test <model-root> --filter <specification-address>`). A
+   with `scope` set to the slice, or `screenplay specs <model-root> --filter <specification-address>`). A
    model failure there means the model and the order disagree: report it.
 
 ## 9. Report the outcome

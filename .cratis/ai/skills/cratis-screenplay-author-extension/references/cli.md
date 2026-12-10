@@ -51,7 +51,7 @@ Shared by verify, restore, update and vendor:
 
 Restore, update and vendor exit codes: 0 ok, 1 not found, 2 unreachable, 4 credentials, 5 not locked, unallowed, unsigned, mismatched or incompatible.
 
-- `screenplay restore`: restores contracts from a local directory without a network (see Offline and mirrors in [consume a package](consume.md)).
+- `screenplay restore`: restores contracts from a local directory without a network (see Offline and mirrors in [consume a package](consume.md)). Declarations of one extension reference must use the same version range: different ranges are reported at each declaration (`PLAY1108`) and restore exits `1` before resolving or writing anything. Omitting the range means `latest`.
 
 ## cratis run
 

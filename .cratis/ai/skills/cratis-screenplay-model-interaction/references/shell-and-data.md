@@ -6,6 +6,7 @@
 - Freeform arrangement and exposure
 - Root template, shell options and appearance
 - Design system and themes
+- Page canvas
 - Check a screen in its real shell
 - Free screen adoption checks
 - Stage behavior
@@ -188,6 +189,56 @@ theme Plain
   dark
     color.surface = palette.ink
 ```
+
+## Page canvas
+
+The page around and below any root template (an own `layout`, an own application-scope `screen template` or a blueprint template) takes its background, text colour and font from the design system's `Shell` component: its `default` variant, parts `background`, `text` and `font`, resolved in the profile's `color scheme`. An own root template does not paint the page and must not hand-paint it with its own background, colour or font; give the design system a `Shell` instead. A design system without `Shell` leaves the canvas to the theme package's ground for the scheme, with no diagnostic, so a missing `Shell` is silent. This model validates as written:
+
+```play
+design system FacilitiesDesign
+  modes light, dark
+  default theme Plain
+  tokens
+    color
+      surface "page background"
+      text "body text"
+    font
+      sans "interface font"
+  components
+    Shell
+      parts background, text, font
+      variant default
+        background = color.surface
+        text = color.text
+        font = font.sans
+
+theme Plain
+  implements FacilitiesDesign
+  palette
+    white = "#FFFFFF"
+    ink = "#111827"
+  values
+    font.sans = "inter"
+  light
+    color.surface = palette.white
+    color.text = palette.ink
+  dark
+    color.surface = palette.ink
+    color.text = palette.white
+
+layout Workbench
+  category "Shells"
+  content
+
+ui profile Desk
+  target platform web
+  target size regular
+  root template Workbench
+  appearance
+    color scheme dark
+```
+
+The renderer applies the canvas (Cratis/Scene); the compiler only checks the declarations, so a `Shell` that is wrong for the page shows no diagnostic either.
 
 ## Check a screen in its real shell
 

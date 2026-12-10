@@ -97,7 +97,7 @@ module Parking
 
 ## Check it
 
-Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear warning `PLAY0533` (nothing issues the command yet) by adding the interaction, never by suppressing it. With read models, also run `screenplay <folder> --check field-origins` and read `PLAY0534` (no `--warnaserror` while `PLAY0533` remains): a read model nothing builds or a top-level field nothing fills, which plain compilation misses (skipped while source errors remain). Map the field from an event that carries the value; `optional` does not clear it. Then specify the outcome (`cratis-screenplay-specify-outcome`) and run `screenplay test <folder>`; `cratis-screenplay-accept-model` gives the executable and target verdicts.
+Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear warning `PLAY0533` (nothing issues the command yet) by adding the interaction, never by suppressing it. With read models, also check field origins: [field origins](references/field-origins.md). Then specify the outcome (`cratis-screenplay-specify-outcome`) and run `screenplay specs <folder>`; `cratis-screenplay-accept-model` gives the executable and target verdicts.
 
 ## Capability catalog
 
@@ -137,6 +137,8 @@ See [concepts and generated values](references/concepts-and-generated-values.md)
 - `pii` (or `personal`), `secret`, `pii special <category>`, `pii criminal`, `pii|secret reason "<text>"`, `secret scope subject|namespace|global`: compliance markers on every concept holding personal data or a credential.
 
 ### Commands
+
+To start a whole record, see [propose records](references/propose-records.md).
 
 See [commands](references/commands.md) for details on inputs, reads, validation, productions, responses and handlers.
 
@@ -213,7 +215,7 @@ See [queries](references/queries.md) for result shapes, parameters and scope.
 - `query <Name> => <ReadModel>[]` or `<ReadModel> optional` with `by`: list or keyed lookup. Declarative required singles and unkeyed optional singles do not bind.
 - `observable`: live delivery instead of snapshot; use for open views.
 - `by <name> <Type>`: caller key for optional lookup or list narrowing; a `by` block names composite parts for an optional lookup.
-- `filter <name> <Type> [optional]`: for read-model lists only; equality on a same-named property with matching scalar type. `from <source>` is authoring-only.
+- `filter <name> <Type> [optional]`: for read-model lists only; equality on a same-named property with matching scalar type.  A child-collection value is matched with `matching <collection>.<member> contains <filter>` (see queries). `from <source>` is authoring-only.
 - `scoped to identity|global`: rows beyond the tenant default. Authoring-only; pair `global` with `authorize`.
 - `authorize <policy expression>`: a refusal is a denial, not an empty list.
 - `narrow <Policy>`: drops each row of a list the policy denies for the caller; one per query.

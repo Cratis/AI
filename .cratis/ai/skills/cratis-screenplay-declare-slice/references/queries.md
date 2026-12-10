@@ -8,6 +8,7 @@
 - Queries
 - Result shape and `observable`
 - Parameters: `by` and `filter`
+- Filter by a value in a child collection
 - Scope
 - Authorization and availability
 - Performer
@@ -92,6 +93,21 @@ Required singles (`=> Row`), optional singles without `by`, and filters on singl
 - A composite lookup is a bare `by` line followed by at least two `<name> <Type>` lines naming the read model's key parts. Pair it with an `optional` single result.
 - Supply executable parameters from the caller. A `from <source>` suffix and a composite `by` on a collection compile but are refused at binding (`PLAY0268`).
 - Concept `validate` rules apply to parameters: a malformed value is a validation rejection, not an empty result.
+
+## Filter by a value in a child collection
+
+A bare `filter` stays equality on the same-named read-model property. To match rows whose child collection holds a value, say so with `matching ... contains`: a direct member of a collection of objects, or the elements of a collection of scalars.
+
+```play excerpt
+query ListTasks => TaskRow[]
+  filter label LabelTitle optional matching labels.label contains label
+  filter tag LabelTitle optional matching tags contains tag
+```
+
+- A bare `filter label LabelTitle` with no same-named property but a collection that could match is refused with `PLAY1199`; the message gives the `matching` replacement. Use that instead of renaming the filter or adding a duplicate property.
+- The collection must be non-optional, the element or member must have the argument's scalar type, and only one member level is admitted (`PLAY1200` otherwise).
+- `contains` here is exact, case-sensitive equality, not text search. An omitted optional argument or `""` leaves rows unfiltered; missing or null members never match.
+- A membership-only filter is not a table search input: `search sets Query.<filter>` on it is `PLAY1178`. Search needs a text `matching` filter over `String` properties.
 
 ## Scope
 
