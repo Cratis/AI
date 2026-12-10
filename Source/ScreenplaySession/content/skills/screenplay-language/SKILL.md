@@ -180,6 +180,13 @@ A screen states the data it shows (`data ... via query ...`) and the actions it 
 <Command>`, with `navigate to` the destination after success). Build screens only when the kit includes
 a user interface; follow the kit for components and layout, and the model for data and actions.
 
+For a status such as an invoice due state, put `tone dueState` with first-match cases against `today` on the
+query (`danger "Overdue" when dueDate < today`, then `otherwise success "Not due"`) and show
+`column dueState label "Due"` in the table. The query result gains `dueState` (words) and `dueStateTone`;
+neither is a read-model field. The server's calendar and clock decide, never browser time, and never persist
+the tone. Keep the words column visible. Guarded actions use `enabled when item.dueState == "Overdue"`.
+Inline `row tone … when …` in a table is invalid.
+
 ## Reactions and translations
 
 ```text

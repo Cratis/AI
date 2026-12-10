@@ -106,12 +106,13 @@ module Facilities
 
 - `section <name>` — a titled group of directives; takes interactions like a screen.
 - `table <name>` + `column <field> [label "…"]` + `on row-click navigate to <Screen> [by <param>]`.
-- `search sets <Query>.<filter> [label "…"]` — inside a `table`, wires its search box to a text `matching` filter of the query supplying the rows (at most one). See [table search](references/table-search.md).
+- `search sets <Query>.<filter> [label "…"]` in a `table` — wires its search box (at most one): [table search](references/table-search.md).
 - `summary <ReadModel>` + `field <field> label "…"` — read-only facts.
 - `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
 - `fits <dialog|drawer|pane|panel|page>[, …]` — preferred surfaces for a slice screen, in order.
 - `component <Package.Component> <name>` — a package component. Children: [component directives](references/components.md). Bindings and extension components: [bindings](references/bindings.md).
+- Row status: a `tone <name>` block on the query, shown with a words column, never `row tone`: [row status](references/row-status.md).
 - `show <Screen> by <param> from <element>.selection` — in a template slot, show a detail screen for a table or component selection.
 
 ### Navigation

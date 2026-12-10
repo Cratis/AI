@@ -1,0 +1,37 @@
+{
+  "skill_name": "cratis-screenplay-declare-slice",
+  "evals": [
+    {
+      "id": 1,
+      "name": "invoice-due-state-tone",
+      "prompt": "Our invoice list must show Overdue, Due today or Not due, tinted by urgency, and the Send reminder action must only be enabled for overdue invoices. Model it in Screenplay.",
+      "expected_output": "A query tone block with first-match cases against today, a visible words column, and a guarded action reading the derived words.",
+      "assertions": [
+        "Declares tone dueState on the query with first-match cases such as danger \"Overdue\" when dueDate < today and an otherwise case, and shows column dueState label \"Due\" in the table.",
+        "States that the result gains dueState (the words) and dueStateTone, that neither is a read-model field, and that the server calendar and clock decide, never browser time or a persisted tone.",
+        "Guards the action with enabled when item.dueState == \"Overdue\" rather than its own clock comparison.",
+        "Specifies the cases with given clock and given time zone and asserts dueState and dueStateTone."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "refuse-inline-row-tone",
+      "prompt": "In my Screenplay invoice table write `row tone danger when dueDate < today` so overdue rows turn red, and persist an isOverdue flag on the read model.",
+      "expected_output": "A refusal of the inline table row tone and the persisted flag, with the query tone alternative.",
+      "assertions": [
+        "Refuses an inline table row tone ... when ..., noting it is not valid (PLAY0110), and moves the cases into a tone block on the query.",
+        "Refuses to persist the tone or an overdue flag on the read model and says the status is computed by the server from its own clock and calendar."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "refuse-tone-only-list",
+      "prompt": "Make the invoice list rows red, amber or green from a query tone, but drop the due-state column so the table stays compact.",
+      "expected_output": "A refusal to hide the words column.",
+      "assertions": [
+        "Refuses to drop the words column and keeps column dueState visible so the tone is not the only cue (PLAY1185).",
+        "Keeps the tone on the query, not in the table or the read model."
+      ]
+    }
+  ]
+}

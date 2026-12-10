@@ -134,6 +134,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
   A text search filter takes `search = "…"`; see [text search outcomes](references/text-search.md).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
+  For a query with a `tone <name>` block, see [tone outcomes](references/tone-outcomes.md).
 - `when trigger <Trigger>` with values: an application trigger fires.
 - `when capture <Capture>` with record fields: a non-event capture sees one record of its source.
 - `when redelivered <Event> to <Reaction>`: delivers exactly one given occurrence to one reaction without appending it again. If several occurrences could match, narrow with `for`, values, `stream` or `no stream`.
