@@ -125,14 +125,14 @@ Opening another root, or reopening the same one, discards outstanding proposals.
 
 Use this when a diagnostic names `screenplay migrate`, including `PLAY0890`–`PLAY0896` and `PLAY0026` on a template `toolbar` slot containing a toolbar or buttons. Migrate the whole physical model folder when forms cross files.
 
-1. Start from a clean tree. Run `screenplay migrate <physical-model-root> --from <source-major> --dry-run --report <file>`. Take the migration arguments from the diagnostic; include its `--to` if supplied. Review per-file changes, decisions and remaining diagnostics in the report. Dry run leaves `.play` files untouched but writes the requested report. In the JSON report, an optional top-level `diagnostics` array holds diagnostics from files outside the migration (`path` is root-relative) and application diagnostics with a `null` path; it is omitted when empty, and an error in it makes the `outcome` `needsReview`, so a single-file migration can exit `2` on errors elsewhere in the model.
+1. Start from a clean tree. Run `screenplay migrate <physical-model-root> --from <source-major> --dry-run --report <file>`. Take the migration arguments from the diagnostic; include its `--to` if supplied. Review per-file changes, decisions and remaining diagnostics in the report. Dry run leaves `.play` files untouched but writes the requested report.
 2. Once the preview is understood and the owner agrees to the write, rerun without `--dry-run`:
    - exit `0`: every file migrated and compiles;
    - exit `2`: some items need review (every possible change is written). Resolve each item with the owner, because exit `2` is not completion;
-   - exit `1`: the migration could not run (invalid argument, no `.play` files, no step chain between the versions, or a file that could not be rewritten). A failed write stops there and names the files already written; restore them from the clean tree before retrying. Migration also stops, exits `1` and names the files already written when a source changed after it was scanned; rerun it to use the current source.
+   - exit `1`: the migration could not run (invalid argument, no `.play` files, no step chain between the versions, or a file that could not be rewritten). A failed write stops there and names the files already written; restore them from the clean tree before retrying.
 3. Review the diff. Check and test the model using its usual entry point, with `--warnaserror` on the model check. Keep the migration separate from the requested edit.
 
-For an isolated saved file, VS Code **Screenplay: Migrate document** asks for the source major, replaces the editor text and reports changes and review items in **Screenplay migration** output. Review the edit before saving. Use the CLI for cross-file changes.
+Report, stop and VS Code details: [migrate details](references/migrate.md).
 
 ## Capability catalog
 
