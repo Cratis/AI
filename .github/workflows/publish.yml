@@ -47,7 +47,7 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            11.0.100
+            11.0.101
 
       - name: Use Node.js 24
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -202,7 +202,7 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            11.0.100
+            11.0.101
 
       - name: Restore
         if: steps.scope.outputs.dotnet == 'true'
@@ -406,7 +406,7 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            11.0.100
+            11.0.101
 
       - name: Build
         run: |
@@ -446,7 +446,7 @@ jobs:
         with:
           dotnet-version: |
             10.0.x
-            11.0.100
+            11.0.101
 
       - name: Use Node.js 24
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
