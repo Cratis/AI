@@ -132,7 +132,7 @@ Use this when a diagnostic names `screenplay migrate`, including `PLAY0890`–`P
    - exit `1`: the migration could not run (invalid argument, no `.play` files, no step chain between the versions, or a file that could not be rewritten). A failed write stops there and names the files already written; restore them from the clean tree before retrying.
 3. Review the diff. Check and test the model using its usual entry point, with `--warnaserror` on the model check. Keep the migration separate from the requested edit.
 
-For an isolated saved file, VS Code **Screenplay: Migrate document** asks for the source major, replaces the editor text and reports changes and review items in **Screenplay migration** output. Review the edit before saving. Use the CLI for cross-file changes.
+Report, stop and VS Code details: [migrate details](references/migrate.md).
 
 ## Capability catalog
 
