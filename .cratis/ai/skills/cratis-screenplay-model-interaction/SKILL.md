@@ -85,13 +85,7 @@ module Facilities
 
 - `screen <Name>` — owned by a slice, or free at document, module or feature level.
 - `title "…"|$strings.<key>`; `description "…"` (one per screen).
-- `title "<fallback>"|$strings.<key> from data <ReadModel>.<property>`: the heading and breadcrumb show the loaded item's property. The fallback is required: it is shown until data loads, with no item, for an empty value and wherever the screen is named without an item (navigation). The source must be one of the screen's own single-item `data` directives (an optional result is fine) and a property path on its read model. Only the screen's heading title binds, never a section heading. It runs no second query and widens no access. Refused: a missing or ambiguous source `PLAY1193`, an unknown property `PLAY1194`, a collection or another binding source `PLAY1195`. Workspace rename refuses rather than leaving the binding stale.
-
-```play excerpt
-screen ProjectTasks
-  title "Project" from data ProjectView.name
-  data ProjectView via query GetProject by projectId
-```
+- `title "<fallback>"|$strings.<key> from data <ReadModel>.<property>` — the heading shows the loaded item's property. See [data-bound title](references/data-bound-title.md).
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
@@ -115,7 +109,7 @@ screen ProjectTasks
 - `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
 - `fits <dialog|drawer|pane|panel|page>[, …]` — preferred surfaces for a slice screen, in order.
-- `component <Package.Component> <name>` — a package component. Children: `id "<stable>"`, `context from <binding>`, `property <p> from <binding> [mode oneWay|twoWay] [null propagate|clear|preserve] [expected <Type>]`, `property <p> = <scalar>`, `property <p>` with a structured block, `property <p> none|empty`, `icon`, `presentation <key> "<v>"`, `exposes <name> from <binding>`, `slot <name>`.
+- `component <Package.Component> <name>` — a package component. Children and bindings: [component directives](references/components.md).
 - Bindings: `from data <path>`, `from query <Query>[.<path>]`, `from component <id>.<output>`, `from literal <value>`.
 - `component <System>.<Component> <name>` — an extension component; its declared signals can be triggers.
 - `show <Screen> by <param> from <element>.selection` — in a template slot, show a detail screen for a table or component selection.
