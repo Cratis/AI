@@ -59,9 +59,9 @@ Use this when the root has no `.play` files. If it already has some, the applica
 
    `reaction batches atomic` makes each reaction's production batch succeed or fail as a whole, so a rejected later item cannot leave an accepted prefix. `command reads protected` lets commands read read models while they are handled. Without it, those reads are refused when the model binds. Declare each line once, in the root document only. Imported documents inherit both settings. Never add or change these lines in an existing application while onboarding, because they change the runtime meaning of every reaction and command read. That change needs the owner's decision.
 3. Run `screenplay <root>`. Expect `1 file(s) compiled - 0 error(s), 0 warning(s)` and exit `0`. Exit `1` means model defects: read the diagnostics. Exit `2` means the check could not run, for example because a path, argument or scope is invalid.
-4. Run `screenplay test <root>`. With no specifications yet, expect `passed: 0 discovered` and exit `0`. Exit `3` means the model did not bind (or execution was unsupported): read the diagnostics before going on. This only proves that the workspace loads. It says nothing about business behaviour.
+4. Run `screenplay specs <root>`. With no specifications yet, expect `passed: 0 discovered` and exit `0`. Exit `3` means the model did not bind (or execution was unsupported): read the diagnostics before going on. This only proves that the workspace loads. It says nothing about business behaviour.
 
-   Without the .NET tool, run the same checks through Docker: `docker run --rm -v "<absolute root>:/work:ro" cratis/screenplay /work`, and `... cratis/screenplay test /work`.
+   Without the .NET tool, run the same checks through Docker: `docker run --rm -v "<absolute root>:/work:ro" cratis/screenplay /work`, and `... cratis/screenplay specs /work`.
 5. Commit `application.play`. First run `cratis screenplay guide` (CLI 3.171.0+) for slice syntax; use the [smallest complete model](references/smallest-model.md) otherwise. Declare the agreed slice (`cratis-screenplay-declare-slice`).
 
 If systems reference extensions, run `screenplay restore <root>` before standalone validation, tests or export. Those commands reject unpinned or unrestored contracts.
@@ -132,7 +132,7 @@ Use this when a diagnostic names `screenplay migrate`, including `PLAY0890`–`P
    - exit `1`: the migration could not run (invalid argument, no `.play` files, no step chain between the versions, or a file that could not be rewritten). A failed write stops there and names the files already written; restore them from the clean tree before retrying.
 3. Review the diff. Check and test the model using its usual entry point, with `--warnaserror` on the model check. Keep the migration separate from the requested edit.
 
-For an isolated saved file, VS Code **Screenplay: Migrate document** asks for the source major, replaces the editor text and reports changes and review items in **Screenplay migration** output. Review the edit before saving. Use the CLI for cross-file changes.
+Report, stop and VS Code details: [migrate details](references/migrate.md).
 
 ## Capability catalog
 

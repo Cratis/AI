@@ -6,11 +6,13 @@
 - Freeform arrangement and exposure
 - Root template, shell options and appearance
 - Design system and themes
+- Page canvas
 - Check a screen in its real shell
 - Free screen adoption checks
 - Stage behavior
 - Design in Studio
 - Design operations
+- Navigation outlet details
 
 Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written; names are illustrative.
 
@@ -189,6 +191,56 @@ theme Plain
     color.surface = palette.ink
 ```
 
+## Page canvas
+
+The page around and below any root template (an own `layout`, an own application-scope `screen template` or a blueprint template) takes its background, text colour and font from the design system's `Shell` component: its `default` variant, parts `background`, `text` and `font`, resolved in the profile's `color scheme`. An own root template does not paint the page and must not hand-paint it with its own background, colour or font; give the design system a `Shell` instead. A design system without `Shell` leaves the canvas to the theme package's ground for the scheme, with no diagnostic, so a missing `Shell` is silent. This model validates as written:
+
+```play
+design system FacilitiesDesign
+  modes light, dark
+  default theme Plain
+  tokens
+    color
+      surface "page background"
+      text "body text"
+    font
+      sans "interface font"
+  components
+    Shell
+      parts background, text, font
+      variant default
+        background = color.surface
+        text = color.text
+        font = font.sans
+
+theme Plain
+  implements FacilitiesDesign
+  palette
+    white = "#FFFFFF"
+    ink = "#111827"
+  values
+    font.sans = "inter"
+  light
+    color.surface = palette.white
+    color.text = palette.ink
+  dark
+    color.surface = palette.ink
+    color.text = palette.white
+
+layout Workbench
+  category "Shells"
+  content
+
+ui profile Desk
+  target platform web
+  target size regular
+  root template Workbench
+  appearance
+    color scheme dark
+```
+
+The renderer applies the canvas (Cratis/Scene); the compiler only checks the declarations, so a `Shell` that is wrong for the page shows no diagnostic either.
+
 ## Check a screen in its real shell
 
 1. Find the active UI profile and its root template. The layout owns the shell outlets; modules extend and contribute to them. A toolbar button that opens a StateChange slice doesn't declare a second command or change the routed screen.
@@ -258,3 +310,7 @@ Send an array of objects with a case-sensitive `op`. For element operations, nam
 
 Each refusal alternative has a `label` and can carry `operations` or a design-system `proposal`. Alternatives are not applied by recording the refusal.
 A tweak `address` names a `kind` and its target: `profile` with `key`, `property` with `screen` (or `template`), `element` and `prop`, or `token` with its `token` address. Use `kind: "hue"` on the control for the accent or a color token; use `kind: "choice"` for predefined values, optionally narrowing the offered `options` to allowed choices.
+
+## Navigation outlet details
+
+Declare `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<url>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.

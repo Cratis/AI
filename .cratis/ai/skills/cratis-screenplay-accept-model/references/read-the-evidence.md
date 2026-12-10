@@ -95,7 +95,7 @@ So `1` means "the model has defects" from `screenplay` and "the input was refuse
 
 ## Specification report
 
-`screenplay test --format json` has `sourceRevision`, `outcome`, `discovered`, `selected`, `executed`, `passed`, `failed`, `unsupported`, `diagnostics`, `planIssues` and `results`. Each result has `address`, `semanticId`, `outcome`, `executionOutcome`, `failures`, and nullable `capability` and `reason`. `executed` excludes unsupported scenarios. `planIssues` lists capability issues even when the selected specifications pass. `sourceRevision` identifies the document bytes only, not identities, notes, the gate or the release baseline.
+`screenplay specs --format json` has `sourceRevision`, `outcome`, `discovered`, `selected`, `executed`, `passed`, `failed`, `unsupported`, `diagnostics`, `planIssues` and `results`. Each result has `address`, `semanticId`, `outcome`, `executionOutcome`, `failures`, and nullable `capability` and `reason`. `executed` excludes unsupported scenarios. `planIssues` lists capability issues even when the selected specifications pass. `sourceRevision` identifies the document bytes only, not identities, notes, the gate or the release baseline.
 
 | Exit | Meaning |
 | --- | --- |

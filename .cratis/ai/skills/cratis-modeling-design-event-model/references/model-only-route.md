@@ -172,7 +172,7 @@ From that folder, with `screenplay` and `cratis` available:
 
 ```bash
 screenplay rooms.play --warnaserror
-screenplay test rooms.play
+screenplay specs rooms.play
 cratis screenplay validate rooms.play --executable --target cratis --name TrainingRooms -o plain --min-severity warning
 ```
 

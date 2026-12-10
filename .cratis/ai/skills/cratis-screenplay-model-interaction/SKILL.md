@@ -85,7 +85,9 @@ module Facilities
 
 - `screen <Name>` — owned by a slice, or free at document, module or feature level.
 - `title "…"|$strings.<key>`; `description "…"` (one per screen).
+- `title "<fallback>"|$strings.<key> from data <ReadModel>.<property>` — the heading shows the loaded item's property. See [data-bound title](references/data-bound-title.md).
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
+- `filter <argument> = <literal>` under `data … via query` — the screen passes a fixed value for one caller-supplied filter. See [fixed filter values](references/fixed-filters.md).
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
 - `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. Unadopted: design-only (`PLAY1164`, information). Unprovided need: warning (`PLAY1155`). Misfit provision: error. See [adoption checks](references/shell-and-data.md).
@@ -109,9 +111,7 @@ module Facilities
 - `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
 - `fits <dialog|drawer|pane|panel|page>[, …]` — preferred surfaces for a slice screen, in order.
-- `component <Package.Component> <name>` — a package component. Children and bindings: [component directives](references/components.md).
-- Bindings: `from data <path>`, `from query <Query>[.<path>]`, `from component <id>.<output>`, `from literal <value>`.
-- `component <System>.<Component> <name>` — an extension component; its declared signals can be triggers.
+- `component <Package.Component> <name>` — a package component. Children: [component directives](references/components.md). Bindings and extension components: [bindings](references/bindings.md).
 - `show <Screen> by <param> from <element>.selection` — in a template slot, show a detail screen for a table or component selection.
 
 ### Navigation
@@ -120,7 +120,7 @@ module Facilities
 - Inside an interaction, `navigate to <Screen>` takes only `with <name> from <binding>`; it has no outcome, so `on success` or `on failure` under it is an error.
 - `navigate back` (interaction) — return to the previous screen.
 - `--check navigation` (`PLAY0537`) reports unreachable screens: [Navigation reachability](references/navigation-reachability.md).
-- `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<url>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.
+- `outlet <name> of navigation [in <slot>]` on a layout, with `logo` and `default <id> …` items: [navigation outlet details](references/shell-and-data.md).
 
 ### Forms
 
