@@ -132,6 +132,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
   - `generated <property> = <value>` pins any other generated property.
 - `when append <Event | Example>` with indented `for` and values: append one occurrence. This enforces constraints, projects the event and runs this slice's reactions.
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
+  A text search filter (`filter search String optional matching …`) takes `search = "…"` like any filter. Matching is case-insensitive, `""` or an omitted argument returns every row and the server does not trim, so specify `search = "FRANK"` finding `Frank Herbert` and `search = ""` returning all rows. See [query search filters](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/queries.md#search-filters).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
 - `when trigger <Trigger>` with values: an application trigger fires.
 - `when capture <Capture>` with record fields: a non-event capture sees one record of its source.

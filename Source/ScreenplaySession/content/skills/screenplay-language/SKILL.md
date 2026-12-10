@@ -160,6 +160,14 @@ projection AvailableBooks => AvailableBook
   (`optional`). `by` identifies one instance, `filter` narrows a list, `from $context.identity.id` fills a
   parameter from the caller rather than from input, `scoped to identity` limits rows to the caller, and
   `observable` keeps pushing changes instead of answering once.
+  For a search box, write `filter search String optional matching title contains search or author starts with
+  search` (`title` and `author` are scalar String or String-concept properties) and wire a table with
+  `search sets SearchBooks.search label "Search books"`. Matching is case-insensitive; equality filters and
+  policy `contains` stay case-sensitive. An omitted argument or `""` does not narrow, `null` is refused and
+  the server does not trim; the Components renderer trims its search box, sends the authored argument name
+  and filters before paging. `filter title contains search` is invalid (PLAY0049). See
+  [query search filters](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/queries.md#search-filters) and the
+  [UI contract](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/ui-contract.md).
 
 ## Screens
 

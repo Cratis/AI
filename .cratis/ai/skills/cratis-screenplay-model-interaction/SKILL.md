@@ -104,6 +104,21 @@ module Facilities
 
 - `section <name>` — a titled group of directives; takes interactions like a screen.
 - `table <name>` + `column <field> [label "…"]` + `on row-click navigate to <Screen> [by <param>]`.
+- `search sets <Query>.<filter> [label "…"]` — inside a `table`, wires its search box to a text `matching` filter of the query supplying the rows (at most one). Declare the filter in the slice (`cratis-screenplay-declare-slice`, Text search filters):
+
+```play excerpt
+query SearchBooks => Book[]
+  filter search String optional matching title contains search or author starts with search
+
+screen Books
+  data Book[] via query SearchBooks
+  table Book
+    search sets SearchBooks.search label "Search books"
+    column title
+    column author
+```
+
+  `title` and `author` are scalar `String` or String-concept properties of `Book`. The filter must be a text `matching` filter, never an equality filter (`PLAY1178`). Matching is case-insensitive; an omitted argument or `""` does not narrow and `null` is refused. The server does not trim. A Components renderer trims the search box in `toArguments`, sends the authored argument name (`search`) and filters before paging. `screenplay-ui/1` carries it as the list's `search` member. Do not model it with `where`, `argument`, a case modifier or Screenplay JSON. See [table search](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/screens.md#table-search), [query search filters](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/queries.md#search-filters) and the [UI contract](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/ui-contract.md).
 - `summary <ReadModel>` + `field <field> label "…"` — read-only facts.
 - `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
