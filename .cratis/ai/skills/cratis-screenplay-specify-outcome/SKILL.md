@@ -132,7 +132,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
   - `generated <property> = <value>` pins any other generated property.
 - `when append <Event | Example>` with indented `for` and values: append one occurrence. This enforces constraints, projects the event and runs this slice's reactions.
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
-  A text search filter (`filter search String optional matching …`) takes `search = "…"` like any filter. Matching is case-insensitive, `""` or an omitted argument returns every row and the server does not trim, so specify `search = "FRANK"` finding `Frank Herbert` and `search = ""` returning all rows. See [query search filters](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/queries.md#search-filters).
+  A text search filter takes `search = "…"`; see [text search outcomes](references/text-search.md).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
 - `when trigger <Trigger>` with values: an application trigger fires.
 - `when capture <Capture>` with record fields: a non-event capture sees one record of its source.
@@ -156,7 +156,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### State and query outcomes
 
 - `then readmodel <ReadModel | Example> [exactly]` with the key and values: projected state.
-- `then no readmodel <ReadModel> for <key>`: no instance exists for that scalar key in the final state. It passes even for a key that never existed, so to prove a removal, establish the instance in the givens, run the removing action, then assert absence. A `then readmodel` asserting `null` for optional properties (the only ones that accept `null`) asserts an instance that still exists, and an empty `then query` is a separate check. One specification cannot assert both presence and absence for the same read model and key, whether presence comes from `then readmodel` or a read-model `then query` `result` (`PLAY0273`).
+- `then no readmodel <ReadModel> for <key>`: no instance exists for that scalar key in the final state. It passes even for a key that never existed, so to prove a removal, establish the instance in the givens, run the removing action, then assert absence. See [absence assertions](references/absence-assertions.md).
 - `then no readmodel <ReadModel> for` with an indented block of `<part> = <value>` assignments: no instance exists for that composite key; state every named part.
 - `then query <Query> [exactly]` with an `arguments` block and repeated `result [exactly]` blocks: the rows a caller gets. Without a refusal expectation, no `result` means zero rows. Use one comparison mode for all rows.
 - `then query <GraphQuery> [exactly]`: assert rows against the graph snapshot, not a read-model query; collected properties take structured values.

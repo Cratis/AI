@@ -110,7 +110,7 @@ query SearchBooks => Book[]
 - It needs a declarative read-model collection query, not a single result, a `from` source, a graph or a performer (`PLAY0268`). It combines with `by` and other filters using AND.
 - Wire a table's search box with `search sets` (see `cratis-screenplay-model-interaction`). In a specification, `when query SearchBooks` takes `search = "..."` like any filter argument.
 
-Language: [query search filters](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/queries.md#search-filters). Table wiring: [table search](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/screens.md#table-search).
+Language: query search filters. Table wiring: table search (see the Screenplay documentation).
 
 ## Scope
 
