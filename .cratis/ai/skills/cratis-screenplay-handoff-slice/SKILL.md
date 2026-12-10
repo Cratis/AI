@@ -82,7 +82,7 @@ Export `--format openapi` from the accepted full model when any selected operati
 
 ### Export
 
-- `screenplay export [PATH]`: writes the canonical ESM of the bound model to standard output. `PATH` is the current folder unless given; a `.play` file brings in only its imports.
+- `screenplay export [PATH]`: writes the canonical ESM of the bound model to standard output. `PATH` is the current folder unless given; a `.play` file brings in only its imports. `--output` naming a model input or a directory is refused with exit `2` and the input is left unchanged; choose a separate output file.
 - `--output <file>`: writes the exact bytes to a file. Use it for every handoff artifact. An identical file is left untouched.
 - `--scope <Module>[.<Feature>…][.<Slice>]`: selects a view, not a dependency closure. ESM and OpenAPI prune the bound model; UI selects screens.
 - `--format openapi`: writes the OpenAPI 3.1 API description. It needs an executable model.
@@ -99,7 +99,7 @@ Export `--format openapi` from the accepted full model when any selected operati
 - `screenplay diff <before> <after> --format json`: compares roots, reporting revisions when available, slice and model-wide impact, and agent exposure. Exits `0` compared, `2` could not run.
 - `cratis render --workspace <file>`: renders from a canonical workspace envelope (at most 32 MiB; no positional path). Use `--baseline <file>` in this mode to override the release baseline discovered beside the envelope. For rendering checks and other options, see `cratis-stage-render-slice`.
 - `screenplay environment [PATH] --format json`: lists the environment keys the model needs and which must be secrets. Exits `1` on source errors, `2` on bad arguments or paths.
-- `screenplay restore [FOLDER] --locked`: restores pinned extension contracts in CI without resolving ranges. Exits `1` on an unpinned reference.
+- `screenplay restore [FOLDER] --locked`: restores pinned extension contracts in CI without resolving ranges. Exits `1` on an unpinned reference. It also exits `1` when the model has syntax errors, so a pinned extension is never dropped from `screenplay.lock`; fix the errors first.
 - `screenplay lineage <property or screen field address> [PATH] [--direction upstream|downstream|both] [--format json]`: shows where a value comes from and goes, for an implementer mapping fields. Exits `0` complete, `1` with breaks, `2` could not run.
 
 ### MCP
