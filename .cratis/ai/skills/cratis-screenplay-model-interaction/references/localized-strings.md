@@ -31,3 +31,16 @@ default locale nb
 - `PLAY1175`: a host supplied a different default. The declaration decides, so omit the host default or make it match. The compiler reads no `.strings` files, so `PLAY1174` and `PLAY1175` come from the host-side check (`ModelDefaultLocale.Resolve` in `Cratis.Screenplay.Strings`) and a rendering host such as Stage, not from compiling source text alone.
 - English stays the source catalog whatever the default is: still supply the `en` file.
 - Stage-rendered applications look a message up as the requested tag, its parents, the default locale, its parents, then the built-in `en`; a tag already tried is skipped. With `default locale nb`, a visitor asking for `sv-SE` reads `sv-SE`, `sv`, `nb`, then `en`.
+
+## Check catalogs across locales
+
+Companion catalogs are checked as a family: `.<locale>.strings` files in the same directory with the same base name (`mail/invoicing.en.strings` and `mail/invoicing.nb.strings`, not `screens/invoicing.en.strings`). The check is the .NET host API `StringsCatalogValidator.Validate` in `Cratis.Screenplay.Strings`; it takes path and content pairs, so it also works on unsaved content. `screenplay`, `cratis screenplay validate`, the MCP server and editors do not run it, so a clean `.play` compile says nothing about the catalogs. Run it from a .NET host, or apply the same four checks by hand. Fix what it reports; do not suppress it, drop the key from one locale to silence it or loosen a placeholder to match.
+
+| Code | Severity | Meaning | Fix |
+| --- | --- | --- | --- |
+| `PLAY1187` | Warning | A key is missing from one locale of the family. The `definedIn` argument names the first locale that has it. | Add the key to that locale with a translation. A warning because a host may fall back to another locale, not because the gap is acceptable. |
+| `PLAY1188` | Error | A value uses different placeholder names from its reference value (`missing`, `extra` list the differences). The reference is the `en` catalog when it has a valid value for the key, otherwise the first locale in ordinal order that has one. | Make the translation use exactly the reference's placeholder names; correct the reference first if it is the wrong one. |
+| `PLAY1189` | Error | A value has invalid message syntax. `offset` is the zero-based UTF-16 position and `reason` says what is wrong. | Fix the value at that offset: apostrophe quoting, braces, and `plural`, `selectordinal` or `select` arguments. |
+| `PLAY1190` | Error | A line is not an assignment, a full-line `//` comment or blank. | Rewrite it as `key = "value"` or remove it. |
+
+A duplicate key gets no diagnostic; the first occurrence is the one compared. A catalog without a locale segment is checked on its own.
