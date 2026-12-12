@@ -50,6 +50,12 @@ public record WorkerJob(
     public WorkerLimits? Limits { get; init; }
 
     /// <summary>
+    /// How large a runner the session needs. The Kubernetes runtime prices the container by it; Docker ignores it.
+    /// Defaults to <see cref="WorkerSize.Standard"/>, which is what every job was before sizes existed.
+    /// </summary>
+    public WorkerSize Size { get; init; } = WorkerSize.Standard;
+
+    /// <summary>
     /// Optional scoped cache access. When unset, no cache directories or memory paths are exposed.
     /// Restricted and host-prepared workspaces do not mount the cache, even when requested.
     /// </summary>

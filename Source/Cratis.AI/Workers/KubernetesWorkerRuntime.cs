@@ -96,6 +96,9 @@ public class KubernetesWorkerRuntime(
     /// </summary>
     const long AgentUid = 1655;
 
+    /// <summary>The pod label naming the <see cref="WorkerSize"/> of a worker that is not the standard size.</summary>
+    public const string WorkerSizeLabel = "cratis.ai/worker-size";
+
     readonly IKubernetesClientFactory _clients = clientFactory ?? new KubernetesClientFactory();
 
     /// <summary>Gets the management label shared by worker resources.</summary>
@@ -336,7 +339,9 @@ public class KubernetesWorkerRuntime(
                     // domain of one and the constraint quietly does nothing.
                     Metadata = new V1ObjectMeta
                     {
-                        Labels = WorkerPodLabels,
+                        Labels = job.Size == WorkerSize.Standard
+                            ? WorkerPodLabels
+                            : new Dictionary<string, string>(WorkerPodLabels) { [WorkerSizeLabel] = job.Size.ToString().ToLowerInvariant() },
                         Annotations = new Dictionary<string, string>
                         {
                             ["cluster-autoscaler.kubernetes.io/safe-to-evict"] = "false"
@@ -765,13 +770,7 @@ public class KubernetesWorkerRuntime(
         RepositoryCacheEnvironmentVariable = options.Value.RepositoryCacheEnvironmentVariable,
         ImagePullSecretName = options.Value.ImagePullSecretName,
         NodePoolWorkload = options.Value.NodePoolWorkload,
-        Resources = new WorkerResources(
-            options.Value.CpuRequest,
-            options.Value.CpuLimit,
-            options.Value.MemoryRequest,
-            options.Value.MemoryLimit,
-            options.Value.EphemeralStorageRequest,
-            options.Value.EphemeralStorageLimit),
+        Resources = options.Value.ResourcesFor(job.Size),
         Scratch = new WorkerScratch(options.Value.ScratchStorageClassName, options.Value.ScratchSize),
         WorkerDeadline = options.Value.WorkerDeadline,
         PriorityClassName = options.Value.PriorityClassName
