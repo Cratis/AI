@@ -207,6 +207,18 @@ public class WorkerRuntimeOptions
     public string? EphemeralStorageLimit { get; set; }
 
     /// <summary>
+    /// Gets or sets what a <see cref="WorkerSize.Light"/> worker reserves. Any value left unset is the standard
+    /// size's (<see cref="CpuRequest"/> and its siblings). Unset altogether, a light job costs what a standard one does.
+    /// </summary>
+    public WorkerSizeResources? Light { get; set; }
+
+    /// <summary>
+    /// Gets or sets what a <see cref="WorkerSize.Heavy"/> worker reserves. Any value left unset is the standard
+    /// size's (<see cref="CpuRequest"/> and its siblings). Unset altogether, a heavy job costs what a standard one does.
+    /// </summary>
+    public WorkerSizeResources? Heavy { get; set; }
+
+    /// <summary>
     /// Gets or sets the storage class each worker's workspace volume is provisioned from. Unset (the
     /// default) keeps the workspace in the container's writable layer. Only meaningful for the
     /// Kubernetes runtime, and only together with <see cref="ScratchSize"/>.
@@ -239,4 +251,27 @@ public class WorkerRuntimeOptions
     /// meaningful for the Kubernetes runtime; the Docker runtime removes a container by force anyway.
     /// </remarks>
     public TimeSpan StuckWorkerGrace { get; set; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Gets what a worker of a size reserves, resolving unset values to the standard size's.
+    /// </summary>
+    /// <param name="size">The <see cref="WorkerSize"/>.</param>
+    /// <returns>The <see cref="WorkerResources"/> to declare on the container.</returns>
+    public WorkerResources ResourcesFor(WorkerSize size)
+    {
+        var own = size switch
+        {
+            WorkerSize.Light => Light,
+            WorkerSize.Heavy => Heavy,
+            _ => null
+        };
+
+        return new WorkerResources(
+            own?.CpuRequest ?? CpuRequest,
+            own?.CpuLimit ?? CpuLimit,
+            own?.MemoryRequest ?? MemoryRequest,
+            own?.MemoryLimit ?? MemoryLimit,
+            own?.EphemeralStorageRequest ?? EphemeralStorageRequest,
+            own?.EphemeralStorageLimit ?? EphemeralStorageLimit);
+    }
 }
