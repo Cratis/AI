@@ -12,6 +12,8 @@ authorize roles: ["dispatcher", "supervisor"], policy: :owns_shift
 
 Either listed role satisfies the role test. Both `roles:` (nonempty) and `policy:` imply sign-in; `authenticated: true` is the keyword form for sign-in alone. For explicit public access use `allow_anonymous()` alone: `allow_anonymous: true` in a requirement bypasses its other tests, not independent filters.
 
+Declare roles your application owns as modules: `defmodule MyApp.Roles.Dispatcher do @moduledoc "Dispatches shifts." use Cratis.Arc.Role, carries: [MyApp.Roles.Supervisor] end` (`name:` pins the claim value, `operator_only: true` limits who may assign it) and write `authorize roles: [MyApp.Roles.Dispatcher]`; modules and names mix. The application's `roles:` option declares a role without a module. The roles and what each operation requires are at `GET /.cratis/authorization`. Needs the Arc release that ships `Cratis.Arc.Role`.
+
 A read-model declaration is the baseline. Put the override immediately above the query function, for example `@query authorize: [roles: ["supervisor"]]` or `@query allow_anonymous: true`. The override **replaces** the baseline. `@observe` accepts the same options for an observable query.
 
 ## Decide from a resource
