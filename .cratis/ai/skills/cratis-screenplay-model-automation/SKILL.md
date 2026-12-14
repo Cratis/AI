@@ -20,7 +20,7 @@ compatibility: Requires the Screenplay CLI.
 
 ## How automation behaves
 
-Automation is work the system starts. A reaction observes a fact or signal; it appends facts or delegates a decision. Direct productions run before invocations, each in authored order; separate reactions have no shared ordering guarantee. Expect redelivery and protect each effect. An invoked command still runs authorization, validation and constraints.
+Automation is work the system starts. A reaction observes a fact or signal; it appends facts or delegates a decision. Direct productions run before invocations, each in authored order; separate reactions have no shared ordering guarantee. Expect redelivery and protect each effect. An invoked command still runs its authorization, validation and constraints.
 
 A state machine tracks one entity per read-model key. Only a transition runs entry effects, not initialization. A workflow tracks durable work per subject key, one active run at a time. An unconnected negative outlet (`failed`, `refused`, `rejected`, `expired`) fails the run; a positive one ends the branch.
 
@@ -47,7 +47,7 @@ Authoring, executable binding (ESM), reference execution and deployment admissio
 
 ### Application root
 
-- `reaction batches atomic`: one trigger occurrence's direct productions commit as one batch; each refusal branch's productions are another batch. Prefer it for a new model; declare once, inherited by imports. It selects ESM v22, so check the target admits it. Without it direct productions settle per fact, and recompiling never opts a model in. Limits: [reaction boundaries](references/reaction-boundaries.md#atomic-reaction-batches).
+- `reaction batches atomic`: one trigger occurrence's direct productions commit as one batch; each refusal branch's productions are another batch. Prefer it for a new model; declare once, inherited by imports. It selects ESM v22, so check the target admits it. Without it productions settle per fact; recompiling never opts in. Limits: [reaction boundaries](references/reaction-boundaries.md#atomic-reaction-batches).
 - `secret <Name>` + optional `description`: a named secret a system setting reads; the model never holds the value.
 
 ### Reaction
@@ -77,7 +77,7 @@ A reaction may have several triggers; each is handled separately, in authored or
 - `invokes <System>.<Ability>` + inputs + answer branches: model an external call with scripted reference answers; Stage refuses reaction ability calls (see Systems and abilities).
 - `produces <Event>` + mappings: append a declared event. `for` takes a required scalar trigger value or nonblank text; omit only for an event trigger to reuse its source. `produces ... when` is the command form; a reaction narrows with `where`.
 - Production `tag <tag>` lines: literal append metadata, before the payload mappings.
-- `reads <View> [as <alias>] [by <value>]`: the state the follow-up depends on. `by` must name a value this trigger selects on its own line: unlike a `where` operand, an unselected one warns (`PLAY0442`), and a clock trigger takes no `by` (`PLAY0443`, error). Repeated reads of a view need distinct aliases that match no trigger value. Leave protected reads and their decision to the invoked command; aliases are not mapping values. Direct production or a body with `reads` does not bind. Composite key: a child `by` block of `<part> = <value>` lines (authoring-only).
+- `reads <View> [as <alias>] [by <value>]`: the state the follow-up depends on. `by` must name a value this trigger selects on its own line: unlike a `where` operand, an unselected one warns (`PLAY0442`), and a clock trigger takes no `by` (`PLAY0443`, error). Repeated reads of a view need distinct aliases that match no trigger value. Leave protected reads and their decision to the invoked command; aliases are not mapping values. Direct production or a body with `reads` does not bind. Composite key: a child `by` block (authoring-only).
 - `file <path>` or a fenced C# block: an attached implementation, not an executable effect by itself. Use only on a standalone single event trigger, without declarative effects, decision reads or output route overrides. Stage rendering of bodies is C#-only.
 
 ### Values in reaction mappings
@@ -128,7 +128,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - `entering invokes <Command>` (no mappings): signal the command on entry. Reference specs compare names; the Host and renderer map key and same-name/type subject inputs.
 - `entering invokes <System>.<Ability>` + input mappings from literals and the read model (not `answers later`).
 - `entering starts <Workflow>`: start a run of the workflow.
-- Authoring-only: a bare `entering` with a fenced body or `file`.
+- `entering` with a fenced body or `file`: a pure state-entry body; I/O goes through `entering invokes`. An unfulfilled requirement, never done; runs report it `unevaluated`.
 - `specification` inside the machine (see Specification forms).
 
 ### Workflows
@@ -148,7 +148,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 ### Specification forms for automation
 
 - `given <Event>` / `when append <Event>` with `for`, values and optional `stream <Source>.<Stream>` or `no stream`: history, and the fact that sets reactions off.
-- `given clock "<instant>"`: when everything in the scenario happens, including `$context.occurred`. With `when clock "<later instant>"`, every schedule due after the first and up to the second fires once, in time order. Use ISO 8601 with `Z` or an explicit offset. More than 10,000 due occurrences is unsupported in the reference runner.
+- `given clock "<instant>"`: when everything in the scenario happens, including `$context.occurred`. With `when clock "<later instant>"`, every schedule due after the first and up to the second fires once, in time order. Use ISO 8601 with `Z` or an explicit offset. More than 10,000 due occurrences is unsupported.
 - `when trigger <Trigger>` + values: explicitly fire an application or built-in signal.
 - `when redelivered <Event> to <Reaction>`: deliver an existing given to that observer, then settle its cascade. Narrow by `for`, payload values, `stream` or `no stream`: exactly one definite match and no unknown candidates. Givens never fire reactions.
 - `given generated <Command>.<property> = <value>`: pin a generated value for a reaction-invoked command, one line per invocation.
@@ -173,7 +173,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 
 ## Work in Studio
 
-In Studio, use **Add → Add Slice → Automation** in the feature header. On the trigger control, **Event** selects a fact, **Timer** describes a schedule, and **Custom** describes intent for generation. Use **Change trigger type**, **Edit trigger** or **Remove trigger** to revise it. Use **Add refusal handling** on the command; acknowledge or add events. Move branches to put narrow matches first.
+In Studio, use **Add → Add Slice → Automation** in the feature header. On the trigger control, **Event** selects a fact, **Timer** describes a schedule, and **Custom** describes intent for generation. Use **Change trigger type**, **Edit trigger** or **Remove trigger** to revise it, and **Add refusal handling** on the command. Put narrow branches first.
 
 In **State machines** or **Workflows**, use **Simulate** to choose events and guards or step through outlets. Board intent and simulation are not executable admission or live delivery.
 

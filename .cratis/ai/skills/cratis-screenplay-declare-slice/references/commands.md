@@ -134,6 +134,18 @@ Rules that matter:
 
 One condition grammar serves `require`, `produces when`, policy `require` and reaction `where`.
 
+A command `require` (and `produces when`) may add and subtract on the left of a comparison, with spaces around `+` and `-`:
+
+```play excerpt
+validate
+  require paidAmount + creditAmount <= total
+    message "Payment and credit exceed the total"
+```
+
+- Terms are required scalar `Int` or `Decimal` command properties or numeric literals; a `Decimal` term widens the result. Only `+` and `-`, evaluated left to right; parentheses group comparisons, never terms.
+- The right side is one literal or one property of the result's numeric type. Arithmetic on the right is refused. Text operators and clock operands do not mix with arithmetic.
+- A protected read value (`balance.outstanding - amount >= 0`) is a term in `require` only, never in `produces when`. A missing value or an out-of-range result rejects the command as a Contract failure, not a failed rule.
+
 - Comparisons: `==`, `!=`, `>`, `>=`, `<`, `<=`, `contains`, `starts with`.
 - Combine with `and`, `or` and parentheses; `and` binds tighter than `or`.
 - Operands: properties, literals, enum members and clock operands. A read path (`<alias>.<property>`) is admitted in two places only:
@@ -147,6 +159,16 @@ One condition grammar serves `require`, `produces when`, policy `require` and re
 | `today` | Date | Offsets in whole days: `today + 30 days`, `today - 7 days`. |
 | `now` | DateTime | Offsets in `hours` or `minutes`: `now + 2 hours`, `now - 30 minutes`. |
 | `date of <path>` | Date | The calendar date of an instant, for example `date of now`. |
+
+An offset amount may be a required scalar `Int` or `Decimal` command property: `now + minimumNotice minutes`, `today - graceDays days`. A protected read value works only inside `require`: `now + Terms.noticeHours hours`. The author writes the sign; a missing, null, negative or out-of-range amount rejects the command as a Contract failure. `today` counts whole calendar days (a `Decimal` amount must be whole); `now` accepts fractions. Event mappings and query tones keep literal amounts only.
+
+```play excerpt
+validate
+  require startsAt >= now + minimumNotice minutes
+    message "The appointment is too soon."
+```
+
+Pin both sides of the boundary: with `given clock "2026-03-10T12:00:00Z"` and `minimumNotice = 30`, `startsAt` at 12:30:00Z passes and 12:29:59Z is refused. A runtime without support refuses the whole document.
 
 Clock operands are admitted in command `require` conditions, `produces when`, and as the right operand of a property rule on a `Date` or `DateTime` property. They are read in the command's calendar:
 
@@ -217,7 +239,7 @@ A command cannot produce a `public` event; publish through an outbound `Translat
 
 A source marked "No" compiles and documents intent, but executable binding refuses the model with `PLAY0268`. When a slice must reach an executable verdict, use a verified host binding for trusted context. Never let the caller supply its own tenant, claims or audit identity.
 
-Mappings copy values; they do not calculate, with one exception: a clock expression (`today ± N days`, `now ± N hours|minutes`, `date of <property>`) can be the source, so a derived value need not be caller-supplied. It is evaluated in the command's calendar, then the application time zone, then UTC. `now ± N days` is 24 hours elapsed. A reaction-invoked command reads the triggering event's occurrence instant. An optional `Date?` target is accepted. A bad expression reports `PLAY1181`. The mapping is not a caller-overridable default: the caller cannot replace it. Other arithmetic belongs in a `handler` body or in the projection that reads the events.
+Mappings copy values; they do not calculate, with one exception: a clock expression (`today ± N days`, `now ± N hours|minutes`, `date of <property>`) can be the source, so a derived value need not be caller-supplied. It is evaluated in the command's calendar, then the application time zone, then UTC. `now ± N days` is 24 hours elapsed. A reaction-invoked command reads the triggering event's occurrence instant. An optional `Date?` target is accepted. A bad expression reports `PLAY1181`. The mapping is not a caller-overridable default: the caller cannot replace it. Other arithmetic belongs in a `handler` body or in the projection that reads the events. A mapping source or condition with `&&`, `||` or a call such as `Math.max(a, b)` outside inline code warns `PLAY1220` (an error later); rewrite it as a Screenplay condition or move it into a `rule` or inline code block.
 
 ```play excerpt
 produces InvoiceIssued
