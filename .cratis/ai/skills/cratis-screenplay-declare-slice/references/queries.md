@@ -14,6 +14,8 @@
 - Authorization and availability
 - Performer
 - Row status tones
+- Fixed clock filters
+- Query calendars
 
 Names in the examples are illustrative.
 
@@ -173,7 +175,7 @@ The query result gains two generated properties: `dueState` (the words) and `due
 
 - Show the words with `column dueState label "Due"` in the table. The words must stay visible so the tone is never the only cue; a tone-driven table without that column warns `PLAY1185`.
 - Do not write `row tone dueState when …` inside a table (`PLAY0110`); the tone belongs to the query.
-- The server's calendar and clock decide `today`, in the server time zone. Never compute status from browser time or store it.
+- The server's calendar and clock decide `today`, in the query's calendar (below). Never compute status from browser time or store it.
 - In a specification, pin `given clock` and `given time zone`, then assert `dueState` and `dueStateTone` in `then query` `result` blocks.
 - A guarded action reads the generated words, with no clock comparison of its own: `enabled when item.dueState == "Overdue"`. Comparing `item.dueDate < today` there is refused (`PLAY0344`).
 
@@ -188,3 +190,33 @@ toolbar
 ```
 
 Executable anchor: Screenplay `Conformance/query-tones.play` (overdue, due today, future and no fallback, with deterministic `given clock`).
+
+## Fixed clock filters
+
+For an overdue, due-today or dormant rule, filter the rows in the query instead of writing a performer. `filter <field> <op> <clock operand>` compares a scalar row field with `today` or `now`; separate `filter` lines are ANDed and ordinary `filter <name> <Type>` arguments can sit beside them.
+
+```play excerpt
+query ListDue => observable DueRow[]
+  filter dueOn < today
+  filter touchedAt <= now - 7 days
+```
+
+- Only an unkeyed declarative collection query (snapshot or `observable`) declares one: not a `by` query or one with a performer.
+- A `Date` field compares with `today` or `today ± N days`. A `DateTime` field compares with `now ± N` days, hours or minutes; comparing a `DateTime` with `today` is refused.
+- Operators are `==`, `!=`, `<`, `<=`, `>` and `>=`, combined with `and`, `or` and parentheses. A missing or null field never matches except `field == null`.
+- No value offsets (`now - graceDays days`), no arithmetic and no `date of` here. A runtime without support must refuse the form; do not fake it with a browser filter.
+- In a specification, pin `given clock` and `given time zone` and assert the surviving rows in the `result` block.
+
+## Query calendars
+
+A `calendar` line gives the query's tones and fixed filters one local day, instead of the application zone.
+
+```play excerpt
+query ListDue => observable DueRow[]
+  calendar from $context.officeClock
+  filter dueOn < today
+```
+
+- `calendar "<IANA id>"` fixes the zone. `calendar from $context.<member>` reads a member the application `context` block declares as `<name> time zone`, or the built-in `$context.timeZone`; the host supplies it and a caller never does. A missing or invalid member rejects the query as a Contract failure.
+- At most one `calendar`, with no block beneath, at the same indentation as `tone` and `filter` (`PLAY1209`). `PLAY1209` also warns when the query has no clock tone or fixed filter to use it. An unknown zone or context member is an error (`PLAY0852`, `PLAY0853`).
+- A specification sets the instant with `given clock` and the context zone with `given time zone`.

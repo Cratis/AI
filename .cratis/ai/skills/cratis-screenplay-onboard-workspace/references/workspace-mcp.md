@@ -72,7 +72,7 @@ If `InvalidIdentityMigration` returns `identityMigrationIssues`, use its typed a
 - `diagnostics`: review source authoring findings before approval.
 - `executable-diagnostics`: check candidate binding separately.
 - `implementation-requirements`: see candidate implementation attachment obligations.
-- `typed-contexts`: inspect candidate wrapper context descriptors; pin `expectedDescriptorContractRevision` from the first page on continuation.
+- `typed-contexts`: inspect candidate wrapper context descriptors; pin `expectedDescriptorContractRevision` from the first page on continuation. A state-entry body adds a pure `StateEntryBody` descriptor with no result and raises the descriptor contract revision to 5 (later revisions add more); models without one keep their earlier revision.
 - `dropped-comments`: check whether the reviewed edit loses comments.
 - `semantic-diff`: review authored changes, identity continuity, event generations and direct indexed dependents; it does not prove equivalence or execution. Echo `sourceRevision` as `expectedSourceRevision` on continuation.
 - `agent-exposure-diff`: review changes to the bound explicit operation allowlist, descriptions and scope, not effective authorization. An unavailable model is unknown, not an empty allowlist.
