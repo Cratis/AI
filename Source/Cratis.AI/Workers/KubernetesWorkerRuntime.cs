@@ -36,6 +36,7 @@ public class KubernetesWorkerRuntime(
     IProviderMemberAccess? memberAccess = null) : IWorkerRuntime
 {
     const string SecretVolumeName = "agent-secrets";
+    const string WorkerContainerName = "worker";
 
     /// <summary>
     /// The pod label, and NetworkPolicy selector, identifying a worker pod. Renamed from Direct's
@@ -487,7 +488,7 @@ public class KubernetesWorkerRuntime(
 
     static V1Container BuildWorkerContainer(WorkerJob job, SpecificationInputs inputs, List<V1VolumeMount> mounts) => new()
     {
-        Name = "worker",
+        Name = WorkerContainerName,
         Image = job.Image,
         Env = BuildWorkerEnvironment(job, inputs),
         VolumeMounts = mounts,
@@ -661,6 +662,43 @@ public class KubernetesWorkerRuntime(
     public Task Stop(AgentSessionId session, CancellationToken cancellationToken = default) =>
         DeleteWorker(session, purge: false, reportOutcome: false, cancellationToken);
 
+    /// <inheritdoc/>
+    public async Task<WorkerFencedStopOutcome> StopFenced(AgentSessionId session, WorkerAttemptFence fence, CancellationToken cancellationToken = default)
+    {
+        WorkerAttemptFence.Validate(fence);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var client = _clients.Create();
+        var jobs = new KubernetesWorkerJobs(client, options.Value.KubernetesNamespace, logger);
+        var name = DockerWorkerRuntime.NameFor(session);
+        if (await jobs.Read(name, cancellationToken) is not { } observed)
+        {
+            return WorkerFencedStopOutcome.AlreadyGone;
+        }
+
+        var worker = observed.Spec?.Template?.Spec?.Containers?.FirstOrDefault(container => container.Name == WorkerContainerName);
+        var stamp = worker?.Env?.FirstOrDefault(variable => variable.Name == fence.StampVariable)?.Value;
+        if (!fence.Releases(stamp))
+        {
+            logger.LeftWorkerOfAnotherAttempt(name, session);
+            return WorkerFencedStopOutcome.HeldByAnotherAttempt;
+        }
+
+        if (string.IsNullOrEmpty(observed.Metadata?.Uid))
+        {
+            logger.SkippedWorkerDeletion(name, session);
+            return WorkerFencedStopOutcome.Failed;
+        }
+
+        if (await jobs.Delete(observed, "Foreground", matchResourceVersion: false, cancellationToken) == WorkerPurgeOutcome.Removed)
+        {
+            logger.StoppedWorkerContainer(session);
+            return WorkerFencedStopOutcome.Removed;
+        }
+
+        // With the UID confirmed, a failed delete means a 409: the observed Job was replaced.
+        return WorkerFencedStopOutcome.AlreadyGone;
+    }
+
     async Task<WorkerPurgeOutcome> DeleteWorker(AgentSessionId session, bool purge, bool reportOutcome, CancellationToken cancellationToken)
     {
         using var client = _clients.Create();
@@ -732,7 +770,7 @@ public class KubernetesWorkerRuntime(
         using var webSocket = await client.WebSocketNamespacedPodAttachAsync(
             pod.Metadata.Name,
             options.Value.KubernetesNamespace,
-            container: "worker",
+            container: WorkerContainerName,
             stderr: false,
             stdin: true,
             stdout: false,
