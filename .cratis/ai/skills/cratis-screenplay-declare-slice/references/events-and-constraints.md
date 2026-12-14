@@ -106,6 +106,8 @@ constraint OneActivePermitPerPlate
 | `unique <property>[, <property>…] on <Event>` | A key held by one event source is unavailable to every other. Prefer one required property. Repeat the line for other events that claim the same key. |
 | `unique event <Event>` | An event source may have this event at most once. Several lines under one name are mutually exclusive. |
 | `released by <Event>` | That event on the holding event source frees the claim. Repeatable. |
+| `no overlap <start> for <length> <unit> on <Event> [per <property>…]` | No other event source in the same scope holds an overlapping interval. `until <end>` replaces `for …`. Repeat the line for other events that claim the same resource. |
+| `buffer before\|after <n> <unit>` | Keeps other intervals clear of the core; `no overlap` only. |
 | `ignore casing` | Compare text without regard to case. Property rules only. |
 | `message "<text>"` | Returned instead of the default message. Never include the colliding value. |
 
@@ -120,4 +122,23 @@ Behavior to rely on:
 - Property rules name properties the event declares directly; nested paths are not supported. Do not mix `unique event` and property rules under one name.
 - A `constraint` with only `file <path>` names hand-written store-specific code. It warns (`PLAY0396`) and is refused by executable binding; prefer `unique`.
 
-Use a constraint for uniqueness. Use `require` over a protected read for a state-transition rule, and `concurrency` to detect a racing change.
+### Intervals that must not overlap
+
+Use `no overlap` for a booking, shift or reservation that may not collide with another on the same resource.
+
+```play excerpt
+constraint RoomIsFree
+  no overlap startsAt for lengthMinutes minutes on RoomBooked per roomId
+  buffer after 15 minutes
+  released by BookingCancelled
+  message "The room is already booked at that time"
+```
+
+- Each booking is its own event source (`for bookingId`); scope the competition with `per roomId`. Routing events to the resource makes bookings replace each other and warns (`PLAY1212`). Without `per`, every target competes. Do not scope by resource and day: a booking can cross midnight.
+- Intervals are half-open: one ending at 10:30 does not overlap one starting at 10:30. A buffer keeps the other interval's core out and buffers may overlap, so the required gap is `max(before, after)`.
+- Start and `until` are required scalar `Date` or `DateTime` of one type. `for` takes a positive integer literal or a required `Int` property in minutes, hours or days (days only for `Date`). Scope keys are required scalar properties. Rules under one name agree on interval and scope types.
+- The newest target event of a source replaces its previous claim, so rescheduling needs no release. Cancelling needs `released by`. Past claims stay until released or replaced; there is no clock.
+- A malformed rule or buffer is `PLAY1210`; incompatible property types or scopes are `PLAY1211`.
+- Chronicle has no interval constraint. A runner must concurrency-scope appends over the target and release event types, which serializes writers of those types. A host that cannot do this must refuse the model, and its sandbox specifications do not count as passes.
+
+Use a constraint for uniqueness and non-overlap. Use `require` over a protected read for a state-transition rule, and `concurrency` to detect a racing change.

@@ -116,8 +116,8 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `role "<role>"` under `given caller`: add a role; repeat for more roles.
 - `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values.
 - `given caller as <Persona>`: a caller synthesized to satisfy every policy of a declared persona. It has no body.
-- `given clock "<instant>"`: the instant the scenario happens at, in ISO 8601 with `Z` or an offset (`PLAY0461` otherwise). Use it at most once.
-- `given time zone "<IANA id>"`: the zone used for calendar and `today` conditions. Use it at most once.
+- `given clock "<instant>"`: the instant the scenario happens at, in ISO 8601 with `Z` or an offset (`PLAY0461` otherwise). Use it at most once. For a clock offset, a fixed query filter or a tone, pin one passing and one failing boundary.
+- `given time zone "<IANA id>"`: the zone for calendar and `today` conditions and a query's `calendar from $context.<member>`. At most once.
 - `given generated <Command>.<property> = <value>`: pins the next generated value for a command that a reaction invokes. Write one line per invocation, in order.
 - `given <System>.<Ability> returns` (with fields), `answers <Outcome>` or `fails "<reason>"`: what an ability call answers while a reaction runs.
 - `given capture <Capture>` with record fields: the record a non-event capture last saw for a key.
@@ -134,7 +134,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
   A text search filter takes `search = "…"`; see [text search outcomes](references/text-search.md).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
-  For a query with a `tone <name>` block, see [tone outcomes](references/tone-outcomes.md).
+  For a query with a `tone <name>` block, a fixed clock `filter` or a `calendar`, see [tone outcomes](references/tone-outcomes.md).
 - `when trigger <Trigger>` with values: an application trigger fires.
 - `when capture <Capture>` with record fields: a non-event capture sees one record of its source.
 - `when redelivered <Event> to <Reaction>`: delivers exactly one given occurrence to one reaction without appending it again. If several occurrences could match, narrow with `for`, values, `stream` or `no stream`.

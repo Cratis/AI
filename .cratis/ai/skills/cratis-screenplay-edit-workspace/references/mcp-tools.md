@@ -131,6 +131,8 @@ Only missing `for` expressions change. A missing, duplicate, stale or foreign en
 
 `authoringDiagnosticCount` counts diagnostics raised while proposing, including the `PLAY0288` canonical-printing notice. `after.readiness` counts diagnostics of the resulting source alone.
 
+Diagnostic results from `diagnostics`, `open-workspace` and proposals can carry the warning `PLAY1220`: a mapping source, condition or capture `when` clause with `&&`, `||` or a call. Rewrite it in Screenplay terms instead of suppressing it.
+
 ## Resolve an interrupted or unknown apply
 
 Keep the reviewed before/after evidence for source, identities and notes until apply is confirmed. `ApplyRolledBack` or a specific pre-write refusal such as `StaleRevision` did not install the proposal. `RecoveryRequired` calls for checking the journal. Cancellation notifications are ignored, and EOF, process failure, `ApplyOutcomeUnknown`, `RequestFailed` or an unfamiliar kind after dispatch do not establish whether disk changed, even with `success: false`. Never retry automatically.

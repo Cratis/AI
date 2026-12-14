@@ -58,3 +58,20 @@ When an arrival order or cross-source routing matters in production, also exerci
 For strict `end > start`, equality must reject and a one-tick increase must pass. Table-drive cases with the same outcome shape; write separate success and refusal specifications. A `then` event expectation still compares the bound value text ordinally: use the same offset as the produced value, not another spelling of the same instant.
 
 An offset-less participating `DateTime` supplied as raw command input must yield a Validation rejection before command rules, even if the comparison would short-circuit. Prove that at the backend input boundary. A typed `.play` fixture rejects the invalid literal during binding, so `then error` there cannot prove the runtime rejection. A clock fixture cannot supply the missing offset.
+
+## Clock offsets and interval constraints
+
+For `require startsAt >= now + minimumNotice minutes`, pin `given clock` and write one success at the edge and one refusal a second earlier.
+
+```play excerpt
+specification AtTheNoticeEdge
+  given clock "2026-03-10T12:00:00Z"
+  when Schedule
+    id = "n"
+    startsAt = "2026-03-10T12:30:00Z"
+    minimumNotice = 30
+  then Scheduled
+    for "n"
+```
+
+For `no overlap`, give each competing `given` its own `for` identity (one event source per booking), then cover: an overlapping booking refused with `then error "<message>"`; a booking touching an edge accepted (intervals are half-open); a booking inside and just outside a buffer (`buffer after 15 minutes` refuses a start 10 minutes after the end and accepts 15); rescheduling a booking onto its own old slot, appending for the same `for`, accepted; and a booking accepted after `given <ReleaseEvent>` frees the slot. Compare produced `DateTime` values with the same offset spelling as the fixture.
