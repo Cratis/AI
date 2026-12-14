@@ -50,6 +50,15 @@ public class when_using_a_legacy_runtime : Specification
         exception.ShouldBeOfExactType<OperationCanceledException>();
     }
 
+    [Fact]
+    async Task should_not_fence_without_support()
+    {
+        IWorkerRuntime runtime = new LegacyRuntime(null, () => throw new InvalidOperationException());
+        var fence = new WorkerAttemptFence("TEST_ATTEMPT", new HashSet<WorkerAttempt> { Guid.NewGuid() });
+
+        (await runtime.StopFenced(AgentSessionId.New(), fence, TestContext.Current.CancellationToken)).ShouldEqual(WorkerFencedStopOutcome.Unsupported);
+    }
+
     sealed class LegacyRuntime(bool? alive, Func<Task> purge) : IWorkerRuntime
     {
         public Task<WorkerLaunchOutcome> Start(WorkerJob job, CancellationToken cancellationToken = default) => throw new NotSupportedException();

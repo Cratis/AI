@@ -102,10 +102,32 @@ public interface IWorkerRuntime
     /// Stops and removes the worker for an agent session. Best effort - a worker that already
     /// finished or was cleaned up is not an error.
     /// </summary>
+    /// <remarks>Use <see cref="StopFenced"/> when only specific launch attempts may be stopped.</remarks>
     /// <param name="session">The identity of the agent session whose worker to stop.</param>
     /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
     /// <returns>Awaitable task.</returns>
     Task Stop(AgentSessionId session, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stops a session's observed worker if it is unstamped or belongs to an attempt in the fence.
+    /// </summary>
+    /// <remarks>
+    /// Reads the workload holding the session's name once and leaves it alone if its stamp identifies
+    /// an attempt outside <see cref="WorkerAttemptFence.Attempts"/>. Otherwise removes exactly the
+    /// observed instance by immutable identity, with the same grace as <see cref="Stop"/>. Never
+    /// retries against a replacement. Read errors other than "not found" propagate.
+    /// The default implementation does nothing and returns <see cref="WorkerFencedStopOutcome.Unsupported"/>,
+    /// so a runtime that cannot read stamps never breaks the fence.
+    /// </remarks>
+    /// <param name="session">The identity of the agent session whose worker to stop.</param>
+    /// <param name="fence">The attempt stamp variable and set of attempts the caller can stop.</param>
+    /// <param name="cancellationToken">A <see cref="CancellationToken"/> for the operation.</param>
+    /// <returns>The outcome of the fenced stop.</returns>
+    Task<WorkerFencedStopOutcome> StopFenced(AgentSessionId session, WorkerAttemptFence fence, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(WorkerFencedStopOutcome.Unsupported);
+    }
 
     /// <summary>
     /// Removes every trace of an agent session's worker, including one the runtime cannot shut down

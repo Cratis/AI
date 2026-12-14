@@ -23,6 +23,7 @@ public class a_launch : Specification
     protected V1Secret _createdSecret;
     protected V1Job? _currentJob;
     protected V1DeleteOptions? _deletion;
+    protected string? _propagation;
     protected Func<V1Job, Task>? _beforeCreate;
     protected Action? _beforeDelete;
     protected Action? _afterCreate;
@@ -48,6 +49,7 @@ public class a_launch : Specification
         {
             _beforeDelete?.Invoke();
             _deletion = call.Arg<V1DeleteOptions>();
+            _propagation = call.ArgAt<string>(7);
             if (!Matches(_deletion?.Preconditions, _currentJob?.Metadata))
             {
                 throw Failure(HttpStatusCode.Conflict);

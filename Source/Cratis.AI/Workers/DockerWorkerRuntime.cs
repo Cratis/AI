@@ -429,6 +429,64 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
     public Task Stop(AgentSessionId session, CancellationToken cancellationToken = default) =>
         StopWorker(session, reportOutcome: false, cancellationToken);
 
+    /// <inheritdoc/>
+    public async Task<WorkerFencedStopOutcome> StopFenced(AgentSessionId session, WorkerAttemptFence fence, CancellationToken cancellationToken = default)
+    {
+        WorkerAttemptFence.Validate(fence);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var client = CreateClient();
+        var name = NameFor(session);
+        ContainerInspectResponse container;
+        try
+        {
+            container = await client.Containers.InspectContainerAsync(name, cancellationToken);
+        }
+        catch (DockerApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return WorkerFencedStopOutcome.AlreadyGone;
+        }
+
+        var prefix = fence.StampVariable + "=";
+        var entry = container.Config?.Env?.FirstOrDefault(value => value.StartsWith(prefix, StringComparison.Ordinal));
+        if (!fence.Releases(entry?[prefix.Length..]))
+        {
+            logger.LeftWorkerOfAnotherAttempt(name, session);
+            return WorkerFencedStopOutcome.HeldByAnotherAttempt;
+        }
+
+        var id = container.ID;
+        if (string.IsNullOrEmpty(id))
+        {
+            return WorkerFencedStopOutcome.Failed;
+        }
+
+        try
+        {
+            await client.Containers.StopContainerAsync(id, new ContainerStopParameters { WaitBeforeKillSeconds = StopGraceSeconds }, cancellationToken);
+        }
+        catch (DockerApiException)
+        {
+            // Stopping is best effort; the forced removal determines whether cleanup succeeded.
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            await client.Containers.RemoveContainerAsync(id, new ContainerRemoveParameters { Force = true }, cancellationToken);
+            logger.StoppedWorkerContainer(session);
+            return WorkerFencedStopOutcome.Removed;
+        }
+        catch (DockerApiException exception) when (exception.StatusCode == HttpStatusCode.NotFound)
+        {
+            return WorkerFencedStopOutcome.AlreadyGone;
+        }
+        catch (DockerApiException exception)
+        {
+            logger.CouldNotStopWorker(exception, session);
+            return WorkerFencedStopOutcome.Failed;
+        }
+    }
+
     async Task<WorkerPurgeOutcome> StopWorker(AgentSessionId session, bool reportOutcome, CancellationToken cancellationToken)
     {
         using var client = CreateClient();
