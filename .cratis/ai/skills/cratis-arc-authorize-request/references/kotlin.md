@@ -29,6 +29,8 @@ data class Shift(val label: String) {
 
 After sign-in, policy, roles and schemes must each pass if specified. Repeated `@Roles` and `@Authorize(roles = …)` combine into **one** any-of set (case-sensitive). Roles and schemes also accept comma-separated entries; whitespace is trimmed. Schemes match `ArcPrincipal.authenticationScheme` case-insensitively; an absent scheme cannot match. A declaration does not install an authenticator.
 
+Declare roles your application owns as classes: `@Component class Dispatcher : Role("Dispatches shifts", carries = listOf(Supervisor::class), operatorOnly = false)` (the simple name is the claim value; `@RoleName("dispatcher")` pins it) and write `@Roles(types = [Dispatcher::class])`; names and types mix in one declaration. KSP reads the class names, so the generated metadata is unchanged. The roles and what each operation requires are at `GET /.cratis/authorization`, open in Development and signed-in elsewhere. Needs Arc.Kotlin 7.20.0 or later.
+
 In a Spring configuration register the policy by its exact bean name:
 
 ```kotlin
