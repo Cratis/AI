@@ -23,7 +23,7 @@ AuthorizationPolicy onDuty() {
 }
 ```
 
-Declare roles your application owns as classes that extend `Role` and register them as Spring beans, then write `@Roles(value = {}, types = Dispatcher.class)`; the roles and what each operation requires are at `GET /.cratis/authorization`. Needs Arc.Kotlin 7.20.0 or later.
+Declare roles your application owns as classes that extend `Role` and register them as Spring beans, then write `@Roles(value = {}, types = Dispatcher.class)`; the roles and what each operation requires are at `GET /.cratis/authorization`. Needs an Arc.Kotlin release that ships `Role`.
 
 After sign-in the evaluator requires the named policy, **any** listed role (exact match), then **any** listed scheme (case-insensitive). `@Authorize(roles = {"dispatcher", "supervisor"})` expresses the same role group. Repeated `@Roles` and inline roles flatten into alternatives, not cumulative requirements. Roles and schemes also accept comma-separated entries; whitespace around entries is ignored. Empty lists impose no restriction of that kind. Without a policy name no policy runs; an unknown name denies. Use `AsyncAuthorizationPolicyAdapter` for a decision returning `CompletionStage<AuthorizationResult>`. Outside Spring, `AuthorizationPolicyRegistry.register("onDuty", policy)` on the registry instance registers the policy; `find("onDuty")` returns it or null. The default registry rejects blank and duplicate names.
 
