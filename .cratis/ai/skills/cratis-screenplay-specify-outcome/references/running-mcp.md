@@ -10,3 +10,5 @@ Use the read-only MCP `run-specifications` tool when you work through a model wo
 - `expectedSourceRevision`: required at nonzero `offset`; echo the first response's `sourceRevision` (the candidate revision for a proposal). On `StaleSourceRevision`, restart from the first page.
 
 Check that every intended address passed, across all pages.
+
+The read-only `slice-readiness` query reports a slice's `specs` step by running the slice's specifications in memory only with `includeExecution=true`; otherwise that step is `unknown`. See `cratis-screenplay-accept-model`, `references/slice-readiness.md`.
