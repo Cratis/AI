@@ -114,7 +114,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `authenticated` under `given caller`: mark the caller authenticated.
 - `id "<id>"` under `given caller`: supply the caller identifier for a policy that compares the caller's identity.
 - `role "<role>"` under `given caller`: add a role; repeat for more roles.
-- `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values.
+- `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values. Supply a `groups` claim to satisfy `require group "<Name>"`. The reference evaluator reads a claim-sourced `identity` detail (`$identity.<detail>` in an event mapping) from this claim; a code or `file` detail is unsupported, and a missing claim leaves an optional property absent or rejects a required one.
 - `given caller as <Persona>`: a caller synthesized to satisfy every policy of a declared persona. It has no body.
 - `given clock "<instant>"`: the instant the scenario happens at, in ISO 8601 with `Z` or an offset (`PLAY0461` otherwise). Use it at most once. For a clock offset, a fixed query filter or a tone, pin one passing and one failing boundary.
 - `given time zone "<IANA id>"`: the zone for calendar and `today` conditions and a query's `calendar from $context.<member>`. At most once.

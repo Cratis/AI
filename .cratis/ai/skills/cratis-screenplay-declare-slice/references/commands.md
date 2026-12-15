@@ -230,6 +230,7 @@ A command cannot produce a `public` event; publish through an outbound `Translat
 | `$context.occurred` | When the command was received. | Yes |
 | `$context.causedBy.subject`, `.name`, `.userName` | The identity recorded as the cause. | Yes |
 | `$identity.id`, `.name`, `.userName` | The caller. Same values as `$context.identity.…`. | Yes |
+| `$identity.<detail>` | A scalar detail declared in the `identity` block (ESM v81). Absent for an anonymous caller or a missing claim: an optional property stays absent, a required one rejects. See [context and identity](context-and-identity.md). | Claim details; code and `file` details are unsupported |
 | `$identity.isAuthenticated`, `$identity.roles` | Whether the caller is signed in, and the caller's roles. | No |
 | `$identity.claims.<name>` | A claim value. | No |
 | `$context.tenant` | The tenant identifier. | No |

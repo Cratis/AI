@@ -229,7 +229,7 @@ Read [context and identity](references/context-and-identity.md) when a mapping, 
 
 - `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (the call) and `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (the caller). In `produces` only `$identity.id|name|userName`, `$context.occurred` and `$context.causedBy.*` execute.
 - `$env.<NAME>`: deployment configuration; authoring-only in conditions and mappings.
-- `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details. Authoring-only.
+- `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details (ESM v81), each with one source. Authoring shape and event-mapping input (`$identity.<detail>`), never authorization (`PLAY1237`).
 - `context` block of `<name> time zone`: per-call zones for `calendar from`.
 - `provide <name> <Type> [optional] from <literal|expr|host|query <Query> by <expr>>` or with a body: a `$context` value beneath; nearest wins.
 
