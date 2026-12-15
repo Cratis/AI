@@ -26,7 +26,7 @@ layout Workbench
   main page routed primary
   content
   outlet sidebar of navigation in nav
-    logo image "logo.svg" title "Facilities"
+    logo image "/assets/logo.svg" title "Facilities"
     default home title "Home" target Facilities
   outlet topActions of actions in header
     default help title "Help" runs refresh
@@ -313,4 +313,11 @@ A tweak `address` names a `kind` and its target: `profile` with `key`, `property
 
 ## Navigation outlet details
 
-Declare `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<url>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.
+Declare `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<image>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.
+
+### Logo image
+
+Write a shipped logo as `/assets/<path>`: `/assets/logo.svg` is the file `<model root>/assets/logo.svg`, even when the layout sits in a subfolder. Where the host does not serve model assets (Studio previews show only `data:` logos), embed a `data:` URI instead. A bare `"logo.svg"` or `"/logo.svg"` is an unserved form. Use a PNG, JPG, JPEG, GIF, SVG or WebP regular file of at most 5 MiB, match the case of each name, and use no links or empty, dot-prefixed, backslash, colon or percent-escaped segments.
+
+- `PLAY1230` (warning, both compilers): an unserved URL form, an unsafe `/assets/` path or an unsupported extension. `data:`, `http://`, `https://` and an empty image do not warn.
+- `PLAY1231` (warning, C# host only): when the CLI, MCP server or workspace opens the model root, a referenced asset is missing, has a case mismatch, crosses a link, is not a regular file, exceeds 5 MiB or cannot be inspected. Syntax-only checks do not see asset files.
