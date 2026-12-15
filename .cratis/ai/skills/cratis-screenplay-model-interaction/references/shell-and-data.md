@@ -13,6 +13,7 @@
 - Design in Studio
 - Design operations
 - Caller, groups and identity
+- Screen dialogs (ESM v84)
 - Navigation outlet details
 
 Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written; names are illustrative.
@@ -317,6 +318,43 @@ A tweak `address` names a `kind` and its target: `profile` with `key`, `property
 - A screen never names a group or an identity detail. Membership reaches a screen only through the `authorize` policy of its command or query (`require group "<Name>"`, ESM v80; see `cratis-screenplay-declare-slice`).
 - A policy, fixed row filter or availability gate that reads a declared `identity` detail is `PLAY1237` (ESM v81). Details are authoring shape and event-mapping input only.
 - A query key declared `by <part> <Type> from $identity.id|userName` (ESM v83) is filled from the signed-in caller. The screen's `data … via query … by <param>` supplies request arguments only, so the screen does not pass that part. `filter … from` and `scoped to identity` are refused (`PLAY0268`).
+
+## Screen dialogs (ESM v84)
+
+`open dialog screen <Screen>` opens an existing screen over the current one, which stays active; the screen is the dialog content, so no dialog template is needed. Bind every key of the target with `with <key> from <binding>`:
+
+```play excerpt
+table InvoiceListReadModel
+  on double click
+    open dialog screen InvoiceDetails
+      with invoiceId from item.invoiceId
+```
+
+A toolbar says the same with `item <name> dialog screen <Screen>` and `parameter <key> from <binding>`:
+
+```play excerpt
+toolbar invoiceActions
+  item details dialog screen InvoiceDetails
+    label "Invoice details"
+    icon details
+    parameter invoiceId from component invoiceGrid.selected.invoiceId
+```
+
+- The target resolves in the normal screen scope. An unknown or ambiguous name warns (`PLAY1242`); qualify it. A `fits` list on the target must include `dialog` (`PLAY1243`); no list is allowed.
+- Every key is bound once and only target keys are named (`PLAY1244`; also when two target queries use one key name for different arguments). A missing key is `PLAY1245`, reported for each omission. A composite query key the target adopts by provision is `PLAY0661` at the opener.
+- No `on success` or `on failure` (the action has no outcome), and no `on result`: a screen dialog returns nothing, and a payload needs its own future contract.
+
+```play excerpt
+on double click
+  open dialog screen InvoiceDetails
+    with invoiceId from item.invoiceId
+    on result
+      refresh ListInvoices
+```
+
+The last example is refused with `PLAY1246`. `close dialog` dismisses only the innermost dialog and returns nothing. `open dialog <DialogTemplate>` and `item <name> dialog <DialogTemplate>` keep their meaning, also for a template named `screen`.
+
+The ESM records the navigation as `opens: "screen-dialog"` with `parameters` entries (`name`, the target query `argument` and the authored `from`). A renderer opens the screen over the current one with those values, or refuses with a typed reason; a model without a screen dialog keeps its earlier version and bytes.
 
 ## Navigation outlet details
 
