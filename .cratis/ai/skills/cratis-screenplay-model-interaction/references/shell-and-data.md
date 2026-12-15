@@ -12,6 +12,8 @@
 - Stage behavior
 - Design in Studio
 - Design operations
+- Caller, groups and identity
+- Screen dialogs (ESM v84)
 - Navigation outlet details
 
 Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written; names are illustrative.
@@ -26,7 +28,7 @@ layout Workbench
   main page routed primary
   content
   outlet sidebar of navigation in nav
-    logo image "logo.svg" title "Facilities"
+    logo image "/assets/logo.svg" title "Facilities"
     default home title "Home" target Facilities
   outlet topActions of actions in header
     default help title "Help" runs refresh
@@ -311,6 +313,56 @@ Send an array of objects with a case-sensitive `op`. For element operations, nam
 Each refusal alternative has a `label` and can carry `operations` or a design-system `proposal`. Alternatives are not applied by recording the refusal.
 A tweak `address` names a `kind` and its target: `profile` with `key`, `property` with `screen` (or `template`), `element` and `prop`, or `token` with its `token` address. Use `kind: "hue"` on the control for the accent or a color token; use `kind: "choice"` for predefined values, optionally narrowing the offered `options` to allowed choices.
 
+## Caller, groups and identity
+
+- A screen never names a group or an identity detail. Membership reaches a screen only through the `authorize` policy of its command or query (`require group "<Name>"`, ESM v80; see `cratis-screenplay-declare-slice`).
+- A policy, fixed row filter or availability gate that reads a declared `identity` detail is `PLAY1237` (ESM v81). Details are authoring shape and event-mapping input only.
+- A query key declared `by <part> <Type> from $identity.id|userName` (ESM v83) is filled from the signed-in caller. The screen's `data … via query … by <param>` supplies request arguments only, so the screen does not pass that part. `filter … from` and `scoped to identity` are refused (`PLAY0268`).
+
+## Screen dialogs (ESM v84)
+
+`open dialog screen <Screen>` opens an existing screen over the current one, which stays active; the screen is the dialog content, so no dialog template is needed. Bind every key of the target with `with <key> from <binding>`:
+
+```play excerpt
+table InvoiceListReadModel
+  on double click
+    open dialog screen InvoiceDetails
+      with invoiceId from item.invoiceId
+```
+
+A toolbar says the same with `item <name> dialog screen <Screen>` and `parameter <key> from <binding>`:
+
+```play excerpt
+toolbar invoiceActions
+  item details dialog screen InvoiceDetails
+    label "Invoice details"
+    icon details
+    parameter invoiceId from component invoiceGrid.selected.invoiceId
+```
+
+- The target resolves in the normal screen scope. An unknown or ambiguous name warns (`PLAY1242`); qualify it. A `fits` list on the target must include `dialog` (`PLAY1243`); no list is allowed.
+- Every key is bound once and only target keys are named (`PLAY1244`; also when two target queries use one key name for different arguments). A missing key is `PLAY1245`, reported for each omission. A composite query key the target adopts by provision is `PLAY0661` at the opener.
+- No `on success` or `on failure` (the action has no outcome), and no `on result`: a screen dialog returns nothing, and a payload needs its own future contract.
+
+```play excerpt
+on double click
+  open dialog screen InvoiceDetails
+    with invoiceId from item.invoiceId
+    on result
+      refresh ListInvoices
+```
+
+The last example is refused with `PLAY1246`. `close dialog` dismisses only the innermost dialog and returns nothing. `open dialog <DialogTemplate>` and `item <name> dialog <DialogTemplate>` keep their meaning, also for a template named `screen`.
+
+The ESM records the navigation as `opens: "screen-dialog"` with `parameters` entries (`name`, the target query `argument` and the authored `from`). A renderer opens the screen over the current one with those values, or refuses with a typed reason; a model without a screen dialog keeps its earlier version and bytes.
+
 ## Navigation outlet details
 
-Declare `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<url>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.
+Declare `outlet <name> of navigation [in <slot>]` on a layout, with `logo image "<image>" title "…"` (layout only) and `default <id> title "…" [icon <i>] [target <Module>[.<Feature>] [screen <Screen>]] [slot <n>]`. Nest `item` lines for children. A module's items target only its own module. Stage does not honor the `screen` part; it is not in the UI contract either.
+
+### Logo image
+
+Write a shipped logo as `/assets/<path>`: `/assets/logo.svg` is the file `<model root>/assets/logo.svg`, even when the layout sits in a subfolder. Where the host does not serve model assets (Studio previews show only `data:` logos), embed a `data:` URI instead. A bare `"logo.svg"` or `"/logo.svg"` is an unserved form. Use a PNG, JPG, JPEG, GIF, SVG or WebP regular file of at most 5 MiB, match the case of each name, and use no links or empty, dot-prefixed, backslash, colon or percent-escaped segments.
+
+- `PLAY1230` (warning, both compilers): an unserved URL form, an unsafe `/assets/` path or an unsupported extension. `data:`, `http://`, `https://` and an empty image do not warn.
+- `PLAY1231` (warning, C# host only): when the CLI, MCP server or workspace opens the model root, a referenced asset is missing, has a case mismatch, crosses a link, is not a regular file, exceeds 5 MiB or cannot be inspected. Syntax-only checks do not see asset files.

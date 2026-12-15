@@ -85,6 +85,7 @@ query DriversOf => DriverRow[] graph Assignments
 - `return` assigns every required result property. `<property> = collect <root> -TYPE-> <alias>:<Label>` assigns a composite list or optional composite using properties of the reached node or edge (use `<-TYPE-` for an incoming edge).
 - Collecting queries match just the root node, without hops or `optional match`; scalar returns come from that root. Each collect follows exactly one edge and cannot nest another collect. A condition on the collected node selects roots, not the children returned; a condition on the collected edge is refused. Lists return one row per edge; an optional composite takes the first or is absent.
 - Variable-length paths, `or`, ranges, functions and aggregates are not available (`PLAY0885`).
+- A graph query shares its slice's query name space. Naming it like an ordinary query of the same slice is `PLAY1232` (error); rename one. From ESM v79 a graph query, like a performed query, has an operation identity, so an `agents` entry can expose it.
 
 ## Sinks
 

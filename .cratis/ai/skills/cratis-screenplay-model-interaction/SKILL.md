@@ -11,41 +11,41 @@ Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`), `
 
 ## What the UI layer is
 
-A Screenplay model declares the UI next to the slices it uses. A `screen` reads a read model through a query and offers commands as actions. A `form` shapes a command's input. `on <trigger>` interactions and named `behavior`s wire gestures and events to actions. Layouts, templates and outlets give screens a shared shell. A `ui profile` selects the shell, theme and component packages for a target.
+A Screenplay model declares the UI next to the slices it uses. A `screen` reads a read model through a query and offers commands as actions. A `form` shapes a command's input. `on <trigger>` interactions and named `behavior`s wire gestures and events to actions. Layouts, templates and outlets give screens a shared shell. A `ui profile` selects a target's shell, theme and component packages.
 
-The compiler checks references and shapes but never runs UI or evaluates a guard. A renderer (Stage, through Scene) realizes what it supports and reports the rest. Names in the examples are illustrative.
+The compiler checks references and shapes but never runs UI or evaluates a guard. A renderer (Stage, through Scene) realizes what it supports and reports the rest. Names are examples.
 
 ## When to use what
 
 - **Screen placement.** Declare a screen inside the slice that owns its query (StateView) or its command (StateChange). Declare a *free* screen at document, module or feature level only when several slices reuse it; each slice then adopts it with `uses screen`.
 - **Offering a command.** A plain `action <Command>` is the default. Use a guarded `action "<label>"` when the row's values decide which command runs or whether the action shows. Use a toolbar `item` or `button` when placement matters. Use `on click` with `execute` only for non-action gestures.
-- **Forms.** Without a `form`, the renderer derives the input form from the command. Declare `form <Name> for <Command>` only to change labels, prefill, pickers, layout or what happens after submit.
-- **Behaviors.** Write `on <trigger>` inline for one-off wiring; declare a top-level `behavior` and attach it with `uses` when several places share it.
-- **Shell.** Put shared chrome in a `layout` and `screen template`s; extend it with `outlet … extends` and `contribute to` instead of repeating it per screen.
-- **Code.** Use inline fenced code or `file <path>` only for what the declarative levels cannot express.
+- **Forms.** Without a `form`, the renderer derives the input form from the command. Declare `form <Name> for <Command>` only to change labels, prefill, pickers, layout or post-submit behavior.
+- **Behaviors.** Write `on <trigger>` inline for one-off wiring; declare a top-level `behavior` and attach it with `uses` when shared.
+- **Shell.** Put shared chrome in a `layout` and `screen template`s; extend it with `outlet … extends` and `contribute to`, not per screen.
+- **Code.** Use inline fenced code or `file <path>` only where declarative levels cannot.
 
 ## How it behaves
 
-- **Action flow.** Activating an action opens the command's input (its form) *before* running the command. A `navigate to` under the action is where the user goes *after* success.
+- **Action flow.** An action opens the command's input (its form) *before* running it. A `navigate to` under the action is where the user goes *after* success.
 - **Subject.** `for item` binds the nearest data (with several collections, the one a table shows); `for screen` needs no selection. Omitted, it is `item` only with one collection, one required non-generated identifier and one matching key; otherwise `screen`.
 - **Inputs.** A command input comes from, in order: `with <input> from <binding>`, a same-named item field (case-sensitive), the item's one key of the same nominal concept (a matching primitive or similar name is not identity), then the form or renderer. Several matching keys warn (`PLAY0820`): write `with <input> from item.<key>`; nothing picks the first row or key. `for screen` never fills inputs from a row; guarded over collection data it warns (`PLAY0821`). A row binding that differs from the older case-insensitive name match warns (`PLAY0819`); state the subject and the binding.
-- **Guards.** The first true `when` wins and runs once. A missing field compares false. A null matches only `== null`. With no item or selected row nothing runs, not even `otherwise`. A failed command never falls through to the next alternative. A guard decides what is offered, not what the command accepts.
-- **Interactions accumulate.** They run outermost first: layout, module, feature, screen template, dialog template, form, screen, section, slot, table. Set a behavior's `order` to change this.
-- **Continuations.** `on success` and `on failure` follow `execute`, `refresh`, `confirm`, `open dialog` and `raise`. `on result` follows only `open dialog`. Nesting is capped at 16 levels. An action written after an unconditional `navigate to` is reported.
-- **Returned values.** In `on submit` and in an `execute … on success`, a bare name resolves to the nearest successful command response (`returns`). A form field or behavior parameter with the same name wins. `on failure` cannot read a response.
-- **Diagnostics.** Unresolved screen, query, behavior and dialog references and missing or ambiguous action subjects warn. Malformed syntax (including invalid `for` values) and `uses` with incorrect behavior arguments are errors.
-- **Exports.** The source UI contract (`screenplay-ui/1`) carries data, actions, navigation, layout, optional Scene and extensions. UI JSON omits availability and full behavior wiring. Admission carries data and plain-action gates into ESM but can refuse unsupported constructs. Resolve blueprint references in the host catalogue.
-- **Stage realization.** An item action needs exactly one row from this screen’s tables or boards, or the row supplied by its row menu. Check [Stage behavior](references/shell-and-data.md) before calling an admitted screen runnable.
+- **Guards.** The first true `when` wins and runs once. A missing field compares false. A null matches only `== null`. With no item or selected row nothing runs, not even `otherwise`. A failed command never falls through. A guard decides what is offered, not what the command accepts.
+- **Interactions accumulate** outermost first: layout, module, feature, screen template, dialog template, form, screen, section, slot, table. A behavior's `order` changes this.
+- **Continuations.** `on success` and `on failure` follow `execute`, `refresh`, `confirm`, `open dialog <Template>` and `raise`. `on result` follows only `open dialog <Template>`; `open dialog screen <Screen>` (ESM v84) takes none and `on result` is `PLAY1246` ([screen dialogs](references/shell-and-data.md#screen-dialogs-esm-v84)). Nesting caps at 16.
+- **Returned values.** In `on submit` and in an `execute … on success`, a bare name resolves to the nearest successful command response (`returns`). A same-named form field or behavior parameter wins. `on failure` cannot read a response.
+- **Diagnostics.** Unresolved screen, query, behavior and dialog references and missing or ambiguous action subjects warn. Malformed syntax (including invalid `for` values) and wrong `uses` arguments are errors.
+- **Exports.** The source UI contract (`screenplay-ui/1`) carries data, actions, navigation, layout, optional Scene and extensions. UI JSON omits availability and full behavior wiring. Admission carries data and plain-action gates into ESM and can refuse unsupported constructs. Resolve blueprint references in the host catalogue.
+- **Stage realization.** An item action needs exactly one row from this screen’s tables or boards, or its row menu’s row. See [Stage behavior](references/shell-and-data.md) before calling a screen runnable.
 
 ## Default path
 
-Plan with [Screen design](references/screen-design.md). For tables and actions, first run `cratis screenplay guide` (CLI 3.171.0+); use the example below on older CLIs.
+Plan with [Screen design](references/screen-design.md). For tables and actions, run `cratis screenplay guide` (CLI 3.171.0+) or use the example.
 
 1. Put the list in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, `table` columns and `on row-click navigate to <Detail> by <key>`.
 2. For commands needing no selection, add `action <Command> for screen` with a `label`.
 3. Use `presentation placement "row-menu"` for the list's item action so the table supplies the row without navigating. Use a keyed query and read-only `summary` for details.
 4. Add a `form` only to change defaults, such as labels or opening the item after submit.
-5. Compile, inspect the UI contract and check ESM admission. Try navigation and each action in the intended renderer.
+5. Compile, inspect the UI contract, check ESM admission and try each action in the intended renderer.
 
 ```play excerpt
 module Facilities
@@ -87,12 +87,13 @@ module Facilities
 - `title "…"|$strings.<key>`; `description "…"` (one per screen).
 - `title "<fallback>"|$strings.<key> from data <ReadModel>.<property>` — the heading shows the loaded item's property. See [data-bound title](references/data-bound-title.md).
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
+- Groups, identity details and caller-keyed queries are never screen-side: [caller and groups](references/shell-and-data.md#caller-groups-and-identity).
 - `filter <argument> = <literal>` under `data … via query` — the screen passes a fixed value for one caller-supplied filter. See [fixed filter values](references/fixed-filters.md).
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
-- `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. Unadopted: design-only (`PLAY1164`, information). Unprovided need: warning (`PLAY1155`). Misfit provision: error. See [adoption checks](references/shell-and-data.md).
-- Name resolution runs inside-out (slice, feature, module, document). Qualify with a trailing scope (`Queue.All`) when ambiguous.
-- `sketch|mockup|image <path>` — authoring visuals beside the model, never executed.
+- `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. Unadopted: design-only (`PLAY1164`, information). Unprovided need: warning (`PLAY1155`). Misfit provision: error ([adoption checks](references/shell-and-data.md)).
+- Names resolve inside-out; qualify (`Queue.All`) when ambiguous.
+- `sketch|mockup|image <path>` — visuals beside the model; never executed.
 - `file <path>` — an external file realizes the screen; a fenced `react|typescript|html|csharp` block in a section or slot realizes that part inline.
 
 ### Actions and subjects
@@ -108,7 +109,7 @@ module Facilities
 - `table <name>` + `column <field> [label "…"]` + `on row-click navigate to <Screen> [by <param>]`.
 - `search sets <Query>.<filter> [label "…"]` in a `table` — wires its search box (at most one): [table search](references/table-search.md).
 - `summary <ReadModel>` + `field <field> label "…"` — read-only facts.
-- `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, and `item <id> navigate to <Screen>`.
+- `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, `item <id> dialog screen <Screen>` (with `parameter`) and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
 - `fits <dialog|drawer|pane|panel|page>[, …]` — preferred surfaces for a slice screen, in order.
 - `component <Package.Component> <name>` — a package component. Children: [component directives](references/components.md). Bindings and extension components: [bindings](references/bindings.md).
@@ -118,10 +119,10 @@ module Facilities
 ### Navigation
 
 - `navigate to <Screen> [by <param>]` as a screen directive, an action child or a toolbar item — takes `route "<path>"`, `slot <name>` and `parameter <p> from data|query|component|literal <binding>`.
-- Inside an interaction, `navigate to <Screen>` takes only `with <name> from <binding>`; it has no outcome, so `on success` or `on failure` under it is an error.
+- In an interaction, `navigate to <Screen>` takes only `with <name> from <binding>`; `on success` or `on failure` under it is an error.
 - `navigate back` (interaction) — return to the previous screen.
-- `--check navigation` (`PLAY0537`) reports unreachable screens: [Navigation reachability](references/navigation-reachability.md).
-- `outlet <name> of navigation [in <slot>]` on a layout, with `logo` and `default <id> …` items: [navigation outlet details](references/shell-and-data.md).
+- `--check navigation` (`PLAY0537`): [unreachable screens](references/navigation-reachability.md).
+- `outlet <name> of navigation [in <slot>]` on a layout, with `logo` and `default <id> …`: [outlet details](references/shell-and-data.md).
 
 ### Forms
 
@@ -141,7 +142,7 @@ module Facilities
 - Body: actions in order, or `when <cond>` alternatives with an optional `otherwise`. Alternatives are allowed only on `click`, `double click`, `select` and `change`. `where <cond>` filters a `change`; on other gestures write `when` alternatives (`where` warns there, `PLAY0564`).
 - `on change` binds `item` (the row with the new value), `value` and `previous`.
 - `execute <Command>` — run a command; `with <input> from <binding>`.
-- `open dialog <DialogTemplate>` | `close dialog`.
+- `open dialog <DialogTemplate>` | `open dialog screen <Screen>` (`with <key> from <binding>` for every target key) | `close dialog`.
 - `refresh <Query>` — re-read a query.
 - `set <target> to <value>` — set screen state.
 - `notify info|warning|error "<msg>"|$strings.<key>|<path>` — show a notification.
@@ -185,5 +186,5 @@ Rules: [Localized strings](references/localized-strings.md).
 ## References and hand-offs
 
 - Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-- Command, query and read-model shape: `cratis-screenplay-declare-slice`. Audience gates (a module gate covers its forms, screens, commands and queries): `cratis-screenplay-availability`. Stage output: `cratis-stage-render-slice`. React implementation: `cratis-arc-react-bind-slice`.
+- Command, query, read-model, policy and role shape: `cratis-screenplay-declare-slice`. Audience gates (a module gate covers its forms, screens, commands and queries): `cratis-screenplay-availability`. Stage: `cratis-stage-render-slice`. React: `cratis-arc-react-bind-slice`.
 - Read [provenance](references/provenance.md) when checking attribution.

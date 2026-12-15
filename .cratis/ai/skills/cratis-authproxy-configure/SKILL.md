@@ -92,6 +92,7 @@ One application, one sign-in provider, one tenant. Run the `cratis/authproxy` im
 | Only some people at the provider may enter | Require a claim | [admission.md](references/admission.md) |
 | Only members of a GitHub organization or team may enter | `read:org` scope and a required `urn:github:` claim | [admission.md](references/admission.md) |
 | The application decides who may enter | Answer `/.cratis/me`; keep `Required` | [admission.md](references/admission.md) |
+| Roles are assigned outside the identity provider (Cratis Identity access control) | `RoleAuthorities` on the service | [role-authorities.md](references/role-authorities.md) |
 | Several tenants | Choose a resolution strategy | [tenant-resolution.md](references/tenant-resolution.md) |
 | A person switches between tenants | `Selection` strategy and `/.cratis/select-tenant` | [tenant-resolution.md](references/tenant-resolution.md) |
 | The application serves the list of a person's tenants | `GET` endpoint, signed in the `Selection` options, `5xx` on failure | [tenant-resolution.md](references/tenant-resolution.md) |
@@ -118,6 +119,7 @@ One application, one sign-in provider, one tenant. Run the `cratis/authproxy` im
 | [references/tenant-resolution.md](references/tenant-resolution.md) | Choosing how the tenant is resolved, verifying it exists, serving or securing the endpoint that lists a person's tenants, handling its outages and removed tenant access, or building a tenant switcher. |
 | [references/sessions-and-logout.md](references/sessions-and-logout.md) | Setting session lifetime, adding sign-out, requiring a recent sign-in, receiving the sign-in callback (payload, headers, delivery guarantees), or handling a `401` in the frontend. |
 | [references/services-and-routing.md](references/services-and-routing.md) | Routing several services, limiting forwarded paths, reading the forwarded headers, or keeping long-lived connections open. Also any machine client: client credentials, `/.cratis/token`, the verification endpoint, refresh tokens. |
+| [references/role-authorities.md](references/role-authorities.md) | Taking a service's roles from an endpoint such as Cratis Identity: `RoleAuthorities`, `BestEffort` or `Required`, bearer routes, `TrustServiceRoles`, `WithRoleAuthority`. |
 | [references/operations.md](references/operations.md) | Deploying: key ring, ingress, health probes, TLS to the backend, custom pages, telemetry. |
 | [references/aspire.md](references/aspire.md) | Wiring the proxy in an Aspire AppHost. |
 

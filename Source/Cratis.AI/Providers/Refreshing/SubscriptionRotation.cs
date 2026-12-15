@@ -177,6 +177,12 @@ internal sealed class SubscriptionRotationAttempt(
 /// <summary>
 /// A replacement token that must survive publication failure. Chronicle protects the credential at rest.
 /// </summary>
+/// <remarks>
+/// Internal write-ahead bookkeeping, not part of the consumer contract. Consumers must react to
+/// <see cref="OpenAISubscriptionCredentialRefreshed"/> only, which is the sole signal of a credential change.
+/// That event does not always follow this one: the staged replacement stays unpublished when the provider is
+/// no longer configured, when the credential revision has moved, or when the process stops between the two appends.
+/// </remarks>
 /// <param name="ExpectedRevision">The credential revision consumed by the exchange.</param>
 /// <param name="Credential">The encrypted replacement credential.</param>
 [EventType]

@@ -41,7 +41,7 @@ An unknown path warns (`PLAY0153`). In `produces` mappings only `occurred`, `cau
 
 ## `$identity` paths
 
-`id`, `name`, `userName`, `isAuthenticated`, `roles`, `claims.<name>`, and every detail declared in the `identity` block.
+`id`, `name`, `userName`, `isAuthenticated`, `roles`, `claims.<name>`, and every detail declared in the `identity` block. A detail is reachable as `$identity.<detail>` only, not as `$context.identity.<detail>`, and cannot reuse a built-in name. An undeclared `$identity` property warns (`PLAY0155`).
 
 ## The `identity` block
 
@@ -57,10 +57,22 @@ identity
 | Source | Form |
 | --- | --- |
 | Claim | `<name> <Type> from claim "<claim>"` |
-| Query | `<name> <Type> optional from query <Query> by <expr>`; the query declares a key and returns one result. |
+| Query | `<name> <Type> optional from query <Query> by <expr>`; the query is declarative, takes a key and returns one result. |
 | Code | The typed line followed by one `file <path>` or one fenced block. |
 
-Each detail has exactly one source. The declaration states intent; it compiles, and executable binding refuses a model that depends on it (`PLAY0268`). The host decides refresh and caching.
+Each detail has a name, a type and exactly one source; a missing or combined source is an error. Claim and query sources have no body, and the declaration takes no refresh or cache directive: the host decides. The block selects ESM v81, even if no command reads it.
+
+A detail is authoring shape and event-mapping input only. It never decides access: a policy condition, fixed row filter, availability gate or `provide` source that reads one is `PLAY1237` (use a token claim). Other executable reads, such as conditions, tags, query parameters or reactions, report `PLAY0268`.
+
+A command records a scalar detail in an event mapping:
+
+```play excerpt
+produces ProjectRegistered
+  for projectId
+  department = $identity.department
+```
+
+The detail type must fit the event property: an optional detail needs an optional property. For an anonymous caller or a missing claim the detail is absent: an optional property stays absent and a required one rejects the command. The reference evaluator reads claim details from the caller; a mapping that reads a code or `file` detail is reported unsupported. A query detail's row and member paths are not admitted in a mapping in v81 (`PLAY0268`). A host that cannot resolve details per request, as the caller, must refuse the model.
 
 ## Provided values
 

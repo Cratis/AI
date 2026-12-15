@@ -108,6 +108,7 @@ Export `--format openapi` from the accepted full model when any selected operati
 - `view: "api-description"`: exports full OpenAPI; use for HTTP clients.
 - `view: "ui-contract"`: exports full UI JSON; a null `modelRevision` makes it incomplete for handoff.
 - `view: "capability-manifest"`: exports the full explicit agent allowlist; check refusal separately from the tool call outcome.
+- `slice-readiness` (separate tool): per-slice authoring, binding, obligations, specs, Stage admission and implementations steps before handoff; unknown is not pass (`cratis-screenplay-accept-model`, `references/slice-readiness.md`).
 - `view: "executable-diagnostics"`: investigates refusal when a portable view cannot emit an artifact.
 - `view: "implementation-requirements"`: lists code attachments by role, owner, location and resolution, with query shape for query performers.
 - `offset`, `limit`: follow `nextOffset` until null; byte pages count decoded bytes, list pages count items.

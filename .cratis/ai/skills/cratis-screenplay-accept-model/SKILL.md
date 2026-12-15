@@ -127,6 +127,7 @@ Use these when the review happens inside an MCP session. Continuation tokens: [M
 - `find-specification-obligations` — per-declaration obligations with stable SPEC rule IDs and met or unmet status. Presence is not execution.
 - `find-assertion-gaps` — slices with no specification that asserts a `then` outcome.
 - `diagnostics` — paged diagnostics, with the same `checks` selection as `--check`.
+- `slice-readiness` — six ordered per-slice steps, each pass, fail or unknown; `specs` runs only with `includeExecution=true`, `stageAdmission` needs matching caller-supplied evidence, `implementations` is always unknown. See [slice readiness](references/slice-readiness.md).
 - `find-modeling-smells` — advisory SMELL review prompts. They are never gate failures.
 - `list-model-notes` — committed questions, tasks, notes and issue links. `view=findings` gives one `model-note.open-question` finding per open question with its owning address. For the acceptance read, pass `state=all` (the default `open` leaves out orphaned questions whose anchor no longer resolves) and omit `scope`, which hides orphans whatever the state.
 - `read-workspace` with `view=executable-diagnostics` — the active workspace's binding diagnostics (`view=diagnostics` gives source diagnostics) without a CLI run.

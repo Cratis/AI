@@ -74,9 +74,11 @@ A view a command reads has exactly one admitted shape, because the guard watches
 - It handles a finite, non-empty set of events, each named in an explicit `from <Event>`.
 - It declares removal: `remove with <Event>`.
 
-Never key such a view by a payload property (`from <Event> key <property>`), not even when the payload value happens to equal the identity the command addresses. A payload key, a join, a reducer, `children`, `every`/`all`, a composite, generated, optional or collection key, a named source or stream, a singleton view or a missing `remove with` is refused (`PLAY0781`, error, with the reason). There is no advisory or unguarded fallback. When the rule needs facts from another history, do not bend the view. Move the decision to the history that owns the state, give each scarce thing its own identity and claim it with a uniqueness constraint, or accept and compensate with the business's agreement. The `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) skill owns the refusal reasons and these alternatives.
+Never key such a view by a payload property (`from <Event> key <property>`), not even when the payload value happens to equal the identity the command addresses. A payload key, a join, a reducer with a `from` filter or more than one builder, `children`, `every`/`all`, a composite, generated, optional or collection key, a named source or stream outside a stream read (below), a singleton view or a missing `remove with` is refused (`PLAY0781`, error, with the reason). There is no advisory or unguarded fallback. When the rule needs facts from another history, do not bend the view. Move the decision to the history that owns the state, give each scarce thing its own identity and claim it with a uniqueness constraint, or accept and compensate with the business's agreement. The `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) skill owns the refusal reasons and these alternatives.
 
 For state that exists only so that commands can decide, declare the read model `passive` on its own line inside the declaration.
+
+ESM v75 admits two more shapes under the same preamble. Read one stream by nesting `stream <Source>.<Stream>` and `streamId = <input or literal>` (or a `streamId` block of `<part> = <source>` lines) under `reads`. A read model folded from one stream declares `stream <Source>.<Stream>` without an id; it is then passive and every command read of it must name the same stream. A view built by exactly one reducer without a `from` filter is read by key. Stream-scoped reducers, `from` filters and all-streams reads are refused (`PLAY0781` reasons `stream-reducer`, `reducer-filters`, `all-streams`). Reasons, examples and the decision status are in `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`; `references/stream-and-reducer-reads.md`). Decision 0195 was still marked proposed in Screenplay `main` when this was written; the implementation is in `main`.
 
 ### Name the refusal of a missing read
 
@@ -230,6 +232,7 @@ A command cannot produce a `public` event; publish through an outbound `Translat
 | `$context.occurred` | When the command was received. | Yes |
 | `$context.causedBy.subject`, `.name`, `.userName` | The identity recorded as the cause. | Yes |
 | `$identity.id`, `.name`, `.userName` | The caller. Same values as `$context.identity.…`. | Yes |
+| `$identity.<detail>` | A scalar detail declared in the `identity` block (ESM v81). Absent for an anonymous caller or a missing claim: an optional property stays absent, a required one rejects. See [context and identity](context-and-identity.md). | Claim details; code and `file` details are unsupported |
 | `$identity.isAuthenticated`, `$identity.roles` | Whether the caller is signed in, and the caller's roles. | No |
 | `$identity.claims.<name>` | A claim value. | No |
 | `$context.tenant` | The tenant identifier. | No |

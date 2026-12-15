@@ -28,7 +28,7 @@ Two top-level blocks say how people reach an application:
 Both blocks are metadata for whatever realizes the model. They are outside the executable semantic
 model: the reference evaluator does not run them. Stage turns them into
 AuthProxy, Ante and Herald configuration. Neither block grants access to a command or query:
-`policy`, `persona` and `authorize` decide access.
+`policy`, `persona` and `authorize` decide access; `role <Name>` declares the roles they use (`cratis-screenplay-declare-slice`, policies reference).
 
 **The model never holds an environment value.** Client ids, client secrets, authorities, sender
 addresses, mail servers and passwords can differ between test and production. Each declaration
@@ -291,7 +291,7 @@ in [email templates and delivery](references/email-templates.md).
 
 ## Route near misses
 
-- Personas, policies and `authorize` on commands and queries, or the `identity` block:
+- Personas, policies (including `group` conditions and `group` declarations, ESM v80) and `authorize` on commands and queries, or the `identity` block (ESM v81; details never decide access, `PLAY1237`):
   `cratis-screenplay-declare-slice`.
 - Creating an environment and setting values or secrets: `cratis-environments-and-secrets`.
 - Ante, AuthProxy, Herald, sign-up review and the default offering at runtime:
