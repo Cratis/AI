@@ -120,7 +120,7 @@ See [tenant-resolution.md](tenant-resolution.md).
 | `WithSignInCallbackHost(host)` | Runs every sign-in handshake on one host. Requires the session cookie domain. |
 | `WithActivityTimeout(timeout)`, `WithServiceActivityTimeout(serviceName, timeout)` | The idle limit for every service, or for one. The service value wins. |
 
-See [services-and-routing.md](services-and-routing.md).
+See [services-and-routing.md](services-and-routing.md). Role authorities (`WithRoleAuthority`) are in [role-authorities.md](role-authorities.md).
 
 ## Sessions and operations
 

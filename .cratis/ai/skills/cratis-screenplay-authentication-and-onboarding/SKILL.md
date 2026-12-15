@@ -28,7 +28,7 @@ Two top-level blocks say how people reach an application:
 Both blocks are metadata for whatever realizes the model. They are outside the executable semantic
 model: the reference evaluator does not run them. Stage turns them into
 AuthProxy, Ante and Herald configuration. Neither block grants access to a command or query:
-`policy`, `persona` and `authorize` decide access.
+`policy`, `persona` and `authorize` decide access; `role <Name>` declares the roles they use (`cratis-screenplay-declare-slice`, policies reference).
 
 **The model never holds an environment value.** Client ids, client secrets, authorities, sender
 addresses, mail servers and passwords can differ between test and production. Each declaration
