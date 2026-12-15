@@ -186,5 +186,5 @@ Rules: [Localized strings](references/localized-strings.md).
 ## References and hand-offs
 
 - Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-- Command, query and read-model shape: `cratis-screenplay-declare-slice`. Audience gates (a module gate covers its forms, screens, commands and queries): `cratis-screenplay-availability`. Stage output: `cratis-stage-render-slice`. React implementation: `cratis-arc-react-bind-slice`.
+- Command, query, read-model, policy and role shape: `cratis-screenplay-declare-slice`. Audience gates (a module gate covers its forms, screens, commands and queries): `cratis-screenplay-availability`. Stage: `cratis-stage-render-slice`. React: `cratis-arc-react-bind-slice`.
 - Read [provenance](references/provenance.md) when checking attribution.

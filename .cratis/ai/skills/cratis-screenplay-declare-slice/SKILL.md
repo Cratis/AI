@@ -92,12 +92,12 @@ module Parking
 - **Order:** authorization, property rules, required reads, provided values, `require`, then productions and response. The first refusal wins.
 - **Rejections:** every failed rule rejects, whatever its `severity`; severity only guides presentation. A protected read that finds no instance rejects.
 - **Appending:** an accepted command's events commit together. A constraint violation rejects the command and commits nothing. Under `command reads protected`, a relevant fact appended between deciding and committing is a conflict; a constraint rejection wins.
-- **Views:** projections, reducers and graph projections follow the append; they are eventually consistent and rebuilt by replay.
-- **Verdicts:** source validation, executable binding, reference execution and target admission are separate. A bound model may contain opaque behavior that the reference runner cannot execute.
+- **Views:** projections, reducers and graph projections follow the append; eventually consistent, rebuilt by replay.
+- **Verdicts:** source validation, binding, reference execution and target admission are separate; the runner cannot execute opaque behavior.
 
 ## Check it
 
-Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear `PLAY0533` (nothing issues the command yet) by adding the interaction, never by suppressing it. With read models, check [field origins](references/field-origins.md). Then specify the outcome (`cratis-screenplay-specify-outcome`), run `screenplay specs <folder>`, and take verdicts from `cratis-screenplay-accept-model`.
+Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear `PLAY0533` (nothing issues the command yet) by adding the interaction. With read models, check [field origins](references/field-origins.md). Then specify the outcome (`cratis-screenplay-specify-outcome`), run `screenplay specs <folder>`, and take verdicts from `cratis-screenplay-accept-model`.
 
 ## Capability catalog
 
@@ -144,9 +144,9 @@ See [commands](references/commands.md) for details on inputs, reads, validation,
 
 - `command <Name>`: one decision; share a slice only for the same decision from different callers.
 - `<name> <Type> [generated] [identifier]`: input; `identifier` names the event source.
-- `reads <ReadModel> [as <alias>] [by <property>]`: state the decision consults as `<alias>.<property>`; needs `command reads protected` and a view keyed by `$eventSourceId`, never by payload (`PLAY0781`). A `by` block of key parts is authoring-only.
+- `reads <ReadModel> [as <alias>] [by <property>]`: state the decision consults as `<alias>.<property>`; needs `command reads protected` and a view keyed by `$eventSourceId`, never by payload (`PLAY0781`); v75 adds stream and reducer reads (`references/commands.md`). A `by` block of key parts is authoring-only.
 - `validate` block: property rules (`<property> <operator>`; on a concept without the property) and `require <condition>` whole-command conditions, each optionally with `message "<text>"` and `severity error|warning|information`.
-- Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file` or fenced block under a command's `validate`. `require` may add and subtract `Int`/`Decimal` terms on the left. Types, clock operands and operator precedence: see commands.
+- Rule operators: `not empty`, `min`, `max`, comparisons (`==`, `!=`, `>`, `>=`, `<`, `<=`), `length ==`, `decimals <=`, `all >`/`all >=`, text tests (`[not] contains`, `starts with`, `ends with`), `matches email|"<regex>"`; `rule <Name>` with a body for what only code can state (a bare one is authoring-only), or a `file`/fenced block under `validate`. `require` may add and subtract `Int`/`Decimal` terms on the left. Types, clock operands and operator precedence: see commands.
 - `authorize <policy expression>`: who may call; enclosing module and feature gates also apply.
 - `produces <Event>` with `for <property>`, `tag <value>` and `<property> = <source>` lines: records a fact. Default.
 - `produces when <condition>` with the event name and its block beneath: only when the condition holds; each evaluated independently. The condition uses command properties, literals, enum members and clock operands, never read paths.
@@ -236,12 +236,13 @@ Read [context and identity](references/context-and-identity.md) when a mapping, 
 
 ### Policies, personas and purposes
 
-Read [policies and purposes](references/policies-and-purposes.md) when gating access or recording why personal data is used.
+Read [policies and purposes](references/policies-and-purposes.md) for access gates, roles and personal-data purposes.
 
-- `policy <Name>`: a named access rule; one `require` over `authenticated`, `anonymous`, `role "<role>"`, `claim "<claim>" matches subject|"<value>"|<path>` with `not`, `and`, `or` and parentheses, or one `file` or fenced body (opaque code) instead.
+- `policy <Name>`: a named access rule; one `require` over `authenticated`, `anonymous`, `role "<role>"`, `claim "<claim>" matches subject|"<value>"|<path>` with `not`, `and`, `or` and parentheses, or one `file` or fenced body instead.
 - `reads <ReadModel> [as <alias>] [by <property>]` in a policy decides from recorded state (absence denies); `<input> <Type>` lines declare typed inputs that `authorize <Policy>` maps.
 - `authorize <policy expression>` on module, feature, command or query: nested gates only narrow. Spec each declarative gate with an allowed and a refused `given caller` (`then denied`).
 - `persona <Name>` with `goal`, `policy`: a kind of person; specifications run as one.
+- `role <Name>` (top level): `description`, `carries <Role>` (or a `prefix:name` role another system owns), `operator only`; see the policies reference.
 - `purpose <Name>` (`basis`, `interest`, `condition`, `authorization`, `subjects`, `retention`, `recipient`, `transfer … safeguard`, `erasure exception`): why personal data is used. Report-only.
 
 The rest of the language (reactions, systems, workflows, captures, screens, specifications, availability, authentication, extensions) is mapped to its owning skill in the [language map](references/language-map.md).
@@ -250,8 +251,8 @@ The rest of the language (reactions, systems, workflows, captures, screens, spec
 
 - Events are past-tense facts with one purpose each.
 - Mappings copy values; accumulate with `add`/`subtract` in the projection or compute in a `handler`.
-- Rules and policies cannot refer to a `generated` property; it does not exist yet.
-- Property names start with an ASCII `a`–`z` or `_`, after any `@` escape (`quantity Int`, `updatedAt DateTime`) in commands, events, types and read models. An uppercase-leading line is not a property and fails to compile (`PLAY0016` outside commands).
+- Rules and policies cannot refer to a `generated` property.
+- Property names start with an ASCII `a`–`z` or `_`, after any `@` escape (`quantity Int`), in commands, events, types and read models. An uppercase-leading line is not a property and fails to compile (`PLAY0016` outside commands).
 - A key on one `from` does not carry over to another; remove with the same key rule that created the row.
 - One projection or reducer per read model (`PLAY0191`).
 

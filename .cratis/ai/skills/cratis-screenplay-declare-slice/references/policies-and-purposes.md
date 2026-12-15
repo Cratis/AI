@@ -7,6 +7,7 @@
 - Policies that decide from state
 - Public commands and queries
 - Personas
+- Roles
 - Processing purposes
 
 ## Policies
@@ -101,6 +102,31 @@ persona Dispatcher
 ```
 
 `goal` lines record intent; `policy` ties the persona to its access rule; `position` and `size` only preserve a board arrangement. Specifications use `given caller as <Persona>` to run as one.
+
+## Roles
+
+A policy requires a role by name (`require role "Maintainer"`). A top-level `role <Name>` declares the roles the application owns, beside `policy` and `persona`, in any file of the model folder:
+
+```play excerpt
+role Maintainer
+  description "Runs the organization's workspace"
+  carries Member
+  carries cratis-identity:access-administrator
+
+role Operator
+  description "Keeps the service running for every organization"
+  carries Maintainer
+  operator only
+```
+
+- The name starts with a letter or underscore, then letters, digits, `_`, `.`, `:` or `-`. Names compare case-sensitively; declare each once.
+- `description "<text>"` is shown to whoever assigns the role.
+- `carries <Role>` (one line each) gives the holder the carried role too. A role cannot carry itself, directly or through others.
+- `operator only` means only the operator of the application may assign it, never a tenant access administrator. Written once, with nothing indented under it.
+- A role written `prefix:name` belongs to another system. Cratis Identity owns `cratis-identity:access-administrator` (assign roles to people, groups and machine callers in a tenant) and `cratis-identity:access-reader` (see who holds which role). Do not declare them; carry them or require them in a policy.
+- Once the application declares any role, a `require role` or `carries` naming an undeclared role without a `prefix:` is warned (`PLAY1227`); personas are checked through their policies. An application with no `role` is not checked.
+- Errors: `PLAY1224` malformed declaration, `PLAY1225` declared twice, `PLAY1226` carries itself.
+- Declarations are contract metadata (ESM v78 `application.roles`); a model without roles keeps its earlier version. They change no policy decision: the evaluator does not expand `carries`, so whoever assigns roles must give the carried ones.
 
 ## Processing purposes
 

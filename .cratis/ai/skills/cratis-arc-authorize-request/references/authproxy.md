@@ -71,7 +71,7 @@ A bearer route admits two kinds of credential and treats them differently. It do
 - `Issuers` names the accepted authorization servers. `Audiences` must match the token's `aud` exactly. `RequiredScopes` must all be present.
 - The tenant is read from the token claim named by `TenantClaimType` (default `tid`). A token without exactly one tenant is refused with 403; there is no fallback tenant. With `Host`, `SubHost` or `Route` tenant resolution, a token naming another tenant than the addressed one is refused with 403.
 - Set `Introspection` on an issuer when a revoked token must stop working quickly; without it a token is accepted until it expires.
-- The forwarded principal carries the token's claims except role claims, which are always dropped: roles come from the application, never from the token. Authorize a token caller by scope, policy or the application's own membership data.
+- The forwarded principal carries the token's claims except role claims, which are always dropped: roles come from the application, never from the token. Only a configured role authority (for example Cratis Identity access control) adds roles to a bearer caller, and it is asked with `x-cratis-client-id`; see `cratis-authproxy-configure` (`references/role-authorities.md`). Authorize a token caller by scope, policy or the application's own membership data.
 - The `Authorization` header is not forwarded to the backend unless the route sets `ForwardAuthorizationHeader`. The backend authorizes the forwarded principal.
 
 ### Personal access tokens
