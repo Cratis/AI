@@ -1,5 +1,11 @@
 # Specify graph state and query results
 
+## Contents
+
+- Graph state by identity
+- Graph query results
+- Graph query authorization
+
 ## Graph state by identity
 
 Use `given graph` for state that already exists before the action. It accepts only the `has` forms. Under `then graph`, assert the nodes and edges the action affects. When isolation is the promise, assert the unaffected neighbors too. A `has` line checks only the properties listed beneath it.
@@ -70,3 +76,41 @@ specification ListingDepotsAndTheirBays
       id = "south"
       bays none
 ```
+
+## Graph query authorization
+
+From ESM v83 a graph specification carries `given caller` and `then denied`. The runner checks the query's policy against the request arguments before it runs the graph query, so a policy can compare a caller claim with a query argument. For `query MyFeed` with `by reader Username` and a policy `require claim "userName" matches reader`:
+
+```play excerpt
+specification SeeingMyOwnFeed
+  given caller
+    authenticated
+    claim "userName" = "alice"
+  given graph Social
+    has node User "alice"
+    has node User "bob"
+    has node Article "intro"
+      title = "Intro"
+    has edge FOLLOWS from "alice" to "bob"
+    has edge WROTE from "bob" to "intro"
+  then query MyFeed
+    arguments
+      reader = "alice"
+    result
+      slug = "intro"
+      title = "Intro"
+      author = "bob"
+
+specification NotSeeingSomeoneElsesFeed
+  given caller
+    authenticated
+    claim "userName" = "mallory"
+  given graph Social
+    has node User "alice"
+  then query MyFeed
+    arguments
+      reader = "alice"
+  then denied
+```
+
+`then denied` checks that the policy refuses the query, not that it returns no rows. Graph query parts take request arguments: a graph query cannot declare a caller-sourced `by` part (`PLAY1240`).

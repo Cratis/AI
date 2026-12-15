@@ -25,7 +25,7 @@ A specification runs **only its own slice's** reactions, captures and outbound p
 
 ## When to use it
 
-Use it to verify a slice's command, read and automation contracts before implementation. Use `cratis-specifications-exercise-backend` for real execution (including races, once-only external effects and elapsed time), or `cratis-stage-run-sandbox` for the rendered application.
+Use it to verify a slice's command, read and automation contracts before implementation; use `cratis-specifications-exercise-backend` for real execution (including races, once-only external effects and elapsed time), or `cratis-stage-run-sandbox` for the rendered application.
 
 ## Default path: one success, one refusal, one view
 
@@ -48,7 +48,7 @@ command ScheduleWorkshop
 2. Write the accepted case. Put the action under `when`. Under `then <Event>`, state the destination with `for` and every required payload property.
 3. Write one refusal for each rule the slice promises. Override only the offending input on the `when` line and expect `then error "<the rule's message>"`.
 4. Add `given` facts only for state the decision reads.
-5. For the view, give the events that already happened, in order, and assert the read model or the query a caller would use (see below). Use `when append` only when one event arriving on top of that history is the thing under test.
+5. For the view, `given` the events in order, then assert the read model or query ([view specs](references/view-specs.md)).
 6. Run `screenplay specs <model folder>` and require exit code `0` **and** a `passed` result for every intended scenario and case. Zero selected specifications can exit `0`; neither that nor a missing result proves coverage. To run one scenario, add `--filter <Module>.<Feature>.<Slice>.<Specification>`. Add `--format json` to check `results` by address in automation.
 
 ```play excerpt
@@ -70,26 +70,7 @@ specification RefusingNoSeats
   then error "Seats must be positive"
 ```
 
-The view specification goes in the slice that declares the projection and query. A `StateView` needs no `when`: write the events as `given` lines in the order they happened and assert `then readmodel`. Nothing runs a command and any number of events can be given.
-
-```play excerpt
-specification SeatsLeftAfterTwoBookings
-  given WorkshopScheduled
-    for "11111111-1111-4111-8111-111111111111"
-    title = "Pottery basics"
-    seats = 12
-  given SeatBooked
-    for "11111111-1111-4111-8111-111111111111"
-    attendee = "Robin"
-  given SeatBooked
-    for "11111111-1111-4111-8111-111111111111"
-    attendee = "Sam"
-  then readmodel SeatsLeft
-    id = "11111111-1111-4111-8111-111111111111"
-    available = 10
-```
-
-To assert what a caller gets back, keep the `given` events and add `when query` with `then result` (the query's arguments are the lines under `when query`). Use `when append` only when the point is one particular event on top of the history, as below. A specification has at most one `when`, so a sequence of events belongs in `given`.
+The view specification goes in the slice that declares the projection and query:
 
 ```play excerpt
 specification CountingDownSeats
@@ -112,7 +93,7 @@ specification CountingDownSeats
 
 ## Capability catalog
 
-Every line belongs inside a `specification` unless it says otherwise. Value lines are indented under the step they belong to.
+Every line belongs inside a `specification` unless it says otherwise. Value lines are indented under their step.
 
 ### Scenario structure
 
@@ -133,7 +114,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `authenticated` under `given caller`: mark the caller authenticated.
 - `id "<id>"` under `given caller`: supply the caller identifier for a policy that compares the caller's identity.
 - `role "<role>"` under `given caller`: add a role; repeat for more roles.
-- `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values. Supply a `groups` claim to satisfy `require group "<Name>"`. The reference evaluator reads a claim-sourced `identity` detail (`$identity.<detail>` in an event mapping) from this claim; a code or `file` detail is unsupported, and a missing claim leaves an optional property absent or rejects a required one.
+- `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values. A `groups` claim satisfies `require group`. `userName "<name>"` (ESM v83): see [view specs](references/view-specs.md).
 - `given caller as <Persona>`: a caller synthesized to satisfy every policy of a declared persona. It has no body.
 - `given clock "<instant>"`: the instant the scenario happens at, in ISO 8601 with `Z` or an offset (`PLAY0461` otherwise). Use it at most once. For a clock offset, a fixed query filter or a tone, pin one passing and one failing boundary.
 - `given time zone "<IANA id>"`: the zone for calendar and `today` conditions and a query's `calendar from $context.<member>`. At most once.
@@ -151,7 +132,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
   - `generated <property> = <value>` pins any other generated property.
 - `when append <Event | Example>` with indented `for` and values: append one occurrence. This enforces constraints, projects the event and runs this slice's reactions.
 - `when query <Query>` with argument lines: call a portable read-model query with its `by` and filter arguments. It must assert an outcome (`PLAY0465`).
-  A text search filter takes `search = "…"`; see [text search outcomes](references/text-search.md).
+  A text search filter takes `search = "…"`: see [text search outcomes](references/text-search.md).
 - `when clock "<instant>"`: requires a strictly earlier `given clock`. Each `every` or `at` occurrence in `(given clock, when clock]` runs once at its due instant, in time order.
   For a query with a `tone <name>` block, a fixed clock `filter` or a `calendar`, see [tone outcomes](references/tone-outcomes.md).
 - `when trigger <Trigger>` with values: an application trigger fires.
@@ -176,17 +157,17 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### State and query outcomes
 
 - `then readmodel <ReadModel | Example> [exactly]` with the key and values: projected state.
-- `then no readmodel <ReadModel> for <key>`: no instance exists for that scalar key in the final state. It passes even for a key that never existed, so to prove a removal, establish the instance in the givens, run the removing action, then assert absence. See [absence assertions](references/absence-assertions.md).
+- `then no readmodel <ReadModel> for <key>`: no instance exists for that scalar key in the final state. It passes for a never-existing key, so to prove a removal, give the instance, run the removing action, then assert absence. See [absence assertions](references/absence-assertions.md).
 - `then no readmodel <ReadModel> for` with an indented block of `<part> = <value>` assignments: no instance exists for that composite key; state every named part.
-- `then query <Query> [exactly]` with an `arguments` block and repeated `result [exactly]` blocks: the rows a caller gets. Without a refusal expectation, no `result` means zero rows. Use one comparison mode for all rows.
+- `then query <Query> [exactly]` with an `arguments` block and repeated `result [exactly]` blocks: the rows a caller gets. No `result` (and no refusal) means zero rows. Use one comparison mode for all rows.
 - `then query <GraphQuery> [exactly]`: assert rows against the graph snapshot, not a read-model query; collected properties take structured values.
 - `then result [exactly]` (repeatable) or `then no result`: the rows of a `when query`.
-- `then graph <Graph>` with `has node`, `has edge`, `no node` and `no edge`: graph state. Properties go only under `has`.
+- `then graph <Graph>` with `has node|edge`, `no node|edge`: graph state. Properties go only under `has`.
 
 ### Refusals
 
 - `then error "<message>"`: rejected for this reason. Use `"$strings.<key>"` for a localized rule and `case.<parameter>` inside a table.
-- `then error`: rejected for a non-authorization reason that the scenario does not name. Never write `then error ""`.
+- `then error`: rejected for an unnamed non-authorization reason. Never write `then error ""`.
 - `then denied`: authorization denial. For a query, write it after `when query`, or after a `then query` with arguments and no `result`.
 
 ### State machine and workflow outcomes
@@ -232,13 +213,13 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **The difference between a refused read and an empty answer matters.** See [query rejections](references/query-rejections.md).
 - **Beyond a generated ID or scalar return.** See Generated values and responses in [scenarios](references/scenarios.md).
 - **Automation reacts** to a fact, a trigger, the clock or an ability answer. See Reactions, triggers and clocks in [scenarios](references/scenarios.md).
-- **A graph changes or a graph query returns rows.** See [graph steps and query assertions](references/graph-steps.md).
+- **A graph changes, a graph query returns rows or is denied.** See [graph steps](references/graph-steps.md).
 - **A projection can see a child before its parent, or a command compares dates.** See [projection ordering and date boundaries](references/boundary-scenarios.md).
 - **Routes or streams are part of the promise.** Use `stream` and `no stream` lines; the declarations are taught in `cratis-screenplay-streams-and-consistency`.
-- **Captures or translation slices:** see `cratis-screenplay-model-translation`.
-- **The runner reports unsupported.** Leave the outcome unverified and cover it at the first executable boundary; never weaken the assertion to get a pass. Embedding the evaluator to run supported attached bodies is C#-only; see Host body execution in your language reference.
-- **Finding cases with the owner:** ask the [case questions](references/case-questions.md).
-- **Handing off:** [coverage worksheet](references/coverage-worksheet.md); for a business reader, the [scenario narrative](references/scenario-narrative.md).
+- **Captures or translation slices:** `cratis-screenplay-model-translation`.
+- **The runner reports unsupported.** Leave it unverified and cover it at the first executable boundary; never weaken the assertion. Embedding the evaluator for attached bodies is C#-only (see Host body execution in your language reference).
+- **Finding cases:** ask the [case questions](references/case-questions.md).
+- **Handing off:** [coverage worksheet](references/coverage-worksheet.md); business readers: [scenario narrative](references/scenario-narrative.md).
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 

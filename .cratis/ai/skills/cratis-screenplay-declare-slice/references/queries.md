@@ -11,6 +11,7 @@
 - Text search filters
 - Filter by a value in a child collection
 - Scope
+- Reads relative to the caller
 - Authorization and availability
 - Performer
 - Row status tones
@@ -96,7 +97,8 @@ Required singles (`=> Row`), optional singles without `by`, and filters on singl
 
 - `by` identifies by a named read-model property. `filter` narrows a collection by equality; the argument must name a read-model property of the same primitive, concept or enum scalar type, ignoring optionality. An absent optional filter does not narrow. Filter names must be distinct and must not repeat a `by` argument.
 - A composite lookup is a bare `by` line followed by at least two `<name> <Type>` lines naming the read model's key parts. Pair it with an `optional` single result.
-- Supply executable parameters from the caller. A `from <source>` suffix and a composite `by` on a collection compile but are refused at binding (`PLAY0268`).
+- Take the key from the signed-in caller with `by <part> <Type> from $identity.id` or `from $identity.userName` (ESM v83); see Reads relative to the caller below.
+- Supply other executable parameters from the caller. A `from <source>` suffix other than the caller sources below, and a composite `by` on a collection (outside caller-sourced parts), are refused at binding (`PLAY0268`).
 - Concept `validate` rules apply to parameters: a malformed value is a validation rejection, not an empty result.
 
 ## Text search filters
@@ -140,6 +142,21 @@ query ListTasks => TaskRow[]
 | `scoped to global` | Across tenants. Always pair it with an `authorize` gate. |
 
 The name is open; the runtime must enforce it. The scope is a declared promise to the reader and the target; state it whenever a query does not return the whole tenant's rows. A `scoped to` line compiles but is refused at executable binding (`PLAY0268`).
+
+## Reads relative to the caller
+
+For a `for me` read (the reader is always the signed-in user and never chooses a key), declare the key from the caller:
+
+```play excerpt
+query GetMyBillingProfile => CustomerProfileReadModel optional
+  by userName EmailAddress from $identity.userName
+```
+
+- Only `$identity.id` and `$identity.userName` (also `$context.identity.id` and `.userName`) are admitted, on `String` parts or concepts based on `String`, in a single `by` line or in a composite `by` block of a single-instance lookup. Other sources, including claims and declared identity details, and any `from` on a graph query key are `PLAY1240`; a non-text part, such as a `Uuid` id, is `PLAY1241`.
+- `filter … from <source>` and `scoped to identity` stay unadmitted (`PLAY0268`). A performer query cannot take an identity-sourced argument (`PLAY0810`).
+- The evaluator fills the key before authorization and selection, ignores a request value for that part, and answers `Unauthorized` when the caller is unauthenticated or the value is missing. A policy can still compare the filled key.
+- Specify it with `given caller` (`authenticated`, `userName "alice"`) and omit the part from the query's arguments.
+- When the request supplies the key, keep the policy-held pattern: a policy comparing a claim with the argument.
 
 ## Authorization and availability
 

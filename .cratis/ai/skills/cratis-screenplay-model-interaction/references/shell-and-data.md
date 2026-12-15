@@ -12,6 +12,7 @@
 - Stage behavior
 - Design in Studio
 - Design operations
+- Caller, groups and identity
 - Navigation outlet details
 
 Read this when you declare or debug the shared shell: layouts, templates, outlets, contributions, UI profiles, design systems, themes or sample data. Names are illustrative. This skeleton compiles as written; names are illustrative.
@@ -310,6 +311,12 @@ Send an array of objects with a case-sensitive `op`. For element operations, nam
 
 Each refusal alternative has a `label` and can carry `operations` or a design-system `proposal`. Alternatives are not applied by recording the refusal.
 A tweak `address` names a `kind` and its target: `profile` with `key`, `property` with `screen` (or `template`), `element` and `prop`, or `token` with its `token` address. Use `kind: "hue"` on the control for the accent or a color token; use `kind: "choice"` for predefined values, optionally narrowing the offered `options` to allowed choices.
+
+## Caller, groups and identity
+
+- A screen never names a group or an identity detail. Membership reaches a screen only through the `authorize` policy of its command or query (`require group "<Name>"`, ESM v80; see `cratis-screenplay-declare-slice`).
+- A policy, fixed row filter or availability gate that reads a declared `identity` detail is `PLAY1237` (ESM v81). Details are authoring shape and event-mapping input only.
+- A query key declared `by <part> <Type> from $identity.id|userName` (ESM v83) is filled from the signed-in caller. The screen's `data … via query … by <param>` supplies request arguments only, so the screen does not pass that part. `filter … from` and `scoped to identity` are refused (`PLAY0268`).
 
 ## Navigation outlet details
 
