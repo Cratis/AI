@@ -10,16 +10,16 @@ Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`), `
 
 ## What a slice is
 
-A Screenplay model is a set of `.play` files stating who may ask for what, which facts are recorded and which views derive from them. A **slice** is one unit of that behavior, addressed `Module.Feature[.SubFeature].Slice.Declaration`, never by file path. This skill covers the two slice types that carry state:
+A Screenplay model is a set of `.play` files stating who may ask for what, which facts are recorded and which views follow. A **slice** is one unit of that behavior, addressed `Module.Feature[.SubFeature].Slice.Declaration`, never by file path. This skill covers the two slice types that carry state:
 
 - `StateChange`: a command decides which events to record.
 - `StateView`: a read model is derived from events and answered by queries.
 
-Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-onboard-workspace`). For opaque bodies, use the execution target’s skill (for Stage, `cratis-stage-render-slice`).
+Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-onboard-workspace`). For opaque bodies, use the target’s skill (Stage: `cratis-stage-render-slice`).
 
 ## Default path
 
-For basic syntax run `cratis screenplay guide` (CLI 3.171.0+), or use this example and the catalog. Use domain concepts at the root, one `StateChange` per decision and one `StateView` per question, in the application's domain language.
+For basic syntax run `cratis screenplay guide` (CLI 3.171.0+), or use this example. Use domain concepts at the root, one `StateChange` per decision and one `StateView` per question, in domain language.
 
 ```play
 domain Example.Parking
@@ -162,39 +162,39 @@ See [commands](references/commands.md) for details on inputs, reads, validation,
 
 ### Events and constraints
 
-See [events and constraints](references/events-and-constraints.md) for event names, evolution, sharing and uniqueness.
+See [events and constraints](references/events-and-constraints.md) for names, evolution, sharing and uniqueness.
 
 - `event <Name>` with property lines: a past-tense fact; may have no properties. The event source id is never payload.
-- `subject` after an event property: whom the fact is about. Report-only.
-- `tag <value>`: stored on every occurrence.
-- `id "<old name>"`: keeps the stored name after renaming a stored event.
+- `subject` after an event property: whom the fact is about; report-only.
+- `tag <value>`: stored on each occurrence.
+- `id "<old name>"`: keeps the stored name after a rename.
 - `event <Name> generation <n>`: a new shape of a stored event; keep every earlier generation.
-- `public event <Name>`: a contract other applications may consume.
+- `public event <Name>`: a contract other applications may use.
 - `event <Name> from "<origin>"`: another application's contract; implies `public`.
 - `constraint <Name>` with `unique <property>[, <property>] on <Event>`: one holder across sources. Prefer one required key (Chronicle joins composite parts with `-`, so parts containing `-` can collide); a rename triggers reindexing.
-- `unique event <Event>`: at most one such event per event source.
+- `unique event <Event>`: at most one per event source.
 - `no overlap <start> for|until … on <Event> [per <property>]` with `buffer before|after`: bookings that must not collide (see events and constraints).
 - `released by <Event>`, `message "<text>"`, `ignore casing`: release, rejection text, case-insensitive values.
-- `constraint` with `file <path>`: uniqueness already in code; prefer the declarative forms.
+- `constraint` with `file <path>`: uniqueness already in code; prefer declarative forms.
 
 ### Read models and projections
 
 See [projections](references/projections.md) for mapping details (`every`/`all`, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong or ambiguous lookups and [projection replay](references/projection-replay.md) when replay creates, resurrects or loses rows.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
-- `passive`: replayed for command decisions only, never stored or queried.
+- `passive`: replayed for command decisions only; never stored or queried.
 - `projection <Name> => <ReadModel>`: the default view builder.
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
-- `from <Event> key <property> update only` (root, one event, inline payload key; ESM v82): changes an existing row and never creates it; a miss is discarded for good, unlike a `join`, which backfills. Stage refuses it on the Cratis target until Chronicle supports it (`PLAY1238`, `PLAY1239`). See [projections](references/projections.md).
+- `update only` on a root `from <Event> key <property>` (ESM v82) never creates a row; Stage refuses it ([projections](references/projections.md)).
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
-- `all`: every event type in the sequence, one instance per event source (rare; projection level only).
+- `all`: every event type in the sequence, one instance per event source (rare; projection level).
 - `join <label> on <property>` with `with <Event>` blocks: keeps another entity's values current.
 - `children <property> identified by <expr>` with `parent <expr>`, `insert first|last`, `sort by <path> [ascending|descending]`: a collection.
-- `nested <property>` with `clear with <Event>`: one optional sub-object.
+- `nested <property>` with `clear with <Event>`: an optional sub-object.
 - `remove with <Event> [key <expr>]`: deletes the instance, or a child in `children`.
 - `remove via join on <Event>`: in `children`, removes the child from all parents.
-- `variant <ReadModel>` with `enters on <Event>`: an identity lives in exactly one of several read models.
+- `variant <ReadModel>` with `enters on <Event>`: an identity lives in one of several read models.
 - `no automap` / `automap`: same-name copying off or back on.
 - `sequence <Name>`: a non-default event sequence.
 - Mappings: `target = <expr>` (or `set target to`), `set once`, `clear`, `increment`, `decrement`, `count`, `add … by`, `subtract … by`. Dictionary entries (dynamic keys, `remove`): see projections.
@@ -230,7 +230,7 @@ Read [context and identity](references/context-and-identity.md) when a mapping, 
 
 - `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (the call) and `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (the caller). In `produces` only `$identity.id|name|userName`, `$context.occurred` and `$context.causedBy.*` execute.
 - `$env.<NAME>`: deployment configuration; authoring-only in conditions and mappings.
-- `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details (ESM v81), each with one source. Authoring shape and event-mapping input (`$identity.<detail>`), never authorization (`PLAY1237`).
+- `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details (ESM v81; never authorization).
 - `context` block of `<name> time zone`: per-call zones for `calendar from`.
 - `provide <name> <Type> [optional] from <literal|expr|host|query <Query> by <expr>>` or with a body: a `$context` value beneath; nearest wins.
 

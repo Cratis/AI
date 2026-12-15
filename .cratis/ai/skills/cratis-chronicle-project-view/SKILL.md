@@ -15,32 +15,32 @@ compatibility: A supported application client and access to the intended kernel.
 - Choosing off the default path
 - Checks
 
-A projection maps events to a read model. The application declares it and reads the result; the Chronicle kernel runs it. A materialized projection keeps instances current in a sink; a passive projection computes an instance on read without storing it. Names in the language references are illustrative.
+A projection maps events to a read model. The application declares it and reads the result; the kernel runs it. A materialized projection keeps instances current in a sink; a passive one computes an instance on read, storing nothing.
 
 ## When to use it
 
 - **Projection**: the view can be stated as "this event sets, adds to, counts into or removes that". The default for every read model.
 - **Reducer** (`cratis-chronicle-reduce-state` where installed): the next state needs code over the previous state that no projection operation expresses.
-- **Passive projection**: one event source's state is wanted on demand and nothing is stored.
+- **Passive projection**: one event source's state on demand, nothing stored.
 - **Graph projection**: the question traverses relationships instead of looking up a document.
 
-A read model has exactly one builder: one projection or one reducer.
+A read model has one builder: a projection or a reducer.
 
 ## How it behaves
 
-- **Asynchronous and eventually consistent.** A successful append is never proof that the stored view shows the change. To read your own change, wait for observer completion on the append result and check its outcome, or watch for the expected change. Waiting does not make append and query atomic.
-- **Ordered per key, retried on failure.** Events are handled in order within a partition. A failing event is retried and can be delivered again; when retries are exhausted the partition stops until it is attended to, and its instances lag.
-- **Persisted (default).** Instances are materialized in a sink: the document sink (MongoDB) by default, the graph sink (Neo4j) for graphs. SQL and other named sinks are set up on the kernel; a read model opts in where its SDK allows.
-- **Passive.** No sink. Each read replays the stream whose event source id equals the requested key. The result reflects revisions, redactions and erased personal data. Never combine passive with a redirected key, a join or events from other sources: the fold can miss the creation, and a join misses joined events appended later. A passive read is not a protected command decision.
+- **Asynchronous and eventually consistent.** A successful append is never proof that the stored view shows the change. To read your own change, wait for observer completion on the append result and check its outcome, or watch for the change. Waiting does not make them atomic.
+- **Ordered per key, retried on failure.** Events run in order within a partition. A failing event is retried and may repeat; when retries are exhausted the partition stops until attended to and its instances lag.
+- **Persisted (default).** Instances live in a sink: the document sink (MongoDB) by default, the graph sink (Neo4j) for graphs. SQL and other named sinks are set up on the kernel; a read model opts in where its SDK allows.
+- **Passive.** No sink. Each read replays the stream whose event source id equals the requested key. The result reflects revisions, redactions and erasure. Never combine passive with a redirected key, a join or events from other sources: the fold can miss the creation, and a join misses joined events appended later. A passive read is not a protected command decision.
 - **Input is chosen by event type.** A projection receives every event of the types its mappings name, from every event source in its one selected sequence (the event log unless the SDK infers or you pick another; see your language reference); each event lands on the instance its key selects. Tags, event source type and stream type on an append do not narrow it: use a reducer or reactor when only a subset may count. Several event types can feed one model; a property an event does not carry is left unchanged.
-- **Replay rebuilds from history.** The sequence is handled again from the start; the rebuilt state is incomplete until the replay finishes. Replay does not undo anything outside the sink.
+- **Replay rebuilds from history.** The sequence is handled again from the start; the rebuilt state is incomplete until the replay finishes. Replay does not undo effects outside the sink.
 - **Replay cannot supply a fact no event carries.** A new field needs a fact history holds; otherwise record it from now on and state the gap. Never fill it with a copy job or a sink write.
 - **Identity.** The projection id is a deployed identity. Keep the previous id when renaming or moving a type; a new id is a new projection.
 - **Registration.** Clients with automatic registration submit definitions on connect. A full set retires omitted projections only for the same owner and registrant, leaving sink data intact; a partial set retires none. Check for per-projection failures and verify catch-up separately.
 - **Version guard.** Chronicle stores each definition with the registering client's software version and compares by semantic-version precedence. A registration older than the stored one is ignored (warning logged, Workbench recommendation); an equal, missing or unparseable version replaces it: identical versions give no protection. A version change never replays. Roll back by redeploying the old code under a higher version. Only the .NET client sends a version today (see its reference); other SDKs always replace.
 - **Counters see events, not transitions.** A duplicate "added" or "closed" event drifts a counter and replay reproduces the drift. Refuse the non-transition in the producing command.
 - **Joins consume events, not other read models.** An unmatched join creates nothing.
-- **No update-only handler yet.** Screenplay's `from <Event> key <property> update only` (ESM v82) needs a no-backfill path that Chronicle does not provide: a miss must be discarded forever, and a later creation must not apply it. Stage refuses the form on the Cratis target. Never lower it to a join, which can backfill by event-source id ([Screenplay#716](https://github.com/Cratis/Screenplay/issues/716)).
+- **No Chronicle form for Screenplay `update only`** (ESM v82, must not backfill): [join precedence](references/join-precedence.md#screenplay-update-only-handlers).
 - **Graph writes are watermarked.** Each node and edge remembers the sequence number that last wrote it, so a redelivered event is skipped and an increment is not applied twice.
 
 ## Default path

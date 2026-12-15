@@ -36,3 +36,7 @@ Use two keys and cover both orders:
 - Rename after assign: the joined event arrives when the instance exists.
 - Assign after rename: the root event arrives when both joined events are already stored.
 - Reassign to another key whose joined source was renamed earlier.
+
+## Screenplay update-only handlers
+
+Screenplay's `from <Event> key <property> update only` (ESM v82) changes an existing row and never creates one. A miss is discarded for good: a row created later does not apply the earlier event, live or on replay. A join cannot stand in for it, because a join backfills the latest earlier event by event-source id. Stage therefore refuses the form on the Cratis target until Chronicle provides an explicit no-backfill update path. See [Screenplay#716](https://github.com/Cratis/Screenplay/issues/716) and the declare-slice projections reference.
