@@ -203,7 +203,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 
 ## Off the default path
 
-- **The decision reads state.** For a policy that `reads` a view, seed that view with a complete `given readmodel` (key included) beside the `given caller`; the view's own specifications prove its projection. For a command's own `reads`, replay the declared facts that build the view, or seed it when no declared fact builds it. Never invent an event the model does not declare just to build a view. See Stateful and authorized commands in [scenarios](references/scenarios.md).
+- **The decision reads state.** For a policy that `reads` a view, seed that view with a complete `given readmodel` (key included) beside the `given caller`; the view's own specifications prove its projection. For a command's own `reads`, replay the declared facts that build the view, or seed it when none builds it. Never invent events to build a view. See Stateful and authorized commands in [scenarios](references/scenarios.md).
 - **The gate needs a caller.** Use `given caller as <Persona>` when a declared persona satisfies the policy. Otherwise write an explicit `given caller`. To exercise a denial, choose a caller the gate actually denies and assert `then denied`.
 - **Only the values differ between scenarios.** Use a case table; see [named cases](references/named-cases.md).
 - **An outcome comparison is unclear.** See Comparing outcomes in [scenarios](references/scenarios.md).
@@ -215,9 +215,9 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **Automation reacts** to a fact, a trigger, the clock or an ability answer. See Reactions, triggers and clocks in [scenarios](references/scenarios.md).
 - **A graph changes or a graph query returns rows.** See [graph steps and query assertions](references/graph-steps.md).
 - **A projection can see a child before its parent, or a command compares dates.** See [projection ordering and date boundaries](references/boundary-scenarios.md).
-- **Routes or streams are part of the promise.** Use `stream` and `no stream` lines; the declarations are taught in `cratis-screenplay-streams-and-consistency`.
+- **Routes or streams are part of the promise.** Use `stream` and `no stream` lines; the declarations are taught in `cratis-screenplay-streams-and-consistency`. Stream reads: `references/scenarios.md`.
 - **Captures or translation slices:** see `cratis-screenplay-model-translation`.
-- **The runner reports unsupported.** Leave the outcome unverified and cover it at the first executable boundary; never weaken the assertion to get a pass. Embedding the evaluator to run supported attached bodies is C#-only; see Host body execution in your language reference.
+- **The runner reports unsupported.** Leave the outcome unverified and cover it at the first executable boundary; never weaken the assertion. Embedding the evaluator for attached bodies is C#-only; see Host body execution in your language reference.
 - **Finding cases with the owner:** ask the [case questions](references/case-questions.md).
 - **Handing off:** [coverage worksheet](references/coverage-worksheet.md); for a business reader, the [scenario narrative](references/scenario-narrative.md).
 
