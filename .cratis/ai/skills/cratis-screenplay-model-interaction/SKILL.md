@@ -89,6 +89,7 @@ module Facilities
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
 - `filter <argument> = <literal>` under `data … via query` — the screen passes a fixed value for one caller-supplied filter. See [fixed filter values](references/fixed-filters.md).
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
+- A screen never names a group or an identity detail. Membership reaches a screen only through the `authorize` policy of its command or query (`require group "<Name>"`, ESM v80; see the `cratis-screenplay-declare-slice` skill). A policy, row filter or availability gate that reads a declared identity detail is `PLAY1237`.
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
 - `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. Unadopted: design-only (`PLAY1164`, information). Unprovided need: warning (`PLAY1155`). Misfit provision: error. See [adoption checks](references/shell-and-data.md).
 - Name resolution runs inside-out (slice, feature, module, document). Qualify with a trailing scope (`Queue.All`) when ambiguous.

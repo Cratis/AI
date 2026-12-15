@@ -291,7 +291,7 @@ in [email templates and delivery](references/email-templates.md).
 
 ## Route near misses
 
-- Personas, policies and `authorize` on commands and queries, or the `identity` block:
+- Personas, policies (including `group` conditions and `group` declarations, ESM v80) and `authorize` on commands and queries, or the `identity` block (ESM v81; details never decide access, `PLAY1237`):
   `cratis-screenplay-declare-slice`.
 - Creating an environment and setting values or secrets: `cratis-environments-and-secrets`.
 - Ante, AuthProxy, Herald, sign-up review and the default offering at runtime:

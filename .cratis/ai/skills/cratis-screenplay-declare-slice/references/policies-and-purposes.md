@@ -27,9 +27,25 @@ One `require` line, built from:
 | `authenticated` | The caller is signed in. |
 | `anonymous` | Every caller passes, signed in or not. It must be the whole condition; see [Public commands and queries](#public-commands-and-queries). |
 | `role "<role>"` | The caller has the role. |
+| `group "<group>"` | The caller has a `groups` claim with that exact name (claim type compared ignoring case, value case-sensitive). |
 | `claim "<claim>" matches subject` | The claim equals the identifier the command or query acts on. |
 | `claim "<claim>" matches "<value>"` or `matches <property path>` | The claim equals a constant or a property of the authorized command or query. |
 | `not`, `and`, `or`, parentheses | Combination; `and` binds tighter than `or`. |
+
+Declare a group at the application root when a policy checks membership by name (ESM v80; a model with neither a group nor a `group` condition keeps its earlier version):
+
+```play excerpt
+group FinanceTeam
+  description "The people in the finance department who handle invoices"
+
+policy IsFinanceDepartment
+  require group "FinanceTeam" or claim "department" matches "Finance"
+```
+
+- `group <Name>` has one optional `description "<text>"` line. Names are case-sensitive and unique across files (`PLAY1235`); a malformed header or body is `PLAY1234`; a `group` atom without a quoted name is `PLAY1233`.
+- A local name a policy uses must be declared (`PLAY1236`), even if no group is declared. Write `prefix:name` for a group another system owns.
+- A group says who belongs together; a role says what someone can do. Groups carry no roles and do not nest in the model: Cratis Identity assigns roles to groups at runtime, per tenant. Screens and availability reach groups only through a policy.
+- A reaction that `runs as system` has no group claims.
 
 A policy may instead hold one `file <path>` or one fenced code block, never both a body and `require` (`PLAY0440`). A declarative policy is evaluated by specifications; a code body is opaque. Signing in identifies the caller; it does not satisfy a role or claim.
 

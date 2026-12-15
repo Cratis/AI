@@ -31,7 +31,7 @@ Availability decides whether a part of the application is there at all for the c
 | The offer depends on a request value (region, state of a record) | `provide` + `available when` |
 | Apply one rule to several parts, or mix audiences with a condition | `availability` block + `available with` |
 | Close a part while a closing audience is granted | `available for Plus and not Incident` |
-| Decide who may act (role, claim, ownership) | `policy` + `authorize`, never availability |
+| Decide who may act (role, group, claim, ownership) | `policy` + `authorize`, never availability |
 | Switch a part off now for a tenant, a user or the system | An operator suspension at runtime. The model declares nothing. |
 | Tenant commercial modules that Box Office already enforces | Keep them in Box Office. Read one as a `from host` value only if a gate needs it. |
 | Chronicle's event routing audience, or a token's `aud` claim | Unrelated. A token's `aud` claim is `$context.identity.claims.aud`. Neither is a Screenplay audience. |
@@ -122,6 +122,7 @@ Each gate line holds one form.
 - **Host source:** `from host` means the host supplies a value with this name and type. The model cannot evaluate it.
 - **Query source:** `from query <Query> by <expression>[, <expression>...]` reads a declared snapshot query, one `by` expression per key. Use `from query <Query>` without `by` for a zero-key snapshot. Match the query's result type and collection shape. This is a request-scoped read, not a subscription. Stage admits only a query keyed by exactly one `$context` value (see [runtime ownership](references/runtime-ownership.md)).
 - **Code source:** omit `from` and place a `file "<path>"` reference or an inline code block under the line. The code receives the provide context and returns the value, or nothing when it is absent. It is opaque to the reference evaluator. A rendered host compiles code sources only in C#.
+- **Groups and identity details.** A policy can test `group "<Name>"` against the caller's `groups` claim (ESM v80). An availability gate or `provide` source that reads a declared `identity` detail is `PLAY1237`; read a token claim (`$context.identity.claims.<claim>`) or use a policy instead.
 - **Request keys.** The model language names a command's input `$context.command.<property>` and a query's input `$context.arguments.<parameter>`. An Arc host, which is what Stage renders, hands both to gates and providers as `arguments` and has no `command` value. For such a host, key a command's provider or gate with `$context.arguments.<property>` as well: `$context.command.<property>` is always absent there, and Stage does not flag it. Put a request-keyed provider at the slice whose command or query carries the key.
 - **`optional`** marks a value that can be absent. Code then sees null and a gate sees unknown, which keeps the part closed: the request is refused with `NotAvailable` (`403`). A `produces` mapping that reads an absent value refuses the command, so no event is appended.
 - **Required (no `optional`).** A required value that is absent while a gate is decided makes the decision fail, so the request gets a retryable error (`503`), not a refusal. A body that reads an absent required value outside a gate is refused with the value's name, and asking again does not help. Mark a value `optional` whenever absence is a normal answer, such as no matching row.
@@ -132,7 +133,7 @@ Each gate line holds one form.
 
 ### Built-in `$context` values
 
-`tenant`, `identity` (with claims as `identity.claims.<claim>`), `causedBy`, `causation`, `occurred`, `audiences`, `command` and `arguments`. `$identity.<path>` is another spelling of `$context.identity.<path>`. An Arc host gives gates and `from $context` providers `identity.user` and `identity.isSystem` but never `command`, `causedBy`, `causation`, `occurred` or `identity.claims`; a gate that reads one of those is always undecided, so it stays closed. Test audiences with `available for`, not with a `when` condition over `$context.audiences`. A role or claim test belongs in a policy.
+`tenant`, `identity` (with claims as `identity.claims.<claim>`), `causedBy`, `causation`, `occurred`, `audiences`, `command` and `arguments`. `$identity.<path>` is another spelling of `$context.identity.<path>`. An Arc host gives gates and `from $context` providers `identity.user` and `identity.isSystem` but never `command`, `causedBy`, `causation`, `occurred` or `identity.claims`; a gate that reads one of those is always undecided, so it stays closed. Test audiences with `available for`, not with a `when` condition over `$context.audiences`. A role, group or claim test belongs in a policy; an audience is not a group declaration.
 
 ### Runtime operations
 
