@@ -187,6 +187,10 @@ internal sealed record SignInOpening(EventSequenceNumber CredentialRevision, Eve
 /// <summary>
 /// A pending device flow was replaced by a newer start. It must not remove the newer pending row.
 /// </summary>
+/// <remarks>
+/// Internal sign-in bookkeeping, not part of the consumer contract. It says nothing about provider authority;
+/// consumers deciding whether a credential changed react to the credential-refreshed event only.
+/// </remarks>
 /// <param name="Attempt">Sequence number of the replaced start.</param>
 [EventType]
 internal sealed record ProviderDeviceSignInSuperseded(ulong Attempt);
