@@ -85,7 +85,7 @@ module Parking
 - `identifier` names the event source; `for id` appends there. `generated` lets the system create it; `returns id` hands it back.
 - `produces` maps every required event property (a derived date can be a clock expression); nothing is copied by name. A projection does copy same-named properties, so only `id` needs a line.
 - The store enforces one active permit per plate; read-then-decide races.
-- `item details dialog screen InvoiceDetails` plus `parameter invoiceId from component invoiceGrid.selected.invoiceId` opens a screen over this one (ESM v84; `cratis-screenplay-model-interaction`).
+- Dialog screens opened over this one (ESM v84): `cratis-screenplay-model-interaction`.
 - The list query is `observable` because the screen's commands change it; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write: `cratis-platform-deliver-slice`.
 
 ## How it behaves at runtime

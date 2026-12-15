@@ -77,7 +77,7 @@ The Aspire documentation shows no method for `TrustServiceRoles`; set it as the 
 
 ## Cratis Identity access control
 
-Cratis Identity access control is the authority for the case where an operator assigns roles per tenant (sources: Cratis Identity `Documentation/access-control/`).
+Cratis Identity access control is the authority for the case where an operator assigns roles per tenant (source: the Cratis Identity access control documentation).
 
 - The product declares its roles in Arc (`[assembly: DeclareRole(...)]`, a `Role` type or `arc.Authorization.DeclareRole(...)`; see `cratis-arc-authorize-request`). `Cratis.Identity.AccessControl.Declaration` (`AddAccessControlDeclaration()`, required setting `Product` with the product Guid) reports them with what each command and query requires as `AccessControlDeclared` to the product's outbox. Only declared roles become effective. A role that is assigned but not declared is kept and never effective.
 - Cratis Identity has two roles of its own: `cratis-identity:access-administrator` assigns and withdraws roles and manages groups in a tenant; `cratis-identity:access-reader` reads them. A product role can carry them so the tenant's owners administer access without a separate assignment.

@@ -3,7 +3,6 @@
 ## Contents
 
 - Stateful and authorized commands
-- Reads of one stream or a reducer
 - Generated values and responses
 - Reactions, triggers and clocks
 - Abilities
@@ -78,11 +77,11 @@ specification DenyingAGuest
 
 ### Reads of one stream or a reducer (ESM v75)
 
-When the command's `reads` names `stream <Source>.<Stream>` (see `cratis-screenplay-streams-and-consistency`, `references/stream-and-reducer-reads.md`), the evaluator reads and guards only that stream and key.
+When the command's `reads` names `stream <Source>.<Stream>` (see `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`), `references/stream-and-reducer-reads.md`), the evaluator reads and guards only that stream and key.
 
 - Route each `given` fact that builds the view with the same `stream <Source>.<Stream>` and `streamId = <literal>`. A fact on another stream does not reach the read; add one as a negative case only when that isolation is the promise.
 - A view built by an unfiltered reducer is read by key; a fact of a handled type conflicts whichever stream carried it.
-- No specification step stages a competing write between deciding and committing, so a stream or reducer conflict is not provable here. Cover it with `cratis-specifications-exercise-backend`.
+- No specification step stages a competing write between deciding and committing, so a stream or reducer conflict is not provable here. Cover it with `cratis-specifications-exercise-backend` (profile `cratis/application`).
 
 ## Generated values and responses
 
