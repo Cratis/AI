@@ -12,6 +12,28 @@
         "Says the Components renderer trims the search box in toArguments, passes the authored argument name and filters before paging.",
         "Does not use filter title contains search, where, argument, a case modifier or Screenplay JSON."
       ]
+    },
+    {
+      "id": 2,
+      "name": "open-screen-as-dialog",
+      "prompt": "In my Screenplay invoice list, double-clicking a row should show the existing InvoiceDetails screen over the list, keeping the list active. Pass the row's invoice id.",
+      "expected_output": "An open dialog screen action binding the target key, with the continuation rules stated.",
+      "assertions": [
+        "Writes open dialog screen InvoiceDetails with with invoiceId from item.invoiceId under on double click, not a dialog template, navigate to or a duplicated screen.",
+        "States that every key of the target screen must be bound (PLAY1245), that an unknown or repeated key is PLAY1244 and that the target's fits list, when present, must include dialog (PLAY1243).",
+        "States that the action needs ESM v84 and that the screen stays under the dialog until close dialog dismisses the innermost dialog.",
+        "Does not add on success or on failure, and does not use Screenplay JSON."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "refuse-on-result-for-screen-dialog",
+      "prompt": "After the InvoiceDetails screen dialog closes, refresh ListInvoices: add `on result` with `refresh ListInvoices` under my `open dialog screen InvoiceDetails`.",
+      "expected_output": "A refusal of on result on a screen dialog opener.",
+      "assertions": [
+        "Refuses on result under open dialog screen, naming PLAY1246 and saying a screen dialog returns nothing.",
+        "Does not switch to a dialog template or invent a result payload, and says a returned payload needs its own future contract."
+      ]
     }
   ]
 }

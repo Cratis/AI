@@ -10,12 +10,12 @@ Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`), `
 
 ## What a slice is
 
-A Screenplay model is a set of `.play` files stating who may ask for what, which facts are recorded and which views follow. A **slice** is one unit of that behavior, addressed `Module.Feature[.SubFeature].Slice.Declaration`, never by file path. This skill covers the two slice types that carry state:
+A Screenplay model is `.play` files stating who may ask for what, which facts are recorded and which views follow. A **slice** is one unit of it, addressed `Module.Feature[.SubFeature].Slice.Declaration`, never by file path. Two slice types carry state:
 
 - `StateChange`: a command decides which events to record.
 - `StateView`: a read model is derived from events and answered by queries.
 
-Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-onboard-workspace`). For opaque bodies, use the target’s skill (Stage: `cratis-stage-render-slice`).
+Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-onboard-workspace`). Opaque bodies: the target’s skill (Stage: `cratis-stage-render-slice`).
 
 ## Default path
 
@@ -84,8 +84,9 @@ module Parking
 
 - `identifier` names the event source; `for id` appends there. `generated` lets the system create it; `returns id` hands it back.
 - `produces` maps every required event property (a derived date can be a clock expression); nothing is copied by name. A projection does copy same-named properties, so only `id` needs a line.
-- The store enforces one active permit per plate; a read-then-decide check would race.
-- The list query is `observable` because the screen's own commands change it; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write behavior: `cratis-platform-deliver-slice`, `references/eventual-consistency.md`.
+- The store enforces one active permit per plate; read-then-decide races.
+- `item details dialog screen InvoiceDetails` plus `parameter invoiceId from component invoiceGrid.selected.invoiceId` opens a screen over this one (ESM v84; `cratis-screenplay-model-interaction`).
+- The list query is `observable` because the screen's commands change it; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write: `cratis-platform-deliver-slice`.
 
 ## How it behaves at runtime
 
@@ -179,7 +180,7 @@ See [events and constraints](references/events-and-constraints.md) for names, ev
 
 ### Read models and projections
 
-See [projections](references/projections.md) for mapping details (`every`/`all`, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong or ambiguous lookups and [projection replay](references/projection-replay.md) when replay creates, resurrects or loses rows.
+See [projections](references/projections.md) for mappings (`every`/`all`, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong or ambiguous lookups and [projection replay](references/projection-replay.md) for replay that creates, resurrects or loses rows.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only; never stored or queried.
@@ -228,7 +229,7 @@ See [queries](references/queries.md) for result shapes, parameters and scope.
 
 Read [context and identity](references/context-and-identity.md) when a mapping, condition or gate reads the call, the caller or configuration.
 
-- `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (the call) and `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (the caller). In `produces` only `$identity.id|name|userName`, `$context.occurred` and `$context.causedBy.*` execute.
+- `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (the call), `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (the caller). In `produces` only `$identity.id|name|userName`, `$context.occurred` and `$context.causedBy.*` execute.
 - `$env.<NAME>`: deployment configuration; authoring-only in conditions and mappings.
 - `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details (ESM v81; never authorization).
 - `context` block of `<name> time zone`: per-call zones for `calendar from`.
@@ -245,7 +246,7 @@ Read [policies and purposes](references/policies-and-purposes.md) for access gat
 - `role <Name>` (top level): `description`, `carries <Role>` (or a `prefix:name` role another system owns), `operator only`; see the policies reference.
 - `purpose <Name>` (`basis`, `interest`, `condition`, `authorization`, `subjects`, `retention`, `recipient`, `transfer … safeguard`, `erasure exception`): why personal data is used. Report-only.
 
-The rest of the language (reactions, systems, workflows, captures, screens, specifications, availability, authentication, extensions) is mapped to its owning skill in the [language map](references/language-map.md).
+The rest of the language (reactions, systems, workflows, captures, screens, specifications, availability, authentication, extensions) is in the [language map](references/language-map.md).
 
 ## Rules that prevent the common mistakes
 

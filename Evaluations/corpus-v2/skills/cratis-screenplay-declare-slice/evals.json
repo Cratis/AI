@@ -32,6 +32,17 @@
         "Refuses to drop the words column and keeps column dueState visible so the tone is not the only cue (PLAY1185).",
         "Keeps the tone on the query, not in the table or the read model."
       ]
+    },
+    {
+      "id": 4,
+      "name": "toolbar-dialog-screen-item",
+      "prompt": "Add a toolbar button to my Screenplay invoice grid that opens the InvoiceDetails screen as a dialog for the selected row.",
+      "expected_output": "A toolbar item with dialog screen and a parameter binding.",
+      "assertions": [
+        "Writes item details dialog screen InvoiceDetails with a label and parameter invoiceId from component invoiceGrid.selected.invoiceId under the toolbar.",
+        "Names ESM v84 and says PLAY1245 reports an unbound target key, PLAY1244 an unknown one and PLAY0661 a composite query key the target adopts.",
+        "Keeps item ... dialog <DialogTemplate> for dialog templates and does not use Screenplay JSON."
+      ]
     }
   ]
 }
