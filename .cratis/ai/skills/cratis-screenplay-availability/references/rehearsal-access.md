@@ -6,7 +6,7 @@ Use it when a model declares or reviews a `rehearsal` with `available`, `authori
 
 ## Syntax
 
-```screenplay
+```screenplay excerpt
 audience Rehearsers
   description "May work in rehearsals"
 

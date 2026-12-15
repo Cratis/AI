@@ -12,7 +12,7 @@ A model moves to ESM v75 only when a protected read uses a stream or reducer, or
 
 The command names one source, one stream kind and the stream id, under `reads`:
 
-```play
+```play excerpt
 reads RecordedPayment
   stream Payment.Transactions
     streamId = invoiceId
@@ -28,7 +28,7 @@ reads RecordedPayment
 
 A read model folded from one stream declares `stream Source.Stream` in its body, with no stream id. The model is then passive (no `passive` line needed): a command must read it with the same stream clause, and a query or screen cannot return it.
 
-```play
+```play excerpt
 readmodel RecordedPayment
   stream Payment.Transactions
 ```
