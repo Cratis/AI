@@ -68,6 +68,30 @@ Compiling does not report a read-model field that neither automatic mapping nor 
 - A projection level uses each event type once. `from` (including comma-separated events), `remove with`, `remove via join` and `clear with` share one set, so a second reference to the same event is error PLAY0801, whether its key differs or matches. All joins at the level share a second, separate set, so an event may appear once in that first set and once in a join. The check compares event names exactly as written (case-sensitive); it does not resolve qualified names or generations. Each `children`, `nested` and variant block starts fresh, and separate projections are independent.
 - Put all mappings for one event into its single `from` block at that projection level. Different events that change the same row may share one comma-separated `from` when their mappings match; otherwise give each its own `from`. A `from` routes its event to one row through its key, so a second `from` for the same event to reach another row is PLAY0801. A `join` updates every matching existing row, and `remove via join` removes matching children from every parent. Needing a second row does not make a second business fact. Emit a separate event only when a second domain fact actually occurs, produced by the command or reaction where it happens; never invent an event only to feed a read model, and a second key does not make a second fact.
 
+### Ordinary `from`, `update only` and `join`
+
+| Form | Event with no row yet | Later row creation |
+| --- | --- | --- |
+| `from E` (or `from E key k`) | Creates the row. | n/a |
+| `from E key k update only` (ESM v82) | Writes nothing; the event is discarded for good. | Never applies the earlier event, live or on replay. |
+| `join <label> on <property>` | Creates nothing. | Backfills: the latest earlier joined event is looked up. |
+
+Use `update only` when an event may change a row but must not create it, and a late-created row must not pick it up. It takes one event at the projection root with an inline payload key: it addresses the row by that payload path, not by the event's event source id. It has no block `key`, no `parent` and no composite read-model identifier (`PLAY1238`) and is invalid outside the root projection body (`PLAY1239`). On a hit, its mappings and the scope's `every` mappings run.
+
+```play excerpt
+projection InvoiceBalance
+  from InvoiceRegistered
+    outstanding = total
+  from PaymentRecorded key invoiceId update only
+    subtract outstanding by amount
+```
+
+- Present: `InvoiceRegistered` then `PaymentRecorded` for that `invoiceId`: `outstanding` is the total less the amount.
+- Missing: `PaymentRecorded` for an invoice that has no row: no row is created and nothing is written.
+- Late creation: `InvoiceRegistered` arriving after that payment starts `outstanding` at the total; the earlier payment is not applied. A `join` would have applied it.
+
+The model form selects ESM v82 and requires at least one such handler there. Stage refuses it on the Cratis target until Chronicle provides an explicit no-backfill update path, and it must not be rewritten as a join, which can backfill by event-source id. See [Screenplay#716](https://github.com/Cratis/Screenplay/issues/716).
+
 For each event, write down its event source, its payload and the row it should change before writing the handler. Test two rows that would collide under the wrong key.
 
 ## Mapping lines

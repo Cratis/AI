@@ -185,6 +185,7 @@ See [projections](references/projections.md) for mapping details (`every`/`all`,
 - `passive`: replayed for command decisions only, never stored or queried.
 - `projection <Name> => <ReadModel>`: the default view builder.
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
+- `from <Event> key <property> update only` (root, one event, inline payload key; ESM v82): changes an existing row and never creates it; a miss is discarded for good, unlike a `join`, which backfills. Stage refuses it on the Cratis target until Chronicle supports it (`PLAY1238`, `PLAY1239`). See [projections](references/projections.md).
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
 - `all`: every event type in the sequence, one instance per event source (rare; projection level only).
