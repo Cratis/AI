@@ -48,7 +48,7 @@ command ScheduleWorkshop
 2. Write the accepted case. Put the action under `when`. Under `then <Event>`, state the destination with `for` and every required payload property.
 3. Write one refusal for each rule the slice promises. Override only the offending input on the `when` line and expect `then error "<the rule's message>"`.
 4. Add `given` facts only for state the decision reads.
-5. For the view, append the fact and assert both the read model and the query a caller would use.
+5. For the view, give the events that already happened, in order, and assert the read model or the query a caller would use (see below). Use `when append` only when one event arriving on top of that history is the thing under test.
 6. Run `screenplay specs <model folder>` and require exit code `0` **and** a `passed` result for every intended scenario and case. Zero selected specifications can exit `0`; neither that nor a missing result proves coverage. To run one scenario, add `--filter <Module>.<Feature>.<Slice>.<Specification>`. Add `--format json` to check `results` by address in automation.
 
 ```play excerpt
@@ -70,7 +70,26 @@ specification RefusingNoSeats
   then error "Seats must be positive"
 ```
 
-The view specification goes in the slice that declares the projection and query:
+The view specification goes in the slice that declares the projection and query. A `StateView` needs no `when`: write the events as `given` lines in the order they happened and assert `then readmodel`. Nothing runs a command and any number of events can be given.
+
+```play excerpt
+specification SeatsLeftAfterTwoBookings
+  given WorkshopScheduled
+    for "11111111-1111-4111-8111-111111111111"
+    title = "Pottery basics"
+    seats = 12
+  given SeatBooked
+    for "11111111-1111-4111-8111-111111111111"
+    attendee = "Robin"
+  given SeatBooked
+    for "11111111-1111-4111-8111-111111111111"
+    attendee = "Sam"
+  then readmodel SeatsLeft
+    id = "11111111-1111-4111-8111-111111111111"
+    available = 10
+```
+
+To assert what a caller gets back, keep the `given` events and add `when query` with `then result` (the query's arguments are the lines under `when query`). Use `when append` only when the point is one particular event on top of the history, as below. A specification has at most one `when`, so a sequence of events belongs in `given`.
 
 ```play excerpt
 specification CountingDownSeats
