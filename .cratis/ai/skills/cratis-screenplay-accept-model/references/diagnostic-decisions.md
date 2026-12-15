@@ -14,7 +14,8 @@ Identify a diagnostic's subject from its code and `arguments`, never from the me
 | `PLAY1210`, `PLAY1211`, `PLAY1212` | `no overlap` is malformed, binds incompatible property types, or (warning) routes events to the resource so bookings replace each other. Make each booking its own event source and scope with `per resourceId`. |
 | `PLAY0268` | The model is valid but not executable: a construct the executable model cannot represent yet. Accept at source level only and record the target gap; do not delete the construct to make binding pass. |
 | `PLAY0980` | An exposed agent operation has no effective `authorize` gate, so any token holder with the scope can call it. Add the gate; the allowlist entry is not a substitute. |
-| `PLAY0982` | A performed or graph query is in the `agents` block. It has no portable operation identity, so remove it from the allowlist or expose a plain query instead. |
+| `PLAY1232` | A graph query has the same name as an ordinary query in its slice. Both are agent operations in one name space; rename one. |
+| `PLAY0982` | Retired; never reported. From ESM v79 performed and graph queries have operation identities and may be in the `agents` block. Do not remove them from an allowlist on its account. |
 | `PLAY1167` | More than 20 operations are exposed to agents. Ask the owner which focused set agents need. |
 | `PLAY0479` | Use postfix `optional` on the intended type. This information diagnostic is not a warnings-as-errors tripwire. |
 | `PLAY0817` | Put one subject (`for item` or `for screen`) on the action, before its inline label. A toolbar heading is not an action. |
