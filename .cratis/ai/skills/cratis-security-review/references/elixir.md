@@ -6,7 +6,7 @@ Arc's command-to-Chronicle integration forwards Chronicle options and adds corre
 
 ## Authorization and tenant isolation
 
-- Use `authorize :authenticated`, roles, or a named `Cratis.Arc.Policy` installed through `:policies`. Use `allow_anonymous()` only deliberately. No declaration leaves the artifact open at the Arc boundary. Query-specific `@query authorize:` replaces the module's declaration. Unknown policy names deny.
+- Use `authorize :authenticated`, roles, or a named `Cratis.Arc.Policy` installed through `:policies`. Use `allow_anonymous()` only deliberately. No declaration leaves the artifact open at the Arc boundary. Query-specific `query ..., authorize:` replaces the module's declaration. Unknown policy names deny.
 - Use `Cratis.Arc.Filter` through the application's `:filters` for shared checks on commands and queries. `:tenancy` selects the request tenant; it does not check membership. Enforce membership before operating on a named namespace and reject unwanted default-tenant access; `nil` and `"Default"` select the default. See `cratis-arc-isolate-tenant` for tenant resolution and storage mapping.
 
 ## Identity and exposure

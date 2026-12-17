@@ -120,21 +120,22 @@ defmodule Parking.Permits.Issuing.Active.ActivePermit do
 end
 
 defmodule Parking.Permits.Issuing.Active.ActivePermits do
-  use Cratis.Arc.ReadModel, model: Parking.Permits.Issuing.Active.ActivePermit, types: [id: :uuid]
+  use Cratis.Arc.ReadModel, model: Parking.Permits.Issuing.Active.ActivePermit
   alias Parking.Permits.Issuing.Active.ActivePermit
 
   authorize roles: ["clerk"]
 
-  @observe watch: [ActivePermit]
-  def all_active_permits(_args, ctx), do: Cratis.Chronicle.all(ActivePermit, ctx.chronicle)
+  observe :all_active_permits, watch: [ActivePermit] do
+    Cratis.Chronicle.all(ActivePermit, ctx.chronicle)
+  end
 end
 ```
 
 - The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with `@handles` and `reduce/3` (`cratis-chronicle-reduce-state` where installed).
-- `@query` is a snapshot; `@observe` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
+- `query :name, opts do ... end` is a snapshot; `observe :name, opts do ... end` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
 - A query function takes `(args, ctx)` and returns `{:ok, value}` or `{:error, results}`. Always pass `ctx.chronicle` to Chronicle reads; it carries the client and the caller's tenant namespace.
 - Lists are paged and sorted in memory from the request's `page`, `pageSize` and sort parameters unless the function returns a `Cratis.Arc.Page` (`cratis-arc-page-query` where installed).
-- `use Cratis.Arc.ReadModel` options: `model:` (required), `id:`, `types:` (proxy type overrides), `consumes:` (events the view reads some other way, for the event model).
+- `use Cratis.Arc.ReadModel` options: `model:` (required), `id:`, `consumes:` (events the view reads some other way, for the event model).
 
 ## Reactions
 
@@ -246,7 +247,7 @@ Run from the Mix project root.
 | Frontend, if separate | the package's lint, then its build or `tsc` type-check | No errors |
 
 - Add `mix format --check-formatted` when the project checks formatting.
-- The analyzer runs with `compilers: [:arc_analyzer] ++ Mix.compilers() ++ [:arc]`. Rules: ARCE0001 schema and `handle/2` without `use Cratis.Arc.Command`, ARCE0002 anonymous plus restricted (error), ARCE0003 `@observe` without a source, ARCE0004 command appends itself, ARCE0005 duplicate route (error). Configure with `config :cratis_arc, :analyzer, rules: [{"ARCE0003", :off}], segments_to_skip: 1`; keep `segments_to_skip` equal to the application's.
+- The analyzer runs with `compilers: [:arc_analyzer] ++ Mix.compilers() ++ [:arc]`. Rules: ARCE0001 schema and `handle/2` without `use Cratis.Arc.Command`, ARCE0002 anonymous plus restricted (error), ARCE0003 `observe` without a source, ARCE0004 command appends itself, ARCE0005 duplicate route (error). Configure with `config :cratis_arc, :analyzer, rules: [{"ARCE0003", :off}], segments_to_skip: 1`; keep `segments_to_skip` equal to the application's.
 
 ## See it running
 
