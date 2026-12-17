@@ -39,7 +39,7 @@ system Shipping
   setting region in Carrier-Test = "test"
 ```
 
-- Use `in <Rehearsal>` to map the rehearsal's value. If it has no value of its own, it uses production's.
+- Use `in <Rehearsal>` to map the rehearsal's value. If it has no value of its own, it uses production's, so a rehearsal then calls the live outside system with production's key or address. Map every setting that reaches an outside system for each rehearsal, or supply `rehearsals.<Rehearsal>.systems.<System>.<setting>` in the environment, and check `screenplay environment` before selecting the rehearsal.
 - Name a declared rehearsal (`PLAY1219`); see `cratis-screenplay-availability` to declare its preset and access.
 - Map each setting at most once for production and once per rehearsal (`PLAY0994`).
 - Declare a `secret` even if only a rehearsal uses it. The environment must hold its `secrets.<Name>` key, not the model.
