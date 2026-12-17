@@ -27,7 +27,7 @@ Names are illustrative. Save the whole block as `rooms.play` in a folder contain
 domain Example.Training
 command reads protected
 
-concept RoomId : Uuid
+concept RoomId   : Uuid
 concept RoomName : String
   validate
     not empty message "Enter a room name"
@@ -44,16 +44,16 @@ module Training
   feature Rooms
     slice StateChange RegisterRoom
       command RegisterRoom
-        id RoomId generated identifier
-        name RoomName
+        id              RoomId generated identifier
+        name            RoomName
         acceptsFallback AcceptsFallbackBookings
         produces RoomRegistered
           for id
-          name = name
+          name            = name
           acceptsFallback = acceptsFallback
         returns id
       event RoomRegistered
-        name RoomName
+        name            RoomName
         acceptsFallback AcceptsFallbackBookings
       constraint OneRoomPerName
         unique name on RoomRegistered
@@ -62,17 +62,17 @@ module Training
       specification RegistersARoom
         when RegisterRoom
           for "11111111-1111-4111-8111-111111111111"
-          name = "Cedar"
+          name            = "Cedar"
           acceptsFallback = true
         then RoomRegistered
           for "11111111-1111-4111-8111-111111111111"
-          name = "Cedar"
+          name            = "Cedar"
           acceptsFallback = true
         then returns "11111111-1111-4111-8111-111111111111"
 
     slice StateChange SetFallback
       command SetFallback
-        id RoomId identifier
+        id         RoomId identifier
         fallbackId RoomId
         reads Room as source
         reads Room as fallback by fallbackId
@@ -87,16 +87,16 @@ module Training
       event FallbackSelected
         fallbackId RoomId
       example ChooseBirch : SetFallback
-        id = "11111111-1111-4111-8111-111111111111"
+        id         = "11111111-1111-4111-8111-111111111111"
         fallbackId = "22222222-2222-4222-8222-222222222222"
       specification SelectsAnEligibleRoom
         given RoomRegistered
           for "11111111-1111-4111-8111-111111111111"
-          name = "Cedar"
+          name            = "Cedar"
           acceptsFallback = true
         given RoomRegistered
           for "22222222-2222-4222-8222-222222222222"
-          name = "Birch"
+          name            = "Birch"
           acceptsFallback = true
         when ChooseBirch
         then FallbackSelected
@@ -105,11 +105,11 @@ module Training
       specification RefusesARoomThatDoesNotAcceptFallbacks
         given RoomRegistered
           for "11111111-1111-4111-8111-111111111111"
-          name = "Cedar"
+          name            = "Cedar"
           acceptsFallback = true
         given RoomRegistered
           for "22222222-2222-4222-8222-222222222222"
-          name = "Birch"
+          name            = "Birch"
           acceptsFallback = false
         when ChooseBirch
         then error "The chosen room does not accept fallback bookings"
@@ -124,10 +124,10 @@ module Training
 
     slice StateView RoomList
       readmodel Room
-        id RoomId key
-        name RoomName
+        id              RoomId key
+        name            RoomName
         acceptsFallback AcceptsFallbackBookings
-        fallbackId RoomId optional
+        fallbackId      RoomId optional
       projection RoomProjection => Room
         from RoomRegistered
           id = $eventSourceId
@@ -153,7 +153,7 @@ module Training
       specification ShowsTheSelectedFallback
         given RoomRegistered
           for "11111111-1111-4111-8111-111111111111"
-          name = "Cedar"
+          name            = "Cedar"
           acceptsFallback = true
         given FallbackSelected
           for "11111111-1111-4111-8111-111111111111"
@@ -162,7 +162,7 @@ module Training
           arguments
             id = "11111111-1111-4111-8111-111111111111"
           result
-            id = "11111111-1111-4111-8111-111111111111"
+            id         = "11111111-1111-4111-8111-111111111111"
             fallbackId = "22222222-2222-4222-8222-222222222222"
 ```
 

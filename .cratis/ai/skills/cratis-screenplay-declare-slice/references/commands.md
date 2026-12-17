@@ -40,11 +40,11 @@ A `command` lives in a `StateChange` slice. A slice may hold several commands wh
 
 ```play excerpt
 command IssuePermit
-  id PermitId generated identifier
+  id    PermitId generated identifier
   plate PlateNumber
-  zone ZoneCode
-  note String optional
-  tags String[]
+  zone  ZoneCode
+  note  String optional
+  tags  String[]
 ```
 
 - `identifier` marks the one property that names the event source the command acts on. It is required and scalar.
@@ -97,8 +97,8 @@ The text replaces only that default message; the order of checks is unchanged. A
 
 ```play excerpt
 validate
-  plate not empty message "A plate is required"
-  fee >= 0 message "A fee cannot be negative"
+  plate not empty                  message "A plate is required"
+  fee >= 0                         message "A fee cannot be negative"
   kind != visitor severity warning message "Visitor permits need approval"
   require fee >= Permit.fee
     message "An extension cannot cost less than the current permit"
@@ -197,9 +197,9 @@ A specification fixes the clock with `given clock` and the zone with `given time
 produces PermitIssued
   for id
   tag permits
-  plate = plate
+  plate      = plate
   validUntil = validity.until
-  issuedBy = $identity.name
+  issuedBy   = $identity.name
 
 produces when until > today + 180 days
   LongExtensionGranted
@@ -247,7 +247,7 @@ Mappings copy values; they do not calculate, with one exception: a clock express
 ```play excerpt
 produces InvoiceIssued
   for id
-  dueDate = today + 14 days
+  dueDate  = today + 14 days
   issuedAt = now
   issuedOn = date of issuedAt
 ```
@@ -283,7 +283,7 @@ Prefer plain `produces` when mappings can express the payload. When code is need
 
 ```play excerpt
 command ExtendPermit
-  permitId PermitId identifier
+  permitId  PermitId identifier
   extraDays Int
   handler
     implementation

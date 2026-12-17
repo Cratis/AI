@@ -27,7 +27,7 @@ module Membership
         membershipId MembershipId identifier
         months       Int
         validate
-          months > 0  message "A renewal covers at least one month"
+          months > 0 message "A renewal covers at least one month"
         produces MembershipRenewed
           for membershipId
           months = months

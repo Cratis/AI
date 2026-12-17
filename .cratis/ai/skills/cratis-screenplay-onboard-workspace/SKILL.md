@@ -18,22 +18,20 @@ compatibility: Requires the Screenplay CLI (`screenplay`) or the Cratis CLI (`cr
 - Capability catalog
 - References
 
-Names such as `Greenhouse` and `Watering` are illustrative.
-
-Onboarding uses the same DSL and tools on every stack; see References for embedding the compiler or a `.play` editor in your own code.
+Example names are illustrative. The DSL and tools work on all stacks. See References to embed the compiler or a `.play` editor.
 
 ## How a workspace works
 
-- **Folder compilation is the default.** Compiling a directory discovers every `.play` file beneath it as one application. Keep comparison copies and scratch files outside it. Put the application preamble in `application.play`; standalone slice documents restate their module and feature headers because directory names do not place declarations.
+- **Folder compilation is the default.** The compiler loads every nested `.play` file as one application. Keep comparison copies and scratch files outside the root. Put the preamble in `application.play`; standalone slice files repeat their module and feature headers because folder names do not place declarations.
 - **Choose explicit composition when membership or placement must be controlled.** Compile the entry `.play` file rather than the folder. It loads only files reached by quoted imports; an import inside a module or feature places its declarations there instead of requiring those headers in the imported file. Use the same entry point for compilation, testing and export.
 - **`.play` files are the source of truth.** The MCP server also owns a reserved `.screenplay/` folder in the root. Commit `identities.json` (stable declaration identities across renames and moves), `notes.json` (model notes) and `release-baseline.json` (admitted event contracts). `pending.json` and staging or backup files exist only around an interrupted write. Keep them until recovery is verified. Never hand-edit or delete this folder: a malformed or conflicting state file is an error and is never regenerated from names.
 - **`screenplay.json` in the root** declares the gate for standalone model checking (`screenplay <path>`) and bundled `cratis screenplay validate`, not standalone `test` or `export`. See `cratis-screenplay-accept-model`.
 - **Two compiler distributions.** The standalone `screenplay` tool authors, tests and serves MCP. Verify delivery with the Cratis CLI's bundled compiler as well. They release separately: compare `screenplay version` with `cratis version`, since an older bundled compiler refuses newer constructs. `cratis render` plans and publishes an application for delivery; `cratis run` instead starts a local Stage sandbox to try a model without rendering an application.
-- **Paths must be physical.** A root that is a symbolic link, or has one in its ancestors, is refused. On macOS `/tmp` is a link, so use a real folder; `pwd -P` prints the physical path.
+- **Paths must be physical.** The root and its ancestors cannot be symlinks. On macOS `/tmp` is a link; use a real folder (`pwd -P` prints its physical path).
 
 ## Choose the model root
 
-Reuse an existing root rather than starting a second application. Project registrations resolve the root in this order:
+Reuse an existing root to avoid a second application. Project registrations resolve it in this order:
 
 1. `mcpServers.screenplay.root` in `.cratis/ai.json`: exactly that project-relative folder.
 2. `.cratis/screenplay`, when it holds `.play` files.
@@ -145,6 +143,7 @@ Toolchain and hosting:
 - `code --install-extension cratis.screenplay`: VS Code board and diagnostics beside the source.
 - VS Code User settings `screenplay.repairs.enabled`, `.executable`, `.arguments`, `.modelRoot`: opt into typed repairs, choose the approved bridge executable and launch arguments, and bind one physical root. Workspace-level overrides are refused.
 - `screenplay <path>`, `test`, `restore`, `migrate`, `contract` and `cratis screenplay validate`: see References for options and exit codes.
+- `screenplay format [<path>...] [--check]`: lay out `.play` source; in CI run `--check` from the model root next to the `--warnaserror` model check.
 
 Server launch and registration:
 

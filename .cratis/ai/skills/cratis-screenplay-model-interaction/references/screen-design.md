@@ -141,18 +141,18 @@ module Marina
   feature Bookings
     slice StateChange BookBerth
       command BookBerth
-        id BookingId generated identifier
+        id    BookingId generated identifier
         berth BerthName
-        boat BoatName
+        boat  BoatName
         produces BerthBooked
           for id
           berth = berth
-          boat = boat
+          boat  = boat
         returns id
 
       event BerthBooked
         berth BerthName
-        boat BoatName
+        boat  BoatName
 
       constraint OneBookingPerBerth
         unique berth on BerthBooked
@@ -160,9 +160,9 @@ module Marina
 
     slice StateView OpenBookings
       readmodel Booking
-        id BookingId key
+        id    BookingId key
         berth BerthName
-        boat BoatName
+        boat  BoatName
 
       projection BookingProjection => Booking
         from BerthBooked

@@ -18,8 +18,8 @@ Names in the examples are illustrative.
 A concept is a named value over one primitive: `Uuid`, `String`, `Int`, `Decimal`, `Bool`, `Date` or `DateTime`. Declare one for every identity and every value with a business meaning, at the application root, and use it instead of the primitive so that two identities can never be confused.
 
 ```play
-concept PermitId : Uuid
-concept Fee : Decimal
+concept PermitId    : Uuid
+concept Fee         : Decimal
 concept PlateNumber : String
   description "The registration plate as printed on the vehicle."
 ```
@@ -42,8 +42,8 @@ Anything else stays a type mismatch. To fix one, declare the same rule on the so
 
 ```play
 concept PermitKind : Enum
-  resident = 1
-  visitor = 2
+  resident   = 1
+  visitor    = 2
   contractor = 3
 ```
 
@@ -55,7 +55,7 @@ A `type` groups properties into a reusable value shape. It has at least one prop
 
 ```play
 type Validity
-  from Date
+  from  Date
   until Date
 ```
 

@@ -51,7 +51,7 @@ Declares what the application knows about a caller beyond the built-in members. 
 identity
   employeeId EmployeeId from claim "employee_id"
   department String optional from claim "department"
-  team Team optional from query MyTeam by $identity.id
+  team       Team optional from query MyTeam by $identity.id
 ```
 
 | Source | Form |
@@ -88,12 +88,12 @@ module Fleet
   feature Vehicles
     slice StateView Depots
       readmodel Depot
-        id DepotId key
+        id   DepotId key
         name String
 
       projection DepotProjection => Depot
         from DepotOpened
-          id = $eventSourceId
+          id   = $eventSourceId
           name = name
 
       event DepotOpened
@@ -107,7 +107,7 @@ module Fleet
 
       readmodel DepotActivity
         depotId DepotId key
-        parked Int
+        parked  Int
 
       projection DepotActivityProjection => DepotActivity
         from VehicleParked
