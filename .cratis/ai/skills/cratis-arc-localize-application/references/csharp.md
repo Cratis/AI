@@ -5,6 +5,8 @@
 - Enable localization
 - What changes on the server
 - Refusals
+- Text rendered outside a request
+- Specs
 - Avoid
 
 The frontend steps are in `typescript.md`. Language tags and the resource name below are illustrative.
@@ -40,13 +42,24 @@ The selection sets `CultureInfo.CurrentUICulture` for the request only. Formatti
 
 ## Refusals
 
-- The server keeps sending a stable `reason`, `reasonDetail` and English `message`. The client maps these to its catalog. There is no server catalog package; the client supplies the text.
+- The server keeps sending a stable `reason`, `reasonDetail` and English `message`. The client maps these to its catalog. For a refusal the client supplies the text; the server does not render it.
 - For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in `typescript.md` for the proxy setup.
 - For authored validation, use `.WithArcMessage("app.<feature>.<name>", arguments)`. The formatter tries its ID for authored rules, not for recognized framework rules; if the ID cannot be resolved it falls back to the mapped or framework copy, then the server prose. No descriptor mapping is needed for it.
 - For a deliberately public exception failure, return `PublicFailureFeedback(messageId, messageArguments)` in the `ExceptionResponse`. It is a different path: the client renders it with `formatMappedFailureFeedback(locale, result)` from `@cratis/arc/localization` (a command form does this for you), only for an eligible failed command result, and shows the surface's generic failure text when the ID cannot be resolved.
 - Arguments are public scalars; never put exception text or user input in them. Wording and IDs: `cratis-arc-write-localized-text`.
 - For a message the server renders itself, resolve the resource inside a lambda so it is read at validation time, after the culture is known: `.WithMessage(_ => ValidationMessages.NameRequired)`. FluentValidation's built-in messages already follow the UI culture.
 - Map a descriptor only when supplying client copy for a refusal without its own ID: give it a stable `reasonDetail` (see `cratis-arc-validate-command`) and a frontend catalog ID. When the server owns the wording (server-worded `.resx` text), the formatter displays it as written. Never make the client branch on message text.
+
+## Text rendered outside a request
+
+A job, reactor or email that must produce translated text itself uses the same catalogs, not `.resx`:
+
+- `cratis-l10n build --catalog-output path/to/catalog.json` writes a portable catalog of the frontend messages. Ship it with the backend.
+- `MessageCatalog.Load(stream)` (`Cratis.Arc.Localization`, at most 1 MiB) returns an immutable catalog to share. `catalog.Render(messageId, arguments, culture)` returns `CatalogMessage(Text, Locale)` or null when no layer has the ID; it reads no ambient culture, so pass the recipient's culture explicitly. The invariant culture starts at the application default.
+
+## Specs
+
+`Cratis.Arc.Testing` has `CultureScope.For("nb")`, which sets both cultures in the current flow and restores them on dispose, and `request.WithAcceptLanguage("nb")` for an `HttpRequestMessage`.
 
 ## Avoid
 
