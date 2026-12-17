@@ -8,7 +8,7 @@ The Cratis pull request policy check and the installed `cratis-check-pr.mjs` enf
 ## Release label
 
 - Set exactly one of `major`, `minor`, `patch`, `no-release` in the creating command. Swap it in one `gh pr edit --remove-label <old> --add-label <new>`; two or none stop the release.
-- Dependabot pull requests carry only `no-release`.
+- Dependabot pull requests should carry only `no-release`. The policy check does not fail them on labels or body: a separate job normalizes their labels, and a Dependabot pull request never publishes a release. `cratis-check-pr.mjs` skips their body check but still requires exactly one release label.
 - `no-release` exempts no required check.
 - `major` needs a human's explicit go-ahead and a human merge because it breaks consumers.
 

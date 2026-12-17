@@ -48,12 +48,12 @@ Done when exactly one root is named and no other `.play` files sit beneath it un
 `init` refuses a root containing any `.play` file, even nested or with different extension casing. Reuse an existing root and go to `cratis-screenplay-declare-slice` for new behavior.
 
 1. Run `screenplay version`. If missing, run `dotnet tool install --global Cratis.Screenplay.Tool` (.NET 11 SDK and the global tool folder on `PATH` required). Without .NET, see the Docker commands below or the Cratis CLI MCP path.
-2. Run `screenplay init model/` (substitute the chosen root). It creates the folder if needed and writes `application.play` with `reaction batches atomic` and `command reads protected`; see the [preamble](references/smallest-model.md#the-model). Leave these directives unchanged in existing models: changing runtime semantics needs the owner's decision.
+2. Run `screenplay init model/` (substitute the chosen root). If `init` is an unknown command, the global tool is older: run `dotnet tool update --global Cratis.Screenplay.Tool` and retry. It creates the folder if needed and writes `application.play` with `reaction batches atomic` and `command reads protected`; see the [preamble](references/smallest-model.md#the-model). Leave these directives unchanged in existing models: changing runtime semantics needs the owner's decision.
 3. Run the check printed by `init`: `screenplay --warnaserror <root>`. Expect `1 file(s) compiled - 0 error(s), 0 warning(s)` and exit `0`. Exit `1` means model defects: read the diagnostics. Exit `2` means the check could not run, for example because a path, argument or scope is invalid.
 4. Run `screenplay specs <root>`. With no specifications yet, expect `passed: 0 discovered` and exit `0`. Exit `3` means the model did not bind (or execution was unsupported): read the diagnostics before going on. This only proves that the workspace loads. It says nothing about business behaviour.
 
    With Docker instead, initialize using `docker run --rm -v "<absolute root>:/work" cratis/screenplay init /work`. Mount `/work` read-only (`:ro`) for the two checks: pass `--warnaserror /work` and `specs /work` to `cratis/screenplay`.
-5. Commit `application.play`. First run `cratis screenplay guide` (CLI 3.171.0+) for slice syntax; use the [smallest complete model](references/smallest-model.md) otherwise. Declare the agreed slice (`cratis-screenplay-declare-slice`).
+5. Commit `application.play`. First run `cratis screenplay guide` for slice syntax; use the [smallest complete model](references/smallest-model.md) otherwise. Declare the agreed slice (`cratis-screenplay-declare-slice`).
 
 If systems reference extensions, run `screenplay restore <root>` before standalone validation, tests or export. Those commands reject unpinned or unrestored contracts.
 

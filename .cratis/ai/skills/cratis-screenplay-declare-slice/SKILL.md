@@ -19,7 +19,7 @@ Start after agreeing on the outcome and setting up the workspace (`cratis-screen
 
 ## Default path
 
-Learn the syntax with `cratis screenplay guide` (CLI 3.171.0+) or this example. Use domain language: root concepts, one `StateChange` per decision, one `StateView` per question.
+Learn the syntax with `cratis screenplay guide` or this example. Use domain language: root concepts, one `StateChange` per decision, one `StateView` per question.
 
 ```play
 domain Example.Parking
