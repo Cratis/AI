@@ -28,7 +28,7 @@ Onboarding uses the same DSL and tools on every stack; see References for embedd
 - **Choose explicit composition when membership or placement must be controlled.** Compile the entry `.play` file rather than the folder. It loads only files reached by quoted imports; an import inside a module or feature places its declarations there instead of requiring those headers in the imported file. Use the same entry point for compilation, testing and export.
 - **`.play` files are the source of truth.** The MCP server also owns a reserved `.screenplay/` folder in the root. Commit `identities.json` (stable declaration identities across renames and moves), `notes.json` (model notes) and `release-baseline.json` (admitted event contracts). `pending.json` and staging or backup files exist only around an interrupted write. Keep them until recovery is verified. Never hand-edit or delete this folder: a malformed or conflicting state file is an error and is never regenerated from names.
 - **`screenplay.json` in the root** declares the gate for standalone model checking (`screenplay <path>`) and bundled `cratis screenplay validate`, not standalone `test` or `export`. See `cratis-screenplay-accept-model`.
-- **Two compiler distributions.** The standalone `screenplay` tool authors, tests and serves MCP. Verify delivery with the Cratis CLI's bundled compiler as well. `cratis render` plans and publishes an application for delivery; `cratis run` instead starts a local Stage sandbox to try a model without rendering an application.
+- **Two compiler distributions.** The standalone `screenplay` tool authors, tests and serves MCP. Verify delivery with the Cratis CLI's bundled compiler as well. They release separately: compare `screenplay version` with `cratis version`, since an older bundled compiler refuses newer constructs. `cratis render` plans and publishes an application for delivery; `cratis run` instead starts a local Stage sandbox to try a model without rendering an application.
 - **Paths must be physical.** A root that is a symbolic link, or has one in its ancestors, is refused. On macOS `/tmp` is a link, so use a real folder; `pwd -P` prints the physical path.
 
 ## Choose the model root
@@ -138,7 +138,7 @@ Report, stop and VS Code details: [migrate details](references/migrate.md).
 
 Toolchain and hosting:
 
-- `screenplay version` (or `--version`), `screenplay help`: identify the installed compiler; show usage.
+- `screenplay version` (or `--version`), `screenplay help`: identify the installed compiler, show usage.
 - `dotnet tool install --global Cratis.Screenplay.Tool` / `dotnet tool update --global Cratis.Screenplay.Tool`: install or update the standalone tool (needs the .NET 11 SDK).
 - `cratis/screenplay` Docker image: the same program without a local .NET.
 - `cratis version`: the Cratis CLI's bundled compiler version.

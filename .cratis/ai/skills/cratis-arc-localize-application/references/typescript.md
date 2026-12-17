@@ -16,7 +16,7 @@
 
 ## Prerequisites
 
-`@cratis/arc` and `@cratis/arc.react` in the project, and `resolveJsonModule` enabled in `tsconfig.json` because the catalogs are imported as JSON. Language tags, IDs and names below are illustrative, and the same tags (`en`, `nb`) are used in `csharp.md` and `go.md`. The backend side is in `csharp.md` or `go.md`; the switcher and its checks are in `typescript-switcher.md`; the optional tool and translation-service handoff are in `typescript-tooling.md`.
+`@cratis/arc` and `@cratis/arc.react` in the project, and `resolveJsonModule` enabled in `tsconfig.json` because the catalogs are imported as JSON. Language tags, IDs and names below are illustrative, and the same tags (`en`, `nb`) are used in `csharp.md` and `go.md`. The backend side is in `csharp.md` or `go.md`. A Node server (`@cratis/arc.core`) opts in with `ArcApplication.createBuilder({ localization: { languages, default } })`, adds server catalogs with `.addCatalog({ en: { ... } })`, reads `uiLanguage()` in an operation and renders for a recipient with `withUiLanguage(tag, () => app.message(id))`; the switcher and its checks are in `typescript-switcher.md`; the optional tool and translation-service handoff are in `typescript-tooling.md`.
 
 ## Step 1: declare the languages
 
@@ -107,7 +107,7 @@ The `generated/` files come from the tool (keep that directory out of version co
 1. Add the tag to `localization.json` and to the backend list.
 2. Add `locales/<tag>/<feature>.json` per feature; the second segment of the ID names the file (`app.hours.*` → `hours.json`; use canonical tags for directories, such as `pt-BR`). `cratis-l10n add <tag>` creates them with English filled in; for a partial translation, delete the keys you have not translated so the runtime falls back (the tag, its parent `nb-NO` → `nb`, then English).
 3. Optionally reword platform text in `locales/<tag>/overrides.json` using `arc.*` and `components.*` IDs. An application file beats a pack for the same ID. Write this file by hand: `cratis-l10n add` and a model renderer create only feature files and never recreate it, so keep it in version control. `overrides` is reserved, so never name a feature `overrides` (an `app.overrides.*` ID is refused).
-4. Optionally install a maintained Arc pack, for example `@cratis/arc.locale.nb`. Do not install `@cratis/components.locale.nb` by default (see Components text). Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
+4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb`, and `@cratis/components.locale.nb` at the same version as `@cratis/components`. Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
 
 Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the translated text and an untranslated key shows English. A `false` result means the tag is unsupported or its catalog failed to load.
 
@@ -152,7 +152,7 @@ const registry = createCatalogRegistry({
 });
 ```
 
-A bare dictionary is the application's English. A tag map holds loaders; a pack loader returns `{ messages, manifest }`, and Arc refuses a pack whose manifest range does not include its core version (it reports it and continues in English). Pass `onDiagnostic` to receive those reports instead of the console. Your bundler must support literal dynamic JSON imports.
+A bare dictionary is the application's English. A tag map holds loaders; a pack loader returns `{ messages, manifest }`, and Arc refuses a pack whose manifest range does not include its core version (it reports it and continues in English). A pack for another product, such as `@cratis/components`, is checked against the installed version you pass in `createCatalogRegistry({ products: { '@cratis/components': componentsVersion } })`: outside its same-minor range it is refused; without an entry Arc warns and still loads it. Pass `onDiagnostic` to receive those reports instead of the console. Your bundler must support literal dynamic JSON imports.
 
 ## Server rendering
 

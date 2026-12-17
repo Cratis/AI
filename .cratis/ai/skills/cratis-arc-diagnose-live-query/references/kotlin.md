@@ -52,7 +52,7 @@ All keys below have prefix `cratis.arc.observable-queries.`. Inspect effective s
 | `maximum-subscriptions-per-connection` | `100`; check logical subscriptions on the crowded hub. |
 | `maximum-inbound-message-size` | `65536` bytes; compare with WebSocket text frame size. |
 | `outbound-buffer-capacity` | `64` pending frames per connection; investigate a slow consumer after admission. |
-| `overload-retry-after-seconds` | `5`; honor `Retry-After` on overload (503/429). |
+| `overload-retry-after-seconds` | `5`; `Retry-After` on rejected WebSocket upgrades only; SSE and hub overload (503/429) use `cratis.arc.overload-retry-after-seconds`. |
 
 ## Not supported in this SDK
 

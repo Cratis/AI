@@ -1,11 +1,13 @@
 # Record events in Elixir
 
-Names here are illustrative. With `:cratis_chronicle` in the Mix dependencies, define the fact and give struct fields typed defaults: the SDK derives the schema from them and serializes snake_case keys as camelCase.
+Names here are illustrative. With `:cratis_chronicle` in the Mix dependencies, define the fact and declare its fields in a `schema` block: the SDK derives the schema from them and serializes snake_case keys as camelCase.
 
 ```elixir
 defmodule GateOpened do
   use Cratis.Chronicle.Events.EventType, id: "gate-opened", tags: ["access"]
-  defstruct opening_width: 0
+  schema do
+    field :opening_width, :integer
+  end
 end
 
 defmodule GateSource do
@@ -41,6 +43,25 @@ end
 - `{:ok, prepared} = EventLog.prepare(event, opts)` captures serialized content. `EventLog.append_prepared(gate_id, prepared, opts)` requires the owning client, namespace and sequence. `Streams.verify_content(position, prepared, opts)` distinguishes `:equal`, `:different`, `:unavailable`; unavailable evidence does not justify another append.
 - `Cratis.Chronicle.decide(fn _unit -> EventLog.append(gate_id, event, opts) end)` buffers on the current unit. Propagate errors: an error tuple rolls back, other returns request commit. Report success only on outer `{:ok, value}`. For explicit ownership use `Cratis.Chronicle.Transactions.UnitOfWork.begin()`, `commit(unit)` or `rollback(unit)` on that module. `EventSequence.transactional(sequence)` exposes a transactional wrapper for `TransactionalEventSequence.append/4` and `append_many/4` in `Cratis.Chronicle.EventSequences`. Do not use the immediate `*_with_result` or append-and-wait helpers to stage writes.
 - `EventLog.append_and_wait_for_completion(gate_id, event, opts)` waits for observer progress. Check `completion.success` on `{:ok, completion}`. `EventLog.wait_for_sequence_number(position, opts)` waits separately for an accepted position (default wait timeout 5 seconds). A timeout does not undo acceptance.
+
+## Schedule a later fact
+
+A schedule is stored intent: Chronicle appends the event once, as the identity that scheduled it, when it is due, so no timer, poller or cron job is needed. Nothing takes a sequence number or reaches an observer before then, and an event type with personal or protected data is rejected.
+
+```elixir
+alias Cratis.Chronicle.EventSequences.ScheduledAppends.ScheduleResult
+case EventLog.schedule_append("trial:#{vessel_id}", ends_at, vessel_id, %TrialEnded{}, opts) do
+  {:ok, %ScheduleResult{status: :rejected, errors: errors}} -> {:error, errors}
+  {:ok, %ScheduleResult{} = result} -> {:ok, result.revision}
+  {:error, :scheduled_appends_not_supported} = error -> error
+  {:error, _reason} = error -> error
+end
+```
+
+- The key comes from the business meaning and is unique in the sequence: scheduling a pending key replaces it, the same content again changes nothing. Options are those of `append/3` plus `:occurred`.
+- To record a fact and its due follow-up together, `EventLog.append_many_with_schedules(entries, [%Cratis.Chronicle.EventSequences.ScheduledEvent{key: key, due: due, event: entry}], opts)` commits both or neither; `{:error, {:append_errors, errors}}` with `"SchedulesDelivering"` can be retried. It is refused inside a unit of work (`{:error, :schedules_in_unit_of_work}`).
+- `EventLog.cancel_scheduled_append(key, opts)` returns a `CancelResult`; `CancelResult.cancelled?/1` says the event will never be appended. `get_scheduled_append(key, opts)` and `get_scheduled_appends(event_source_id: id, state: :pending, limit: 100)` read schedules, earliest due first.
+- Against a kernel without the capability every call returns `{:error, :scheduled_appends_not_supported}` and sends nothing.
 
 ## Inspect and maintain history
 

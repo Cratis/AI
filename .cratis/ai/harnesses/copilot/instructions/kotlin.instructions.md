@@ -10,7 +10,7 @@ paths:
 
 Write idiomatic Kotlin with Spring Boot wiring and follow `.editorconfig`. `cratis-arc-select-backend-sdk` chooses the Cratis SDK; `cratis-arc-testing-kotlin` teaches specs.
 
-- Keep one public top-level declaration per file, named for the domain in American English. Name a new interface for its role without an `I` prefix unless the module already uses one, and never rename a published interface such as `IChronicleClient` or `IEventStore`: callers bind to it.
+- Outside a slice file (see `vertical-slices`), keep one public top-level declaration per file, named for the domain in American English. Name a new interface for its role without an `I` prefix unless the module already uses one, and never rename a published interface such as `IChronicleClient` or `IEventStore`: callers bind to it.
 - Use `data class` with `val` properties for values, events and DTOs, and sealed hierarchies for closed results. Never make a service a `data class`: generated `copy`, `equals` and `componentN` expose its collaborators.
 - Prefer non-null types. State explicit types at Java boundaries so platform nullability never leaks, and check element nullability at generated contract boundaries. Use `require` for invalid input and `check` for invalid state, and `requireNotNull` or `checkNotNull` instead of `!!` or a manual null check, so the failure says what was missing.
 - Keep concurrency structured and caller-owned: propagate cancellation and request context, never use `GlobalScope` or a per-operation scope, and allow `runBlocking` only in `main` or a test (`runTest` for coroutines).

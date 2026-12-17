@@ -96,7 +96,7 @@ Use only one batch method per type, never alongside a per-event method for that 
 
 ## View changes instead
 
-For best-effort notifications rather than durable event processing, implement `io.cratis.chronicle.readModels.IReadModelReactor` with public methods such as `added(ParcelRoute route)`, `modified(ParcelRoute route)` or `removed(ParcelRoute ignored, ReadModelChangeset<ParcelRoute> change)`. On removal there is no instance; use `change.getModelKey()`. Register with `new ReadModelReactors(store.getReadModels(), store.getEventLog()).register(instance)` and cancel the returned job on shutdown.
+For best-effort notifications rather than durable event processing, implement `io.cratis.chronicle.readModels.IReadModelReactor` with public methods such as `added(ParcelRoute route)`, `modified(ParcelRoute route)` or `removed(ParcelRoute ignored, ReadModelChangeset<ParcelRoute> change)`. On removal there is no instance; use `change.getModelKey()`. Register with `new ReadModelReactors(store.unwrap().getReadModels(), store.unwrap().getEventLog()).register(instance)` (`store` a `BlockingEventStore`) and cancel the returned job on shutdown.
 
 ## Inspect and recover
 

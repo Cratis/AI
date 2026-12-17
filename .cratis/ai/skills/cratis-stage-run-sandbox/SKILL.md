@@ -70,12 +70,13 @@ result first. Names here are illustrative: scheduling a delivery should make it 
   folder. A file mounts only itself, so use a folder for attachments and extensions. A path with a colon
   (other than a Windows drive letter) is refused before Docker starts.
 - `--engine semantic|eventmodel` - choose the engine. Use `eventmodel` only for explicit compatibility work; it refuses some modeled rules and cannot prove authorization or constraints. Never switch to bypass a refusal.
-- `--tag <TAG>` - select a specific `cratis/stage` image when the default is not appropriate.
+- `--tag <TAG>` - a specific `cratis/stage` image.
 - `--port <PORT>`, `--workbench-port <PORT>` - host ports for the Stage API (default 9090) and Chronicle
-  Workbench (default 35000) when those are taken or several sandboxes run side by side.
+  Workbench (default 35000).
 - `--allow-remote` - standalone only: publish the unauthenticated API and Workbench on all IPv4 host interfaces. Use only on a trusted network with approval; does not change AuthProxy stack bindings.
 - `--detach` - wait for readiness, print the addresses and container name, exit and leave the sandbox running.
   Refused (exit `5`) for models with `authentication`, `onboarding` or extensions, and with `--sample-data`.
+- `--verify` - one-call check with one report; see [semantic spec runner](references/semantic-spec-runner.md).
 - `--timeout <SECONDS>` - bound the wait for readiness; on expiry the container stops and the command exits `3`.
   `--detach` waits 300 seconds unless set (image pull not counted); a foreground run waits indefinitely.
 - `--verbose` - stream the container's output instead of progress, and list every refusal after its grouped

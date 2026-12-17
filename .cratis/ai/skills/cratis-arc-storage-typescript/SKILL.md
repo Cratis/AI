@@ -54,6 +54,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 - `withDrizzle`, `dialect` — register the adapter for PostgreSQL, MySQL or SQLite when the model lives in a table.
 - `database` — supply a database for default-tenant access only; configure exactly one database or factory.
 - `databaseFactory` — resolve a database synchronously or asynchronously per tenant and context; the application owns database lifetime.
+- `tombstonesDatabase` — return the Chronicle event store database of a namespace (or undefined) so rows a rehearsal or branch removed stay hidden; without it they remain visible there.
 - `readModels` — register model/table pairs once. Match each declared field to a table property (not necessarily its physical column name). The table must have a primary key; it is the sort tiebreaker.
 - `drizzleReadModel` — inject the scoped reader. Command read-model lookup requires one primary key mapped to a declared field.
 - `drizzleDatabase`, `native` — obtain the scoped native database for writes or custom statements.

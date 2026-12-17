@@ -62,6 +62,7 @@ public record OpenAccount(OwnerName Owner)
 | `IEnumerable<object>` of events | Appended atomically. Order is kept per event source, not across sources ("Events for another event source" below). |
 | `EventForEventSourceId`, or a collection of them | Appended atomically to the ID each value carries, in order per event source. |
 | `EventsWithConcurrencyScopes` | Ordered cross-source events with exact, labelled concurrency scopes. |
+| `IEnumerable<object>` of events and `ScheduledAppend`s | The events are appended now and each `new ScheduledAppend(key, due, @event, eventSourceId?)` (`Cratis.Arc.Chronicle.Commands`) is scheduled in the same transaction; the kernel appends it once when due. Reusing a key replaces the pending schedule. At least one event must be appended now, and event types with personal or protected data cannot be scheduled. |
 | Tuple `(event, value)` | The event is appended; the value becomes the response. |
 | Tuple containing an `EventSourceId` and an event | The ID selects the event source and becomes the response. |
 | Tuple `(event, EventTags)` | The tags attach to every returned event. |

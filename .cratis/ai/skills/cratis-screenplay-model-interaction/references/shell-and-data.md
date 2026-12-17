@@ -277,7 +277,7 @@ A free screen is declared outside any slice and states its needs (`data <Shape>[
 - A plain `for item` action is disabled without one selected row from the current screen's tables or boards. A row menu supplies its own row. Keep a summary-only detail screen read-only unless its action can run without row selection.
 - Guarded actions and guarded `click`, `double click`, `select` and `change` interactions use `item.<field>` comparisons with literals. An unevaluable condition refuses the selection; unsupported actions or interactions are refused (`STAGE-SCENE-ACTION-001`, `STAGE-SCENE-INTERACTION-001`), never run unguarded.
 - A double click does not first run the single-click handler. After an item `on change` on a component that presents items (such as a board), Stage re-reads the queries.
-- In the default Scene composition, `choose from` can be kept as a plain input (`STAGE-SCENE-FORM-004`); toolbar item parameters and non-emphasis presentation are omitted (`STAGE-SCENE-TOOLBAR-001`, `STAGE-SCENE-TOOLBAR-002`). Check the actual target rather than treating compilation as a rendering test.
+- In the semantic sandbox and rendered apps, `choose from query <Query> show <member>` renders a picker that submits the row's key; a query that cannot supply it leaves a plain input (`STAGE-SCENE-REFERENCE-002`), as does the legacy `eventmodel` sandbox (`STAGE-SCENE-FORM-004`). In the default Scene composition, toolbar item parameters and non-emphasis presentation are omitted (`STAGE-SCENE-TOOLBAR-001`, `STAGE-SCENE-TOOLBAR-002`). Check the actual target rather than treating compilation as a rendering test.
 
 ## Design in Studio
 
@@ -321,7 +321,7 @@ A tweak `address` names a `kind` and its target: `profile` with `key`, `property
 
 ## Screen dialogs (ESM v84)
 
-`open dialog screen <Screen>` opens an existing screen over the current one, which stays active; the screen is the dialog content, so no dialog template is needed. Bind every key of the target with `with <key> from <binding>`:
+`open dialog screen <Screen>` opens an existing screen over the current one, which stays active; the screen is the dialog content, so no dialog template is needed. Bind every key of the target with `with <key> from <binding>`. Stage refuses every screen-dialog opener in the rendered scope (`STAGE-ESM-094`), so a Stage-delivered screen needs page navigation or a dialog template instead:
 
 ```play excerpt
 table InvoiceListReadModel

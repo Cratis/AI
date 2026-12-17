@@ -46,6 +46,13 @@ Use the specification endpoint of a Stage session with its body worker configure
 - `--body-worker-max-stderr-bytes <bytes>` - bound captured worker stderr.
 - `--body-worker-profile-version <profile>` - select the body compiler target for scaffold profile `3` or `4` when matching a scaffold.
 
+## One-call check with `cratis run --verify`
+
+`cratis run --verify` compiles the model, checks Cratis target admission, starts a disposable Stage, runs the specs,
+optionally calls one command (`--verify-command <NAME>`, `--verify-args <JSON>`) and one query
+(`--verify-query <NAME>`, `--verify-params <JSON>`), stops the sandbox and writes one report; use `-o json`.
+It is not allowed with `--detach` or `--engine eventmodel`; `--timeout` bounds it (default 300 seconds).
+
 ## Reading the result
 
 - Exit `0` means a completed report, not a pass. Exit `1` covers invalid model/catalog input, selected specification refusal, report I/O errors and worker option errors during semantic execution (such as a missing worker path or invalid limit). Exit `2` covers top-level argument errors such as missing `--model`/`--output`, an invalid profile, an unknown engine or invalid semantic selection syntax. Use a new report path and never use a report from a non-zero exit.

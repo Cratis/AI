@@ -10,6 +10,7 @@
 - Recovery after a silo is lost
 - Retention
 - Placement
+- Step grain operations
 - Custom storage and wire contracts
 
 <!-- Copyright (c) Cratis. All rights reserved. -->
@@ -79,6 +80,18 @@ Use the local jobs service for all three; it answers "not found" or "unknown job
 - Opt in per kind: job placement and step placement, each with the default strategy or your own director. A director registered with the type-specific call wins whatever the order, replaces any placement attribute on job or step classes and must be registered identically on every silo. Every participating silo must support the selected strategy.
 - A director answers promptly, never calls grains or storage, and throws "no eligible worker" when no silo qualifies: while preparing a step the job ends `Failed` (start answers `Unknown`); while starting a prepared step that step counts as failed; while resuming the job stays `Running` and the watchdog retries each interval - in memory only, not durable.
 - Size each silo's throttle from its silo metadata when machines differ; a missing or invalid value falls back to the options limit.
+
+## Step grain operations
+
+Job orchestration drives these; applications use the jobs service and step overrides instead.
+
+- Prepare (typed request) - validate and initialize; untyped request, optionally with stage, also marks prepared and attempts a state write.
+- Start (parent grain id) - dispatch a prepared step; repeated starts do not duplicate work.
+- Retry (parent grain id, attempt) - dispatch a failed step's next attempt after backoff.
+- Stop (removing flag) - stop a step, or stop and remove it.
+- Report status change (status) - persist the step status.
+- Report failure (error) - report a step failure to the parent job.
+- Read step state - inspect without driving the lifecycle.
 
 ## Custom storage and wire contracts
 

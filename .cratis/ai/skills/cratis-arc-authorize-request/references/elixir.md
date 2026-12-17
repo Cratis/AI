@@ -14,7 +14,7 @@ Either listed role satisfies the role test. Both `roles:` (nonempty) and `policy
 
 Declare roles your application owns as modules: `defmodule MyApp.Roles.Dispatcher do @moduledoc "Dispatches shifts." use Cratis.Arc.Role, carries: [MyApp.Roles.Supervisor] end` (`name:` pins the claim value, `operator_only: true` limits who may assign it) and write `authorize roles: [MyApp.Roles.Dispatcher]`; modules and names mix. The application's `roles:` option declares a role without a module. The roles and what each operation requires are at `GET /.cratis/authorization`. Needs the Arc release that ships `Cratis.Arc.Role`.
 
-A read-model declaration is the baseline. Put the override immediately above the query function, for example `@query authorize: [roles: ["supervisor"]]` or `@query allow_anonymous: true`. The override **replaces** the baseline. `@observe` accepts the same options for an observable query.
+A read-model declaration is the baseline. Put the override in the options of the query, for example `query :pending, authorize: [roles: ["supervisor"]] do ... end` or `query :status, allow_anonymous: true do ... end`. The override **replaces** the baseline. `observe` accepts the same options for an observable query.
 
 ## Decide from a resource
 

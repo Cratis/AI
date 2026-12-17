@@ -12,7 +12,7 @@ Name a definition module in the availability configuration of the Arc applicatio
 | `availability Paid` with its lines | `block "Paid", "<description>", for: [...], not: ..., with: ..., when: ...` |
 | A gate on a module, feature or slice | `scope "MyApp.Fleet", with: "Paid"` (the same options), covering everything below the namespace |
 | A gate on a command or read model | `available for: ..., not: ..., with: ..., when: ...` in the command or read model module |
-| A gate on one query | the `available:` option of `@query` or `@observe` |
+| A gate on one query | the `available:` option of `query` or `observe` |
 | `provide <name> ...` | `value "<name>", MyApp.SomeValue`, where the module implements `value(ambient)` |
 
 - `for:` takes an audience or a list, and one listed audience is enough. `not:` takes an audience or a list, and none may be held. `with:` takes a block or a list, and every block must hold.
@@ -39,7 +39,7 @@ A value provider gets `ambient` with `"tenant"`, `"identity"` and `"arguments"`,
 
 - Implement `Cratis.Arc.Availability.AudienceSource` (`grants(subject)`) and `Cratis.Arc.Availability.SuspensionSource` (`suspended()`, returning module, feature, slice or part paths). `Cratis.Arc.Availability.Memory` serves specifications and samples (`grant/2`, `withdraw/2`, `suspend/1`, `resume/1`).
 - Call `Cratis.Arc.Availability.changed/1` when grants or suspensions change; open sessions decide again, on every node when `:pubsub` is configured.
-- The host serves `/.cratis/availability` with `part` and `arguments`. Use the command module name or `Module.QueryName` for a query; prefer the generated proxy's `part`. In development the host also serves `/.cratis/availability/model` and `/.cratis/availability/overrides`.
+- The host serves `/.cratis/availability` with `part` and `arguments`. Use the command module name or `Module.QueryName` for a query; prefer the generated proxy's `part`. With availability configured the host also serves `/.cratis/availability/model` under `:introspection`; overrides travel per request in `x-cratis-availability-overrides` (there is no overrides route).
 - In LiveView, wrap content in `Cratis.Arc.LiveView.Availability.available` (with `socket`, `command` or `query`, `arguments`, `version`), or ask `Cratis.Arc.LiveView.available?/3`. Hiding is presentation; the server still refuses.
 
 Host wiring belongs to `cratis-arc-host-application`.

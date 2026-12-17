@@ -17,12 +17,14 @@ Names are illustrative. In the Mix service using `:cratis_chronicle`, define the
 ```elixir
 defmodule ParcelDispatched do
   use Cratis.Chronicle.Events.EventType, id: "ParcelDispatched"
-  defstruct [:tracking_number]
+  schema do
+    field :tracking_number, :string
+  end
 end
 
 defmodule NotifyCarrier do
   use Cratis.Chronicle.Reactors.Reactor, id: "carrier-notices", start_at_tail: true, once_only: true
-  @handles ParcelDispatched
+  @impl true
   def handle(%ParcelDispatched{tracking_number: number}, context) do
     Carrier.notify(number, {context.delivery_id, :dispatch_notice})
   end
@@ -89,7 +91,7 @@ Use `Cratis.Chronicle.ReadModels.Reactor, model: DepotStatus, id: "depot-cache"`
 
 ## Not supported in this SDK
 
-- No fact-reactor sequence or external source-store selector, registration tags, tag/source-type/stream-type subscription filters or reactor-wide output stream ID. Observe the connected store's event log; use `@handles`, inspect context for additional predicates, and route outputs individually.
+- No fact-reactor sequence or external source-store selector, registration tags, tag/source-type/stream-type subscription filters or reactor-wide output stream ID. Observe the connected store's event log; match event structs in `handle/2` clauses, inspect context for additional predicates, and route outputs individually.
 - No dynamic typed subscription builder, raw delegate/unregister pair, handler activation scope or injected read-model/key resolver. Register a module, call application services explicitly and query related state by its actual key.
 - No separate replay-only type declaration: register the type, explicitly do nothing on live delivery, and implement `handle_replay/2`.
 - No ordered collection of independently named guards on returned events. Use supported per-source scopes only when equivalent; otherwise delegate the guarded decision to a capable service.

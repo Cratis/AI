@@ -24,14 +24,16 @@ Add this child to the existing application's supervision tree. The names are ill
  otp_app: :dispatch}
 ```
 
-`Cratis.Chronicle.Client` is both the supervisor module and the default registered name. Without connection settings it targets localhost:35000, store `"default"`, namespace `"default"`. Discovery is enabled; `otp_app:` scans that application's modules rather than relying on which modules are loaded. If Arc owns the command endpoint, place its `Cratis.Arc.Application` module **after** this child, not alongside a second Chronicle client.
+`Cratis.Chronicle.Client` is both the supervisor module and the default registered name. Without connection settings it targets localhost:35000, store `"default"`, namespace `"Default"`. Discovery is enabled; `otp_app:` scans that application's modules rather than relying on which modules are loaded. If Arc owns the command endpoint, place its `Cratis.Arc.Application` module **after** this child, not alongside a second Chronicle client.
 
 For a writer, define an event in the scanned application:
 
 ```elixir
 defmodule Dispatch.ParcelScanned do
   use Cratis.Chronicle.Events.EventType, id: "parcel-scanned"
-  defstruct [:depot]
+  schema do
+    field :depot, :string
+  end
 end
 ```
 

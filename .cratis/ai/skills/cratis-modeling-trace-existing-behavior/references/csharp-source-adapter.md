@@ -198,7 +198,8 @@ Each `GenerationDiagnostic` has a `Code`, `Severity` (`Information`, `Warning`, 
 | --- | --- | --- |
 | `DOTNETADAPTER001`–`010` | the runner | Fix the roster or descriptor: rejected descriptor (001), duplicate id (002), missing host capability (003), rejected probe (004), missing API evidence (005), callback failed (006), rejected contribution (007), unsupported language (008), incompatible Generation version (009), invalid project roster (010). |
 | `GEN0001`, `GEN0003`, `GEN0006`–`GEN0008`, `GEN0042` | resolution | Two facts disagree about an artifact, identity, relationship, slice kind or placement. Correct the adapter that over-claims; do not pick a winner in the draft. |
-| `GEN0004`, `GEN0022`–`GEN0032`, `GEN0038`, `GEN0039`, `GEN0049`, `GEN0052`, `GEN0053`, `GEN0058` | lowering | The fact is valid but Screenplay has no form for it yet. Record it as a **not expressible** loss. |
+| `GEN0004`, `GEN0038`, `GEN0039`, `GEN0049`, `GEN0058` | lowering | The fact is valid but Screenplay has no form for it yet. Record it as a **not expressible** loss. |
+| `GEN0022`–`GEN0032`, `GEN0052`, `GEN0053` | lowering | A fact uses an unknown or undefined kind, strength, phase or role. Fix the adapter; this is not a loss. |
 | `GEN0009`, `GEN0043`–`GEN0045`, `GEN0051`, `GEN0055`, `GEN0056` | resolution | Something a fact refers to is missing or incomplete. Emit the missing fact or drop the reference. |
 | `GEN0011`–`GEN0021` | concepts | Concept representation, name, attribute or validation rule is conflicting, missing or unsupported. |
 | `GEN0033`–`GEN0037` | specifications | Recovered scenario, step or value conflicts, is invalid or is incomplete. |

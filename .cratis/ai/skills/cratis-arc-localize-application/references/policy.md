@@ -31,7 +31,7 @@ Language tags and paths below are illustrative.
 
 ## The backend policy
 
-Set `Cratis:Arc:Localization` (or `ArcOptions.Localization`) with `SupportedUICultures`, `DefaultUICulture` and, for an alias, `Aliases`. The host does not read `localization.json`. The C# options are in `csharp.md`.
+Set `Cratis:Arc:Localization` (or `ArcOptions.Localization`) with `SupportedUICultures`, `DefaultUICulture` and, for an alias, `Aliases`. The host does not read `localization.json`. The C# options are in `csharp.md`. A Node server sets `localization: { languages, default, aliases }` in code only, so `check --server` cannot see it; keep the two lists aligned by hand.
 
 ## Keep both sides aligned
 

@@ -37,10 +37,10 @@ Declare a provider that publishes an OpenID Connect discovery document under `Cr
 | Property | Meaning |
 |---|---|
 | `Name` | The name shown on the provider-selection page. It also gives the scheme name. |
-| `Type` | `Microsoft`, `Google` or `Custom`. Use `Custom` for any other OpenID Connect provider, such as Keycloak. |
+| `Type` | `Microsoft`, `Google`, `Apple`, `CratisIdentity` or `Custom`. Use `Custom` for any other OpenID Connect provider, such as Keycloak. `CratisIdentity` applies the Cratis Identity profile: authorization code with PKCE and only the `openid profile` scopes plus those configured. |
 | `Authority` | The provider's authority URL. |
 | `ClientId`, `ClientSecret` | The application registered at the provider. |
-| `Scopes` | Scopes in addition to `openid`, `profile` and `email`. |
+| `Scopes` | Scopes in addition to `openid`, `profile` and `email` (`openid` and `profile` for `CratisIdentity`). |
 
 Supply `ClientSecret` from a secret store or an environment variable (`Cratis__AuthProxy__Authentication__OidcProviders__0__ClientSecret`), never from a committed file.
 

@@ -137,8 +137,9 @@ end
 defmodule MyApp.Inventory.Listing.StockLevels do
   use Cratis.Arc.ReadModel, model: MyApp.Inventory.StockLevel
 
-  @query many: true
-  def all_stock_levels(_args, ctx), do: Cratis.Chronicle.all(MyApp.Inventory.StockLevel, ctx.chronicle)
+  query :all_stock_levels, many: true do
+    Cratis.Chronicle.all(MyApp.Inventory.StockLevel, ctx.chronicle)
+  end
 end
 ```
 
@@ -159,7 +160,9 @@ Seed the event source `fixture-probe` with a `MyApp.Diagnostics.FixtureSeeded` e
 ```elixir
 defmodule MyApp.Diagnostics.FixtureSeeded do
   use Cratis.Chronicle.Events.EventType, id: "fixture-seeded"
-  defstruct [:label]
+  schema do
+    field :label, :string
+  end
 end
 
 defmodule MyApp.BindingCheck do

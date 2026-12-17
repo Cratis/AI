@@ -9,6 +9,7 @@
 - The caller's Authorization header
 - Machine callers
   - Client credentials the application verifies
+- Provider tokens for background work
 - Live connections, replicas and gRPC
 - Anti-patterns
 
@@ -170,6 +171,15 @@ See [tenant-resolution.md](tenant-resolution.md).
 **More than one replica.** The tokens are protected with the proxy's key ring. Without a shared, persisted key ring a token issued by one replica is refused by another, and every restart invalidates every token. See [operations.md](operations.md).
 
 **Both kinds on one prefix.** A bearer route may share a prefix with client credentials only when its `PathPrefix` is exactly the service's `ClientCredentials:RoutePrefix`. No other overlap is allowed.
+
+## Provider tokens for background work
+
+`AccessToken` only runs on a live proxied request. When work without a browser request must act as the signed-in person at the identity provider itself (a job writing to GitHub so GitHub shows the real author), use provider token grants. Both switches are off by default:
+
+- `"KeepTokens": true` on the OAuth provider keeps the refresh token the provider issued at sign-in, encrypted, under the person's canonical subject. For GitHub only a GitHub App with expiring user tokens issues one; a classic OAuth App keeps nothing.
+- `Cratis:AuthProxy:ProviderTokenGrants:Clients` lists each allowed service with `ClientId`, `ClientSecret` (inject it from a secret store) and the `Providers` it may ask for. With no clients the endpoint does not exist.
+
+The service posts a form with `client_id`, `client_secret`, `provider` and `subject` to `POST /.cratis/provider-tokens` and gets a fresh access token (`200`); use it straight away and do not store it. The refresh token never leaves AuthProxy. Handle `404 no_token` (no live session holds a token; tokens sit in the distributed cache, in memory by default, so a restart drops them) and `410 token_rejected` (the person must sign in again) as ordinary outcomes; `403 access_denied` means the provider is unknown, keeps no tokens or is not allowed for the client, and `503 provider_unavailable` is retryable. Restrict the endpoint to the cluster network at the ingress.
 
 ## Live connections, replicas and gRPC
 

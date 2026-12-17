@@ -7,19 +7,29 @@ defmodule Dispatch.ContactAssigned do
   use Cratis.Chronicle.Events.EventType,
     id: "dispatch-contact-assigned", subject: :technician_id
 
-  defstruct technician_id: "", phone: ""
-  pii :phone, "Reach the assigned technician during a repair"
+  schema do
+    field :technician_id, :string
+    field :phone, :string, pii: "Reach the assigned technician during a repair"
+  end
 end
 
 defmodule Dispatch.OrderContact do
   use Cratis.Chronicle.ReadModels.ReadModel
 
-  defstruct id: "", technician_id: "", phone: ""
+  schema do
+    field :id, :string
+    field :technician_id, :string
+    field :phone, :string, pii: "Reach the assigned technician during a repair"
+  end
   subject :technician_id
-  pii :phone, "Reach the assigned technician during a repair"
 
-  from Dispatch.ContactAssigned,
-    set: [id: :event_source_id, technician_id: :technician_id, phone: :phone]
+  @impl true
+  def define(projection) do
+    projection
+    |> from(Dispatch.ContactAssigned,
+      set: [id: :event_source_id, technician_id: :technician_id, phone: :phone]
+    )
+  end
 end
 ```
 
@@ -41,7 +51,7 @@ Run the query after authorization and after the view has caught up. `get/3` is s
 
 ## Reusable classifications
 
-`pii :phone` omits the optional rationale (empty string). If every use of a value is personal, define its concept once:
+`pii: true` omits the optional rationale (empty string). If every use of a value is personal, define its concept once:
 
 ```elixir
 defmodule Dispatch.ContactNumber do
@@ -50,9 +60,9 @@ defmodule Dispatch.ContactNumber do
 end
 ```
 
-Use `defstruct phone: %Dispatch.ContactNumber{}` in the enclosing type. The schema generator follows nested struct defaults; for a list it needs a representative element, e.g. `defstruct contacts: [%Dispatch.ContactNumber{}]`, to infer item classification. Never use a protected contact value as the source ID.
+Use `field :phone, Dispatch.ContactNumber` in the enclosing type's `schema`; a list is `field :contacts, {:list, Dispatch.ContactNumber}`, which classifies each item. Never use a protected contact value as the source ID.
 
-For a retained operational secret instead, declare e.g. `encrypted :signing_secret, :namespace, "Authenticate dispatch callbacks"` on an event or model. `encrypted :signing_secret` defaults to `:subject`; use `:namespace` for a namespace key or `:global` for a global key. A secret concept can similarly declare `encrypted :namespace` inside `use Cratis.Chronicle.Concept`. Details default to empty. None of these confidentiality keys is a subject-erasure key. Combining PII and confidentiality on one leaf, even via a concept, fails schema generation.
+For a retained operational secret instead, declare e.g. `field :signing_secret, :string, encrypted: {:namespace, "Authenticate dispatch callbacks"}` on an event or model. `encrypted: true` defaults to `:subject`; use `:namespace` for a namespace key or `:global` for a global key. A secret concept can similarly declare `encrypted :namespace` inside `use Cratis.Chronicle.Concept`. Details default to empty. None of these confidentiality keys is a subject-erasure key. Combining PII and confidentiality on one leaf, even via a concept, fails schema generation.
 
 ## Approved erasure and alternatives
 

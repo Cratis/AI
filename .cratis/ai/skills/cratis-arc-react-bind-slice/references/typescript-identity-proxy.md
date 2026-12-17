@@ -24,14 +24,13 @@ Inside a component, use `useIdentity()`.
 Availability decides whether a part of the application is offered to the current tenant or user at all, and changes live. It needs a backend that serves availability and proxies that carry their part; see Generated metadata in the main reference for which backends do and what to use otherwise.
 
 ```tsx
-import { AvailabilityProvider, RequireAvailable, useAvailableItems, useIsAvailable } from '@cratis/arc.react/availability';
+import { RequireAvailable, useAvailableItems, useIsAvailable } from '@cratis/arc.react/availability';
 import type { AvailabilityPart } from '@cratis/arc/availability';
 import { AllVisits, ScheduleVisit } from './proxies';
 
-<Arc>
-    <AvailabilityProvider>
-        <App />
-    </AvailabilityProvider>
+// Opt in on the host; without `availability` everything counts as available and the server is not asked.
+<Arc availability>
+    <App />
 </Arc>
 
 <RequireAvailable part={AllVisits} whileLoading={<Spinner />} unavailable={<NotOffered />} suspended={<Paused />}>
@@ -58,3 +57,4 @@ export const Navigation = () => {
 - `RequireAvailable` takes `args` for a part whose availability depends on argument values. `useAvailability()` returns the decision object for custom checks, with `isAvailable(part)`, `availabilityOf(part)` and `filter(items, partOf)`.
 - `useAvailableItems` is the default for navigation and menus. It keeps entries without a part (return `undefined` from the selector) and drops entries whose part is not available, suspended or not yet known, so a gated link never flashes. Declare the entries and the selector outside the component, or memoize them; inline values recompute the filtered list on every render.
 - A command result reports the same refusals as `isNotAvailable` and `isSuspended`.
+- For navigation by structure, set the MSBuild property `CratisAvailabilityTree` to a file path; the proxy generator writes an `availability` shape there, and `useAvailability(availability)` returns a typed tree (`tree.Module.Feature.Slice.isAvailable`, `reason`). A level is available when any part below it is.

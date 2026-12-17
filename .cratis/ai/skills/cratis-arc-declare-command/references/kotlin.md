@@ -149,7 +149,7 @@ data class OpenTicket(@CommandKey val id: TicketId, val subject: TicketSubject) 
 - Class annotations set defaults for every returned event: `@CommandEventSourceType`, `@CommandEventStreamType`, `@CommandEventStreamId`, `@CommandEventSubject`. Implement `CommandEventStreamIdProvider` or `CommandEventSubjectProvider` when the value depends on the command instance; do not combine a provider with the matching annotation (`ARCKSP0110`). Metadata already on an `EventForEventSourceId` wins.
 - All events of one outermost command commit together; a failed or cancelled nested command discards them all.
 
-For example, return `Pair(TicketOpened(subject), TicketReceipt(id))` for an event plus a receipt. Declare `TicketOpened` with `@EventType`. To route explicitly, return `EventForEventSourceId(id, TicketOpened(subject), eventStreamId = lane, tags = listOf("dispatch"), subject = customerId)`. Use `occurred` for a known original instant. With no overrides, source and stream types use Chronicle's default, and stream ID and subject fall back to the source ID. For static metadata use e.g. `@CommandEventSourceType("ticket")`; for a dynamic subject implement `override fun eventSubject(): String = customerId`, or `override fun eventStreamId(): String = lane` for a dynamic stream ID.
+For example, return `Pair(TicketOpened(subject), TicketReceipt(id))` for an event plus a receipt. Declare `TicketOpened` with `@EventType`. To route explicitly, return `EventForEventSourceId(id.value(), TicketOpened(subject), eventStreamId = lane, tags = listOf("dispatch"), subject = customerId)`. Use `occurred` for a known original instant. With no overrides, source and stream types use Chronicle's default, and stream ID and subject fall back to the source ID. For static metadata use e.g. `@CommandEventSourceType("ticket")`; for a dynamic subject implement `override fun eventSubject(): String = customerId`, or `override fun eventStreamId(): String = lane` for a dynamic stream ID.
 
 ```kotlin
 fun handle(): EventsWithConcurrencyScopes = eventsWithConcurrencyScopes {
@@ -159,7 +159,7 @@ fun handle(): EventsWithConcurrencyScopes = eventsWithConcurrencyScopes {
 }
 ```
 
-Give each event an explicit source in this builder. The Chronicle batch is atomic, not a distributed transaction with external services or databases.
+Give each event an explicit source in this builder; `event` and `concurrencyScope` take the source ID as a `String`, so pass `ticketId.value()` for a concept. The Chronicle batch is atomic, not a distributed transaction with external services or databases.
 
 ## Failures to recognise
 
@@ -192,6 +192,7 @@ class DispatchAccess : AuthorizationCommandFilter {
 ```
 
 - For execution-only infrastructure register a `CommandExecutionScope` bean. Implement `override fun begin(context: CommandContext)` to open the unit of work and `override suspend fun complete(context: CommandContext, result: CommandResult<*>): CommandResult<*>?` to commit on `result.isSuccess`, otherwise roll back. Completion runs in reverse begin order; return `null` to leave the result unchanged.
+- Gate what is offered with `@AvailableFor("Plus")`, `@AvailableNot("Trial")` or `@AvailableWith("Paid")` on the command class. The gate runs before authorization once an `AvailabilityOptions` bean exists; see `cratis-screenplay-availability` (where installed).
 
 ## Manual module
 
@@ -201,7 +202,6 @@ Only when supplying an artifact manually, implement `CommandHandler` with its ex
 
 - No explicit-offset annotation: accept offset-bearing input (`OffsetDateTime`) or validate raw text if preserving the submitted offset matters.
 - No property-level alternate-key lookup or declarative protected decision: load explicitly and use Chronicle concurrency scopes when freshness matters. No generated-value parameters: allocate through a service in `handle`.
-- No command availability annotation: use a filter; keep authorization in the authorization stage.
 - No stream-completion command outcome or built-in operation return: use an explicit store/service workflow; do not replay an append to retry a later effect.
 - No command audit-exclusion attribute: keep secrets out of the command and resolve them server-side. `JsonIgnore` is not an audit policy.
 - No per-command route, grouping, discovery-hiding or protocol-only annotation: use host-wide route conventions and authorization. For an internal-only operation keep it out of the HTTP command module.

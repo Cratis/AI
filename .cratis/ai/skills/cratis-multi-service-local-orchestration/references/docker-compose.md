@@ -11,8 +11,9 @@
 ## Kernel-only file
 
 One development-image kernel for services started from the IDE or shell. This is the
-shape Stage renders as the root `docker-compose.yml`, with the ports bound to the local
-machine:
+shape Stage renders as the root `docker-compose.yml`, except that Stage pins the image tag
+to the Chronicle package version (`<version>-development`) and this example binds the
+ports to the local machine:
 
 ```yaml
 services:

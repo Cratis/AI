@@ -144,9 +144,9 @@ When credentials change, change them first, then `refresh()` the identity (sign-
 
 ### Availability
 
-Availability says, live, whether a part is offered to this tenant or user at all. Use it only when the backend serves it (see Generated metadata and Availability in your language reference).
+Availability says, live, whether a part is offered to this tenant or user at all. Use it only when the backend serves it (see your language reference).
 
-- `AvailabilityProvider` goes below the host; without it everything is available, with it nothing is until the first decision.
+- Opt in with `<Arc availability>` (or an `AvailabilityProvider` below the host); without it everything is available, with it nothing is until the first decision.
 - Gate a screen with `RequireAvailable` (`part`, optional `args`, slots `whileLoading`, `unavailable`, `suspended`), a control with `useIsAvailable(part, args?)` (not `isKnown` is pending), and navigation or menus with `useAvailableItems(items, partOf)` (keep both stable). `useAvailability()` gives the decision object.
 
 A part is a generated proxy (class or instance) carrying its part, or a full server name. Arguments scope the question and grant nothing. Nest `RequireAvailable` outside `RequireRole`. It only hides; the server still refuses an unavailable or suspended part.

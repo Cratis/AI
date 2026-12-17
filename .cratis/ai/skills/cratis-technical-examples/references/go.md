@@ -55,7 +55,10 @@ inventing a new mechanism.
 1. Create a scratch module outside the repository
    (`go mod init example.com/scratch`).
 2. Add the latest release: `go get github.com/cratis/chronicle.go@latest` or
-   `go get github.com/cratis/arc.go@latest`.
+   `go get github.com/cratis/arc.go@latest`. Arc.Go's nested modules
+   (`integrations/chronicle`, `integrations/mongodb`, `recipes`, `tools`) have no
+   release tags, so a root release does not provide them; report an example that
+   imports one as not verifiable against a release.
 3. Paste the example unchanged and run `go build ./...` and `go vet ./...`.
    A package under `internal/` does not resolve outside its module, so an
    example that needs one is not usable by readers.

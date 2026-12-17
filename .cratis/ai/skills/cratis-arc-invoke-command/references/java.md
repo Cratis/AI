@@ -31,7 +31,7 @@ Inside a live parent execution, compose `commands.execute(child, CommandExecutio
 
 For each `finding` in `result.getValidationResults()`, use `getReason()`, `getReasonDetail()` and `getMembers()` for classification and field routing; `getSeverity()`, `getMessage()` and optional `getState()` carry feedback. For Chronicle, a constraint conflict calls for resolving the conflicting input; reload decision state on a concurrency finding. In scenarios, `ChronicleCommandScenarios.shouldHaveConstraintViolation(scenarioResult, "unique-dock")` takes the testing scenario result (not a pipeline `CommandResult`) and returns the expected constraint finding. Test a refusal as well as success; assert no write and no completion notification on refusal.
 
-Across services POST the declared JSON to the published command route, or POST it to that route's `/validate` child for preflight. Inspect both status and envelope (normally 200 success, 400 invalid, 403 denied, 500 fault); a transport or admission failure may not carry a command result.
+Across services POST the declared JSON to the published command route, or POST it to that route's `/validate` child for preflight. Inspect both status and envelope (normally 200 success, 400 invalid, 403 denied, 503 retryable, 500 fault); a transport or admission failure may not carry a command result.
 
 ## Extend the host pipeline only when needed
 
