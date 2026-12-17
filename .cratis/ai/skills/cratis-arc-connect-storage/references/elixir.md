@@ -2,6 +2,7 @@
 
 ## Contents
 
+- Read a Chronicle read model from MongoDB
 - Match the writer's document
 - Resolve and query in scope
 - Change application-owned documents only
@@ -22,6 +23,38 @@ children = [Dispatch.Arc, {Cratis.Arc.MongoDB, application: Dispatch.Arc}, Dispa
 
 Both `server` and `database` are required. The integration owns the clients, sharing a pool per server and identity (`pool_size: 5` by default). Leave `direct_connection` unset for URI-controlled topology; use `direct_connection: true` only to target one server deliberately. The default tenant uses `dispatch`, tenant `north` uses `dispatch+north`. Resolve inside the authorized request; database naming is not authorization.
 
+## Read a Chronicle read model from MongoDB
+
+Default for any list, filter, sort or page over a Chronicle read model: read the materialized collection with `Cratis.Arc.MongoDB`, not `Cratis.Chronicle.all/2`. The kernel's read-model service returns one instance by key or every instance; it cannot filter, sort or page, and has no change feed. Chronicle remains the only writer: change the read model by appending an event, never with `insert`/`update` here. A command that must see its own write reads the event stream, because the projection is asynchronous.
+
+```elixir
+# config/runtime.exs: the event store name is the database
+config :dispatch, Dispatch.Arc,
+  mongodb: [server: System.fetch_env!("MONGODB_URL"), database: "dispatch"]
+
+# The Chronicle read model is the document: no second struct, no collection: option.
+defmodule Dispatch.Parcels.Listing.Parcel do
+  use Cratis.Chronicle.ReadModels.ReadModel, id: "parcel-listing"
+  # from_event ..., schema do field ... end
+end
+
+defmodule Dispatch.Parcels.Listing.Queries do
+  use Cratis.Arc.ReadModel, model: Dispatch.Parcels.Listing.Parcel
+  alias Cratis.Arc.MongoDB, as: DB
+  alias Dispatch.Parcels.Listing.Parcel
+
+  observe :observe_parcels, many: true, watch: [DB.watch(Parcel)] do
+    {:ok, DB.all({ctx, Parcel}, sort: [name: :asc])}
+  end
+end
+```
+
+- The kernel writes the default tenant's read models to the database named for the event store and a named tenant's to `<event store>+<tenant>`; Arc resolves the same names from `database:` and the tenant of the context. Set `database:` to the event store name.
+- The collection is the read model's id, and members keep the names the read model declares (`registered_at`), so leave `naming_policy` at its default. Members Chronicle adds for itself (`__subject` and similar) are ignored. A datetime arrives as a string with an offset and is read as a `DateTime`.
+- Give the client `{Cratis.Arc.MongoDB, application: Dispatch.Arc}` after the Arc application. Change streams need a replica set.
+- Observation is a collection-level signal: the query re-runs, and a LiveView shows only what changed through `stream_observable/6` (see `cratis-arc-invoke-command`).
+- Done when a list query returns the seeded rows for the default tenant and, with a tenant header, the other tenant's. Recovery when it is empty: compare `Cratis.Arc.MongoDB.locate({ctx, Parcel})` with the database and collection the kernel wrote (`mongosh`), and fix `database:` before anything else.
+
 ## Match the writer's document
 
 ```elixir
@@ -33,9 +66,9 @@ defmodule Dispatch.Parcel do
 end
 ```
 
-A plain struct also works. By default `:id` maps to `_id`, the collection comes from the type name, and naming policy is `:none`. `:camel_case` maps `depot_code` to `depotCode`; `:snake_case` is also available. For other conventions set `naming_policy: Dispatch.Names`, implementing `Cratis.Arc.MongoDB.NamingPolicy` callbacks `property_name/1` and `collection_name/1`. Use `collection:` for an exceptional physical name, not a global pluralization change.
+A plain struct also works. By default `:id` maps to `_id`, the collection is the plural of the type name (`Parcel` is `Parcels`, `Family` is `Families`, as in Arc on .NET), and the naming policy is `:none`. `:camel_case` maps `depot_code` to `depotCode` and names the collection `parcels`; `:snake_case` is also available. A Chronicle read model's collection is its id. For the singular, set `naming_policy: {:camel_case, pluralize: false}`. For other conventions set `naming_policy: Dispatch.Names`, implementing `Cratis.Arc.MongoDB.NamingPolicy` callbacks `property_name/1` and `collection_name/1`. Use `collection:` for an exceptional physical name.
 
-Use `types:` where defaults do not describe the stored representation: `:string`, `:integer`, `:float`, `:boolean` for scalars; `:uuid` for BSON subtype 4; `:object_id` for a 24-hex-character ID; `:datetime` for UTC milliseconds; `:date` for noon UTC. `:map` and nested struct modules are embedded documents, concept modules store their wrapped primitive, and `{:list, type}` stores an array. Give lists `[]` defaults. Reads ignore unknown fields and retain struct defaults for absent fields.
+Make an id with `Cratis.Arc.new_id/0` (random) or `Cratis.Arc.new_id(:v7)` (time-ordered, so a collection keyed by it stays compact and ids sort by creation); both are stored as the standard UUID representation. Use `types:` where defaults do not describe the stored representation: `:string`, `:integer`, `:float`, `:boolean` for scalars; `:uuid` for BSON subtype 4; `:object_id` for a 24-hex-character ID; `:datetime` for UTC milliseconds; `:date` for noon UTC. `:map` and nested struct modules are embedded documents, concept modules store their wrapped primitive, and `{:list, type}` stores an array. Give lists `[]` defaults. Reads ignore unknown fields and retain struct defaults for absent fields.
 
 ## Resolve and query in scope
 
@@ -83,7 +116,7 @@ observe :recent, many: true, watch: [DB.watch(Parcel)] do
 end
 ```
 
-A watch invalidates the collection, not just matching IDs; rerun the scoped selection (use `find_by_id` for one document). List every contributing collection in `watch:` for joins. Change streams require a replica set or sharded cluster. Observers share a stream per database; it resumes after interruption, invalidates observers and closes when the last observer leaves.
+A watch invalidates the collection, not just matching IDs; rerun the scoped selection (use `find_by_id` for one document). To send a browser only what changed, observe with `stream_observable/6` in a LiveView. List every contributing collection in `watch:` for joins. Change streams require a replica set or sharded cluster. Observers share a stream per database; it resumes after interruption, invalidates observers and closes when the last observer leaves.
 
 ## Override placement only when necessary
 
@@ -126,6 +159,6 @@ end
 ## Not supported in this SDK
 
 - Relational mappings, provider notifications and graph sessions/views — query through the owning service or implement a separate tenant-scoped adapter.
-- Named sink routing, convention packs, derived-type class maps and injected Mongo clients — match the writer explicitly with a document mapping and managed connection; use a dedicated adapter for incompatible representations.
+- Named sink routing, convention packs, derived-type class maps, `TimeOnly`/`TimeSpan`/geo types, legacy Guid representations and injected Mongo clients — the client is a process in the supervision tree and the scope is the context you pass. Match the writer explicitly with a document mapping and managed connection; use a dedicated adapter for incompatible representations.
 - Automatic row filtering, Chronicle release/decryption, configurable renderer/watcher quotas and sort allowlists — apply admission before querying, bound pages and subscriptions at the application boundary, and request protected data through its owning service.
 - Resilience and command-body logging switches — rely on the watcher's recovery and log destination diagnostics without bodies or credentials. Database OIDC access tokens are refused; resolve supported database credentials instead.
