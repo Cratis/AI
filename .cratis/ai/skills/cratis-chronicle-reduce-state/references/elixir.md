@@ -7,12 +7,17 @@ In a Mix application using `:cratis_chronicle`, declare event structs and a read
 ```elixir
 defmodule ArrivalRecorded do
   use Cratis.Chronicle.Events.EventType, id: "arrival-recorded"
-  defstruct [:minute]
+  schema do
+    field :minute, :integer
+  end
 end
 
 defmodule FirstArrival do
   use Cratis.Chronicle.ReadModels.ReadModel, id: "first-arrival"
-  defstruct [:id, :minute]
+  schema do
+    field :id, :string
+    field :minute, :integer
+  end
 end
 
 defmodule EarliestArrival do

@@ -17,7 +17,9 @@ Names are illustrative. In the Mix service using `:cratis_chronicle`, define the
 ```elixir
 defmodule ParcelDispatched do
   use Cratis.Chronicle.Events.EventType, id: "ParcelDispatched"
-  defstruct [:tracking_number]
+  schema do
+    field :tracking_number, :string
+  end
 end
 
 defmodule NotifyCarrier do

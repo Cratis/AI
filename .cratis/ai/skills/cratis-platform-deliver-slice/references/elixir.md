@@ -89,7 +89,9 @@ end
 
 defmodule Parking.Permits.Issuing.Issue.PermitIssued do
   use Cratis.Chronicle.Events.EventType, id: "permit-issued"
-  defstruct plate: ""
+  schema do
+    field :plate, :string
+  end
 end
 ```
 
@@ -115,7 +117,10 @@ end
 ```elixir
 defmodule Parking.Permits.Issuing.Active.ActivePermit do
   use Cratis.Chronicle.ReadModels.ReadModel
-  defstruct id: "", plate: ""
+  schema do
+    field :id, :string
+    field :plate, :string
+  end
   from Parking.Permits.Issuing.Issue.PermitIssued, set: [id: :event_source_id, plate: :plate]
 end
 

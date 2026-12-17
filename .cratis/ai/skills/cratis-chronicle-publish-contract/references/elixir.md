@@ -7,7 +7,9 @@ Names are illustrative. Include `:cratis_chronicle` in the Mix application depen
 ```elixir
 defmodule ParcelCleared do
   use Cratis.Chronicle.Events.EventType, id: "parcel-cleared", public: true
-  defstruct [:station]
+  schema do
+    field :station, :string
+  end
 end
 ```
 

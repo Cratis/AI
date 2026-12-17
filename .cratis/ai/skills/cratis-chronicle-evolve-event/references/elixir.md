@@ -7,12 +7,16 @@ Names are illustrative. Keep the deployed ID on the current module. `generation_
 ```elixir
 defmodule ParcelRouted do
   use Cratis.Chronicle.Events.EventType, id: "parcel-routed", generation: 2
-  defstruct route: ""
+  schema do
+    field :route, :string
+  end
 end
 
 defmodule ParcelRoutedV1 do
   use Cratis.Chronicle.Events.EventType, generation_for: ParcelRouted, generation: 1
-  defstruct lane: ""
+  schema do
+    field :lane, :string
+  end
 end
 
 defmodule ParcelRouteMigration do
@@ -63,7 +67,7 @@ use Cratis.Chronicle.Reactors.Reactor, generation_delivery: :pinned
 
 Keep one generation per ID in a pinned observer; handling two generations of one ID raises `Cratis.Chronicle.Observers.MultipleGenerationsOfEventTypeInObserver`. In a test store append `%ParcelRouted{route: "N7"}` and assert the handler receives `%ParcelRoutedV1{lane: "N7"}` with `context.appended_generation == 2`. Test catch-up as well as live delivery.
 
-If a transformed field is protected, retain the applicable declarations on *both* endpoint modules, e.g. `pii :recipient_name` on the shape containing that field or `encrypted :access_code, :subject, "Delivery access code"` for a subject-encrypted code. Preserve the event's subject declaration (`subject: :recipient_id` if that field identifies the subject). A rename does not itself declare the target protected.
+If a transformed field is protected, retain the applicable declarations on *both* endpoint modules, e.g. `field :recipient_name, :string, pii: true` on the shape containing that field or `field :access_code, :string, encrypted: {:subject, "Delivery access code"}` for a subject-encrypted code. Preserve the event's subject declaration (`subject: :recipient_id` if that field identifies the subject). A rename does not itself declare the target protected.
 
 ## Not supported in this SDK
 
