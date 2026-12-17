@@ -64,22 +64,7 @@ public static class TierModelResolution
         }
 
         var derived = TierModelAssignment.Explain(catalog, tier);
-        if (derived.Source != TierModelSource.Unsatisfied)
-        {
-            return derived;
-        }
-
-        var alias = provider.Type == AIProviderType.Anthropic && AnthropicCredential.IsOAuthToken(provider.ApiKey)
-            ? ClaudeCodeModels.For(tier)
-            : ModelName.NotSet;
-
-        return !alias.Equals(ModelName.NotSet)
-            ? new(tier, alias, TierModelSource.SubscriptionAlias, string.Empty)
-            : new(
-                tier,
-                ModelName.NotSet,
-                TierModelSource.Unsatisfied,
-                $"AI provider {provider.Id} ({provider.Type}) cannot satisfy {tier}: no mapping and no usable catalog model.");
+        return derived.Source != TierModelSource.Unsatisfied ? derived : ExplainAliasFallback(provider, tier);
     }
 
     /// <summary>
@@ -99,5 +84,31 @@ public static class TierModelResolution
         }
 
         return TierModelAssignment.From(available).For(tier);
+    }
+
+    static TierModelResolved ExplainAliasFallback(ConfiguredAIProvider provider, ModelTier tier)
+    {
+        bool isSubscription;
+        try
+        {
+            isSubscription = provider.Type == AIProviderType.Anthropic && AnthropicCredential.IsOAuthToken(provider.ApiKey);
+        }
+        catch (AIProviderRequiresReconfiguration)
+        {
+            return new(
+                tier,
+                ModelName.NotSet,
+                TierModelSource.Unsatisfied,
+                $"AI provider {provider.Id} ({provider.Type}) cannot satisfy {tier}: the credential could not be read.");
+        }
+
+        var alias = isSubscription ? ClaudeCodeModels.For(tier) : ModelName.NotSet;
+        return !alias.Equals(ModelName.NotSet)
+            ? new(tier, alias, TierModelSource.SubscriptionAlias, string.Empty)
+            : new(
+                tier,
+                ModelName.NotSet,
+                TierModelSource.Unsatisfied,
+                $"AI provider {provider.Id} ({provider.Type}) cannot satisfy {tier}: no mapping and no usable catalog model.");
     }
 }
