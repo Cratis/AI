@@ -47,7 +47,11 @@ export function affectedSubsets(paths: string[]): { subsets: string[]; specs: st
     let full = false;
     for (const path of paths) {
         const spec = /^Source\/Verification\/([^/]+\.spec\.ts)$/.exec(path);
-        if (spec) { specs.add(spec[1]); continue; }
+        if (spec) {
+            // A deleted spec has nothing left to run; passing its path to the runner would fail the whole run.
+            if (existsSync(resolve(repositoryRoot, path))) specs.add(spec[1]);
+            continue;
+        }
         const mapping = mappings.find(candidate => candidate.pattern.test(path));
         if (mapping) {
             mapping.subsets.forEach(name => names.add(name));
@@ -154,6 +158,7 @@ function runAffectedSuite(base: string, dependencies: Dependencies): number {
     }
     if (!paths.length) { dependencies.log('No changed paths; running the full suite.'); return runFullSuite(dependencies); }
     const affected = affectedSubsets(paths);
+    if (!affected.full && !affected.subsets.length && !affected.specs.length) { dependencies.log('No runnable spec is affected by the changed paths; running the full suite.'); return runFullSuite(dependencies); }
     if (affected.full) { dependencies.log('A changed path is not on the narrow subset allowlist; running the full suite.'); return runFullSuite(dependencies); }
     dependencies.log(`Affected subsets: ${affected.subsets.join(', ') || '(none)'}${affected.specs.length ? `; changed specs: ${affected.specs.join(', ')}` : ''}`);
     return dependencies.run([...new Set([...affected.subsets.flatMap(subsetFiles), ...affected.specs])]);
