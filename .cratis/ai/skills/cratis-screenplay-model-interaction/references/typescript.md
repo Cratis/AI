@@ -64,9 +64,9 @@ Use `Cratis.Components.queryInputForm` when the user types identifiers, submits 
        property inputs
          item
            parameter = "id"
-           type = "string"
-           label = "Work order id"
-           pattern = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+           type      = "string"
+           label     = "Work order id"
+           pattern   = "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
        property resultField = "location"
        property submitLabel = "Find"
    ```
