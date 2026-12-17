@@ -42,7 +42,7 @@ The `@cratis/arc`, `@cratis/arc.react`, `@cratis/arc.react.mvvm` and `@cratis/ar
 ## Order
 
 1. **Raise the packages.** Raise every Arc package, NuGet and npm, to the latest Arc 24 release in one change, as `cratis-platform-upgrade-application` describes. If the host references `Cratis.Choreography`, raise it to 2.11.0 or later in the same change; from that release it uses the engine in `Cratis.Arc.Availability`. Done when `dotnet restore` ends without a downgrade warning or error.
-2. **Move to the Arc namespaces.** Read `references/<language>.md` for the application's backend (`.csproj` → csharp). Done when no file names `Cratis.Choreography.Availability` and the project compiles apart from obsolete warnings.
+2. **Move to the Arc namespaces.** Read `references/<language>.md` for the application's backend (`.csproj` → csharp); step 4 routes a TypeScript client (`package.json` → typescript). Done when no file names `Cratis.Choreography.Availability` and the project compiles apart from obsolete warnings.
 3. **Declare availability with types.** Follow the same reference. Done when the project builds with warnings as errors, or when every remaining string form is listed with the reason it stays.
 4. **Stop reading the removed refusal details.** For each use from the inventory, read `readModel` and nothing else from the `state`. Read `references/typescript.md` for a TypeScript client. Change specs that assert on the event type or sequence number in the message. Done when the search from the inventory finds nothing.
 5. **Rebuild and regenerate the proxies** as `cratis-platform-upgrade-application` describes. Regenerated command and query proxies carry the part they are, which the client needs to ask about one part.
