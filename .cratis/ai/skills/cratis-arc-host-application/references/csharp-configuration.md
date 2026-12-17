@@ -38,6 +38,7 @@ Keys below are relative to `Cratis:Arc`.
 | `Command:IgnoreCallerAllowedSeverity` | `false` | The caller's severity header must be ignored. |
 | `Query:KeepAliveInterval` | `00:00:30` | A proxy closes idle observable-query connections sooner. Zero or negative disables it. |
 | `Query:MaxQueuedEmissionsPerSubscription` | `256` | A slow client should be disconnected earlier or later; it gets a fresh result on reconnect. |
+| `Query:SingleRequestSubscribe` | `false` | Server-Sent Events clients behind several replicas should subscribe in the stream's own GET (client `querySingleRequestSubscribe`) instead of instance-affine POSTs. Origins are checked against `AllowedWebSocketOrigins`. |
 | `Query:AllowedWebSocketOrigins` | not set (any origin) | Set allowed frontend origins in production. Empty permits same-origin only; `*` permits any origin. Non-browser requests without Origin still pass this check: it is not authentication. |
 | `QueryHealth:RequireAuthentication` | unset: anonymous in Development, authenticated elsewhere | The query-health feed needs sign-in in Development too. |
 | `QueryHealth:Roles` | not set | Only some roles may read the feed. |
