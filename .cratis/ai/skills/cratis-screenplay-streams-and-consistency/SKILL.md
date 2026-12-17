@@ -113,7 +113,7 @@ Names here are illustrative. Model authoring uses the Screenplay DSL, not an app
 - `reads <View>` with a child `by` block of named parts — composite lookup; authoring only and refused as protected (`by-parts`).
 - `passive` on a read model — a view only commands read, replayed on demand rather than materialized. A query or screen returning it is refused (`PLAY0859`).
 - Command `concurrency` block (`eventSource`, `sourceType <Name>`, `streamType <Name>`, `streamId <Name>`, `events <Event>[, <Event>]`) — documents an intended Chronicle concurrency scope. It compiles, but the executable model refuses it (`PLAY0271`), and it cannot be combined with protected reads (`PLAY0783`). Use it only to describe host code.
-- Root `reaction batches atomic` — makes each trigger occurrence's direct productions all-or-nothing. Declare it in new models (`PLAY0693` for a duplicate or conflicting declaration).
+- Root `reaction batches atomic` — makes each trigger occurrence's direct productions all-or-nothing. `screenplay init` adds it to new models (`PLAY0693` for a duplicate or conflicting declaration).
 - Generated identifiers: `cratis-screenplay-model-interaction`. `when redelivered <Event> to <Reaction>`: `cratis-screenplay-model-automation`.
 
 ### Changing stored events

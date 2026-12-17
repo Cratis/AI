@@ -16,7 +16,7 @@ It is not a starting template for a real application. Real slices come from the 
 
 ## The model
 
-Save it as `<root>/application.play` in a fresh, empty root: the expected output below holds only there. The first two lines are the root directives from the default path.
+Run `screenplay init model/` for a fresh root. In `model/application.play`, keep the two directives shown below and replace the starter comment with the example from `concept PlotId` onward. The expected output below holds only for a root containing just this model.
 
 To adapt it into an existing application, keep that application's entry point and root directives, and move `concept PlotId` together with the module: the module does not compile without it. The file and specification counts then cover the whole loaded model, not these two specifications.
 
@@ -74,6 +74,8 @@ Without the .NET tool, run the same two commands, with the same flags, through t
 
 ## What each part is for
 
+- **`reaction batches atomic`**: each reaction's production batch succeeds or fails as a whole, so a rejected later item cannot leave an accepted prefix.
+- **`command reads protected`**: lets commands make protected reads from read models; without it, those reads are refused when the model binds. Each directive belongs once in the root document, and imported documents inherit both.
 - **`plotId PlotId identifier` and `for plotId`**: the identifier names the event source, and `for` appends the event there. The event does not repeat the identifier as a property.
 - **`produces` mappings**: every event property is mapped explicitly (`minutes = minutes`); nothing is copied by name.
 - **`validate` with `message`**: the rule the command promises. `RefusingZeroMinutes` expects exactly that message.

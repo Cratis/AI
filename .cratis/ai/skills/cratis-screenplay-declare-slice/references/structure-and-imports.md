@@ -15,7 +15,7 @@ Names in the examples are illustrative; the application's own domain language re
 
 ## Application-root preambles
 
-Each appears at most once across all composed documents, at the application root, before other declarations.
+For a new model, use `screenplay init <folder>` to write `application.play` with `reaction batches atomic` and `command reads protected`. Each preamble appears at most once across all composed documents, at the application root, before other declarations.
 
 | Line | Effect | Use when |
 | --- | --- | --- |

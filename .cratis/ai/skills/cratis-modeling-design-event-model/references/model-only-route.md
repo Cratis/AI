@@ -21,7 +21,7 @@ Use this route when a complete written spec names the actors, rules and concrete
 
 ## Complete example
 
-Names are illustrative. Save the whole block as `rooms.play` in a folder containing only this model. Registration generates the room ID. Setting a fallback reads both the selected room and the candidate by ID. Retiring a room removes its view and releases the name.
+Start a new application with `screenplay init <folder>` as described in `cratis-screenplay-onboard-workspace`. For this standalone example only, save the whole block as `rooms.play` in a folder containing only this model. Names are illustrative. Registration generates the room ID. Setting a fallback reads both the selected room and the candidate by ID. Retiring a room removes its view and releases the name.
 
 ```screenplay
 domain Example.Training
