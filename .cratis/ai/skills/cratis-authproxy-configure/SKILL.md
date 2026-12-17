@@ -104,6 +104,7 @@ One application, one sign-in provider, one tenant. Run the `cratis/authproxy` im
 | A CLI, agent or other program calls the API with a token from an authorization server | A bearer route | `cratis-arc-authorize-request` |
 | A program calls the API with a client id and secret the application owns | `ClientCredentials` on the service; the client posts to `/.cratis/token` | [services-and-routing.md](references/services-and-routing.md) |
 | The backend calls another API as the user | `AccessToken` on the service | [services-and-routing.md](references/services-and-routing.md) |
+| A background job acts as the person at the identity provider (for example GitHub), with no browser request | `KeepTokens` on the provider, `ProviderTokenGrants:Clients`; the service posts to `/.cratis/provider-tokens` | [services-and-routing.md](references/services-and-routing.md) |
 | A live query drops after minutes of silence | Raise `ActivityTimeout` | [services-and-routing.md](references/services-and-routing.md) |
 | More than one replica, or people are signed out at restart | Share the data protection key ring | [operations.md](references/operations.md) |
 | TLS ends at an ingress in front of the proxy | Declare trusted proxies | [operations.md](references/operations.md) |
@@ -118,7 +119,7 @@ One application, one sign-in provider, one tenant. Run the `cratis/authproxy` im
 | [references/admission.md](references/admission.md) | Deciding who gets past the proxy: required claims, admitting only a GitHub organization or team, the `/.cratis/me` verdict, what a refused person sees. |
 | [references/tenant-resolution.md](references/tenant-resolution.md) | Choosing how the tenant is resolved, verifying it exists, serving or securing the endpoint that lists a person's tenants, handling its outages and removed tenant access, or building a tenant switcher. |
 | [references/sessions-and-logout.md](references/sessions-and-logout.md) | Setting session lifetime, adding sign-out, requiring a recent sign-in, receiving the sign-in callback (payload, headers, delivery guarantees), or handling a `401` in the frontend. |
-| [references/services-and-routing.md](references/services-and-routing.md) | Routing several services, limiting forwarded paths, reading the forwarded headers, or keeping long-lived connections open. Also any machine client: client credentials, `/.cratis/token`, the verification endpoint, refresh tokens. |
+| [references/services-and-routing.md](references/services-and-routing.md) | Routing several services, limiting forwarded paths, reading the forwarded headers, or keeping long-lived connections open. Also any machine client: client credentials, `/.cratis/token`, the verification endpoint, refresh tokens, provider token grants for background work. |
 | [references/role-authorities.md](references/role-authorities.md) | Taking a service's roles from an endpoint such as Cratis Identity: `RoleAuthorities`, `BestEffort` or `Required`, bearer routes, `TrustServiceRoles`, `WithRoleAuthority`. |
 | [references/operations.md](references/operations.md) | Deploying: key ring, ingress, health probes, TLS to the backend, custom pages, telemetry. |
 | [references/aspire.md](references/aspire.md) | Wiring the proxy in an Aspire AppHost. |
