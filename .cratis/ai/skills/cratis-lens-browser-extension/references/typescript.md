@@ -5,6 +5,6 @@
 - **Tenant selection**: use `TenantResolverType.Header` in `tenancy.sources` to resolve `x-cratis-tenant-id`. Keep membership checks separate from selecting a header or providing a roster.
 - **Fixtures**: set `development: true` and supply `developmentUsers` and `developmentTenants` providers only on the local fixture host. Return users with `microsoftIdentity` and tenants with `id` and `name`. The flag enables providers, not identity trust.
 
-**Not supported in this SDK:** Lens availability model and override routes. Use app-level feature controls or specs instead. The stock `payloadSchema` does not drive Lens's command editor; send required inputs through the application client.
+**Not supported in this SDK:** Lens's availability view. It loads `/.cratis/structure` together with the availability model, and this SDK does not serve structure; the SDK's own availability gates still apply. The stock `payloadSchema` does not drive Lens's command editor; send required inputs through the application client.
 
 For an Arc React frontend, the stock observable-query snapshot cannot be captured by Lens; use `cratis-arc-diagnose-live-query`.

@@ -5,4 +5,4 @@
 - **Tenant selection**: ensure the `HeaderTenantIdResolver` in the host's resolver chain reads `x-cratis-tenant-id`. Resolution is separate from tenant access checks.
 - **Fixtures**: register development-only `UsersProvider` and `TenantsProvider` beans; the roster is empty without providers. Use `IdentityDetailsProvider` for application-specific identity details.
 
-**Not supported in this SDK:** Lens availability model and override routes. Use app-level feature controls or specs instead. Use the application client for command payloads: the stock catalog supplies `payloadSchema`, not Lens's `schema` field.
+**Not supported in this SDK:** Lens's availability view. It loads `/.cratis/structure` together with the availability model, and this SDK does not serve structure; the SDK's own availability gates still apply. Use the application client for command payloads: the stock catalog supplies `payloadSchema`, not Lens's `schema` field.
