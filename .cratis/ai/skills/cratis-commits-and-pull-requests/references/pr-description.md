@@ -33,7 +33,7 @@ Policy can check a body without publishing it. For a single-PR release, `cratis/
 Keep reviewer information out of the release notes. Post it immediately in a pull request comment (`gh pr comment <n> --body-file <file>`), even for `no-release`. Policy catches common forms, not all editorial violations:
 
 - Verification, test plans and results: `Tested:`, `Checks:`, "CI green", gate or tier results.
-- Review status and provenance: `Review: approved`, who or which model reviewed or wrote it, `Co-Authored-By:` lines, tool attribution footers, prompt transcripts.
+- Review status and provenance: `Review: approved`, who or which model reviewed or wrote it, `Co-Authored-By:` lines, tool attribution footers, prompt transcripts. The only sanctioned attribution is the hidden agent-trace marker described in the skill.
 - Delivery mechanics: `Draft:`, "Stacked on #n", merge or deploy ordering.
 - Claims not yet true: "not yet verified", planned follow-ups, template placeholders.
 - A narrative of the work: what was tried, renamed files, internal refactors with no consumer effect.
@@ -100,7 +100,7 @@ node .cratis/ai/hooks/scripts/cratis-check-pr.mjs --body-file <pr-body> --pr 123
 | `--repo <owner/name>` | Another repository than the checkout's |
 | `--strict` | Fail on warnings, including drift and fallback rules; use before submitting |
 
-The local checker is a partial preflight, not the hosted policy job. It enforces intent locally and runs notes and drift without forwarding the caller's agent-author settings. Exit `0` means preflight passed; `1` means it failed. If rule fetch fails, a floating ref can use the bundled rules; a fixed ref normally needs its own valid cache. Exit `3` means **unchecked** because there were no usable rules. Do not claim a pass; retry when rules are available.
+The local checker is a partial preflight, not the hosted policy job. It enforces intent locally and runs notes and drift. It forwards the policy caller's literal `agent-authors` and `require-agent-trace` inputs. With a policy that supports agent traces, a listed author without a valid trace triggers a warning, or a failure when a trace is required, as in the hosted job. A missing-trace warning alone does not block a `no-release` body. Exit `0` means preflight passed; `1` means it failed. If rule fetch fails, a floating ref can use the bundled rules; a fixed ref normally needs its own valid cache. Exit `3` means **unchecked** because there were no usable rules. Do not claim a pass; retry when rules are available.
 
 In a Cratis repository with a recognized policy caller, the shell guard applies that partial preflight to `gh pr create` and `gh pr edit`:
 

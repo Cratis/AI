@@ -10,21 +10,21 @@ Skills named below are in profile `cratis/screenplay` (`cratis-screenplay-*`), `
 
 ## What a slice is
 
-A Screenplay model is `.play` files stating who may ask for what, which facts are recorded and which views follow. A **slice** is one unit of it, addressed `Module.Feature[.SubFeature].Slice.Declaration`, never by file path. Two slice types carry state:
+A Screenplay model’s `.play` files declare who may ask for what, which facts are recorded and which views follow. Address a slice declaration by `Module.Feature[.SubFeature].Slice.Declaration`, never by file path. Two slice types carry state:
 
 - `StateChange`: a command decides which events to record.
 - `StateView`: a read model is derived from events and answered by queries.
 
-Use once the outcome is agreed and the workspace is set up (`cratis-screenplay-onboard-workspace`). Opaque bodies: the target’s skill (Stage: `cratis-stage-render-slice`).
+Start after agreeing on the outcome and setting up the workspace (`cratis-screenplay-onboard-workspace`). For opaque bodies, use the target’s skill (Stage: `cratis-stage-render-slice`).
 
 ## Default path
 
-For basic syntax run `cratis screenplay guide` (CLI 3.171.0+), or use this example. Use domain concepts at the root, one `StateChange` per decision and one `StateView` per question, in domain language.
+Learn the syntax with `cratis screenplay guide` (CLI 3.171.0+) or this example. Use domain language: root concepts, one `StateChange` per decision, one `StateView` per question.
 
 ```play
 domain Example.Parking
 
-concept PermitId : Uuid
+concept PermitId    : Uuid
 concept PlateNumber : String
   validate
     not empty message "A plate is required"
@@ -35,18 +35,18 @@ module Parking
   feature Permits
     slice StateChange IssuePermit
       command IssuePermit
-        id PermitId generated identifier
+        id    PermitId generated identifier
         plate PlateNumber
-        zone ZoneCode
+        zone  ZoneCode
         produces PermitIssued
           for id
           plate = plate
-          zone = zone
+          zone  = zone
         returns id
 
       event PermitIssued
         plate PlateNumber
-        zone ZoneCode
+        zone  ZoneCode
 
       constraint OneActivePermitPerPlate
         unique plate on PermitIssued
@@ -63,9 +63,9 @@ module Parking
 
     slice StateView ActivePermits
       readmodel Permit
-        id PermitId key
+        id    PermitId key
         plate PlateNumber
-        zone ZoneCode
+        zone  ZoneCode
 
       projection PermitProjection => Permit
         from PermitIssued
@@ -82,29 +82,29 @@ module Parking
         action RevokePermit for item
 ```
 
-- `identifier` names the event source; `for id` appends there. `generated` lets the system create it; `returns id` hands it back.
-- `produces` maps every required event property (a derived date can be a clock expression); nothing is copied by name. A projection does copy same-named properties, so only `id` needs a line.
+- `identifier` names the event source; `for id` appends there, `generated` creates the ID, and `returns id` hands it back.
+- Map every required event property explicitly in `produces` (use a clock expression for a derived date). Projections copy by name; only `id` needs a mapping here.
 - The store enforces one active permit per plate; read-then-decide races.
-- Dialog screens opened over this one (ESM v84): `cratis-screenplay-model-interaction`.
-- The list query is `observable` because the screen's commands change it; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write: `cratis-platform-deliver-slice`.
+- Dialogs: `cratis-screenplay-model-interaction`.
+- Use `observable` because screen commands change the list; one-off lookups (`PermitById`) and reports stay snapshots. After-write: `cratis-platform-deliver-slice`.
 
 ## How it behaves at runtime
 
 - **Order:** authorization, property rules, required reads, provided values, `require`, then productions and response. The first refusal wins.
-- **Rejections:** every failed rule rejects, whatever its `severity`; severity only guides presentation. A protected read that finds no instance rejects.
-- **Appending:** an accepted command's events commit together. A constraint violation rejects the command and commits nothing. Under `command reads protected`, a relevant fact appended between deciding and committing is a conflict; a constraint rejection wins.
-- **Views:** projections, reducers and graph projections follow the append; eventually consistent, rebuilt by replay.
+- **Rejections:** a failed rule rejects at any `severity`, which only guides presentation. A protected read with no instance rejects.
+- **Appending:** an accepted command’s events commit together. A constraint violation rejects without committing. With `command reads protected`, a relevant fact appended between decision and commit conflicts; a constraint rejection takes precedence.
+- **Views:** projections, reducers and graph projections follow the append, are eventually consistent and rebuild on replay.
 - **Verdicts:** source validation, binding, reference execution and target admission are separate; the runner cannot execute opaque behavior.
 
 ## Check it
 
-Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear `PLAY0533` (nothing issues the command yet) by adding the interaction. With read models, check [field origins](references/field-origins.md). Then specify the outcome (`cratis-screenplay-specify-outcome`), run `screenplay specs <folder>`, and take verdicts from `cratis-screenplay-accept-model`.
+Run `screenplay format <folder>` instead of aligning columns by hand; it only changes whitespace. From the model root, run `screenplay <folder>`; expect `0 error(s)`. Add the interaction to fix `PLAY0533` (no issuer). Check read-model [field origins](references/field-origins.md). Specify outcomes with `cratis-screenplay-specify-outcome`, run `screenplay specs <folder>`, and interpret verdicts with `cratis-screenplay-accept-model`.
 
 ## Capability catalog
 
 ### Application root and structure
 
-See [structure and imports](references/structure-and-imports.md) for file composition, placement, text and code bodies.
+[Structure and imports](references/structure-and-imports.md) covers file composition, placement, text and code bodies.
 
 - `domain <Qualified.Name>`: names the application; root document, first.
 - `numbers exact`: exact decimals; first line of its file; authoring-only.
@@ -117,7 +117,7 @@ See [structure and imports](references/structure-and-imports.md) for file compos
 - `slice <StateChange|StateView|Automation|Translate> <Name>`: one behavior unit.
 - `depends on <Module[.Feature]>`: metadata. `shows event|readmodel <Path>`: draws another slice's declaration here; never redeclare it.
 - `seed ["<name>"]` with `for "<event source id>"` groups: starting facts outside the executable model. `example <Name> : <Command|Event>`: a named value for specifications and screens.
-- Root only: `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
+- Root only: `concept`, `type`, `policy`, `audience`, `availability`, `rehearsal`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
 - Text: `description "<text>"` or a fenced block, `documentation` with a `markdown` fence; text enforces nothing.
 - `file <repository-relative path>` or a tagged fence: attach code; `file` on a pure declaration only navigates. `implementation` with `hint "<text>"` records intent.
 - `@<name>`: escapes a keyword as a property name.
@@ -180,7 +180,7 @@ See [events and constraints](references/events-and-constraints.md) for names, ev
 
 ### Read models and projections
 
-See [projections](references/projections.md) for mappings (`every`/`all`, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong or ambiguous lookups and [projection replay](references/projection-replay.md) for replay that creates, resurrects or loses rows.
+Read [projections](references/projections.md) for mappings (`every`/`all`, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong or ambiguous lookups, or [projection replay](references/projection-replay.md) if replay creates, resurrects or loses rows.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only; never stored or queried.
@@ -227,9 +227,9 @@ See [queries](references/queries.md) for result shapes, parameters and scope.
 
 ### Context, identity and provided values
 
-Read [context and identity](references/context-and-identity.md) when a mapping, condition or gate reads the call, the caller or configuration.
+Read [context and identity](references/context-and-identity.md) when a mapping, condition or gate reads the call, caller or configuration.
 
-- `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (the call), `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (the caller). In `produces` only `$identity.id|name|userName`, `$context.occurred` and `$context.causedBy.*` execute.
+- `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (call), `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (caller). In `produces` only `$identity.id|name|userName`, `$context.occurred`, `$context.causedBy.*` execute; audit specs need `given identity`.
 - `$env.<NAME>`: deployment configuration; authoring-only in conditions and mappings.
 - `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details (ESM v81; never authorization).
 - `context` block of `<name> time zone`: per-call zones for `calendar from`.

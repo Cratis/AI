@@ -64,7 +64,7 @@ user desk "Desk clerk" as Receptionist
 
 shape BookingRow
   room String
-  day Date
+  day  Date
 
 screen Bookings
   title "Bookings"
@@ -88,15 +88,15 @@ module FrontDesk
       description "Inferred: no frame shows storage"
       command BookRoom
         bookingId BookingId generated identifier
-        room String
-        day Date
+        room      String
+        day       Date
         produces RoomBooked
           for bookingId
           room = room
-          day = day
+          day  = day
       event RoomBooked
         room String
-        day Date
+        day  Date
       screen BookingEntry
         title "Book a room"
         description "Observed in frames 1–9"
@@ -106,13 +106,13 @@ module FrontDesk
     slice StateView ListBookings
       readmodel Booking
         bookingId BookingId key
-        room String
-        day Date
+        room      String
+        day       Date
       projection BuildBookings => Booking
         from RoomBooked
           bookingId = $eventSourceId
-          room = room
-          day = day
+          room      = room
+          day       = day
       query AllBookings => Booking[]
       uses screen Bookings
         data BookingRow via query AllBookings

@@ -100,6 +100,7 @@ Taught in `cratis-screenplay-model-interaction`.
 | --- | --- | --- |
 | `policy`, `authorize` | Who may call. | `cratis-screenplay-declare-slice` |
 | `audience`, `availability`, `available for\|when\|with` | Whether a capability is offered. | `cratis-screenplay-availability` (profile `cratis/screenplay`) |
+| `rehearsal`, `grants`, `suspends`, `setting … in <Rehearsal>` | A stage inside production with its own preset, settings and access. | `cratis-screenplay-availability` (profile `cratis/screenplay`) |
 | `purpose`, `pii`, `secret` markers | Why personal data is processed and which values are protected. | `cratis-screenplay-declare-slice` |
 
 ## People, story and notes

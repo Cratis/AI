@@ -98,7 +98,7 @@ Document operations for `propose-ast` and `propose-source`:
 | `rename-document-key` | `documentId`, `stableKey` |
 | `remove-document` | `documentId` |
 
-Formatting behavior: `PreserveTrivia` patches identifiers, literal values, whole property mappings and event pins, keeps comments, line endings and BOM, and refuses anything structural. `PreserveExactSource` writes `propose-source` text verbatim, with its comments, spacing and line endings; for typed edits it refuses anything that needs printing. `CanonicalizeTouchedDocuments` reprints touched documents and reports `droppedCommentCount`.
+Formatting behavior: `PreserveTrivia` patches identifiers, literal values, whole property mappings and event pins, keeps comments, line endings and BOM, and refuses anything structural. `PreserveExactSource` writes `propose-source` text verbatim, with its comments, spacing and line endings; for typed edits it refuses anything that needs printing. `CanonicalizeTouchedDocuments` reprints touched documents with the same column alignment as `screenplay format` and reports `droppedCommentCount`.
 
 ## Event contract edits
 

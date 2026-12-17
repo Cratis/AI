@@ -28,19 +28,17 @@ A model root holds `.play` documents and a `.screenplay/` folder of sidecars:
 | `release-baseline.json` | Admitted event revisions | Commit; written only by the CLI release admission, never by MCP |
 | `pending.json` | Journal of one in-progress apply | Never delete; resolve it through recovery |
 
-Semantic identities track modules, features, slices and declarations; event identities track stored event contracts. A planned rename or move preserves those identities so stored events, notes, diffs and exports follow the element.
+Semantic identities track modules, features, slices and declarations; event identities track stored contracts. Planned renames and moves preserve both, so stored events, notes, diffs and exports follow the element.
 
-Workspace editing uses MCP and the CLI, not an application SDK.
-
-The MCP server edits in three steps:
+Use MCP and the CLI, not an application SDK. MCP edit steps:
 
 1. **Open.** `open-workspace` reads disk bytes and identity state, returning `revision` (source), `catalogRevision` (identity catalog), `notesRevision`, `applicationIdentity`, and notes, baseline and container-identity status.
 2. **Propose.** A proposal tool pins those revisions, parses in final import placement, checks references and identity continuity, binds when asked, and keeps the result for this connection. It never writes files.
 3. **Apply.** `apply`, the only source write, rechecks revisions and disk bytes, journals to `pending.json`, installs source, identity state and notes together, verifies, then removes the journal. Only `apply` and `recover-workspace` write; recovery always needs separate approval.
 
-`read-ast` returns handles (`revision`, `documentId`, `path`) that name one occurrence in one revision. MCP addresses are typed `{kind, parts}` objects, taken from `read-ast` items or the `read-workspace` `semantics` view. The CLI uses dotted addresses such as `Hotel.Bookings.ReserveRoom`. Names in this skill are illustrative.
+`read-ast` returns handles (`revision`, `documentId`, `path`) that name one occurrence in one revision. MCP addresses are typed `{kind, parts}` objects, taken from `read-ast` items or the `read-workspace` `semantics` view. The CLI uses dotted addresses such as `Hotel.Bookings.ReserveRoom`. Names are illustrative.
 
-Three proposal settings recur:
+Proposal settings:
 
 - `validation`: `Authoring` (the usual default) parses, places and checks references; `Executable` also requires the whole model to bind.
 - `referencePolicy`: `Safe` (default) refuses newly unresolved references; `Draft` records them as deliberate reference debt.
@@ -60,7 +58,7 @@ Three proposal settings recur:
 | Split or collapse the file layout | `recommend-layout`, then `expand-layout` |
 | Record a question, task, review note or issue link | `propose-model-notes` |
 
-Edit `.play` text directly only when every identity assignment stays as it is (descriptions, comments, expressions), then reopen. Adding, renaming, moving or removing an identified element, or moving or deleting a mapped file, makes reopening, `export` and `diff` refuse (`IdentityReconciliationRequired`, `IdentityMappingConflict`): restore the previous text and make the change through a proposal or `screenplay rename`; add declarations with `propose-source` or `propose-ast`. A planner's refusal never permits a global text replacement.
+Edit `.play` text directly only if identity assignments stay unchanged (descriptions, comments, expressions). Use `screenplay format <file>` instead of aligning columns by hand; it changes only whitespace, so identities stay. Reopen afterwards. Adding, renaming, moving or removing identified elements, or moving or deleting mapped files, makes reopening, `export` and `diff` refuse (`IdentityReconciliationRequired`, `IdentityMappingConflict`). Restore the text and use a proposal or `screenplay rename`; add declarations with `propose-source` or `propose-ast`. A planner's refusal never permits global text replacement.
 
 ## Default path: rename a command input
 

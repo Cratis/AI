@@ -56,34 +56,34 @@ Producer, `Ordering/Screenplay/ordering.play`:
 domain Shop.Ordering
 concept OrderId : Uuid
 module Ordering
-    feature Placing
-        slice StateChange PlaceOrder
-            command PlaceOrder
-                orderId OrderId identifier
-                total Decimal
-                produces OrderPlaced
-                    for orderId
-                    total = total
-            event OrderPlaced
-                total Decimal
-            screen PlaceOrder
-              action PlaceOrder for screen
-        slice Translate PublishOrderAccepted
-            direction outbound
-            public event OrderAccepted
-                orderId OrderId
-                total Decimal
-            projection OrderAcceptedPublisher => OrderAccepted
-                from OrderPlaced
-                    orderId = $eventSourceId
-                    total = total
-            specification PublishingAPlacedOrder
-                when append OrderPlaced
-                    for "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-                    total = 10
-                then OrderAccepted
-                    orderId = "3fa85f64-5717-4562-b3fc-2c963f66afa6"
-                    total = 10
+  feature Placing
+    slice StateChange PlaceOrder
+      command PlaceOrder
+        orderId OrderId identifier
+        total   Decimal
+        produces OrderPlaced
+          for orderId
+          total = total
+      event OrderPlaced
+        total Decimal
+      screen PlaceOrder
+        action PlaceOrder for screen
+    slice Translate PublishOrderAccepted
+      direction outbound
+      public event OrderAccepted
+        orderId OrderId
+        total   Decimal
+      projection OrderAcceptedPublisher => OrderAccepted
+        from OrderPlaced
+          orderId = $eventSourceId
+          total   = total
+      specification PublishingAPlacedOrder
+        when append OrderPlaced
+          for "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          total = 10
+        then OrderAccepted
+          orderId = "3fa85f64-5717-4562-b3fc-2c963f66afa6"
+          total   = 10
 ```
 
 Consumer, `Billing/Screenplay/billing.play`:
@@ -92,20 +92,20 @@ Consumer, `Billing/Screenplay/billing.play`:
 domain Shop.Billing
 concept OrderId : Uuid
 module Billing
-    feature Invoicing
-        slice Translate AcceptOrders
-            direction inbound
-            event OrderAccepted from "Ordering"
-                orderId OrderId
-                total Decimal
-            event InvoiceRequested
-                total Decimal
-            capture OrderIntake
-                source events
-                    from OrderAccepted
-                key orderId
-                append InvoiceRequested
-                    total = $.total
+  feature Invoicing
+    slice Translate AcceptOrders
+      direction inbound
+      event OrderAccepted from "Ordering"
+        orderId OrderId
+        total   Decimal
+      event InvoiceRequested
+        total Decimal
+      capture OrderIntake
+        source events
+          from OrderAccepted
+        key orderId
+        append InvoiceRequested
+          total = $.total
 ```
 
 - Name the public contract differently from the private fact it summarizes

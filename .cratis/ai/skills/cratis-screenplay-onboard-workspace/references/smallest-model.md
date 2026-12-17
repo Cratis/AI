@@ -30,7 +30,7 @@ module Greenhouse
   feature Watering
     slice StateChange ScheduleWatering
       command ScheduleWatering
-        plotId PlotId identifier
+        plotId  PlotId identifier
         minutes Int
         validate
           minutes > 0 message "Minutes must be positive"
@@ -46,7 +46,7 @@ module Greenhouse
 
       specification SchedulingTenMinutes
         when ScheduleWatering
-          plotId = "11111111-1111-4111-8111-111111111111"
+          plotId  = "11111111-1111-4111-8111-111111111111"
           minutes = 10
         then WateringScheduled
           for "11111111-1111-4111-8111-111111111111"
@@ -54,7 +54,7 @@ module Greenhouse
 
       specification RefusingZeroMinutes
         when ScheduleWatering
-          plotId = "11111111-1111-4111-8111-111111111111"
+          plotId  = "11111111-1111-4111-8111-111111111111"
           minutes = 0
         then error "Minutes must be positive"
 ```

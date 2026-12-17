@@ -19,8 +19,8 @@ An event is a fact that happened, named in the past tense with its subject: `Per
 ```play excerpt
 event PermitIssued
   description "A permit became valid for one vehicle in one zone."
-  plate PlateNumber
-  zone ZoneCode
+  plate      PlateNumber
+  zone       ZoneCode
   validUntil Date
 ```
 
@@ -61,7 +61,7 @@ An event is about its event source unless it says otherwise. When the payload id
 ```play excerpt
 event ContactChanged
   customerId CustomerId subject
-  note String
+  note       String
 ```
 
 One `subject` per event, on a required scalar `String`, `Uuid` or concept over them (or an `Int`-backed concept). The mark is lineage metadata for compliance reporting; it does not by itself erase or redact anything.
@@ -73,7 +73,7 @@ An event without `generation` is generation 1. To change the shape of an event t
 ```play excerpt
 event ProjectRegistered generation 1
   projectId Uuid
-  name String
+  name      String
 
 event ProjectRegistered generation 2
   name String

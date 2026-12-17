@@ -1,0 +1,7 @@
+{
+  "skill": "cratis-environments-and-secrets",
+  "queries": [
+    { "query": "Create a qa environment for this deployment and store its API key without printing it.", "shouldTrigger": true },
+    { "query": "Give the partner integration a sandbox URL only inside a rehearsal of production.", "shouldTrigger": false, "sibling": "cratis-screenplay-author-extension" }
+  ]
+}

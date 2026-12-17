@@ -17,7 +17,7 @@ A skill teaches one task; add one only when existing skills cannot complete it. 
 
 - Leave no mistakes, misguidance or ambiguity: verify every API, flag, shape, default and package against the latest released product source or docs before writing it, and leave out and report what cannot be verified.
 - Write guidance, never evidence: no source paths, line numbers, commits, issue, pull-request or decision numbers, probe results or dates.
-- Teach the idiomatic Cratis default, omitting default-valued arguments (`[GeneratedValue]`, not `[GeneratedValue("authorId")]` on `authorId`); show an edge case only as conditioned off-path guidance.
+- Teach one named, idiomatic Cratis default, omitting default-valued arguments (`[GeneratedValue]`, not `[GeneratedValue("authorId")]` on `authorId`). Keep fallbacks out of the default steps and example. Put each supported alternative in separate guidance that names the concrete condition making the default unavailable or unsuitable; preference alone is not an eligibility condition. Keep a stricter project policy in that project's own rules rather than presenting it as a platform limit.
 - Teach only the latest release of each Cratis product and dependency: never name a version, a change or older behavior, and never pin one in an install command. The one exception is a migration profile for a major-version move, installed on demand through the Cratis CLI.
 
 ## Name and description
@@ -28,7 +28,7 @@ A skill teaches one task; add one only when existing skills cannot complete it. 
 
 ## Body
 
-- Give one default path and at most three choices in total, each with "choose this when"; hand off to exactly one other skill.
+- Give one default path and at most three choices in total, each with "choose this when"; in review, flag an alternative used without its eligibility condition. Hand off to exactly one other skill.
 - State prerequisites, give one small correct example per pattern with the output to observe and the recovery when it is absent, and end every step in something checkable, because a step without a done-condition invites stopping at plausible.
 - Put a reason beside every absolute, so the reader sees where it stops.
 - Delete every sentence that changes no action, but never a step, condition or example that does. Write in American English.

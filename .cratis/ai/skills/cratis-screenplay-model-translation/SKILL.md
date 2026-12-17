@@ -21,14 +21,14 @@ compatibility: Requires the Screenplay CLI.
 
 ## What a translation is
 
-A `Translate` slice is the only place a model crosses its boundary. It has one direction:
+Only `Translate` slices cross model boundaries. Each has one direction:
 
 - **Inbound** turns outside occurrences - records from an external system, or another application's public events - into **private** events this application owns.
 - **Outbound** turns this application's private events into exactly **one public event**: a stable contract other applications consume.
 
 Events are private by default, and no command may produce a public one. Keep outside vocabulary, identifiers and shapes out of private events, and private detail out of public ones. A translation does one job: follow-up work on a captured fact belongs in an `Automation` slice (`cratis-screenplay-model-automation`).
 
-Names in the examples are illustrative.
+Example names are illustrative.
 
 ## Choose the form
 
@@ -54,7 +54,7 @@ module Rentals
     slice Translate ImportStations
       direction inbound
       event StationListed
-        name String
+        name     String
         capacity Int
       event StationClosed
         closedAt DateTime
@@ -70,7 +70,7 @@ module Rentals
             "stengt" => closed
         append StationListed
           when added
-            name = $.name
+            name     = $.name
             capacity = $.capacity
         append StationClosed
           when status from "open" to "closed"
@@ -78,37 +78,37 @@ module Rentals
       specification ListingANewStation
         when capture CityStations
           stationId = "station-7"
-          name = "Harbour"
-          capacity = 20
-          state = "aktiv"
+          name      = "Harbour"
+          capacity  = 20
+          state     = "aktiv"
         then StationListed
           for "station-7"
-          name = "Harbour"
+          name     = "Harbour"
           capacity = 20
       specification SeeingTheSameStationAgain
         given capture CityStations
           stationId = "station-7"
-          name = "Harbour"
-          capacity = 20
-          state = "aktiv"
+          name      = "Harbour"
+          capacity  = 20
+          state     = "aktiv"
         when capture CityStations
           stationId = "station-7"
-          name = "Harbour"
-          capacity = 20
-          state = "aktiv"
+          name      = "Harbour"
+          capacity  = 20
+          state     = "aktiv"
         then no events
       specification ClosingAStation
         given clock "2026-03-01T08:00:00Z"
         given capture CityStations
           stationId = "station-7"
-          name = "Harbour"
-          capacity = 20
-          state = "aktiv"
+          name      = "Harbour"
+          capacity  = 20
+          state     = "aktiv"
         when capture CityStations
           stationId = "station-7"
-          name = "Harbour"
-          capacity = 20
-          state = "stengt"
+          name      = "Harbour"
+          capacity  = 20
+          state     = "stengt"
         then StationClosed
           for "station-7"
           closedAt = "2026-03-01T08:00:00Z"

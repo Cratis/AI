@@ -26,10 +26,10 @@ A `readmodel` is the shape a consumer reads, declared in a `StateView` slice. De
 
 ```play excerpt
 readmodel DeskRow
-  deskId DeskId key
-  floor Int
+  deskId   DeskId key
+  floor    Int
   bookedBy String optional
-  tags String[]
+  tags     String[]
 ```
 
 | Member | Purpose |

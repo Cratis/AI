@@ -1,6 +1,6 @@
 ---
 name: cratis-environments-and-secrets
-description: Use when running cratis env or cratis config - creating or targeting a named project environment, storing, reading or rotating any environment setting or secret (Screenplay keys included, also from deploy scripts and CI), choosing a secrets provider, checking required keys before cratis run, or fixing a workflow that passed a secret as an argument or revealed it with --show-secret. Also before inspecting a live cluster, pod, deployment or CI log during diagnosis, to choose commands that print targeted fields rather than environment or secret values. Not for Chronicle server contexts or event-store selection; use cratis-chronicle-cli-operations instead.
+description: Use when running cratis env or cratis config - creating or targeting a named project environment, storing, reading or rotating any environment setting or secret (Screenplay keys included, also from deploy scripts and CI), choosing a secrets provider, checking required keys before cratis run, or fixing a workflow that passed a secret as an argument or revealed it with --show-secret. Also before inspecting a live cluster, pod, deployment or CI log during diagnosis, to choose commands that print targeted fields rather than environment or secret values. Not for Chronicle server contexts or event-store selection; use cratis-chronicle-cli-operations instead. Not for a Screenplay rehearsal inside production (use cratis-screenplay-availability).
 license: MIT
 ---
 
@@ -20,19 +20,21 @@ license: MIT
 
 ## How environments work
 
-A Screenplay model stays the same across deployments. Its settings and secrets vary by
+The Screenplay model stays the same across deployments. Settings and secrets vary by
 **named environment**: one `.cratis/environments/<name>.yaml` file beside the model.
 
-- **Entries.** Each key holds a plain value, a `secure:` value (encrypted by the passphrase
-  provider, safe to commit) or a `ref:` (the value lives in a vault; the file holds only the
-  reference). These protect storage, not runtime delivery. File shape and vault naming:
-  [environment file](references/environment-file.md).
+- **Entries.** Values are plain, `secure:` (passphrase-encrypted, safe to commit) or `ref:` (vault
+  reference, not the secret). These protect storage, not runtime delivery.
+  See [file shape and vault naming](references/environment-file.md).
 - **Project root.** Discovery walks up to the nearest `.cratis` folder (ignoring the one in the
   home folder), then the nearest Git root, then falls back to the starting folder. Environment
   commands and host-side extension registry lookup start from the current directory; `cratis run`
   resolves runtime values starting from the model's folder. Use the same project for both.
 - **Names** are 1-64 characters: ASCII letters, digits, `.`, `_` and `-`, starting with a letter
   or digit, without `..`.
+- **Not a rehearsal.** An environment configures one deployment. A Screenplay `rehearsal` is a
+  stage a request selects inside production; declare it and its setting values in the model,
+  not with `env init`.
 - **The environment in effect**, in order of precedence: explicit `--environment` (`-e` where
   supported), `CRATIS_ENVIRONMENT`, the user's selection in `.cratis/local/selected-environment`,
   then `development`. The selection is per user; `env select` cannot override the variable.
@@ -262,6 +264,7 @@ is missing in the environment file reference.
 
 - Chronicle server contexts and operations: `cratis-chronicle-cli-operations`.
 - Declaring `authentication` and `onboarding` in the model: `cratis-screenplay-authentication-and-onboarding`.
-- Declaring `secret`, `setting` and `activation` lines, and restoring extensions: `cratis-screenplay-author-extension`.
+- Model `secret`, `setting` (including `setting … in <Rehearsal>`) and `activation` lines, or extension restore: `cratis-screenplay-author-extension`.
+- Declaring a rehearsal: `cratis-screenplay-availability`.
 - Proving a deployed host's Chronicle binding: `cratis-platform-configure-environment`.
 - Running onboarding in a cluster: `cratis-onboarding-runtime`.
