@@ -46,7 +46,7 @@ try {
 
 ## Result and Catch
 
-Sealed outcome types in `io.cratis.fundamentals.monads`. Return one where failure is an expected outcome the caller must handle; throw for everything else.
+Sealed outcome types in `io.cratis.fundamentals.monads`, added in `io.cratis:fundamentals` 0.9.0. Arc 7.20 and Chronicle 7.19 expose 0.8.0, so declare `io.cratis:fundamentals:0.9.0` yourself to use them. Return one where failure is an expected outcome the caller must handle; throw for everything else.
 
 | Type | Success carries | Failure carries | Factories |
 | --- | --- | --- | --- |
@@ -77,7 +77,7 @@ String message = parseQuantity("12").match(value -> "Quantity " + value, error -
 - `rethrowError()` declares `throws Exception`.
 - A payload is never `null`; passing `null` throws `NullPointerException`. For an optional value use `java.util.Optional<T>`; there is no option type.
 - The `Catch` types hold an `Exception`, never a JVM `Error`.
-- When the error type of a `CatchWithError` is itself an exception class, build the case directly with `CatchWithError.Failure(error)`, because `failed(exception)` records it as caught.
+- When the error type of a `CatchWithError` is itself an exception class, build the case directly with `new CatchWithError.Failure<>(error)`, because `failed(exception)` records it as caught.
 - Nothing converts between the types implicitly.
 
 ## Name casing
