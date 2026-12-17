@@ -98,7 +98,7 @@ module Parking
 
 ## Check it
 
-Run `screenplay format <folder>` instead of aligning columns by hand; it only changes whitespace. From the model root, run `screenplay <folder>`; expect `0 error(s)`. Add the interaction to fix `PLAY0533` (no issuer). Check read-model [field origins](references/field-origins.md). Specify outcomes with `cratis-screenplay-specify-outcome`, run `screenplay specs <folder>`, and interpret verdicts with `cratis-screenplay-accept-model`.
+Run `screenplay format <folder>` instead of aligning columns by hand; it only changes whitespace. From the model root, run `screenplay <folder>`; expect `0 error(s)`. Fix `PLAY0533` (no issuer) with the screen action, hook or reaction that issues it. Check read-model [field origins](references/field-origins.md). Specify outcomes with `cratis-screenplay-specify-outcome`, run `screenplay specs <folder>`, and interpret verdicts with `cratis-screenplay-accept-model`.
 
 ## Capability catalog
 

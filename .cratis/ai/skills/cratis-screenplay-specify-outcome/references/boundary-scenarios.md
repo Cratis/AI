@@ -70,7 +70,7 @@ specification AtTheNoticeEdge
     id = "n"
     startsAt = "2026-03-10T12:30:00Z"
     minimumNotice = 30
-  then Scheduled
+  then AppointmentScheduled
     for "n"
 ```
 
