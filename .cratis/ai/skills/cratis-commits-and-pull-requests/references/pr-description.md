@@ -21,10 +21,8 @@ Use the repository's pull request template and say what a consumer gets: short, 
 
 Policy can check a body without publishing it. For a single-PR release, `cratis/release-action` uses the body after stripping closed comments outside code. If no notes remain, GitHub generates them. Batched releases can combine several descriptions rather than publish any one verbatim.
 
-- Optionally open with a summary: either a short `## Summary` section of prose or one lead paragraph without a heading, not both.
-- Then only these sections, in this order, each at most once and only when it has bullets: `## Added`, `## Changed`, `## Fixed`, `## Removed`, `## Security`, `## Deprecated`.
-- A section holds bullets. Prose alone, a code example alone, or a filler bullet (`None`, `N/A`, `Nothing`) is not a change list. `###` sub-headings may group bullets inside a section.
-- At least one section with a real bullet, unless the label is `no-release`; a `no-release` body may be a summary only.
+Follow [the pull request contract](pr-contract.md) for the summary, section order and required change bullets.
+
 - Write each bullet as the change a consumer observes. Include the migration step for a breaking change.
 - Closed HTML comments are removed before publishing, so a template hint left in a comment is harmless. A body that is only a comment counts as no notes, and an unclosed comment is rejected, because it would be published as written.
 
@@ -33,7 +31,7 @@ Policy can check a body without publishing it. For a single-PR release, `cratis/
 Keep reviewer information out of the release notes. Post it immediately in a pull request comment (`gh pr comment <n> --body-file <file>`), even for `no-release`. Policy catches common forms, not all editorial violations:
 
 - Verification, test plans and results: `Tested:`, `Checks:`, "CI green", gate or tier results.
-- Review status and provenance: `Review: approved`, who or which model reviewed or wrote it, `Co-Authored-By:` lines, tool attribution footers, prompt transcripts.
+- Review status and provenance: `Review: approved`, who or which model reviewed or wrote it, `Co-Authored-By:` lines, tool attribution footers, prompt transcripts. The only sanctioned attribution is the hidden agent-trace marker described in the skill.
 - Delivery mechanics: `Draft:`, "Stacked on #n", merge or deploy ordering.
 - Claims not yet true: "not yet verified", planned follow-ups, template placeholders.
 - A narrative of the work: what was tried, renamed files, internal refactors with no consumer effect.
@@ -55,7 +53,7 @@ Release notes are read off-repository, so a relative link breaks.
 
 ## Issue references
 
-Put `(#n)` at the end of the bullet that fully delivers a verified issue you are authorized to close. Never use the pull request's own number. This placement is policy, not a safety property of the release parser: it can recognize `(#n)` elsewhere in published prose as well.
+[The pull request contract](pr-contract.md) defines the issue-reference rules; the table shows their effect.
 
 | Written | Effect |
 | --- | --- |
@@ -67,7 +65,7 @@ Put `(#n)` at the end of the bullet that fully delivers a verified issue you are
 | `… (Cratis/Repo#12)` | Names another repository, closes nothing here |
 | `(#12)` in the summary, a heading or mid-bullet | Policy violation; move it to the end of the delivering bullet |
 | `(#12)` inside an HTML comment | Policy violation; a stripped comment does not close an issue |
-| `Closes #12`, `Fixes <url>`, `Refs #12`, also in bold or a link | Policy violation; do not use closing or linking keywords |
+| A closing or linking keyword before a number or issue URL | Policy violation; see the contract's keyword list |
 
 Policy allows only more references, closing emphasis, sentence punctuation and `<br>` (including self-closing forms) after the trailing marker. Omit it when there is no issue. The release action attempts to close open issues in the same repository after creating the release, only if `close-resolved-issues` is enabled and the token can write issues. It skips already closed issues and pull requests. Closure failures warn without failing publication; confirm the actual issue state separately.
 
@@ -100,7 +98,7 @@ node .cratis/ai/hooks/scripts/cratis-check-pr.mjs --body-file <pr-body> --pr 123
 | `--repo <owner/name>` | Another repository than the checkout's |
 | `--strict` | Fail on warnings, including drift and fallback rules; use before submitting |
 
-The local checker is a partial preflight, not the hosted policy job. It enforces intent locally and runs notes and drift without forwarding the caller's agent-author settings. Exit `0` means preflight passed; `1` means it failed. If rule fetch fails, a floating ref can use the bundled rules; a fixed ref normally needs its own valid cache. Exit `3` means **unchecked** because there were no usable rules. Do not claim a pass; retry when rules are available.
+The local checker is a partial preflight, not the hosted policy job. It enforces intent locally and runs notes and drift. It forwards the policy caller's literal `agent-authors` and `require-agent-trace` inputs. With a policy that supports agent traces, a listed author without a valid trace triggers a warning, or a failure when a trace is required, as in the hosted job. A missing-trace warning alone does not block a `no-release` body. Exit `0` means preflight passed; `1` means it failed. If rule fetch fails, a floating ref can use the bundled rules; a fixed ref normally needs its own valid cache. Exit `3` means **unchecked** because there were no usable rules. Do not claim a pass; retry when rules are available.
 
 In a Cratis repository with a recognized policy caller, the shell guard applies that partial preflight to `gh pr create` and `gh pr edit`:
 

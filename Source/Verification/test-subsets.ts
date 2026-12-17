@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const subsets: Record<string, string[]> = {
     hooks: ['guard-pr-body', 'guard-pr-body-hook', 'guard-pr-body-policy', 'guard-secrets', 'guard-routine-corpus', 'guard-store-mutations', 'guard-writes', 'guard-protected-paths', 'guard-shell-writes', 'guard-shell-writes-reads', 'guard-shell-writes-probes', 'guard-shell-writes-destructive', 'guard-shell-writes-repair', 'hook-wiring', 'codex-hooks', 'pi-hook-corpus-selection', 'pi-mcp-bridge', 'pi-quality-gate', 'pi-quality-gate-lifecycle', 'pi-quality-gate-bounded', 'pi-quality-gate-fingerprint', 'quality-gates', 'spec-runner', 'cleanup-worktrees', 'check-pr-callers', 'hook-pipefail-grep'],
     adapters: ['harness-setup', 'harness-loading', 'pi-plugin', 'plugin-manifest', 'pi-mcp-configuration', 'pi-mcp-servers', 'pi-mcp-transport', 'mcp-servers'],
-    corpus: ['verify', 'skill-structure', 'skill-paths', 'skill-references', 'fix-language-routes', 'profile-applicability', 'lean-profile', 'screenplay-tool', 'model-only-route', 'application-route', 'screenplay-examples', 'autonomy-default']
+    corpus: ['verify', 'skill-structure', 'skill-paths', 'skill-references', 'fix-language-routes', 'profile-applicability', 'lean-profile', 'screenplay-tool', 'model-only-route', 'application-route', 'screenplay-examples', 'autonomy-default', 'pr-contract']
 };
 
 /** Spec files that may be absent on a branch; they are skipped when missing. */
@@ -25,8 +25,10 @@ export type Mapping = { pattern: RegExp; subsets: string[]; specs?: string[] };
  * (verified by grepping the specs for the path); unmapped paths need the full suite unless unread.
  */
 export const mappings: Mapping[] = [
+    // The PR contract spec reads the checker's release labels.
+    { pattern: /^\.cratis\/ai\/hooks\/scripts\/cratis-check-pr\.mjs$/, subsets: ['hooks'], specs: ['pr-contract.spec.ts'] },
     // Read only by guard-*, codex-hooks, hook-wiring, cleanup-worktrees specs, all in `hooks`.
-    { pattern: /^\.cratis\/ai\/hooks\/scripts\/(cratis-guard-(writes|shell-writes|secrets|pr-body|store-mutations)\.sh|cratis-check-pr\.mjs|cratis-store-mutations\.json|cratis-cleanup-worktrees\.sh)$/, subsets: ['hooks'] },
+    { pattern: /^\.cratis\/ai\/hooks\/scripts\/(cratis-guard-(writes|shell-writes|secrets|pr-body|store-mutations)\.sh|cratis-store-mutations\.json|cratis-cleanup-worktrees\.sh)$/, subsets: ['hooks'] },
     // Imported only by harness-loading and harness-setup specs, all in `adapters`.
     { pattern: /^Source\/Harness\.Setup\/[^/]+\.ts$/, subsets: ['adapters'] },
     { pattern: /^\.cratis\/ai\/skills\/[^/]+\/(SKILL\.md|references\/[^/]+\.md)$/, subsets: ['corpus', 'adapters'] },
