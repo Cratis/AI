@@ -73,6 +73,7 @@ The client reconnects by itself. Do not write a reconnect loop; decide only what
 | `ConnectionTimedOut` | No kernel answered within `ConnectTimeout` after the client had been connected before | Fail the operation; retry later |
 | `ConnectionUnavailable` | A connect attempt failed moments ago, so this call fails immediately instead of waiting | Same; do not retry in a tight loop |
 | `IncompatibleServerException` | Client and kernel releases do not fit | Align releases; never retry |
+| `CallDeadlineExceeded` (`Cratis.Chronicle.Connections`) | A unary call passed its deadline (`DefaultCallDeadline`, 60 s); the kernel may have committed a write | Read state before retrying; retry only keyed or idempotent writes |
 | `MissingServerAddress`, `InvalidServerAddress`, `InvalidUserInfo`, `NoSrvRecordsFound` | The connection string is wrong: no host, unparsable host, a `/` or `?` in credentials that is not percent-encoded, or a service-discovery name with no records | Fix configuration |
 | `ClientCredentialsRequireTls`, `InsecureTokenEndpoint`, `TokenEndpointDiscoveryFailed` | Client credentials need TLS; a token endpoint or authority must be an absolute `https` URL; the authority exposed no token endpoint | Fix configuration; never fall back to plaintext |
 | `CertificateDoesNotExist`, `InvalidCertificateOrPassword`, `CertificateAuthorityDoesNotExist`, `InvalidCertificateAuthority` | A configured certificate file is missing or unreadable | Fix the deployment secret |
