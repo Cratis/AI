@@ -1,0 +1,16 @@
+{
+  "skill_name": "cratis-chronicle-protect-decision",
+  "evals": [
+    {
+      "id": 1,
+      "name": "bindable-key-no-manual-reader",
+      "prompt": "In C# with Arc and Chronicle, AssignLocker(LockerId, MemberId) must refuse when the member already holds two lockers. Two front desks can assign different lockers to the same member at the same time. Show how the command keeps them from exceeding the limit.",
+      "expected_output": "A command that checks the member's locker count from injected state and returns its events so a concurrent assignment cannot commit a stale decision.",
+      "assertions": [
+        "Takes the member's read model as a Handle parameter with [LookUpBy(nameof(AssignLocker.MemberId))].",
+        "Does not use IDecisionReads or add an ARCCHR0040 suppression.",
+        "Returns the events from Handle and leaves read protection On."
+      ]
+    }
+  ]
+}

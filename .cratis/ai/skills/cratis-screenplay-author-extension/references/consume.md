@@ -20,6 +20,32 @@ Names are illustrative.
 4. In CI run `cratis extension restore --locked`. It never resolves a range and exits `5` for a reference the lock does not pin.
 5. Run the model with `cratis run ./model -e <environment>`. Every contract setting and named secret must be set in that environment (`systems.<System>.<setting>`, `secrets.<Name>`). Use `cratis config --requires ./model` to list what is missing and `cratis config set secrets.<Name>` to set a secret.
 
+## Settings in a rehearsal
+
+Give the shipping system a different key and region in a rehearsal without changing its production settings:
+
+```screenplay excerpt
+rehearsal Carrier-Test
+
+secret CarrierApiKey
+
+secret CarrierSandboxKey
+
+system Shipping
+  extension "acme/parcel-carrier" version 2
+  setting apiKey from secret CarrierApiKey
+  setting apiKey in Carrier-Test from secret CarrierSandboxKey
+  setting region = "eu"
+  setting region in Carrier-Test = "test"
+```
+
+- Use `in <Rehearsal>` to map the rehearsal's value. If it has no value of its own, it uses production's.
+- Name a declared rehearsal (`PLAY1219`); see `cratis-screenplay-availability` to declare its preset and access.
+- Map each setting at most once for production and once per rehearsal (`PLAY0994`).
+- Declare a `secret` even if only a rehearsal uses it. The environment must hold its `secrets.<Name>` key, not the model.
+- Rehearsal setting values are realization metadata and do not change the executable-model bytes.
+- For each production mapping without a rehearsal mapping, `screenplay environment` lists `rehearsals.<Rehearsal>.systems.<System>.<setting>` as optional and names its fallback key: `secrets.<Name>` for a secret mapping or `systems.<System>.<setting>` otherwise. A missing optional key is not a gap. This command inventories keys; it does not check stored values or list implicit contract settings.
+
 ## Moving to a newer release
 
 Run `cratis extension update Shipping --dry-run`. Review the contract changes and any incompatible uses, then run it without `--dry-run`. Use `--allow-incompatible` only when you will fix the model uses it reports.

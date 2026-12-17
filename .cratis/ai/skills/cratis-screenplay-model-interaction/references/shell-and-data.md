@@ -28,7 +28,7 @@ layout Workbench
   main page routed primary
   content
   outlet sidebar of navigation in nav
-    logo image "/assets/logo.svg" title "Facilities"
+    logo image "https://example.com/logo.svg" title "Facilities"
     default home title "Home" target Facilities
   outlet topActions of actions in header
     default help title "Help" runs refresh
@@ -116,6 +116,8 @@ module Facilities
         table WorkOrder
           column location label "Location"
 ```
+
+To ship the logo with the model, use `/assets/logo.svg` and put `logo.svg` in `<model root>/assets/` or the host warns `PLAY1231`; Studio previews show only `data:` logos.
 
 - A layout or template lists outlet items as `default <id> …`. A refinement (`outlet <name> extends`) or a `contribute to` uses the item keyword (`button`, `group`, `filter`, `tab`, `stat`, `item`).
 - Give every template a `category` (`PLAY0720`). A root template needs a `content` slot. A stat reads a single-result query. A button's slice needs a screen when its command takes input.

@@ -43,6 +43,76 @@ test('a repository with only the combined policy caller is opted in and runs its
     } finally { f.cleanup(); }
 });
 
+test('the checker forwards literal agent-trace inputs from the policy caller and nothing from the shell', () => {
+    const f = fixture();
+    try {
+        writeFileSync(f.downloaded, `jobs:
+  verify:
+    run: |
+      node - <<'JS'
+      // cratis:program release-notes
+      console.log('authors=' + JSON.stringify(process.env.AGENT_AUTHORS) + ' require=' + process.env.REQUIRE_AGENT_TRACE);
+      JS
+      node - <<'JS'
+      // cratis:program release-notes-drift
+      JS
+`);
+        const cases = [
+            {
+                caller: policyCaller('1'.repeat(40)).replace('  policy:\n', '  policy:\n\n')
+                    + '      agent-authors: |\n        bot-one\n        bot-two\n      require-agent-trace: true\n',
+                authors: 'bot-one\nbot-two', required: 'true',
+            },
+            {
+                caller: policyCaller('2'.repeat(40))
+                    + "      agent-authors: bot-one, bot-two # agents\n      require-agent-trace: 'false'\n",
+                authors: 'bot-one, bot-two', required: '',
+            },
+            {
+                caller: policyCaller('3'.repeat(40)) + '      agent-authors: ${{ vars.AGENTS }}\n',
+                authors: '', required: '',
+            },
+            {
+                caller: policyCaller('4'.repeat(40)).split('    with:\n')[0]
+                    + '  other:\n    uses: Example/Other/.github/workflows/check.yml@main\n    with:\n      agent-authors: other-bot\n',
+                authors: '', required: '',
+            },
+        ];
+        for (const { caller, authors, required } of cases) {
+            writeFileSync(join(f.callers, 'release.yml'), caller);
+            const result = f.run(['--body-file', f.body, '--label', 'patch'], { AGENT_AUTHORS: 'from-shell', REQUIRE_AGENT_TRACE: 'true' });
+            assert.equal(result.status, 0, result.stderr);
+            assert.equal(result.stdout, `authors=${JSON.stringify(authors)} require=${required}\n`);
+        }
+    } finally { f.cleanup(); }
+});
+
+test('a missing-agent-trace warning does not block a no-release body; other release-note warnings still do', () => {
+    const f = fixture();
+    try {
+        writeFileSync(join(f.callers, 'release.yml'), policyCaller('5'.repeat(40)));
+        writeFileSync(f.downloaded, `jobs:
+  verify:
+    run: |
+      node - <<'JS'
+      // cratis:program release-notes
+      if (process.env.PR_BODY.includes('missing-trace')) console.log('::warning title=Release notes%3A Missing agent trace::x');
+      if (process.env.PR_BODY.includes('other-rule')) console.log('::warning title=Release notes%3A Other rule::x');
+      JS
+      node - <<'JS'
+      // cratis:program release-notes-drift
+      JS
+`);
+        const args = ['--body-file', f.body, '--label', 'no-release'];
+        writeFileSync(f.body, 'missing-trace');
+        const result = f.run(args);
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(f.run([...args, '--strict']).status, 1);
+        writeFileSync(f.body, 'other-rule');
+        assert.equal(f.run(args).status, 1);
+    } finally { f.cleanup(); }
+});
+
 test('a policy caller takes precedence over legacy callers, and legacy callers alone still fetch verify-release-notes', () => {
     const f = fixture();
     try {

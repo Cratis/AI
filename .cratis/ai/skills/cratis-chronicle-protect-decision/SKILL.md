@@ -29,8 +29,8 @@ A stored or up-to-date view, a validator over such a view, a reactor, and a posi
 ## Default: let the command owner commit the read and the write together
 
 1. Identify every fact the rule uses. For a bay assignment, key the occupancy model by bay and include both assignment and release events. If the rule also limits assignments per carrier, guard that carrier's history too. All writers must route those facts consistently.
-2. In the command owner's unit of work, acquire the admitted decision model for each key. Reject a busy bay as a business refusal. A missing instance for a valid key can mean the bay is free; retain its guard. Failure to acquire the read is **not** evidence of absence.
-3. Stage the resulting events in the same unit, store, namespace and sequence. Let the owner commit once and inspect its result before reporting success. If enrollment is unavailable, use an explicit scope only if it covers the entire decision; otherwise send the intent to a service that can both decide and commit.
+2. In the command owner's unit of work, acquire the admitted decision model for each key. Use the SDK's command binding when it can express the key; see the language reference. Reject a busy bay as a business refusal. A missing instance for a valid key can mean the bay is free; retain its guard. Failure to acquire the read is **not** evidence of absence.
+3. Stage the resulting events in the same unit, store, namespace and sequence. Let the owner commit once and inspect its result before reporting success.
 4. Test with two independent writers: pause after the first reads a free bay, let the second claim it, then resume. Expect a conflict and no event from the first. On confirmed conflict, start a new decision and evaluate the new state; resolve an unknown commit outcome before retrying.
 
 ## Capability catalog
@@ -48,6 +48,8 @@ A stored or up-to-date view, a validator over such a view, a reactor, and a posi
 - **Admission and runtime refusals** distinguish unsafe keys, unsupported shapes, definition disagreement, unsupported delivery or incomplete folds from a racing write. Fix the cause rather than falling back to a stored view.
 
 ### Expressing the append predicate explicitly
+
+Choose an explicit scope instead of enrolled reads only when enrollment is unavailable and the scope covers the entire decision; if none covers it, send the intent to a service that can both decide and commit.
 
 - **Observed position** rejects matching events later than the boundary used by the decision. It is an upper bound, not a count or an equality assertion. Never substitute a fresh tail sampled after deciding.
 - **No matching event** asserts absence for a first write. Neither position zero nor disabling the check expresses absence.
