@@ -110,6 +110,6 @@ The same rules apply to read models and reducer state.
 
 - Event-member subject derivation on append: supply `subject` explicitly. Static tags, named pairs, scope/enricher and audience tagging: supply plain tags for classification; implement authorization separately. Payload information providers: construct the complete payload before append.
 - Ordinary keyed append, prepared single/batch writes and server content verification: reconcile an uncertain write by reading the original history; do not blindly retry.
-- Automatic request-bound commit or waiting for delivery on the result: commit before writing the response; check observer progress independently.
+- Waiting for delivery on the result: check observer progress independently. The Spring starter's request filter (`cratis.chronicle.unit-of-work.enabled`, on by default) commits each request's unit after the handler returns unless it is already completed; when the response promises persistence, commit the current unit yourself before writing it.
 - Revision, expected-tail closure, closure queries and manual reopening: append a correcting fact or use the owning administration service for closure management.
 - Metadata-only, erased-property, paged/latest and route-filtered browsing: narrow by source/type where possible, inspect returned contexts, or use a purpose-built read model. Routed startup seed entries: use ordinary import if preserving original routes is essential.
