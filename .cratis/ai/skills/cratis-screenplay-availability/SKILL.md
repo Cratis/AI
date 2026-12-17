@@ -1,6 +1,6 @@
 ---
 name: cratis-screenplay-availability
-description: Use when a Screenplay part (module, feature, slice, command, query, screen or screen element) is offered only to some tenants, users or system callers, such as a commercial package, a staged rollout, a preview or an incident switch, or when a gate or attached code needs a request-scoped value through `provide`. Not for deciding who may act (policy and authorize, see `cratis-screenplay-model-interaction`), validating command input, or wiring a hand-written Arc host (see `cratis-arc-host-application`).
+description: Use when a Screenplay part (module, feature, slice, command, query, screen or screen element) is offered only to some tenants, users or system callers, such as a commercial package, a staged rollout, a preview or an incident switch, when a gate or attached code needs a request-scoped value through `provide`, or when declaring a `rehearsal` inside production with its own preset, settings and access. Not for deciding who may act (policy and authorize, see `cratis-screenplay-model-interaction`), validating command input, or wiring a hand-written Arc host (see `cratis-arc-host-application`).
 license: MIT
 ---
 
@@ -17,7 +17,7 @@ license: MIT
 
 ## What availability is
 
-Availability decides whether a part of the application is there at all for the caller's tenant, user or system. Authorization (`policy` and `authorize`) decides who may use a part that is there. A command rule validates input. A model expresses availability with three declarations:
+Availability decides whether a part is offered to the caller's tenant, user or system. Authorization (`policy` and `authorize`) decides who may use an offered part. Command rules validate input. Model availability with:
 
 - An `audience` is a named group. The model declares that it exists, never who is in it. Operators grant membership to tenants, users and the system at runtime, so nothing ships as an accidental entitlement.
 - An `availability` is a named, reusable rule.
@@ -31,6 +31,7 @@ Availability decides whether a part of the application is there at all for the c
 | The offer depends on a request value (region, state of a record) | `provide` + `available when` |
 | Apply one rule to several parts, or mix audiences with a condition | `availability` block + `available with` |
 | Close a part while a closing audience is granted | `available for Plus and not Incident` |
+| Try parts together inside production for callers who select it | `rehearsal` with `grants`/`suspends` (see [Rehearsals](references/rehearsals.md)) |
 | Decide who may act (role, group, claim, ownership) | `policy` + `authorize`, never availability |
 | Switch a part off now for a tenant, a user or the system | An operator suspension at runtime. The model declares nothing. |
 | Tenant commercial modules that Box Office already enforces | Keep them in Box Office. Read one as a `from host` value only if a gate needs it. |
@@ -190,5 +191,5 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 
 - [Runtime ownership](references/runtime-ownership.md): read it to learn who enforces what, the refusal results a host returns, how screens and elements render, how an operator suspends a part, how to inspect and override availability while developing, and why Stage refuses a gate or provided value.
 - [Complete example](references/complete-example.md): read it to combine a shared availability with a provided value, write grouped gates and persona audiences, or gate on the fields of a record.
-- [Rehearsal access](references/rehearsal-access.md): read it to declare or review who may select a `rehearsal` and override availability in it (`available`, `authorize`, `overrides`, PLAY1221-PLAY1223, ESM v77).
+- [Rehearsals](references/rehearsals.md): declare a `rehearsal`, its preset (`grants`, `suspends`), settings and who may select it. Review PLAY1213–PLAY1223.
 - [Review checks](references/review-checks.md): read it to review a model that uses `audience`, `availability`, `available` or `provide`, including the diagnostic index with repairs.
