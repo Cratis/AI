@@ -320,13 +320,17 @@ folder interactively, or use `--trust-folder` for one prompt-mode session. No se
 hook approval was observed. The same version accepted an unknown top-level key, but
 the managed hook file intentionally omits the ownership marker.
 
-The adapter checks `bash` (Copilot CLI) and recognizes `run_in_terminal` (not yet
-verified in VS Code). It accepts `toolName`/`toolArgs` or `tool_name`/`tool_input`,
-including arguments encoded as a JSON string. Shell calls need a command and an
-absolute, existing working directory. Other tools, such as `view`, pass without
-starting the guards. A `powershell` or `pwsh` tool call that reaches the adapter is
-denied; the hook has no Windows `powershell` entry, so these guards are not enforced
-on Windows/PowerShell hosts.
+Tool names are matched case-insensitively. The adapter checks `bash` (Copilot CLI)
+and recognizes `run_in_terminal` (not yet verified in VS Code). It accepts
+`toolName`/`toolArgs` or `tool_name`/`tool_input`, including arguments encoded as a
+JSON string. Shell calls need a command and an absolute, existing working directory.
+
+The adapter denies `write_bash` and `write_powershell` because interactive shell
+input cannot be reliably checked as a standalone command. It also denies `powershell`,
+`pwsh`, and unrecognized tool names containing `bash`, `shell`, `pwsh`, `terminal`,
+`exec`, or `command`. `read_bash`, `list_bash`, `stop_bash`, and non-shell tools such
+as `view` pass without starting the guards. The hook has no Windows `powershell`
+entry, so these guards are not enforced on Windows/PowerShell hosts.
 
 The bridge runs the store-mutation, secrets, PR-body and shell-write guards without
 executing the pending command. Malformed shell input and guard errors fail closed:

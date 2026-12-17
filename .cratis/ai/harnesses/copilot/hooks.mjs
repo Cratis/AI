@@ -14,6 +14,14 @@ function deny(reason) {
     return { code: 2, output: { permissionDecision: 'deny', permissionDecisionReason: reason }, reason };
 }
 
+function checkOtherTool(tool) {
+    if (tool === 'powershell' || tool === 'pwsh') return deny('PowerShell commands are not covered by the Cratis shell guards.');
+    if (tool === 'write_bash' || tool === 'write_powershell') return deny('Interactive shell input cannot be checked reliably by the Cratis shell guards.');
+    if (tool === 'read_bash' || tool === 'list_bash' || tool === 'stop_bash') return { code: 0 };
+    if (/bash|shell|pwsh|terminal|exec|command/i.test(tool)) return deny('This shell-like tool is not covered by the Cratis shell guards.');
+    return { code: 0 };
+}
+
 function normalizeShellPayload(payload) {
     try {
         const args = payload.toolArgs ?? payload.tool_input;
@@ -35,10 +43,10 @@ function normalizeShellPayload(payload) {
 export async function copilotGuard(input, { scriptsDirectory = scripts, executable = 'bash', timeoutMs = 10_000, totalBudgetMs = 20_000 } = {}) {
     try {
         const payload = JSON.parse(input);
-        const tool = payload?.toolName ?? payload?.tool_name;
-        if (typeof tool !== 'string' || !tool.trim()) return deny('Malformed Copilot tool-hook payload.');
-        if (tool === 'powershell' || tool === 'pwsh') return deny('PowerShell commands are not covered by the Cratis shell guards.');
-        if (tool !== 'bash' && tool !== 'run_in_terminal') return { code: 0 };
+        const name = payload?.toolName ?? payload?.tool_name;
+        if (typeof name !== 'string' || !name.trim()) return deny('Malformed Copilot tool-hook payload.');
+        const tool = name.toLowerCase();
+        if (tool !== 'bash' && tool !== 'run_in_terminal') return checkOtherTool(tool);
         const canonical = normalizeShellPayload(payload);
         if (!canonical) return deny('Malformed Copilot shell-hook payload.');
         const { denied, context } = await runShellGuards(canonical, { scriptsDirectory, executable, timeoutMs, totalBudgetMs });

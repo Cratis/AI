@@ -67,7 +67,9 @@ test('native Copilot configuration registers one pre-tool command and works from
 const shapes = {
     'CLI object': payload,
     'CLI JSON string': (command: string) => ({ ...payload(command), toolArgs: JSON.stringify({ command }) }),
+    'CLI mixed-case tool': (command: string) => ({ ...payload(command), toolName: 'Bash' }),
     'VS Code snake_case': (command: string) => ({ cwd: root, session_id: 'copilot-test', tool_name: 'run_in_terminal', tool_input: { command } }),
+    'VS Code mixed-case tool': (command: string) => ({ cwd: root, session_id: 'copilot-test', tool_name: 'RUN_IN_TERMINAL', tool_input: { command } }),
 };
 
 for (const [name, makePayload] of Object.entries(shapes)) {
@@ -80,7 +82,7 @@ for (const [name, makePayload] of Object.entries(shapes)) {
     });
 }
 
-for (const toolName of ['view', 'edit']) {
+for (const toolName of ['view', 'edit', 'read_bash', 'LIST_BASH', 'stop_bash']) {
     test(`${toolName} is allowed without running the shell guards`, async t => {
         const f = fixture({ [store]: 'exit 1' });
         t.after(f.cleanup);
@@ -90,7 +92,8 @@ for (const toolName of ['view', 'edit']) {
     });
 }
 
-for (const toolName of ['powershell', 'pwsh']) {
+for (const toolName of ['powershell', 'PowerShell', 'pwsh', 'write_bash', 'Write_Bash', 'write_powershell',
+    'async_bash', 'new_shell', 'manage_Pwsh', 'open_terminal', 'remote_exec', 'run_command']) {
     test(`${toolName} is explicitly denied`, () => {
         const result = native({ ...payload(), toolName });
         denied(result.status, result.stdout, result.stderr);
