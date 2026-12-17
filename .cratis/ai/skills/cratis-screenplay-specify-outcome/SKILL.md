@@ -116,6 +116,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `role "<role>"` under `given caller`: add a role; repeat for more roles.
 - `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values. A `groups` claim satisfies `require group`. `userName "<name>"` (ESM v83): see [view specs](references/view-specs.md).
 - `given caller as <Persona>`: a caller synthesized to satisfy every policy of a declared persona. It has no body.
+- `given identity` with `subject`, `name` or `userName "<text>"` (each at most once, ESM v85): the audit identity that `$identity.id|name|userName` and `$context.causedBy.*` mappings read. It is not a caller and does not authorize; without it those reads stay `Unsupported`, even with a clock.
 - `given clock "<instant>"`: the instant the scenario happens at, in ISO 8601 with `Z` or an offset (`PLAY0461` otherwise). Use it at most once. For a clock offset, a fixed query filter or a tone, pin one passing and one failing boundary.
 - `given time zone "<IANA id>"`: the zone for calendar and `today` conditions and a query's `calendar from $context.<member>`. At most once.
 - `given generated <Command>.<property> = <value>`: pins the next generated value for a command that a reaction invokes. Write one line per invocation, in order.
