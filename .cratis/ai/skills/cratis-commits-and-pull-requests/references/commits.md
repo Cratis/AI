@@ -81,6 +81,8 @@ When a task produces both source fixes and new integration specs, prefer separat
 <imperative summary of what this commit does>
 
 <optional body: why the change was made, context, trade-offs>
+
+<optional trailers, one Key: value per line>
 ```
 
 - **Subject line**: imperative mood, present tense. Start with a verb: `Add`, `Fix`, `Remove`, `Rename`, `Extract`, `Update`, `Support`.
@@ -117,6 +119,23 @@ Add specs for order export with an empty date range
 - `Add files`: says nothing about what or why.
 - `Fix bug and add new feature and update docs`: three unrelated things.
 - `Changed OrderExport.cs`: describes a file, not a behavior.
+
+### Trailers
+
+Agent-authored commits end with `Agent: <provider>/<model>`. Add `Agent-Session: <harness>:<id>` when the harness exposes an opaque session ID; otherwise omit it rather than inventing one. A delegated worker may add `Orchestrator: <harness>:<id>`. `Co-Authored-By:` remains allowed.
+
+Use opaque identifiers for agent attribution: a random session ID or prefix, or a public model ID. Never use local paths, host, user or worktree names, email addresses, URLs, prompt text or credentials as agent attribution values, because commits are public and permanent once pushed.
+
+Keep issue references and closing keywords out of trailers, because keywords in commit messages can close issues at merge. Put the issue reference on the pull request bullet and use the hidden marker's optional `issue=` field for attribution.
+
+```text
+Add CSV export for order reports
+
+Accounting imports orders into a spreadsheet each month.
+
+Agent: example/model-1
+Agent-Session: example-harness:3f9c2a71
+```
 
 ## When to commit
 

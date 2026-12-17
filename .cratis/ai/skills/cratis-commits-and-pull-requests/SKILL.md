@@ -107,6 +107,7 @@ Example names are illustrative.
 - Split test — if reverting the commit would undo two unrelated things, make it two commits; order plumbing, then logic, then specs, then wiring when they separate cleanly.
 - Subject — imperative, present tense, starts with a verb, at most 72 characters, no trailing period; a subject that does not fit means the commit is too large.
 - Body — after a blank line, explains why rather than what; bullets for multi-part changes.
+- Trailers — agent-authored commits end with `Agent:` and, when the harness exposes one, `Agent-Session:` holding opaque ids only; see [references/commits.md](references/commits.md).
 - Never committed — work in progress, code that does not compile, `WIP` or `Fix stuff` subjects, AI work records.
 - Staging — `git add <paths>` for the current unit only, never `git add .` or `-A`; read `git diff --cached` before committing.
 - Verification — check the affected projects and dependencies against the staged inputs; reuse a pass only for unchanged inputs; documentation-only commits run applicable content and link checks.
@@ -123,7 +124,7 @@ Applies where the body is intended as release notes or checked by Cratis policy.
 - Code — fenced and inline code is shown as code and exempt from the keyword, link and issue-reference rules.
 - Links — absolute `https://` links; `#anchor` and `mailto:` links pass; relative paths are rejected because they 404 on the release page.
 - HTML comments — closed comments are stripped before publishing, so template hints in them are harmless; an unclosed comment is rejected; a body that is only a comment has no notes.
-- Agent trace — when the called policy supports it and lists the author, add one trailing `<!-- agent-trace:v1 session=<value> -->` with optional `orchestrator`, `work`, `model` and `issue=Owner/Repo#n` fields (each once, no spaces in values); do not add attribution to visible notes.
+- Agent trace — when the called policy supports it and lists the author, add one trailing `<!-- agent-trace:v1 session=<value> -->` with optional `orchestrator`, `work`, `model` and `issue=Owner/Repo#n` fields (each once, no spaces in values); do not add attribution to visible notes. Values are opaque IDs or public names, never paths, host or user names, URLs or prompt text, because the description is public.
 - Editorial voice — no author-first-person narration, even in summaries and bullets; quoted UI text is allowed. Do not rely on CI to enforce this.
 - Reviewer material — comment immediately after creation, even for `no-release`; never put it in the body.
 
