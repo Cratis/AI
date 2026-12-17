@@ -34,7 +34,7 @@ var authproxy = builder.AddAuthProxy("authproxy")
 - `AddAuthProxy(name, tag)` runs the `cratis/authproxy` container image. `tag` defaults to `latest`; pin a version for anything that is deployed.
 - `"main"` is the service name. `WithBackend` and `WithFrontend` with the same name form one service.
 - Both take an optional `endpointName`, default `"http"`, that selects the endpoint of the target resource.
-- During a local run the AppHost makes the proxy trust the local Aspire ingress. A published deployment declares its own with `WithTrustedProxies`.
+- During a local run, unless `Ingress:Mode` or `Ingress:TrustedProxies` is already set, the AppHost sets `Ingress:Mode` to `TrustAny`, so the proxy trusts forwarded headers from any peer. A published deployment declares its own with `WithTrustedProxies`.
 
 ## Pair the backend
 
