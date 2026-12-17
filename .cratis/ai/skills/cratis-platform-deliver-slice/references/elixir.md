@@ -117,11 +117,17 @@ end
 ```elixir
 defmodule Parking.Permits.Issuing.Active.ActivePermit do
   use Cratis.Chronicle.ReadModels.ReadModel
+
   schema do
     field :id, :string
     field :plate, :string
   end
-  from Parking.Permits.Issuing.Issue.PermitIssued, set: [id: :event_source_id, plate: :plate]
+
+  @impl true
+  def define(projection) do
+    projection
+    |> from(Parking.Permits.Issuing.Issue.PermitIssued, set: [id: :event_source_id, plate: :plate])
+  end
 end
 
 defmodule Parking.Permits.Issuing.Active.ActivePermits do

@@ -61,9 +61,14 @@ Reactors and reducers in this SDK always observe `event-log`; they have no seque
 defmodule Tracking.ParcelStatus do
   use Cratis.Chronicle.ReadModels.ReadModel, event_sequence: "inbox-dispatch"
 
-  defstruct id: nil, station: nil
+  schema do
+    field :id, :string
+    field :station, :string
+  end
 
-  from ParcelCleared, set: [id: :event_source_id, station: :station]
+  @impl true
+  def define(projection),
+    do: projection |> from(ParcelCleared, set: [id: :event_source_id, station: :station])
 end
 ```
 

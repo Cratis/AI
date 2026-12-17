@@ -23,8 +23,13 @@ defmodule Dispatch.OrderContact do
   end
   subject :technician_id
 
-  from Dispatch.ContactAssigned,
-    set: [id: :event_source_id, technician_id: :technician_id, phone: :phone]
+  @impl true
+  def define(projection) do
+    projection
+    |> from(Dispatch.ContactAssigned,
+      set: [id: :event_source_id, technician_id: :technician_id, phone: :phone]
+    )
+  end
 end
 ```
 
