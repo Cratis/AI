@@ -40,6 +40,7 @@ Attributes live in `Cratis.Chronicle.Projections.ModelBound`, except `[NoAutoMap
 | `[FromEvent<TEvent>]` on the type | Create or update the instance from `TEvent`, AutoMapping same-named properties. Repeat per event type. |
 | `[FromEvent<TEvent>(key: nameof(TEvent.Prop))]` | The instance key is an event property, not the event source id. |
 | `[FromEvent<TEvent>(ConstantKey = "summary")]` | Every `TEvent` lands on one shared instance. |
+| `[FromEvent<TEvent>(updateOnly: true)]` | Root only: an event for an instance that does not exist is discarded permanently instead of creating one. |
 | `[FromEvent<TEvent>(parentKey: nameof(TEvent.Prop))]` on a child type | Route an update event to the child under the parent that property names. |
 | `[Key]` on a member | The member that holds the instance key (or the child identity on a child type). |
 
@@ -56,6 +57,7 @@ public record OrderPayment([Key] Guid Id, decimal Amount);
 |---|---|
 | `[SetFrom<TEvent>]` | Set from the event property with the same name. Pass `nameof(TEvent.Other)` when the names differ. |
 | `[SetFrom<TEvent>(SetOnce = true)]` | First value wins; later events leave it. A cleared (null) value can be set again. |
+| `[SetFromTemplate<TEvent>("${FirstName} ${LastName}")]` | A string built from literal text and event values. Also takes `SetOnce`. |
 | `[SetValue<TEvent>(value)]` | Set a constant when `TEvent` occurs. `null` clears. |
 | `[SetFromContext<TEvent>(nameof(EventContext.Occurred))]` | Set from event context (occurred, sequence number, correlation id, caused-by). Without an argument it uses the context property named like the member. The path can end in an ISO date part: `"Occurred.WeekYear"`, `"Occurred.Week"`. Also takes `SetOnce`. |
 | `[SetFromEventSourceId<TEvent>]` | Set from the event source id. Also takes `SetOnce`. |
