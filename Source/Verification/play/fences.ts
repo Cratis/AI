@@ -52,7 +52,7 @@ function codeBlocks(content: string): CodeBlock[] {
                     const code = child as Tokens.Code;
                     const fenceLine = code.raw.split('\n')[0].trim();
                     let index = cursor;
-                    while (index < endLine && !lines[index].replace(containerPrefix, '').startsWith(fenceLine)) index++;
+                    while (index < endLine && lines[index].replace(containerPrefix, '').trim() !== fenceLine) index++;
                     if (index >= endLine) throw new Error('A fenced code block was not found inside the container the lexer reported it in.');
                     const block = describe(code, index + 1);
                     if (block) blocks.push(block);
