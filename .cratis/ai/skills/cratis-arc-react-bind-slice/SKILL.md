@@ -146,7 +146,8 @@ When credentials change, change them first, then `refresh()` the identity (sign-
 
 Availability says, live, whether a part is offered to this tenant or user at all. Use it only when the backend serves it (see Generated metadata and Availability in your language reference).
 
-- `AvailabilityProvider` goes below the host; without it everything is available, with it nothing is until the first decision.
+- Opt in with `<Arc availability>` (or an `AvailabilityProvider` below the host); without it everything is available, with it nothing is until the first decision.
+- For navigation by structure, set the MSBuild property `CratisAvailabilityTree` to a file path; the proxy generator writes an `availability` shape there, and `useAvailability(availability)` returns a typed tree (`tree.Module.Feature.Slice.isAvailable`, `reason`). A level is available when any part below it is.
 - Gate a screen with `RequireAvailable` (`part`, optional `args`, slots `whileLoading`, `unavailable`, `suspended`), a control with `useIsAvailable(part, args?)` (not `isKnown` is pending), and navigation or menus with `useAvailableItems(items, partOf)` (keep both stable). `useAvailability()` gives the decision object.
 
 A part is a generated proxy (class or instance) carrying its part, or a full server name. Arguments scope the question and grant nothing. Nest `RequireAvailable` outside `RequireRole`. It only hides; the server still refuses an unavailable or suspended part.
