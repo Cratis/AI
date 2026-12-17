@@ -117,7 +117,7 @@ See [structure and imports](references/structure-and-imports.md) for file compos
 - `slice <StateChange|StateView|Automation|Translate> <Name>`: one behavior unit.
 - `depends on <Module[.Feature]>`: metadata. `shows event|readmodel <Path>`: draws another slice's declaration here; never redeclare it.
 - `seed ["<name>"]` with `for "<event source id>"` groups: starting facts outside the executable model. `example <Name> : <Command|Event>`: a named value for specifications and screens.
-- Root only: `concept`, `type`, `policy`, `audience`, `availability`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
+- Root only: `concept`, `type`, `policy`, `audience`, `availability`, `rehearsal`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
 - Text: `description "<text>"` or a fenced block, `documentation` with a `markdown` fence; text enforces nothing.
 - `file <repository-relative path>` or a tagged fence: attach code; `file` on a pure declaration only navigates. `implementation` with `hint "<text>"` records intent.
 - `@<name>`: escapes a keyword as a property name.

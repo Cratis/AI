@@ -24,7 +24,7 @@ An extension package contributes a system's abilities, triggers, settings and sc
 - An optional frontend: React or mount components that a screen places; `screenplay` components are templates the renderer draws.
 - Assets (icon, marketplace images) and static HTML placeholders that design tools draw instead of a live component.
 
-A model writes `system <Name>` with `extension "<reference>"`; when bound, the system gets the contract's abilities, and its triggers become `<System>.<Trigger>`. Nothing from the contract is written into the model. Two kinds exist: an `extension` OCI artifact (contract at `/extension/contract.play`, optional backend and frontend) and an npm `package` (frontend components only).
+Bind `system <Name>` with `extension "<reference>"` to get the contract's abilities and triggers (`<System>.<Trigger>`); copy nothing into the model. An `extension` is an OCI artifact (contract at `/extension/contract.play`, optional backend and frontend). An npm `package` provides frontend components only.
 
 Stage loads only what `screenplay.lock` pins and admits it (digest, contract hash, signature, allow-list, requirements). It starts the backend when first needed in the execution tier the deployment configures, checks it against the contract at the handshake, and serves the frontend from the package.
 
@@ -129,7 +129,7 @@ Exact statuses, retries, limits, forwarded headers, refusal codes and telemetry 
 
 - `extension "<reference>" [version <range>]` under `system`: binds the system to a package. No version means latest. `2` means latest 2.x, `2.3` latest 2.3.x, `2.3.1` exact, `"^2.3"` and `"~2.3"` are ranges. A system with an extension declares no abilities of its own (`PLAY1106`).
 - Reference forms: catalog `"owner/name"` (resolves to `ghcr.io/owner/extension-name`), full OCI `"host/repo"` for another registry, and `"npm:@scope/name"` for frontend-only packages.
-- `secret <Name>` (top level, optional `description`) with `setting <name> from secret <Name>`: for every contract secret. `setting <name> = <value>`: a non-secret value the model fixes. An unmapped setting is read from `systems.<System>.<setting>`. Mapping errors are `PLAY0990`–`PLAY0997`.
+- `secret <Name>` (top level, optional `description`) with `setting <name> [in <Rehearsal>] from secret <Name>`: for contract secrets. `setting <name> [in <Rehearsal>] = <value>`: a fixed non-secret value. Without a rehearsal value, use production's (`PLAY1219` for an unknown rehearsal; see [consume](references/consume.md)). Unmapped settings use `systems.<System>.<setting>`. Mapping errors: `PLAY0990`–`PLAY0997`.
 - `activation …` on the system: when one application needs another activation than the package's.
 - `component <System>.<Component> <name>` on a screen places it, with `property` for inputs, `on <signal>` and `with <input> from signal.<value>`, checked as `PLAY1114`–`PLAY1117`. When `<signal>` is a signal the component's contract declares, `on <signal>` runs when the placed component raises it; it never starts an application trigger of the same name, and an application trigger never runs it. Any other name stays an application trigger. An unsupported `ui profile` platform is warning `PLAY1118`.
 - `<System>.<Trigger>` is what a workflow waits for; Stage starts no reactions from a raised trigger.
