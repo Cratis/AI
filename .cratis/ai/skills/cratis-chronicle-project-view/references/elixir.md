@@ -81,7 +81,7 @@ defmodule WorkItemTitleHandler do
 end
 ```
 
-For a declarative projection, keep only the `schema` and `use Cratis.Chronicle.ReadModels.ReadModel` on each model. Move each `define/1` unchanged to its own module beginning with `use Cratis.Chronicle.Projections.Projection, model: BacklogItem` or `model: PullRequestItem`. Do not register both builders for the same model. Both forms accept `variant_of/3` and `enters_on/2,3`; use `enters_on Event, key: :work_item_id` only when the entrant uses that event field rather than the source ID. Register the selected builders and `global_handlers: [WorkItemTitleHandler]` or discover them with `otp_app:`. The shared title mapping must target a field present on both variants.
+For a declarative projection, keep only the `schema` and `use Cratis.Chronicle.ReadModels.ReadModel` on each model. Move each `define/1` unchanged to its own module beginning with `use Cratis.Chronicle.Projections.Projection, model: BacklogItem` or `model: PullRequestItem`. Do not register both builders for the same model. Both forms accept `variant_of/3` and `enters_on/2,3`; use `enters_on(Event, key: :work_item_id)` only when the entrant uses that event field rather than the source ID. Register the selected builders and `global_handlers: [WorkItemTitleHandler]` or discover them with `otp_app:`. The shared title mapping must target a field present on both variants.
 
 `BuildCompleted` is update-only because it isn't an entry event. In ExUnit with a disposable kernel namespace, append it before `PullRequestCreated` and wait for delivery; assert no `PullRequestItem` appears. Append the entry event and a second build with a different status on the same source; assert only the second status is visible on the pull request variant.
 
