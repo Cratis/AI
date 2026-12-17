@@ -564,6 +564,14 @@ function metadata_shape(A, M, n,    k, j, c, mk) {
 }
 function metadata_reader(b) { return b == "ls" || b == "stat" || b == "test" || b == "[" }
 function metadata_literal_word(w, m, translated) { return !translated && !copy_word_expands(w, m) }
+# A pattern anchored by a literal first character other than `-` cannot supply an option.
+# zsh single-alternative groups such as `.(e)nv` stay admitted; a trailing `)` (a zsh glob
+# qualifier, which can run code) and extended-glob operators are not.
+function metadata_anchored(w, m, translated) {
+    if (anchored_copy_pattern(w, m, translated)) return 1
+    if (translated || m !~ /^[uUdDlL]+$/ || w ~ /\)$/) return 0
+    return w ~ /^[a-zA-Z0-9_.\/][][a-zA-Z0-9_.*?,\/(){}-]*$/
+}
 function metadata_test(A, s, n, b,    k) {
     k = s + 1
     if (b == "[") { if (A[n] != "]") return 0; n-- }
@@ -583,7 +591,7 @@ function metadata_options(A, M, X, s, n, b,    k, w, m, ended, flag) {
     for (k = s + 1; k <= n; k++) {
         w = A[k]; m = M[k]
         if (!metadata_literal_word(w, m, X[k])) {
-            if (b == "test" || b == "[" || !anchored_copy_pattern(w, m, X[k])) return 0
+            if (b == "test" || b == "[" || !metadata_anchored(w, m, X[k])) return 0
         }
         if (b == "test" || b == "[" || w !~ /^-./) continue
         if (ended) {

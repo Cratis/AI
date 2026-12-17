@@ -2284,6 +2284,8 @@ test('metadata path patterns cannot supply options, even after an option termina
         [ALLOW, 'ls .env "a"?'],
         [ALLOW, "ls .env '?x'"],
         [BLOCK, 'ls .env ?x'],
+        [ALLOW, 'ls -l .(e)nv'],
+        [BLOCK, 'ls -l .env(N)'],
         [BLOCK, 'ls -- *.env'],
         [BLOCK, 'ls -- .env ""?x'],
         [BLOCK, 'stat .env -- --*'],

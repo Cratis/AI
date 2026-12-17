@@ -562,7 +562,8 @@ The metadata exception is limited to these options and expressions:
   prefixed with `-`), or a comparison using `-ef`, `-nt`, `-ot`, `=`, `==` or `!=`; optional leading `!`.
 
 For `ls` and `stat`, `--` ends literal option parsing but does not make an otherwise option-shaped glob
-safe. Use an anchored operand such as `./?x` instead. The exception does not extend to `file`, `du`, `wc`,
+safe. Use an anchored operand such as `./?x` instead. A pattern whose first character is a literal other
+than `-` (such as the zsh group `.(e)nv`) is anchored; one ending in `)` (a zsh glob qualifier) is not. The exception does not extend to `file`, `du`, `wc`,
 `readlink` or `realpath`; their existing protected-reference checks remain in effect.
 
 Remaining redesign (a command-shape allowlist per tool family, argument-file and dynamic-code handling, a
