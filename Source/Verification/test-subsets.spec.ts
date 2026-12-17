@@ -29,6 +29,7 @@ describe('test subsets', () => {
 
     it('should select a subset only for allowlisted paths', () => {
         assert.deepEqual(affectedSubsets(['.cratis/ai/hooks/scripts/cratis-guard-writes.sh']), { subsets: ['hooks'], specs: [], full: false });
+        assert.deepEqual(affectedSubsets(['.cratis/ai/hooks/scripts/cratis-check-pr.mjs']), { subsets: ['hooks'], specs: ['pr-contract.spec.ts'], full: false });
         assert.deepEqual(affectedSubsets(['Source/Harness.Setup/setup.ts']).subsets, ['adapters']);
         assert.deepEqual(affectedSubsets(['Source/Verification/test-subsets.spec.ts']), { subsets: [], specs: ['test-subsets.spec.ts'], full: false });
     });
