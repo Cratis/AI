@@ -93,7 +93,8 @@ for (const toolName of ['view', 'edit', 'read_bash', 'LIST_BASH', 'stop_bash']) 
 }
 
 for (const toolName of ['powershell', 'PowerShell', 'pwsh', 'write_bash', 'Write_Bash', 'write_powershell',
-    'async_bash', 'new_shell', 'manage_Pwsh', 'open_terminal', 'remote_exec', 'run_command']) {
+    'async_bash', 'new_shell', 'manage_Pwsh', 'open_terminal', 'remote_exec', 'run_command',
+    'sh', 'ZSH', 'cmd', 'run_task', 'create_and_run_task', ' bash', 'shell.bash']) {
     test(`${toolName} is explicitly denied`, () => {
         const result = native({ ...payload(), toolName });
         denied(result.status, result.stdout, result.stderr);

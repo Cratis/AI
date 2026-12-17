@@ -327,9 +327,10 @@ JSON string. Shell calls need a command and an absolute, existing working direct
 
 The adapter denies `write_bash` and `write_powershell` because interactive shell
 input cannot be reliably checked as a standalone command. It also denies `powershell`,
-`pwsh`, and unrecognized tool names containing `bash`, `shell`, `pwsh`, `terminal`,
-`exec`, or `command`. `read_bash`, `list_bash`, `stop_bash`, and non-shell tools such
-as `view` pass without starting the guards. The hook has no Windows `powershell`
+`pwsh`, `sh`, `zsh`, `cmd`, the VS Code task tools `run_task` and
+`create_and_run_task` (tasks can run shell commands), and unrecognized tool names
+containing `bash`, `shell`, `pwsh`, `terminal`, `exec`, or `command`. `read_bash`,
+`list_bash`, `stop_bash`, and non-shell tools such as `view` pass without starting the guards. The hook has no Windows `powershell`
 entry, so these guards are not enforced on Windows/PowerShell hosts.
 
 The bridge runs the store-mutation, secrets, PR-body and shell-write guards without

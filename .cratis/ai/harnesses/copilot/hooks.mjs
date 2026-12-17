@@ -18,7 +18,7 @@ function checkOtherTool(tool) {
     if (tool === 'powershell' || tool === 'pwsh') return deny('PowerShell commands are not covered by the Cratis shell guards.');
     if (tool === 'write_bash' || tool === 'write_powershell') return deny('Interactive shell input cannot be checked reliably by the Cratis shell guards.');
     if (tool === 'read_bash' || tool === 'list_bash' || tool === 'stop_bash') return { code: 0 };
-    if (/bash|shell|pwsh|terminal|exec|command/i.test(tool)) return deny('This shell-like tool is not covered by the Cratis shell guards.');
+    if (['sh', 'zsh', 'cmd', 'run_task', 'create_and_run_task'].includes(tool) || /bash|shell|pwsh|terminal|exec|command/i.test(tool)) return deny('This shell-like tool is not covered by the Cratis shell guards.');
     return { code: 0 };
 }
 
