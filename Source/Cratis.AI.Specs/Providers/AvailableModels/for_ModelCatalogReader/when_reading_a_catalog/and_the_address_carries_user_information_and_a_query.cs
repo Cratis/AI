@@ -14,7 +14,7 @@ public class and_the_address_carries_user_information_and_a_query : given.a_read
     async Task Because() =>
         _result = await Cratis.Specifications.Catch.Exception(() => _reader.Read("https://someone:hidden@models.example.test:8443/v1/models?tenant=hidden", []));
 
-    [Fact] void should_name_the_origin() => _result.Message.ShouldContain("https://models.example.test:8443");
-    [Fact] void should_not_name_the_user_information() => _result.Message.ShouldNotContain("someone");
-    [Fact] void should_not_name_the_path_or_query() => _result.Message.ShouldNotContain("hidden");
+    [Fact] void should_name_only_the_origin_in_the_error() => _result.Message.ShouldEqual("Model discovery at https://models.example.test:8443 returned HTTP 401.");
+    [Fact] void should_name_only_the_origin_in_the_log() => _logger.Entries.Single().ShouldContain("at https://models.example.test:8443 answered with 401");
+    [Fact] void should_not_log_the_user_information_path_or_query() => _logger.Entries.Single().ShouldNotContain("hidden");
 }

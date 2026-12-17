@@ -100,10 +100,18 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             or InvalidOperationException
             or UriFormatException)
         {
-            logger.CouldNotReadCatalog(exception, display);
-            throw new ModelCatalogUnavailable(display, exception);
+            var failure = FailureOf(exception);
+            logger.CouldNotReadCatalog(display, failure);
+            throw new ModelCatalogUnavailable(display, $"the request failed ({failure})");
         }
     }
+
+    // Names the kind of failure without its message: a transport or handler message can repeat the
+    // request address, and the address can carry user information or query parameters.
+    static string FailureOf(Exception exception) =>
+        exception is HttpRequestException { HttpRequestError: not HttpRequestError.Unknown } httpFailure
+            ? httpFailure.HttpRequestError.ToString()
+            : exception.GetType().Name;
 
     static string OriginOf(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri)
