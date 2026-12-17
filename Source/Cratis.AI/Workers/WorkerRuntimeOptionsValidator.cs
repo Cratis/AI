@@ -13,7 +13,7 @@ internal sealed class WorkerRuntimeOptionsValidator : IValidateOptions<WorkerRun
     {
         const string section = WorkerRuntimeOptions.SectionName;
         var failures = new List<string>();
-        ValidateSize(section, new WorkerSizeResources
+        var defaultSize = new WorkerSizeResources
         {
             CpuRequest = options.CpuRequest,
             CpuLimit = options.CpuLimit,
@@ -21,7 +21,8 @@ internal sealed class WorkerRuntimeOptionsValidator : IValidateOptions<WorkerRun
             MemoryLimit = options.MemoryLimit,
             EphemeralStorageRequest = options.EphemeralStorageRequest,
             EphemeralStorageLimit = options.EphemeralStorageLimit
-        }, failures);
+        };
+        ValidateSize(section, defaultSize, failures);
         if (options.Light is { } light)
         {
             ValidateSize($"{section}:{nameof(options.Light)}", light, failures);
