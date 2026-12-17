@@ -86,7 +86,7 @@ Taught in `cratis-screenplay-model-interaction`.
 | --- | --- |
 | `screen`, `data … via query`, `action`, `section`, `table`, `summary` | What a person sees and can do. |
 | `form`, `field`, `shape` | Command input. |
-| `toolbar`, `item`, `button` | Grouped actions. |
+| `toolbar`, `item`, `button` | Grouped actions; `choose … from query` gives one invoker a picker. |
 | `on <trigger>` interactions, `behavior`, `uses` | What happens on an event in the UI. |
 | `layout`, `screen template`, `dialog template`, `arrangement` | Reusable page structure. |
 | `outlet`, `contribute to`, `navigation` | Extension points and menus. |
