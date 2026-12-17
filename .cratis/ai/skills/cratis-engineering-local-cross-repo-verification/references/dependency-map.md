@@ -78,9 +78,6 @@ among listed producers, a wrong order, or a planned pack without `ids` or `pack`
   local image.
 - A repository you did not name keeps its released version: Stage reaches Arc, Chronicle
   reaches Orleans. A binary break through that hop is a finding about the consumer's pins.
-- The shipped Screenplay rows omit NuGet IDs. For Stage or Studio, use the
-  [Screenplay recipe](worked-examples.md#screenplay--stage-and-studio-nuget-and-npm)
-  to supply the inventory in a scratch map before planning.
 
 ## Extend it
 

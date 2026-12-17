@@ -70,10 +70,10 @@ before changing the producer.
 ## Fundamentals → Arc (NuGet)
 
 ```bash
-stamp=$(bash "$local" stamp "$fundamentals")
-(cd "$fundamentals" && bash "$local" pack-nuget . "$stamp" Fundamentals.slnx)
-bash "$local" use-nuget "$arc" "$stamp"
+bash "$local" closure "Arc=$arc" "Fundamentals=$fundamentals"
 ```
+
+Follow the printed commands.
 
 Gates (Arc `dotnet-build.yml`), run in this order after sourcing the printed env:
 `yarn install --immutable`; in `Source/DotNET/Screenplay.Embedded`: `npm ci --workspaces=false`,
@@ -158,17 +158,9 @@ including the stamped kernel when the regression crosses that boundary.
 
 ## Screenplay → Stage and Studio (NuGet and npm)
 
-The shipped map has the Screenplay pack target and npm ID, but no NuGet IDs.
-Add the verified inventory to a scratch copy; do not edit the shipped map or
-consumer pins. Set `scratch` to an absolute ignored directory and `local` to
-the helper's absolute path:
-
 ```bash
-map="$scratch/screenplay-map.tsv"
-cp "$(dirname "$local")/dependency-map.tsv" "$map"
-printf 'ids\tScreenplay\tnuget\t%s\n' 'Cratis.Screenplay,Cratis.Screenplay.CanonicalCorpus,Cratis.Screenplay.Conformance,Cratis.Screenplay.Contexts,Cratis.Screenplay.Contracts,Cratis.Screenplay.Matching,Cratis.Screenplay.Mcp,Cratis.Screenplay.Tool' >> "$map"
-bash "$local" closure --map "$map" "Stage=$stage" "Screenplay=$screenplay"
-bash "$local" closure --map "$map" "Studio=$studio" "Screenplay=$screenplay"
+bash "$local" closure "Stage=$stage" "Screenplay=$screenplay"
+bash "$local" closure "Studio=$studio" "Screenplay=$screenplay"
 ```
 
 Before executing either plan's pack commands, run `yarn install` and
@@ -198,8 +190,12 @@ lane as unverified. Finish with each plan's restore and leak checks.
 
 ## Arc → Chronicle (NuGet)
 
+By default, follow `bash "$local" closure "Chronicle=$chronicle" "Arc=$arc"`,
+which plans both NuGet and the Workbench npm edge. Build the Arc embedded viewer
+before packing Arc in either lane.
+
 Choose this manual NuGet-only lane when the change does not require stamped npm
-packages. Build the Arc embedded viewer before packing Arc.
+packages.
 
 ```bash
 stamp=$(bash "$local" stamp "$arc")
@@ -234,34 +230,32 @@ with `NODE_OPTIONS=--max-old-space-size=4096`.
 
 ## Fundamentals → Arc → Chronicle under one stamp
 
-1. Generate one stamp from both producers; pack Fundamentals first.
-   ```bash
-   stamp=$(bash "$local" stamp "$fundamentals" "$arc")
-   bash "$local" pack-nuget "$fundamentals" "$stamp" Fundamentals.slnx
-   bash "$local" use-nuget "$arc" "$stamp"
-   ```
-2. In a dedicated Arc shell, source the `env` path printed by `use-nuget`, then restore the
-   Arc pack and spec targets with any printed `--configfile`. Verify the upstream selection
-   and require the Arc producer gates to pass before packing Arc from that same shell.
-   ```bash
-   bash "$local" verify-assets "$arc" "$stamp" --consumer Arc --producer Fundamentals
-   bash "$local" pack-nuget "$arc" "$stamp" --property CratisSpecsTargetFramework=net11.0 Arc.slnx
-   ```
-3. Restore Arc's overlay and leave its shell. Verify both packs and select both producers in
-   Chronicle. Omitting IDs selects every package at the stamp, including Chronicle's direct
-   Fundamentals dependencies.
-   ```bash
-   bash "$local" restore "$arc"
-   bash "$local" verify-pack "$stamp" Fundamentals Arc --ecosystem nuget
-   bash "$local" use-nuget "$chronicle" "$stamp"
-   ```
-4. In a fresh Chronicle shell source **its** printed `env`, restore as above, then verify:
-   ```bash
-   bash "$local" verify-assets "$chronicle" "$stamp" --consumer Chronicle --producer Fundamentals --producer Arc
-   ```
-   Pass: all intended package resolutions are stamped, and the Chronicle build and required
-   specs pass in that same shell. A package or spec failure is a finding, not a pass. Restore
-   the overlay before repeating with a distinct stamp.
+```bash
+bash "$local" closure "Chronicle=$chronicle" "Fundamentals=$fundamentals" "Arc=$arc"
+```
+
+Follow the printed commands under one stamp: they pack Fundamentals NuGet first,
+then Arc NuGet in a shell that sources Arc's overlay env, then Arc npm for the
+Workbench edge. One `verify-pack` checks the whole plan.
+
+Before Arc's NuGet pack, source the `env` path printed by `use-nuget` in a dedicated
+Arc shell and restore the pack and spec targets with any printed `--configfile`.
+Verify the upstream selection:
+
+```bash
+bash "$local" verify-assets "$arc" "$STAMP" --consumer Arc --producer Fundamentals
+```
+
+Require the Arc gates above to pass, including building the embedded viewer,
+before packing Arc NuGet. Build Arc's npm workspaces before its npm pack.
+
+Run the Chronicle gates above: use Chronicle's printed `env` in a fresh shell
+for the NuGet restore, build and specs, and install in `Source/Workbench` after
+the printed `use-npm` command. Run both printed `verify-assets` checks.
+
+Pass: all intended package resolutions are stamped, and the Chronicle build and required
+specs pass in that same shell. A package or spec failure is a finding, not a pass. Restore
+the overlay before repeating with a distinct stamp.
 
 ## Specifications candidate → Fundamentals generator specs
 
