@@ -24,14 +24,13 @@ Inside a component, use `useIdentity()`.
 Availability decides whether a part of the application is offered to the current tenant or user at all, and changes live. It needs a backend that serves availability and proxies that carry their part; see Generated metadata in the main reference for which backends do and what to use otherwise.
 
 ```tsx
-import { AvailabilityProvider, RequireAvailable, useAvailableItems, useIsAvailable } from '@cratis/arc.react/availability';
+import { RequireAvailable, useAvailableItems, useIsAvailable } from '@cratis/arc.react/availability';
 import type { AvailabilityPart } from '@cratis/arc/availability';
 import { AllVisits, ScheduleVisit } from './proxies';
 
-<Arc>
-    <AvailabilityProvider>
-        <App />
-    </AvailabilityProvider>
+// Opt in on the host; without `availability` everything counts as available and the server is not asked.
+<Arc availability>
+    <App />
 </Arc>
 
 <RequireAvailable part={AllVisits} whileLoading={<Spinner />} unavailable={<NotOffered />} suspended={<Paused />}>
