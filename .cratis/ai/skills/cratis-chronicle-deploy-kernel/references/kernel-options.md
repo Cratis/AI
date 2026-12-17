@@ -118,9 +118,12 @@ Paths are relative to the root of `chronicle.json`. `[]` denotes each array elem
 - `api` — Whether the API is enabled.
 - `workbench` — Whether the Workbench is enabled.
 - `changesetStorage` — Whether the Changeset Storage is enabled.
+- `namespaceIncarnations` — Whether namespace incarnation issuance and lifecycle coordination are enabled (default false). Enable only after every silo and administration endpoint is upgraded.
+- `separateRecreatedNamespaceData` — Whether a recreated namespace gets a separate physical data location (default false; needs `namespaceIncarnations`). Never turn it off once recreated namespaces exist: their data would look empty.
 - `oAuthAuthority` — Whether the OAuth Authority is enabled.
 - `projectionGenerations` — Whether rebuilding a projection builds its next materialization generation alongside the active one.
 - `isolatedPartitionReplay` — Whether replaying a single partition of an eligible projection rebuilds it in isolation, out of sight of the live read model.
+- `skipUnchangedProjectionDefinitionWrites` — Whether registering a projection definition equal to the stored one skips replacing it (default false).
 
 ## storage
 
@@ -267,6 +270,9 @@ Paths are relative to the root of `chronicle.json`. `[]` denotes each array elem
 - `writeCoalescingInterval` — The maximum time in seconds the observer holds back reported handled-event counts and the follow-up writes of partition failures before making them durable.
 - `fanOutStrategy` — The strategy used to fan events out when multiple instances of the same client are connected.
 - `maxCatchupRecoveryAttempts` — The maximum number of consecutive times the watchdog will recover an observer stuck "preparing catch-up" with no catch-up job driving it forward before giving up and quarantining the observer instead.
+- `stuckBehindAfter` — How long a cursor may stay unchanged with events waiting before the queue logs `ObserverStuckBehind` and counts `cratis.chronicle.observer.stuck_behind` (default 30 minutes; zero or less disables both and the repair).
+- `repairStuckProjectionSubscriptions` — Whether a stuck projection with no live subscription triggers a reconciliation request, at most one per namespace per `stuckBehindAfter` (default false).
+- `maxConcurrentLiveDeliveries` — How many live observer deliveries a silo dispatches at once; a delivery that finds no place moves its observer to catch-up (default 0, no limit; server-level).
 
 ## observerRetryOverrides.*
 

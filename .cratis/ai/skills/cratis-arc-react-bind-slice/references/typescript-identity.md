@@ -25,7 +25,7 @@ export function UserBadge() {
 }
 ```
 
-The identity exposes `id`, `name`, `roles`, `details`, `isSet`, `isLoading`, `isInRole(role)`, `refresh()` and `clearIdentity()`. Keep the loading branch: deciding access from a not-yet-loaded identity flashes the wrong UI. What the not-signed-in branch offers depends on what signs the user in: the application's own sign-in screen, or nothing at all behind Cratis AuthProxy (below).
+The identity exposes `id`, `name`, `roles`, `details`, `isSet`, `isLoading`, `isInRole(role)`, `refresh()`, `clearIdentity()`, `rehearsal` and `switching`. For a rehearsal banner use `useRehearsal()` (`rehearsal`, `isProduction`, `switching`). A command sent after the caller's rehearsal changed is refused with `409` and fails with a message that asks for a page reload; it was not run. Keep the loading branch: deciding access from a not-yet-loaded identity flashes the wrong UI. What the not-signed-in branch offers depends on what signs the user in: the application's own sign-in screen, or nothing at all behind Cratis AuthProxy (below).
 
 ## Typed identity details
 

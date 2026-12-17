@@ -5,6 +5,7 @@
 - Record one fact
 - Routing, context and batches
 - Build, stage or observe writes
+- Schedule a later fact
 - Payload value types
 - Not supported in this SDK
 
@@ -99,6 +100,20 @@ Import `eventSequences.operations.operations`. For deferred writes use `val unit
 The Spring request filter commits after the chain returns unless already completed. If the HTTP result promises persistence, commit the existing `store.unitOfWorkManager.current` and inspect it **before** sending the response; do not begin a second unit. Collect `log.appendOperations.collect { batch -> batch.forEach { inspect(it.context, it.event, it.result) } }` in a separate coroutine for client instrumentation, not durable delivery.
 
 For corrections, imports, reads and seeding see [History and bootstrap](kotlin-history.md).
+
+## Schedule a later fact
+
+A schedule is stored intent: Chronicle appends the event once, as the identity that scheduled it, when it is due, so no timer or poller is needed. Nothing takes a sequence number or reaches an observer before then, and an event type with personal or protected data is rejected.
+
+```kotlin
+val scheduled = log.scheduleAppend("trial:${vessel.raw}", endsAt, vessel.raw, TrialExpired(endsAt))
+if (!scheduled.isScheduled) return reject(scheduled.errors)
+```
+
+- The key comes from the business meaning and is unique in the sequence: scheduling a pending key replaces it, the same content again changes nothing. `ScheduleAppendOptions` carries routing, tags, subject, causation and `occurred`.
+- To record the fact and its due follow-up together, use `log.appendManyWithSchedules(events, listOf(ScheduledEvent(key, due, EventForEventSourceId(...))))`: both exist or neither. Check `isSuccess`; errors starting with `SchedulesDelivering` mean a key is being delivered right now and the call can be retried. There is no fallback to two calls.
+- `log.cancelScheduledAppend(key).isCancelled` says the event will never be appended; a `DELIVERING` or `DELIVERED` status means it is too late. `getScheduledAppend(key)` and `getScheduledAppends(eventSourceId, state, limit)` read schedules, earliest due first.
+- Every call throws `ScheduledAppendsNotSupported` before sending anything when the kernel does not advertise the capability (`scheduled-appends`, and `append-with-schedules` for `appendManyWithSchedules`); `log.supportsScheduledAppends` reports the first. Schedules are not staged in a unit of work.
 
 ## Payload value types
 

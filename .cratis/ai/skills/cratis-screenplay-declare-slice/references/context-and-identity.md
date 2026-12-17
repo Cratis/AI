@@ -72,7 +72,7 @@ produces ProjectRegistered
   department = $identity.department
 ```
 
-The detail type must fit the event property: an optional detail needs an optional property. For an anonymous caller or a missing claim the detail is absent: an optional property stays absent and a required one rejects the command. The reference evaluator reads claim details from the caller; a mapping that reads a code or `file` detail is reported unsupported. A query detail's row and member paths are not admitted in a mapping in v81 (`PLAY0268`). A host that cannot resolve details per request, as the caller, must refuse the model.
+The detail type must fit the event property: an optional detail needs an optional property. For an anonymous caller or a missing claim the detail is absent: an optional property stays absent and a required one rejects the command. The reference evaluator reads claim details from the caller; a mapping that reads a code or `file` detail is reported unsupported. A query detail's row and member paths are not admitted in a mapping in v81 (`PLAY0268`). A host that cannot resolve details per request, as the caller, must refuse the model; Stage refuses a command that reads a detail (`STAGE-ESM-016`).
 
 ## Provided values
 

@@ -25,7 +25,7 @@ when {
 - **Severity:** absent `allowedValidationSeverity`, only `Error` findings remain blocking. For a workflow that must also block warnings, set `allowedValidationSeverity = ValidationResultSeverity.Information` when constructing options. Only severities above an explicit threshold remain (`Unknown`, `Information`, `Warning`, `Error` in increasing order). Do not forward an unchecked caller threshold.
 - **Findings:** inspect each finding's `members`, `reason`, `reasonDetail`, `severity`, `message` and optional `state`. Chronicle `constraintViolation` calls for a different decision; for `concurrencyViolation` reload before deciding again.
 - **Cancellation:** call from the owning coroutine; e.g. `withTimeout(2_000) { pipeline.execute(command, options) }`. Let cancellation propagate rather than converting it to a refusal. A timeout does not prove an external effect was undone.
-- **HTTP:** POST the declared JSON to the published command route, or POST the same body to its `/validate` suffix for preflight. Spring accepts `X-Allowed-Severity` subject to host policy. Inspect both the HTTP exchange and result. `ArcHttpStatusMapper.map(result)` selects 200 for success, then 403 for denial, 400 for findings, otherwise 500. Authentication can fail before this mapping.
+- **HTTP:** POST the declared JSON to the published command route, or POST the same body to its `/validate` suffix for preflight. Spring accepts `X-Allowed-Severity` subject to host policy. Inspect both the HTTP exchange and result. `ArcHttpStatusMapper.map(result)` selects 200 for success, then 403 for denial, 400 for findings, 503 when `isRetryable` (`CommandResult.retryable(correlationId, message)`), otherwise 500. Authentication can fail before this mapping.
 
 ## Result helpers
 
@@ -60,7 +60,7 @@ In a Chronicle reactor, hand follow-up commands to the injected `ChronicleComman
 ## Not supported in this SDK
 
 - No in-process name/JSON dispatch or generic payload-selecting execute overload: bind through the HTTP host or pass a registered instance, then inspect the successful response.
-- No typed business-refusal accessor, stable result error code, retryable or missing-handler flag: use structured findings where available, use correlation for diagnostics, verify registrations at deployment and never classify by matching exception text.
+- No typed business-refusal accessor, stable result error code or missing-handler flag: use structured findings where available, use correlation for diagnostics, verify registrations at deployment and never classify by matching exception text.
 - No public result merge or pluggable pipeline exception mapper: return fragments or translate known failures at the integration boundary; leave unexpected faults visible to host diagnostics.
 - No recovery or operation-outcome collection on the result: verify effects through the owning store after root completion.
 - No receipt-aware occurrence command executor: a reactor follow-up is the only tracked delivery route; do not present an ordinary pipeline call as once-per-occurrence.

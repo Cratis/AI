@@ -46,7 +46,7 @@ try {
 
 ## Result and Catch
 
-Sealed outcome types in `io.cratis.fundamentals.monads`. Return one where failure is an expected outcome the caller must handle; throw for everything else.
+Sealed outcome types in `io.cratis.fundamentals.monads`. The latest Arc and Chronicle releases still bring in an `io.cratis:fundamentals` that predates them, so declare a direct `io.cratis:fundamentals` dependency on a release that contains them. Return one where failure is an expected outcome the caller must handle; throw for everything else.
 
 | Type | Success carries | Failure carries | Factories |
 | --- | --- | --- | --- |

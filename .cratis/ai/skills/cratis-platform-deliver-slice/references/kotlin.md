@@ -53,17 +53,15 @@ Proxy paths are the Kotlin package minus `proxies.segmentsToSkip` leading segmen
 five (`com.example` plus module, feature and slice), so screens import `Api/IssuePermit`; lower the
 setting to keep module and feature folders.
 
-A concept that travels in commands, events and read models implements both markers, as the template's
-identifier does: Fundamentals `ConceptAs` (`fun value()`, read by Arc binding and proxies) and Chronicle
-`ConceptAs` (`val value`; Chronicle writes only this marker as the bare value).
+A concept that travels in commands, events and read models implements Fundamentals `ConceptAs`
+(`fun value()`), which Arc binding, proxies and Chronicle all read as the bare value; Chronicle's
+`ConceptAs` is a deprecated alias of it.
 
 ```kotlin
-import io.cratis.chronicle.concepts.ConceptAs as ChronicleConceptAs
 import io.cratis.fundamentals.concepts.ConceptAs
 
-data class PermitId(private val id: String) : ConceptAs<String>, ChronicleConceptAs<String> {
+data class PermitId(private val id: String) : ConceptAs<String> {
     override fun value(): String = id
-    override val value: String get() = id
 }
 ```
 

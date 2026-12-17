@@ -138,7 +138,7 @@ Ante holds it until the application decides (read [sign-up review](references/si
 
 - `authentication.providers.<Identity>.<key>`: provider values; `EntraId` needs `tenantId`, `clientId`, `clientSecret`; `OpenId` needs `authority`, `clientId`, `clientSecret`; `GitHub`, `Google`, `Apple` need `clientId`, `clientSecret`. Set `invitationCompletion` to `false` to stop a provider completing invitations.
 - `ante.mongodb.server`: Ante's MongoDB server; required by a Performance with onboarding.
-- `onboarding.lobbyBackendBaseUrl`, `onboarding.registrationBaseUrl`, `onboarding.subjectAlreadyExistsUrl`, `onboarding.tenantClaim`, `onboarding.emailClaim`, `onboarding.attestation.lifetimeSeconds`: optional AuthProxy overrides; set one only to change what is derived.
+- `onboarding.lobbyBackendBaseUrl`, `onboarding.registrationBaseUrl`, `onboarding.subjectAlreadyExistsUrl`, `onboarding.tenantClaim`, `onboarding.emailClaim`, `onboarding.attestation.lifetimeSeconds`: optional AuthProxy overrides; set one only to change what is derived. Any account that holds an invitation link can accept it; set AuthProxy `Invite:RequireVerifiedEmail` (with `Invite:EmailClaim`) to bind it to the invited address.
 - `onboarding.email.sender`, `onboarding.email.server.host`, `.port`, `.username`, `.password` (a secret): the rendered application's mail server for Herald.
 
 ### Direct Ante host options

@@ -192,17 +192,18 @@ stamp=$(bash "$local" stamp /abs/Chronicle)
    # Chronicle.Go, from the repository root
    CHRONICLE_INTEGRATION_CONNECTION_STRING=chronicle://localhost:35000 \
    CHRONICLE_INTEGRATION_CONTAINER=chronicle-go \
-     go test -tags=integration -count=1 -timeout=6m ./internal/integration ./chronicletest/...
+     go test -tags=integration -count=1 -timeout=10m ./internal/integration ./chronicletest/...
 
    # Arc.Go, from integrations/chronicle
    CHRONICLE_INTEGRATION_CONNECTION_STRING=chronicle://localhost:35000 \
+   CHRONICLE_INTEGRATION_IMAGE="cratis/chronicle:$stamp-development" \
    CHRONICLE_INTEGRATION_IMAGE_DIGEST="$(docker inspect --type container --format '{{.Image}}' chronicle-go)" \
      go test -tags=integration -count=1 -timeout=2m ./internal/integration ./examples/taskboard
    ```
 
    A missing endpoint, or Chronicle.Go's missing container variable, fails these tests rather
-   than skipping them. Arc.Go's test log names a
-   fixed released tag; the digest it logs identifies the image actually used. Use `GOWORK=off`
+   than skipping them. Arc.Go's test log prints `CHRONICLE_INTEGRATION_IMAGE` and the digest; the
+   digest identifies the image actually used. Use `GOWORK=off`
    for a kernel-only change, or keep the workspace exported when a Go module change is under test
    too. Done when the tests that failed with the released kernel pass.
 6. `docker stop chronicle-go` removes the container, because it ran with `--rm`. Review
@@ -251,7 +252,8 @@ workflow change under the `github-actions` rule.
 - `CHRONICLE_INTEGRATION_CONNECTION_STRING`: the kernel endpoint, required by both.
 - `CHRONICLE_INTEGRATION_CONTAINER`: Chronicle.Go; the kernel container name or ID, required by
   its storage assertions.
-- `CHRONICLE_INTEGRATION_IMAGE_DIGEST`: Arc.Go; recorded in the test log only.
+- `CHRONICLE_INTEGRATION_IMAGE` and `CHRONICLE_INTEGRATION_IMAGE_DIGEST`: Arc.Go; recorded in the
+  test log only.
 
 ## Not supported in this SDK
 

@@ -63,6 +63,7 @@ builder.add(DepotShipments).withMongoDB({ server: mongoUri, database: 'dispatch'
 | `serverResolver(tenantId, context)` | A URI per tenant; clients are cached by URI. |
 | `database` | Base database name. |
 | `databaseNameResolver(tenantId, context)` | Full database name per tenant; replaces the `database` rule. |
+| `eventStoreDatabaseNameResolver(namespace)` | Event store database of a Chronicle namespace, which holds what a rehearsal removed; default `<database>+es+<namespace>`. Reads in a rehearsal need this or `database`. |
 | `namingPolicy`, `collectionName(model)`, `ignoreConventions` | See Model mapping and names. |
 | `maxPageSize`, `maxObservableItems` | Integers from 1 to 10000; see Read and page, Observe. |
 

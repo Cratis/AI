@@ -68,6 +68,12 @@ recovery before an approved real render.
 
 ## Account for incomplete output
 
+- **Excluded slices (Cratis):** a default render skips each slice or specification that Screenplay
+  binding refuses, with its dependants, and still exits `0`: one `CLI-RENDER-037` warning per
+  exclusion, a `CLI-RENDER-038` summary (`Excluded 1 of 3 slices`), an `UNSUPPORTED.md` entry and
+  `ScreenplayExclusions.g.cs`. While any exclusion remains, publication deletes no stale file.
+  `--strict` refuses instead (`5`, original Screenplay codes); a `--scope` naming an excluded unit
+  gives `CLI-RENDER-039`.
 - **Omitted specs (Cratis):** an unsupported scenario can appear in refusals with no generated
   test; `STAGE-PLAN-007` summarizes ordinary specification omissions. Review the original scenarios
   against generated executable tests, even in strict mode.

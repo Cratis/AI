@@ -7,13 +7,16 @@ Names are illustrative. Keep a single-field reservation on the event struct. Use
 ```elixir
 defmodule CodeAssigned do
   use Cratis.Chronicle.Events.EventType, id: "code-assigned"
-  defstruct [:code]
+  schema do
+    field :code, :string
+  end
   unique(:code, name: "pickup-code", message: "Pickup code already assigned")
 end
 
 defmodule LockerEmptied do
   use Cratis.Chronicle.Events.EventType, id: "locker-emptied"
-  defstruct []
+  schema do
+  end
   remove_constraint("pickup-code")
 end
 ```

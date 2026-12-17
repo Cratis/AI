@@ -8,4 +8,4 @@
 
 `test` remains an alias of `specs`.
 
-The bundled `cratis screenplay` group has no `specs`; use the standalone `screenplay` tool or `cratis specs`.
+The bundled `cratis screenplay` group has no `specs`; use the standalone `screenplay` tool or `cratis specs`. When the model declares no specification, `cratis specs` reports outcome `none` and exits 3; the standalone tool reports a pass and exits 0.

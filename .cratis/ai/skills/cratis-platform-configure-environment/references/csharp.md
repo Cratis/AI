@@ -186,7 +186,7 @@ Register it by type with `options.EventStoreNamespaceResolverType = typeof(Confi
 var eventStore = await chronicleClient.GetEventStore("warehouse", "contoso");
 ```
 
-`IChronicleClient` is a singleton in DI. While a reactor or reducer handles an event, an `IEventStore` injected into it belongs to the namespace of the delivered event, not to the resolver's namespace. An explicit namespace passed to `GetEventStore` still wins.
+`IChronicleClient` is a singleton in DI. An injected `IEventStore` blocks a thread while the store first opens; in request code inject the scoped `IEventStoreAccessor` and `await accessor.GetEventStore(cancellationToken)` instead. While a reactor or reducer handles an event, an `IEventStore` injected into it belongs to the namespace of the delivered event, not to the resolver's namespace. An explicit namespace passed to `GetEventStore` still wins.
 
 **Arc tenancy.** Arc's `WithChronicle` registers the Chronicle client and sets `TenantNamespaceResolver`:
 

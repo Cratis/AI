@@ -107,7 +107,8 @@ public record IssuePermit(@CommandKey PermitId permitId, String holder, LocalDat
   artifact list in Setup: add the read model to it. For capacity and status rules, see
   `cratis-chronicle-protect-decision`.
 - **Uniqueness.** Use an `@Constraint` class that implements `IConstraint`:
-  `builder.unique(u -> UniqueConstraintBuilderJavaBridge.on(u, PermitIssued.class, "holder").withMessage("..."))`.
+  `builder.unique(u -> { UniqueConstraintBuilderJavaBridge.on(u, PermitIssued.class, "holder").withMessage("..."); })`;
+  the block lambda picks the `Consumer` overload.
   A violation becomes an error validation result with reason `constraintViolation`, and nothing is
   appended. Add the constraint to the artifact list.
 - **Concurrency scopes.** Return `EventsWithConcurrencyScopes.builder().event(sourceId, evt)
@@ -125,8 +126,7 @@ public record IssuePermit(@CommandKey PermitId permitId, String holder, LocalDat
 - Mark exactly one record component `@CommandKey` (`io.cratis.arc.artifacts`). Two keys fail
   compilation (`ARCKSP0106`). The key must be a `String`, `UUID`, number or concept wrapping one of
   them. A shared concept is a record that implements
-  `io.cratis.fundamentals.concepts.ConceptAs<String>` and `io.cratis.chronicle.concepts.ConceptAs<String>`
-  and overrides `getValue()`.
+  `io.cratis.fundamentals.concepts.ConceptAs<String>`; its `value` component supplies `value()`.
 - Arc captures the key before validation and the handler run. Returning a plain event without a usable
   key gives an error validation result (`reason` `rule`, `reasonDetail` `commandKey`); no source is
   guessed.

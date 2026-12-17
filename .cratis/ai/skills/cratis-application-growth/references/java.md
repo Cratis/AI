@@ -6,7 +6,7 @@ Use the JVM Chronicle and Arc libraries from Java. The annotations are Java-call
 
 Annotate the original event with `@EventType(id = "ParcelScanned")` before changing the record's name. Verify only the original ID and generation are registered and replay reads existing events. Use `@Reactor(id = "...")`, `@Reducer(id = "...")` and `@Projection(id = "...")` to retain stored observer IDs; preserve `eventSequence` when it is explicit, and the actual store, namespace and sequence even when inferred. Preserve `isActive` and `maxConcurrency` on reducers during a move. Set event `generation` or `tombstone` only for contract evolution or deletion-marker semantics.
 
-`@ReadModel(id = "parcel-summary")` pins the model identifier. `displayName` is only a label. The default container is the model ID. `options.withReadModelNamingPolicy(type -> ...)` returns options with a container-only policy; return the existing container name for the renamed class, not a new name if the old contents must remain reachable. Verify the observer and model separately.
+Chronicle's `@io.cratis.chronicle.readModels.ReadModel(id = "parcel-summary")` pins the model identifier; Arc's `ReadModel` annotation has no `id`. `displayName` is only a label. The default container is the model ID. `options.withReadModelNamingPolicy(type -> ...)` returns options with a container-only policy; return the existing container name for the renamed class, not a new name if the old contents must remain reachable. Verify the observer and model separately.
 
 ## Identity drift and orphan observers
 

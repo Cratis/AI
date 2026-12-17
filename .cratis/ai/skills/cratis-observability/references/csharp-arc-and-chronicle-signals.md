@@ -46,7 +46,7 @@ The `Cratis.Arc.MongoDB` meter publishes connection and command instruments:
 | Metric | Kind |
 | --- | --- |
 | `mongodb.open.connections`, `mongodb.checked.out.connections`, `mongodb.connections.in.pool`, `mongodb.commands` | Gauges |
-| `mongodb.failed.connections`, `mongodb.aggregated.commands` | Counters |
+| `mongodb.failed.connections`, `mongodb.aggregated.commands`, `mongodb.watch.changes` | Counters |
 
 Arc records at most 1,000 distinct command types or query names per metric and folds the rest into `_other`. A command rejected by validation or authorization does not fail the span; the outcome attribute carries the rejection.
 

@@ -19,7 +19,7 @@ Not supported by a story: real command acceptance or live query delivery — do 
 
 Do not import these; they do not exist or are for something else:
 
-- `@cratis/components/testing`, `@cratis/components/stories` and `@cratis/arc.react/testing`: no such entry points.
+- `@cratis/components/testing` and `@cratis/components/stories`: no such entry points. `@cratis/arc.react/testing` holds only `renderWithLocale` (render under a given locale and inline catalog), and `@cratis/arc.react/testing/playwright` only `playwrightLocaleFixture(locale, acceptLanguage?)` for `test.use`; neither supplies command, query or identity fixtures.
 - `@cratis/arc.testing` in a frontend story or browser check: it holds the Arc Node server's command and query scenarios and renders nothing.
 - A Cratis mock backend, fake command proxy or story decorator for Arc: build the fixture as a subclass of the generated proxy or a fixed provider value, as the Storybook reference shows.
 

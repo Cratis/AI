@@ -67,6 +67,7 @@ The handle also exposes `isExecuting`, `isValid`, `isAuthorized` and `validation
 | `setCommandValues(values)` | Set the command properties present on `values` from code, such as a computed default; other properties keep their values |
 | `getFieldError(propertyName)` | The message shown for one property: a custom error first, otherwise the command result's message for it |
 | `setCustomFieldError(fieldName, message)` | Add a client-side error that blocks execution; pass `undefined` to clear it |
+| `validateCustomFieldErrors?.()` | Run only the custom-error gate, for a wrapper that submits itself; returns the refusal or `undefined` (also on `formRef`) |
 | `commandResult` | The last result applied to the form |
 | `setCommandResult(result)` | Apply a result from code; `useSetCommandResult()` returns the same function |
 | `isValid`, `isAuthorized`, `isExecuting` | The same flags `onStateChange` reports |

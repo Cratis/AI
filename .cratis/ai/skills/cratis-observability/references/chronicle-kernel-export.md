@@ -39,7 +39,10 @@ The `Telemetry` section of the kernel configuration (root of `chronicle.json`, o
 | `OrleansTracing` | `false` | Exports Orleans runtime and grain-call spans; trace context propagates either way |
 | `GrpcClientTracing` | `false` | Adds spans for the kernel's own outbound gRPC calls; check it first when span volume is high |
 | `MetricNames` | `Legacy` | Naming of kernel metrics that have two forms: `Legacy`, `Convention` or `Both` (see Metric names) |
-| `MetricSeriesLimit` | `500` | Series per metric instrument before the SDK folds the excess into one overflow series; values below 1 use the default |
+| `MongoDBCommandMetrics` | `false` | Records MongoDB command and connection-pool metrics |
+| `MongoDBSlowCommandThreshold` | 1 second | Logs MongoDB commands slower, or in flight longer, than this; zero or below disables; needs `MongoDBCommandMetrics` |
+| `MongoDBSlowCommandLogInterval` | 1 minute | Throttle window per command and collection class, and the in-flight report period; below 1 second uses the default |
+| `MetricSeriesLimit` | `500` (`1000` with `MongoDBCommandMetrics`) | Series per metric instrument before the SDK folds the excess into one overflow series; values below 1 use the default |
 
 `Alerts:IncidentMetricsEnabled` (default `true`) registers the open alert incident gauges; set it to `false` on every silo and restart to turn them off.
 

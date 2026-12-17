@@ -29,7 +29,7 @@ Direct calls trust the supplied identity, tenant and severity, not HTTP authenti
 
 ## Interpret a result
 
-`CommandResult<T>` describes an optional `response`, but direct methods return `CommandResult` (unknown payload). Narrow it against the declared contract; a successful void command needs no payload. `isValid` means no remaining findings, not permission or success. HTTP normally returns 200 on success, 403 on denial, 400 on validation and 500 on faults.
+`CommandResult<T>` describes an optional `response`, but direct methods return `CommandResult` (unknown payload). Narrow it against the declared contract; a successful void command needs no payload. `isValid` means no remaining findings, not permission or success. HTTP normally returns 200 on success, 403 on denial, 400 on validation, 503 when `isRetryable` is set and 500 on faults.
 
 - If `!result.isAuthorized`, use `authorizationFailureReason` only if safe for this audience. Do not retry unchanged credentials.
 - Inspect `validationResults`: `members`, `reason`, `severity`, `message`, optional `reasonDetail` and `state`. For Chronicle `constraintViolation`, resolve the conflict (`reasonDetail` identifies the constraint); for `concurrencyViolation`, reload before reconsidering (`state` carries expected/actual sequence numbers and event source ID).
@@ -69,6 +69,6 @@ For a caller-owned client, pass `chronicleArtifactActivator(() => app.server, ev
 ## Not supported in this SDK
 
 - No direct scope argument or typed dispatch overload: let Arc own the invocation scope and narrow `response` after success.
-- No typed business-refusal accessor, retryable or missing-handler flag, or stable result error code. Use structured findings and authorization, diagnose registration/lookup separately and reconcile ambiguous effects rather than retrying by message.
+- No typed business-refusal accessor, missing-handler flag or stable result error code. `isRetryable` is set only when availability could not be decided; retry later. Use structured findings and authorization, diagnose registration/lookup separately and reconcile ambiguous effects rather than retrying by message.
 - No public exception-mapper registration or standalone result merger: express known refusals through filters or domain validation; let unknown exceptions take the fault path.
 - No leased-occurrence receipt-aware Arc executor: use the owning service's supported receipt-aware workflow when that guarantee is required; ordinary dispatch isn't equivalent.

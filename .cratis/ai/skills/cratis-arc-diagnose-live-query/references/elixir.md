@@ -17,8 +17,9 @@ Plain GET executes the query once; for the same page as the structured read appe
 A temporary subscription process registers watches and topics, executes once, then runs the same pipeline with its captured context on notifications. For example, inside the read-model query module:
 
 ```elixir
-@observe params: [depot: :string], many: true, topics: ["runs"]
-def by_depot(%{depot: depot}, ctx), do: {:ok, Dispatch.Runs.list(depot, ctx)}
+observe :by_depot, params: [depot: :string], many: true, topics: ["runs"] do
+  {:ok, Dispatch.Runs.list(depot, ctx)}
+end
 
 # After the matching write is visible:
 # Cratis.Arc.Notifier.notify(Dispatch.Arc, "runs")

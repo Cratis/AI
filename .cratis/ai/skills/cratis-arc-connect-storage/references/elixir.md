@@ -78,8 +78,9 @@ Insert/save return `{:ok, document}` (a list for bulk insert); update/delete ret
 ## Observe changes
 
 ```elixir
-@observe many: true, watch: [DB.watch(Parcel)]
-def recent(_args, ctx), do: {:ok, DB.all({ctx, Parcel}, sort: [shipped_on: :desc], limit: 20)}
+observe :recent, many: true, watch: [DB.watch(Parcel)] do
+  {:ok, DB.all({ctx, Parcel}, sort: [shipped_on: :desc], limit: 20)}
+end
 ```
 
 A watch invalidates the collection, not just matching IDs; rerun the scoped selection (use `find_by_id` for one document). List every contributing collection in `watch:` for joins. Change streams require a replica set or sharded cluster. Observers share a stream per database; it resumes after interruption, invalidates observers and closes when the last observer leaves.

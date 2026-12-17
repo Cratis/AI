@@ -10,6 +10,7 @@
 - Introspection and exception details
 - Serve a frontend
 - Observable query limits
+- Rehearsals
 - Run trusted host work in a scope
 - Not supported in this SDK
 
@@ -116,13 +117,14 @@ For tenant-bound endpoints, e.g. `tenancy: { required: true, membershipClaim: 'a
 
 ## Authentication
 
-Choose one boundary. `nativePrincipal: true` and Arc authentication handlers are mutually exclusive.
+Choose one boundary. `nativePrincipal: true` cannot be combined with Arc authentication handlers or `forwardedIdentity.enabled`; the build fails.
 
 | Situation | Configure |
 | --- | --- |
 | Express, Fastify or Hono already authenticated the caller | `nativePrincipal: true` plus the adapter's verified `native` callback. |
 | The Node server validates JWTs | `authentication: [jwtBearer({ jwksUrl, issuer, audience, algorithms })]` |
 | Azure EasyAuth or a reverse proxy forwards a principal | `authentication: [microsoftIdentityPlatform()]`; only behind an ingress that strips and replaces the `x-ms-client-principal*` headers and blocks direct access. |
+| AuthProxy signs the identity it forwards | `forwardedIdentity: { enabled: true, audience, keys }` (HMAC v1/v3) or `v2` (ES256 with a client certificate), bound from `Cratis:Arc:ForwardedIdentity`. It runs before the `authentication` handlers and has no unsigned fallback. Add `onBehalfOf` (`Cratis:Arc:OnBehalfOf`, off by default) to accept actor forwards; while it is off, a request with on-behalf headers fails authentication. |
 | The application's own credential check | `authentication: [handler]` |
 
 ```typescript
@@ -177,7 +179,7 @@ The provider is constructed per request with no constructor arguments; resolve c
 - `introspection.enabled: false` unmaps the catalogs and OpenAPI in every environment; identity discovery is unchanged.
 - `introspection.requireAuthentication` unset means anonymous in Development and authenticated elsewhere; `true` requires sign-in everywhere; `false` allows anonymous discovery everywhere.
 - `introspection.roles` is a comma-separated list; any one grants access and implies authentication. Empty roles, or roles combined with `requireAuthentication: false`, fail startup.
-- Without a default authentication handler or native principal, implicitly protected discovery is unmapped; explicitly requiring authentication or roles fails startup. Named schemes alone do not make discovery authenticatable. The policy covers `/.cratis/commands`, `/.cratis/queries`, `/openapi.json`, `/.cratis/identity-details/schema`, users and tenants, not `/.cratis/me`.
+- Without a default authentication handler or native principal, implicitly protected discovery is unmapped; explicitly requiring authentication or roles fails startup. Named schemes alone do not make discovery authenticatable. The policy covers `/.cratis/commands`, `/.cratis/queries`, `/.cratis/authorization`, `/openapi.json`, `/.cratis/identity-details/schema`, `/.cratis/context`, users and tenants, not `/.cratis/me`.
 - `development: true` enables only the development rosters. It does not expose exception details, and `exposeExceptionDetails: true` does not enable the rosters.
 
 ## Serve a frontend
@@ -209,6 +211,10 @@ Example: `query: { maxObservableSubscriptionsPerCaller: 12, maxObservableHubConn
 
 Use `cratis-arc-diagnose-live-query` if snapshots work but live subscriptions fail.
 
+## Rehearsals
+
+Declare a rehearsal with the `rehearsals: [{ name: 'Staging', grants, suspends }]` option or `builder.addRehearsal('Staging', preset)`; a request selects it with `x-cratis-rehearsal`. Its configuration lives at `rehearsals:<Name>:<key>` and falls back to production key by key. An integration that talks to another system in a rehearsal must read it per rehearsal, or a rehearsal request reaches production: read values with `new RehearsalConfiguration(settings).section('PartnerApi', rehearsal)`, and keep a client per rehearsal with `new RehearsalInstances(rehearsal => new PartnerClient(...))`, using `instances.current` in request code and `instances.for(name)` elsewhere.
+
 ## Run trusted host work in a scope
 
 Verify the caller and authorize the work before creating `const scope = server.services.createScope(context)`. This captures the execution context at scope creation. Run trusted work with `server.runInScope(scope, callback, options)`; per-call options are only `correlationId` (a valid UUID) and `signal` (an extra abort signal linked to the scope's signal). Dispose the caller-owned scope after the work settles. Scope creation and `runInScope` are not authentication or authorization. Never build a trusted principal from unverified request values.
@@ -216,7 +222,7 @@ Verify the caller and authorize the work before creating `const scope = server.s
 ## Not supported in this SDK
 
 - No port-bound endpoint groups, group capability gates or controller-registration switch. Use separate listeners/apps with explicit artifact sets and enforce policy on each operation.
-- No signed forwarding, delegated assertion verifier, built-in session/workload/personal-token stores, or availability gates. Verify credentials in a trusted integration before supplying native context; enforce entitlement in named policies. Unsigned EasyAuth headers are not signed assertions.
+- No built-in session/workload/personal-token stores. Signed forwarding (`forwardedIdentity`), on-behalf assertions (`onBehalfOf`) and availability gates (`availability`, `@available.*`) are host options. Verify other credentials in a trusted integration before supplying native context. Unsigned EasyAuth headers are not signed assertions.
 - No independent identity-discovery toggle or cookie security override. Restrict discovery by role or at ingress; use a secure backend transport for secure cookies.
 - No directory browsing switch, OpenAPI dialect selector, explorer display-name formatter or embedded event model viewer. Serve deliberately public files; use external documentation tooling for other formats or viewers.
 - No general header/query/response-size, HTTP worker, queue, retry or request-timeout settings in Arc hosting. Enforce these on the surrounding Node listener or gateway. Live-query budgets are not general HTTP limits.

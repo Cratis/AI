@@ -1,5 +1,14 @@
 # Publish a contract in Elixir
 
+## Contents
+
+- Register and publish
+- Register and verify the destination feed
+- Consume the inbox
+- Discoverable alternative
+- Other integrations
+- Not supported in this SDK
+
 ## Register and publish
 
 Names are illustrative. Include `:cratis_chronicle` in the Mix application dependencies. Share the contract module between services; do not share the private inspection schema just to route the public fact.
@@ -7,7 +16,9 @@ Names are illustrative. Include `:cratis_chronicle` in the Mix application depen
 ```elixir
 defmodule ParcelCleared do
   use Cratis.Chronicle.Events.EventType, id: "parcel-cleared", public: true
-  defstruct [:station]
+  schema do
+    field :station, :string
+  end
 end
 ```
 
@@ -59,9 +70,14 @@ Reactors and reducers in this SDK always observe `event-log`; they have no seque
 defmodule Tracking.ParcelStatus do
   use Cratis.Chronicle.ReadModels.ReadModel, event_sequence: "inbox-dispatch"
 
-  defstruct id: nil, station: nil
+  schema do
+    field :id, :string
+    field :station, :string
+  end
 
-  from ParcelCleared, set: [id: :event_source_id, station: :station]
+  @impl true
+  def define(projection),
+    do: projection |> from(ParcelCleared, set: [id: :event_source_id, station: :station])
 end
 ```
 

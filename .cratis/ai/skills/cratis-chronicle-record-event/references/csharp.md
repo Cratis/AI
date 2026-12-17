@@ -6,6 +6,7 @@
 - Common mistakes
 - Property types in events
 - Route one decision
+- Schedule a later fact
 - Choose a conditional path
 
 ## Record one fact
@@ -94,6 +95,20 @@ var mixed = await eventLog.AppendMany([
 These are alternatives. `eventLog.Append<Shipment>(shipmentId, packed, eventStream: "Packing", eventStreamId: packingRunId)` is the generic form of `AppendThroughEventSource`, and `AppendMany<Shipment>(...)` of `AppendManyThroughEventSource`, which routes one source's batch through a definition. Append through the definition rather than repeating its source type or stream name as free-form strings at call sites. The definition's name and its stream names are stored on every event, so renaming one is a data change, not a refactoring: stored events keep the old name and observers that filter on the new name do not see them. A definition route is checked before anything is sent: `UnknownEventSource` (the definition is not registered in this store), `EventStreamDoesNotBelongToEventSource` (the named stream is not declared on it) and `EventRoutingContradictsEventSource` (an explicit `eventSourceType` or `eventStreamType` differs from the definition) are thrown, not returned in the result. Fix the route; do not drop the definition to make the append pass. Check `IsSuccess` before consuming `SequenceNumbers`. For a free-form route use `eventSourceType`, `eventStreamType`, `eventStreamId`; absent overrides use the default source type, all-stream type and default stream ID. Use `occurred:` for historical time (otherwise approximately append time), `correlationId:` for the operation, `subject:` to override the subject derived from a `[property: Subject]` member. Ordinary append records the current identity, not an import entry's `CausedBy`.
 
 The default optimistic strategy isn't a guard for an earlier decision read (first append into an empty scope isn't checked by default). Pass `concurrencyScope: new ConcurrencyScope(observedTail, EventSourceId: shipmentId)` from `Cratis.Chronicle.EventSequences.Concurrency`, or `concurrencyScopes:` keyed by source for mixed entries. Re-decide after a conflict; see `cratis-chronicle-protect-decision`.
+
+## Schedule a later fact
+
+The kernel stores a keyed event and appends it once when it is due; it needs a kernel that supports scheduled appends, otherwise `ScheduledAppendsNotSupported` is thrown and nothing is sent.
+
+```csharp
+var result = await eventLog.AppendManyWithSchedules(
+    [new EventForEventSourceId(trialId, new TrialGranted(days))],
+    [new ScheduledEvent($"trial:{trialId}", DateTimeOffset.UtcNow.AddDays(days), new EventForEventSourceId(trialId, new TrialExpired()))]);
+```
+
+- `AppendManyWithSchedules` commits the events and the schedules together, or neither; inspect `result.Schedules`. A refused event or schedule, or a key being delivered at that moment, refuses the whole call. Inside a unit of work use `unitOfWork.AddScheduledEvents(eventSequenceId, schedules)`; an Arc command returns `ScheduledAppend` values beside its events (`cratis-arc-declare-command`).
+- `ScheduleAppend(key, due, eventSourceId, @event, ...)` schedules alone and returns `ScheduleAppendResult` (`Status`: `Scheduled`, `AlreadyScheduled`, `Delivering`, `Rejected`; `IsScheduled`, `Revision`, `Errors`). The same key while pending replaces it.
+- `CancelScheduledAppend(key)` returns `CancelScheduledAppendResult` (`IsCancelled`; `Status` also reports `NotFound`, `Delivered`, `Delivering`, `Failed`); a cancel and the delivery cannot both win. `GetScheduledAppend(key)` and `GetScheduledAppends(eventSourceId?, state?, limit?)` (default 100, at most 1000) list them, earliest due first.
 
 ## Choose a conditional path
 

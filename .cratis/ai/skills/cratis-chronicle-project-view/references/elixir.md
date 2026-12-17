@@ -5,15 +5,24 @@ Names are illustrative. With `:cratis_chronicle` in the Mix application, supervi
 ```elixir
 defmodule Route do
   use Cratis.Chronicle.ReadModels.ReadModel
-  defstruct id: "", driver: "", visits: 0
 
-  from RouteOpened, set: [id: :event_source_id, driver: :driver]
-  from StopVisited, count: :visits
-  removed_with RouteClosed
+  schema do
+    field :id, :string
+    field :driver, :string
+    field :visits, :integer
+  end
+
+  @impl true
+  def define(projection) do
+    projection
+    |> from(RouteOpened, set: [id: :event_source_id, driver: :driver])
+    |> from(StopVisited, count: :visits)
+    |> removed_with(RouteClosed)
+  end
 end
 ```
 
-Append registered events on the same route source. After `Cratis.Chronicle.Projections.wait_for(Route, position)` succeeds, `Cratis.Chronicle.read_model(Route, route_id)` returns `{:ok, %Route{}}` after opening and `{:ok, nil}` after closing. Handle `{:error, reason}` separately. Keys default to event source ID; sequence defaults to `"event-log"`. The module's final name segment supplies the ID; specify `id: "RouteStatus"` before renaming. Struct defaults seed initial state. `event_sequence: "dispatch-inbox"` selects the one sequence the model reads; same-typed events in other sequences are ignored, so append every event type the model maps with exactly that id as `event_sequence_id:`. `passive: true` folds on demand rather than persisting (keep source-ID keys); `not_rewindable: true` marks the definition non-rewindable, not replay-proof. For active models the client `default_sink_type_id:` defaults to MongoDB; use `:sql` with a configured SQL sink or `:in_memory` for tests.
+Append registered events on the same route source. After `Cratis.Chronicle.Projections.wait_for(Route, position)` succeeds, `Cratis.Chronicle.read_model(Route, route_id)` returns `{:ok, %Route{}}` after opening and `{:ok, nil}` after closing. Handle `{:error, reason}` separately. Keys default to event source ID; sequence defaults to `"event-log"`. The module's final name segment supplies the ID; specify `id: "RouteStatus"` before renaming. Field defaults (`default:` or the type's own) seed initial state. `event_sequence: "dispatch-inbox"` selects the one sequence the model reads; same-typed events in other sequences are ignored, so append every event type the model maps with exactly that id as `event_sequence_id:`. `passive: true` folds on demand rather than persisting (keep source-ID keys); `not_rewindable: true` marks the definition non-rewindable, not replay-proof. For active models the client `default_sink_type_id:` defaults to MongoDB; use `:sql` with a configured SQL sink or `:in_memory` for tests.
 
 - [Mappings, keys and children](elixir-mappings.md)
 - [Graph projections and views](elixir-graphs.md)
@@ -29,34 +38,54 @@ end
 
 defmodule BacklogItem do
   use Cratis.Chronicle.ReadModels.ReadModel
-  defstruct id: "", title: ""
 
-  variant_of WorkItem, key: :id
-  enters_on IssueCreated
-  from IssueCreated, set: [id: :event_source_id, title: :title]
+  schema do
+    field :id, :string
+    field :title, :string
+  end
+
+  @impl true
+  def define(projection) do
+    projection
+    |> variant_of(WorkItem, key: :id)
+    |> enters_on(IssueCreated)
+    |> from(IssueCreated, set: [id: :event_source_id, title: :title])
+  end
 end
 
 defmodule PullRequestItem do
   use Cratis.Chronicle.ReadModels.ReadModel
-  defstruct id: "", title: "", pull_request_url: "", build_status: ""
 
-  variant_of WorkItem, key: :id
-  enters_on PullRequestCreated
-  from PullRequestCreated, set: [id: :event_source_id, pull_request_url: :pull_request_url]
-  from BuildCompleted, set: [build_status: :build_status]
+  schema do
+    field :id, :string
+    field :title, :string
+    field :pull_request_url, :string
+    field :build_status, :string
+  end
+
+  @impl true
+  def define(projection) do
+    projection
+    |> variant_of(WorkItem, key: :id)
+    |> enters_on(PullRequestCreated)
+    |> from(PullRequestCreated, set: [id: :event_source_id, pull_request_url: :pull_request_url])
+    |> from(BuildCompleted, set: [build_status: :build_status])
+  end
 end
 
 defmodule WorkItemTitleHandler do
   use Cratis.Chronicle.Projections.GlobalHandler, identity: WorkItem
-  from TitleChanged, set: [title: :title]
+
+  @impl true
+  def define(handler), do: handler |> from(TitleChanged, set: [title: :title])
 end
 ```
 
-For a declarative projection, keep only the struct and `use Cratis.Chronicle.ReadModels.ReadModel` on each model. Move each mapping block unchanged to its own module beginning with `use Cratis.Chronicle.Projections.Projection, model: BacklogItem` or `model: PullRequestItem`. Do not register both builders for the same model. Both DSLs accept `variant_of/2` and `enters_on/1,2`; use `enters_on Event, key: :work_item_id` only when the entrant uses that event field rather than the source ID. Register the selected builders and `global_handlers: [WorkItemTitleHandler]` or discover them with `otp_app:`. The shared title mapping must target a field present on both variants.
+For a declarative projection, keep only the `schema` and `use Cratis.Chronicle.ReadModels.ReadModel` on each model. Move each `define/1` unchanged to its own module beginning with `use Cratis.Chronicle.Projections.Projection, model: BacklogItem` or `model: PullRequestItem`. Do not register both builders for the same model. Both forms accept `variant_of/3` and `enters_on/2,3`; use `enters_on(Event, key: :work_item_id)` only when the entrant uses that event field rather than the source ID. Register the selected builders and `global_handlers: [WorkItemTitleHandler]` or discover them with `otp_app:`. The shared title mapping must target a field present on both variants.
 
 `BuildCompleted` is update-only because it isn't an entry event. In ExUnit with a disposable kernel namespace, append it before `PullRequestCreated` and wait for delivery; assert no `PullRequestItem` appears. Append the entry event and a second build with a different status on the same source; assert only the second status is visible on the pull request variant.
 
-Use `projections: [BacklogProjection, PullRequestProjection]` for explicitly registered separate mappings and `read_models:` for their struct modules.
+Use `projections: [BacklogProjection, PullRequestProjection]` for explicitly registered separate mappings and `read_models:` for their model modules.
 
 ## Not supported in this SDK
 

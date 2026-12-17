@@ -38,7 +38,7 @@ and verify the headers and resolved identity again.
 ## Tenancy
 
 Check that the request carries `x-cratis-tenant-id` and that the host's resolver
-uses it. Lens has no setting for the header name. If the host uses a different
+uses it. The backend's `GET /.cratis/context` `tenantHeader` sets the header name. If the host uses a different
 selector, use its normal tenant selection or configure header resolution in the
 isolated development host. Even with the correct tenant id, membership or
 endpoint authorization can still deny the request. See `cratis-arc-isolate-tenant`.
@@ -97,8 +97,8 @@ origin is known, otherwise by backend host. With neither, Lens installs no rule.
   Identity. A matching request can still be rejected by the host.
 - **Live query unchanged:** check the transport. Chromium's `xmlhttprequest`
   resource class can cover native EventSource as well as XHR and `fetch`. Lens
-  does not rewrite page navigations or WebSocket handshakes; their identity may
-  come from another mechanism. See `cratis-arc-diagnose-live-query`.
+  also rewrites WebSocket handshakes and navigations on the page origin; a socket
+  to another origin may get its identity from another mechanism. See `cratis-arc-diagnose-live-query`.
 - **Wrong tenant data:** see Tenancy.
 
 When a user or tenant becomes active without you choosing it: opening the popup on
@@ -135,9 +135,9 @@ SDK reference; do not relax a deployed host's configuration for Lens.
   `/.cratis/structure` and `/.cratis/availability/model` at the selected origin.
 - **A switch is ignored**: **Off** anywhere above a path wins over **On** below it.
   The tree shows where an inherited state comes from.
-- **Overrides vanished**: they live in the host's memory; a restart clears them.
-- **Others see the change**: overrides apply to every caller of the host. Press
-  **Reset** when you finish.
+- **Overrides vanished**: they belong to this browser profile and origin; another
+  browser or profile does not see them. Behind AuthProxy they live in its cookie.
+- **Overrides refused**: the active rehearsal must allow overriding availability.
 
 ## Query diagnostics
 

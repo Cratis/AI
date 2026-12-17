@@ -90,13 +90,14 @@ A valid session does not prove the person signed in recently. Declare how old th
 
 | Caller whose sign-in is older than `MaxAge` | Response |
 |---|---|
-| A browser navigation | Redirect to sign in again with the same provider, then back to the page. |
+| A browser `GET` navigation | Redirect to sign in again with the same provider, then back to the page. |
 | Any other request | `401` with a `WWW-Authenticate` challenge carrying `insufficient_user_authentication`. The request is not replayed; the client decides whether to retry after the person has signed in again. |
 
 - `Path` is matched against the path the backend receives. With `StripPathPrefix` on a service routed by `/reporting`, write `/admin`; with the prefix kept, write `/reporting/admin`. A rule written the other way never matches and the path goes unprotected.
 - `Prefix: true` also covers every path below it.
 - A rule that lists `Methods` also requires `FreshAuthenticationMethodOverrideUnsupported: true` on the service, or the proxy refuses to start. Set it only when the backend honors no HTTP method override. Otherwise leave `Methods` out so the rule covers every method.
 - It works for sessions from an OIDC provider or an e-mail code (`Type: Code`). A session from an OAuth provider such as GitHub cannot prove when the person signed in, so a path with a rule answers `403` for it. Do not put a rule on a service whose users sign in through an OAuth provider.
+- A bearer-token or machine caller, and a person acting on behalf of someone else, cannot prove a fresh sign-in either: a path with a rule answers `403` for them.
 - Use it instead of shortening the whole session.
 
 ## Tell the backend when someone signs in

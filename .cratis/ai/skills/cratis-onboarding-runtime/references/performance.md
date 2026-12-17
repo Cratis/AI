@@ -100,7 +100,7 @@ no TLS otherwise. Verify that the relay is reachable and a real invitation email
 - Chronicle: use `chronicle.connectionSecretRef` for an existing connection Secret; otherwise use `productionRef` for an operator-managed Chronicle. The Secret is mounted as a file, never copied. `application.eventStores[0]` must match the app's configured store (`Cratis:Chronicle:EventStore`); set `onboarding.eventStore: Ante` so the rendered app receives Ante's outcomes.
 - `environment.configMapRef` holds `<name>.yaml` unless `key` says otherwise. `passphraseSecretRef` is only for a passphrase environment. Azure Key Vault uses the operator's workload identity; HashiCorp Vault uses Kubernetes auth with the operator's service account and `VAULT_K8S_ROLE`; both are chart values.
 - `authProxy.providers` carry `kind` and `identity` matching the model, optionally `credentialsSecretRef` (an existing Secret for `clientId` and `clientSecret`) and `scopes` (win over a `scopes` environment key). Use `onboarding` for the model's sign-up mode, invitation types, personas and legal files.
-- `onboarding.attestedProviders`: include each provider that can complete an invitation, with canonical `key`, exact validated `issuer` and permitted `acceptableAssurances`. Ante's exchange is attested by default and does not start without trust entries.
+- `onboarding.attestedProviders`: include each provider that can complete an invitation, with canonical `key`, exact validated `issuer` and permitted `acceptableAssurances`. Without entries the operator runs Ante's weaker legacy exchange instead of the attested one.
 
 ## Created resources
 

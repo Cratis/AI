@@ -19,8 +19,9 @@ Use an existing registered read model backed by a struct using `Cratis.Arc.Mongo
 alias Cratis.Arc.{MongoDB, Validation}
 alias Dispatch.Ticket
 
-@query many: true
-def pending(_args, ctx), do: pending_page(ctx)
+query :pending, many: true do
+  pending_page(ctx)
+end
 
 defp pending_page(ctx) do
   if ctx.query[:page_size] in 1..100 and ctx.query[:sort_by] in [nil, "id"] do
@@ -51,7 +52,7 @@ With three pending tickets, a fourth closed ticket, and unchanged data, expect o
 
 - **Another repository owns count, order and window:** return `{:ok, %Cratis.Arc.Page{items: rows, total: match_count, page: index, size: limit}}`. Arc trusts these values without re-sorting or re-slicing. If the total shrinks on the last page, count before applying the window.
 - **Small bounded in-memory selection:** in a many-result query return `{:ok, matching_tickets}` with the full authorized list of structs. Arc counts it, sorts by a recognized top-level model field (unwrapping a field with `value` for comparison), then drops and takes. Unknown or omitted sort preserves input order; supply a stable list to begin with. A missing or zero size returns it all with page and size zero.
-- **Live MongoDB page:** use `@observe many: true, watch: [MongoDB.watch(Ticket)]` above `def live_pending(_args, ctx), do: pending_page(ctx)` in the same module. Change streams require a replica set or sharded cluster. The subscription reruns the query with its original options; count and window refresh together in the result. Watch each collection affecting membership. Subscribe with new controls when navigating.
+- **Live MongoDB page:** use `observe :live_pending, many: true, watch: [MongoDB.watch(Ticket)] do pending_page(ctx) end` in the same module. Change streams require a replica set or sharded cluster. The subscription reruns the query with its original options; count and window refresh together in the result. Watch each collection affecting membership. Subscribe with new controls when navigating.
 - **Generated client:** on the generated collection proxy call `useWithPaging` or `useSuspenseWithPaging` with initial size, arguments if declared, and optional sorting. Use the returned sorting, page and size setters; ordinary queries also return a perform function. These are React controls, not Elixir handler calls.
 
 ## Not supported in this SDK

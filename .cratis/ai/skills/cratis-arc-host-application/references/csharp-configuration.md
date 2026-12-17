@@ -11,6 +11,7 @@
 - Tenancy
 - Read protection
 - Well-known endpoints
+- Rehearsals
 - Start with the symptom
 
 ## Where settings come from
@@ -38,6 +39,7 @@ Keys below are relative to `Cratis:Arc`.
 | `Command:IgnoreCallerAllowedSeverity` | `false` | The caller's severity header must be ignored. |
 | `Query:KeepAliveInterval` | `00:00:30` | A proxy closes idle observable-query connections sooner. Zero or negative disables it. |
 | `Query:MaxQueuedEmissionsPerSubscription` | `256` | A slow client should be disconnected earlier or later; it gets a fresh result on reconnect. |
+| `Query:SingleRequestSubscribe` | `false` | Server-Sent Events clients behind several replicas should subscribe in the stream's own GET (client `querySingleRequestSubscribe`) instead of instance-affine POSTs. Origins are checked against `AllowedWebSocketOrigins`. |
 | `Query:AllowedWebSocketOrigins` | not set (any origin) | Set allowed frontend origins in production. Empty permits same-origin only; `*` permits any origin. Non-browser requests without Origin still pass this check: it is not authentication. |
 | `QueryHealth:RequireAuthentication` | unset: anonymous in Development, authenticated elsewhere | The query-health feed needs sign-in in Development too. |
 | `QueryHealth:Roles` | not set | Only some roles may read the feed. |
@@ -171,6 +173,16 @@ Runtime policy lives under `Cratis:Arc:ReadProtection`; for each key it wins ove
 | `/.cratis/event-model/` | Event-model viewer, when mapped. |
 
 A catalog lists every included operation to whoever may read it; discovery access is separate from permission to execute.
+
+## Rehearsals
+
+A rehearsal is a stage inside the production deployment that an authorized request selects (`x-cratis-rehearsal`). Declare it with `builder.WithRehearsal("Staging", r => r.AvailableFor<Rehearsers>().Authorize("RehearsalUsers").Grants("Preview"))`; outside Development nobody may select one that declares neither availability nor a policy.
+
+Its configuration lives at `rehearsals:<Name>:<key>` and falls back to production key by key. An integration that talks to another system in a rehearsal (a partner's sandbox) must read it per rehearsal, or a rehearsal request reaches production:
+
+- Options: `builder.Services.AddRehearsalOptions<PartnerApiOptions>("PartnerApi")`, read through `IRehearsalOptions<T>.Current`. `IOptions<T>` stays production.
+- A client holding its configuration: `builder.Services.AddPerRehearsal("PartnerApi", (services, section) => new PartnerClient(section["BaseUrl"]!))` creates one instance per rehearsal; resolving `PartnerClient` gives the current rehearsal's. A reactor handling a rehearsal's event uses `IRehearsalInstances<PartnerClient>`.
+- Raw values: `IRehearsalConfiguration`.
 
 ## Start with the symptom
 
