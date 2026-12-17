@@ -32,7 +32,7 @@ A nil call error does not establish success. `r.IsSuccess()` requires `IsAuthori
 - For a fault retain `d.CorrelationID`; keep `ExceptionMessages` and development-only `ExceptionStackTrace` out of indiscriminate logging. Check `errors.Is(err, commands.ErrMissingHandler)` on the call-error path for absent registration.
 - For persistence inspect `r.Completion().Disposition`: `commands.NoPersistedWork`, `NotCommitted`, `Committed`, `OutcomeUnknown` or `MixedCommit` (all in `commands`). Reconcile uncertainty; even a failed command may have committed. `r.OperationOutcomes()` provides server-side operation evidence, not a client response.
 
-Across services POST JSON to the published command path, or its `/validate` suffix for preflight, using the operation's authenticated context. For example `http.NewRequestWithContext(ctx, http.MethodPost, executeURL, bytes.NewReader(body))`; set `Content-Type: application/json`, send, close the response body and check status **and** decode the envelope into a client DTO (not `commands.Result`). `r.StatusCode()` prioritizes success 200, denied 403, invalid 400, otherwise 500. Admission/body/transport failures can precede that mapping. When publishing a result, `json.Marshal(r)` uses `MarshalJSON`; `r.MarshalJSONWith(encode)` takes a custom response encoder.
+Across services POST JSON to the published command path, or its `/validate` suffix for preflight, using the operation's authenticated context. For example `http.NewRequestWithContext(ctx, http.MethodPost, executeURL, bytes.NewReader(body))`; set `Content-Type: application/json`, send, close the response body and check status **and** decode the envelope into a client DTO (not `commands.Result`). `r.StatusCode()` prioritizes success 200, denied 403, invalid 400, retryable 503, otherwise 500. Admission/body/transport failures can precede that mapping. When publishing a result, `json.Marshal(r)` uses `MarshalJSON`; `r.MarshalJSONWith(encode)` takes a custom response encoder.
 
 ## Extend the host only when needed
 
@@ -48,6 +48,6 @@ Use `reg := builder.Commands()` and check **each registration error**. The facto
 
 ## Not supported in this SDK
 
-- No named execute overload: look up and decode before executing. No typed business refusal accessor, stable per-fault result code, retryable/503 or missing-handler envelope flag: use structured findings, authorization, correlation and the actual Go error. Do not classify by message text or infer retryability.
+- No named execute overload: look up and decode before executing. No typed business refusal accessor, stable per-fault result code or missing-handler envelope flag: use structured findings, authorization, correlation and the actual Go error. Do not classify by message text; retry only when `Details.Retryable` (`isRetryable`, 503) is set, as `commands.Retryable(id, message)` does.
 - No pluggable general exception mapper or distinct availability-filter contract: return a deliberate control for known refusals in the owning integration, use an ordinary filter for shared validation, and leave unknown faults as errors.
 - No occurrence receipt-aware command executor: do not replace receipt-backed work with a bare pipeline invocation. Use an owning service with the receipt contract if required.
