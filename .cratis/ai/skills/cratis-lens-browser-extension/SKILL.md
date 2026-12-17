@@ -30,7 +30,8 @@ request headers, calls Arc HTTP routes, and inspects the page for Arc context.
 The popup has six tabs: **Context**, **Commands**, **Queries**, **Availability**,
 **Query Diagnostics** and **Settings**. Commands, Queries, Availability and Query
 Diagnostics are enabled only while the active tab is detected as an Arc
-application. Context and Settings always work.
+application. Context and Settings always work. Behind AuthProxy Lens cannot
+switch user or tenant; it selects rehearsals only.
 
 ## When to use it
 
@@ -89,14 +90,15 @@ With an active user, Lens sets three headers on matching requests:
   `typ`/`val` pairs. Identity details and application properties are spread over
   this object. Use ASCII fixtures to avoid encoding and decoding failures.
 
-With an active tenant, Lens sets `x-cratis-tenant-id` to the tenant id. Lens has
-no setting for this header name.
+With an active tenant, Lens sets `x-cratis-tenant-id` to the tenant id. When the
+backend answers `GET /.cratis/context`, its `tenantHeader` sets the header name
+(null sends none) and `replaceIdentityHeaders` stops the principal headers.
 
 The headers are applied by browser request rules:
 
 - **Request types**: Chromium's `xmlhttprequest` class covers XHR, `fetch` and can
-  include native EventSource (SSE). Lens does not rewrite page navigations or
-  WebSocket handshakes. Check the actual request for live queries.
+  include native EventSource (SSE). Lens also rewrites WebSocket handshakes and
+  navigations on the page origin. Check the actual request for live queries.
 - **Initiated by the page**: with a page origin, matching requests from that host
   name (including subdomains and any port) get headers, regardless of destination.
 - **Sent to the backend**: without a page origin, Lens rewrites requests sent to the
@@ -145,8 +147,10 @@ added locally:
 - **Commands**: `POST <route>` with a JSON body and the context headers.
 - **Queries**: `GET <route>` with `{name}` route segments filled in and the
   context headers.
-- **Availability**: `GET /.cratis/structure`, `GET /.cratis/availability/model` and
-  `POST /.cratis/availability/overrides`, all with the context headers.
+- **Availability**: `GET /.cratis/structure` and `GET /.cratis/availability/model`
+  with the context headers. Behind AuthProxy, overrides go to
+  `POST /.cratis/availability-overrides`; a host reached directly in Development
+  reads them from the `x-cratis-availability-overrides` header.
 
 ### Storage
 
@@ -162,7 +166,7 @@ popup opens.
 | `GET /.cratis/commands`, `GET /.cratis/queries` | Detection probe, Commands and Queries trees | For catalog detection and browsing; readable without credentials |
 | `GET /.cratis/users`, `GET /.cratis/tenants` | Roster import | Optional; Settings can hold a local roster |
 | `GET /.cratis/identity-details/schema` | The identity-details form for a user | Optional |
-| `GET /.cratis/structure`, `GET /.cratis/availability/model`, `POST /.cratis/availability/overrides` | Availability tab | Only for availability switching |
+| `GET /.cratis/structure`, `GET /.cratis/availability/model` (behind AuthProxy also `POST /.cratis/availability-overrides`) | Availability tab | Only for availability switching |
 | The listed command and query routes | Execute commands and queries | When executing the operation |
 
 - **Identity**: activate a host authentication path that accepts Lens's unsigned
@@ -170,7 +174,8 @@ popup opens.
   forwarding, obtain tokens or replace the application's sign-in.
 - **Tenancy**: use `x-cratis-tenant-id` for tenant selection, not membership authorization.
 - **Availability**: enable the host's development availability tools. The overrides
-  are in memory and clear on host restart.
+  belong to this browser: AuthProxy keeps them in a cookie, and a direct host reads
+  them from a request header.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
@@ -277,7 +282,7 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Slice parts**: hover over the count to see part kinds and full names.
 - **Apply**: every change posts the complete override set, which replaces the
   previous one.
-  - The overrides apply to the whole host and every caller, not just your browser.
+  - The overrides apply to this browser only, not to other callers of the host.
   - The application's open availability sessions decide again, so its UI follows
     without a reload.
 - **Refresh**: reloads the structure, the model and the overrides in force.
@@ -324,8 +329,8 @@ selected by Lens's build workflow, Yarn and Chrome. Run `yarn` in the extension'
   headers into credentials.
 - **Commands are real**: running a command changes application state. Use
   disposable fixture data and check the target before you execute.
-- **Overrides are shared**: availability overrides affect everyone using that host
-  until you reset them.
+- **Overrides are per browser**: availability overrides follow this browser
+  profile for that origin until you reset them.
 - **Stored data**: the roster, claims included, is stored unencrypted in the
   browser profile. Use fixture identities, never real ones.
 
