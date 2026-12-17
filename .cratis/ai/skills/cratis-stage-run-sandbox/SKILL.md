@@ -76,6 +76,10 @@ result first. Names here are illustrative: scheduling a delivery should make it 
 - `--allow-remote` - standalone only: publish the unauthenticated API and Workbench on all IPv4 host interfaces. Use only on a trusted network with approval; does not change AuthProxy stack bindings.
 - `--detach` - wait for readiness, print the addresses and container name, exit and leave the sandbox running.
   Refused (exit `5`) for models with `authentication`, `onboarding` or extensions, and with `--sample-data`.
+- `--verify` - one-call check: compile, check Cratis target admission, start a disposable Stage, run the specs,
+  optionally call one command (`--verify-command <NAME>`, `--verify-args <JSON>`) and one query
+  (`--verify-query <NAME>`, `--verify-params <JSON>`), stop the sandbox and write one report; use `-o json`.
+  Not with `--detach` or `--engine eventmodel`; `--timeout` bounds it (default 300 seconds).
 - `--timeout <SECONDS>` - bound the wait for readiness; on expiry the container stops and the command exits `3`.
   `--detach` waits 300 seconds unless set (image pull not counted); a foreground run waits indefinitely.
 - `--verbose` - stream the container's output instead of progress, and list every refusal after its grouped
