@@ -63,6 +63,18 @@ public sealed class OwnsShift(IShiftStore shifts) : StateAwareAuthorizationPolic
 
 For a decision without a keyed read, implement `IAuthorizationPolicy.IsAuthorized(AuthorizationPolicyContext context, CancellationToken cancellationToken)` returning `ValueTask<bool>`, e.g. `ValueTask.FromResult(context.Principal.HasClaim("training", "dispatch"))`. `Target` identifies the type or query method; `Resource` is the executing `CommandContext` or `QueryContext`. `ReceivedAt` is fixed for this operation. Use `ValuesAs<ShiftFacts>()` for typed provided values, `ProvidedValues` for the container or `Values` for dynamic lookup. Keep providers, execution-scope setup and policy evaluation free of irreversible effects. For an authorization refusal decided inside a command, return `AuthorizationResult.Failure("Shift access denied")` before effects; do not use a validation error for lack of permission.
 
+**Require a group.** Arc has no group attribute; a group reaches the principal as a `groups` claim, so register a policy that checks it under a name and declare that name with `[Authorize(Policy = "...")]`, as in the `owns-shift` example. The group name is illustrative:
+
+```csharp
+public class FinanceTeamAdmission : IAuthorizationPolicy
+{
+    public ValueTask<bool> IsAuthorized(AuthorizationPolicyContext context, CancellationToken cancellationToken) =>
+        ValueTask.FromResult(context.Principal.HasClaim("groups", "FinanceTeam"));
+}
+```
+
+A signed-in caller without that claim is refused by the server pipeline (`IsAuthorized` returns false; HTTP shows a denial, not an input error). If every caller is refused, check that the sign-in source forwards the `groups` claim and that the name matches exactly, because the comparison is case-sensitive.
+
 **Rules about when a request arrived** (office hours, a cut-off, weekdays). Default: decide on `context.ReceivedAt`.
 
 ```csharp
