@@ -10,6 +10,7 @@
 - Introspection and exception details
 - Serve a frontend
 - Observable query limits
+- Rehearsals
 - Run trusted host work in a scope
 - Not supported in this SDK
 
@@ -209,6 +210,10 @@ Defaults: 4096 subscriptions global and per caller, 512 hub connections global a
 Example: `query: { maxObservableSubscriptionsPerCaller: 12, maxObservableHubConnectionsPerCaller: 2, allowedOrigins: ['https://dispatch.example.test'], observableEmissionGuards: [DispatchGuard], enableObservableHealth: true }`. Register guard tokens as scoped services; each guard checks each rendered delivery, including current-value snapshots. Health is caller-scoped at `/.cratis/queries/health`; do not expose it as anonymous infrastructure metrics.
 
 Use `cratis-arc-diagnose-live-query` if snapshots work but live subscriptions fail.
+
+## Rehearsals
+
+Declare a rehearsal with the `rehearsals: [{ name: 'Staging', grants, suspends }]` option or `builder.addRehearsal('Staging', preset)`; a request selects it with `x-cratis-rehearsal`. Its configuration lives at `rehearsals:<Name>:<key>` and falls back to production key by key. An integration that talks to another system in a rehearsal must read it per rehearsal, or a rehearsal request reaches production: read values with `new RehearsalConfiguration(settings).section('PartnerApi', rehearsal)`, and keep a client per rehearsal with `new RehearsalInstances(rehearsal => new PartnerClient(...))`, using `instances.current` in request code and `instances.for(name)` elsewhere.
 
 ## Run trusted host work in a scope
 

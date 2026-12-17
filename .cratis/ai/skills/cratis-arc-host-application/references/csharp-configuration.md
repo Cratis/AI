@@ -11,6 +11,7 @@
 - Tenancy
 - Read protection
 - Well-known endpoints
+- Rehearsals
 - Start with the symptom
 
 ## Where settings come from
@@ -172,6 +173,16 @@ Runtime policy lives under `Cratis:Arc:ReadProtection`; for each key it wins ove
 | `/.cratis/event-model/` | Event-model viewer, when mapped. |
 
 A catalog lists every included operation to whoever may read it; discovery access is separate from permission to execute.
+
+## Rehearsals
+
+A rehearsal is a stage inside the production deployment that an authorized request selects (`x-cratis-rehearsal`). Declare it with `builder.WithRehearsal("Staging", r => r.AvailableFor<Rehearsers>().Authorize("RehearsalUsers").Grants("Preview"))`; outside Development nobody may select one that declares neither availability nor a policy.
+
+Its configuration lives at `rehearsals:<Name>:<key>` and falls back to production key by key. An integration that talks to another system in a rehearsal (a partner's sandbox) must read it per rehearsal, or a rehearsal request reaches production:
+
+- Options: `builder.Services.AddRehearsalOptions<PartnerApiOptions>("PartnerApi")`, read through `IRehearsalOptions<T>.Current`. `IOptions<T>` stays production.
+- A client holding its configuration: `builder.Services.AddPerRehearsal("PartnerApi", (services, section) => new PartnerClient(section["BaseUrl"]!))` creates one instance per rehearsal; resolving `PartnerClient` gives the current rehearsal's. A reactor handling a rehearsal's event uses `IRehearsalInstances<PartnerClient>`.
+- Raw values: `IRehearsalConfiguration`.
 
 ## Start with the symptom
 
