@@ -144,7 +144,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### Event outcomes
 
 - `then <Event | Example>` with `for` and required values: one expected new fact. State the complete count and order. After `when append`, omitting them skips this comparison; which facts stated ones cover is in Comparing outcomes in [scenarios](references/scenarios.md).
-- `tag <value>` (repeatable) or `no tags` under a `then` event: the event's exact tags, or no tags at all. To set a payload property named `tag`, write `@tag`.
+- `tag <value>` (repeatable) or `no tags` under a `then` event: the event's exact tags, or no tags at all; Stage refuses tag expectations in generated specs (`STAGE-ESM-095`). To set a payload property named `tag`, write `@tag`.
 - `stream <Source>.<Stream>`: the route of an occurrence on `given`, `when append`, `then`, an event example or a redelivery locator.
   - A keyed stream takes `streamId = <literal>`. A composite stream takes a bare `streamId` block of part assignments.
   - `no stream` is allowed only on `then`, an event example or a locator (`PLAY0547`).
