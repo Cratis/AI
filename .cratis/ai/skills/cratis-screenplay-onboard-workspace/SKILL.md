@@ -45,22 +45,15 @@ Done when exactly one root is named and no other `.play` files sit beneath it un
 
 ## Default path: create the application root
 
-Use this when the root has no `.play` files. If it already has some, the application exists. Skip to the next task (`cratis-screenplay-declare-slice` for new behaviour).
+`init` refuses a root containing any `.play` file, even nested or with different extension casing. Reuse an existing root and go to `cratis-screenplay-declare-slice` for new behavior.
 
-1. Run `screenplay version`. If the command is missing, install it with `dotnet tool install --global Cratis.Screenplay.Tool`, which needs the .NET 11 SDK and the global .NET tool folder on `PATH`. Without .NET, use the Docker image or the Cratis CLI (see Connect an MCP server).
-2. Create `<root>/application.play` with this content:
-
-   ```play
-   reaction batches atomic
-   command reads protected
-   ```
-
-   `reaction batches atomic` makes each reaction's production batch succeed or fail as a whole, so a rejected later item cannot leave an accepted prefix. `command reads protected` lets commands read read models while they are handled. Without it, those reads are refused when the model binds. Declare each line once, in the root document only. Imported documents inherit both settings. Never add or change these lines in an existing application while onboarding, because they change the runtime meaning of every reaction and command read. That change needs the owner's decision.
-3. Run `screenplay <root>`. Expect `1 file(s) compiled - 0 error(s), 0 warning(s)` and exit `0`. Exit `1` means model defects: read the diagnostics. Exit `2` means the check could not run, for example because a path, argument or scope is invalid.
+1. Run `screenplay version`. If missing, run `dotnet tool install --global Cratis.Screenplay.Tool` (.NET 11 SDK and the global tool folder on `PATH` required). Without .NET, see the Docker commands below or the Cratis CLI MCP path.
+2. Run `screenplay init model/` (substitute the chosen root). If `init` is an unknown command, the global tool is older: run `dotnet tool update --global Cratis.Screenplay.Tool` and retry. It creates the folder if needed and writes `application.play` with `reaction batches atomic` and `command reads protected`; see the [preamble](references/smallest-model.md#the-model). Leave these directives unchanged in existing models: changing runtime semantics needs the owner's decision.
+3. Run the check printed by `init`: `screenplay --warnaserror <root>`. Expect `1 file(s) compiled - 0 error(s), 0 warning(s)` and exit `0`. Exit `1` means model defects: read the diagnostics. Exit `2` means the check could not run, for example because a path, argument or scope is invalid.
 4. Run `screenplay specs <root>`. With no specifications yet, expect `passed: 0 discovered` and exit `0`. Exit `3` means the model did not bind (or execution was unsupported): read the diagnostics before going on. This only proves that the workspace loads. It says nothing about business behaviour.
 
-   Without the .NET tool, run the same checks through Docker: `docker run --rm -v "<absolute root>:/work:ro" cratis/screenplay /work`, and `... cratis/screenplay specs /work`.
-5. Commit `application.play`. First run `cratis screenplay guide` (CLI 3.171.0+) for slice syntax; use the [smallest complete model](references/smallest-model.md) otherwise. Declare the agreed slice (`cratis-screenplay-declare-slice`).
+   With Docker instead, initialize using `docker run --rm -v "<absolute root>:/work" cratis/screenplay init /work`. Mount `/work` read-only (`:ro`) for the two checks: pass `--warnaserror /work` and `specs /work` to `cratis/screenplay`.
+5. Commit `application.play`. First run `cratis screenplay guide` for slice syntax; use the [smallest complete model](references/smallest-model.md) otherwise. Declare the agreed slice (`cratis-screenplay-declare-slice`).
 
 If systems reference extensions, run `screenplay restore <root>` before standalone validation, tests or export. Those commands reject unpinned or unrestored contracts.
 
@@ -174,6 +167,6 @@ File directives:
 
 - `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir; only the project's languages are installed): read it to embed the compiler in your own tool or host a `.play` editor in a web page.
 - [Command selection and flags](references/cli.md): read it for standalone and Cratis CLI options, migration versions, delivery commands, desktop integration verbs and VS Code editor defaults.
-- [Smallest complete model](references/smallest-model.md): compiled example and specs for older CLIs.
+- [Smallest complete model](references/smallest-model.md): read it for a compiled first-slice example and specs.
 - [Workspace request catalog](references/workspace-mcp.md): read it for the arguments, views and paging of each workspace MCP tool.
 - [Exchange a model with Studio](references/studio.md): read it before importing into, exporting from or Git-syncing a Studio board.

@@ -21,10 +21,8 @@ Use the repository's pull request template and say what a consumer gets: short, 
 
 Policy can check a body without publishing it. For a single-PR release, `cratis/release-action` uses the body after stripping closed comments outside code. If no notes remain, GitHub generates them. Batched releases can combine several descriptions rather than publish any one verbatim.
 
-- Optionally open with a summary: either a short `## Summary` section of prose or one lead paragraph without a heading, not both.
-- Then only these sections, in this order, each at most once and only when it has bullets: `## Added`, `## Changed`, `## Fixed`, `## Removed`, `## Security`, `## Deprecated`.
-- A section holds bullets. Prose alone, a code example alone, or a filler bullet (`None`, `N/A`, `Nothing`) is not a change list. `###` sub-headings may group bullets inside a section.
-- At least one section with a real bullet, unless the label is `no-release`; a `no-release` body may be a summary only.
+Follow [the pull request contract](pr-contract.md) for the summary, section order and required change bullets.
+
 - Write each bullet as the change a consumer observes. Include the migration step for a breaking change.
 - Closed HTML comments are removed before publishing, so a template hint left in a comment is harmless. A body that is only a comment counts as no notes, and an unclosed comment is rejected, because it would be published as written.
 
@@ -55,7 +53,7 @@ Release notes are read off-repository, so a relative link breaks.
 
 ## Issue references
 
-Put `(#n)` at the end of the bullet that fully delivers a verified issue you are authorized to close. Never use the pull request's own number. This placement is policy, not a safety property of the release parser: it can recognize `(#n)` elsewhere in published prose as well.
+[The pull request contract](pr-contract.md) defines the issue-reference rules; the table shows their effect.
 
 | Written | Effect |
 | --- | --- |
@@ -67,7 +65,7 @@ Put `(#n)` at the end of the bullet that fully delivers a verified issue you are
 | `… (Cratis/Repo#12)` | Names another repository, closes nothing here |
 | `(#12)` in the summary, a heading or mid-bullet | Policy violation; move it to the end of the delivering bullet |
 | `(#12)` inside an HTML comment | Policy violation; a stripped comment does not close an issue |
-| `Closes #12`, `Fixes <url>`, `Refs #12`, also in bold or a link | Policy violation; do not use closing or linking keywords |
+| A closing or linking keyword before a number or issue URL | Policy violation; see the contract's keyword list |
 
 Policy allows only more references, closing emphasis, sentence punctuation and `<br>` (including self-closing forms) after the trailing marker. Omit it when there is no issue. The release action attempts to close open issues in the same repository after creating the release, only if `close-resolved-issues` is enabled and the token can write issues. It skips already closed issues and pull requests. Closure failures warn without failing publication; confirm the actual issue state separately.
 

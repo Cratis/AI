@@ -34,6 +34,40 @@
         "Refuses on result under open dialog screen, naming PLAY1246 and saying a screen dialog returns nothing.",
         "Does not switch to a dialog template or invent a result payload, and says a returned payload needs its own future contract."
       ]
+    },
+    {
+      "id": 4,
+      "name": "toolbar-choose-input",
+      "prompt": "The talk-review toolbar has a \"Request changes\" button for the RequestChanges slice that opens a dialog and a \"Decline\" item (`action DeclineTalk for screen`). On both, let the user pick the talk from AllTalks by title instead of typing an id.",
+      "expected_output": "One query-backed talk picker on each toolbar invoker.",
+      "assertions": [
+        "Writes choose talkId from query AllTalks show title under both invokers.",
+        "Says the stored value is the row's TalkId key, never the title, and that show is required.",
+        "Says the compiler never infers a toolbar picker.",
+        "Adds no form, no with or parameter binding for talkId, and no Screenplay JSON."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "refuse-bind-and-choose",
+      "prompt": "My toolbar `item approve action ApproveTalk for item` has `parameter talkId from item.talkId`. If I add `choose talkId from query AllTalks show title` under it, which wins?",
+      "expected_output": "A refusal of the competing binding and picker, with their precedence relative to inferred inputs.",
+      "assertions": [
+        "Names PLAY1229, says to remove one line, and asks whether to keep the binding or the picker.",
+        "States the order: explicit with or parameter, toolbar choose, case-sensitive same-named field, unique nominal key, then form or renderer input.",
+        "Says that without the binding, the choice beats the row's nominal key with no warning."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "refuse-choose-on-runs-button",
+      "prompt": "Add `choose talkId from query AllTalks show title` under this Screenplay toolbar button:\n\n```play excerpt\nbutton withdraw title \"Withdraw\" slice WithdrawTalk\n  runs\n```",
+      "expected_output": "A refusal because the button runs its command without collecting inputs.",
+      "assertions": [
+        "Refuses with PLAY0760 because runs issues the command directly and has no input step.",
+        "Offers removing the runs child so the button opens the command.",
+        "Says navigation and dialog items cannot choose either (PLAY0103)."
+      ]
     }
   ]
 }

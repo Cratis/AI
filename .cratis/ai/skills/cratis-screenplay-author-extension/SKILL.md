@@ -129,11 +129,11 @@ Exact statuses, retries, limits, forwarded headers, refusal codes and telemetry 
 
 - `extension "<reference>" [version <range>]` under `system`: binds the system to a package. No version means latest. `2` means latest 2.x, `2.3` latest 2.3.x, `2.3.1` exact, `"^2.3"` and `"~2.3"` are ranges. A system with an extension declares no abilities of its own (`PLAY1106`).
 - Reference forms: catalog `"owner/name"` (resolves to `ghcr.io/owner/extension-name`), full OCI `"host/repo"` for another registry, and `"npm:@scope/name"` for frontend-only packages.
-- `secret <Name>` (top level, optional `description`) with `setting <name> [in <Rehearsal>] from secret <Name>`: for contract secrets. `setting <name> [in <Rehearsal>] = <value>`: a fixed non-secret value. Without a rehearsal value, use production's (`PLAY1219` for an unknown rehearsal; see [consume](references/consume.md)). Unmapped settings use `systems.<System>.<setting>`. Mapping errors: `PLAY0990`–`PLAY0997`.
-- `activation …` on the system: when one application needs another activation than the package's.
+- `secret <Name>` (top level, optional `description`) with `setting <name> [in <Rehearsal>] from secret <Name>`: for contract secrets. `setting <name> [in <Rehearsal>] = <value>`: a fixed non-secret value. A rehearsal without its own value calls the live system with production's ([consume](references/consume.md#settings-in-a-rehearsal); `PLAY1219`). Unmapped settings use `systems.<System>.<setting>`. Mapping errors: `PLAY0990`–`PLAY0997`.
+- `activation …` on the system: overrides the package's activation for this application.
 - `component <System>.<Component> <name>` on a screen places it, with `property` for inputs, `on <signal>` and `with <input> from signal.<value>`, checked as `PLAY1114`–`PLAY1117`. When `<signal>` is a signal the component's contract declares, `on <signal>` runs when the placed component raises it; it never starts an application trigger of the same name, and an application trigger never runs it. Any other name stays an application trigger. An unsupported `ui profile` platform is warning `PLAY1118`.
 - `<System>.<Trigger>` is what a workflow waits for; Stage starts no reactions from a raised trigger.
-- Provider compatibility: when replacing a provider, the new one must offer the same abilities, triggers, components, properties and signals with the same shapes, and may offer more. A trigger that a use relies on but the new provider lacks is `PLAY1112`.
+- Provider compatibility: a replacement provider must offer the same abilities, triggers, components, properties and signals with the same shapes, and may offer more. A trigger that a use relies on but the new provider lacks is `PLAY1112`.
 
 ### Lock, cache and trust
 

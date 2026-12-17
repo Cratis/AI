@@ -28,7 +28,7 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 
 - **Action flow.** An action opens the command's input (its form) *before* running it. A `navigate to` under the action is where the user goes *after* success.
 - **Subject.** `for item` binds the nearest data (with several collections, the one a table shows); `for screen` needs no selection. Omitted, it is `item` only with one collection, one required non-generated identifier and one matching key; otherwise `screen`.
-- **Inputs.** A command input comes from, in order: `with <input> from <binding>`, a same-named item field (case-sensitive), the item's one key of the same nominal concept (a matching primitive or similar name is not identity), then the form or renderer. Several matching keys warn (`PLAY0820`): write `with <input> from item.<key>`; nothing picks the first row or key. `for screen` never fills inputs from a row; guarded over collection data it warns (`PLAY0821`). A row binding that differs from the older case-insensitive name match warns (`PLAY0819`); state the subject and the binding.
+- **Inputs.** A command input comes from, in order: a `with` or `parameter` binding, a toolbar `choose`, a same-named item field (case-sensitive), the item's one key of the same nominal concept, then the form or renderer ([command inputs](references/command-inputs.md)). Several matching keys warn (`PLAY0820`): write `with <input> from item.<key>`; nothing picks the first row or key. `for screen` never fills inputs from a row; guarded over collection data it warns (`PLAY0821`).
 - **Guards.** The first true `when` wins and runs once. A missing field compares false. A null matches only `== null`. With no item or selected row nothing runs, not even `otherwise`. A failed command never falls through. A guard decides what is offered, not what the command accepts.
 - **Interactions accumulate** outermost first: layout, module, feature, screen template, dialog template, form, screen, section, slot, table. A behavior's `order` changes this.
 - **Continuations.** `on success` and `on failure` follow `execute`, `refresh`, `confirm`, `open dialog <Template>` and `raise`. `on result` follows only `open dialog <Template>`; `open dialog screen <Screen>` (ESM v84) takes none and `on result` is `PLAY1246` ([screen dialogs](references/shell-and-data.md#screen-dialogs-esm-v84)). Nesting caps at 16.
@@ -39,7 +39,7 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 
 ## Default path
 
-Plan with [Screen design](references/screen-design.md). For tables and actions, run `cratis screenplay guide` (CLI 3.171.0+) or use the example.
+Plan with [Screen design](references/screen-design.md). For tables and actions, run `cratis screenplay guide` or use the example.
 
 1. Put the list in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, `table` columns and `on row-click navigate to <Detail> by <key>`.
 2. For commands needing no selection, add `action <Command> for screen` with a `label`.
@@ -109,8 +109,8 @@ module Facilities
 - `table <name>` + `column <field> [label "…"]` + `on row-click navigate to <Screen> [by <param>]`.
 - `search sets <Query>.<filter> [label "…"]` in a `table` — wires its search box (at most one): [table search](references/table-search.md).
 - `summary <ReadModel>` + `field <field> label "…"` — read-only facts.
-- `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`), `item <id> dialog <DialogTemplate>`, `item <id> dialog screen <Screen>` (with `parameter`) and `item <id> navigate to <Screen>`.
-- `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`.
+- `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`, `choose`), `item <id> dialog <DialogTemplate>`, `item <id> dialog screen <Screen>` (with `parameter`) and `item <id> navigate to <Screen>`.
+- `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`, `choose <input> from query <Query> show <field>` ([command inputs](references/command-inputs.md)).
 - `fits <dialog|drawer|pane|panel|page>[, …]` — preferred surfaces for a slice screen, in order.
 - `component <Package.Component> <name>` — a package component. Children: [component directives](references/components.md). Bindings and extension components: [bindings](references/bindings.md).
 - Row status: a `tone <name>` block on the query, shown with a words column, never `row tone`: [row status](references/row-status.md).
@@ -131,7 +131,7 @@ module Facilities
 - `form <Name> for <Command>` (module level) — found through the action that runs the command.
 - `description "…"`; `generation auto` (fields generated from command metadata) | `generation manual` (the authored fields are the contract).
 - `populate via query <Query> [by <param>]` | `populate from item` — prefill.
-- `field <input> [from <source>] [label "…"]` or `field <input> compose using <Composer>` — field rules; child `choose from query <Query> show <field>` turns it into a picker. The picker is inferred when the concept is the key of a read model that exactly one list query returns.
+- `field <input> [from <source>] [label "…"]` or `field <input> compose using <Composer>` — field rules; child `choose from query <Query> show <field>` makes it a picker, sometimes inferred ([command inputs](references/command-inputs.md)).
 - `columns auto` | `columns manual` with `column <field> [label "…"]` — which command properties the form shows, in order, with labels; `auto` infers them, `manual` fixes the order. Independent of `layout`.
 - `layout` with `column <n> [width <w>] [min <w>] [max <w>]`, `columnGap <w>`, `rowGap <w>`, and `place <field> row <r> column <c> [rowSpan <n>] [columnSpan <n>] [width <w>]`. Widths are `auto`, `<n>fr`, `<n>px` or `<n>%`.
 - `on submit navigate to <Screen> [by <param>]` (one line) or an `on submit` block with actions. Other `on <trigger>` lines and `uses` attach behaviors.

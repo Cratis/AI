@@ -47,7 +47,7 @@ Authoring, executable binding (ESM), reference execution and deployment admissio
 
 ### Application root
 
-- `reaction batches atomic`: one trigger occurrence's direct productions commit as one batch; each refusal branch's productions are another batch. Prefer it for a new model; declare once, inherited by imports. It selects ESM v22, so check the target admits it. Without it productions settle per fact; recompiling never opts in. Limits: [reaction boundaries](references/reaction-boundaries.md#atomic-reaction-batches).
+- `reaction batches atomic`: one trigger occurrence's direct productions commit as one batch; each refusal branch's productions are another batch. From `screenplay init`; declared once, inherited by imports. It selects ESM v22, so check the target admits it. Without it productions settle per fact; recompiling never opts in. Limits: [reaction boundaries](references/reaction-boundaries.md#atomic-reaction-batches).
 - `secret <Name>` + optional `description`: a named secret a system setting reads; the model never holds the value.
 
 ### Reaction
