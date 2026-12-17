@@ -60,7 +60,7 @@ Inspect Spring settings under `cratis.arc.observable-queries.` before changing t
 | `maximum-subscriptions-per-connection` | 100 | Count logical subscriptions on that connection. |
 | `outbound-buffer-capacity` | 64 | Look for a slow/draining consumer before raising capacity. |
 | `maximum-inbound-message-size` | 65536 bytes | Compare inbound control size, not result row count. |
-| `overload-retry-after-seconds` | 5 | Check retry timing on rejected openings. |
+| `overload-retry-after-seconds` | 5 | `Retry-After` on rejected WebSocket upgrades only; SSE and hub overload use `cratis.arc.overload-retry-after-seconds`. |
 
 Compare GET or QUERY `/.cratis/queries/health` before subscribe, during delivery and after cancel. `QueryHealth.getConnections()` and `getQuerySubscriptions()` expose connection and grouped subscription views; tracking an ID proves admission, not delivery. Both methods require authentication when authentication handlers are registered; restrict access since caller and connection metadata are sensitive. Use Actuator rather than query health for liveness.
 

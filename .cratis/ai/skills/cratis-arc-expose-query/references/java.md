@@ -209,7 +209,7 @@ Under `cratis.arc`:
 | `observable-queries.maximum-subscriptions-per-connection` | `100` | Hub subscriptions per connection |
 | `observable-queries.outbound-buffer-capacity` | `64` | Pending frames per connection |
 | `observable-queries.maximum-inbound-message-size` | `65536` | WebSocket message bytes |
-| `observable-queries.overload-retry-after-seconds` | `5` | Retry-After on exhausted connections (503) or hub subscription slots (429) |
+| `observable-queries.overload-retry-after-seconds` | `5` | WebSocket upgrade overload retry hint; HTTP overload (503/429) uses `cratis.arc.overload-retry-after-seconds` |
 | `observable-queries.web-socket-enabled` | `true` | Register WebSocket routes |
 | `observable-queries.allowed-origins` | empty | Browser origins allowed on WebSocket; empty means same-origin only |
 
