@@ -169,7 +169,7 @@ public class ReindexJobs(IJobs jobs, IGrainFactory grainFactory)
 }
 ```
 
-- `IJobs` (singleton): `Start<TJob, TRequest>(key, request)`, `Start<TJob, TRequest>(key, jobId, request)`, `Stop(key, jobId)`, `Delete(key, jobId)`, `StopAndDrain(key, jobId, timeout)`.
+- `IJobs` (singleton): `Start<TJob, TRequest>(key, request)`, `Start<TJob, TRequest>(key, jobId, request)`, `Stop(key, jobId)`, `Delete(key, jobId)`, `Restart(key, jobId)` (failed job whose steps never ran), `ResumeFailed(key, jobId)` (from the prepared checkpoint; only once every silo runs 2.18+), `StopAndDrain(key, jobId, timeout)`.
 - Results: `StopJobResult.Stopped`/`NotFound`/`UnknownJobType`/`Refused(JobId, StopJobError)` (`IsStopped`); `DeleteJobResult.Deleted`/`NotFound`/`UnknownJobType`/`Refused(JobId, RemoveJobError)` (`IsDeleted`); `DrainJobResult.Drained`/`TimedOut`/`Completed`/`NotFound`/`UnknownJobType`.
 - `grainFactory.GetJobsManager(scope, @namespace)` returns `IJobsManager`: `Rehydrate()`, `Resume(jobId)` (`bool`), `ResumeIfRunning(jobId)`, `Stop(jobId)`, `RetryFailedSteps(jobId)`, `Delete(jobId)`, `GetJobs(JobQuery)` (`Type`, `Statuses`, `CreatedBefore`, `Skip`, `Take`), `GetAllJobs()`, `CleanupDeadJobs()`, and the generic `Start`/`GetJobsOfType` (require every silo to know the job and request types).
 - `ResumeIfRunning` returns `Result<ResumeJobSuccess, ResumeJobError>`; `ResumeJobError` is either a `CannotResumeJobError` or `FailedResumingJobSteps`.
@@ -191,7 +191,7 @@ builder.Services.AddSingleton(Options.Create(new JobsOptions
 }));
 ```
 
-Property names: `MaxParallelSteps`, `MaxConcurrentStepStarts`, `MaxActiveStepsPerJob`, `MaxStepAttempts`, `StepRetryBackoff`, `MaxStepRetryBackoff`, `StepCheckpointBatchInterval`, `StepCheckpointFlushInterval`, `StepStopTimeout`, `StepLeaseTimeout`, `JobWatchdogInterval`, `StepDeliveryMaxAttempts`, `StepDeliveryRetryDelay`, `MaxStepDeliveryRetryDelay`, `MaxInlineStepPlanSize`, `TerminalJobRetention`, `MaxTerminalJobsPerCleanup`, `DeadJobThreshold`, `CleanupCadence`, `MaxConcurrentCleanup`, `MaxConcurrentRehydration`. Count values below 1 are treated as 1.
+Property names: `MaxParallelSteps`, `MaxConcurrentStepStarts`, `MaxActiveStepsPerJob`, `MaxStepAttempts`, `StepRetryBackoff`, `MaxStepRetryBackoff`, `StepCheckpointBatchInterval`, `StepCheckpointFlushInterval`, `StepStopTimeout`, `StepLeaseTimeout`, `JobWatchdogInterval`, `StepDeliveryMaxAttempts`, `StepDeliveryRetryDelay`, `MaxStepDeliveryRetryDelay`, `MaxInlineStepPlanSize`, `UnresolvableJobTimeout`, `TerminalJobRetention`, `MaxTerminalJobsPerCleanup`, `DeadJobThreshold`, `CleanupCadence`, `MaxConcurrentCleanup`, `MaxConcurrentRehydration`. Count values below 1 are treated as 1.
 
 ## Recovery, admission, tenancy and placement
 

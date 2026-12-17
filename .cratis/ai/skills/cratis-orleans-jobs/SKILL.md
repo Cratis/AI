@@ -128,15 +128,15 @@ Leave the step grain's lifecycle operations to job orchestration; applications u
 
 **Start and manage jobs**
 
-- Jobs service: start (key, request), start (key, job id, request), stop, delete, stop-and-drain (timeout; zero polls).
-- Start errors: `NotAdmitted` (nothing written), `AlreadyBeenPrepared`, `AlreadyCompleted`, `InvalidStepPlan`, `CouldNotPrepareJobSteps`, `NoJobStepsToStart` (empty plan, job completes), `FailedStartingSomeJobSteps` (job **is** running), `AllJobStepsFailedStarting`, `Unknown`.
+- Jobs service: start (key, request), start (key, job id, request), stop, delete, restart (failed job whose steps never ran), resume-failed (failed job from its prepared checkpoint; only once every silo runs 2.18+), stop-and-drain (timeout; zero polls).
+- Start errors: `NotAdmitted` (nothing written), `AlreadyBeenPrepared`, `AlreadyCompleted`, `InvalidStepPlan`, `CouldNotPrepareJobSteps`, `NoJobStepsToStart` (empty plan, job completes), `FailedStartingSomeJobSteps` (job **is** running), `AllJobStepsFailedStarting`, `NotFailed`, `StepsMayHaveRun` (restart refused), `CompletionPending`, `RestartConflict`, `Unknown`.
 - Stop result: stopped, not found, unknown job type, refused (`JobIsCompleted`, `JobIsNotRunning`, `CouldNotPersistStop`, `Unknown`).
 - Delete result: deleted, not found, unknown job type, refused (`JobIsCompleted`, `JobIsAlreadyBeingRemoved`, `CouldNotPersistRemoval`, `Unknown`).
 - Drain result: drained, timed out (call again), completed, not found, unknown job type.
 - Jobs manager for (scope, namespace): rehydrate, start (generic), resume (true/false), resume-if-running, stop, retry failed steps, delete, jobs of type, jobs by query (type, statuses, created before, skip, take - default 100), all jobs, clean up dead jobs.
-- Resume outcomes: success, `JobIsCompleted`, `JobAlreadyRunning`, `JobIsNotRunning`; cannot resume: `JobIsNotPrepared`, `JobCannotBeResumed`, `NotAdmitted`, `MissingStepPlan`, `Unknown`; or steps failed to resume.
+- Resume outcomes: success, `JobIsCompleted`, `JobAlreadyRunning`, `JobIsNotRunning`; cannot resume: `JobIsNotPrepared`, `JobCannotBeResumed`, `NotAdmitted`, `MissingStepPlan`, `NotFailed`, `Unknown`; or steps failed to resume.
 - Retry failed steps: count of steps run again, or `Unknown`, `NotSupported`, `JobIsNotCompletedWithFailures`, `CouldNotPersist`.
-- Job grain: stop, resume, resume-if-running, remove, retry failed; job drain: stop-and-drain (drained, timed out, completed).
+- Job grain: stop, resume, resume-if-running, resume-failed, restart, remove, retry failed; job drain: stop-and-drain (drained, timed out, completed).
 - Job state: status and status history, progress (total, successful, failed, stopped, unreachable steps; completed, stopped, has-failures), created, request, plan, pending drain.
 - Step stop errors: timeout (not quiescent), report failed, write failed.
 
@@ -169,6 +169,7 @@ Leave the step grain's lifecycle operations to job orchestration; applications u
 - Job watchdog interval (1 min) - storage reconciliation and watchdog-driven restarts; zero or infinite disables the watchdog, not attempt backoff or outcome delivery.
 - Step delivery max attempts (10), step delivery retry delay (1 s), max step delivery retry delay (30 s) - outcome delivery.
 - Max inline step plan size (1 MiB) - externalize larger plans only with a plan store and confirmed support on every silo hosting the job; otherwise inline.
+- Unresolvable job timeout (1 h; zero or less disables) - cleanup fails a preparing job whose type is not registered.
 - Terminal job retention (7 days; infinite keeps) and max terminal jobs per cleanup (100) - retention cleanup.
 - Dead job threshold (1 h), cleanup cadence (1 h), max concurrent cleanup (4) - removal of jobs stuck preparing.
 - Max concurrent rehydration (8) - jobs resumed at once during recovery.
