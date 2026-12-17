@@ -29,5 +29,5 @@ public class a_subscription_provider_with_a_usage_key_catalog : Specification
 
     [Fact] void should_still_derive_from_the_catalog() => _rows.ShouldEachConformTo(row => row.Source == TierModelSource.Derived);
     [Fact] void should_say_the_model_is_not_verified_for_the_subscription_token() => _rows.ShouldEachConformTo(row => row.Reason.Contains("not verified for the subscription token"));
-    [Fact] void should_not_expose_the_credentials() => _rows.ShouldEachConformTo(row => !row.Reason.Contains("fake-completion-token") && !row.Reason.Contains("fake-usage-token"));
+    [Fact] void should_not_expose_the_credentials() => _rows.ShouldEachConformTo(row => !row.Reason.Contains("fake-"));
 }

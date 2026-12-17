@@ -27,6 +27,6 @@ public class a_subscription_provider_listed_with_its_usage_key : Specification
 
     async Task Because() => _rows = (await AvailableAIModelDiscovery.DiscoverModelsFor(_providerId, _eventStore)).ToArray();
 
-    [Fact] void should_mark_rows_as_listed_with_another_credential() => _rows.ShouldEachConformTo(row => row.Usability == ModelUsability.ListedWithOtherCredential);
-    [Fact] void should_not_contain_either_credential_in_any_row() => _rows.ShouldEachConformTo(row => !row.ToString().Contains("fake-completion-token") && !row.ToString().Contains("fake-usage-token"));
+    [Fact] void should_not_claim_which_credential_listed_the_catalog() => _rows.ShouldEachConformTo(row => row.Usability == ModelUsability.Unknown);
+    [Fact] void should_not_contain_either_credential_in_any_row() => _rows.ShouldEachConformTo(row => !(row.Id.Value + row.DisplayName + row.Failure).Contains("fake-"));
 }

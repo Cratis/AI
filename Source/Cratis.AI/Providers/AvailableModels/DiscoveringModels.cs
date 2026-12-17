@@ -166,9 +166,7 @@ public record AvailableAIModelDiscovery(
             return [DiscoverySentinels.For(reason, provider.ModelsDiscoveredAt)];
         }
 
-        var usability = ProviderCatalogs.IsListedWithOtherCredential(provider)
-            ? ModelUsability.ListedWithOtherCredential
-            : ModelUsability.Listed;
+        var usability = ProviderCatalogs.UsabilityOf(provider);
         var capabilitySource = AIModelCapabilities.SourceFor(provider.Type);
 
         return models.Select(name => new AvailableAIModelDiscovery(

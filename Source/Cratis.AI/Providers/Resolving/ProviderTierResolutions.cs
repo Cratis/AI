@@ -11,7 +11,7 @@ namespace Cratis.AI.Providers.Resolving;
 /// </summary>
 internal static class ProviderTierResolutions
 {
-    const string ListedWithOtherCredentialNote = "Listed with the usage reporting key; not verified for the subscription token.";
+    const string UnverifiedCatalogNote = "Which credential listed this model is not recorded; it is not verified for the subscription token.";
 
     /// <summary>
     /// Explains one tier from the supplied provider snapshot, without changing it.
@@ -28,8 +28,9 @@ internal static class ProviderTierResolutions
 
         var reason = provider is not null
             && resolution.Source is TierModelSource.Configured or TierModelSource.Derived or TierModelSource.Borrowed
-            && ProviderCatalogs.IsListedWithOtherCredential(provider)
-                ? $"{resolution.Reason} {ListedWithOtherCredentialNote}"
+            && provider.AvailableModels.Contains(resolution.Model)
+            && ProviderCatalogs.UsabilityOf(provider) == ModelUsability.Unknown
+                ? $"{resolution.Reason} {UnverifiedCatalogNote}"
                 : resolution.Reason;
 
         return new(

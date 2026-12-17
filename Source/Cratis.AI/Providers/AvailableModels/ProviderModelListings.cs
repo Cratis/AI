@@ -28,7 +28,7 @@ public class AnthropicModelListing(IModelCatalogReader reader) : ICanListAvailab
         // with Direct's own hardcoded Anthropic catalog, which is exactly the assumption #1187 is
         // about: it presented four model names nobody had verified as the vendor's own answer, and a
         // tier mapped to one of them dispatched to a model that might not exist.
-        var subscriptionToken = ProviderCatalogs.IsListedWithOtherCredential(provider);
+        var subscriptionToken = ProviderCatalogs.IsSubscriptionToken(provider);
 
         // A second key is often already configured for the usage and cost reports, and it is an
         // ordinary organization key as far as the Messages API is concerned. Asking with it is worth
@@ -191,15 +191,42 @@ static class ProviderCatalogs
     public static bool HasValue(ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
 
     /// <summary>
-    /// Whether the catalog is read with another credential than the one completions spend: an
-    /// Anthropic subscription (OAuth) token cannot list models, so the usage reporting key does.
+    /// Whether the completion credential is an Anthropic subscription (OAuth) token, which cannot
+    /// list models - so listing asks with the usage reporting key instead. Fail-closed: an unreleased
+    /// credential envelope throws, because the listing must not proceed with it.
     /// </summary>
     /// <param name="provider">The provider whose catalog is read.</param>
-    /// <returns><see langword="true"/> when the listing credential differs from the completion credential.</returns>
-    public static bool IsListedWithOtherCredential(ConfiguredAIProvider provider) =>
+    /// <returns><see langword="true"/> when the completion credential is a subscription token.</returns>
+    /// <exception cref="AIProviderRequiresReconfiguration">An encrypted envelope remains after Chronicle release.</exception>
+    public static bool IsSubscriptionToken(ConfiguredAIProvider provider) =>
         provider.Type == AIProviderType.Anthropic
         && HasValue(provider.ApiKey)
         && AnthropicCredential.IsOAuthToken(provider.ApiKey);
+
+    /// <summary>
+    /// Classifies a recorded catalog for display. The snapshot does not record which credential read
+    /// it, so a catalog is only <see cref="ModelUsability.Listed"/> when the completion credential
+    /// cannot have been replaced by a subscription token's usage-key listing. Never throws: a credential
+    /// that cannot be read is <see cref="ModelUsability.Unknown"/>, not a failed read.
+    /// </summary>
+    /// <param name="provider">The provider whose recorded catalog is described.</param>
+    /// <returns>The usability label for rows of the recorded catalog.</returns>
+    public static ModelUsability UsabilityOf(ConfiguredAIProvider provider)
+    {
+        if (provider.Type != AIProviderType.Anthropic)
+        {
+            return ModelUsability.Listed;
+        }
+
+        try
+        {
+            return IsSubscriptionToken(provider) ? ModelUsability.Unknown : ModelUsability.Listed;
+        }
+        catch (AIProviderRequiresReconfiguration)
+        {
+            return ModelUsability.Unknown;
+        }
+    }
 
     /// <summary>
     /// Builds the bearer authorization header for an API key.

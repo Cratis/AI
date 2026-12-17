@@ -18,11 +18,12 @@ public enum ModelUsability
     Listed,
 
     /// <summary>
-    /// The catalog was read with another credential than the one completions use - for example an
-    /// Anthropic subscription token spends on completions while the usage reporting key read the
-    /// catalog - so the model is listed but not verified for the completion credential.
+    /// Which credential read the catalog cannot be established from what is recorded - for example an
+    /// Anthropic subscription token spends on completions but cannot list models, so the catalog came
+    /// from another credential or from before the credential changed. The model is listed but not
+    /// verified for the completion credential.
     /// </summary>
-    ListedWithOtherCredential,
+    Unknown,
 
     /// <summary>
     /// The row describes no model, so the question does not apply.
