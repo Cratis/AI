@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.AI.Common;
+using Cratis.AI.Providers.AvailableModels;
 
 namespace Cratis.AI.Providers.Resolving;
 
@@ -10,6 +11,8 @@ namespace Cratis.AI.Providers.Resolving;
 /// </summary>
 internal static class ProviderTierResolutions
 {
+    const string ListedWithOtherCredentialNote = "Listed with the usage reporting key; not verified for the subscription token.";
+
     /// <summary>
     /// Explains one tier from the supplied provider snapshot, without changing it.
     /// </summary>
@@ -23,11 +26,17 @@ internal static class ProviderTierResolutions
             ? new TierModelResolved(tier, ModelName.NotSet, TierModelSource.Unsatisfied, $"AI provider {providerId} could not be found.")
             : TierModelResolution.Explain(provider, tier);
 
+        var reason = provider is not null
+            && resolution.Source is TierModelSource.Configured or TierModelSource.Derived or TierModelSource.Borrowed
+            && ProviderCatalogs.IsListedWithOtherCredential(provider)
+                ? $"{resolution.Reason} {ListedWithOtherCredentialNote}"
+                : resolution.Reason;
+
         return new(
             tier,
             resolution.Model,
             resolution.Source,
-            resolution.Reason,
+            reason,
             provider?.ModelDiscoveryFailure ?? string.Empty,
             provider?.ModelsDiscoveredAt ?? default);
     }

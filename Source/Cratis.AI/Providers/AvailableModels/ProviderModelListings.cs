@@ -28,7 +28,7 @@ public class AnthropicModelListing(IModelCatalogReader reader) : ICanListAvailab
         // with Direct's own hardcoded Anthropic catalog, which is exactly the assumption #1187 is
         // about: it presented four model names nobody had verified as the vendor's own answer, and a
         // tier mapped to one of them dispatched to a model that might not exist.
-        var subscriptionToken = ProviderCatalogs.HasValue(provider.ApiKey) && AnthropicCredential.IsOAuthToken(provider.ApiKey);
+        var subscriptionToken = ProviderCatalogs.IsListedWithOtherCredential(provider);
 
         // A second key is often already configured for the usage and cost reports, and it is an
         // ordinary organization key as far as the Messages API is concerned. Asking with it is worth
@@ -189,6 +189,17 @@ static class ProviderCatalogs
     /// <param name="value">The concept value to check.</param>
     /// <returns><see langword="true"/> when it holds a non-blank value.</returns>
     public static bool HasValue(ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
+
+    /// <summary>
+    /// Whether the catalog is read with another credential than the one completions spend: an
+    /// Anthropic subscription (OAuth) token cannot list models, so the usage reporting key does.
+    /// </summary>
+    /// <param name="provider">The provider whose catalog is read.</param>
+    /// <returns><see langword="true"/> when the listing credential differs from the completion credential.</returns>
+    public static bool IsListedWithOtherCredential(ConfiguredAIProvider provider) =>
+        provider.Type == AIProviderType.Anthropic
+        && HasValue(provider.ApiKey)
+        && AnthropicCredential.IsOAuthToken(provider.ApiKey);
 
     /// <summary>
     /// Builds the bearer authorization header for an API key.
