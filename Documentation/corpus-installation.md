@@ -5,7 +5,7 @@
 | Profile | Select it when |
 | --- | --- |
 | `cratis/application` | The repository builds an application on Cratis. Shared tasks route to the matching SDK guidance or explain a capability gap. |
-| `cratis/engineering` | The repository is a Cratis library or tool. Installs platform skills and internal engineering guidance. With C# it includes .NET build, diagnostics, performance, Orleans, testing and refactoring skills. |
+| `cratis/engineering` | The repository is a Cratis library or tool. Installs platform skills and internal engineering guidance. With C# it includes .NET build, diagnostics, performance, Orleans, testing and refactoring skills. With Go, add `go` to `--languages`; without it the Go rules and Go skill references are not installed, and an update removes them. |
 | `cratis/direct` | Add when new work should start as a Cratis Direct story and be delivered through its journey. |
 
 `cratis ai profiles list` and `cratis ai profiles list --output json` both list every profile in this catalog. On CLI versions that support `--all`, it is optional here because no profiles are featured. Select specialist profiles by ID when needed. For example, .NET 11 migration is a separate opt-in (`cratis/engineering/dotnet/migrate-dotnet11`). Select `cratis/v2/application` explicitly for the mixed .NET and React walkthrough. See [how profiles compose](./corpus-migration.md#profiles). A major-version upgrade can have a temporary [migration profile](./migration-profiles.md).
@@ -35,6 +35,14 @@ For a Cratis platform checkout, select `cratis/engineering` instead. For example
 ```bash
 cratis ai install --profiles cratis/engineering --languages csharp,typescript --harnesses copilot,pi
 ```
+
+For a Go library, add `go` to the languages:
+
+```bash
+cratis ai install --profiles cratis/engineering,cratis/chronicle/client-go --languages go,markdown --harnesses copilot,pi
+```
+
+Arc Go libraries use `cratis/arc/go` instead of `cratis/chronicle/client-go`. Never select both for shared Go guidance.
 
 ## Install for one harness
 
