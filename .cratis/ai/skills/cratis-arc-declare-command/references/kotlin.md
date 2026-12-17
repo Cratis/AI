@@ -192,6 +192,7 @@ class DispatchAccess : AuthorizationCommandFilter {
 ```
 
 - For execution-only infrastructure register a `CommandExecutionScope` bean. Implement `override fun begin(context: CommandContext)` to open the unit of work and `override suspend fun complete(context: CommandContext, result: CommandResult<*>): CommandResult<*>?` to commit on `result.isSuccess`, otherwise roll back. Completion runs in reverse begin order; return `null` to leave the result unchanged.
+- Gate what is offered with `@AvailableFor("Plus")`, `@AvailableNot("Trial")` or `@AvailableWith("Paid")` on the command class. The gate runs before authorization once an `AvailabilityOptions` bean exists; see `cratis-screenplay-availability`.
 
 ## Manual module
 
@@ -201,7 +202,6 @@ Only when supplying an artifact manually, implement `CommandHandler` with its ex
 
 - No explicit-offset annotation: accept offset-bearing input (`OffsetDateTime`) or validate raw text if preserving the submitted offset matters.
 - No property-level alternate-key lookup or declarative protected decision: load explicitly and use Chronicle concurrency scopes when freshness matters. No generated-value parameters: allocate through a service in `handle`.
-- No command availability annotation: use a filter; keep authorization in the authorization stage.
 - No stream-completion command outcome or built-in operation return: use an explicit store/service workflow; do not replay an append to retry a later effect.
 - No command audit-exclusion attribute: keep secrets out of the command and resolve them server-side. `JsonIgnore` is not an audit policy.
 - No per-command route, grouping, discovery-hiding or protocol-only annotation: use host-wide route conventions and authorization. For an internal-only operation keep it out of the HTTP command module.

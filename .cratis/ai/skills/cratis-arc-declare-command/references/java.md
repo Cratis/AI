@@ -142,6 +142,7 @@ These are thrown during registration or execution. During execution the pipeline
 - Contribute immutable named invocation data with a bean such as `@Bean CommandContextValuesProvider origin() { return command -> Map.of("origin", "dispatch"); }`. In pipeline callbacks use `context.getValues()`, `getPrincipal()`, `getTenantId()` and `getCorrelationId()`; named values aren't credentials.
 - Register a `CommandFilter` bean, e.g. `new BlockingCommandFilterAdapter(ctx -> gate.check(ctx))`, where the gate returns a `CommandResult<?>`. For access checks expose an `AuthorizationCommandFilter` via `BlockingAuthorizationCommandFilterAdapter`; return `CommandResult.unauthorized(ctx.getCorrelationId(), reason)` for denial. `AsyncCommandFilterAdapter` and `AsyncAuthorizationCommandFilterAdapter` await stage-returning equivalents.
 - To bracket work, expose `new BlockingCommandExecutionScopeAdapter(scope)` as a `CommandExecutionScope` bean. Implement `begin(CommandContext)` and `complete(CommandContext, CommandResult<?>)` on `BlockingCommandExecutionScope`; return `null` to preserve the result. `AsyncCommandExecutionScopeAdapter` still begins synchronously but awaits completion. Clean up on failure as well as success.
+- Gate what is offered with `@AvailableFor(audiences = "Plus")`, `@AvailableNot(audience = "Trial")` or `@AvailableWith(block = "Paid")` on the command record. The gate runs before authorization once an `AvailabilityOptions` bean exists; see `cratis-screenplay-availability`.
 
 ## Not supported in this SDK
 
@@ -151,4 +152,4 @@ These are thrown during registration or execution. During execution the pipeline
 - Command-returned stream completion or operation object: invoke the owning API deliberately, outside event-return interpretation. A retry of completion must not append facts again.
 - Audit-exclusion annotation: leave secrets outside the command body and use opaque references instead.
 - Per-command path, endpoint group, discovery hiding and protocol-only declaration: use host naming conventions and authorization, or keep internal work outside an exposed command.
-- Availability declaration: implement an explicit gate rather than hiding the route. No model-bound schema-builder or MVC action wrapping: use the generated record contract or an independent Spring controller with its own response contract.
+- No model-bound schema-builder or MVC action wrapping: use the generated record contract or an independent Spring controller with its own response contract.

@@ -229,8 +229,8 @@ Package the built frontend under `src/main/resources/static/` (including `index.
 ## Not supported in this SDK
 
 - Standalone Arc listener, port groups or controller opt-out: mount the starter in Spring MVC; separate services/listeners at deployment when isolation matters.
-- Signed forwarding, delegated assertions, dedicated session/workload/personal-token verifiers or caller-kind capability groups: verify credentials in the identity service or Spring Security and authorize operations against the verified principal. Unsigned platform headers are not delegation.
-- Availability or protected-read rollout controls: enforce entitlements and admission policy explicitly in application services; do not substitute UI visibility for a server check.
+- Dedicated session/workload/personal-token verifiers or caller-kind capability groups: verify credentials in the identity service or Spring Security and authorize operations against the verified principal. Signed AuthProxy forwarding and on-behalf verification are default-off `cratis.arc.forwarded-identity` and `cratis.arc.on-behalf-of`; unsigned platform headers are not delegation.
+- Protected-read rollout controls: enforce admission policy explicitly in application services. Availability is on once an `AvailabilityOptions` bean exists (`cratis-screenplay-availability`); do not substitute UI visibility for a server check.
 - Arc switches for catalog access, explorer names, OpenAPI dialect or an embedded event model viewer: secure catalog paths at ingress and supply separate documentation/tooling if needed.
 - Arc static file policy or automatic SPA fallback: use Spring resources or a frontend server. Configure transport-level header, idle, write and shutdown limits on the servlet container or ingress.
 - Host-level JSON metadata-context or calendar-zone options: customize Spring’s Jackson mapper without replacing Arc’s customizer, and pass the application zone explicitly to calendar logic.
