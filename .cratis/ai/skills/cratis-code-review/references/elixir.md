@@ -8,6 +8,15 @@ Use for OTP applications with Arc or Chronicle. Consume authorized `mix format -
 - **Queries:** declare `use Cratis.Arc.ReadModel` and `query :name do ... end` or `observe :name do ... end`. An observable query needs `watch:` for Chronicle read-model changes or `topics:` for explicit notifications. For large collections page at the provider and return `Cratis.Arc.Page` with the authorized total; don't load an entire collection for one page.
 - **Tenancy:** resolving a tenant selects a namespace but does not enforce tenant presence or membership. Require application or host authorization for those checks, including subscription access. `Cratis.Arc.Notifier` is node-local; use application fan-out such as `Phoenix.PubSub` for cross-node notifications.
 
+## Idiom and structure
+
+- **Reads:** a list the user filters, sorts, pages or watches is read from the materialized collection with `Cratis.Arc.MongoDB`, not `Cratis.Chronicle.all/2`, which returns every instance. A projection is read-only here: Chronicle is the only writer, and a command that must see its own write reads the event stream.
+- **Failure:** a read that fails must not widen what the caller sees. Flag `else _ -> default`, `rescue _ -> default` and `Map.get(m, k) || default` on data the code owns; match the key and return `{:error, _}` for a real failure. A `with ... else` holds only tagged results, with the decision made outside it.
+- **Commands:** one command per outcome and one append per decision. Two commands run from one form can leave the first applied; flag a drawer or handler that runs a second command after the first succeeded, and prefer one command that returns both events.
+- **Atoms and config:** no `String.to_atom/1` on input (map an allowlist); the owning application reads its own `Application.get_env`, not another app's. Development defaults (credentials, seeders, mock ids, dev-only modules) belong in a development-only configuration, never in `runtime.exs` for every environment.
+- **Structure:** a private module is enforced by Boundary and a spec, not by convention; a slice keeps its command, events and specs together; markup is a `.html.heex`, never inline `~H`; a template has a story.
+- **Cost:** a LiveView that observes a long or busy list uses `stream_observable`; a function that reads a whole collection to find one row is a defect once the collection grows; an observer that reads the whole event log from the start on every change is one too.
+
 ## Analyzer catalog
 
 - **`ARCE0001` warning:** a schema and `handle/2` without `use Cratis.Arc.Command` can be missed by discovery.
