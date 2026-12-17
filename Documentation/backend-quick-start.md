@@ -26,7 +26,8 @@ so you can reuse them instead of repeating strings:
 
 `Conversation`, `IssueTriage`, `VisionGuardian`, `PlanGeneration`, `BuildFailureAnalysis`,
 `WeeklyDigestAnalysis`, `AutoMergeClassification`, `WorkExecution`, `SecurityScreening`,
-`ContentModeration`, `ContentCreation`, `ContentAuthoring`, `TaskExecution`, `BugFixing`, and
+`ContentModeration`, `ContentCreation`, `ContentAuthoring`, `TaskExecution`, `BugFixing`,
+`SupportTriage`, `SupportInvestigation`, `SupportReplyDrafting`, `SupportWorkItemAuthoring`, and
 `SpeakingOpportunityScreening`.
 
 ### How a purpose becomes a provider and a model

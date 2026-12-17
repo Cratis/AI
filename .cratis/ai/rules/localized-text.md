@@ -7,6 +7,7 @@ paths:
   - "**/messages.*.json"
   - "**/*Mcp*/**"
   - "**/*Prompt*/**"
+audience: public
 ---
 
 # Localized text

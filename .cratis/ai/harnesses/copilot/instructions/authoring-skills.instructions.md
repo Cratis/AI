@@ -6,6 +6,7 @@ paths:
   - ".cratis/ai/agents/**"
   - ".cratis/ai/prompts/**"
 profile: framework
+audience: engineering
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

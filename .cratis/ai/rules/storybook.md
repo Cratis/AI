@@ -3,6 +3,7 @@ applyTo: "**/*.stories.tsx"
 profile: application
 paths:
   - "**/*.stories.tsx"
+audience: public
 ---
 
 # Storybook stories

@@ -4,6 +4,7 @@ paths:
   - "**/*DbContext*.cs"
   - "**/Migrations/**/*.cs"
 profile: application
+audience: public
 ---
 
 # Arc Entity Framework Core

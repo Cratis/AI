@@ -2,6 +2,7 @@
 applyTo: "**/*.java"
 paths:
   - "**/*.java"
+audience: public
 ---
 
 # Java conventions

@@ -14,7 +14,8 @@ namespace Cratis.AI.Providers;
 /// Inferred from substrings of the model identifier itself - vendors do not expose a capability
 /// catalog, so this is a best-effort classification rather than an authoritative one. Ported
 /// verbatim from the donor deployment's own marker lists; review and extend them as new model
-/// families ship, the same way the donor repository does.
+/// families ship, the same way the donor repository does. Inference is the explicit last resort:
+/// <see cref="SourceFor"/> tells a caller whether a result was declared by the provider type or inferred.
 /// </remarks>
 public static class AIModelCapabilities
 {
@@ -69,6 +70,14 @@ public static class AIModelCapabilities
         type == AIProviderType.DecisionEngine
             ? new HashSet<AIModelCapability> { AIModelCapability.Decision }
             : For(model);
+
+    /// <summary>
+    /// Gets where the capabilities <see cref="For(AIProviderType, ModelName)"/> reports for a provider type come from.
+    /// </summary>
+    /// <param name="type">The provider type the model is reached through.</param>
+    /// <returns><see cref="ModelCapabilitySource.DeclaredByProviderType"/> for a decision provider, otherwise <see cref="ModelCapabilitySource.Inferred"/>.</returns>
+    public static ModelCapabilitySource SourceFor(AIProviderType type) =>
+        type == AIProviderType.DecisionEngine ? ModelCapabilitySource.DeclaredByProviderType : ModelCapabilitySource.Inferred;
 
     /// <summary>
     /// Produces a friendly display name without changing the provider identifier.

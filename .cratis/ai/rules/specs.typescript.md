@@ -5,6 +5,7 @@ paths:
   - "**/when_*/**/*.ts"
   - "**/for_*/**/*.tsx"
   - "**/when_*/**/*.tsx"
+audience: public
 ---
 
 # TypeScript specs

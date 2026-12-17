@@ -2,6 +2,7 @@
 applyTo: "**/.cratis/ai/rules/criticality-tiers.*"
 paths:
   - "**/.cratis/ai/rules/criticality-tiers.*"
+audience: public
 ---
 
 # Criticality tiers

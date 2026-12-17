@@ -6,6 +6,7 @@ paths:
   - "**/scripts/**"
   - "**/.github/workflows/**"
   - "**/.cratis/ai/hooks/**"
+audience: public
 ---
 
 # Exit codes and wrappers

@@ -6,6 +6,7 @@ paths:
   - "**/for_*/**/*db_context*.cs"
   - "**/for_*/**/*database*.cs"
 profile: application
+audience: public
 ---
 
 # EF Core specs

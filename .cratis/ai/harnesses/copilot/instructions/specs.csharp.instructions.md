@@ -5,6 +5,7 @@ paths:
   - "**/when_*/**/*.cs"
   - "**/when_*.cs"
   - "**/given/**/*.cs"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

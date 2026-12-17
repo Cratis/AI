@@ -1,6 +1,7 @@
 ---
 applyTo: "**/*"
 profile: cratis/engineering
+audience: engineering
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

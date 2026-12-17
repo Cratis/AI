@@ -3,6 +3,7 @@ applyTo: "**/*.ts,**/*.tsx"
 paths:
   - "**/*.ts"
   - "**/*.tsx"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

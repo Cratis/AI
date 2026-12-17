@@ -3,6 +3,7 @@ applyTo: "**/*.py,**/pyproject.toml"
 paths:
   - "**/*.py"
   - "**/pyproject.toml"
+audience: public
 ---
 
 # Python conventions

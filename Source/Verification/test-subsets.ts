@@ -3,7 +3,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { basename, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -22,7 +22,7 @@ export type Mapping = { pattern: RegExp; subsets: string[]; specs?: string[] };
 
 /**
  * Deny-by-default allowlist. A path narrows the suite only when all specs that read it are selected
- * (verified by grepping the specs for the path); any other path needs the full suite.
+ * (verified by grepping the specs for the path); unmapped paths need the full suite unless unread.
  */
 export const mappings: Mapping[] = [
     // Read only by guard-*, codex-hooks, hook-wiring, cleanup-worktrees specs, all in `hooks`.
@@ -40,7 +40,22 @@ export const mappings: Mapping[] = [
     { pattern: /^Evaluations\/corpus-v2\/skills\/[^/]+\/[^/]+\.json$/, subsets: ['corpus'] }
 ];
 
-/** A changed spec runs itself; every other unmapped path means the full suite. */
+/**
+ * Unread paths are not read, imported or executed by any verification spec. Add a path only
+ * after proving it has no reader by grepping the specs and their dependencies.
+ */
+export const unreadPatterns: RegExp[] = [
+    /^Source\/(Cratis\.AI|Cratis\.AI\.ReverseProxy|Cratis\.AI\.Specs|Cratis\.AI\.ReverseProxy\.Specs|WorkerCacheFixture|DecisionEngine|AgentHarnesses)\/.+/
+];
+
+const packageManifestsAndLocks = new Set(['package.json', 'package-lock.json', 'yarn.lock']);
+
+export function isUnreadByVerification(path: string): boolean {
+    if (packageManifestsAndLocks.has(basename(path))) return false;
+    return unreadPatterns.some(pattern => pattern.test(path));
+}
+
+/** A changed spec runs itself; paths neither mapped nor unread mean the full suite. */
 export function affectedSubsets(paths: string[]): { subsets: string[]; specs: string[]; full: boolean } {
     const names = new Set<string>();
     const specs = new Set<string>();
@@ -52,6 +67,7 @@ export function affectedSubsets(paths: string[]): { subsets: string[]; specs: st
             if (existsSync(resolve(repositoryRoot, path))) specs.add(spec[1]);
             continue;
         }
+        if (isUnreadByVerification(path)) continue;
         const mapping = mappings.find(candidate => candidate.pattern.test(path));
         if (mapping) {
             mapping.subsets.forEach(name => names.add(name));
@@ -104,7 +120,7 @@ export interface Dependencies {
     allSpecs(): string[];
     run(files: string[]): number;
     log(message: string): void;
-    /** Milliseconds clock for the full-suite budget; defaults to Date.now. */
+    /** Milliseconds clock for suite timings; defaults to Date.now. */
     now?(): number;
     /** Environment for the budget (CRATIS_TEST_BUDGET_SECONDS, CI); defaults to process.env. */
     env?: NodeJS.ProcessEnv;
@@ -117,6 +133,15 @@ function runFullSuite(dependencies: Dependencies): number {
     const verdict = judgeBudget((now() - started) / 1000, dependencies.env ?? process.env);
     dependencies.log(verdict.message);
     return status === 0 && verdict.fail ? 1 : status;
+}
+
+function runTimed(label: string, files: string[], dependencies: Dependencies): number {
+    const now = dependencies.now ?? Date.now;
+    const started = now();
+    const status = dependencies.run(files);
+    const seconds = (now() - started) / 1000;
+    dependencies.log(`${label} took ${seconds.toFixed(0)} s (${files.length} spec files).`);
+    return status;
 }
 
 type Git = (arguments_: string[]) => string;
@@ -157,21 +182,25 @@ function runAffectedSuite(base: string, dependencies: Dependencies): number {
         return runFullSuite(dependencies);
     }
     if (!paths.length) { dependencies.log('No changed paths; running the full suite.'); return runFullSuite(dependencies); }
+    if (paths.every(isUnreadByVerification)) {
+        dependencies.log(`No verification spec reads the ${paths.length} changed path(s); skipping the Pi behaviour suite. Push and manual runs still run the full suite.`);
+        return 0;
+    }
     const affected = affectedSubsets(paths);
-    if (!affected.full && !affected.subsets.length && !affected.specs.length) { dependencies.log('No runnable spec is affected by the changed paths; running the full suite.'); return runFullSuite(dependencies); }
     if (affected.full) { dependencies.log('A changed path is not on the narrow subset allowlist; running the full suite.'); return runFullSuite(dependencies); }
+    if (!affected.subsets.length && !affected.specs.length) { dependencies.log('No runnable spec is affected by the changed paths; running the full suite.'); return runFullSuite(dependencies); }
     dependencies.log(`Affected subsets: ${affected.subsets.join(', ') || '(none)'}${affected.specs.length ? `; changed specs: ${affected.specs.join(', ')}` : ''}`);
-    return dependencies.run([...new Set([...affected.subsets.flatMap(subsetFiles), ...affected.specs])]);
+    return runTimed('Affected suite', [...new Set([...affected.subsets.flatMap(subsetFiles), ...affected.specs])], dependencies);
 }
 
-/** Returns the process exit status. `affected` runs the full suite unless a narrower subset is proven. */
+/** Returns the process exit status. `affected` runs full unless a narrower run or skip is proven. */
 export function main(arguments_: string[], dependencies: Dependencies = systemDependencies): number {
     const [mode, base = 'origin/main'] = arguments_;
     try {
         if (mode === 'affected') return runAffectedSuite(base, dependencies);
         if (mode === 'full') return runFullSuite(dependencies);
         if (mode === 'unassigned') { dependencies.log(unassignedSpecs(dependencies.allSpecs()).join('\n')); return 0; }
-        return dependencies.run(subsetFiles(mode ?? ''));
+        return runTimed(`Subset '${mode}'`, subsetFiles(mode ?? ''), dependencies);
     } catch (error) {
         console.error(error instanceof Error ? error.message : String(error));
         return 2;
