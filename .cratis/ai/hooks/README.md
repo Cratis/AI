@@ -550,12 +550,13 @@ protected sources, and the shell-write guard independently checks write scope.
 
 The metadata exception is limited to these options and expressions:
 
-- `ls`: short flags `1aAbBCdFfGghiklmnopqQsStux` (individual or bundled); `--all`, `--almost-all`,
-  `--author`, `--classify`, `--directory`, `--file-type`, `--human-readable`, `--inode`, `--literal`,
+- `ls`: short flags `1@aAbBcCdeFfGghiklmnopqQrsStuUvx` (individual or bundled); `--all`, `--almost-all`,
+  `--author`, `--classify`, `--directory`, `--file-type`, `--full-time`, `--human-readable`, `--inode`, `--literal`,
   `--numeric-uid-gid`, `--reverse`, `--size`, and `--color`/`--colour` (with optional `=always`, `=auto`, or `=never`).
-- `stat`: short flags `fnqrsx` (individual or bundled), `--file-system`, `--terse`, and `-c`,
+- `stat`: short flags `fnqrstx` (individual or bundled), `--file-system`, `--terse`, and `-c`,
   `--format` or `--printf` with a literal format. Attach a format that starts with `-`. BSD `-f` and
-  GNU `-f` parse differently: use a non-option BSD format (for example, `stat -f '%z' .env`) and prefix
+  GNU `-f` parse differently: use an attached BSD format starting with `%` (for example, `stat -f%z .env`)
+  or a separate non-option one (for example, `stat -f '%z' .env`), and prefix
   dash-leading paths with `./` even after `--`.
 - `test` and `[ … ]`: one non-option operand, one unary predicate from `abcdefghkLNOprSsuwxGnz` (each
   prefixed with `-`), or a comparison using `-ef`, `-nt`, `-ot`, `=`, `==` or `!=`; optional leading `!`.

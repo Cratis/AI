@@ -574,7 +574,7 @@ function metadata_test(A, s, n, b,    k) {
 }
 function metadata_long_flag(b, w) {
     if (b == "stat") return w ~ /^--(file-system|terse)$/
-    return w ~ /^--(all|almost-all|author|classify|directory|file-type|human-readable|inode|literal|numeric-uid-gid|reverse|size)$/ || w ~ /^--colou?r(=(always|auto|never))?$/
+    return w ~ /^--(all|almost-all|author|classify|directory|file-type|full-time|human-readable|inode|literal|numeric-uid-gid|reverse|size)$/ || w ~ /^--colou?r(=(always|auto|never))?$/
 }
 # All words are checked even after a path (GNU option permutation) or -- (no proof
 # against option-shaped expansion). A separate stat format is exactly one inert word.
@@ -600,7 +600,9 @@ function metadata_options(A, M, X, s, n, b,    k, w, m, ended, flag) {
             if (++k > n || A[k] ~ /^-./ || !metadata_literal_word(A[k], M[k], X[k])) return 0
             continue
         }
-        flag = b == "ls" ? w ~ /^-[1aAbBCdFfGghiklmnopqQsStux]+$/ : w ~ /^-[fnqrsx]+$/
+        # An attached BSD format (-f%z) is inert; GNU stat rejects -% as an invalid option.
+        if (b == "stat" && w ~ /^-[nqrstx]*f%/) continue
+        flag = b == "ls" ? w ~ /^-[1@aAbBcCdeFfGghiklmnopqQrsStuUvx]+$/ : w ~ /^-[fnqrstx]+$/
         if (!flag && !metadata_long_flag(b, w)) return 0
     }
     return b == "test" || b == "[" ? metadata_test(A, s, n, b) : 1
