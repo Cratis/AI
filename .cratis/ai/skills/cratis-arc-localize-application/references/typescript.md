@@ -16,7 +16,7 @@
 
 ## Prerequisites
 
-`@cratis/arc` and `@cratis/arc.react` in the project, and `resolveJsonModule` enabled in `tsconfig.json` because the catalogs are imported as JSON. Language tags, IDs and names below are illustrative, and the same tags (`en`, `nb`) are used in `csharp.md` and `go.md`. The backend side is in `csharp.md` or `go.md`; the switcher and its checks are in `typescript-switcher.md`; the optional tool and translation-service handoff are in `typescript-tooling.md`.
+`@cratis/arc` and `@cratis/arc.react` in the project, and `resolveJsonModule` enabled in `tsconfig.json` because the catalogs are imported as JSON. Language tags, IDs and names below are illustrative, and the same tags (`en`, `nb`) are used in `csharp.md` and `go.md`. The backend side is in `csharp.md` or `go.md`. A Node server (`@cratis/arc.core`) opts in with `ArcApplication.createBuilder({ localization: { languages, default } })`, adds server catalogs with `.addCatalog({ en: { ... } })`, reads `uiLanguage()` in an operation and renders for a recipient with `withUiLanguage(tag, () => app.message(id))`; the switcher and its checks are in `typescript-switcher.md`; the optional tool and translation-service handoff are in `typescript-tooling.md`.
 
 ## Step 1: declare the languages
 
