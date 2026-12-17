@@ -1565,7 +1565,9 @@
       "availableTargets": [
         "cratis-code-review",
         "cratis-commits-and-pull-requests",
+        "cratis-direct-decision-records",
         "cratis-direct-start-work",
+        "cratis-engineering-decision-record",
         "cratis-engineering-work-in-direct",
         "cratis-performance-review",
         "cratis-rtk",
