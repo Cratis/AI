@@ -5,6 +5,7 @@ paths:
   - "**/test_helper.exs"
   - "**/for_*/**/*.exs"
   - "**/when_*/**/*.exs"
+audience: public
 ---
 
 # Elixir specs

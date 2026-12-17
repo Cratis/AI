@@ -2,6 +2,7 @@
 applyTo: "**/*.java"
 paths:
   - "**/*.java"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

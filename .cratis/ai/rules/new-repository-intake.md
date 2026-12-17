@@ -3,6 +3,7 @@ applyTo: "**/.cratis/ai/rules/new-repository-intake.*"
 paths:
   - "**/.cratis/ai/rules/new-repository-intake.*"
 profile: framework
+audience: engineering
 ---
 
 # New repository Strategy intake

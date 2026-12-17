@@ -2,6 +2,7 @@
 applyTo: "**/.cratis/ai/rules/glossary.*"
 paths:
   - "**/.cratis/ai/rules/glossary.*"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

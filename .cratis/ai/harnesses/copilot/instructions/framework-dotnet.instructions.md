@@ -5,6 +5,7 @@ paths:
   - "**/*.csproj"
   - "**/Directory.Build.props"
 profile: framework
+audience: engineering
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

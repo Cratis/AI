@@ -2,11 +2,12 @@
 applyTo: ".github/workflows/**"
 paths:
   - ".github/workflows/**"
+audience: public
 ---
 
 # GitHub Actions
 
-- Call an existing shared Cratis workflow or action before writing a local job, and change the shared one rather than copying it, because copies drift.
+- In a Cratis repository, call an existing shared Cratis workflow or action before writing a local job, and change the shared one rather than copying it, because copies drift.
 - Give every job a timeout sized to its tier, because the six-hour default lets one hung job hold a shared runner. Keep required checks reporting when heavy jobs are skipped, and cancel superseded pull-request verification; never cancel an in-progress publish or deploy.
 - Schedule at a repository-specific minute, never minute zero or a copied cron, because simultaneous bursts starve shared runners. Remove a schedule whose subject is gone, with the secrets only it needed.
 - Pin third-party actions by full commit SHA and grant least privilege per job, because a moved tag runs unreviewed code with the job's token and secrets.

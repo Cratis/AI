@@ -3,6 +3,7 @@ applyTo: "**/.cratis/ai/rules/codescene.*"
 paths:
   - "**/.cratis/ai/rules/codescene.*"
 profile: cratis/codescene
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

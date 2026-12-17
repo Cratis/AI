@@ -50,6 +50,7 @@ Both channels include every profile named in the selection, plus each profile it
 - `applyTo`: the file globs, as one comma-separated plain glob string; generated Copilot instructions use it.
 - `paths`: the same globs as a YAML list, for harnesses that load rules by path.
 - `profile`: `application` (any selected `cratis/application` profile), `framework` (any selected `cratis/engineering` profile) or `cratis/<id>` (see the channel table); omit to install for every profile.
+- `audience`: `public` or `engineering`; required on every rule but `general.md`. Verification fails an unmarked rule and an engineering rule whose `profile` a public profile can reach.
 - **Language and documentation scope:** globs that all name one language's extensions make the rule language-scoped (see the channel table); the CLI installs a rule whose globs name only `md`/`mdx` files only when `cratis/documentation` is selected; a rule scoped to its own file is read on demand, so never widen that glob.
 
 ## Agent frontmatter

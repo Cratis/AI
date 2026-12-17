@@ -5,6 +5,7 @@ paths:
   - "**/Documentation/**/*.mdx"
   - "**/web/src/content/docs/**/*.md"
   - "**/web/src/content/docs/**/*.mdx"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

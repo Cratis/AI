@@ -6,6 +6,7 @@ paths:
   - "**/for_*ViewModel/**/*.ts"
   - "**/e2e/**/*.ts"
   - "**/playwright/**/*.ts"
+audience: public
 ---
 
 # Frontend testing

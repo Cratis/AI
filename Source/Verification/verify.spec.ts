@@ -50,6 +50,12 @@ describe('verify corpus', () => {
         assert.deepEqual(await failuresFor(() => undefined), []);
     });
 
+    it('should accept a marked public rule', async () => {
+        assert.deepEqual(await failuresFor(files => {
+            files['.cratis/ai/rules/demo.md'] = '---\naudience: public\n---\n\nRule.\n';
+        }), []);
+    });
+
     const handoffs = [
         { name: 'is present in every selection', composed: true, supported: undefined, filters: ['csharp', 'go'], failures: 0 },
         { name: 'is present in the only supported language', composed: true, supported: ['csharp'], filters: ['csharp'], failures: 0 },
@@ -130,6 +136,8 @@ describe('verify corpus', () => {
         ['a pinned Cratis install command', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'Run `npm install @cratis/arc@24.9.0`.'); }, /skill content contains a Cratis package version/],
         ['a Cratis package version in a rule', files => { files['.cratis/ai/rules/general.md'] = 'Use Arc v25.3 for this.\n'; }, /rule contains a Cratis package version/],
         ['a rule naming a skill that does not exist', files => { files['.cratis/ai/rules/general.md'] = 'Choose the **gone-skill** skill.\n'; }, /gone-skill/],
+        ['an unmarked rule', files => { files['.cratis/ai/rules/demo.md'] = '---\napplyTo: "**/*.cs"\n---\n\nRule.\n'; }, /demo\.md: rule declares no audience/],
+        ['an engineering rule in public profiles', files => { files['.cratis/ai/rules/demo.md'] = '---\naudience: engineering\n---\n\nRule.\n'; }, /engineering rule reaches public profiles/],
         ['a missing general rule', files => { files['.cratis/ai/rules/general.md'] = undefined; files['.cratis/ai/rules/framework.md'] = 'Rule.\n'; }, /rules\/general\.md is missing/],
         ['an MCP server for an unknown profile', files => { files['.cratis/ai/mcp-servers.json'] = files['.cratis/ai/mcp-servers.json']!.replace('cratis/application', 'cratis/gone'); }, /must select known profiles/],
         ['a marketplace pointing outside the corpus', files => { files['.claude-plugin/marketplace.json'] = JSON.stringify({ plugins: [{ source: { path: 'elsewhere' }, skills: './skills' }] }); }, /\.claude-plugin\/marketplace\.json must expose the canonical/],

@@ -3,6 +3,7 @@ applyTo: "**/*.kt,**/*.kts"
 paths:
   - "**/*.kt"
   - "**/*.kts"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

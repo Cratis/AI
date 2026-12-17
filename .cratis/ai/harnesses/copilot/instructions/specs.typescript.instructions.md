@@ -5,6 +5,7 @@ paths:
   - "**/when_*/**/*.ts"
   - "**/for_*/**/*.tsx"
   - "**/when_*/**/*.tsx"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

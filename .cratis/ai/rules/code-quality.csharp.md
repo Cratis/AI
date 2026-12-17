@@ -2,6 +2,7 @@
 applyTo: "**/*.cs"
 paths:
   - "**/*.cs"
+audience: public
 ---
 
 # Code quality — C#

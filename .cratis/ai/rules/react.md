@@ -5,6 +5,7 @@ paths:
   - "**/*.tsx"
   - "**/*ViewModel.ts"
   - "**/Components/**/*.ts"
+audience: public
 ---
 
 # React
