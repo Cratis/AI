@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
-import { it } from 'node:test';
+import { it, type TestContext } from 'node:test';
 import type { Fence } from './play/Fence.ts';
 import { parseFences, pinnedVersion } from './play/fences.ts';
 import { run } from './play/invoke.ts';
@@ -111,46 +111,73 @@ it('reports an unclosed Screenplay fence', () => {
     assert.equal(find('```play', 'module A').problems.length, 1);
 });
 
-it('compiles every complete Screenplay example in the skills with the pinned tool', async context => {
+async function pinnedTool(context: TestContext) {
     const version = pinnedVersion(readFileSync(join(repositoryRoot, 'Documentation/compatibility.md'), 'utf8'));
     const override = process.env.CRATIS_SCREENPLAY_TOOL;
-    const compiler = override ? resolve(repositoryRoot, override) : toolPath(repositoryRoot, version);
-    if (!existsSync(compiler)) {
-        const message = `Screenplay ${version} is missing at ${compiler}; run ${fixCommand}`;
+    const tool = override ? resolve(repositoryRoot, override) : toolPath(repositoryRoot, version);
+    if (!existsSync(tool)) {
+        const message = `Screenplay ${version} is missing at ${tool}; run ${fixCommand}`;
         assert.ok(!process.env.CI && process.env.CRATIS_REQUIRE_SCREENPLAY !== '1', message);
         context.skip(message);
         return;
     }
 
-    const reported = await run(compiler, ['--version'], repositoryRoot);
+    const reported = await run(tool, ['--version'], repositoryRoot);
     assert.ok(reported.exit === 0 && reported.output.trim().replace(/\+.*$/, '') === version, `Screenplay ${version} is required; run ${fixCommand}`);
+    return tool;
+}
 
+function runExample(tool: string, args: string[]) {
     const scratch = join(repositoryRoot, '.ai-work');
     mkdirSync(scratch, { recursive: true });
-    const compile = async (fence: Fence, source: string) => {
+    return async (source: string) => {
         const directory = mkdtempSync(join(scratch, 'screenplay-examples-'));
         try {
             writeFileSync(join(directory, 'model.play'), source);
-            const result = await run(compiler, ['model.play', '--warnaserror', '--no-color'], directory);
-            return { clean: isClean(result, fence.expectedCodes), output: result.output };
+            return await run(tool, args, directory);
         } finally {
             rmSync(directory, { recursive: true, force: true });
         }
     };
+}
 
-    const failures: string[] = [];
+async function forEachCompleteExample(check: (fence: Fence) => Promise<void>) {
     let next = 0;
     const worker = async () => {
-        while (next < complete.length) {
-            const fence = complete[next++];
-            const { clean, output } = await compile(fence, fence.source);
-            if (!clean) failures.push(`${fence.file}:${fence.line} (fence #${fence.number}): fix the model, or add \`excerpt\` to the fence info string if it is a deliberate fragment.\n${output}`);
-        }
+        while (next < complete.length) await check(complete[next++]);
     };
     await Promise.all(Array.from({ length: 4 }, worker));
+}
+
+it('compiles every complete Screenplay example in the skills with the pinned tool', async context => {
+    const tool = await pinnedTool(context);
+    if (!tool) return;
+    const compile = runExample(tool, ['model.play', '--warnaserror', '--no-color']);
+    const failures: string[] = [];
+    await forEachCompleteExample(async fence => {
+        const result = await compile(fence.source);
+        if (!isClean(result, fence.expectedCodes)) failures.push(`${fence.file}:${fence.line} (fence #${fence.number}): fix the model, or add \`excerpt\` to the fence info string if it is a deliberate fragment.\n${result.output}`);
+    });
     console.log(`Compiled ${complete.length} of ${fences.length} Screenplay fences (${fences.length - complete.length} excerpts).`);
     assert.deepEqual(failures.sort(), []);
 
-    const broken = await compile(complete[0], `${complete[0].source}\n! broken fixture\n`);
-    assert.equal(broken.clean, false, broken.output);
+    const broken = await compile(`${complete[0].source}\n! broken fixture\n`);
+    assert.equal(isClean(broken, complete[0].expectedCodes), false, broken.output);
+});
+
+it('lays out every complete Screenplay example as screenplay format does', async context => {
+    const tool = await pinnedTool(context);
+    if (!tool) return;
+    const checkFormat = runExample(tool, ['format', '--check', 'model.play']);
+    const failures: string[] = [];
+    await forEachCompleteExample(async fence => {
+        const result = await checkFormat(fence.source);
+        if (result.exit !== 0) failures.push(`${fence.file}:${fence.line} (fence #${fence.number}): run screenplay format on the example`);
+    });
+    assert.deepEqual(failures.sort(), []);
+
+    const misaligned = complete[0].source.replace(/\S(?=\n)/, '$&  ');
+    const result = await checkFormat(misaligned);
+    assert.equal(result.exit, 1, result.output);
+    assert.equal(result.output.trim(), 'model.play');
 });
