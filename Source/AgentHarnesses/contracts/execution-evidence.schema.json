@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Cratis/AI/raw/main/Source/AgentHarnesses/contracts/execution-evidence.schema.json",
+  "$comment": "Copyright (c) Cratis. All rights reserved. Licensed under the MIT license. See LICENSE in the project root.",
+  "title": "Agent worker execution evidence",
+  "description": "Phase envelopes use the existing progress endpoint. The opt-in session POST is best-effort, bounded, and never fails the run. Session metrics contain only allowed names, counts, booleans, non-negative numbers and exit codes; no prompts, tool input or output, file contents, environment values or credentials. Tool names must be registered by Claude Code in system/init and match the tool name pattern, subtypes must be in the documented enums, and model names must match the Claude or GLM model name pattern. Other names are represented by 'other'. Caller-owned runId and correlation are not redacted; do not put secrets in DIRECT_CORRELATION or DIRECT_WORK_ID.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["note", "schemaVersion", "kind", "phase", "sequence", "timestamp", "harness", "runId", "correlation"],
+      "properties": {
+        "note": { "type": "string" },
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "phase" },
+        "phase": { "enum": ["started", "cloned", "agentRunning", "diffReady"] },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "harness": { "enum": ["claude-code", "pi", "copilot"] },
+        "runId": { "type": "string" },
+        "correlation": { "$ref": "#/$defs/correlation" }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schemaVersion", "kind", "sequence", "timestamp", "harness", "runId", "correlation", "eventId", "capabilities", "payload"],
+      "properties": {
+        "schemaVersion": { "const": 1 },
+        "kind": { "const": "session" },
+        "sequence": { "$ref": "#/$defs/sequence" },
+        "timestamp": { "$ref": "#/$defs/timestamp" },
+        "harness": { "const": "claude-code" },
+        "runId": { "type": "string" },
+        "correlation": { "$ref": "#/$defs/correlation" },
+        "eventId": { "const": "session" },
+        "capabilities": {
+          "type": "object",
+          "required": ["turns", "tools", "toolErrors", "subagents", "toolDurations", "tokens", "cacheTokens", "cost", "resources"],
+          "additionalProperties": { "type": "boolean" }
+        },
+        "payload": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["outcome", "resultSubtype", "isError", "durationMs", "apiDurationMs", "reportedTurns", "usage", "permissionDenials", "turns", "subagents", "systemEvents", "models", "stream", "exitCode", "cpuSeconds", "memoryBytes"],
+          "properties": {
+            "outcome": { "enum": ["completed", "failed", "incomplete"] },
+            "resultSubtype": { "enum": ["success", "error_during_execution", "error_max_turns", "error_max_budget_usd", "error_max_structured_output_retries", "other"] },
+            "isError": { "type": "boolean" },
+            "durationMs": { "$ref": "#/$defs/metric" },
+            "apiDurationMs": { "$ref": "#/$defs/metric" },
+            "reportedTurns": { "$ref": "#/$defs/metric" },
+            "usage": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["inputTokens", "outputTokens", "cacheCreationInputTokens", "cacheReadInputTokens", "costUsd"],
+              "properties": {
+                "inputTokens": { "$ref": "#/$defs/metric" },
+                "outputTokens": { "$ref": "#/$defs/metric" },
+                "cacheCreationInputTokens": { "$ref": "#/$defs/metric" },
+                "cacheReadInputTokens": { "$ref": "#/$defs/metric" },
+                "costUsd": { "$ref": "#/$defs/metric" }
+              }
+            },
+            "permissionDenials": { "$ref": "#/$defs/count" },
+            "turns": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["main", "subagent"],
+              "properties": {
+                "main": { "$ref": "#/$defs/count" },
+                "subagent": { "$ref": "#/$defs/count" }
+              }
+            },
+            "subagents": { "$ref": "#/$defs/count" },
+            "tools": {
+              "description": "Omitted with capabilities.tools false if the serialized envelope would exceed 16384 UTF-8 bytes.",
+              "type": "array",
+              "maxItems": 64,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["tool", "calls", "errors", "subagentCalls"],
+                "properties": {
+                  "tool": { "type": "string", "pattern": "^[A-Za-z0-9_.:-]{1,128}(?![\\s\\S])" },
+                  "calls": { "$ref": "#/$defs/count" },
+                  "errors": { "$ref": "#/$defs/count" },
+                  "subagentCalls": { "$ref": "#/$defs/count" }
+                }
+              }
+            },
+            "systemEvents": {
+              "type": "object",
+              "maxProperties": 32,
+              "propertyNames": { "pattern": "^(?:init|compact_boundary|status|hook_started|hook_progress|hook_response|task_started|task_progress|task_notification|files_persisted|api_retry|other)(?![\\s\\S])" },
+              "additionalProperties": { "$ref": "#/$defs/count" }
+            },
+            "models": {
+              "type": "array",
+              "uniqueItems": true,
+              "maxItems": 8,
+              "items": { "type": "string", "pattern": "^(?:(?:claude|glm)-[a-z0-9][a-z0-9.-]{0,63}|other)(?![\\s\\S])" }
+            },
+            "stream": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["lines", "malformedLines"],
+              "properties": {
+                "lines": { "$ref": "#/$defs/count" },
+                "malformedLines": { "$ref": "#/$defs/count" }
+              }
+            },
+            "exitCode": { "type": "integer", "minimum": 0, "maximum": 255 },
+            "cpuSeconds": { "$ref": "#/$defs/metric" },
+            "memoryBytes": { "$ref": "#/$defs/count" }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "sequence": { "type": "integer", "minimum": 1 },
+    "timestamp": { "type": "string", "format": "date-time" },
+    "correlation": { "type": "object", "description": "Opaque caller metadata. Never supply secrets in DIRECT_CORRELATION." },
+    "count": { "type": "integer", "minimum": 0 },
+    "metric": { "type": "number", "minimum": 0 }
+  }
+}
