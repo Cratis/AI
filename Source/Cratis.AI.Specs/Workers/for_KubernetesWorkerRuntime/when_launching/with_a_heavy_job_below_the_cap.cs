@@ -15,11 +15,7 @@ public class with_a_heavy_job_below_the_cap : given.a_launch
     {
         _job = _job with { Size = WorkerSize.Heavy };
         _options.MaximumHeavyWorkers = 2;
-        _core.ListNamespacedPodWithHttpMessagesAsync(
-            Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<int?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(),
-            Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<string>>>(),
-            Arg.Any<CancellationToken>())
+        _core.ListNamespacedPodWithHttpMessagesAsync(Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<string>>>(), Arg.Any<CancellationToken>())
             .Returns(call =>
             {
                 _labelSelector = call.ArgAt<string>(4);

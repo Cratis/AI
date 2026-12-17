@@ -46,6 +46,6 @@ public class when_validating_the_configuration_at_startup : Specification
 
         var configuration = new ConfigurationBuilder().AddInMemoryCollection(entries).Build();
         using var services = new ServiceCollection().AddWorkerRuntime(configuration).BuildServiceProvider();
-        return Catch.Exception(() => services.GetRequiredService<IStartupValidator>().Validate());
+        return Catch.Exception(() => _ = services.GetRequiredService<IOptions<WorkerRuntimeOptions>>().Value);
     }
 }

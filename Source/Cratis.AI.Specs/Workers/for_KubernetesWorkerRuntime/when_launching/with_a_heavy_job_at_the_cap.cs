@@ -18,11 +18,7 @@ public class with_a_heavy_job_at_the_cap : given.a_launch
             Metadata = new V1ObjectMeta { Labels = new Dictionary<string, string> { ["job-name"] = "another-worker" } },
             Status = new V1PodStatus { Phase = "Running" }
         };
-        _core.ListNamespacedPodWithHttpMessagesAsync(
-            Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(),
-            Arg.Any<int?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(),
-            Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<string>>>(),
-            Arg.Any<CancellationToken>())
+        _core.ListNamespacedPodWithHttpMessagesAsync(Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<string>(), Arg.Any<string>(), Arg.Any<bool?>(), Arg.Any<string>(), Arg.Any<int?>(), Arg.Any<bool?>(), Arg.Any<bool?>(), Arg.Any<IReadOnlyDictionary<string, IReadOnlyList<string>>>(), Arg.Any<CancellationToken>())
             .Returns(new HttpOperationResponse<V1PodList> { Body = new V1PodList { Items = [pod] } });
     }
 
