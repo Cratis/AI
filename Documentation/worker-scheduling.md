@@ -38,6 +38,36 @@ no packing affinity. Resource requests, limits, node selectors, and tolerations 
 apply. Packing is a preference, not a requirement: the first worker can start without
 an existing matching pod, and capacity can place subsequent workers elsewhere.
 
+## Worker sizes
+
+`WorkerJob.Size` defaults to `Standard`. Under `Cratis:AI:ContainerRuntime`, set
+standard resource requests and limits at the top level, and use the `Light` and
+`Heavy` sections to override them for those sizes. Each resource (CPU, memory,
+and ephemeral storage) resolves its request and limit separately:
+
+- If you set neither, the resource inherits both standard values.
+- If you set both, the worker uses both values. The request must not exceed the limit.
+- If you set only a request, a heavy worker inherits the standard limit and raises
+  it to the request if needed. A light worker uses the request as its limit instead
+  of inheriting the standard limit.
+- If you set only a limit, the worker inherits the standard request and lowers it
+  to the limit if needed.
+
+Set Light limits explicitly if your light workers need more headroom than they request.
+
+The host validates resource quantities and explicit request/limit pairs at
+startup. For example, setting `Heavy:MemoryRequest` to `8Gi` and
+`Heavy:MemoryLimit` to `4Gi` fails startup with an error naming both keys. Docker
+ignores worker sizes, but runs the same startup validation so local runs catch
+contradictory configuration too.
+
+Set `Cratis:AI:ContainerRuntime:MaximumHeavyWorkers` to a positive integer to cap
+unfinished heavy worker pods in the Kubernetes worker namespace. The cap is off
+by default. At the cap, the runtime returns `RefusedByCluster` without launching
+another heavy worker, so the caller leaves the work scheduled and retries. This
+is best effort: concurrent launches can exceed the cap before their pods appear.
+Docker does not enforce the cap.
+
 ## Scoped worker cache access
 
 Set `WorkerJob.Cache` to a `WorkerCacheAccess` selecting one memory key and the

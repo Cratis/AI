@@ -32,6 +32,26 @@ internal sealed class KubernetesWorkerJobs(IKubernetes client, string workerName
         }
     }
 
+    /// <summary>Counts unfinished pods of a size, excluding the launching session's own pods.</summary>
+    /// <param name="sizeLabelValue">The value of the worker size label to count.</param>
+    /// <param name="excludingJobName">The Job name to exclude.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The number of matching pods.</returns>
+    internal async Task<int> CountUnfinishedWorkers(string sizeLabelValue, string excludingJobName, CancellationToken cancellationToken)
+    {
+        var pods = await client.CoreV1.ListNamespacedPodAsync(
+            workerNamespace,
+            labelSelector: $"{KubernetesWorkerRuntime.WorkerSizeLabel}={sizeLabelValue},app.kubernetes.io/managed-by=cratis-ai-agents",
+            cancellationToken: cancellationToken);
+        return pods.Items.Count(pod =>
+            pod.Metadata?.DeletionTimestamp is null &&
+            pod.Status?.Phase is not ("Succeeded" or "Failed") &&
+            !IsFromExcludedJob(pod));
+
+        bool IsFromExcludedJob(V1Pod pod) =>
+            pod.Metadata?.Labels is { } labels && labels.TryGetValue("job-name", out var name) && name == excludingJobName;
+    }
+
     /// <summary>Attempts to reserve a Job name.</summary>
     /// <param name="job">The Job reservation.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

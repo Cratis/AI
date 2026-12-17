@@ -74,4 +74,7 @@ internal static partial class WorkerRuntimeLog
 
     [LoggerMessage(LogLevel.Warning, "The cluster refused to launch a worker for session {Session} - this is about the cluster rather than the work, so it stays scheduled")]
     internal static partial void WorkerLaunchRefusedByCluster(this ILogger logger, Exception exception, AgentSessionId session);
+
+    [LoggerMessage(LogLevel.Warning, "The heavy worker cap of {Cap} is reached ({Unfinished} unfinished), so the worker for session {Session} stays scheduled")]
+    internal static partial void HeavyWorkerCapReached(this ILogger logger, int cap, int unfinished, AgentSessionId session);
 }
