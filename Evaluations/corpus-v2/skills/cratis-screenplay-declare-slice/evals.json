@@ -43,6 +43,18 @@
         "Names ESM v84 and says PLAY1245 reports an unbound target key, PLAY1244 an unknown one and PLAY0661 a composite query key the target adopts.",
         "Keeps item ... dialog <DialogTemplate> for dialog templates and does not use Screenplay JSON."
       ]
+    },
+    {
+      "id": 5,
+      "name": "picker-query-shape",
+      "prompt": "My toolbar picker `choose invoiceId from query InvoicesForCustomer show invoiceNumber` fails with PLAY0913. The slice has `query InvoicesForCustomer => InvoiceRow[]` with `filter customerId CustomerId`. Fix the slice.",
+      "expected_output": "A list query the toolbar picker can call without a customer id.",
+      "assertions": [
+        "Names the required caller-supplied filter as the cause.",
+        "Declares a list query without the filter or makes the filter optional and says it then lists every invoice when the filter is absent.",
+        "Keeps exactly one InvoiceId key and an invoiceNumber field on the row.",
+        "Does not change the command input to String, store the shown text, or add a performer."
+      ]
     }
   ]
 }

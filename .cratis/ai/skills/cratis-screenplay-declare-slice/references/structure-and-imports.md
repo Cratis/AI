@@ -126,13 +126,13 @@ Screenplay has no JSON; inline `{...}` or `[...]` is `PLAY0833`. An object or li
 ```play excerpt
 shipTo
   street = "1 Harbor Road"
-  city = "Bergen"
+  city   = "Bergen"
 lines
   item
-    sku = "A-1"
+    sku      = "A-1"
     quantity = 2
   item
-    sku = "B-7"
+    sku      = "B-7"
     quantity = 1
 tags none
 metadata empty
@@ -166,5 +166,5 @@ seed "demo"
 ```play excerpt
 example BookTomorrow : BookDesk
   deskId = "22222222-2222-4222-8222-222222222222"
-  day = "2030-01-02"
+  day    = "2030-01-02"
 ```

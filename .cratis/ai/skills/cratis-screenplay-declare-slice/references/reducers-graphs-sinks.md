@@ -33,10 +33,10 @@ A `graph` is a read model of nodes and edges for questions about paths and relat
 ```play excerpt
 graph Assignments
   node Vehicle
-    id VehicleId key
+    id    VehicleId key
     plate String
   node Driver
-    id DriverId key
+    id   DriverId key
     name String
   edge DrivenBy source Vehicle target Driver
 ```
@@ -77,7 +77,7 @@ query DriversOf => DriverRow[] graph Assignments
   where vehicle.id = $vehicleId
   return
     driverId = driver.id
-    name = driver.name
+    name     = driver.name
 ```
 
 - `match` is a path of `alias:Label` nodes with `-alias:TYPE->` (outgoing) or `<-alias:TYPE-` (incoming) steps. `optional match` follows a path that may be absent; what it returns goes to optional properties.

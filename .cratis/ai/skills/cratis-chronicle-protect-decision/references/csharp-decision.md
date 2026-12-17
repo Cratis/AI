@@ -2,7 +2,7 @@
 
 
 
-Names are illustrative. Inject the model into `Handle` (or `Provide`) to refuse and to build the event; it is enrolled in the unit of work under `On`, so a competing append refuses the command. A validator constructor can take it too, but only as an opt-in early-feedback hint: on each validate-only request it is a detached, unguarded, full up-to-date read that protects nothing.
+Names are illustrative. **Default: inject the decision read model** into `Handle` (or `Provide`) to refuse and to build the event; it is enrolled in the unit of work under `On`, so a competing append refuses the command. A validator constructor can take it too, but only as an opt-in early-feedback hint: on each validate-only request it is a detached, unguarded, full up-to-date read that protects nothing.
 
 1. The ASP.NET Core host references the `Cratis` package, which brings Arc with its Chronicle integration (`Cratis.Arc.Chronicle`) and that package's build props; host setup is in `cratis-arc-host-application` (where installed). Put the command and validator together in `Features/Trips/Reservations/`. Use `TripId` as the command's only event-source-ID property: it selects both the trip to read and the trip to append to.
 2. Share the source ID and event declarations across commands for the same trip. Request `TripCapacity?` in `Handle`. For a trip with no events `Handle` receives `null` or an instance with `Available` 0; the rule refuses both.
@@ -74,8 +74,15 @@ Return both events in one `IEnumerable<EventForEventSourceId>` batch: `SeatReser
 
 ## Where does the lookup key come from?
 
-- Prefer an injected model: use the command's source key, `[LookUpBy(nameof(Property))]` for another command property, or `[LookUpBy<CallerSubject>]` in `Handle` for the authenticated subject.
+- Bind the injected model's key: the command's source key when it identifies the model; otherwise `[LookUpBy(nameof(Property))]` for another command property, or `[LookUpBy<CallerSubject>]` in `Handle` for the authenticated subject.
 - For a key on another protected model in the same member, use `[LookUpBy("order", nameof(OrderSummary.CustomerId))]`. The property must match the target key type; both reads are guarded under `On`.
-- For keys injection can't express (such as a service-computed hash, or a key only an application service can supply), compute the key in `Handle` under `On` and await the injected `IDecisionReads`. Use `Get<T>(key)` for a source-scoped model. For a per-stream model, use `Get<T>(eventSourceId, eventStreamType, eventStreamId, eventSourceType)`, always passing the declaration's event source type and stream type for an `[EventStream<TSource>]` model (an omitted or different value is refused with `StreamScopeDoesNotMatchReadModel`); a key-only read of a per-stream model is refused with `ReadModelRequiresStreamScope`. Keep the reader in `Handle`; never move it into `Provide()` to silence `ARCCHR0040`. `ARCCHR0040` is Info only: it has no code fix and changes no runtime behaviour. Suppress it only around that declaration (`#pragma warning disable ARCCHR0040` … `restore`), with a concrete reason and a link to the issue tracking the missing binding; never project-wide. Suppression does not waive concurrency, authorization or acquisition-failure handling.
 
 A null or blank secondary scalar key gives a nullable model parameter `null` without a read or guard. A valid key with no instance still keeps its guard: if no matching event exists yet, the first matching append by someone else refuses this one. For required keys, reject blanks before invocation if you need a field message: acquisition can fail before `Handle` runs.
+
+## Last resort: a manual decision read
+
+Under `On`, choose `IDecisionReads` only when the command's source key and the `[LookUpBy]` forms above cannot express the lookup: the key is computed by a service (such as a hash), only an application service can supply it, or the model's stream is not the command's route. Name the missing binding or route in a code comment. In review, a manual reader for a key that a command property, the caller or a sibling model already supplies is a finding; ask for the injected model. A missing instance or a failed acquisition is never a reason to retry through a manual reader: it does not change what the binding can express.
+
+Resolve the key or route in `Handle` and await the injected `IDecisionReads`. Use `Get<T>(key)` for a source-scoped model. For a per-stream model, use `Get<T>(eventSourceId, eventStreamType, eventStreamId, eventSourceType)`, always passing the declaration's event source type and stream type for an `[EventStream<TSource>]` model (an omitted or different value is refused with `StreamScopeDoesNotMatchReadModel`); a key-only read of a per-stream model is refused with `ReadModelRequiresStreamScope`.
+
+Keep the reader in `Handle`; never move it into `Provide()` to silence `ARCCHR0040`. `ARCCHR0040` is Info only: it has no code fix and changes no runtime behavior. Suppress it only around that declaration (`#pragma warning disable ARCCHR0040` … `restore`), with a concrete reason and a link to the issue tracking the missing binding; never project-wide. Suppression does not waive concurrency, authorization or acquisition-failure handling.

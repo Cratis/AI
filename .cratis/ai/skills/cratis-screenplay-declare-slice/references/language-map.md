@@ -86,7 +86,7 @@ Taught in `cratis-screenplay-model-interaction`.
 | --- | --- |
 | `screen`, `data … via query`, `action`, `section`, `table`, `summary` | What a person sees and can do. |
 | `form`, `field`, `shape` | Command input. |
-| `toolbar`, `item`, `button` | Grouped actions. |
+| `toolbar`, `item`, `button` | Grouped actions; `choose … from query` gives one invoker a picker. |
 | `on <trigger>` interactions, `behavior`, `uses` | What happens on an event in the UI. |
 | `layout`, `screen template`, `dialog template`, `arrangement` | Reusable page structure. |
 | `outlet`, `contribute to`, `navigation` | Extension points and menus. |
@@ -100,6 +100,7 @@ Taught in `cratis-screenplay-model-interaction`.
 | --- | --- | --- |
 | `policy`, `authorize` | Who may call. | `cratis-screenplay-declare-slice` |
 | `audience`, `availability`, `available for\|when\|with` | Whether a capability is offered. | `cratis-screenplay-availability` (profile `cratis/screenplay`) |
+| `rehearsal`, `grants`, `suspends`, `setting … in <Rehearsal>` | A stage inside production with its own preset, settings and access. | `cratis-screenplay-availability` (profile `cratis/screenplay`) |
 | `purpose`, `pii`, `secret` markers | Why personal data is processed and which values are protected. | `cratis-screenplay-declare-slice` |
 
 ## People, story and notes

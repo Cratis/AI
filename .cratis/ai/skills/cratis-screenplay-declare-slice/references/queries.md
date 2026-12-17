@@ -8,6 +8,7 @@
 - Queries
 - Result shape and `observable`
 - Parameters: `by` and `filter`
+- Queries that feed a picker
 - Text search filters
 - Filter by a value in a child collection
 - Scope
@@ -26,10 +27,10 @@ A `readmodel` is the shape a consumer reads, declared in a `StateView` slice. De
 
 ```play excerpt
 readmodel DeskRow
-  deskId DeskId key
-  floor Int
+  deskId   DeskId key
+  floor    Int
   bookedBy String optional
-  tags String[]
+  tags     String[]
 ```
 
 | Member | Purpose |
@@ -100,6 +101,12 @@ Required singles (`=> Row`), optional singles without `by`, and filters on singl
 - Take the key from the signed-in caller with `by <part> <Type> from $identity.id` or `from $identity.userName` (ESM v83); see Reads relative to the caller below.
 - Supply other executable parameters from the caller. A `from <source>` suffix other than the caller sources below, and a composite `by` on a collection (outside caller-sourced parts), are refused at binding (`PLAY0268`).
 - Concept `validate` rules apply to parameters: a malformed value is a validation rejection, not an empty result.
+
+## Queries that feed a picker
+
+A form-field or toolbar `choose` needs a list query whose rows carry the shown field. A toolbar picker also needs exactly one row key of the input's concept and no parameter the caller must supply (`PLAY0913`). An absent optional filter does not narrow the list.
+
+The compiler infers a form picker only when exactly one list query returns a read model keyed by the input's concept. If two list queries return it, write the `choose` line. For input precedence and where to write the line, use `cratis-screenplay-model-interaction`, Command inputs and pickers.
 
 ## Text search filters
 

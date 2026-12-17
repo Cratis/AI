@@ -35,7 +35,7 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--to <target-major>`: defaults to the language major the installed compiler reads, which is not the tool's package version (`screenplay --version`); select the target explicitly only when required by the migration. Migrations only move forward: a `--to` below `--from` is refused.
   - `--dry-run`: compute changes without rewriting the model.
   - `--report <file>`: write the reviewable report, including during a dry run.
-- **Lay out source in the canonical form:** `screenplay format [<file|folder>...]` (default `.`) rewrites layout only; it refuses a file that does not parse or whose tokens, comments or syntax would change. `--check` writes nothing and exits `1` when a file would change, for CI.
+- **Lay out source:** `screenplay format [<file|folder>...] [--check]` defaults to `.`; folders include nested `.play` files. It changes only whitespace: it uses two-space indentation, trims trailing whitespace, reduces consecutive blank lines to one, and aligns adjacent fields, assignments, `concept` declarations and validation messages. Fenced content stays untouched. It prints each path it rewrites. It refuses a file that does not parse or whose tokens, comments or syntax would change, and still checks the other files. `--check` writes nothing and lists the paths that would change. It exits `0` if everything is formatted and `1` if any file would change or was refused. In CI, run `screenplay format --check` from the model root next to `screenplay <root> --warnaserror`.
 - **Inspect the language and tool contract:** `screenplay contract`; `--output <path>` writes it to a file for tooling.
 - **Report declared processing purposes and data:** `screenplay report processing [<file.play|folder>]`. Taught by `cratis-screenplay-declare-slice`.
   - `--format json|markdown|csv`: select the document or data format needed by the recipient.
@@ -102,5 +102,7 @@ For `.play` files, the extension (`cratis.screenplay`) changes two editor defaul
 
 - **GitHub Copilot inline suggestions are off.** To bring them back, add `"github.copilot.enable": { "screenplay": true }` to the VS Code settings.
 - **Word-based suggestions are off.**
+
+**Format Document** applies the same layout as `screenplay format`. To format on save, add `"[screenplay]": { "editor.formatOnSave": true }` to the VS Code settings. The formatter leaves out any edit it cannot verify and shows why in the status bar.
 
 In Restricted Mode (an untrusted workspace), the board and local language assistance still work. Typed repairs never run: they need workspace trust and explicit User settings. Until the workspace is trusted, VS Code also ignores workspace overrides of `screenplay.sourceRoot`, the `screenplay.repairs.*` settings and `screenplay.verdicts.onSave`. A source-root override can point outside the workspace, so review it before granting trust.

@@ -15,7 +15,7 @@ module Induction
     slice StateChange RegisterMember
       command RegisterMember
         memberId MemberId identifier
-        name String
+        name     String
         produces MemberRegistered
           for memberId
           name = name
@@ -35,7 +35,7 @@ module Induction
 
       command RequestWelcome
         memberId MemberId identifier
-        name String
+        name     String
         authorize Onboarding
         produces WelcomeRequested
           for memberId
@@ -50,7 +50,7 @@ module Induction
           name = "Robin"
         when RequestWelcome
           memberId = "11111111-1111-4111-8111-111111111111"
-          name = "Robin"
+          name     = "Robin"
         then error "Constraint 'OneWelcomePerMember' is violated: the event source already has the constrained event."
 
     slice Automation WelcomeNewMember
@@ -60,7 +60,7 @@ module Induction
           name
           invokes RequestWelcome
             memberId = $eventSourceId
-            name = name
+            name     = name
             on refused by constraint OneWelcomePerMember
               acknowledge
 
@@ -70,7 +70,7 @@ module Induction
           name = "Robin"
         then invokes RequestWelcome
           memberId = "11111111-1111-4111-8111-111111111111"
-          name = "Robin"
+          name     = "Robin"
 
 ```
 

@@ -22,6 +22,18 @@
         "Distinguishes optional absence (unknown to the gate, cannot satisfy it) from a lookup error (request failure).",
         "Keeps the source query a supported unprotected snapshot and calls for verifying the decision in the rendered application."
       ]
+    },
+    {
+      "id": 3,
+      "name": "rehearsal-preset",
+      "prompt": "Our Harbor app needs a place inside the live deployment where invited testers can try the new Berthing feature with the EarlyAccess audience on and the Tolls/Invoicing feature off. How should we model it, and how can we prove it works?",
+      "expected_output": "A gated rehearsal with an availability preset and a verification plan on a running host.",
+      "assertions": [
+        "Declares a rehearsal with grants EarlyAccess and suspends Tolls/Invoicing, plus access via available for or authorize.",
+        "Does not create a cratis env environment or a separate deployment for the rehearsal.",
+        "States that the preset adds to production grants and never removes a grant or resumes a part.",
+        "Checks the preset on a running host inside and outside the rehearsal because specifications run with everything available."
+      ]
     }
   ]
 }
