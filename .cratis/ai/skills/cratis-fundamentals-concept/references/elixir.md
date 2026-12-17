@@ -25,7 +25,9 @@ end
 defmodule MyApp.Customers.CustomerRegistered do
   use Cratis.Chronicle.Events.EventType, id: "customer-registered"
 
-  defstruct name: %MyApp.Customers.CustomerName{}
+  schema do
+    field :name, MyApp.Customers.CustomerName
+  end
 end
 
 defmodule MyApp.Customers.Registration.RegisterCustomer do

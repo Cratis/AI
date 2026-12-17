@@ -15,7 +15,9 @@ end
 
 defmodule Counters.CounterIncremented do
   use Cratis.Chronicle.Events.EventType, id: "counters-counter-incremented"
-  defstruct by: 0
+  schema do
+    field :by, :integer
+  end
 end
 
 defmodule Counters.Counting.IncrementCounter do

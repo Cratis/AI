@@ -89,7 +89,9 @@ end
 
 defmodule Parking.Permits.Issuing.Issue.PermitIssued do
   use Cratis.Chronicle.Events.EventType, id: "permit-issued"
-  defstruct plate: ""
+  schema do
+    field :plate, :string
+  end
 end
 ```
 
@@ -115,8 +117,17 @@ end
 ```elixir
 defmodule Parking.Permits.Issuing.Active.ActivePermit do
   use Cratis.Chronicle.ReadModels.ReadModel
-  defstruct id: "", plate: ""
-  from Parking.Permits.Issuing.Issue.PermitIssued, set: [id: :event_source_id, plate: :plate]
+
+  schema do
+    field :id, :string
+    field :plate, :string
+  end
+
+  @impl true
+  def define(projection) do
+    projection
+    |> from(Parking.Permits.Issuing.Issue.PermitIssued, set: [id: :event_source_id, plate: :plate])
+  end
 end
 
 defmodule Parking.Permits.Issuing.Active.ActivePermits do
@@ -131,7 +142,7 @@ defmodule Parking.Permits.Issuing.Active.ActivePermits do
 end
 ```
 
-- The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with `@handles` and `reduce/3` (`cratis-chronicle-reduce-state` where installed).
+- The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with a `reduce/3` clause per event struct (`cratis-chronicle-reduce-state` where installed).
 - `query :name, opts do ... end` is a snapshot; `observe :name, opts do ... end` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
 - A query function takes `(args, ctx)` and returns `{:ok, value}` or `{:error, results}`. Always pass `ctx.chronicle` to Chronicle reads; it carries the client and the caller's tenant namespace.
 - Lists are paged and sorted in memory from the request's `page`, `pageSize` and sort parameters unless the function returns a `Cratis.Arc.Page` (`cratis-arc-page-query` where installed).
@@ -146,10 +157,8 @@ defmodule Parking.Permits.Renewal.Schedule.ScheduleRenewalOnIssue do
   use Cratis.Chronicle.Reactors.Reactor, id: "schedule-renewal-on-issue"
   alias Cratis.Arc.{CommandResult, Principal}
 
-  @handles Parking.Permits.Issuing.Issue.PermitIssued
-
   @impl true
-  def handle(_event, ctx) do
+  def handle(%Parking.Permits.Issuing.Issue.PermitIssued{}, ctx) do
     result =
       Cratis.Arc.execute(
         Parking.Arc,

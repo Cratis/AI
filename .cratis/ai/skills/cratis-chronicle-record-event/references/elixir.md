@@ -1,11 +1,13 @@
 # Record events in Elixir
 
-Names here are illustrative. With `:cratis_chronicle` in the Mix dependencies, define the fact and give struct fields typed defaults: the SDK derives the schema from them and serializes snake_case keys as camelCase.
+Names here are illustrative. With `:cratis_chronicle` in the Mix dependencies, define the fact and declare its fields in a `schema` block: the SDK derives the schema from them and serializes snake_case keys as camelCase.
 
 ```elixir
 defmodule GateOpened do
   use Cratis.Chronicle.Events.EventType, id: "gate-opened", tags: ["access"]
-  defstruct opening_width: 0
+  schema do
+    field :opening_width, :integer
+  end
 end
 
 defmodule GateSource do
