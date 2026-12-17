@@ -28,6 +28,8 @@ Append registered events on the same route source. After `Cratis.Chronicle.Proje
 - [Graph projections and views](elixir-graphs.md)
 - [Reading and operating](elixir-reading.md)
 
+Declare one read model per purpose: it answers one question for one consumer and has only the fields something reads; a second consumer that needs other fields gets a second model. Prefer a projection to a reducer, declared where the model is (each `schema` field says where its value comes from), and keep facts in the model, not words: turn a status or a time into text where it is read so it can be translated. To filter, sort, page or watch a model's rows, read its collection with `Cratis.Arc.MongoDB` (`cratis-arc-connect-storage` where installed); `Cratis.Chronicle.read_model/3` is for one key and `Cratis.Chronicle.all/2` for a small bounded set.
+
 ## Variants
 
 `WorkItem` is an identity module, not a separate registered view. Append the registered events below under one work item source ID. Verify the deployed kernel maps `$eventSourceId` correctly for a full variant transition; client registration alone does not prove it.

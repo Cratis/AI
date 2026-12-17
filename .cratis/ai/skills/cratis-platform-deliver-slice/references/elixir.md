@@ -49,18 +49,18 @@ children = [
 One slice is one folder under `lib/<app>/`, mirroring `<Module>/<Feature>/<Slice>/`. The namespace after `segments_to_skip` is what Arc and its event model read as module, feature and slice, so keep module names and folders in step. With colocated proxies the generated TypeScript and the hand-written screen sit beside the Elixir:
 
 ```text
-lib/parking/permits/issuing/PermitId.ex              shared concept (feature level)
-lib/parking/permits/issuing/issue/IssuePermit.ex     command
-lib/parking/permits/issuing/issue/PermitIssued.ex    event type
+lib/parking/permits/issuing/permit_id.ex              shared concept (feature level)
+lib/parking/permits/issuing/issue/issue_permit.ex     command
+lib/parking/permits/issuing/issue/permit_issued.ex    event type
 lib/parking/permits/issuing/issue/IssuePermit.ts     generated, never edited
 lib/parking/permits/issuing/issue/index.ts           generated re-exports
 lib/parking/permits/issuing/issue/IssuePermitForm.tsx  the screen, by hand
-lib/parking/permits/issuing/active/ActivePermit.ex   Chronicle read model
-lib/parking/permits/issuing/active/ActivePermits.ex  Arc queries
+lib/parking/permits/issuing/active/active_permit.ex   Chronicle read model
+lib/parking/permits/issuing/active/active_permits.ex  Arc queries
 frontend/src/                                        app shell and composition page
 ```
 
-- Name a source file for the type it holds, in PascalCase: `IssuePermit.ex` holds `IssuePermit`, the way `IssuePermit.ts` and the C# file do. Folders stay `snake_case`, as the namespace is read from them. Mix takes any file name, so nothing else changes; only a template a framework finds by the underscored module name (a Phoenix LiveView `.html.heex`) needs to be told where it is.
+- Name an Elixir file in `snake_case` for the module it holds (`issue_permit.ex` holds `IssuePermit`): that is Elixir's convention, and Phoenix finds a LiveView's template by the underscored module name. The generated TypeScript beside it keeps TypeScript's names (`IssuePermit.ts`). Folders are `snake_case` too, as the namespace is read from them. To keep a slice's command and events in one file, and for naming, privacy and development seeds, read [Structure a module and its slices](elixir-structure.md); for LiveView pages, dialogs and components, [LiveView screens](elixir-screens.md).
 - Mix compiles only `.ex`, so `.ts`/`.tsx` in `lib` are ignored by Mix and the code reloader.
 - `package.json` and `node_modules` go at the project root, above `lib`, so every slice resolves `@cratis/arc` upwards. Include `lib/**/*.ts` and `lib/**/*.tsx` in `tsconfig.json` and the bundler, next to the app shell.
 - The app shell (providers, routes, the page that picks a slice) stays in its own folder and is the only code that knows every slice.
@@ -145,6 +145,7 @@ end
 - The Chronicle read model is registered as a server-side projection and is updated asynchronously (`cratis-chronicle-project-view`). For a fold, use `use Cratis.Chronicle.Reducers.Reducer, model: M` with a `reduce/3` clause per event struct (`cratis-chronicle-reduce-state` where installed).
 - `query :name, opts do ... end` is a snapshot; `observe :name, opts do ... end` keeps the screen current and needs `watch:` (Chronicle read models), `topics:` (`Cratis.Arc.Notifier`) or a `{module, target}` implementing `Cratis.Arc.Watch` (ARCE0003 warns otherwise). Options: `params: [id: :uuid]` (or `{type, optional: true}`), `many: false` for one item, `authorize`/`allow_anonymous` per query, `http_method: :get | :query`.
 - A query function takes `(args, ctx)` and returns `{:ok, value}` or `{:error, results}`. Always pass `ctx.chronicle` to Chronicle reads; it carries the client and the caller's tenant namespace.
+- `Cratis.Chronicle.all/2` returns every instance with no filter, sort or page. For a list the user filters, sorts, pages or watches, read the materialized collection with `Cratis.Arc.MongoDB` (`cratis-arc-connect-storage` where installed): the Chronicle read model module is the document, `watch: [Cratis.Arc.MongoDB.watch(Model)]` observes it, and Chronicle stays the only writer.
 - Lists are paged and sorted in memory from the request's `page`, `pageSize` and sort parameters unless the function returns a `Cratis.Arc.Page` (`cratis-arc-page-query` where installed).
 - `use Cratis.Arc.ReadModel` options: `model:` (required), `id:`, `consumes:` (events the view reads some other way, for the event model).
 
@@ -187,7 +188,7 @@ end
 
 ## Specifications
 
-Specs run the real pipeline against Chronicle's in-memory kernel (`cratis-specifications-exercise-backend`). Arc's convention puts them beside the code as `for_<Unit>/when_<behavior>/<and|with|without>_<condition>.exs`, with this in `mix.exs` and `ExUnit.start()` in `lib/test_helper.exs`:
+Specs run the real pipeline against Chronicle's in-memory kernel (`cratis-specifications-exercise-backend`). Arc's convention puts them beside the code as `for_<unit>/when_<behavior>/<and|with|without>_<condition>.exs`, with this in `mix.exs` and `ExUnit.start()` in `lib/test_helper.exs`:
 
 ```elixir
 test_paths: ["lib"],
@@ -222,7 +223,7 @@ end
 
 - Accepted outcome: `should_be_successful/1` and `should_have_appended(s, %PermitIssued{plate: "AB123"}, event_source_id: id)`; exactly once with `should_have_appended_exactly(s, [PermitIssued])`.
 - Other expectations: `should_not_be_successful`, `should_not_be_authorized`, `should_have_exception/1,2`, `should_have_constraint_violation/1,2`, `should_have_concurrency_violation/1`, `should_respond_with/2`, `should_not_have_appended/2,3`. Matchers are a struct, an event module or a one-argument predicate; only events appended after `execute` count.
-- Given history: `given_events(scenario, source_id, events)`, or a reusable context (`use Cratis.Arc.Test.Given` with `given/1`, applied with `given: [...]`), kept in `for_<Unit>/given/*.exs` and loaded in the test helper with `Code.require_file/2`.
+- Given history: `given_events(scenario, source_id, events)`, or a reusable context (`use Cratis.Arc.Test.Given` with `given/1`, applied with `given: [...]`), kept in `for_<unit>/given/*.exs` and loaded in the test helper with `Code.require_file/2`.
 - `use` options: `lifecycle: :per_test` (write `setup`), `async: false`, `setup:`, plus Chronicle test options `event_types`, `reactors`, `reducers`, `constraints`.
 - Read model: `use Cratis.Chronicle.Testing.ReadModelScenario, event_types: [...]`, `given_events/3`, `should_have_read_model(s, ActivePermit, id, %{plate: "AB123"})`. Projections are evaluated for a subset (no `join`, `children`, `from_every`); pass `reducers:` for reducer models.
 - Reactor: `use Cratis.Chronicle.Testing.ReactorScenario, event_types: [...], reactors: [...]`, `append(s, source_id, event)`, then `should_have_appended/3` and `should_not_have_observer_failures/1`. For a follow-up through Arc, set `async: false` and call `Cratis.Arc.Test.configure(Parking.Arc, scenario.client)` in `setup_all` before appending, so the reactor's `Cratis.Arc.execute/3` reaches the test kernel.

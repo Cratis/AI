@@ -23,7 +23,7 @@ The harnesses ship inside the `cratis_arc` and `cratis_chronicle` libraries; no 
 
 The in-memory kernel models appends, reads, concurrency scopes and the two uniqueness constraints. An operation it does not model is answered with `{:error, {:not_supported_in_memory, rpc}}`: most prominently read-model and projection queries, and also copying events from one event source to another within a sequence, and compensation. `closes_stream` constraints are the exception: they are dropped without an error, so an append to a closed stream is not rejected by `closes_stream`; the modelled constraints and the concurrency scope can still reject it. Prove those against a running kernel with the integration helper (see Running kernel and HTTP host).
 
-Specs are `.exs` scripts beside the code, named `for_<Unit>/when_<behavior>/<and|with|without>_<condition>.exs`, where `<Unit>` is the PascalCase name of the type or source file under spec (`for_BookRoom`, not `for_book_room`), and the `when_`/`with_` files stay `snake_case`. Each case `test "should ..."`. Point Mix at them:
+Specs are `.exs` scripts beside the code, named `for_<unit>/when_<behavior>/<and|with|without>_<condition>.exs`, where `<unit>` is the `snake_case` name of the file under spec (`for_book_room`), like every Elixir file; the spec's module name mirrors its path in PascalCase (`Rooms.Booking.ForBookRoom.WhenBooking.WithAFreeSlot`), so it never clashes with the module it specs and is never named `...Test`. One scenario is one file, each case `test "should ..."`; never put `when` in a file name or in a folder that is not `when_`. Point Mix at them:
 
 ```elixir
 # mix.exs, inside project/0
@@ -48,6 +48,23 @@ Scenario `use` options, shared by every scenario module below:
 - `:setup` — `{module, function}`, called with the client before the given contexts, in the setup process: start a stand-in with `start_supervised!/1`, return a map or keyword list that joins the test context, or `:ok`.
 - `:async` — default `true`; safe because each module (or test) has its own kernel. Set `false` if `:setup` touches global state such as application env.
 - Every option of `Cratis.Chronicle.Testing.start_supervised_client/1`: `:event_types`, `:event_sources`, `:constraints` (standalone constraint modules), `:reactors`, `:reducers`, `:event_store`, `:namespace`, `:name`. Register every event type the spec appends or matches. It returns `{:ok, client}`; when you start a client yourself outside a scenario or case template, stop it with `stop_supervised_client(client)` in `on_exit`.
+
+An application with the same options in every spec wraps them once, so a spec states only its given contexts and its behavior:
+
+```elixir
+defmodule Parking.Scenario do
+  defmacro __using__(opts) do
+    quote do
+      use Cratis.Arc.Test.CommandScenario,
+          [application: Parking.Arc, event_types: Parking.Events.all(), setup: {Parking.Scenario, :setup}] ++ unquote(opts)
+    end
+  end
+
+  def setup(_client), do: :ok  # a fixed clock, a stand-in for an integration, application env
+end
+```
+
+A spec that needs another caller says so in the act (`execute(scenario, command, as: principal("tester", ["admin"]))`); the wrapper's default is the common one. The wrapper compiles in `test/support`.
 
 `use` puts the scenario in the context as `:scenario` and imports the scenario module (Arc scenarios also import `Cratis.Arc.Test.Should`). A scenario is an immutable value: given and act functions return the next scenario, `should_*` functions check it and return it, so they pipe.
 
