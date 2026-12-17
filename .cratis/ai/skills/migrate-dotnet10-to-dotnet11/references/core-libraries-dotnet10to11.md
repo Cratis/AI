@@ -116,8 +116,8 @@ protected override async Task ExecuteAsync(CancellationToken stoppingToken)
 
 **Fix:** If consuming tar archives produced by .NET code, ensure the reader handles `HardLink` entry types.
 
-### Zstandard APIs moved from preview package to System.IO.Compression
+### Zstandard APIs moved into the System.IO.Compression assembly
 
-**Impact: Low.** `ZstandardStream` and related APIs that were previously in the `System.IO.Compression.Zstandard` preview NuGet package are now in-box in `System.IO.Compression`.
+**Impact: Low.** `ZstandardStream` and related APIs first shipped in .NET 11 previews in a separate `System.IO.Compression.Zstandard` framework assembly. [dotnet/runtime#124634](https://github.com/dotnet/runtime/pull/124634) moved them into `System.IO.Compression`; the namespace is unchanged. There was never a public NuGet package to remove.
 
-**Fix:** Remove the `<PackageReference Include="System.IO.Compression.Zstandard" />` preview package if present. The APIs are now available without any additional package reference.
+**Fix:** Recompile against the current .NET 11 SDK. Remove any direct reference to the `System.IO.Compression.Zstandard` assembly left from an early preview. The APIs exist only for the `net11.0` target: when a project keeps a `net10.0` target, guard Zstandard code with `#if NET11_0_OR_GREATER` or keep it in the `net11.0`-only part of the project.
