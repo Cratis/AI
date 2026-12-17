@@ -14,7 +14,7 @@ var completion = await result.WaitForCompletion();
 if (!completion.IsSuccess) return;
 ```
 
-Check `result.IsSuccess` before waiting and `completion.IsSuccess` before querying. Waiting does not make the append and the query atomic. For tooling, `eventStore.Projections.GetHandlerFor<OrderProjection>()` returns a handler with `WaitTillActive()`, `WaitTillSubscribed()` and `WaitTillReachesEventSequenceNumber(number)`, each with an optional timeout. Use `handler.WaitForState(runningState)` for a specific state.
+Check `result.IsSuccess` before waiting and `completion.IsSuccess` before querying. Waiting does not make the append and the query atomic. For tooling, `eventStore.Projections.GetHandlerFor<OrderProjection>()` returns a handler with `WaitTillActive()`, `WaitTillSubscribed()` and `WaitTillReachesEventSequenceNumber(number)`, each with an optional timeout. Without a sequence number, `await eventStore.Projections.WaitTillCaughtUp<OrderProjection>(timeout)` waits for the event types it handles as of the call (5 seconds by default); check `IsCaughtUp`, `TimedOut` and `FailedPartitions`. Use `handler.WaitForState(runningState)` for a specific state.
 
 ## Operate a projection
 
