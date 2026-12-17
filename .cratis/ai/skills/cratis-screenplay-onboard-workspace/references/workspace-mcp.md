@@ -72,7 +72,7 @@ If `InvalidIdentityMigration` returns `identityMigrationIssues`, use its typed a
 - `diagnostics`: review source authoring findings before approval.
 - `executable-diagnostics`: check candidate binding separately.
 - `implementation-requirements`: see candidate implementation attachment obligations.
-- `typed-contexts`: inspect candidate wrapper context descriptors; pin `expectedDescriptorContractRevision` from the first page on continuation. A state-entry body adds a pure `StateEntryBody` descriptor with no result and raises the descriptor contract revision to 5 (later revisions add more); models without one keep their earlier revision.
+- `typed-contexts`: inspect candidate wrapper context descriptors; on continuation, echo the first page's `descriptorContractRevision` as `expectedDescriptorContractRevision` (never a number from elsewhere; a mismatch returns `StaleRevision`). A state-entry body adds a pure `StateEntryBody` descriptor with no result and raises the serialized typed-context sidecar's `contractRevision` to 5 (later revisions add more); models without one keep their earlier sidecar revision. The sidecar revision is not the MCP paging revision.
 - `dropped-comments`: check whether the reviewed edit loses comments.
 - `semantic-diff`: review authored changes, identity continuity, event generations and direct indexed dependents; it does not prove equivalence or execution. Echo `sourceRevision` as `expectedSourceRevision` on continuation.
 - `agent-exposure-diff`: review changes to the bound explicit operation allowlist, descriptions and scope, not effective authorization. An unavailable model is unknown, not an empty allowlist.
@@ -111,7 +111,7 @@ Use `workspace-state` with the same `proposalId` to inspect identity-state chang
 - `event-stream-details`: read one stream by `authoringKey`.
 - `command-routes`: inspect authored command routing.
 - `event-source-diagnostics`: inspect diagnostics specific to sources, streams and routing.
-- `typed-contexts`: inspect typed context descriptors; pin `expectedDescriptorContractRevision` from the first page.
+- `typed-contexts`: inspect typed context descriptors; echo the first page's `descriptorContractRevision` as `expectedDescriptorContractRevision` on continuation.
 - `source-map`: locate bound declarations in source.
 - `repairs`: discover supported typed diagnostic repairs; pin `expectedRepairEvidenceRevision` when reading against captured repair evidence.
 - `repair-intents`: inspect `PLAY0470` routing repair opportunities that need individual destination decisions.

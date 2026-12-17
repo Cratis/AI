@@ -22,10 +22,16 @@ export function referenceLanguage(path: string): string | undefined {
 export const languagePattern = 'references/<language>.md';
 const routingExample = `Read \`${languagePattern}\` for the project's SDK (\`.csproj\` → csharp, \`go.mod\` → go); only the languages the project uses are installed.`;
 
-/** A router names the pattern instead of enumerating links to filtered files. */
+const routesLanguages = (line: string) => referencesPath(line, languagePattern) || /(?<![\w./-])(?:\.\/)?references\/<language>-/.test(line);
+const namesLanguage = (line: string, language: string) => new RegExp(`(?<![\\w-])${language}(?![\\w-]|\\.\\w)`).test(line);
+
+/** A router names the pattern instead of enumerating links to filtered files, and its routing lines name every installed language. */
 export function languageRouteProblems(subject: string, body: string, paths: string[]): string[] {
-    const references = paths.filter(path => referenceLanguage(path));
-    if (!references.length) return [];
-    const named = referencesPath(body, languagePattern) || /(?<![\w./-])(?:\.\/)?references\/<language>-/.test(body);
-    return named ? [] : [`${subject} has language references but never names the pattern; add one routing line such as: ${routingExample}`];
+    const languages = [...new Set(paths.map(referenceLanguage).filter((language): language is string => !!language))];
+    if (!languages.length) return [];
+    const routing = body.split('\n').filter(routesLanguages);
+    if (!routing.length) return [`${subject} has language references but never names the pattern; add one routing line such as: ${routingExample}`];
+    const missing = languages.filter(language => !routing.some(line => namesLanguage(line, language)));
+    if (!missing.length) return [];
+    return [`${subject} routing line names the pattern but omits the installed ${missing.length > 1 ? 'languages' : 'language'} ${missing.join(', ')}; name every installed language on a routing line, such as: ${routingExample}`];
 }

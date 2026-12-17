@@ -69,6 +69,7 @@ Declare `DataPage.MenuItem` directly inside `DataPage.MenuItems`, give each one 
     />
     <DataPage.MenuItem<Shipment>
         label="Cancel shipment"
+        disableOnUnselected
         disabled={(selection) => selection.selectionMode === 'single' && selection.selectedItem?.status === 'delivered'}
         command={(selection) => { if (selection.selectionMode === 'single' && selection.selectedItem) confirmCancel(selection.selectedItem); }}
     />

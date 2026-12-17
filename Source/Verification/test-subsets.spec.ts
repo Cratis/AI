@@ -30,7 +30,7 @@ describe('test subsets', () => {
     it('should select a subset only for allowlisted paths', () => {
         assert.deepEqual(affectedSubsets(['.cratis/ai/hooks/scripts/cratis-guard-writes.sh']), { subsets: ['hooks'], specs: [], full: false });
         assert.deepEqual(affectedSubsets(['Source/Harness.Setup/setup.ts']).subsets, ['adapters']);
-        assert.deepEqual(affectedSubsets(['Source/Verification/skill-hygiene.spec.ts']), { subsets: [], specs: ['skill-hygiene.spec.ts'], full: false });
+        assert.deepEqual(affectedSubsets(['Source/Verification/test-subsets.spec.ts']), { subsets: [], specs: ['test-subsets.spec.ts'], full: false });
     });
 
     it('should require the full suite for any other path, even beside a mapped one', () => {
@@ -50,6 +50,17 @@ describe('test subsets', () => {
         const { runs, dependencies } = harness(['.cratis/ai/profile-catalog.json'], 1);
         assert.equal(main(['affected'], dependencies), 1);
         assert.deepEqual(runs, [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']]);
+    });
+
+    it('should not pass a deleted spec to the runner and should fall back to the full suite when nothing runnable remains', () => {
+        const deleted = 'Source/Verification/removed-long-ago.spec.ts';
+        assert.deepEqual(affectedSubsets([deleted]), { subsets: [], specs: [], full: false });
+        const { runs, dependencies } = harness([deleted]);
+        assert.equal(main(['affected'], dependencies), 0);
+        assert.deepEqual(runs, [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']]);
+        const beside = harness([deleted, 'Source/Verification/test-subsets.spec.ts']);
+        main(['affected'], beside.dependencies);
+        assert.deepEqual(beside.runs, [['test-subsets.spec.ts']]);
     });
 
     const ruleReaders = ['pi-path-guidance.spec.ts', 'pi-rules-context.spec.ts'];

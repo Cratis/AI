@@ -65,6 +65,11 @@ it('finds fences inside blockquotes and list items with their exact bodies', () 
     assert.deepEqual(parsed.fences.map(fence => [fence.line, fence.excerpt, fence.source]), [[1, false, 'module Quoted\n  feature Q\n'], [8, false, 'module Listed\n'], [14, true, 'module Both\n']]);
 });
 
+it('reports a quoted fence at its own line, not at an earlier inline example with the same prefix', () => {
+    const parsed = find('> ```play module Inline``` shows the shape.', '>', '> ```play', '> module Quoted', '> ```');
+    assert.deepEqual(parsed.fences.map(fence => [fence.line, fence.source]), [[3, 'module Quoted\n']]);
+});
+
 it('keeps a > inside a literal code body', () => {
     const parsed = find('> ```play', '> module A', '>   note "a > b"', '> ```', '', '```play', 'module B', '  rule x > y', '```');
     assert.deepEqual(parsed.fences.map(fence => fence.source), ['module A\n  note "a > b"\n', 'module B\n  rule x > y\n']);
