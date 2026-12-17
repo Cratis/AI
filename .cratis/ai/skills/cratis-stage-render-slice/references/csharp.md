@@ -209,7 +209,7 @@ Read [Programmatic Cratis planning](csharp-planning.md) only when integrating th
 
 - Middleware ahead of the generated pipeline: no hook places it before static files, `UseCratis` or
   the sign-in perimeter. The only route is editing the scaffold `Program.cs`, which an
-  application-scope render refuses unless approved with `--force`, and `--force` overwrites it.
+  application-scope render refuses unless it runs with `--keep-scaffold-edits`, which keeps the edit; `--force` overwrites it.
 - Replacing a generated handler, a throwing stub or a refused construct through registrations or a
   second route: attach the implementation in the model, or agree a separately owned implementation.
 - Frontend packages, extra dev-server proxy paths or new screens from `Customizations/`: edit the

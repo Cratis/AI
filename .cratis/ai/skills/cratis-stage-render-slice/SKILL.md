@@ -195,6 +195,8 @@ reported as release-baseline warnings (`STAGE-BASELINE-001` to `004`) that never
 - `--force` - only with approval: replace a managed file someone edited. Never overwrites an
   unmanaged file, deletes an edited stale file, or bypasses event-id or managed-configuration checks.
   With `--check`, previews the forced render.
+- `--keep-scaffold-edits` - keep scaffold files someone edited (`Program.cs`, project files, frontend shell)
+  and render the model changes, with a note per kept file. Not with `--force` or `--upgrade-profile`.
 - `--strict` - refuse selected execution-plan failures, Cratis owner omission and Axon unsupported
   constructs at planning (`5`); reject recorded degradation on a publishable plan after check or
   publication (`9`). Use to enforce the target's strict acceptance policy, not as a completeness audit.
