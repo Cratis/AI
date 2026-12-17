@@ -176,19 +176,14 @@ below are illustrative names.
   rejects an unauthenticated call to any command or query without `@AllowAnonymous` with
   `An authenticated caller is required.` The samples are anonymous only for the demo; set up
   authentication with `cratis-arc-authorize-request` (where installed) instead of marking real operations anonymous.
-- **Follow the sample's concept shape.** A concept record implements both the Fundamentals `ConceptAs`,
-  which Arc reads and whose `value()` the record component provides, and Chronicle's `ConceptAs`, which
-  needs an explicit `getValue()`. Back primitive values with boxed types (`Integer`, `Long`), because
+- **Use the Fundamentals concept shape.** A concept record implements the Fundamentals `ConceptAs`, which
+  Arc and Chronicle both read and whose `value()` the record component provides. Back primitive values with boxed types (`Integer`, `Long`), because
   `int value()` cannot implement `Integer value()`. Concepts are covered in `cratis-fundamentals-concept`.
 
   ```java
   import io.cratis.fundamentals.concepts.ConceptAs;
 
-  public record ItemId(String value) implements ConceptAs<String>, io.cratis.chronicle.concepts.ConceptAs<String> {
-      @Override
-      public String getValue() {
-          return value;
-      }
+  public record ItemId(String value) implements ConceptAs<String> {
   }
   ```
 
