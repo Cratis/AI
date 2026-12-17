@@ -100,10 +100,23 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             or InvalidOperationException
             or UriFormatException)
         {
-            logger.CouldNotReadCatalog(exception, display);
+            logger.CouldNotReadCatalog(
+                DisplayNameFor(provider?.Type),
+                exception.GetType().Name,
+                (int?)(exception as HttpRequestException)?.StatusCode);
             throw new ModelCatalogUnavailable(display, exception);
         }
     }
+
+    static string DisplayNameFor(AIProviderType? providerType) => providerType switch
+    {
+        AIProviderType.AzureOpenAI => "Azure OpenAI",
+        AIProviderType.OpenAICompatible => "OpenAI-compatible gateway",
+        AIProviderType.ZAI => "Z.ai",
+        AIProviderType.Copilot => "GitHub Copilot",
+        AIProviderType type => type.ToString(),
+        _ => "the configured provider"
+    };
 
     sealed record Catalog(IEnumerable<CatalogEntry>? Data);
 

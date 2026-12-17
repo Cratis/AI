@@ -13,6 +13,8 @@ public class a_reader_with_a_stubbed_endpoint : Specification
     protected HttpStatusCode _statusCode;
     protected string _body;
     protected HttpRequestMessage _request;
+    protected ILogger<ModelCatalogReader> _logger;
+    protected Exception? _failure;
 
     void Establish()
     {
@@ -21,7 +23,8 @@ public class a_reader_with_a_stubbed_endpoint : Specification
 
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new StubHandler(this)));
-        _reader = new(factory, Substitute.For<ILogger<ModelCatalogReader>>());
+        _logger = Substitute.For<ILogger<ModelCatalogReader>>();
+        _reader = new(factory, _logger);
     }
 
     sealed class StubHandler(a_reader_with_a_stubbed_endpoint context) : HttpMessageHandler
@@ -29,6 +32,11 @@ public class a_reader_with_a_stubbed_endpoint : Specification
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             context._request = request;
+            if (context._failure is { } failure)
+            {
+                return Task.FromException<HttpResponseMessage>(failure);
+            }
+
             return Task.FromResult(new HttpResponseMessage(context._statusCode)
             {
                 Content = new StringContent(context._body, Encoding.UTF8, "application/json")
