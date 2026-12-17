@@ -11,7 +11,7 @@ namespace Cratis.AI.Providers.Resolving;
 /// </summary>
 internal static class ProviderTierResolutions
 {
-    const string UnverifiedCatalogNote = "Which credential listed this model is not recorded; it is not verified for the subscription token.";
+    const string UnverifiedCatalogNote = "Which credential listed this model is not recorded; it may not be usable with the configured credential.";
 
     /// <summary>
     /// Explains one tier from the supplied provider snapshot, without changing it.

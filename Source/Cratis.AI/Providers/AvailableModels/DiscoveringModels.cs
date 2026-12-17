@@ -125,7 +125,7 @@ public record AIProviderModelDiscoveryFailed(string Reason, DateTimeOffset Attem
 /// <param name="HasModel">Whether this row describes a model.</param>
 /// <param name="Failure">Why the catalog could not be read, or an empty string when it was.</param>
 /// <param name="DiscoveredAt">When the provider was last asked - the default when it never has been.</param>
-/// <param name="Usability">Whether the catalog was read with the credential completions use; a label, not an entitlement check.</param>
+/// <param name="Usability">Whether the model is simply in the recorded catalog, or which credential listed it is not established; a label, not an entitlement check.</param>
 /// <param name="CapabilitySource">Whether <paramref name="Capabilities"/> were declared by the provider type or inferred from the identifier.</param>
 [ReadModel]
 [Authorize(Policy = AIManagementPolicy.Name)]

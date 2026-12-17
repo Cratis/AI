@@ -25,5 +25,5 @@ public class a_subscription_provider_without_a_catalog_or_usage_key : Specificat
 
     async Task Because() => _rows = (await ProviderTierResolution.ResolveTiersFor(_providerId, _eventStore)).ToArray();
 
-    [Fact] void should_not_label_the_hand_named_model_as_listed_with_a_usage_key() => _rows.Single(row => row.Tier == ModelTier.Balanced).Reason.ShouldNotContain("not verified for the subscription token");
+    [Fact] void should_not_label_the_hand_named_model_as_listed_with_a_usage_key() => _rows.Single(row => row.Tier == ModelTier.Balanced).Reason.ShouldNotContain("may not be usable with the configured credential");
 }

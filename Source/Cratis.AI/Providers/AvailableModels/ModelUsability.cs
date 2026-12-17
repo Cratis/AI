@@ -4,16 +4,16 @@
 namespace Cratis.AI.Providers.AvailableModels;
 
 /// <summary>
-/// What is known about whether a listed model can be used with the credential completions spend.
+/// What is known about a listed model's standing for the credential completions spend.
 /// </summary>
 /// <remarks>
 /// A label derived when the catalog is read. Direct never probes a model to confirm it, so neither
-/// listed value is an entitlement check.
+/// listed value is an entitlement check, and neither says which credential read the catalog.
 /// </remarks>
 public enum ModelUsability
 {
     /// <summary>
-    /// The catalog was read with the credential completions use.
+    /// The model is in the recorded catalog for this provider.
     /// </summary>
     Listed,
 
