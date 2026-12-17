@@ -1547,6 +1547,7 @@ emit_session_evidence() {
         correlation="$dir/correlation.json"
         if ! normalize_correlation "$correlation" 2>/dev/null; then
             log "Could not record execution evidence"
+            rm -rf "$dir"
             return 0
         fi
     fi
@@ -1555,11 +1556,13 @@ emit_session_evidence() {
         ! node "$contracts/execution-evidence.mjs" --harness "$harness" --stream "$stream" \
             --exit-code "$exit_code" --cpu-seconds "${cpu:-0}" --memory-bytes "${memory:-0}" \
             --run-id="${DIRECT_WORK_ID:-}" --correlation "$correlation" --sequence "$EVIDENCE_SEQUENCE" \
-            2>/dev/null > "$dir/session.json"; then
+            2>/dev/null > "$dir/session.json" || [[ ! -s "$dir/session.json" ]]; then
         log "Could not record execution evidence"
+        rm -rf "$dir"
         return 0
     fi
     bundle_post evidence "$DIRECT_EVIDENCE_URL" "$dir/session.json" || log "Could not report execution evidence"
+    rm -rf "$dir"
     return 0
 }
 

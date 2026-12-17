@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 // Never copy stream objects or free text. Only typed metrics and explicitly allowed names leave this reader.
 
+import { realpathSync } from 'node:fs';
 import { open, readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline';
 import { finished } from 'node:stream/promises';
@@ -292,7 +293,8 @@ async function main() {
     console.log(JSON.stringify(envelope));
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// import.meta.url has symbolic links resolved and argv[1] does not, so compare the real paths.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
     try {
         await main();
     } catch {
