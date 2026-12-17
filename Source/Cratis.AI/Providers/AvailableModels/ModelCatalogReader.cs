@@ -54,7 +54,7 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
     /// <exception cref="ModelCatalogUnavailable">The catalog was not accessible.</exception>
     internal async Task<IEnumerable<ModelName>> ReadFor(string url, IEnumerable<KeyValuePair<string, string>> headers, ConfiguredAIProvider? provider)
     {
-        var display = Egress is null ? url : "the configured provider";
+        var display = Egress is null ? OriginOf(url) : "the configured provider";
         try
         {
             var sendHeaders = Egress is null ? headers : headers.ToArray();
@@ -104,6 +104,11 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             throw new ModelCatalogUnavailable(display, exception);
         }
     }
+
+    static string OriginOf(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            ? uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)
+            : "an unparseable catalog address";
 
     sealed record Catalog(IEnumerable<CatalogEntry>? Data);
 
