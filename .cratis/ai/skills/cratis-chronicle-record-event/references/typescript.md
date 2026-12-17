@@ -6,6 +6,7 @@
 - Append
 - Declared event source
 - Unit of work
+- Schedule a later fact
 - Wait for observers
 - Change history
 - Read back
@@ -132,6 +133,17 @@ if (!unitOfWork.isSuccess) throw new Error('Order write refused');
 | `InvalidNamedTag` | A named tag has a blank name or null value |
 
 The unit keeps the events it already held after any of these. A stale scope is not thrown: it appears in `getConcurrencyViolations()` after commit.
+
+## Schedule a later fact
+
+```ts
+const result = await log.appendManyWithSchedules(
+    [{ eventSourceId: trialId, event: granted }],
+    [{ key: `trial:${trialId}`, due: expiresAt, eventSourceId: trialId, event: new TrialExpired() }]);
+if (!result.isSuccess) { /* result.errors starts with SchedulesRefused, or SchedulesDelivering: retry */ }
+```
+
+The events and the schedules commit together or not at all; `result.schedules` reports each schedule. `scheduleAppend(key, due, eventSourceId, event, options?)` schedules alone (`isScheduled`, `status`, `revision`, `errors`); a pending key is replaced. `cancelScheduledAppend(key)` (`isCancelled`), `getScheduledAppend(key)` and `getScheduledAppends({ eventSourceId, state, limit })` manage them. In a unit of work, `unitOfWork.addScheduledEvent(eventSequenceId, schedule)` commits with its events and is refused without events for that sequence. A kernel without the capability throws `ScheduledAppendsNotSupported` before anything is sent.
 
 ## Wait for observers
 

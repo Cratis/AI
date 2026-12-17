@@ -98,7 +98,7 @@ Cratis has no saga or process-manager building block. Build a multi-step process
 Time passing is not a fact, and a reactor never waits, sleeps or owns a timer. Do not build a saga, a process manager or a timer per item. Whether the work is a slice of its own is decided in `cratis-modeling-design-event-model` (where installed).
 
 1. **Pending list.** Keep a stored (materialized) read model of the open work, holding each item's deadline so the due ones can be selected by it. The opening fact adds the item; every fact that closes the work removes it. A passive model is not this list: each read replays the events and nothing is stored or indexed.
-2. **Scheduled fact.** The host's scheduler appends an application-owned clock fact that carries its time. Nothing runs until it is appended.
+2. **Scheduled fact.** An application-owned clock fact that carries its time is appended when due, by a Chronicle scheduled append (the kernel stores it durably; see `cratis-chronicle-record-event`) or by the host's scheduler. Nothing runs until it is appended.
 3. **Sweep.** A reactor handles the clock fact, selects the items due at the fact's time (never the wall clock) and issues one guarded command per candidate, passing that same time.
 4. **The command decides again.** The list only nominates: it can lag, and a retried sweep meets items it already handled. A candidate that is gone or not yet due is refused as "nothing to do", and the sweep continues; any other refusal fails the handler.
 5. **The expiry is a fact.** It removes the item, and the next step reacts to it.
