@@ -86,7 +86,7 @@ module Facilities
   feature WorkOrders
     slice StateChange ReportFault
       command ReportFault
-        id WorkOrderId generated identifier
+        id       WorkOrderId generated identifier
         location String
         produces FaultReported
           for id
@@ -100,12 +100,12 @@ module Facilities
 
     slice StateView OpenWorkOrders
       readmodel WorkOrder
-        id WorkOrderId key
+        id       WorkOrderId key
         location String
 
       projection WorkOrderProjection => WorkOrder
         from FaultReported
-          id = $eventSourceId
+          id       = $eventSourceId
           location = location
 
       query OpenWorkOrders => observable WorkOrder[]
@@ -186,7 +186,7 @@ theme Plain
   compatible with core
   palette
     white = "#FFFFFF"
-    ink = "#111827"
+    ink   = "#111827"
   light
     color.surface = palette.white
   dark
@@ -212,22 +212,22 @@ design system FacilitiesDesign
       parts background, text, font
       variant default
         background = color.surface
-        text = color.text
-        font = font.sans
+        text       = color.text
+        font       = font.sans
 
 theme Plain
   implements FacilitiesDesign
   palette
     white = "#FFFFFF"
-    ink = "#111827"
+    ink   = "#111827"
   values
     font.sans = "inter"
   light
     color.surface = palette.white
-    color.text = palette.ink
+    color.text    = palette.ink
   dark
     color.surface = palette.ink
-    color.text = palette.white
+    color.text    = palette.white
 
 layout Workbench
   category "Shells"

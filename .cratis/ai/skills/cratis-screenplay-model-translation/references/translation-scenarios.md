@@ -104,10 +104,10 @@ module Rentals
       specification SamePositiveCapacityStillAppends
         given capture CapacityReadings
           stationId = "station-7"
-          capacity = 20
+          capacity  = 20
         when capture CapacityReadings
           stationId = "station-7"
-          capacity = 20
+          capacity  = 20
         then StationCapacityObserved
           for "station-7"
           capacity = 20

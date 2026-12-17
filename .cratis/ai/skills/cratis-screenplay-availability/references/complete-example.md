@@ -36,7 +36,7 @@ module Fleet
     slice StateChange RegisterVessel
       command RegisterVessel
         vesselId Uuid identifier
-        name String
+        name     String
         produces VesselRegistered
           for vesselId
           name = name
@@ -53,12 +53,12 @@ module Fleet
 
       readmodel Vessel
         vesselId Uuid key
-        name String
+        name     String
 
       projection Vessels => Vessel
         from VesselRegistered
           vesselId = $eventSourceId
-          name = name
+          name     = name
 ```
 
 When a condition needs a per-record value instead of a literal, source it from a keyed snapshot query at the consuming slice. On an Arc host, which is what Stage renders, key it with `$context.arguments.<key>` for a command and for a query alike; `$context.command.<key>` is always absent there.

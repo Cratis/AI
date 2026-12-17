@@ -24,7 +24,7 @@ For basic syntax run `cratis screenplay guide` (CLI 3.171.0+), or use this examp
 ```play
 domain Example.Parking
 
-concept PermitId : Uuid
+concept PermitId    : Uuid
 concept PlateNumber : String
   validate
     not empty message "A plate is required"
@@ -35,18 +35,18 @@ module Parking
   feature Permits
     slice StateChange IssuePermit
       command IssuePermit
-        id PermitId generated identifier
+        id    PermitId generated identifier
         plate PlateNumber
-        zone ZoneCode
+        zone  ZoneCode
         produces PermitIssued
           for id
           plate = plate
-          zone = zone
+          zone  = zone
         returns id
 
       event PermitIssued
         plate PlateNumber
-        zone ZoneCode
+        zone  ZoneCode
 
       constraint OneActivePermitPerPlate
         unique plate on PermitIssued
@@ -63,9 +63,9 @@ module Parking
 
     slice StateView ActivePermits
       readmodel Permit
-        id PermitId key
+        id    PermitId key
         plate PlateNumber
-        zone ZoneCode
+        zone  ZoneCode
 
       projection PermitProjection => Permit
         from PermitIssued
@@ -83,10 +83,10 @@ module Parking
 ```
 
 - `identifier` names the event source; `for id` appends there. `generated` lets the system create it; `returns id` hands it back.
-- `produces` maps every required event property (a derived date can be a clock expression); nothing is copied by name. A projection does copy same-named properties, so only `id` needs a line.
+- `produces` maps every required event property, never by name (use a clock expression for a derived date). Projections copy by name, so only `id` needs a line.
 - The store enforces one active permit per plate; read-then-decide races.
-- Dialog screens opened over this one (ESM v84): `cratis-screenplay-model-interaction`.
-- The list query is `observable` because the screen's commands change it; a one-off lookup such as `PermitById` or a report stays a snapshot. After-write: `cratis-platform-deliver-slice`.
+- Dialogs over this screen: `cratis-screenplay-model-interaction`.
+- The list is `observable` because screen commands change it; one-off lookups (`PermitById`) and reports stay snapshots. After-write: `cratis-platform-deliver-slice`.
 
 ## How it behaves at runtime
 
@@ -98,7 +98,7 @@ module Parking
 
 ## Check it
 
-Run `screenplay <folder>` from the model root; expect `0 error(s)`. Clear `PLAY0533` (nothing issues the command yet) by adding the interaction. With read models, check [field origins](references/field-origins.md). Then specify the outcome (`cratis-screenplay-specify-outcome`), run `screenplay specs <folder>`, and take verdicts from `cratis-screenplay-accept-model`.
+Use `screenplay format <folder>` to lay out source instead of aligning columns by hand; it changes only whitespace. From the model root, run `screenplay <folder>`; expect `0 error(s)`. Fix `PLAY0533` (no issuer) by adding the interaction. Check read-model [field origins](references/field-origins.md). Specify the outcome (`cratis-screenplay-specify-outcome`), run `screenplay specs <folder>`, and take verdicts from `cratis-screenplay-accept-model`.
 
 ## Capability catalog
 

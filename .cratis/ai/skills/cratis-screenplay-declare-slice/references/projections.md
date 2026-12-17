@@ -144,28 +144,28 @@ An explicit line wins over automatic mapping for the same target. A mapping whos
 
 ```play excerpt
 type TripLine
-  tripId TripId
+  tripId   TripId
   distance Distance
 
 type Insurance
-  provider String
+  provider     String
   policyNumber String
 
 module Fleet
   feature Vehicles
     slice StateView VehicleOverview
       readmodel Vehicle
-        id VehicleId key
-        plate String
-        depotId DepotId
-        depotName String
-        driverName String optional
+        id            VehicleId key
+        plate         String
+        depotId       DepotId
+        depotName     String
+        driverName    String optional
         totalDistance Distance
-        tripCount Int
-        addedAt DateTime
-        lastActivity DateTime
-        trips TripLine[]
-        insurance Insurance optional
+        tripCount     Int
+        addedAt       DateTime
+        lastActivity  DateTime
+        trips         TripLine[]
+        insurance     Insurance optional
 
       projection VehicleProjection => Vehicle
         every
@@ -196,7 +196,7 @@ module Fleet
           remove with TripVoided key tripId
         nested insurance
           from InsuranceSet
-            provider = provider
+            provider     = provider
             policyNumber = policyNumber
           clear with InsuranceCancelled
         remove with VehicleRetired
