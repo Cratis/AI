@@ -138,6 +138,7 @@ Per view unless marked shared.
 - `@cratis/eslint-plugin-arc`, recommended config, composed after the project's base config; it skips recognized generated `.ts` proxies and, for `.ts` and `.tsx`, enables:
   - `@cratis/arc/no-hooks-in-view-model` by default flags bare calls named `^use[A-Z]` whose nearest named class ends in `ViewModel`; bare `use()` and member calls such as `AllRooms.use()` pass, so review them; options `classSuffix`, `hookPattern`, `additionalHooks`.
   - `@cratis/arc/no-direct-mobx-react-import` flags imports from the MobX React packages.
+- Opt-in rules, not in the recommended config: `@cratis/arc/no-untranslated-literal` flags hard-coded text in JSX and label props (options `props`, `allow`), for applications moving to message catalogs; `@cratis/arc/require-typed-identity` requires identity calls to name a concrete details type.
 
 ## Pitfalls
 
