@@ -2,7 +2,12 @@
 
 ## Node server (Arc for TypeScript)
 
-Not supported in this SDK: the Screenplay availability and `provide` runtime, including audiences, operator suspension and the `/.cratis/availability` query. Nothing in a Node Arc host enforces a model's `available` or `provide` lines. Use the SDK's role and policy authorization for who may call and command validation for state-based refusals instead, and keep parts whose audiences or suspension must be enforced on a C# or Elixir Arc host.
+Arc for TypeScript (v1.10) enforces availability declared in code; nothing reads the model's `available` or `provide` lines for you, so carry them over by hand. Without the `availability` builder option everything is available.
+
+- Turn it on with `availability: { audienceSource, suspensionSource, definition }` on `ArcApplication.createBuilder`. `definition` holds `audiences`, reusable `blocks`, namespace `scopes`, named `conditions` and `values` providers (the counterpart of `provide`). `InMemoryAvailability` serves as both sources in development and tests.
+- Gate a part with `@available.audience(...)`, `@available.not(audience)`, `@available.block(name)`, `@available.when(path, operator, ...operands)` or `@available.all(...)`; stacked declarations all have to hold. Without decorators, pass `availability` to `defineCommand` or `defineQuery`.
+- A refused part answers 403 with `authorizationFailureReason` `NotAvailable` or `Suspended`. A source that throws gives a retryable 503, never a denial.
+- The host serves the `/.cratis/availability` observable query and `/.cratis/availability/model`; `application.server.availability.tree()` writes the availability tree for generated clients. There is no grant-all development switch: grant audiences through the source.
 
 ## Browser client (`@cratis/arc`, `@cratis/arc.react`)
 
