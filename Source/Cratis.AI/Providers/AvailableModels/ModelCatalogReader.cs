@@ -37,6 +37,12 @@ public interface IModelCatalogReader
 [Singleton]
 public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<ModelCatalogReader> logger) : IModelCatalogReader
 {
+    /// <summary>
+    /// The name of the HTTP client catalogs are read with. It is registered without the factory's
+    /// request logging, because a configured catalog address can carry an access token in its path.
+    /// </summary>
+    public const string HttpClientName = "Cratis.AI.ModelCatalog";
+
     static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
     /// <summary>Gets the host egress authority when the package is opted in.</summary>
@@ -66,7 +72,7 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
                     CredentialPurpose.Listing,
                     provider.Type == AIProviderType.Copilot ? CredentialKind.Subscription : CredentialKind.ApiKey);
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(HttpClientName)
                 : provider is null
                     ? Egress.CreateClient(new Uri(url), slot, hasCredential: sendHeaders.Any())
                     : Egress.CreateClient(provider, new Uri(url), slot, hasCredential: sendHeaders.Any());
