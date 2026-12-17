@@ -29,7 +29,7 @@ Use it to verify a slice's command, read and automation contracts before impleme
 
 ## Default path: one success, one refusal, one view
 
-First run `cratis screenplay guide` (CLI 3.171.0+) for success, refusal and view syntax; see [scenarios](references/scenarios.md) for detail or older CLIs. Start with a command with an identifier, rules and a produced event:
+First run `cratis screenplay guide` for success, refusal and view syntax; see [scenarios](references/scenarios.md) for detail. Start with a command with an identifier, rules and a produced event:
 
 ```play excerpt
 command ScheduleWorkshop

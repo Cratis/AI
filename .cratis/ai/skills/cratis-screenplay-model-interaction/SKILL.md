@@ -39,7 +39,7 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 
 ## Default path
 
-Plan with [Screen design](references/screen-design.md). For tables and actions, run `cratis screenplay guide` (CLI 3.171.0+) or use the example.
+Plan with [Screen design](references/screen-design.md). For tables and actions, run `cratis screenplay guide` or use the example.
 
 1. Put the list in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, `table` columns and `on row-click navigate to <Detail> by <key>`.
 2. For commands needing no selection, add `action <Command> for screen` with a `label`.

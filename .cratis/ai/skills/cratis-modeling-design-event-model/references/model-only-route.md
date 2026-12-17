@@ -176,7 +176,7 @@ screenplay specs rooms.play
 cratis screenplay validate rooms.play --executable --target cratis --name TrainingRooms -o plain --min-severity warning
 ```
 
-`-o plain --min-severity warning` keeps a loop's output to the errors and warnings that matter (CLI 3.169.0 or newer; on an older CLI drop both flags). It changes only what is printed, not validation or the exit code.
+`-o plain --min-severity warning` keeps a loop's output to the errors and warnings that matter. It changes only what is printed, not validation or the exit code.
 
 Require zero compiler errors and warnings, all specifications passed with none unsupported, and passed target admission. Screen and form declarations are deferred by the backend specification runner; passing specs do not prove the UI. If any check fails, fix the reported model error or record the unsupported capability before trying to start Stage.
 
