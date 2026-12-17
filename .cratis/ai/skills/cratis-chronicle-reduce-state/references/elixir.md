@@ -22,8 +22,6 @@ end
 
 defmodule EarliestArrival do
   use Cratis.Chronicle.Reducers.Reducer, model: FirstArrival, id: "earliest-arrival"
-  @handles ArrivalRecorded
-
   @impl true
   def reduce(%ArrivalRecorded{minute: m}, nil, ctx) when is_integer(m),
     do: %FirstArrival{id: ctx.event_source_id, minute: m}
@@ -33,7 +31,7 @@ defmodule EarliestArrival do
 end
 ```
 
-Repeat `@handles` and add clauses for other event types. Return the whole model, not `{:ok, model}`; return the previous struct for a deliberate no-op. Returning `nil` from `reduce/3` removes the stored instance for that source, and the next event for it arrives with `nil` state. Raise for unexpected input rather than returning an error tuple from `reduce/3`. The `EventContext` also carries `sequence_number`, `occurred`, `caused_by`, `causation`, `correlation_id`, `tags` and `observation_state`; use recorded values, not process state or the clock. The model ID defaults to the last module-name segment; the reducer ID defaults to the full module name and discovery warns about that default.
+Add `reduce/3` clauses matching other event structs; the handled types are read from each clause's `%Event{}` pattern, and a catch-all `_event` clause folds nothing. Return the whole model, not `{:ok, model}`; return the previous struct for a deliberate no-op. Returning `nil` from `reduce/3` removes the stored instance for that source, and the next event for it arrives with `nil` state. Raise for unexpected input rather than returning an error tuple from `reduce/3`. The `EventContext` also carries `sequence_number`, `occurred`, `caused_by`, `causation`, `correlation_id`, `tags` and `observation_state`; use recorded values, not process state or the clock. The model ID defaults to the last module-name segment; the reducer ID defaults to the full module name and discovery warns about that default.
 
 Add this child to the application supervisor, with the project's OTP application and store:
 
@@ -54,7 +52,7 @@ Without `otp_app:` discovery scans loaded modules. To avoid discovery use client
 
 ## Batch alternative
 
-Instead of `@handles` and `reduce/3`, declare one public three-argument batch function. Stack `@observes` immediately before it for every handled type. Mixing forms or defining two batch functions is rejected. For example, with a registered `SlotCleared` event, this fold removes state and permits a later arrival to recreate it:
+Instead of `reduce/3` clauses, declare one public three-argument batch function. Stack `@observes` immediately before it for every handled type. Mixing forms or defining two batch functions is rejected. For example, with a registered `SlotCleared` event, this fold removes state and permits a later arrival to recreate it:
 
 ```elixir
 @observes ArrivalRecorded

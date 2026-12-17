@@ -62,7 +62,9 @@ Compatibility delivery is the client default. To pin all reactors and reducers u
 
 ```elixir
 use Cratis.Chronicle.Reactors.Reactor, generation_delivery: :pinned
-@handles ParcelRoutedV1
+
+@impl true
+def handle(%ParcelRoutedV1{}, _context), do: :ok
 ```
 
 Keep one generation per ID in a pinned observer; handling two generations of one ID raises `Cratis.Chronicle.Observers.MultipleGenerationsOfEventTypeInObserver`. In a test store append `%ParcelRouted{route: "N7"}` and assert the handler receives `%ParcelRoutedV1{lane: "N7"}` with `context.appended_generation == 2`. Test catch-up as well as live delivery.
