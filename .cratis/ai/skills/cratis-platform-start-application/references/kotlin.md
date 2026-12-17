@@ -158,9 +158,8 @@ illustrative names.
   rejects an unauthenticated call to any command or query without `@AllowAnonymous` with
   `An authenticated caller is required.` The samples are anonymous only for the demo; set up
   authentication with `cratis-arc-authorize-request` (where installed) instead of marking real operations anonymous.
-- **Follow the sample's concept shape.** `SomeId` and `SomeName` implement both the Fundamentals
-  `ConceptAs` (`fun value()`) and Chronicle's `ConceptAs` (`val value`, imported as
-  `ChronicleConceptAs`), so Arc and Chronicle each read them as their plain value. Likewise `Listing`
+- **Concept shape.** Implement Fundamentals `ConceptAs` (`fun value()`); Arc and Chronicle both read
+  it as the plain value. Chronicle's `ConceptAs` is a deprecated alias of it: do not list both. Likewise `Listing`
   carries Arc's and Chronicle's `@ReadModel`, imported under aliases because the names clash. Concepts
   are covered in `cratis-fundamentals-concept`.
 - **Artifacts are Spring beans.** Reactors, reducers, constraints and seeders are constructed through
