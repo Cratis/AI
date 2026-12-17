@@ -307,6 +307,40 @@ an explicit quality-gate tool, Stop gates, SessionStart, SessionEnd,
 and automatic worktree cleanup. Use the repository's explicit verification and cleanup
 workflows; this slice neither provides full hook parity nor completes Codex integration.
 
+## GitHub Copilot shell-command adapter (partial)
+
+`../harnesses/copilot/hooks.json` registers one `preToolUse` command. With the Copilot
+integration in `cratis ai install` or `cratis ai update`, selecting `copilot` links
+`.github/hooks/cratis-ai.json` to this file. If the repository already owns that path,
+the CLI keeps its file and warns that the Cratis guards are not active. Other files in
+`.github/hooks/` are user hooks outside this adapter's control.
+
+Copilot CLI 1.0.128 loaded the symlink only after the folder was trusted. Trust the
+folder interactively, or use `--trust-folder` for one prompt-mode session. No separate
+hook approval was observed. The same version accepted an unknown top-level key, but
+the managed hook file intentionally omits the ownership marker.
+
+The adapter checks `bash` (Copilot CLI) and recognizes `run_in_terminal` (not yet
+verified in VS Code). It accepts `toolName`/`toolArgs` or `tool_name`/`tool_input`,
+including arguments encoded as a JSON string. Shell calls need a command and an
+absolute, existing working directory. Other tools, such as `view`, pass without
+starting the guards. A `powershell` or `pwsh` tool call that reaches the adapter is
+denied; the hook has no Windows `powershell` entry, so these guards are not enforced
+on Windows/PowerShell hosts.
+
+The bridge runs the store-mutation, secrets, PR-body and shell-write guards without
+executing the pending command. Malformed shell input and guard errors fail closed:
+the adapter reports a denial with exit **2**. Warnings go to stderr, not to the hook
+response. Node and Git are required for the configured hook; if either is missing,
+the hook errors and Copilot denies every tool call, not just shell calls.
+
+The native **30-second timeout fails open**. A 2-second stdin deadline, a 16 MiB input
+limit and a shared **20-second guard budget** (with 10 seconds per guard and bounded
+process-group cleanup) reduce the risk of reaching it; they do not guarantee enforcement.
+
+**Not wired:** edit/create protection, Stop gates or verification of the VS Code
+terminal tool. This adapter is a shell guardrail, not full Copilot hook coverage.
+
 ## Cleanup of delivered work
 
 `scripts/cratis-cleanup-worktrees.sh` removes linked worktrees after their work ships. It reports
