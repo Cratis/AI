@@ -21,7 +21,7 @@ Use this route when a complete written spec names the actors, rules and concrete
 
 ## Complete example
 
-Names are illustrative. Save the whole block as `rooms.play` in a folder containing only this model. Registration generates the room ID. Setting a fallback reads both the selected room and the candidate by ID. Retiring a room removes its view and releases the name.
+Start a new application with `screenplay init <folder>` as described in `cratis-screenplay-onboard-workspace`. For this standalone example only, save the whole block as `rooms.play` in a folder containing only this model. Names are illustrative. Registration generates the room ID. Setting a fallback reads both the selected room and the candidate by ID. Retiring a room removes its view and releases the name.
 
 ```screenplay
 domain Example.Training
@@ -176,7 +176,7 @@ screenplay specs rooms.play
 cratis screenplay validate rooms.play --executable --target cratis --name TrainingRooms -o plain --min-severity warning
 ```
 
-`-o plain --min-severity warning` keeps a loop's output to the errors and warnings that matter (CLI 3.169.0 or newer; on an older CLI drop both flags). It changes only what is printed, not validation or the exit code.
+`-o plain --min-severity warning` keeps a loop's output to the errors and warnings that matter. It changes only what is printed, not validation or the exit code.
 
 Require zero compiler errors and warnings, all specifications passed with none unsupported, and passed target admission. Screen and form declarations are deferred by the backend specification runner; passing specs do not prove the UI. If any check fails, fix the reported model error or record the unsupported capability before trying to start Stage.
 

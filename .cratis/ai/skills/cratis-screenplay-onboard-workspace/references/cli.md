@@ -12,6 +12,7 @@ Every command of the standalone `screenplay` tool, with the skill that teaches i
 
 Compile the root first, then run the specifications. A successful compile does not prove executable binding or target admission.
 
+- **Initialize a new model:** `screenplay init [<folder>]`. Omit the folder to use the current directory. There is no `--name` option. It writes `application.play` and prints the next check, `screenplay --warnaserror <folder>`. It refuses if any `.play` source already exists under the folder. See the default path in this skill.
 - **Compile and gate the model:** `screenplay [<file.play|folder>]`. Exit `0` means clean, `1` means model defects, `2` means the check could not run. Taught by `cratis-screenplay-accept-model`.
   - `--scope <address>`: focus findings on a module, feature or slice without changing which application is loaded.
   - `--check <name>[,<name>]`: select completeness checks; repeat to combine selections or use `all` to select every check.

@@ -216,7 +216,7 @@ async function referenceProblems(skill: Skill): Promise<string[]> {
 }
 
 /** A Cratis package or product named with a version: guidance assumes the latest release. */
-export const cratisVersion = /(?:\bCratis[\w.]*|@cratis\/[\w.-]+|github\.com\/cratis\/[\w./-]+|\b(?:Arc|Chronicle|Components|Fundamentals|Screenplay|Specifications|Stage|Identity)(?:\.[A-Z]\w*)?)(?:"\s*:\s*"|"\s+Version="|\s*@|\s+v|\s+version\s+|\s+)[\^~]?v?\d+\.\d+/;
+export const cratisVersion = /(?:\bCratis[\w.]*|\bcratis[-_][\w-]*|\barc\.go\b|\bCLI\b|@cratis\/[\w.-]+|github\.com\/cratis\/[\w./-]+|\b(?:Arc|Chronicle|Components|Fundamentals|Screenplay|Specifications|Stage|Identity)(?:\.[A-Z]\w*)?)`?(?:"\s*:\s*"|"\s+Version="|\s*@|\s+v|\s+version\s+|\s+)[\^~]?v?\d+\.\d+/;
 
 const checkoutOnlyPath = /(?<![\w.-])(?:Evaluations|\.ai-work|Source[\\/]Verification|Documentation|decisions)[\\/]/;
 

@@ -20,7 +20,7 @@
 
 One line per command, grouped by the step that uses it. This is a map, not the manual: run any command
 with `--help` for its options, and follow the named skill for the procedure. `cratis llm-context` prints
-the CLI's own description of itself for an agent: start with `--index`, read one part with `--topic <group|command>`, and use `--full` only for the whole catalog (CLI 3.172.0+; plain `cratis llm-context` is the full catalog on older CLIs and in scripts). Paths and names in the examples are illustrative.
+the CLI's own description of itself for an agent: start with `--index`, read one part with `--topic <group|command>`, and use `--full` only for the whole catalog. Paths and names in the examples are illustrative.
 
 ## Set up the repository
 

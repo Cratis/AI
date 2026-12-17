@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "kind": "session",
+  "sequence": 1,
+  "timestamp": "2026-10-09T12:00:00Z",
+  "harness": "claude-code",
+  "runId": "work-id",
+  "correlation": {},
+  "eventId": "session",
+  "capabilities": {
+    "turns": true,
+    "tools": true,
+    "toolErrors": true,
+    "subagents": true,
+    "toolDurations": false,
+    "tokens": true,
+    "cacheTokens": true,
+    "cost": true,
+    "resources": true
+  },
+  "payload": {
+    "outcome": "completed",
+    "resultSubtype": "success",
+    "isError": false,
+    "durationMs": 4932,
+    "apiDurationMs": 3720,
+    "reportedTurns": 3,
+    "usage": {
+      "inputTokens": 72,
+      "outputTokens": 288,
+      "cacheCreationInputTokens": 1280,
+      "cacheReadInputTokens": 2048,
+      "costUsd": 0.019
+    },
+    "permissionDenials": 0,
+    "turns": { "main": 2, "subagent": 1 },
+    "subagents": 1,
+    "tools": [
+      { "tool": "Bash", "calls": 2, "errors": 1, "subagentCalls": 0 },
+      { "tool": "Read", "calls": 1, "errors": 0, "subagentCalls": 1 }
+    ],
+    "systemEvents": { "init": 1 },
+    "models": ["claude-sonnet-4-6"],
+    "stream": { "lines": 8, "malformedLines": 0 },
+    "exitCode": 0,
+    "cpuSeconds": 1.25,
+    "memoryBytes": 162529280
+  }
+}

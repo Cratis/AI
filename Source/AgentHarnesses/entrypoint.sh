@@ -181,6 +181,7 @@
 #                               installed CLI: no flag, no settings key, no mention anywhere in its own
 #                               bundled code or documentation), so a Pi session has no equivalent way to
 #                               post a live plan/checklist. A real gap, not something this script fakes.
+#   DIRECT_EVIDENCE_URL     - optional POST target for the Claude Code execution-evidence summary.
 #   DIRECT_BUILD_LOG_URL    - set only for ad-hoc work scheduled to investigate a build failure -
 #                               URL to fetch that run's already-captured log from. Fetched into
 #                               .logs/build.log under the workspace before the agent starts, so it can
@@ -1483,14 +1484,16 @@ link_primary_corpus() {
 # Bundle mode's progress is entrypoint-owned, so all three harnesses emit the same phases.
 BUNDLE_SEQUENCE=0
 BUNDLE_READY=0
+EVIDENCE_SEQUENCE=0
 
 # Background requests make wait interruptible by TERM. The active curl is stopped before a
 # Cancelled delivery, and neither a single request nor the retry window can exhaust pod grace.
 bundle_post() {
-    local kind="$1" url="$2" body="$3" status=0 auth_args=() timeout=10 retries=6 retry_time=25
-    [[ "$kind" != phase ]] || { timeout=3; retries=1; retry_time=5; }
+    local kind="$1" url="$2" body="$3" status=0 auth_args=() curl_flags=(-fsS) timeout=10 retries=6 retry_time=25
+    [[ "$kind" != phase && "$kind" != evidence ]] || { timeout=3; retries=1; retry_time=5; }
+    [[ "$kind" != evidence ]] || curl_flags=(-fs -o /dev/null)
     [[ -z "${DIRECT_CALLBACK_TOKEN:-}" ]] || auth_args=(-H "Authorization: Bearer ${DIRECT_CALLBACK_TOKEN}")
-    curl -fsS --connect-timeout 2 --max-time "$timeout" --retry "$retries" --retry-max-time "$retry_time" \
+    curl "${curl_flags[@]}" --connect-timeout 2 --max-time "$timeout" --retry "$retries" --retry-max-time "$retry_time" \
         --retry-connrefused --retry-all-errors -X POST "$url" -H 'Content-Type: application/json' \
         "${auth_args[@]}" --data-binary "@$body" &
     BUNDLE_CURL_PID=$!
@@ -1518,19 +1521,58 @@ bundle_phase() {
     bundle_post phase "$DIRECT_PROGRESS_URL" "$body" || log "Could not report phase $1"
 }
 
+normalize_correlation() {
+    local dest="$1" input correlation="${DIRECT_CORRELATION:-}"
+    input="$(dirname "$dest")/correlation-input.json" || return 1
+    [[ -n "$correlation" ]] || correlation='{}'
+    if ! printf '%s' "$correlation" > "$input" ||
+        ! jq -ce -s 'if length == 1 and (.[0] | type == "object") then .[0] else error("Expected one object") end' \
+            "$input" > "$dest"; then
+        log "Invalid DIRECT_CORRELATION - using {}"
+        printf '{}\n' > "$dest" || return 1
+    fi
+}
+
+emit_session_evidence() {
+    [[ -n "${DIRECT_EVIDENCE_URL:-}" ]] || return 0
+    local harness="$1" stream="$2" exit_code="$3" cpu="$4" memory="$5"
+    local dir correlation contracts
+    if ! dir=$(mktemp -d 2>/dev/null); then
+        log "Could not record execution evidence"
+        return 0
+    fi
+    if [[ -n "${BUNDLE_OUTPUT:-}" ]]; then
+        correlation="$BUNDLE_OUTPUT/correlation.json"
+    else
+        correlation="$dir/correlation.json"
+        if ! normalize_correlation "$correlation" 2>/dev/null; then
+            log "Could not record execution evidence"
+            rm -rf "$dir"
+            return 0
+        fi
+    fi
+    EVIDENCE_SEQUENCE=$((EVIDENCE_SEQUENCE + 1))
+    if ! contracts="$(dirname "${BASH_SOURCE[0]}")/contracts" ||
+        ! node "$contracts/execution-evidence.mjs" --harness "$harness" --stream "$stream" \
+            --exit-code "$exit_code" --cpu-seconds "${cpu:-0}" --memory-bytes "${memory:-0}" \
+            --run-id="${DIRECT_WORK_ID:-}" --correlation "$correlation" --sequence "$EVIDENCE_SEQUENCE" \
+            2>/dev/null > "$dir/session.json" || [[ ! -s "$dir/session.json" ]]; then
+        log "Could not record execution evidence"
+        rm -rf "$dir"
+        return 0
+    fi
+    bundle_post evidence "$DIRECT_EVIDENCE_URL" "$dir/session.json" || log "Could not report execution evidence"
+    rm -rf "$dir"
+    return 0
+}
+
 prepare_bundle_workspace() {
     BUNDLE_OUTPUT=$(mktemp -d) || fail "Could not prepare bundle output"
     case "${DIRECT_HARNESS:-}" in
         pi|copilot) BUNDLE_HARNESS="$DIRECT_HARNESS" ;;
         *) BUNDLE_HARNESS=claude-code ;;
     esac
-    printf '%s' "${DIRECT_CORRELATION:-}" > "$BUNDLE_OUTPUT/correlation-input.json"
-    [[ -n "${DIRECT_CORRELATION:-}" ]] || printf '{}' > "$BUNDLE_OUTPUT/correlation-input.json"
-    if ! jq -ce -s 'if length == 1 and (.[0] | type == "object") then .[0] else error("Expected one object") end' \
-        "$BUNDLE_OUTPUT/correlation-input.json" > "$BUNDLE_OUTPUT/correlation.json"; then
-        log "Invalid DIRECT_CORRELATION - using {}"
-        printf '{}\n' > "$BUNDLE_OUTPUT/correlation.json"
-    fi
+    normalize_correlation "$BUNDLE_OUTPUT/correlation.json" || true
     bundle_phase started
     BUNDLE_BASE=$(jq -er -s 'if length == 1 then .[0].baseCommit | select(type == "string") else empty end' \
         "${DIRECT_REQUEST_FILE:-/dev/null}") || fail "Bundle-diff request requires baseCommit"
@@ -2018,6 +2060,7 @@ run_claude_code() {
     DURATION=$(jq -r '.duration_ms // 0' <<<"$RESULT_EVENT" 2>/dev/null || echo 0)
     CPU_SECONDS=$(claude_cpu_seconds_from_time_file "$TIME_FILE")
     MEMORY_BYTES=$(claude_memory_bytes_from_time_file "$TIME_FILE")
+    emit_session_evidence claude-code "$STREAM_FILE" "$CLAUDE_EXIT" "$CPU_SECONDS" "$MEMORY_BYTES"
 
     # A session the API turned away over a spent quota ends with an is_error result event naming it.
     # Read only from an errored result, so a successful summary that mentions a quota is not misread.

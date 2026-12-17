@@ -80,7 +80,7 @@ reported as release-baseline warnings (`STAGE-BASELINE-001` to `004`) that never
 1. **Start from the accepted handoff** (`cratis-screenplay-handoff-slice`): full source, its revision,
    the application name, the scope and the outcomes the target must demonstrate.
 2. **Preflight a whole-application Cratis delivery** with `cratis screenplay validate model --executable --target cratis --name Shop -o plain --min-severity warning`.
-   In a plan, validate or render loop add `-o plain --min-severity warning` (CLI 3.169.0 or newer): it prints only errors and warnings, roughly a twentieth of the default output, and does not change validation or exit codes.
+   In a plan, validate or render loop add `-o plain --min-severity warning`: it prints only errors and warnings, roughly a twentieth of the default output, and does not change validation or exit codes.
    It always plans the whole application and rejects a validation scope, including one from a gate
    file. For scoped delivery, use the scoped check in step 3 for target admission instead.
 3. **Plan against the real destination.** For a new application use an empty destination separate
