@@ -116,7 +116,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 - `role "<role>"` under `given caller`: add a role; repeat for more roles.
 - `claim "<type>" = "<value>"` under `given caller`: add a claim; repeat for multiple values. A `groups` claim satisfies `require group`. `userName "<name>"` (ESM v83): see [view specs](references/view-specs.md).
 - `given caller as <Persona>`: a caller synthesized to satisfy every policy of a declared persona. It has no body.
-- `given identity` with `subject`, `name` or `userName "<text>"` (each at most once, ESM v85): the audit identity that `$identity.id|name|userName` and `$context.causedBy.*` mappings read. It is not a caller and does not authorize; without it those reads stay `Unsupported`, even with a clock.
+- `given identity` (ESM v85): the audit identity that `$identity.*` and `$context.causedBy.*` mappings read; not a caller. See [view specs](references/view-specs.md).
 - `given clock "<instant>"`: the instant the scenario happens at, in ISO 8601 with `Z` or an offset (`PLAY0461` otherwise). Use it at most once. For a clock offset, a fixed query filter or a tone, pin one passing and one failing boundary.
 - `given time zone "<IANA id>"`: the zone for calendar and `today` conditions and a query's `calendar from $context.<member>`. At most once.
 - `given generated <Command>.<property> = <value>`: pins the next generated value for a command that a reaction invokes. Write one line per invocation, in order.
@@ -144,7 +144,7 @@ Every line belongs inside a `specification` unless it says otherwise. Value line
 ### Event outcomes
 
 - `then <Event | Example>` with `for` and required values: one expected new fact. State the complete count and order. After `when append`, omitting them skips this comparison; which facts stated ones cover is in Comparing outcomes in [scenarios](references/scenarios.md).
-- `tag <value>` (repeatable) or `no tags` under a `then` event: the event's exact tags, or no tags at all; Stage refuses tag expectations in generated specs (`STAGE-ESM-095`). To set a payload property named `tag`, write `@tag`.
+- `tag <value>` (repeatable) or `no tags` under a `then` event: the event's exact tags, or no tags at all. To set a payload property named `tag`, write `@tag`.
 - `stream <Source>.<Stream>`: the route of an occurrence on `given`, `when append`, `then`, an event example or a redelivery locator.
   - A keyed stream takes `streamId = <literal>`. A composite stream takes a bare `streamId` block of part assignments.
   - `no stream` is allowed only on `then`, an event example or a locator (`PLAY0547`).
@@ -178,12 +178,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - `then is <State>`: the state the instance is in after the event.
 - `then starts <Workflow>`: entering the state started the workflow. State every workflow started, in order.
 - `then invokes <Command>` or `then invokes <System>.<Ability>`, without values: a command or ability the run invoked. State every invocation, in order.
-- `outcome <Node> <outlet>`: picks the outlet a node takes:
-  - an action: `next`, `failed` or `refused`;
-  - a wait: `resumed` or `expired`;
-  - an approval: `approved`, `rejected` or `expired`;
-  - a for-each: `each` or `completed`;
-  - an ability action: its declared outcome outlets, `next` or `failed`; a compute node: its declared outlets.
+- `outcome <Node> <outlet>`: the outlet a node takes: action `next|failed|refused`, wait `resumed|expired`, approval `approved|rejected|expired`, for-each `each|completed`, ability action its declared outcome outlets, `next` or `failed`, compute node its declared outlets.
   - Triggers, decisions and joins take no outcome. An unstated action takes `next`; an unstated wait or approval suspends the run. A `failed` action is invoked once per allowed attempt.
 - `given <Event>` with indented `for` and values: replay process history.
 - `when append <Event>` with indented `for` and values: drive a state machine, or start a workflow through a matching event or state entry trigger.
@@ -209,7 +204,6 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **Only the values differ between scenarios.** Use a case table; see [named cases](references/named-cases.md).
 - **An outcome comparison is unclear.** See Comparing outcomes in [scenarios](references/scenarios.md).
 - **The view is built from another slice's events.** Use `when append <Event>` in the view's slice, with `for <id>` indented beneath it. A slice can append an event declared elsewhere.
-- **The portable query is the action.** Use `when query` followed by `then result` or `then no result`.
 - **The query is implemented by a performer.** Exercise it in a backend specification (`cratis-specifications-exercise-backend`); neither `when query` nor `then query` proves it in the reference runner.
 - **The difference between a refused read and an empty answer matters.** See [query rejections](references/query-rejections.md).
 - **Beyond a generated ID or scalar return.** See Generated values and responses in [scenarios](references/scenarios.md).

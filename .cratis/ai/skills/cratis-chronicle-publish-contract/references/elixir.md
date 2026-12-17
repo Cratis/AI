@@ -1,5 +1,14 @@
 # Publish a contract in Elixir
 
+## Contents
+
+- Register and publish
+- Register and verify the destination feed
+- Consume the inbox
+- Discoverable alternative
+- Other integrations
+- Not supported in this SDK
+
 ## Register and publish
 
 Names are illustrative. Include `:cratis_chronicle` in the Mix application dependencies. Share the contract module between services; do not share the private inspection schema just to route the public fact.

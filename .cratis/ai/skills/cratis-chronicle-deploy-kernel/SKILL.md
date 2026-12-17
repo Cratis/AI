@@ -51,7 +51,7 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Compliance key store | Keep encryption keys for personal data in HashiCorp Vault or Azure Key Vault instead of the main storage | [Storage](references/storage.md) |
 | Ports | One client port (35000), cluster-internal silo and gateway ports, optional health and federation ports | [Network and TLS](references/network-and-tls.md) |
 | TLS | A PFX certificate on the kernel port; required in production | [Network and TLS](references/network-and-tls.md) |
-| Running behind a proxy | TLS off with cleartext HTTP/2 behind a terminating proxy, and which proxies to trust | [Network and TLS](references/network-and-tls.md) |
+| Behind a proxy | TLS off with cleartext HTTP/2 behind a terminating proxy; which proxies to trust | [Network and TLS](references/network-and-tls.md) |
 | Health probes | `/health/live`, `/health/ready`, dedicated probe listener | [Network and TLS](references/network-and-tls.md) |
 | Message size limits | Largest gRPC message accepted and sent | [Network and TLS](references/network-and-tls.md) |
 | Encryption certificate | Protects signing keys and stored secrets; shared by all nodes, rotated with a previous list | [Network and TLS](references/network-and-tls.md) |
@@ -59,7 +59,7 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Administrators | First-administrator setup, administrator-only operations, recovery, sign-in throttling | [Authentication](references/authentication.md) |
 | Workbench sign-in through a proxy | `authentication.http.mode` `TrustedProxy` accepts the user an authenticating reverse proxy forwards | [Authentication](references/authentication.md) |
 | Store access grants | Per-client and per-external-principal grants on event stores and namespaces, audited or enforced | [Authentication](references/authentication.md) |
-| Feature flags | Turn the API, Workbench, built-in authority or changeset storage on or off | [Configuration](references/configuration.md) |
+| Feature flags | Turn kernel features such as the API or Workbench on or off | [Configuration](references/configuration.md) |
 | Observer delivery and retry | Handler timeout, batch sizes, retries with backoff, quarantine thresholds, per-observer overrides | [Configuration](references/configuration.md) |
 | Definition evolution | Whether a changed projection or reducer replays automatically or waits for an operator | [Configuration](references/configuration.md) |
 | Jobs | Parallelism of replay and catch-up work | [Configuration](references/configuration.md) |
@@ -72,7 +72,7 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Clustering | Single node (default) or a multi-node cluster through MongoDB or SQL membership; lease standby for platforms that start the replacement first; best-effort node roles | [Configuration](references/configuration.md) |
 | Constraint index repair | Retries and time budgets for keeping constraint indexes in step with the log; startup ranges | [Configuration](references/configuration.md) |
 | Shutdown | Drain time on stop | [Configuration](references/configuration.md) |
-| Containers and Kubernetes | Memory and CPU sizing, StatefulSet shape with probes and disruption budget, crash dumps. Read when sizing a kernel container, running it on Kubernetes or capturing a crash | [Container and Kubernetes](references/container-and-kubernetes.md) |
+| Containers and Kubernetes | Memory and CPU sizing, StatefulSet shape with probes and disruption budget, crash dumps | [Container and Kubernetes](references/container-and-kubernetes.md) |
 | Alerts | Incidents for observer failure conditions | [Configuration](references/configuration.md) |
 | Webhooks and external services | Where the kernel may call out, delivery retry, quarantine probes, managed identity | [Webhooks](references/webhooks.md) |
 | Upgrade, backup, restore | Single-node, rolling or stop-all upgrades, crossing major versions, restore order, System event store | [Upgrade](references/upgrade-and-recovery.md) |

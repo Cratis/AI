@@ -54,3 +54,5 @@ specification ReadingMyOwnProfile
 ## Identity details
 
 A `given caller` `claim` feeds a claim-sourced `identity` detail (`$identity.<detail>` in an event mapping, ESM v81). A missing claim leaves an optional event property absent and rejects a required one. The reference evaluator does not read code or `file` details. A detail never decides access, so specify access with a policy and caller claims.
+
+`given identity` with `subject`, `name` or `userName "<text>"` (each at most once, ESM v85) sets the audit identity that `$identity.id|name|userName` and `$context.causedBy.*` mappings read. It is not a caller and does not authorize; without it those reads stay `Unsupported`, even with a clock.

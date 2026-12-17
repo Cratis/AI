@@ -116,15 +116,7 @@ One line per capability; exact names and shapes are in your language reference.
 - Debounced checkpoint / flush checkpoint / write state - make progress durable; any status write flushes.
 - Checkpoint after every batch (default off) - shrink the redo window at the cost of writes.
 
-Leave the step grain's lifecycle operations to job orchestration; applications use the jobs service and step overrides.
-
-- Prepare (typed request) - validate and initialize; untyped request, optionally with stage, also marks prepared and attempts a state write.
-- Start (parent grain id) - dispatch a prepared step; repeated starts do not duplicate work.
-- Retry (parent grain id, attempt) - dispatch a failed step's next attempt after backoff.
-- Stop (removing flag) - stop a step, or stop and remove it.
-- Report status change (status) - persist the step status.
-- Report failure (error) - report a step failure to the parent job.
-- Read step state - inspect without driving the lifecycle.
+Leave the step grain's lifecycle operations (prepare, start, retry, stop, status and failure reports; see Lifecycle, recovery and placement in your language reference) to job orchestration; applications use the jobs service and step overrides.
 
 **Start and manage jobs**
 

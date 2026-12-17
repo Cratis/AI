@@ -57,7 +57,7 @@ Compile the root first, then run the specifications. A successful compile does n
   - `--direction upstream|downstream|both`: select origins, dependents or both.
   - `--format text|json`: choose JSON for tooling.
 - **Show usage:** `screenplay help` (or `--help`, `-h`).
-- **Identify the installed compiler:** `screenplay version` (or `--version`).
+- **Identify the installed compiler:** `screenplay version` (or `--version`). The Cratis CLI bundles its own compiler and releases separately, so it can lag: a construct the standalone tool accepts is refused by an older bundled compiler, renderer and `cratis run` container until a CLI release bundles it. Compare with `cratis version`.
 
 The Cratis CLI has its own commands for its bundled compiler. Stage delivery uses these, and their admission checks are separate from the standalone tool's:
 

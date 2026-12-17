@@ -192,7 +192,7 @@ class DispatchAccess : AuthorizationCommandFilter {
 ```
 
 - For execution-only infrastructure register a `CommandExecutionScope` bean. Implement `override fun begin(context: CommandContext)` to open the unit of work and `override suspend fun complete(context: CommandContext, result: CommandResult<*>): CommandResult<*>?` to commit on `result.isSuccess`, otherwise roll back. Completion runs in reverse begin order; return `null` to leave the result unchanged.
-- Gate what is offered with `@AvailableFor("Plus")`, `@AvailableNot("Trial")` or `@AvailableWith("Paid")` on the command class. The gate runs before authorization once an `AvailabilityOptions` bean exists; see `cratis-screenplay-availability`.
+- Gate what is offered with `@AvailableFor("Plus")`, `@AvailableNot("Trial")` or `@AvailableWith("Paid")` on the command class. The gate runs before authorization once an `AvailabilityOptions` bean exists; see `cratis-screenplay-availability` (where installed).
 
 ## Manual module
 
