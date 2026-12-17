@@ -73,7 +73,7 @@ public class FinanceTeamAdmission : IAuthorizationPolicy
 }
 ```
 
-A signed-in caller without that claim is refused by the server pipeline (`IsAuthorized` returns false; HTTP shows a denial, not an input error). If every caller is refused, check that the sign-in source forwards the `groups` claim and that the name matches exactly, because the comparison is case-sensitive.
+A signed-in caller without that claim fails the policy (`IsAuthorized` returns false) and receives HTTP 403, not an input error. If every caller is refused, check that the sign-in source forwards the `groups` claim and that the group value matches exactly: the value is compared case-sensitively (the claim type `groups` is the name the sign-in source forwards).
 
 **Rules about when a request arrived** (office hours, a cut-off, weekdays). Default: decide on `context.ReceivedAt`.
 
