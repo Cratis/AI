@@ -167,7 +167,7 @@ return chronicle.EventsWithScopes([]chronicle.EventValue{entry}, chronicle.Label
 
 To decide against the state folded from one event source's own history, read [Go: decide in a Chronicle aggregate](go-aggregate.md). For adapter configuration, reading a Chronicle read model in a command and reacting to failed or uncertain commits, read [Go: configure the Chronicle integration](go-chronicle.md). For field naming, nullable and tri-state fields, enums sent by name and polymorphic fields, read [Go: the JSON wire contract](go-wire.md).
 
-`WithOccurred(at)` records the occurrence time; `WithCausation(causes...)` carries trusted audit context, not credentials. `EventsWithScopes` can check expectations even with no entries. Keep related entries in one batch for the integration’s transaction owner rather than making separate append calls.
+`WithOccurred(at)` records the occurrence time; `WithCausation(causes...)` carries trusted audit context, not credentials. `EventsWithScopes` can check expectations even with no entries. To record a fact and the follow-up that ends it, return `chronicle.EventsWithSchedules(events, chronicle.Schedule(key, due, TrialExpired{}))` (`ScheduleForSource` for an explicit source): Arc commits the events and the schedules in one transaction, scheduling the same key again replaces the pending one, and event types with personal or protected data are refused. Keep related entries in one batch for the integration’s transaction owner rather than making separate append calls.
 
 ## Traditional actions
 
