@@ -112,37 +112,13 @@ Example names are illustrative.
 - Staging — `git add <paths>` for the current unit only, never `git add .` or `-A`; read `git diff --cached` before committing.
 - Verification — check the affected projects and dependencies against the staged inputs; reuse a pass only for unchanged inputs; documentation-only commits run applicable content and link checks.
 
-### Description shape
+### Description and issue references
 
 Applies where the body is intended as release notes or checked by Cratis policy.
 
-- Lead — optionally one short `## Summary` of prose, or one lead paragraph of one to three sentences without a heading, never both, always first.
-- Sections — only `## Added`, `## Changed`, `## Fixed`, `## Removed`, `## Security`, `## Deprecated`, in that order, each at most once, each holding bullets.
-- Grouping — `###` sub-headings group bullets inside a section, never outside one.
-- Change list — at least one real bullet, unless the label is `no-release`, where a summary alone is allowed.
-- Bullet — the change a consumer compiles against, runs or observes, with the migration step for anything breaking; for example `- Orders can now be exported as CSV (#12)`.
-- Code — fenced and inline code is shown as code and exempt from the keyword, link and issue-reference rules.
-- Links — absolute `https://` links; `#anchor` and `mailto:` links pass; relative paths are rejected because they 404 on the release page.
-- HTML comments — closed comments are stripped before publishing, so template hints in them are harmless; an unclosed comment is rejected; a body that is only a comment has no notes.
-- Agent trace — when the called policy supports it and lists the author, add one trailing `<!-- agent-trace:v1 session=<value> -->` with optional `orchestrator`, `work`, `model` and `issue=Owner/Repo#n` fields (each once, no spaces in values); do not add attribution to visible notes. Values are opaque IDs or public names, never paths, host or user names, URLs or prompt text, because the description is public.
-- Editorial voice — no author-first-person narration, even in summaries and bullets; quoted UI text is allowed. Do not rely on CI to enforce this.
-- Reviewer material — comment immediately after creation, even for `no-release`; never put it in the body.
+Before writing, checking or repairing a description, read [the pull request contract](references/pr-contract.md). It holds every label, section, issue-reference and keyword rule the policy check enforces.
 
-- Exclusions — no reviewer results, provenance, delivery mechanics, placeholders or extra headings. Policy detects common forms, not every phrasing. See [Description rules](references/pr-description.md) when drafting or repairing notes.
-
-### Issue references
-
-| Written | Effect |
-| --- | --- |
-| `(#n)` ending the bullet that delivers the issue | Requests closure after publication when issue closing is enabled and permitted |
-| `(#a) (#b)` | Requests closure of both |
-| `(#a, #b)` | Rejected; it would close nothing |
-| `(part of #n)`, `(see #n)`, `see #n` | Related; stays open |
-| `(Owner/Repo#n)` | Another repository; closes nothing here |
-| `(#n)` in the summary, a heading, mid-bullet or inside a comment | Rejected |
-| `Closes`, `Fixes`, `Resolves`, `Refs`, `References` before a number or issue URL | Rejected |
-
-Use `(#n)` only for verified issues fully delivered and authorized to close; never for the pull request's own number. The release parser can pick up markers elsewhere in published prose, so never rely on placement errors to keep an issue open.
+[Description rules](references/pr-description.md) explain them with examples.
 
 ### Release labels
 
@@ -152,7 +128,7 @@ These are the default meanings. The Cratis Go SDKs are still v0.x and label a br
 - `minor` — a new capability a consumer can adopt; nothing existing changes.
 - `patch` — a fix or internal change with identical contracts.
 - `no-release` — nothing a consumer compiles against, runs or observes changes, such as documentation, CI, tooling or spec-only work; still passes every required check.
-- Exactly one — set it in the creating command; swap it in one `gh pr edit --remove-label <old> --add-label <new>` so the pull request never carries two or none.
+- Swap the release label in one `gh pr edit --remove-label <old> --add-label <new>`; the contract requires exactly one.
 - `hotfix` — in batch mode only, bypasses the window for all eligible pending changes; add beside an intent label. While the pending batch holds both a hotfix and a `major`, automatic publication stops: the hotfix's own merge run fails with `error` naming the major pull request, and other automatic runs warn and stay `batched`. A retry re-evaluates the batch and can end differently, for example `nothing-pending`. A manual Publish run with an empty or `0.0.0` version skips the window and this hold, not the other batch checks.
 - Batched release — nets only recognized reverts of earlier pull requests in the batch, and excludes `no-release` and Dependabot before considering hotfix; highest intent wins; an unlabeled change adds notes but no bump, with a warning naming it (if no pending change has an intent, the reason is `no-label` and the batch stays pending); multiple descriptions combine by summary and section while keeping whole bullets and issue references.
 - Cratis AI corpus — installed guidance is the product: `patch` corrects guidance, `minor` adds guidance or a required step, `no-release` covers tests, evaluations and CI; a release that changes hooks tells consumers to run `cratis ai update`.
@@ -194,6 +170,7 @@ With a policy caller, the installed shell guard runs the partial preflight on li
 
 ## References
 
+- Read [references/pr-contract.md](references/pr-contract.md) before writing, checking or repairing a description or setting a release label.
 - Read [references/commits.md](references/commits.md) when choosing commit boundaries, writing a message, staging, deciding when to commit, or tempted to rewrite history.
 - Read [references/pr-description.md](references/pr-description.md) when writing or repairing a description, placing issue references, or keeping the notes true to the diff.
 - Read [references/pr-labels-and-release.md](references/pr-labels-and-release.md) when choosing or changing the release label, handling a `major`, or grouping work into one pull request.

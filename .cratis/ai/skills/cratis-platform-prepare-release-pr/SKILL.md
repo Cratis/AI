@@ -66,13 +66,9 @@ Title the PR with the change a consumer can recognize at a glance. Use a short, 
 
 Write what changed for the upgrader, not how the change was built. The full body contract is in `cratis-commits-and-pull-requests`.
 
-- **Shape.** Start with an optional summary: a `## Summary` section or one lead paragraph, not both. Then use only `## Added`, `## Changed`, `## Fixed`, `## Removed`, `## Security` and `## Deprecated`, in that order. Use each heading once, and only when it has bullets. Every label except `no-release` needs at least one real bullet.
+- **Shape.** Start with an optional summary, then use the standard sections of the pull request contract in `cratis-commits-and-pull-requests`.
 - **Bullets.** Write one bullet per change a consumer can see. Say what they can now do or what now happens. Under `major`, every `Changed` or `Removed` bullet also says what to do instead.
-- **Issue references.**
-  - Put `(#n)` only at the end of the bullet that fully delivers a same-repository issue. Once the release is created, the action attempts to close eligible open issues referenced outside inline code, fenced code and HTML comments. Closure failures do not fail the release.
-  - For an issue that stays open, write `(part of #n)` or `see #n`.
-  - Write one reference per issue: `(#12) (#13)`, never `(#12, #13)`.
-  - Never use the pull request's own number, and never write `Closes`, `Fixes` or `Refs`.
+- **Issue references.** Once the release is created, the action attempts to close eligible open issues referenced outside inline code, fenced code and HTML comments. Closure failures do not fail the release. Follow the contract's issue-reference and keyword rules.
 - **Links.** Use absolute `https://` links; relative links break on the release page. Anchors and `mailto:` links are fine.
 - **Never in the body.** Test plans, verification results, reviewer notes, delivery instructions, authorship, agent transcripts and leftover template placeholders. The policy check rejects them. The one exception is the trailing `agent-trace` marker where the repository requires it (see `cratis-commits-and-pull-requests`).
 - **Windowed batching.** When the action merges multiple bodies, unknown `##` headings are dropped and standard sections keep bullets, continuations and `###` subheadings. Put every change in a standard section.
