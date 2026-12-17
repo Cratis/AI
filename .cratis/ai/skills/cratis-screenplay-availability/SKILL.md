@@ -36,6 +36,8 @@ Availability decides whether a part of the application is there at all for the c
 | Tenant commercial modules that Box Office already enforces | Keep them in Box Office. Read one as a `from host` value only if a gate needs it. |
 | Chronicle's event routing audience, or a token's `aud` claim | Unrelated. A token's `aud` claim is `$context.identity.claims.aud`. Neither is a Screenplay audience. |
 
+Availability never decides who may act, and a model never names a tenant, user or member.
+
 Names in the examples (`Plus`, `Preview`, `Incident`, `Fleet`, `Vessel`, `region`) are illustrative.
 
 ## How availability behaves at runtime
