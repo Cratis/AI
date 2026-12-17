@@ -107,7 +107,8 @@ public record IssuePermit(@CommandKey PermitId permitId, String holder, LocalDat
   artifact list in Setup: add the read model to it. For capacity and status rules, see
   `cratis-chronicle-protect-decision`.
 - **Uniqueness.** Use an `@Constraint` class that implements `IConstraint`:
-  `builder.unique(u -> UniqueConstraintBuilderJavaBridge.on(u, PermitIssued.class, "holder").withMessage("..."))`.
+  `builder.unique(u -> { UniqueConstraintBuilderJavaBridge.on(u, PermitIssued.class, "holder").withMessage("..."); })`;
+  the block lambda picks the `Consumer` overload.
   A violation becomes an error validation result with reason `constraintViolation`, and nothing is
   appended. Add the constraint to the artifact list.
 - **Concurrency scopes.** Return `EventsWithConcurrencyScopes.builder().event(sourceId, evt)
