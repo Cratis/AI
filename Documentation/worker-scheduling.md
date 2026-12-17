@@ -324,6 +324,7 @@ The mode accepts these ordinary environment variables:
 | `DIRECT_PROMPT_FILE` | Mounted `prompt.md` path, using the existing prompt-file contract. |
 | `DIRECT_CALLBACK_URL` | Existing start/completion/failure callback. |
 | `DIRECT_PROGRESS_URL` | Optional phase and Claude agent progress POST target. |
+| `DIRECT_EVIDENCE_URL` | Optional POST target for the execution-evidence summary; Claude Code only in this release. |
 | `DIRECT_CORRELATION` | Optional opaque JSON object, forwarded without interpreting its keys. Invalid JSON or a non-object logs a warning and becomes `{}`. |
 | `DIRECT_CONTEXT_MCP_URL` | Optional read-only HTTP MCP endpoint, configured as Claude server `context` only when its token is also supplied. |
 | `DIRECT_TOOLS_MCP_URL` | Optional Direct tools MCP endpoint, configured as Claude server `direct_tools` and authenticated with `DIRECT_CALLBACK_TOKEN` (see [Branches and Direct tools](#branches-and-direct-tools)). |
@@ -465,6 +466,71 @@ never pushes or reports successful completion. An in-flight result or phase
 request is stopped first. Once a result POST has succeeded, cancellation exits
 without sending a second, Cancelled result. Cancellation before checkout has no
 workspace diff to deliver. SIGINT follows the same path with exit 130.
+
+### Execution evidence
+
+Set `DIRECT_EVIDENCE_URL` to receive one `session` summary after Claude Code
+exits, in bundle-diff or clone/push mode. The worker never sends the summary to
+`DIRECT_PROGRESS_URL`. It uses `DIRECT_CALLBACK_TOKEN` as a bearer token when
+one is supplied. The POST has a 3-second request timeout, one retry and a
+5-second retry window. Recording or delivery failure is logged without changing
+the run's exit status.
+
+Evidence includes counts and metrics, not prompts, tool inputs or outputs, file
+contents, environment values, or credentials. Tool names must match the name
+pattern and be registered by Claude Code in that session's `system/init` event.
+System and result subtypes are fixed enums. Model names must match
+`^(claude|glm)-[a-z0-9][a-z0-9.-]{0,63}$` in full. Unknown values and overflow
+from capped name collections are folded into `other`. `runId` and `correlation`
+are caller-owned; do not put secrets in `DIRECT_WORK_ID` or `DIRECT_CORRELATION`.
+If the envelope would exceed 16384 UTF-8 bytes, the worker omits `tools` and
+sets `capabilities.tools` to `false`. It skips delivery if the remaining envelope
+still exceeds the limit.
+
+The [execution evidence schema](https://github.com/Cratis/AI/blob/main/Source/AgentHarnesses/contracts/execution-evidence.schema.json)
+describes both envelope kinds. A session summary looks like this:
+
+```json
+{
+  "schemaVersion": 1,
+  "kind": "session",
+  "sequence": 1,
+  "timestamp": "2026-10-09T12:00:00Z",
+  "harness": "claude-code",
+  "runId": "work-id",
+  "correlation": {},
+  "eventId": "session",
+  "capabilities": {
+    "turns": true, "tools": true, "toolErrors": true, "subagents": true,
+    "toolDurations": false, "tokens": true, "cacheTokens": true, "cost": true, "resources": true
+  },
+  "payload": {
+    "outcome": "completed",
+    "resultSubtype": "success",
+    "isError": false,
+    "durationMs": 4932,
+    "apiDurationMs": 3720,
+    "reportedTurns": 3,
+    "usage": {
+      "inputTokens": 72, "outputTokens": 288, "cacheCreationInputTokens": 1280,
+      "cacheReadInputTokens": 2048, "costUsd": 0.019
+    },
+    "permissionDenials": 0,
+    "turns": { "main": 2, "subagent": 1 },
+    "subagents": 1,
+    "tools": [
+      { "tool": "Bash", "calls": 2, "errors": 1, "subagentCalls": 0 },
+      { "tool": "Read", "calls": 1, "errors": 0, "subagentCalls": 1 }
+    ],
+    "systemEvents": { "init": 1 },
+    "models": ["claude-sonnet-4-6"],
+    "stream": { "lines": 8, "malformedLines": 0 },
+    "exitCode": 0,
+    "cpuSeconds": 1.25,
+    "memoryBytes": 162529280
+  }
+}
+```
 
 ## Failures caused by a spent quota
 

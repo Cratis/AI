@@ -83,7 +83,7 @@ STUB
 cat > "$ROOT/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
-root="$BUNDLE_FIXTURE_ROOT" url= data= dest= auth= timeout= retry_time=
+root="$BUNDLE_FIXTURE_ROOT" url= data= dest= auth= timeout= retries= retry_time=
 while [[ $# -gt 0 ]]; do
     case "$1" in
         http://fixture/*) url="$1" ;;
@@ -91,6 +91,7 @@ while [[ $# -gt 0 ]]; do
         -o) shift; dest="$1" ;;
         -H) shift; [[ "$1" != Authorization:* ]] || auth="$1" ;;
         --max-time) shift; timeout="$1" ;;
+        --retry) shift; retries="$1" ;;
         --retry-max-time) shift; retry_time="$1" ;;
     esac
     shift
@@ -98,6 +99,11 @@ done
 [[ "$auth" == 'Authorization: Bearer callback-secret' ]]
 case "$url" in
     */bundle) cp "$root/baseline.bundle" "$dest"; printf 'GET\n' >> "$root/http.log" ;;
+    */evidence)
+        [[ "$timeout" == 3 && "$retries" == 1 && "$retry_time" == 5 ]]
+        cat "${data#@}" >> "$root/evidence.jsonl"
+        [[ "$FIXTURE_CASE" != evidence-down ]] || exit 22
+        exit 0 ;;
     *)
         if [[ "$data" == @- ]]; then body=$(cat); else body=$(cat "${data#@}"); fi
         case "$url" in
@@ -186,6 +192,14 @@ if [[ "$DIRECT_HARNESS" == pi ]]; then
     done
 elif [[ "$DIRECT_HARNESS" == copilot ]]; then
     printf '%s\n' '{"text":"all done","usage":{"input_tokens":3,"output_tokens":2}}'
+elif [[ "$FIXTURE_CASE" == evidence || "$FIXTURE_CASE" == evidence-down ]]; then
+    cat <<'JSON'
+{"type":"system","subtype":"init","tools":["Bash","Read","Task"],"model":"claude-sonnet-4-6"}
+{"type":"assistant","message":{"id":"main","content":[{"type":"tool_use","id":"bash-1","name":"Bash","input":{"command":"CANARY-431"}},{"type":"tool_use","id":"unknown-1","name":"CANARY_TOOL"}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"bash-1","is_error":true,"content":"CANARY-431"}]}}
+{"type":"assistant","parent_tool_use_id":"task-1","message":{"id":"subagent","content":[{"type":"tool_use","id":"read-1","name":"Read"}]}}
+{"type":"result","subtype":"success","result":"all done","usage":{"input_tokens":1,"output_tokens":2,"cache_creation_input_tokens":1,"cache_read_input_tokens":1},"total_cost_usd":0.5,"duration_ms":10}
+JSON
 else
     printf '%s\n' '{"type":"result","result":"all done","usage":{"input_tokens":3,"output_tokens":2},"total_cost_usd":0.5,"duration_ms":10}'
 fi
@@ -199,6 +213,7 @@ run_worker() {
     shift 2
     rm -rf "${ROOT:?}/workspace" "${ROOT:?}/home" "${ROOT:?}/tmp"
     rm -f "$ROOT/result.json" "$ROOT/http.jsonl" "$ROOT/http.log" "$ROOT/agent-args" "$ROOT/mcp.json" "$ROOT/agent-index"
+    rm -f "$ROOT/evidence.jsonl"
     mkdir -p "$ROOT/home" "$ROOT/tmp"
     : > "$ROOT/http.jsonl"
     env -i HOME="$ROOT/home" PATH="$PATH_FOR_WORKER" TMPDIR="$ROOT/tmp" BUNDLE_FIXTURE_ROOT="$ROOT" \
@@ -237,6 +252,28 @@ if grep -q 'context-secret\|callback-secret' "$ROOT/mcp.json"; then
     echo 'FAIL: MCP configuration contains a credential value' >&2
     exit 1
 fi
+run_worker evidence claude-code DIRECT_EVIDENCE_URL=http://fixture/evidence
+await_worker
+[[ $STATUS == 0 ]]
+check_diff
+[[ $(wc -l < "$ROOT/evidence.jsonl") -eq 1 ]]
+jq -e '.kind == "session" and .harness == "claude-code" and .runId == "run-1"
+    and .correlation.session == "293f2084-f860-4d5a-bd6b-89b5b7894281"
+    and .payload.exitCode == 0 and .payload.subagents == 1
+    and .payload.usage.cacheCreationInputTokens == 1 and .payload.usage.cacheReadInputTokens == 1
+    and (any(.payload.tools[]; .tool == "Bash" and .calls == 1 and .errors == 1))
+    and (any(.payload.tools[]; .tool == "Read" and .subagentCalls == 1))
+    and (any(.payload.tools[]; .tool == "other" and .calls == 1))' "$ROOT/evidence.jsonl" >/dev/null
+if grep -Eq 'CANARY|do the work|callback-secret|uncommitted change' "$ROOT/evidence.jsonl"; then
+    echo 'FAIL: execution evidence contains private data' >&2
+    exit 1
+fi
+
+run_worker evidence-down claude-code DIRECT_EVIDENCE_URL=http://fixture/evidence
+await_worker
+[[ $STATUS == 0 && -s "$ROOT/evidence.jsonl" ]]
+check_diff
+
 for harness in pi copilot; do
     run_worker "$harness" "$harness"
     await_worker
