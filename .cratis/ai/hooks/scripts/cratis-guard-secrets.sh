@@ -552,6 +552,8 @@ function token_directory(w,    path, leaf, cmd, status) {
     # Bare token and GitHub token directories can themselves be credential stores.
     return status != 0 || bare_token_name(leaf) || leaf == "github_token" ? 2 : 1
 }
+# Keep the legacy literal-shape exception for the broad stem scan: it also sees non-path
+# data and safe names such as .env.example. The option gate classifies operands separately.
 function metadata_shape(A, M, n,    k, j, c, mk) {
     if (A[1] != "ls" && A[1] != "stat") return 0
     for (k = 1; k <= n; k++) for (j = 1; j <= length(A[k]); j++) {
@@ -559,6 +561,49 @@ function metadata_shape(A, M, n,    k, j, c, mk) {
         if (mk == "c" || (c == "$" && mk != "l")) return 0
     }
     return 1
+}
+function metadata_reader(b) { return b == "ls" || b == "stat" || b == "test" || b == "[" }
+function metadata_literal_word(w, m, translated) { return !translated && !copy_word_expands(w, m) }
+function metadata_test(A, s, n, b,    k) {
+    k = s + 1
+    if (b == "[") { if (A[n] != "]") return 0; n-- }
+    if (A[k] == "!") k++
+    if (n == k + 1) return A[k] ~ /^-[abcdefghkLNOprSsuwxGnz]$/
+    if (n == k + 2) return A[k + 1] ~ /^(-ef|-nt|-ot|=|==|!=)$/
+    return n == k && A[k] !~ /^-/
+}
+function metadata_long_flag(b, w) {
+    if (b == "stat") return w ~ /^--(file-system|terse)$/
+    return w ~ /^--(all|almost-all|author|classify|directory|file-type|human-readable|inode|literal|numeric-uid-gid|reverse|size)$/ || w ~ /^--colou?r(=(always|auto|never))?$/
+}
+# All words are checked even after a path (GNU option permutation) or -- (no proof
+# against option-shaped expansion). A separate stat format is exactly one inert word.
+function metadata_options(A, M, X, s, n, b,    k, w, m, ended, flag) {
+    if (X[s]) return 0
+    for (k = s + 1; k <= n; k++) {
+        w = A[k]; m = M[k]
+        if (!metadata_literal_word(w, m, X[k])) {
+            if (b == "test" || b == "[" || !anchored_copy_pattern(w, m, X[k])) return 0
+        }
+        if (b == "test" || b == "[" || w !~ /^-./) continue
+        if (ended) {
+            # BSD stat can consume -- as the format for -f. Do not rely on it
+            # to make a later dash-leading word inert across implementations.
+            if (b == "stat") return 0
+            continue
+        }
+        if (w == "--") { ended = 1; continue }
+        if (b == "stat" && (w ~ /^--(format|printf)(=|$)/ || w ~ /^-[fnqrsx]*c/)) {
+            if (w ~ /^--[^=]+=/ || (w !~ /^--/ && index(w, "c") < length(w))) continue
+            # BSD -f can consume this option itself; a separate format that
+            # looks like an option would then be interpreted as such.
+            if (++k > n || A[k] ~ /^-./ || !metadata_literal_word(A[k], M[k], X[k])) return 0
+            continue
+        }
+        flag = b == "ls" ? w ~ /^-[1aAbBCdFfGghiklmnopqQsStux]+$/ : w ~ /^-[fnqrsx]+$/
+        if (!flag && !metadata_long_flag(b, w)) return 0
+    }
+    return b == "test" || b == "[" ? metadata_test(A, s, n, b) : 1
 }
 # Filename metadata must not exempt verbose/patch modes that print file contents. Staging
 # is limited to proven directories; credential-file operands retain the literal-read rule.
@@ -727,15 +772,15 @@ function data_shape(A, M, n,    k, step, w, numbers) {
     }
     return 1
 }
-function literal_shape(A, M, n,    k, j, b, words, count, pattern, ended, w, paths, flags, m) {
+function literal_shape(A, M, X, n,    k, j, b, words, count, pattern, ended, w, paths, flags, m) {
     if (git_paths(A, M, n)) return 1
-    if (metadata_shape(A, M, n)) return 1
+    if (metadata_shape(A, M, n) || (A[1] == "[" && metadata_options(A, M, X, 1, n, "["))) return 1
     if (data_shape(A, M, n)) return 1
     for (k = 1; k <= n && is_assign(A[k]); k++) if (!safe_assign(A[k], M[k])) return 0
     if (k > 1 && k <= n) {
-        delete SA; delete SM
-        for (m = 0; k <= n; k++) { SA[++m] = A[k]; SM[m] = M[k] }
-        return literal_shape(SA, SM, m)
+        delete SA; delete SM; delete SX
+        for (m = 0; k <= n; k++) { SA[++m] = A[k]; SM[m] = M[k]; SX[m] = X[k] }
+        return literal_shape(SA, SM, SX, m)
     }
     delete words
     for (k = 1; k <= n; k++) {
@@ -1053,7 +1098,7 @@ function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter,
                 }
             }
         }
-        if (!literal_shape(W, WM, nw)) simple_ok = 0
+        if (!literal_shape(W, WM, WT, nw)) simple_ok = 0
     }
     m = 0
     for (k = 1; k <= nw; k++) {
@@ -2037,7 +2082,7 @@ function alt_kind(a,    b, d, kind, k, glob) {
     return ""
 }
 # The kind of protected file operand k of A names; via_pattern says the answer came from a pattern or a variable.
-function operand_kind(A, k, off, filenames, trim_slash,    w, m, j, kind, normalized, home) {
+function operand_kind(A, k, off, filenames, trim_slash, require_resolved,    w, m, j, kind, normalized, home) {
     w = A[k]; m = mask_of(A, k); via_pattern = 0; matched_file = ""; filenames_only = filenames
     if (off > 0) { w = substr(w, off + 1); m = substr(m, off + 1) }
     if (!expands(w, m)) {
@@ -2049,7 +2094,10 @@ function operand_kind(A, k, off, filenames, trim_slash,    w, m, j, kind, normal
         home = ENVIRON["HOME"]; w = home substr(w, 2); gsub(/./, "l", home); m = home substr(m, 2)
     }
     resolve(w, m); via_pattern = 1
-    for (j = 1; j <= nalt; j++) { kind = alt_kind(ALT[j]); if (kind != "") return kind }
+    for (j = 1; j <= nalt; j++) {
+        if (require_resolved && has_sentinel(ALT[j])) continue
+        kind = alt_kind(ALT[j]); if (kind != "") return kind
+    }
     return ""
 }
 function bind_value(name, w, m,    key) {
@@ -2758,6 +2806,20 @@ function env_command_start(A, s, n, unwrap,    w, dir) {
     }
     return s
 }
+# Classify resolved paths, or use the existing protected stems for an active pattern.
+# An unbound variable or a bare glob is not by itself a protected operand (`ls *`).
+function check_metadata_reader(A, s, n, b,    k, w, eq, kind) {
+    if (metadata_options(A, VM, VT, s, n, b)) return
+    for (k = s + 1; k <= n; k++) {
+        w = A[k]; eq = w ~ /^--[^=]*=/ ? index(w, "=") : 0
+        kind = operand_kind(A, k, eq, 1, 1, 1)
+        if (kind == "" && expands(w, mask_of(A, k)) && stem_scan(w, "raw", "expanding") != "") kind = "a possible protected file"
+        if (kind != "") {
+            report(b " options are not supported for " kind, "use only known metadata options and literal paths, or prefix path globs with ./")
+            return
+        }
+    }
+}
 function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_only) {
     # Preserve decoded evidence before search-pattern, Git-path and source/template exemptions.
     for (k = s; k <= n; k++) if (interpreter_hit(A[k]) != "") INLINE_HIT = 1
@@ -2798,6 +2860,7 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_o
     if (b == "cd" || b == "pushd" || b == "popd") { change_directory(A, s, n, b); return }
     check_bulk_roots(A, s, n, b)
     if (b == "git") git_content(A, s, n)
+    if (metadata_reader(b)) check_metadata_reader(A, s, n, b)
     shell_config(A, s, n, b)
     collect_bindings(A, s, n, b)
     if (b == "for" || b == "select" || b == "unset") return

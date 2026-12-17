@@ -2241,6 +2241,69 @@ test('metadata-only glob operands do not permit content reads', () => {
     ]);
 });
 
+test('protected metadata paths require known options and inert option values', () => {
+    assertVerdicts([
+        [ALLOW, 'ls -ld --color=never -- .env --future-option'],
+        [ALLOW, "stat --printf '%n %s\\n' .env"],
+        [ALLOW, 'stat .env --format=%s'],
+        [ALLOW, 'stat --format= -- .env'],
+        [ALLOW, 'stat -fc%s .env'],
+        [ALLOW, 'stat --printf=-%s .env'],
+        [ALLOW, "stat -f '%z' .env"],
+        [ALLOW, 'test ! -s .env'],
+        [ALLOW, '[ -f .env ]'],
+        [ALLOW, 'test .env -nt README.md'],
+        [BLOCK, 'ls -lR .env'],
+        [BLOCK, 'ls --dereference .env'],
+        [BLOCK, 'ls --color=misspelled .env'],
+        [BLOCK, 'ls .env --future-option'],
+        [BLOCK, 'ls --future-option=token'],
+        [BLOCK, 'stat .env -c'],
+        [BLOCK, 'stat .env -Lc%s'],
+        [BLOCK, 'stat -f -- -L .env'],
+        [BLOCK, 'stat -f -c -L .env'],
+        [BLOCK, 'stat --format *.ts .env'],
+        [BLOCK, 'stat --fut=%s token'],
+        [BLOCK, 'test --future-option .env'],
+        [BLOCK, '[ -v .env ]'],
+        [BLOCK, 'test -f .env -o -f README.md'],
+    ]);
+});
+
+test('metadata path patterns cannot supply options, even after an option terminator', () => {
+    assertVerdicts([
+        [ALLOW, 'ls .env ./?x'],
+        [ALLOW, 'ls .env "a"?'],
+        [ALLOW, "ls .env '?x'"],
+        [BLOCK, 'ls .env ?x'],
+        [BLOCK, 'ls -- *.env'],
+        [BLOCK, 'ls -- .env ""?x'],
+        [BLOCK, 'stat .env -- --*'],
+        [BLOCK, 'ls .env {--future-option,Source}'],
+    ]);
+});
+
+test('ordinary metadata commands and the protected content-reader refusals are unchanged', () => {
+    assertVerdicts([
+        [ALLOW, 'ls -lR Source'],
+        [ALLOW, 'ls *'],
+        [ALLOW, 'ls --future-option README.md'],
+        [ALLOW, 'ls -lR .env.example'],
+        [ALLOW, 'ls "$path"'],
+        [ALLOW, 'stat -L README.md'],
+        [ALLOW, 'test -f README.md'],
+        [ALLOW, '[ -d Source ]'],
+        [ALLOW, 'test -f README.md -o -d Source'],
+        [BLOCK, 'file -f .env'],
+        [BLOCK, 'file -m .env README.md'],
+        [BLOCK, 'du --files0-from=.env'],
+        [BLOCK, 'wc --files0-from .env'],
+        [BLOCK, 'wc -l .env'],
+        [BLOCK, 'readlink .env'],
+        [BLOCK, 'realpath .env'],
+    ]);
+});
+
 test('search filters and recursive operands are not literal reads when tainted', () => {
     assertVerdicts([
         [BLOCK, 'rg -uu -g .env KEY'],
