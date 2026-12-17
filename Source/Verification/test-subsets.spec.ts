@@ -40,11 +40,67 @@ describe('test subsets', () => {
         assert.equal(affectedSubsets(['.cratis/ai/skills/x/SKILL.md', 'Source/Verification/verify.ts']).full, true);
     });
 
-    function harness(paths: string[], status = 0) {
+    function harness(paths: string[], status = 0, now?: () => number) {
         const runs: string[][] = [];
-        const dependencies = { changedPaths: () => paths, allSpecs: () => ['a.spec.ts', 'b.spec.ts', 'c.spec.ts'], run: (files: string[]) => { runs.push(files); return status; }, log: () => undefined };
-        return { runs, dependencies };
+        const logs: string[] = [];
+        const dependencies = {
+            changedPaths: () => paths,
+            allSpecs: () => ['a.spec.ts', 'b.spec.ts', 'c.spec.ts'],
+            run: (files: string[]) => { runs.push(files); return status; },
+            log: (message: string) => { logs.push(message); },
+            now
+        };
+        return { runs, logs, dependencies };
     }
+
+    const unreadPaths = ['Source/Cratis.AI/Agents/Agent.cs', 'Source/DecisionEngine/server.py', 'Source/AgentHarnesses/entrypoint.sh'];
+
+    it('should skip the Pi suite when every changed path is unread by verification', () => {
+        const { runs, logs, dependencies } = harness(unreadPaths);
+        assert.equal(main(['affected'], dependencies), 0);
+        assert.deepEqual(runs, []);
+        assert.match(logs.join('\n'), /skipping the Pi behaviour suite/);
+    });
+
+    it('should run only the mapped subset when an unread path sits beside it', () => {
+        const { runs, dependencies } = harness(['Source/Cratis.AI/x.cs', '.cratis/ai/hooks/scripts/cratis-guard-secrets.sh']);
+        main(['affected'], dependencies);
+        assert.deepEqual(runs, [subsetFiles('hooks')]);
+    });
+
+    it('should run the full suite for an unread path beside an unmapped one', () => {
+        const { runs, dependencies } = harness(['Source/Cratis.AI/x.cs', 'package.json']);
+        main(['affected'], dependencies);
+        assert.deepEqual(runs, [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']]);
+    });
+
+    it('should never treat manifests, root build files or documentation as unread', () => {
+        for (const path of [
+            'Source/AgentHarnesses/package.json',
+            'Source/AgentHarnesses/package-lock.json',
+            'Source/Cratis.AI.Proxies/index.ts',
+            'Cratis.AI.slnx',
+            'global.json',
+            'Directory.Packages.props',
+            'Documentation/guide.md',
+            'Source/Shared/Egress/x.cs'
+        ]) {
+            assert.equal(affectedSubsets([path]).full, true, path);
+        }
+    });
+
+    it('should run every spec in full mode whatever changed', () => {
+        const { runs, dependencies } = harness(unreadPaths);
+        main(['full'], dependencies);
+        assert.deepEqual(runs, [['a.spec.ts', 'b.spec.ts', 'c.spec.ts']]);
+    });
+
+    it('should report the duration of a narrowed run', () => {
+        const clock = [0, 3000];
+        const { logs, dependencies } = harness(['.cratis/ai/hooks/scripts/cratis-guard-secrets.sh'], 3, () => clock.shift() ?? 0);
+        assert.equal(main(['affected'], dependencies), 3);
+        assert.ok(logs.some(message => /^Affected suite took 3 s \(\d+ spec files\)\.$/.test(message)));
+    });
 
     it('should execute every spec and propagate the exit status for an unmapped path', () => {
         const { runs, dependencies } = harness(['.cratis/ai/profile-catalog.json'], 1);

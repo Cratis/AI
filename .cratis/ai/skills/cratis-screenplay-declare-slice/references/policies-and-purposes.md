@@ -47,6 +47,7 @@ policy IsFinanceDepartment
 - A local name a policy uses must be declared (`PLAY1236`), even if no group is declared. Write `prefix:name` for a group another system owns.
 - A group says who belongs together; a role says what someone can do. Groups carry no roles and do not nest in the model: Cratis Identity assigns roles to groups at runtime, per tenant. Screens and availability reach groups only through a policy.
 - A reaction that `runs as system` has no group claims.
+- A policy never names a tenant or a person. Who belongs to a group or holds a role is runtime data, so the model stays the same for every tenant.
 
 A policy may instead hold one `file <path>` or one fenced code block, never both a body and `require` (`PLAY0440`). A declarative policy is evaluated by specifications; a code body is opaque. Signing in identifies the caller; it does not satisfy a role or claim.
 

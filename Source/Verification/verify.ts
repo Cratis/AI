@@ -13,6 +13,7 @@ import { validateMcpServers } from './mcp-servers.ts';
 import { pluginManifestPath, pluginManifestProblems } from './plugin-manifest.ts';
 import type { Profile } from './profile-closure.ts';
 import { backtickedSkillProblems, leanProfileIds, profileLinkProblems } from './profile-links.ts';
+import { ruleAudienceProblems } from './rule-audience.ts';
 import { skillFrontmatterProblems } from './skill-paths.ts';
 import { danglingSkillReferences } from './skill-references.ts';
 import { brokenRelativeLinkProblems, referenceContentsProblems, skillBody, skillReferenceProblems, skillStructureProblems } from './skill-structure.ts';
@@ -34,7 +35,7 @@ interface CatalogProfile extends Profile {
 }
 interface Catalog { publicProfiles?: CatalogProfile[]; engineeringProfiles?: CatalogProfile[] }
 interface Manifest { profiles?: string[]; profileCatalog?: string; languages?: string[] }
-interface ProfileSelections { profiles: Profile[]; languages: string[] }
+interface ProfileSelections { profiles: Profile[]; languages: string[]; publicProfileIds: string[] }
 
 const corpusDirectory = '.cratis/ai';
 const evaluationDirectory = 'Evaluations/corpus-v2';
@@ -326,13 +327,17 @@ async function pluginProblems(corpus: Corpus): Promise<string[]> {
 /** The catalog's selections, with what the manifest and catalog get wrong reported into `failures`. */
 async function profileSelections(corpus: Corpus, failures: string[]): Promise<ProfileSelections> {
     const manifest = await readJson<Manifest>(corpus, `${corpusDirectory}/manifest.json`, failures);
-    if (!manifest) return { profiles: [], languages: [] };
+    if (!manifest) return { profiles: [], languages: [], publicProfileIds: [] };
     const catalog = await readJson<Catalog>(corpus, `${corpusDirectory}/${manifest.profileCatalog ?? 'profile-catalog.json'}`, failures);
     if (catalog) failures.push(...catalogProblems(manifest, catalog, corpus.skills, corpus.agents));
-    return { profiles: profilesOf(catalog), languages: manifest.languages ?? [] };
+    return {
+        profiles: profilesOf(catalog),
+        languages: manifest.languages ?? [],
+        publicProfileIds: (catalog?.publicProfiles ?? []).map(profile => profile.id),
+    };
 }
 
-async function ruleProblems(corpus: Corpus): Promise<string[]> {
+async function ruleProblems(corpus: Corpus, selections: ProfileSelections): Promise<string[]> {
     const names = (await readdir(join(corpus.directory, 'rules')).catch(() => [])).filter(name => name.endsWith('.md')).sort();
     const rules = await Promise.all(names.map(async name => ({ path: `${corpusDirectory}/rules/${name}`, content: await readFile(join(corpus.directory, 'rules', name), 'utf8') })));
     const missing = names.includes('general.md') ? [] : [`${corpusDirectory}/rules/general.md is missing.`];
@@ -342,7 +347,10 @@ async function ruleProblems(corpus: Corpus): Promise<string[]> {
         const line = rule.content.split(/\r?\n/).findIndex(text => cratisVersion.test(text));
         return line === -1 ? [] : [`${rule.path}:${line + 1}: rule contains a Cratis package version.`];
     });
-    return [...missing, ...versions, ...danglingSkillReferences(rules, corpus.skills)];
+    return [
+        ...missing, ...versions, ...danglingSkillReferences(rules, corpus.skills),
+        ...ruleAudienceProblems(rules, selections.profiles, new Set(selections.publicProfileIds)),
+    ];
 }
 
 async function serverProblems(corpus: ResolvedCorpus): Promise<string[]> {
@@ -376,7 +384,7 @@ export async function verifyCorpus(root: string): Promise<CorpusReport> {
     const corpus: ResolvedCorpus = { ...source, profiles: selections.profiles.map(profile => profile.id) };
     for (const name of corpus.skills) failures.push(...await skillProblems(corpus, name));
     failures.push(...await packagedSkillProblems(directory, selections));
-    failures.push(...await ruleProblems(corpus), ...await serverProblems(corpus));
+    failures.push(...await ruleProblems(corpus, selections), ...await serverProblems(corpus));
     failures.push(...await pluginProblems(corpus), ...await authoringInputProblems(corpus), ...await installFixtureProblems(corpus));
     return { failures, skills: corpus.skills.length, profiles: corpus.profiles.length };
 }

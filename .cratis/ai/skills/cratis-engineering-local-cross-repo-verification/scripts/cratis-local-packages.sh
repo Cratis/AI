@@ -3289,7 +3289,7 @@ self_test_closure() {
     bash -n "$root/closure.out" || failed 'self-test: C2 real closure is valid shell'
     p=$(grep 'pack-nuget' "$root/closure.out" | grep -o -- '--property' | wc -l | tr -d ' ')
     [ "$p" -eq 3 ] || failed "self-test: C2 Chronicle carries 3 --property flags (got $p)"
-    expect_status 2 'C3 closure for an unplannable pair prints nothing' st closure Stage="$root/fx-App" Screenplay="$root/fx-Lib"
+    expect_status 2 'C3 closure for an unplannable pair prints nothing' fxm closure NugetApp="$fa" NpmOnly="$fl"
     [ ! -s "$root/output" ] || failed 'self-test: C3 stdout must be empty'
     expect_status 2 'closure rejects reversed acyclic producers' fxm closure App="$fa" Mid="$fm" Lib="$fl"
     { [ ! -s "$root/output" ] && has 'ERROR: order:' "$root/stderr"; } || failed 'self-test: acyclic order diagnostic'
@@ -3503,6 +3503,9 @@ self_test_matrix() {
         tsv pack Extra nuget Extra.slnx
         tsv ids Extra nuget Cratis.Extra
         tsv pack Nod nuget Nod.slnx
+        tsv pack NpmOnly nuget NpmOnly.slnx
+        tsv ids NpmOnly npm @cratis/npm-only
+        tsv uses NugetApp NpmOnly nuget Directory.Packages.props
         tsv uses Mid Lib nuget Directory.Packages.props
         tsv uses App Mid nuget Directory.Packages.props
         tsv uses App Lib nuget Directory.Packages.props
@@ -3521,13 +3524,15 @@ self_test_matrix() {
     cmp -s "$root/output" "$root/p1.expected" || failed 'self-test: P1 plan rows differ from the expected plan'
     has 'Lib -> Orl -> App' "$root/stderr" || { cat "$root/stderr" >&2; failed 'self-test: P1 unnamed-hop warning'; }
     if has 'WARNING' "$root/output"; then failed 'self-test: P1 warning must stay on stderr'; fi
-    # P2/P3: the real map. An NuGet-only edge plans only the NuGet ecosystem of a dual-ecosystem producer;
-    # npm-only ids on a NuGet edge cannot be planned. P3 must move to the fixture map if Screenplay ships NuGet ids.
+    # P2: a NuGet-only edge plans only the NuGet ecosystem of a dual-ecosystem producer.
     st plan Stage Arc > "$root/output" 2> "$root/stderr" || failed 'self-test: P2 real plan'
     { [ "$(grep -c '^pack' "$root/output")" -eq 1 ] && has "$(tsv pack Arc nuget)" "$root/output"; } || failed 'self-test: P2 plans exactly pack Arc nuget'
-    status=0; st plan Stage Screenplay > "$root/output" 2> "$root/stderr" || status=$?
-    { [ "$status" -eq 2 ] && [ ! -s "$root/output" ] && has 'Screenplay (nuget)' "$root/stderr"; } || failed 'self-test: P3 npm-only ids on a NuGet edge'
-    passed=$((passed + 3))
+    # P3: npm-only ids on a NuGet edge cannot be planned.
+    status=0; fxm plan NugetApp NpmOnly > "$root/output" 2> "$root/stderr" || status=$?
+    { [ "$status" -eq 2 ] && [ ! -s "$root/output" ] && has 'NpmOnly (nuget)' "$root/stderr"; } || failed 'self-test: P3 npm-only ids on a NuGet edge'
+    st plan Stage Screenplay > "$root/output" 2> "$root/stderr" || failed 'self-test: real plan Stage <- Screenplay'
+    grep -Fxq "$(tsv pack Screenplay nuget)" "$root/output" || failed 'self-test: Stage plan packs Screenplay NuGet'
+    passed=$((passed + 4))
     # P4-P7: invalid inputs exit 2 with nothing on stdout (unknown, repeated, consumer as producer, wrong order, no edge, no ids, no producer).
     local bad
     for bad in 'App Nope' 'App Lib Lib' 'App Lib App' 'App Mid Lib' 'Mid Extra' 'App Nod' 'App'; do

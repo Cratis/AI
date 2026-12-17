@@ -3,6 +3,7 @@ applyTo: "**/*.ex,**/*.exs"
 paths:
   - "**/*.ex"
   - "**/*.exs"
+audience: public
 ---
 
 # Elixir conventions

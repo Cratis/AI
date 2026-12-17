@@ -5,6 +5,7 @@ paths:
   - "**/*.go"
   - "**/go.mod"
   - "**/go.sum"
+audience: engineering
 ---
 
 # Go framework parity and module releases

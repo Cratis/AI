@@ -4,6 +4,7 @@ paths:
   - "**/for_*/**/*.cs"
   - "**/when_*/**/*.cs"
 profile: application
+audience: public
 ---
 
 # C# scenario specs

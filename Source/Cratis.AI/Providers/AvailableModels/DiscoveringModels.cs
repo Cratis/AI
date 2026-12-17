@@ -125,6 +125,8 @@ public record AIProviderModelDiscoveryFailed(string Reason, DateTimeOffset Attem
 /// <param name="HasModel">Whether this row describes a model.</param>
 /// <param name="Failure">Why the catalog could not be read, or an empty string when it was.</param>
 /// <param name="DiscoveredAt">When the provider was last asked - the default when it never has been.</param>
+/// <param name="Usability">Whether the model is simply in the recorded catalog, or which credential listed it is not established; a label, not an entitlement check.</param>
+/// <param name="CapabilitySource">Whether <paramref name="Capabilities"/> were declared by the provider type or inferred from the identifier.</param>
 [ReadModel]
 [Authorize(Policy = AIManagementPolicy.Name)]
 [Passive]
@@ -134,7 +136,9 @@ public record AvailableAIModelDiscovery(
     IReadOnlyList<AIModelCapability> Capabilities,
     bool HasModel,
     string Failure,
-    DateTimeOffset DiscoveredAt)
+    DateTimeOffset DiscoveredAt,
+    ModelUsability Usability,
+    ModelCapabilitySource CapabilitySource)
 {
     /// <summary>
     /// Gets the catalog a provider published at its last discovery.
@@ -162,13 +166,18 @@ public record AvailableAIModelDiscovery(
             return [DiscoverySentinels.For(reason, provider.ModelsDiscoveredAt)];
         }
 
+        var usability = ProviderCatalogs.UsabilityOf(provider);
+        var capabilitySource = AIModelCapabilities.SourceFor(provider.Type);
+
         return models.Select(name => new AvailableAIModelDiscovery(
             name,
             AIModelCapabilities.DisplayNameFor(name),
-            [.. AIModelCapabilities.For(name)],
+            [.. AIModelCapabilities.For(provider.Type, name)],
             true,
             string.Empty,
-            provider.ModelsDiscoveredAt));
+            provider.ModelsDiscoveredAt,
+            usability,
+            capabilitySource));
     }
 }
 
@@ -187,5 +196,5 @@ static class DiscoverySentinels
     /// <param name="at">When the attempt was made.</param>
     /// <returns>The sentinel row.</returns>
     public static AvailableAIModelDiscovery For(string failure, DateTimeOffset at) =>
-        new(ModelName.NotSet, string.Empty, [], false, failure, at);
+        new(ModelName.NotSet, string.Empty, [], false, failure, at, ModelUsability.NotApplicable, ModelCapabilitySource.Inferred);
 }

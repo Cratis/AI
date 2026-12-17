@@ -35,7 +35,7 @@ Prefer thin callers of shared actions and workflows. Private repositories use sh
 | Recover a release that already ran wrongly, failed or went missing | `cratis-release-notes` |
 | Release assurance | `cratis-governed-release-methodology` |
 
-Follow the `github-actions` rule (engineering profile) for timeouts, concurrency,
+Follow the `github-actions` rule for timeouts, concurrency,
 runner routing, pinning and publish gating; this skill explains the levers behind it.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.

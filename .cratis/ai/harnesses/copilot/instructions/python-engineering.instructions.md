@@ -4,6 +4,7 @@ applyTo: "**/*.py,**/pyproject.toml"
 paths:
   - "**/*.py"
   - "**/pyproject.toml"
+audience: engineering
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

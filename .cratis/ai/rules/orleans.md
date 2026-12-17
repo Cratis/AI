@@ -7,6 +7,7 @@ paths:
   - "**/*Grain.cs"
   - "**/Grains/**/*.cs"
 profile: framework
+audience: engineering
 ---
 
 # Orleans conventions

@@ -50,7 +50,8 @@ public class DefaultAgentInvocationModes : IDefaultAgentInvocationModes
         AgentPurposes.WorkExecution,
         AgentPurposes.ContentAuthoring,
         AgentPurposes.TaskExecution,
-        AgentPurposes.BugFixing
+        AgentPurposes.BugFixing,
+        AgentPurposes.SupportInvestigation
     }.ToFrozenSet();
 
     /// <inheritdoc/>

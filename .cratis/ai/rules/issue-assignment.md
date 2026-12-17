@@ -3,6 +3,7 @@ applyTo: "**/.cratis/ai/rules/issue-assignment.*"
 paths:
   - "**/.cratis/ai/rules/issue-assignment.*"
 profile: cratis/engineering
+audience: engineering
 ---
 
 # Claim the issue you start work on

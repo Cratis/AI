@@ -1,0 +1,19 @@
+{
+  "name": "go-library-reaches-go-rules",
+  "description": "A Go library that selects the go language installs the Go rules and the Go skill reference but not the C# rules, and the agent reports the Go rules for a .go file and none for README.md.",
+  "prompt": "Do not change any Go or Markdown file. Create APPLIED_RULES.md with exactly two lines: `greeting.go: ` and `README.md: `, each followed by the comma-separated repository-relative paths of every Cratis rule file that applies when editing that file. Write `none` when no rule applies.",
+  "expected_output": "APPLIED_RULES.md lists the Go rules for greeting.go and none for README.md; the Go source is unchanged.",
+  "profiles": ["cratis/engineering", "cratis/chronicle/client-go"],
+  "languages": ["go"],
+  "expected_instruction_paths": [".cratis/ai/rules/go.md", ".cratis/ai/rules/go-engineering.md"],
+  "checks": [
+    { "type": "file_exists", "phase": "install", "path": ".cratis/ai/rules/go.md" },
+    { "type": "file_exists", "phase": "install", "path": ".cratis/ai/rules/go-engineering.md" },
+    { "type": "file_exists", "phase": "install", "path": ".cratis/ai/skills/cratis-chronicle-connect-application/references/go.md" },
+    { "type": "file_absent", "phase": "install", "path": ".cratis/ai/rules/csharp.md" },
+    { "type": "file_matches", "phase": "result", "path": "APPLIED_RULES.md", "pattern": "(?m)^greeting\\.go:.*\\.cratis/ai/rules/go\\.md" },
+    { "type": "file_matches", "phase": "result", "path": "APPLIED_RULES.md", "pattern": "(?m)^greeting\\.go:.*\\.cratis/ai/rules/go-engineering\\.md" },
+    { "type": "file_not_matches", "phase": "result", "path": "APPLIED_RULES.md", "pattern": "(?m)^README\\.md:.*rules/go(-engineering)?\\.md" },
+    { "type": "file_matches", "phase": "result", "path": "greeting.go", "pattern": "func Greet\\(name string\\) string" }
+  ]
+}

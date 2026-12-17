@@ -5,6 +5,7 @@ paths:
   - "**/when_*/**/*.cs"
   - "**/when_*.cs"
   - "**/given/**/*.cs"
+audience: public
 ---
 
 # C# specs

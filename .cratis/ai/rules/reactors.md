@@ -9,6 +9,7 @@ paths:
   - "**/*reactor.go"
   - "**/*reactor.ex"
 profile: application
+audience: public
 ---
 
 # Reactors

@@ -2,6 +2,7 @@
 applyTo: "**/.cratis/ai/rules/local-work-artifacts.*"
 paths:
   - "**/.cratis/ai/rules/local-work-artifacts.*"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

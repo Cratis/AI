@@ -3,6 +3,7 @@ applyTo: "**/for_*/**/*.*, **/when_*/**/*.*"
 paths:
   - "**/for_*/**/*.*"
   - "**/when_*/**/*.*"
+audience: public
 ---
 
 # Specs

@@ -2,6 +2,7 @@
 applyTo: "**/.cratis/ai/rules/local-work-artifacts.*"
 paths:
   - "**/.cratis/ai/rules/local-work-artifacts.*"
+audience: public
 ---
 
 # Local AI work artifacts belong in `.ai-work/`

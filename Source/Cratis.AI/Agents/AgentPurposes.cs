@@ -96,4 +96,31 @@ public static class AgentPurposes
     /// open - Herald's job.
     /// </summary>
     public static readonly LanguageModelPurpose SpeakingOpportunityScreening = new("SpeakingOpportunityScreening");
+
+    /// <summary>
+    /// Proposing the triage outcome for a new or reopened support issue, suggesting the known issue
+    /// it belongs to and drafting the first question when information is missing - Concierge's job.
+    /// Distinct from <see cref="IssueTriage"/>, which classifies issues in a repository rather than
+    /// deciding what happens to a customer's support issue.
+    /// </summary>
+    public static readonly LanguageModelPurpose SupportTriage = new("SupportTriage");
+
+    /// <summary>
+    /// Investigating an accepted support issue from its correlation ids, slice location and stack
+    /// frames with read-only Chronicle and repository inspection, and reporting the findings to
+    /// support - Sleuth's job.
+    /// </summary>
+    public static readonly LanguageModelPurpose SupportInvestigation = new("SupportInvestigation");
+
+    /// <summary>
+    /// Drafting text a customer reads (questions, replies, won't-fix reasons and resolution notes)
+    /// in the organization's own voice - Liaison's job.
+    /// </summary>
+    public static readonly LanguageModelPurpose SupportReplyDrafting = new("SupportReplyDrafting");
+
+    /// <summary>
+    /// Writing the work item for a public issue tracker from a support issue or known issue, with
+    /// reporter details, tenant names and other personal data removed - Clerk's job.
+    /// </summary>
+    public static readonly LanguageModelPurpose SupportWorkItemAuthoring = new("SupportWorkItemAuthoring");
 }
