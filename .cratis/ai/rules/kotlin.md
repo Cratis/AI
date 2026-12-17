@@ -3,6 +3,7 @@ applyTo: "**/*.kt,**/*.kts"
 paths:
   - "**/*.kt"
   - "**/*.kts"
+audience: public
 ---
 
 # Kotlin conventions

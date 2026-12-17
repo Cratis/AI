@@ -2,6 +2,7 @@
 applyTo: "**/*"
 paths:
   - "**/*"
+audience: public
 ---
 
 # Verification discipline

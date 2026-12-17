@@ -4,6 +4,7 @@ paths:
   - "**/for_*/**/*.cs"
   - "**/when_*/**/*.cs"
 profile: application
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

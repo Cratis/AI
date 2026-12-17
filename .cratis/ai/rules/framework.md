@@ -14,6 +14,7 @@ paths:
   - "**/package.json"
   - "**/go.mod"
 profile: framework
+audience: engineering
 ---
 
 # Platform sources

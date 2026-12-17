@@ -3,6 +3,7 @@ applyTo: "**/*.tsx"
 profile: application
 paths:
   - "**/*.tsx"
+audience: public
 ---
 
 # Frontend quality

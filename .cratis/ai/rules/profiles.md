@@ -2,6 +2,7 @@
 applyTo: "**/.cratis/**"
 paths:
   - "**/.cratis/**"
+audience: public
 ---
 
 # Profiles

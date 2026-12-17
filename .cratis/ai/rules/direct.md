@@ -3,6 +3,7 @@ applyTo: "**/*"
 paths:
   - "**/*"
 profile: cratis/direct
+audience: public
 ---
 
 # Start work in Cratis Direct

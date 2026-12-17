@@ -11,6 +11,7 @@ paths:
   - "**/*.ex"
   - "**/*.exs"
   - "**/*.py"
+audience: public
 ---
 
 # Code quality

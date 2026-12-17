@@ -3,6 +3,7 @@ applyTo: "**/*.ts, **/*.tsx"
 paths:
   - "**/*.ts"
   - "**/*.tsx"
+audience: public
 ---
 
 # TypeScript

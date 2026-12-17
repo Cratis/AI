@@ -1,6 +1,7 @@
 ---
 applyTo: "**/*"
 profile: cratis/engineering
+audience: engineering
 ---
 
 # Verify locally, deliver once

@@ -3,6 +3,7 @@ applyTo: "**/*Dialog*.tsx"
 profile: application
 paths:
   - "**/*Dialog*.tsx"
+audience: public
 ---
 <!-- cratis-ai: generated Copilot instructions. Do not edit; rules/ is the source. -->
 

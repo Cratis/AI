@@ -10,6 +10,7 @@ paths:
   - "**/*.java"
   - "**/*.ex"
   - "**/*.exs"
+audience: public
 ---
 
 # Code Health floor

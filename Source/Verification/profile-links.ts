@@ -68,7 +68,7 @@ function expandBraces(glob: string): string[] {
     return glob.slice(open + 1, close).split(',').flatMap(option => expandBraces(glob.slice(0, open) + option + glob.slice(close + 1)));
 }
 
-function frontmatterValue(content: string, name: string): string | undefined {
+export function frontmatterValue(content: string, name: string): string | undefined {
     const end = content.startsWith('---\n') ? content.indexOf('\n---\n', 4) : -1;
     const line = end < 0 ? undefined : content.slice(4, end).split('\n').find(candidate => candidate.startsWith(`${name}:`));
     return line?.slice(name.length + 1).trim().replace(/^"|"$/g, '');

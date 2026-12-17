@@ -5,6 +5,7 @@ paths:
   - "**/*.csproj"
   - "**/Directory.Build.props"
 profile: framework
+audience: engineering
 ---
 
 # Platform .NET targets

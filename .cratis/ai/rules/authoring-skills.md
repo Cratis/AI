@@ -6,6 +6,7 @@ paths:
   - ".cratis/ai/agents/**"
   - ".cratis/ai/prompts/**"
 profile: framework
+audience: engineering
 ---
 
 # Authoring skills and rules

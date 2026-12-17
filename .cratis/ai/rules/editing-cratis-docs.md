@@ -5,6 +5,7 @@ paths:
   - "**/Documentation/**/*.mdx"
   - "**/web/src/content/docs/**/*.md"
   - "**/web/src/content/docs/**/*.mdx"
+audience: public
 ---
 
 # Editing Cratis documentation

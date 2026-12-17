@@ -2,6 +2,7 @@
 applyTo: "**/.cratis/ai/rules/operational-safety.*"
 paths:
   - "**/.cratis/ai/rules/operational-safety.*"
+audience: public
 ---
 
 # Operational safety
