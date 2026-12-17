@@ -227,9 +227,9 @@ See [queries](references/queries.md) for result shapes, parameters and scope.
 
 ### Context, identity and provided values
 
-Read [context and identity](references/context-and-identity.md) when a mapping, condition or gate reads the call, the caller or configuration.
+Read [context and identity](references/context-and-identity.md) when a mapping, condition or gate reads the call, caller or configuration.
 
-- `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (the call), `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (the caller). In `produces` only `$identity.id|name|userName`, `$context.occurred` and `$context.causedBy.*` execute.
+- `$context.command|arguments|tenant|occurred|causedBy|causation|identity` (call), `$identity.id|name|userName|isAuthenticated|roles|claims.<name>` (caller). In `produces` only `$identity.id|name|userName`, `$context.occurred`, `$context.causedBy.*` execute; audit specs need `given identity`.
 - `$env.<NAME>`: deployment configuration; authoring-only in conditions and mappings.
 - `identity` block of `<name> <Type> from claim "<claim>"` or `from query <Query> by <expr>`: caller details (ESM v81; never authorization).
 - `context` block of `<name> time zone`: per-call zones for `calendar from`.
