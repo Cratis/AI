@@ -39,7 +39,8 @@
     "scripts": {
         "prepare": "yarn g:build",
         "clean": "yarn g:clean",
-        "build": "yarn g:build",
+        "build": "yarn g:build && yarn typecheck:consumer",
+        "typecheck:consumer": "yarn run -T tsc --ignoreConfig --noEmit --module nodenext --moduleResolution nodenext --strict --skipLibCheck false for_nodenext/consumer.mts",
         "lint": "yarn g:lint",
         "lint:ci": "yarn g:lint:ci",
         "ci": "yarn clean && yarn lint:ci && yarn build"
@@ -51,9 +52,11 @@
         "react": ">=18"
     },
     "devDependencies": {
-        "@cratis/arc": "22.14.0",
-        "@cratis/arc.react": "22.14.0",
-        "@cratis/fundamentals": "7.19.2",
+        "@cratis/arc": "25.66.1",
+        "@cratis/arc.react": "25.66.1",
+        "@cratis/fundamentals": "7.39.1",
+        "@jridgewell/sourcemap-codec": "1.6.0",
+        "@types/react": "19.2.18",
         "react": "^19.2.6"
     }
 }

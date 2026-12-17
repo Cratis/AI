@@ -437,9 +437,11 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@cratis/ai@workspace:Source/Cratis.AI.Proxies"
   dependencies:
-    "@cratis/arc": "npm:22.14.0"
-    "@cratis/arc.react": "npm:22.14.0"
-    "@cratis/fundamentals": "npm:7.19.2"
+    "@cratis/arc": "npm:25.66.1"
+    "@cratis/arc.react": "npm:25.66.1"
+    "@cratis/fundamentals": "npm:7.39.1"
+    "@jridgewell/sourcemap-codec": "npm:1.6.0"
+    "@types/react": "npm:19.2.18"
     react: "npm:^19.2.6"
   peerDependencies:
     "@cratis/arc": ">=22.14.0"
@@ -449,33 +451,42 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@cratis/arc.react@npm:22.14.0":
-  version: 22.14.0
-  resolution: "@cratis/arc.react@npm:22.14.0"
+"@cratis/arc.react@npm:25.66.1":
+  version: 25.66.1
+  resolution: "@cratis/arc.react@npm:25.66.1"
   dependencies:
-    "@cratis/arc": "npm:22.14.0"
-    "@cratis/fundamentals": "npm:^7.19.2"
+    "@cratis/arc": "npm:25.66.1"
+    "@cratis/fundamentals": "npm:^7.34.4"
     tsyringe: "npm:^4.10.0"
   peerDependencies:
+    "@testing-library/react": ^16.3.3
     react: ^18.0.0 || ^19.0.0
-  checksum: 10/f3b220f27bb41c4be7abc416566f30e4bbe399ef6cb4fdd32fcc8d4e6955c950f6cbbbf5567648998c46e3414df8f6f9a02ff1366743e9a988b94e547fc7717d
+  peerDependenciesMeta:
+    "@testing-library/react":
+      optional: true
+  checksum: 10/b0b37349289022235baac7c8ad9969a05c745f475e043ba3449ee707ff30137f389cbfa6eda6ed11d8f56f26c96d397659565964c3fe433a631ede9836eb4042
   languageName: node
   linkType: hard
 
-"@cratis/arc@npm:22.14.0":
-  version: 22.14.0
-  resolution: "@cratis/arc@npm:22.14.0"
+"@cratis/arc@npm:25.66.1":
+  version: 25.66.1
+  resolution: "@cratis/arc@npm:25.66.1"
   dependencies:
-    "@cratis/fundamentals": "npm:^7.19.2"
+    "@cratis/fundamentals": "npm:^7.34.4"
+    intl-messageformat: "npm:^10.7.18"
+    jsonc-parser: "npm:^3.3.1"
     rxjs: "npm:^7.8.2"
-  checksum: 10/4bf0191a8b1c0be9736967a3654cd84af66c0dfd2ad5ee12c43c9e7c1eb3bd3e6143e8d10de01a240736b1f4a814483114e1965f2b6ef614fb8e719f87d30c8f
+    semver: "npm:^7.7.3"
+  bin:
+    cratis-l10n: dist/esm/localization/tooling/cli.js
+  checksum: 10/0ecbcc8e5799e4c7cd9e519494fa23ba3e1ddd50e58caef5894fd849329caf40fb25f10f6a66a3106fc8e62883b8b4f565b736a3b60c6bce14e6fe62722c884f
   languageName: node
   linkType: hard
 
-"@cratis/fundamentals@npm:7.19.2, @cratis/fundamentals@npm:^7.19.2":
-  version: 7.19.2
-  resolution: "@cratis/fundamentals@npm:7.19.2"
-  checksum: 10/215a5010863b697195b15e0530d551461d4a20d9689c6cee89056126879850a531004323a10463393d79d49188a90b807e9110d2860d5c0c4ac9e8d36a682b84
+"@cratis/fundamentals@npm:7.39.1, @cratis/fundamentals@npm:^7.34.4":
+  version: 7.39.1
+  resolution: "@cratis/fundamentals@npm:7.39.1"
+  checksum: 10/9a4a9e8b1c02cbce37216fb78490dd2873629f23b5bfe47d69fe257c7087d4b285faf7c6ad0750e9d47faaf9c8f0407db7264c531f3f836d46bfd1a9a64fd059
   languageName: node
   linkType: hard
 
@@ -1075,6 +1086,57 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@formatjs/ecma402-abstract@npm:2.3.6":
+  version: 2.3.6
+  resolution: "@formatjs/ecma402-abstract@npm:2.3.6"
+  dependencies:
+    "@formatjs/fast-memoize": "npm:2.2.7"
+    "@formatjs/intl-localematcher": "npm:0.6.2"
+    decimal.js: "npm:^10.4.3"
+    tslib: "npm:^2.8.0"
+  checksum: 10/30b1b5cd6b62ba46245f934429936592df5500bc1b089dc92dd49c826757b873dd92c305dcfe370701e4df6b057bf007782113abb9b65db550d73be4961718bc
+  languageName: node
+  linkType: hard
+
+"@formatjs/fast-memoize@npm:2.2.7":
+  version: 2.2.7
+  resolution: "@formatjs/fast-memoize@npm:2.2.7"
+  dependencies:
+    tslib: "npm:^2.8.0"
+  checksum: 10/e7e6efc677d63a13d99a854305db471b69f64cbfebdcb6dbe507dab9aa7eaae482ca5de86f343c856ca0a2c8f251672bd1f37c572ce14af602c0287378097d43
+  languageName: node
+  linkType: hard
+
+"@formatjs/icu-messageformat-parser@npm:2.11.4":
+  version: 2.11.4
+  resolution: "@formatjs/icu-messageformat-parser@npm:2.11.4"
+  dependencies:
+    "@formatjs/ecma402-abstract": "npm:2.3.6"
+    "@formatjs/icu-skeleton-parser": "npm:1.8.16"
+    tslib: "npm:^2.8.0"
+  checksum: 10/2acb100c06c2ade666d72787fb9f9795b1ace41e8e73bfadc2b1a7b8562e81f655e484f0f33d8c39473aa17bf0ad96fb2228871806a9b3dc4f5f876754a0de3a
+  languageName: node
+  linkType: hard
+
+"@formatjs/icu-skeleton-parser@npm:1.8.16":
+  version: 1.8.16
+  resolution: "@formatjs/icu-skeleton-parser@npm:1.8.16"
+  dependencies:
+    "@formatjs/ecma402-abstract": "npm:2.3.6"
+    tslib: "npm:^2.8.0"
+  checksum: 10/428001e5bed81889b276a2356a1393157af91dc59220b765a1a132f6407ac5832b7ac6ae9737674ac38e44035295c0c1c310b2630f383f2b5779ea90bf2849e6
+  languageName: node
+  linkType: hard
+
+"@formatjs/intl-localematcher@npm:0.6.2":
+  version: 0.6.2
+  resolution: "@formatjs/intl-localematcher@npm:0.6.2"
+  dependencies:
+    tslib: "npm:^2.8.0"
+  checksum: 10/eb12a7f5367bbecdfafc20d7f005559ce840f420e970f425c5213d35e94e86dfe75bde03464971a26494bf8427d4961269db22ecad2834f2a19d888b5d9cc064
+  languageName: node
+  linkType: hard
+
 "@google/genai@npm:1.52.0":
   version: 1.52.0
   resolution: "@google/genai@npm:1.52.0"
@@ -1149,7 +1211,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jridgewell/sourcemap-codec@npm:^1.4.10, @jridgewell/sourcemap-codec@npm:^1.4.14, @jridgewell/sourcemap-codec@npm:^1.5.5":
+"@jridgewell/sourcemap-codec@npm:1.6.0, @jridgewell/sourcemap-codec@npm:^1.4.10, @jridgewell/sourcemap-codec@npm:^1.4.14, @jridgewell/sourcemap-codec@npm:^1.5.5":
   version: 1.6.0
   resolution: "@jridgewell/sourcemap-codec@npm:1.6.0"
   checksum: 10/eb53fbf7eb4051302a599d6b91425f381168b2856f321336fb00852cea1e0c1904af2610c157b1535e94a61caa98f0bd068d1d0394dd46adf9e9c45c4e11af91
@@ -2066,6 +2128,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@types/react@npm:19.2.18":
+  version: 19.2.18
+  resolution: "@types/react@npm:19.2.18"
+  dependencies:
+    csstype: "npm:^3.2.2"
+  checksum: 10/c718ec5c5272ef5c1c77fcdd07f567c77197b593583539459b4bdaea89ca55ad7c814b7eb2151dccfa459b2c384b599a45e7e35550b789883d66b363d30c94d8
+  languageName: node
+  linkType: hard
+
 "@types/retry@npm:0.12.0":
   version: 0.12.0
   resolution: "@types/retry@npm:0.12.0"
@@ -2838,6 +2909,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"csstype@npm:^3.2.2":
+  version: 3.2.4
+  resolution: "csstype@npm:3.2.4"
+  checksum: 10/e4d214eacb6607738c2e3f7bb5298358be5c06e2a8370c939c0287103ad8f649f40711c02011d8bcf9ff5512c1af10ccaa32bd87b68f4ff281e2b0429248bda7
+  languageName: node
+  linkType: hard
+
 "data-uri-to-buffer@npm:^4.0.0":
   version: 4.0.1
   resolution: "data-uri-to-buffer@npm:4.0.1"
@@ -2896,6 +2974,13 @@ __metadata:
   dependencies:
     ms: "npm:^2.1.1"
   checksum: 10/d86fd7be2b85462297ea16f1934dc219335e802f629ca9a69b63ed8ed041dda492389bb2ee039217c02e5b54792b1c51aa96ae954cf28634d363a2360c7a1639
+  languageName: node
+  linkType: hard
+
+"decimal.js@npm:^10.4.3":
+  version: 10.6.0
+  resolution: "decimal.js@npm:10.6.0"
+  checksum: 10/c0d45842d47c311d11b38ce7ccc911121953d4df3ebb1465d92b31970eb4f6738a065426a06094af59bee4b0d64e42e7c8984abd57b6767c64ea90cf90bb4a69
   languageName: node
   linkType: hard
 
@@ -4139,6 +4224,18 @@ __metadata:
   languageName: node
   linkType: hard
 
+"intl-messageformat@npm:^10.7.18":
+  version: 10.7.18
+  resolution: "intl-messageformat@npm:10.7.18"
+  dependencies:
+    "@formatjs/ecma402-abstract": "npm:2.3.6"
+    "@formatjs/fast-memoize": "npm:2.2.7"
+    "@formatjs/icu-messageformat-parser": "npm:2.11.4"
+    tslib: "npm:^2.8.0"
+  checksum: 10/96650d673912763d21bbfa14b50749b992d45f1901092a020e3155961e3c70f4644dd1731c3ecb1207a1eb94d84bedf4c34b1ac8127c29ad6b015b6a2a4045cb
+  languageName: node
+  linkType: hard
+
 "is-array-buffer@npm:^3.0.4, is-array-buffer@npm:^3.0.5":
   version: 3.0.5
   resolution: "is-array-buffer@npm:3.0.5"
@@ -4558,6 +4655,13 @@ __metadata:
   bin:
     json5: lib/cli.js
   checksum: 10/a78d812dbbd5642c4f637dd130954acfd231b074965871c3e28a5bbd571f099d623ecf9161f1960c4ddf68e0cc98dee8bebfdb94a71ad4551f85a1afc94b63f6
+  languageName: node
+  linkType: hard
+
+"jsonc-parser@npm:^3.3.1":
+  version: 3.3.1
+  resolution: "jsonc-parser@npm:3.3.1"
+  checksum: 10/9b0dc391f20b47378f843ef1e877e73ec652a5bdc3c5fa1f36af0f119a55091d147a86c1ee86a232296f55c929bba174538c2bf0312610e0817a22de131cc3f4
   languageName: node
   linkType: hard
 
@@ -5649,7 +5753,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "root-workspace-0b6124@workspace:."
   dependencies:
-    "@cratis/fundamentals": "npm:7.19.2"
+    "@cratis/fundamentals": "npm:7.39.1"
     "@eslint/eslintrc": "npm:3.3.5"
     "@eslint/js": "npm:10.0.1"
     "@swc/core": "npm:^1.15.43"
@@ -6170,6 +6274,13 @@ __metadata:
   version: 2.8.1
   resolution: "tslib@npm:2.8.1"
   checksum: 10/3e2e043d5c2316461cb54e5c7fe02c30ef6dccb3384717ca22ae5c6b5bc95232a6241df19c622d9c73b809bea33b187f6dbc73030963e29950c2141bc32a79f7
+  languageName: node
+  linkType: hard
+
+"tslib@npm:^2.8.0":
+  version: 2.9.1
+  resolution: "tslib@npm:2.9.1"
+  checksum: 10/20aa8c3282c88f8dd1bf0a62c5b1aa03b35998cbc6db4780f6e84d593ba4ffe232bd967916c6e0f96b9e5d719dade9e329d1b2cfede31043481d8fd13f10ca5f
   languageName: node
   linkType: hard
 
