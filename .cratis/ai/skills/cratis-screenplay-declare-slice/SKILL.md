@@ -253,7 +253,7 @@ The rest of the language (reactions, systems, workflows, captures, screens, spec
 - Events are past-tense facts with one purpose each.
 - Mappings copy values; accumulate with `add`/`subtract` in the projection or compute in a `handler`.
 - Rules and policies cannot refer to a `generated` property.
-- Property names start with an ASCII `a`–`z` or `_`, after any `@` escape (`quantity Int`), in commands, events, types and read models. An uppercase-leading line is not a property and fails to compile (`PLAY0016` outside commands).
+- Property names start with an ASCII `a`–`z` or `_`, after any `@` escape (`quantity Int`). An uppercase-leading line is not a property and fails to compile (`PLAY0016` outside commands). Read models cannot use `_subject`, `__subject` or `__subjects` (`PLAY1257`).
 - A key on one `from` does not carry over to another; remove with the same key rule that created the row.
 - One projection or reducer per read model (`PLAY0191`).
 

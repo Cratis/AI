@@ -1509,6 +1509,7 @@
       "id": "cratis/components",
       "composes": [],
       "availableTargets": [
+        "cratis-arc-localize-application",
         "cratis-arc-write-localized-text",
         "cratis-code-review",
         "cratis-commits-and-pull-requests",

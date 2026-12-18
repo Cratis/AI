@@ -825,6 +825,16 @@ public class KubernetesWorkerRuntime(
             return blocked;
         }
 
+        if (job.Size == WorkerSize.Heavy && options.Value.MaximumHeavyWorkers is { } cap)
+        {
+            var unfinished = await jobs.CountUnfinishedWorkers("heavy", name, cancellationToken);
+            if (unfinished >= cap)
+            {
+                logger.HeavyWorkerCapReached(cap, unfinished, job.Session);
+                return WorkerLaunchOutcome.RefusedByCluster;
+            }
+        }
+
         // The stable Job name is the cluster-wide reservation. Suspend it until its unique Secret
         // exists. Creating the Secret with its owner already set avoids an unowned adoption window.
         var attempt = new KubernetesWorkerLaunchAttempt(jobs);

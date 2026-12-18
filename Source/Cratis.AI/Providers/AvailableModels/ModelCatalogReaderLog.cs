@@ -12,6 +12,6 @@ internal static partial class ModelCatalogReaderLog
     [LoggerMessage(LogLevel.Warning, "The model catalog at {Url} answered with {StatusCode} - recorded as a failed discovery, retried on the next catalog pass")]
     internal static partial void CatalogAnsweredWithStatus(this ILogger logger, string url, int statusCode);
 
-    [LoggerMessage(LogLevel.Warning, "Could not read the model catalog at {Url} - recorded as a failed discovery, retried on the next catalog pass")]
-    internal static partial void CouldNotReadCatalog(this ILogger logger, Exception exception, string url);
+    [LoggerMessage(LogLevel.Warning, "Could not read the model catalog for {Provider} at {Url} ({Failure}) with HTTP status {StatusCode} - recorded as a failed discovery, retried on the next catalog pass")]
+    internal static partial void CouldNotReadCatalog(this ILogger logger, string provider, string url, string failure, int? statusCode);
 }

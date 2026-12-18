@@ -207,16 +207,32 @@ public class WorkerRuntimeOptions
     public string? EphemeralStorageLimit { get; set; }
 
     /// <summary>
-    /// Gets or sets what a <see cref="WorkerSize.Light"/> worker reserves. Any value left unset is the standard
-    /// size's (<see cref="CpuRequest"/> and its siblings). Unset altogether, a light job costs what a standard one does.
+    /// Gets or sets the resource requests and limits of a <see cref="WorkerSize.Light"/> worker.
     /// </summary>
+    /// <remarks>
+    /// A resource with only a light request uses that request as its limit. A light limit on its own
+    /// lowers the inherited request if needed. An undeclared resource inherits both standard values.
+    /// </remarks>
     public WorkerSizeResources? Light { get; set; }
 
     /// <summary>
-    /// Gets or sets what a <see cref="WorkerSize.Heavy"/> worker reserves. Any value left unset is the standard
-    /// size's (<see cref="CpuRequest"/> and its siblings). Unset altogether, a heavy job costs what a standard one does.
+    /// Gets or sets the resource requests and limits of a <see cref="WorkerSize.Heavy"/> worker.
     /// </summary>
+    /// <remarks>
+    /// An inherited request or limit adjusts if needed to honor an explicitly configured counterpart.
+    /// Leave this section unset to use the standard resources for heavy jobs.
+    /// </remarks>
     public WorkerSizeResources? Heavy { get; set; }
+
+    /// <summary>
+    /// Gets or sets the maximum number of unfinished <see cref="WorkerSize.Heavy"/> workers in the namespace.
+    /// Unset (the default) means there is no cap. Only the Kubernetes runtime uses this setting; Docker ignores sizes.
+    /// </summary>
+    /// <remarks>
+    /// At the cap, a heavy job returns <see cref="WorkerLaunchOutcome.RefusedByCluster"/> so the caller leaves it
+    /// scheduled and retries. This is best effort: concurrent launches can exceed the cap before their pods appear.
+    /// </remarks>
+    public int? MaximumHeavyWorkers { get; set; }
 
     /// <summary>
     /// Gets or sets the storage class each worker's workspace volume is provisioned from. Unset (the
@@ -253,8 +269,13 @@ public class WorkerRuntimeOptions
     public TimeSpan StuckWorkerGrace { get; set; } = TimeSpan.FromMinutes(5);
 
     /// <summary>
-    /// Gets what a worker of a size reserves, resolving unset values to the standard size's.
+    /// Gets a worker's resource requests and limits for the given size.
     /// </summary>
+    /// <remarks>
+    /// For each resource, use both values if specified, or both standard values if neither is specified.
+    /// If just one value is specified, lower the inherited request or raise the inherited limit if needed.
+    /// Light requests without a limit use the request as the limit instead of inheriting the standard limit.
+    /// </remarks>
     /// <param name="size">The <see cref="WorkerSize"/>.</param>
     /// <returns>The <see cref="WorkerResources"/> to declare on the container.</returns>
     public WorkerResources ResourcesFor(WorkerSize size)
@@ -266,12 +287,40 @@ public class WorkerRuntimeOptions
             _ => null
         };
 
-        return new WorkerResources(
-            own?.CpuRequest ?? CpuRequest,
-            own?.CpuLimit ?? CpuLimit,
-            own?.MemoryRequest ?? MemoryRequest,
-            own?.MemoryLimit ?? MemoryLimit,
-            own?.EphemeralStorageRequest ?? EphemeralStorageRequest,
-            own?.EphemeralStorageLimit ?? EphemeralStorageLimit);
+        if (own is null)
+        {
+            return new WorkerResources(CpuRequest, CpuLimit, MemoryRequest, MemoryLimit, EphemeralStorageRequest, EphemeralStorageLimit);
+        }
+
+        var isLight = size == WorkerSize.Light;
+        var cpu = ResolvePair((own.CpuRequest, own.CpuLimit), (CpuRequest, CpuLimit), isLight);
+        var memory = ResolvePair((own.MemoryRequest, own.MemoryLimit), (MemoryRequest, MemoryLimit), isLight);
+        var storage = ResolvePair((own.EphemeralStorageRequest, own.EphemeralStorageLimit), (EphemeralStorageRequest, EphemeralStorageLimit), isLight);
+        return new WorkerResources(cpu.Request, cpu.Limit, memory.Request, memory.Limit, storage.Request, storage.Limit);
+    }
+
+    static (string? Request, string? Limit) ResolvePair(
+        (string? Request, string? Limit) own,
+        (string? Request, string? Limit) standard,
+        bool isLight)
+    {
+        var (request, limit) = own;
+        var (standardRequest, standardLimit) = standard;
+        if (string.IsNullOrWhiteSpace(request))
+        {
+            return string.IsNullOrWhiteSpace(limit)
+                ? (standardRequest, standardLimit)
+                : (WorkerResourceQuantity.IsGreater(standardRequest, limit) ? limit : standardRequest, limit);
+        }
+
+        if (string.IsNullOrWhiteSpace(limit))
+        {
+            var useRequestAsLimit = isLight
+                ? WorkerResourceQuantity.TryParse(request, out _)
+                : WorkerResourceQuantity.IsGreater(request, standardLimit);
+            return (request, useRequestAsLimit ? request : standardLimit);
+        }
+
+        return (request, limit);
     }
 }

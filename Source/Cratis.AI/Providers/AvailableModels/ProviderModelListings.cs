@@ -174,14 +174,16 @@ public class OpenAICompatibleModelListing(IModelCatalogReader reader) : ICanList
 /// </summary>
 static class ProviderCatalogs
 {
-    /// <summary>Preserves the provider slot when using the guarded catalog reader.</summary>
+    /// <summary>Preserves the provider identity when using the built-in catalog reader.</summary>
     /// <param name="reader">The catalog reader registered by the host.</param>
     /// <param name="provider">The provider whose models are being listed.</param>
     /// <param name="url">The vendor catalog URI.</param>
     /// <param name="headers">The headers sent to the catalog.</param>
     /// <returns>The vendor model names.</returns>
     public static Task<IEnumerable<ModelName>> Read(IModelCatalogReader reader, ConfiguredAIProvider provider, string url, IEnumerable<KeyValuePair<string, string>> headers) =>
-        reader is ModelCatalogReader { Egress: not null } builtIn ? builtIn.ReadFor(url, headers, provider) : reader.Read(url, headers);
+        reader is ModelCatalogReader builtIn && (builtIn.Egress is not null || reader.GetType() == typeof(ModelCatalogReader))
+            ? builtIn.ReadFor(url, headers, provider)
+            : reader.Read(url, headers);
 
     /// <summary>
     /// Whether a concept value carries anything to authenticate or address with.
