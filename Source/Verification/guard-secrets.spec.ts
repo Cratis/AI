@@ -236,12 +236,57 @@ test('recursive grep refuses roots it cannot resolve without shell expansion', t
     const cwd = exemptionFixture(t);
     for (const dir of ['en', 'ok', 'e?']) mkdirSync(join(cwd, dir));
     writeFileSync(join(cwd, 'en/.env'), '');
-    for (const command of ['grep -r x e?', 'D=en; grep -r x $D', 'grep -r x {en,ok}']) {
+    for (const command of ['D=en; grep -r x $D', 'grep -r x $(printf en)', 'grep -r x {en,ok}', 'grep -r x **/en', 'grep -r x @(en|ok)']) {
         const { code, stderr } = runGuard(command, {}, cwd);
         assert.equal(code, 2, command);
         assert.ok(stderr.includes('could not be checked') && stderr.includes('plain rg'), command);
     }
-    assertVerdicts([[ALLOW, "grep -r x 'e?'"], [ALLOW, 'rg foo'], [ALLOW, 'git grep foo']], {}, { cwd });
+    assertVerdicts([
+        [BLOCK, 'grep -r x e?'], [ALLOW, "grep -r x 'e?'"], [ALLOW, 'rg foo'], [ALLOW, 'git grep foo'],
+    ], {}, { cwd });
+});
+
+test('recursive search checks the selected glob roots without counting regular files as directory roots', t => {
+    const cwd = join(exemptionFixture(t), 'clean');
+    for (const dir of ['Source/.hidden', '.cratis/ai/skills/first', '.cratis/ai/skills/second/SKILL.md', '.ai-work/l235/rv3/ok', 'files', 'node_modules/demo/data']) {
+        mkdirSync(join(cwd, dir), { recursive: true });
+    }
+    for (let i = 0; i < 70; i++) writeFileSync(join(cwd, 'Source', `notes-${i}.ts`), '');
+    for (let i = 0; i < 13; i++) mkdirSync(join(cwd, 'Source', `dir-${i}`));
+    for (const file of ['Source/.hidden/.env', '.cratis/ai/skills/first/SKILL.md', '.ai-work/l235/rv3/ok/a.txt', 'files/ordinary', 'node_modules/demo/data/sample-token-plan.json']) {
+        writeFileSync(join(cwd, file), '');
+    }
+    const globs = [
+        'grep -r x Source/*', 'grep -r x Source/*/', 'grep -rn x Source/*.ts',
+        'grep -rl x .cratis/ai/skills/*/SKILL.md', 'grep -r x .ai-work/l235/rv3/o*',
+        'grep -r x Source/dir-[1-9]', 'grep -r x Source/dir-[[:digit:]]', 'grep -r x Source/dir-[!3]',
+        'grep -r x files/*',
+    ];
+    assertVerdicts([
+        ...globs.map((command): [string, string] => [ALLOW, command]),
+        [ALLOW, 'grep -rn x missing/*.ts'], [BLOCK, 'grep -r x Source/.[h]idden'],
+    ], {}, { cwd });
+
+    assertVerdicts([[ALLOW, 'grep -r x node_modules']], {}, { cwd });
+    writeFileSync(join(cwd, 'node_modules/demo/data/token.json'), '');
+    assertVerdicts([[BLOCK, 'grep -r x node_modules']], {}, { cwd });
+
+    mkdirSync(join(cwd, 'Source', 'package.ts'));
+    for (const file of [
+        'Source/package.ts/.env', 'Source/dir-2/token.json', '.cratis/ai/skills/second/SKILL.md/.env',
+        '.ai-work/l235/rv3/ok/token.json', 'files/id_rsa',
+    ]) writeFileSync(join(cwd, file), '');
+    assertVerdicts(globs.map(command => [BLOCK, command]), {}, { cwd });
+});
+
+test('ordinary recursive queries stay allowed in a checkout without credential fixtures', t => {
+    const cwd = join(exemptionFixture(t), 'clean');
+    mkdirSync(cwd);
+    writeFileSync(join(cwd, 'data.json'), '{}');
+    assertVerdicts([
+        [ALLOW, 'grep -rn foo .'], [ALLOW, "rg -n foo -g '*.json'"], [ALLOW, 'grep -e .env -r .'],
+        [ALLOW, 'grep -rn extglob .'], [ALLOW, '(pushd /); grep -r foo .'],
+    ], {}, { cwd });
 });
 
 test('recursive search requires a clean result within its entry, depth and root limits', t => {
@@ -249,7 +294,7 @@ test('recursive search requires a clean result within its entry, depth and root 
     const deep = join(cwd, 'outer', ...Array<string>(49).fill('child'));
     mkdirSync(deep, { recursive: true });
     writeFileSync(join(deep, '.env'), '');
-    const roots = Array.from({ length: 9 }, (_, index) => `tree-${index}`);
+    const roots = Array.from({ length: 65 }, (_, index) => `tree-${index}`);
     for (const root of roots) mkdirSync(join(cwd, root));
     const large = join(cwd, 'large');
     const packages = join(large, 'node_modules');
@@ -258,9 +303,9 @@ test('recursive search requires a clean result within its entry, depth and root 
     for (let i = 0; i < 6_001; i++) writeFileSync(join(packages, `package-${i}`), '');
     for (let i = 0; i < 17; i++) symlinkSync('node_modules', join(large, `alias-${i}`));
     assertVerdicts([
-        [ALLOW, `grep -r needle missing ${roots.slice(0, 8).join(' ')}`],
+        [ALLOW, `grep -r needle missing ${roots.slice(0, 64).join(' ')}`],
         [ALLOW, 'grep -r needle large'],
-        [BLOCK, `grep -r needle ${roots.join(' ')}`], [BLOCK, 'grep -r needle outer'],
+        [BLOCK, `grep -r needle ${roots.join(' ')}`], [BLOCK, 'grep -r needle tree-*'], [BLOCK, 'grep -r needle outer'],
         [BLOCK, 'grep -R needle large'],
     ], {}, { cwd });
     writeFileSync(join(large, '.env'), '');
@@ -1646,7 +1691,6 @@ test('reading credential files is blocked; templates and source files are not', 
         [ALLOW, 'rg -n id_rsa docs'],
         [ALLOW, 'jq .token data.json'],
         [ALLOW, "sed -n '/token/p' notes.txt"],
-        [ALLOW, 'grep -rn foo .'],
         [ALLOW, 'cat design/tokens.json'],
         [ALLOW, 'cat Source/Styles/tokens.css'],
         [BLOCK, 'cat secrets/tokens.json'],
@@ -2094,7 +2138,6 @@ test('brace expansion and glob patterns are checked against every protected name
         [ALLOW, 'ls *'],
         [ALLOW, 'cat .env.{example,sample}'],
         [ALLOW, "sed -n '1p' *.md"],
-        [ALLOW, "rg -n foo -g '*.json'"],
         [ALLOW, 'cat file{1,2}.txt'],
     ]);
 });
@@ -2517,7 +2560,6 @@ test('search filters and recursive operands are not literal reads when tainted',
         [ALLOW, 'grep -T .env docs'],
         [ALLOW, 'rg --regexp=.env docs'],
         [ALLOW, 'grep -ne.env README.md'],
-        [ALLOW, 'grep -e .env -r .'],
         [ALLOW, 'ag -r .env .'],
         [ALLOW, 'grep -e foo .env.example'],
         [ALLOW, 'rg -e foo .env.example'],
@@ -2711,7 +2753,6 @@ test('shell option changes include zsh and clustered invocation flags', () => {
         [ALLOW, 'bash -xo pipefail -c true'],
         ...['bash', 'sh', 'zsh'].flatMap(shell => ['-o', '+o'].map(flag =>
             [ALLOW, `${shell} ${flag} nounset -c true`] as [string, string])),
-        [ALLOW, 'grep -rn extglob .'],
         [ALLOW, 'grep -rn extglob .cratis'],
         [ALLOW, 'git log --grep extglob'],
     ]);
@@ -3196,7 +3237,7 @@ test('unresolved file operands fail closed without refusing ordinary scoped sear
     assertVerdicts([
         'cd "$(git rev-parse --show-toplevel)" && rg foo', 'popd; rg foo',
         'cd "$D" && rg foo Source', 'pushd $(echo /run); grep -r foo .',
-        '(cd /run); rg foo .', '(pushd /); grep -r foo .',
+        '(cd /run); rg foo .',
         'find Source | (xargs cat)', 'find Source | sh -c "xargs cat"',
         'find /run -name status.txt | (wc -l)',
         'find /run -name status.txt; sh -c "xargs cat"',

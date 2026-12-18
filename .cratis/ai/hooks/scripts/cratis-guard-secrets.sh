@@ -220,7 +220,7 @@ const [available, tool, hidden, follow, ...args] = process.argv.slice(1);
 const separator = args.indexOf('--');
 const filters = args.slice(0, separator);
 const roots = args.slice(separator + 1);
-const rootLimit = 8, depthLimit = 48;
+const rootLimit = 64, depthLimit = 48;
 let remaining = Number(available), incomplete = false;
 const queue = [];
 const rootPaths = new Set();
@@ -268,40 +268,142 @@ function candidate(path) {
 }
 
 // Seed all roots before descending. Missing operands and duplicate roots spend no root slots.
-function seed(root) {
+function seed(root, glob = false) {
     try {
         const physical = realpathSync.native(root);
         const info = statSync(physical);
         const address = join(root);
+        if (info.isFile() && (glob || selected(basename(root), false))) { candidate(root); candidate(physical); }
+        if (!info.isDirectory()) return true;
         const key = address === physical ? physical : `${address}\0${physical}`;
-        if (rootPaths.has(key)) return;
-        if (rootPaths.size === rootLimit) { incomplete = true; return; }
+        if (rootPaths.has(key)) return true;
+        if (rootPaths.size === rootLimit) { incomplete = true; return true; }
         rootPaths.add(key);
         // A traversal-only --exclude-dir never exempts an explicit root operand.
-        if (info.isDirectory()) queue.push({ path: physical, address: address === physical ? '' : address, depth: 0, underHidden: false, parent: undefined });
-        else if (info.isFile() && selected(basename(root), false)) { candidate(root); candidate(physical); }
-    } catch { /* An unresolvable literal operand keeps the existing verdict. */ }
+        queue.push({ path: physical, address: address === physical ? '' : address, depth: 0, underHidden: false, parent: undefined });
+        return true;
+    } catch (error) {
+        if (glob && !['ENOENT', 'ENOTDIR'].includes(error.code)) incomplete = true;
+        return false;
+    }
 }
 
-// Resolve a scoped star (optionally with a literal suffix) to child paths without running a shell.
-function seedChildren(path, suffix) {
-    let directory;
-    let matched = false;
-    try {
-        directory = opendirSync(path);
-        for (let entry; (entry = directory.readSync()) !== null;) {
-            if (remaining === 0 || incomplete) { incomplete = true; return; }
-            remaining--;
-            if (!entry.name.toLowerCase().endsWith(suffix)) continue;
-            matched = true;
-            seed(`${path}/${entry.name}`);
+const asciiClasses = {
+    alnum: /[a-zA-Z0-9]/, alpha: /[a-zA-Z]/, blank: /[ \t]/, cntrl: /[\x00-\x1f\x7f]/,
+    digit: /[0-9]/, graph: /[!-~]/, lower: /[a-z]/, print: /[ -~]/, punct: /[!-/:-@\[-`{-~]/,
+    space: /[ \t\n\r\f\v]/, upper: /[A-Z]/, xdigit: /[a-fA-F0-9]/,
+};
+function bracketMatcher(body) {
+    const negated = body[0] === '!' || body[0] === '^';
+    let rest = negated ? body.slice(1) : body;
+    const members = [];
+    let localeSensitive = false;
+    while (rest) {
+        const posix = /^\[:([a-z]+):\]/.exec(rest);
+        if (posix && Object.hasOwn(asciiClasses, posix[1])) {
+            const pattern = asciiClasses[posix[1]];
+            members.push(c => pattern.test(c));
+            localeSensitive = true;
+            rest = rest.slice(posix[0].length);
+        } else if (rest.startsWith('[')) {
+            if (/^\[[:.=]/.test(rest)) return undefined;
+            members.push(c => c === '[');
+            rest = rest.slice(1);
+        } else {
+            const [from, separator, to] = rest;
+            if (separator === '-' && to !== undefined) {
+                if (from > to || to === '[') return undefined;
+                members.push(c => from <= c && c <= to);
+                localeSensitive = true;
+                rest = rest.slice(from.length + 1 + to.length);
+            } else {
+                members.push(c => c === from);
+                rest = rest.slice(from.length);
+            }
         }
-    } catch { incomplete = true; }
-    finally { directory?.closeSync(); }
-    if (!matched) incomplete = true;
+    }
+    if (!members.length) return undefined;
+    return c => (localeSensitive && c.codePointAt(0) > 127) || members.some(member => member(c)) !== negated;
 }
-for (let i = 0; i < roots.length && !incomplete; i += 2) {
-    if (roots[i].startsWith('children')) seedChildren(roots[i + 1], roots[i].slice('children'.length).toLowerCase());
+// Only the shell parser's unquoted glob markers are special; literal metacharacters stay literal.
+function compileSegment(segment) {
+    const atoms = [];
+    for (let i = 0; i < segment.length;) {
+        const c = String.fromCodePoint(segment.codePointAt(i));
+        if (c === '\x04') atoms.push(null);
+        else if (c === '\x05') atoms.push(true);
+        else if (c === '\x06') {
+            const end = segment.indexOf('\x07', i + 1);
+            if (end < 0) return undefined;
+            const match = bracketMatcher(segment.slice(i + 1, end));
+            if (!match) return undefined;
+            atoms.push(match);
+            i = end + 1;
+            continue;
+        } else atoms.push(c);
+        i += c.length;
+    }
+    if (atoms.length > 256) return undefined;
+    return name => {
+        if (name.startsWith('.') && atoms[0] !== '.') return false;
+        const chars = Array.from(name);
+        let n = 0, p = 0, star = -1, retry = 0;
+        while (n < chars.length) {
+            const atom = atoms[p];
+            if (atom === null) { star = p++; retry = n; }
+            else if (atom === true || atom === chars[n] || (typeof atom === 'function' && atom(chars[n]))) { p++; n++; }
+            else if (star !== -1) { p = star + 1; n = ++retry; }
+            else return false;
+        }
+        while (atoms[p] === null) p++;
+        return p === atoms.length;
+    };
+}
+function readGlobSegment(dir, match, accept) {
+    let directory;
+    try {
+        directory = opendirSync(dir || '/');
+        // Older Bash versions can include these entries when the leading dot is explicit.
+        for (const name of ['.', '..']) if (match(name)) accept(name);
+        for (let entry; !incomplete && (entry = directory.readSync()) !== null;) {
+            if (remaining === 0) { incomplete = true; return; }
+            remaining--;
+            if (match(entry.name)) accept(entry.name);
+        }
+    } catch (error) {
+        if (!['ENOENT', 'ENOTDIR'].includes(error.code)) incomplete = true;
+    } finally { directory?.closeSync(); }
+}
+function seedGlob(pattern, literal, bareStart) {
+    const bareParent = bareStart ? bareStart.replace(/\/+$/, '') : null;
+    const segments = pattern.slice(1).split('/');
+    const matchers = new Map();
+    for (const [i, segment] of segments.entries()) {
+        if (!/[\x04-\x07]/.test(segment)) continue;
+        const match = compileSegment(segment);
+        if (!match) { incomplete = true; return; }
+        matchers.set(i, match);
+    }
+    const pending = [{ path: '', index: 0 }];
+    let matched = false;
+    for (let item; !incomplete && (item = pending.pop());) {
+        let { path, index } = item;
+        while (index < segments.length && !matchers.has(index)) path += '/' + segments[index++];
+        if (index === segments.length) {
+            // A literal suffix after the last wildcard need not exist in every matched directory.
+            if (seed(path, true)) matched = true;
+            continue;
+        }
+        readGlobSegment(path, matchers.get(index), name => {
+            if (name.startsWith('-') && path.replace(/\/+$/, '') === bareParent) { incomplete = true; return; }
+            pending.push({ path: `${path}/${name}`, index: index + 1 });
+        });
+    }
+    // Bash's default unmatched glob remains a literal operand.
+    if (!matched && !incomplete) seed(literal, true);
+}
+for (let i = 0; i < roots.length && !incomplete; i += 4) {
+    if (roots[i] === 'glob') seedGlob(roots[i + 1], roots[i + 2], roots[i + 3]);
     else seed(roots[i + 1]);
 }
 
@@ -369,7 +471,7 @@ fi
 
 # Never infer a missing hook cwd for filesystem-dependent glob decisions.
 glob_shell_safe=1
-if [[ -n "${BASH_ENV+x}" || -n "${ENV+x}" || -n "${GLOBIGNORE+x}" ]] || shopt -q dotglob || shopt -q nocaseglob; then glob_shell_safe=0; fi
+if [[ -n "${BASH_ENV+x}" || -n "${ENV+x}" || -n "${GLOBIGNORE+x}" ]] || shopt -q dotglob || shopt -q nocaseglob || shopt -q nullglob; then glob_shell_safe=0; fi
 # Keep the heredoc outside the command substitution for Bash 3.2.
 run_parser() {
     # The parser exceeds Linux's per-argument limit. Feed its source on a separate descriptor.
@@ -1898,7 +2000,7 @@ function credential_store_path(path) {
 function scanned_token_metadata(l, b) {
     return b ~ /\.(sh|[cm]ts|[cm]?[jt]s\.map)$/ ||
         (l ~ /(^|\/)\.yarn\/cache\// && b ~ /\.(zip|tgz)$/) ||
-        l ~ /\/node_modules\/@earendil-works\/pi-ai\/dist\/providers\/data\/(qwen|xiaomi)-token-plan(-[a-z]+)?\.json$/
+        (l ~ /\/node_modules\// && b ~ /(^|[._-])token-plan(-[a-z]+)?\.json$/)
 }
 function sensitive_path(w, non_token_file, scanned,    l, b, mount, normalized, k) {
     l = tolower(w); b = l; sub(/.*\//, "", b)
@@ -2901,23 +3003,41 @@ function bulk_roots(A, s, n, b,    k, j, w, m, dir, ended, enabled, target, skip
     if (pipe_input && (b == "cpio" || stdin_list)) read_pending_find()
     return nr
 }
-# Return literal operands, a scoped simple glob for bounded expansion, or an unresolved marker.
-function search_tree_root(w, m, dir,    kind, pos, parent) {
-    if (w == "-" || w == "") return ""
-    kind = "literal"
-    if (expands(w, m)) {
-        pos = match(w, /\/\*(\.[[:alnum:]_-]+)*$/)
-        parent = substr(w, 1, pos - 1)
-        if (pos == 0 || tolower(substr(m, pos + 1, 1)) != "u" ||
-            parent !~ /[^\/.]/ || expands(parent, substr(m, 1, length(parent)))) return "?"
-        kind = "children" substr(w, pos + 2); w = parent
+# Preserve quoted bytes; only simple unquoted pathname patterns are expanded by the scanner.
+function search_glob(w, m,    i, c, mk, j, body, pattern) {
+    for (i = 1; i <= length(w); i++) {
+        c = substr(w, i, 1); mk = tolower(substr(m, i, 1))
+        if (mk == "c" || (c == "$" && mk != "l")) return ""
+        if (mk != "u") { pattern = pattern c; continue }
+        if (c ~ /[{}()]/ || glob_negation(w, i)) return ""
+        if (c == "*") {
+            if (pattern ~ /\004$/) return ""
+            pattern = pattern "\004"
+        } else if (c == "?") pattern = pattern "\005"
+        else if (c == "[") {
+            j = bracket_end(w, i)
+            if (!j) return ""
+            body = substr(w, i + 1, j - i - 1)
+            if (body ~ /[\/$]/ || tolower(substr(m, i, j - i + 1)) ~ /[^u]/) return ""
+            pattern = pattern "\006" body "\007"; i = j
+        } else pattern = pattern c
     }
+    return pattern
+}
+function search_tree_root(w, m, dir,    prefix, bare, pattern) {
+    if (w == "-" || w == "") return ""
     if (w ~ /^~/ && tolower(substr(m, 1, 1)) == "u") {
         if (w !~ /^~(\/|$)/ || ENVIRON["HOME"] !~ /^\//) return "?"
-        w = ENVIRON["HOME"] substr(w, 2)
+        prefix = ENVIRON["HOME"]; w = substr(w, 2); m = substr(m, 2)
+    } else if (w !~ /^\//) {
+        if (ENVIRON["GS_CWD"] !~ /^\//) return expands(w, m) ? "?" : ""
+        bare = dir; prefix = dir "/"
     }
-    if (w !~ /^\// && ENVIRON["GS_CWD"] !~ /^\//) return kind == "literal" ? "" : "?"
-    return " " kind " " shell_quote(w ~ /^\// ? w : dir "/" w)
+    if (!expands(w, m)) return " literal " shell_quote(prefix w) " '' ''"
+    if (ENVIRON["GS_GLOB_SAFE"] != "1" || (prefix w) ~ /[\001-\007]/) return "?"
+    pattern = search_glob(w, m)
+    if (pattern == "") return "?"
+    return " glob " shell_quote(prefix pattern) " " shell_quote(prefix w) " " shell_quote(bare)
 }
 function incomplete_search() { return " recursive search could not be checked within the directory scan limits" }
 function probe_search_trees(b, hidden, follow, filters, roots,    cmd, line, found, clean, status) {
@@ -2971,8 +3091,11 @@ function check_search_trees(A, s, n, b, roots, mounted, unresolved,    k, key, v
     if (mounted || names_only || (b ~ /^(rg|ag)$/ && !hidden && !unignored && !positive && !follow)) return
     result = unresolved ? incomplete_search() : probe_search_trees(b, hidden ? 1 : 0, follow ? 1 : 0, filters, roots)
     if (result != "") report(b result, "use plain rg (skips hidden and ignored files), or for grep add --exclude or --exclude-dir for the credential files")
+    # A resolved pathname glob does not need the older probe. Preserve its conservative check for follow modes.
+    BULK_SCAN = !follow && !unresolved && roots != ""
 }
 function check_bulk_roots(A, s, n, b,    k, d, mounted, unresolved, roots, root) {
+    BULK_SCAN = 0
     for (d = 1; d <= ncd; d++) {
         effective_dir = cwd_at(d)
         bulk_roots(A, s, n, b)
@@ -3028,6 +3151,7 @@ function reader(A, s, n,    b, k, w, mode, havepat, need, afterdd, kind, valued,
             continue
         }
         if (need) { need = 0; continue }
+        if (BULK_SCAN && (k in ROPER) && expands(w, mask_of(A, k))) continue
         report_operand(A, k, b, filenames)
     }
 }
