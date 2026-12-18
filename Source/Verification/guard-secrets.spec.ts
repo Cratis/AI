@@ -152,12 +152,13 @@ test('interpreter preload prefixes are refused on matching interpreter commands'
         ...nodeOptions.map(options => `NODE_OPTIONS="${options}" node -e 'console.log(1)'`),
         "PERL5OPT=-MFixture perl -e 'print 1'", "RUBYOPT=-r./fixture.rb ruby -e 'p 1'",
         'PYTHONSTARTUP=./fixture.py python3', "PYTHONPATH=./fixtures python3 -c 'print(1)'",
-        "PERL5LIB=./lib perl -e 'print 1'", "RUBYLIB=./lib ruby -e 'p 1'",
+        "PERL5LIB=./lib perl -e 'print 1'", "PERLLIB=./lib perl -e 'print 1'", "RUBYLIB=./lib ruby -e 'p 1'",
         "PYTHONUSERBASE=./lib python3 -c 'print(1)'", "PYTHONHOME=./lib python3 -c 'print(1)'",
     ];
     const calls = [
         ...preloads.flatMap(command => [command, `env ${command}`]),
-        ...['export', 'declare -x', 'typeset -x'].map(command => `${command} NODE_OPTIONS=-r./fixture.cjs; node -e '1'`),
+        ...['export', 'declare -x', 'typeset -x', 'declare', 'readonly', 'local']
+            .map(command => `${command} NODE_OPTIONS=-r./fixture.cjs; node -e 1`),
         "NODE_OPTIONS=-r./fixture.cjs; export NODE_OPTIONS; node -e '1'",
         "X='-r ./fixture.cjs'; NODE_OPTIONS=$X node -e '1'", "env NODE_OPTIONS=$X node -e '1'",
     ];
@@ -166,6 +167,7 @@ test('interpreter preload prefixes are refused on matching interpreter commands'
         [ALLOW, 'NODE_OPTIONS=--max-old-space-size=4096 yarn build'],
         [ALLOW, 'export NODE_OPTIONS=--max-old-space-size=4096; yarn build'],
         [ALLOW, "export NODE_OPTIONS=--max-old-space-size=4096; node -e '1'"],
+        [ALLOW, 'NODE_OPTIONS=--max-old-space-size=4096 node -e 1'],
         [ALLOW, "NODE_PATH=./lib node -e '1'"],
         [ALLOW, "env NODE_OPTIONS=--max-old-space-size=4096 node -e 'console.log(1)'"],
         [ALLOW, "env PERL5OPT=-MFixture ruby -e 'p 1'"],
@@ -177,8 +179,11 @@ test('interpreter preload prefixes are refused on matching interpreter commands'
 test('recursive searches refuse reachable credential files and preserve excluded and clean searches', t => {
     const root = exemptionFixture(t);
     const cwd = join(root, 'search');
-    for (const dir of ['somedir/nested', 'Source/Foo', 'visible']) mkdirSync(join(cwd, dir), { recursive: true });
-    for (const path of ['.env', 'somedir/nested/.env', 'somedir/notes.md', 'Source/Foo/.env', 'visible/id_rsa', 'visible/.gitignore']) {
+    for (const dir of ['somedir/nested', 'Source/Foo', 'visible', 'tk', 'gh', 'hid']) mkdirSync(join(cwd, dir), { recursive: true });
+    for (const path of [
+        '.env', 'somedir/nested/.env', 'somedir/notes.md', 'Source/Foo/.env', 'visible/id_rsa', 'visible/.gitignore',
+        'tk/token.json', 'gh/github_token', 'hid/.env',
+    ]) {
         writeFileSync(join(cwd, path), path.endsWith('.gitignore') ? 'id_rsa\n' : '');
     }
     const blocked = [
@@ -193,6 +198,7 @@ test('recursive searches refuse reachable credential files and preserve excluded
         ...['--no-index', '--untracked'].map(flag => `git grep ${flag} -e needle -- Source`),
         'git -C Source grep --no-index needle', 'grep -r --exclude-dir=Source needle ./Source/',
         'grep -r -e needle a b c d e f g h .',
+        'grep -r x tk', 'grep -r x gh', 'ag -f -u x hid', 'ag -fu x hid',
     ];
     for (const command of blocked) {
         const { code, stderr } = runGuard(command, {}, cwd);
@@ -209,7 +215,7 @@ test('recursive searches refuse reachable credential files and preserve excluded
     ], {}, { cwd });
 
     const clean = join(root, 'clean');
-    mkdirSync(join(clean, 'Source'), { recursive: true });
+    mkdirSync(join(clean, 'Source/Foo'), { recursive: true });
     mkdirSync(join(clean, '.yarn/cache'), { recursive: true });
     for (const path of ['Source/MetricSet.cs', '.yarn/cache/js-tokens-npm-1.zip', '.yarn/cache/@aws-sdk-credential-provider-example.zip']) {
         writeFileSync(join(clean, path), '');
@@ -219,8 +225,23 @@ test('recursive searches refuse reachable credential files and preserve excluded
     assertVerdicts([
         [ALLOW, 'grep -rn foo Source'], [ALLOW, 'grep -rn foo .'], [ALLOW, 'rg foo'], [ALLOW, 'rg foo .'],
         [ALLOW, 'git grep -n x -- Source/MetricSet.cs'], [ALLOW, 'git grep --no-index foo -- Source'],
-        [ALLOW, 'ag -a foo Source'],
+        [ALLOW, 'ag -a foo Source'], [ALLOW, 'ag -f -u x Source'],
+        [ALLOW, 'grep -rn foo .yarn'], [ALLOW, "grep -rn x --exclude='*.md' Source/Foo"], [ALLOW, 'git grep foo'],
     ], {}, { cwd: clean });
+    writeFileSync(join(clean, '.yarn/cache/token.json'), '');
+    assertVerdicts([[BLOCK, 'grep -rn foo .yarn']], {}, { cwd: clean });
+});
+
+test('recursive grep refuses roots it cannot resolve without shell expansion', t => {
+    const cwd = exemptionFixture(t);
+    for (const dir of ['en', 'ok', 'e?']) mkdirSync(join(cwd, dir));
+    writeFileSync(join(cwd, 'en/.env'), '');
+    for (const command of ['grep -r x e?', 'D=en; grep -r x $D', 'grep -r x {en,ok}']) {
+        const { code, stderr } = runGuard(command, {}, cwd);
+        assert.equal(code, 2, command);
+        assert.ok(stderr.includes('could not be checked') && stderr.includes('plain rg'), command);
+    }
+    assertVerdicts([[ALLOW, "grep -r x 'e?'"], [ALLOW, 'rg foo'], [ALLOW, 'git grep foo']], {}, { cwd });
 });
 
 test('recursive search requires a clean result within its entry, depth and root limits', t => {
@@ -3170,10 +3191,10 @@ test('unresolved file operands fail closed without refusing ordinary scoped sear
     assertVerdicts([
         'grep -rn foo $(git ls-files)', 'rg foo "$DIR"',
         'for d in Source Documentation; do rg foo $d; done',
-        'grep -r x "$(echo /)"', 'rg foo `echo /`', 'tar -cf - -C "$D" ordinary',
+        'grep -r x "$(echo /)"', 'P=/; grep -r x $P', 'rg foo `echo /`', 'tar -cf - -C "$D" ordinary',
     ].map(command => [BLOCK, command]));
     assertVerdicts([
-        'cd "$(git rev-parse --show-toplevel)" && rg foo', 'popd; rg foo', 'P=/; grep -r x $P',
+        'cd "$(git rev-parse --show-toplevel)" && rg foo', 'popd; rg foo',
         'cd "$D" && rg foo Source', 'pushd $(echo /run); grep -r foo .',
         '(cd /run); rg foo .', '(pushd /); grep -r foo .',
         'find Source | (xargs cat)', 'find Source | sh -c "xargs cat"',
