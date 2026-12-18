@@ -212,6 +212,91 @@ try {
 }
 TOKEN_DIRECTORY
 
+# Names only. Send candidates to the parser's existing path classifier; do not run grep or rg.
+IFS= read -r -d '' search_tree_program <<'SEARCH_TREE' || true
+const { opendirSync, realpathSync, statSync } = require('node:fs');
+const { basename, join } = require('node:path');
+const [available, tool, hidden, follow, root, ...filters] = process.argv.slice(1);
+let remaining = Number(available);
+const directories = new Set();
+
+// Portable basename subset: a filter we cannot model must not prove exclusion.
+function matches(name, glob) {
+    let n = 0, p = 0, star = -1, retry = 0;
+    while (n < name.length) {
+        if (glob[p] === '*') { star = p++; retry = n; }
+        else if (glob[p] === '?' || glob[p] === name[n]) { p++; n++; }
+        else if (star !== -1) { p = star + 1; n = ++retry; }
+        else return false;
+    }
+    while (glob[p] === '*') p++;
+    return p === glob.length;
+}
+
+const rules = filters.map(filter => {
+    const eq = filter.indexOf('=');
+    const insensitive = filter.startsWith('iinclude=') || filter.startsWith('iexclude=');
+    const kind = filter.slice(insensitive ? 1 : 0, eq);
+    const glob = filter.slice(eq + 1);
+    const supported = /^[a-zA-Z0-9._*?-]{1,128}$/.test(glob);
+    return { kind, match: supported ? name => matches(insensitive ? name.toLowerCase() : name, insensitive ? glob.toLowerCase() : glob) : () => kind === 'include' };
+});
+const omitDirectory = name => rules.some(rule => rule.kind === 'directory' && rule.match(name));
+const fileRules = rules.filter(rule => rule.kind !== 'directory');
+const positive = fileRules.some(rule => rule.kind === 'include');
+function selected(name, underHidden) {
+    let include = tool === 'rg' ? !positive : fileRules[0]?.kind !== 'include';
+    let explicit = false;
+    for (const rule of fileRules) {
+        if (!rule.match(name)) continue;
+        include = rule.kind === 'include';
+        explicit = include;
+    }
+    return include && (tool !== 'rg' || hidden === '1' || !underHidden || explicit);
+}
+
+// Preserve the basename and path boundaries in the line protocol, never interpreting a name as code.
+function candidate(path) { console.log('/' + path.slice(1).replace(/[\x00-\x1f\x7f]/g, '|')); }
+function walk(path, physical, depth, underHidden) {
+    if (depth > 32 || remaining <= 0 || directories.has(physical)) return;
+    directories.add(physical);
+    let directory;
+    try {
+        directory = opendirSync(path);
+        for (let entry; remaining > 0 && (entry = directory.readSync()) !== null;) {
+            remaining--;
+            const name = entry.name;
+            const child = join(path, name);
+            const childHidden = underHidden || name.startsWith('.');
+            if (tool === 'rg' && hidden !== '1' && childHidden && !positive) continue;
+            try {
+                if (entry.isSymbolicLink() && follow !== '1') continue;
+                const target = entry.isSymbolicLink() ? realpathSync(child) : join(physical, name);
+                const info = entry.isSymbolicLink() ? statSync(target) : entry;
+                if (info.isDirectory()) {
+                    if ((tool !== 'rg' || name !== '.git') && !omitDirectory(name)) walk(child, target, depth + 1, childHidden);
+                } else if (info.isFile() && selected(name, childHidden)) {
+                    candidate(child);
+                    if (target !== child) candidate(target);
+                }
+            } catch { /* A missing or inaccessible entry contributes no finding. */ }
+        }
+    } catch { /* An unresolved tree keeps the existing verdict. */ }
+    finally {
+        directory?.closeSync();
+        directories.delete(physical);
+    }
+}
+
+try {
+    const physical = realpathSync(root);
+    const info = statSync(physical);
+    if (info.isDirectory() && !omitDirectory(basename(root))) walk(root, physical, 0, false);
+    else if (info.isFile() && selected(basename(root), false)) candidate(physical);
+} catch { /* The operand is not a resolvable tree. */ }
+console.log(remaining);
+SEARCH_TREE
+
 # Without a supplied working directory there are no literal links to resolve. Keep the cheap textual
 # pre-filter, but always parse bulk-reader families: even a root operand can cover mounted secrets.
 command_cwd="$(jq -r '.cwd // empty' <<<"$input")" || parser_failed
@@ -237,7 +322,7 @@ if [[ -n "${BASH_ENV+x}" || -n "${ENV+x}" || -n "${GLOBIGNORE+x}" ]] || shopt -q
 # Keep the heredoc outside the command substitution for Bash 3.2.
 run_parser() {
     # The parser exceeds Linux's per-argument limit. Feed its source on a separate descriptor.
-    GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_TOKEN_DIRECTORY_PROGRAM="$token_directory_program" \
+    GS_LINK_PROGRAM="$link_program" GS_COPY_GLOB_PROGRAM="$copy_glob_program" GS_TOKEN_DIRECTORY_PROGRAM="$token_directory_program" GS_SEARCH_TREE_PROGRAM="$search_tree_program" \
         GS_COMMAND="$command_text" GS_CWD="$command_cwd" GS_CWD_FALLBACK="${command_cwd:-$PWD}" GS_GLOB_SAFE="$glob_shell_safe" \
         GS_EXEMPTION_PATHS="${1:-}" \
         LC_ALL=C awk -f /dev/fd/3 </dev/null 3<<'AWK'
@@ -606,6 +691,9 @@ function literal_word(w, m,    k, c, mk) {
 }
 # RP records only exempt regex text. Other option values are skipped while locating the pattern, not while scanning stems.
 # With any -e or -f there is no implicit pattern operand. Attached patterns exempt only their suffix.
+function search_exclusion(b, key, value) {
+    return b == "rg" ? key ~ /^--(glob|iglob)$/ && value ~ /^!./ : b ~ /^(grep|egrep|fgrep)$/ && key ~ /^--exclude(-dir)?$/
+}
 function regex_flag(w) {
     return w ~ /^--(ignore-case|no-ignore-case|word-regexp|line-regexp|fixed-strings|basic-regexp|extended-regexp|perl-regexp|invert-match|line-number|no-line-number|count|files-with-matches|files-without-match|only-matching|quiet|silent|text|binary|no-messages|with-filename|no-filename|heading|no-heading|no-ignore|hidden|no-hidden|recursive|help|version|color|colour)$/
 }
@@ -615,8 +703,8 @@ function regex_value(w) {
 function regex_short_flag(b, c) {
     return c ~ /^[EFGPivwxcnNlLoqsaHIhVzuUSyZ0]$/ || (c ~ /^[rRT]$/ && b != "rg")
 }
-function regex_slots(A, s, n,    b, k, j, w, c, explicit, ended, attached, uncertain) {
-    delete RP; delete ROPER; regex_input = 0
+function regex_slots(A, s, n,    b, k, j, w, c, explicit, ended, attached, uncertain, key, eq) {
+    delete RP; delete ROPER; delete RKEY; delete RINDEX; delete ROFF; regex_input = 0; regex_short = ""
     b = base(A[s])
     if (A[s] == "git" && A[s + 1] == "grep") { s++; b = "grep" }
     if (b !~ /^(grep|egrep|fgrep|rg|ag)$/) return
@@ -629,21 +717,34 @@ function regex_slots(A, s, n,    b, k, j, w, c, explicit, ended, attached, uncer
         }
         if (!ended && w == "--") { ended = 1; continue }
         if (!ended && w ~ /^--/) {
+            eq = index(w, "="); key = eq ? substr(w, 1, eq - 1) : w
+            RKEY[k] = key
             if (w ~ /^--(regexp|file)(=|$)/) explicit = 1
-            if (w ~ /^--regexp=/) RP[k] = index(w, "=")
+            if (w ~ /^--regexp=/) RP[k] = eq
             else if (w == "--regexp") RP[++k] = -1
-            else if (w !~ /=/ && regex_value(w)) k++
+            else if (eq) {
+                RINDEX[k] = k; ROFF[k] = eq
+                if (search_exclusion(b, key, substr(w, eq + 1))) RP[k] = eq
+            } else if (regex_value(w)) {
+                RINDEX[k] = k + 1; k++
+                if (search_exclusion(b, key, A[k])) RP[k] = -1
+            }
             continue
         }
         if (!ended && w ~ /^-./) {
             for (j = 2; j <= length(w); j++) {
                 c = substr(w, j, 1)
                 if (c == "e" || c == "f") explicit = 1
-                if (!regex_short_flag(b, c)) {
-                    if (!index("efgGtTmABCjdrD", c)) uncertain = 1
+                if (regex_short_flag(b, c)) regex_short = regex_short c
+                else {
+                    if (!index("efgGtTmABCjdDrME", c)) uncertain = 1
                     attached = (j < length(w))
                     if (c == "e") { if (attached) RP[k] = j; else RP[++k] = -1 }
-                    else if (!attached) k++
+                    else if (b == "rg" && c == "g") {
+                        RKEY[k] = "--glob"; RINDEX[k] = attached ? k : k + 1; ROFF[k] = attached ? j : 0
+                        if (substr(A[RINDEX[k]], ROFF[k] + 1) ~ /^!./) RP[RINDEX[k]] = attached ? j : -1
+                        if (!attached) k++
+                    } else if (!attached) k++
                     break
                 }
             }
@@ -2644,7 +2745,9 @@ function clear_pipeline() {
     delete PF_ROOT; delete PF_MASK; delete PF_DIR; npf = 0
 }
 function report_mount_read(w, m, dir, b) {
-    if (mount_ancestor(w, m, dir)) report(b " recursively reads an ancestor of mounted secrets", "name only non-credential source files or an unrelated directory")
+    if (!mount_ancestor(w, m, dir)) return 0
+    report(b " recursively reads an ancestor of mounted secrets", "name only non-credential source files or an unrelated directory")
+    return 1
 }
 function read_pending_find(    k) {
     for (k = 1; k <= npf; k++) report_mount_read(PF_ROOT[k], PF_MASK[k], PF_DIR[k], "find")
@@ -2721,15 +2824,72 @@ function bulk_roots(A, s, n, b,    k, j, w, m, dir, ended, enabled, target, skip
     if (pipe_input && (b == "cpio" || stdin_list)) read_pending_find()
     return nr
 }
-function check_bulk_roots(A, s, n, b,    k, d) {
+# Only explicit, literal search roots and filters may inform this positive check.
+function search_tree_root(w, m, dir,    path) {
+    if (w == "-" || w == "" || expands(w, m)) return ""
+    if (w ~ /^~\// && substr(m, 1, 1) == "u" && ENVIRON["HOME"] ~ /^\//) w = ENVIRON["HOME"] substr(w, 2)
+    if (w !~ /^\// && ENVIRON["GS_CWD"] !~ /^\//) return ""
+    return w ~ /^\// ? w : dir "/" w
+}
+function probe_search_tree(b, hidden, follow, filters, root,    cmd, line, found, remaining) {
+    if (root == "" || search_entries <= 0 || search_walks >= 8) return 0
+    search_walks++
+    cmd = "NODE_OPTIONS= NODE_PATH= node -e " shell_quote(ENVIRON["GS_SEARCH_TREE_PROGRAM"]) " -- " \
+        search_entries " " b " " hidden " " follow " " shell_quote(root) filters " 2>/dev/null"
+    while ((cmd | getline line) > 0) {
+        if (line ~ /^[0-9]+$/ && line + 0 <= search_entries) { remaining = line + 0; continue }
+        if (!found && line ~ /^\// && sensitive_path(line) != "") found = 1
+    }
+    close(cmd)
+    search_entries = remaining
+    return found
+}
+function check_search_trees(A, s, n, b, enabled, mounted,    k, key, value, m, filters, hidden, follow, unignored, loose, positive, seen_path, path, names_only) {
+    if (b != "rg" && (b !~ /^(grep|egrep|fgrep)$/ || !enabled)) return
+    hidden = 0; follow = 0; unignored = 0
+    if (b == "rg") {
+        loose = gsub(/u/, "&", regex_short)
+        hidden = (loose >= 2); unignored = (loose >= 1); follow = (regex_short ~ /L/)
+    } else follow = (regex_short ~ /R/)
+    for (k = s + 1; k <= n; k++) {
+        if (!(k in RKEY)) continue
+        key = RKEY[k]; value = substr(A[RINDEX[k]], ROFF[k] + 1); m = substr(mask_of(A, RINDEX[k]), ROFF[k] + 1)
+        if (b == "rg") {
+            if (key ~ /^--pre(-glob)?$/) report("rg preprocessor options can run code on files before searching them", "use rg without --pre or --pre-glob")
+            if (key == "--files") names_only = 1
+            if (key == "--hidden") hidden = 1
+            if (key ~ /^--no-ignore($|-)/ && key != "--no-ignore-case") unignored = 1
+            if (key == "--follow") follow = 1
+            if (key !~ /^--(glob|iglob)$/) continue
+        } else {
+            if (key == "--dereference-recursive") follow = 1
+            if (key !~ /^--(include|exclude|exclude-dir)$/) continue
+        }
+        if (expands(value, m)) continue
+        if (b == "rg") {
+            if (substr(value, 1, 1) == "!") filters = filters " " shell_quote((key == "--iglob" ? "iexclude=" : "exclude=") substr(value, 2))
+            else { positive = 1; filters = filters " " shell_quote((key == "--iglob" ? "iinclude=" : "include=") value) }
+        } else filters = filters " " shell_quote((key == "--exclude-dir" ? "directory" : substr(key, 3)) "=" value)
+    }
+    if (mounted || names_only || (b == "rg" && !hidden && !unignored && !positive && !follow)) return
+    for (k = s + 1; k <= n; k++) if (k in ROPER) {
+        seen_path = 1; path = search_tree_root(A[k], mask_of(A, k), effective_dir)
+        if (probe_search_tree(b, hidden, follow, filters, path)) break
+    }
+    if (k > n && !seen_path && !(b == "rg" && (pipe_input || nrt || regex_input)))
+        if (probe_search_tree(b, hidden, follow, filters, search_tree_root(".", "u", effective_dir))) k = 0
+    if (k <= n) report(b " recursively searches a tree containing credential files", "use plain rg (skips hidden and ignored files), or for grep add --exclude or --exclude-dir for the credential files")
+}
+function check_bulk_roots(A, s, n, b,    k, d, mounted) {
     for (d = 1; d <= ncd; d++) {
-        effective_dir = cwd_at(d)
+        effective_dir = cwd_at(d); mounted = 0
         bulk_roots(A, s, n, b)
         for (k = 1; k <= nr; k++) {
             if (ROOT[k] == "-") continue
             if (bulk_find) { PF_ROOT[++npf] = ROOT[k]; PF_MASK[npf] = ROOT_MASK[k]; PF_DIR[npf] = ROOT_DIR[k] }
-            if (bulk_reads) report_mount_read(ROOT[k], ROOT_MASK[k], ROOT_DIR[k], b)
+            if (bulk_reads && report_mount_read(ROOT[k], ROOT_MASK[k], ROOT_DIR[k], b)) mounted = 1
         }
+        check_search_trees(A, s, n, b, nr > 0, mounted)
     }
     effective_dir = CWD[1]
 }
@@ -3168,6 +3328,7 @@ BEGIN {
         delete CWD; ncd = 1; nwrap = 0; CWD[1] = ENVIRON["GS_CWD_FALLBACK"]; effective_dir = CWD[1]
         delete LINK_DIR; delete LINK_SEEN; nlink_dir = 0; nlink_wrap = 0
         delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; link_physical = 0; cdpath_set = CMD ~ /CDPATH=/ || CMD ~ /(export|declare|typeset|readonly|local|read|printf[ \t]+-v)[^;&|\n]*CDPATH/; add_link_possible(CWD[1])
+        search_entries = 5000; search_walks = 0
         nheredoc = 0; hd_shell = 0; hd_interp = 0; INLINE = 0; INLINE_HIT = interpreter_hit(CMD) != ""; commands = 0; complex = 0; simple_ok = 1; TAINT = ""
         enqueue(CMD)
         while (qi < queued) { qi++; tokenize(queue[qi]) }

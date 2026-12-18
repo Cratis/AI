@@ -155,6 +155,62 @@ test('interpreter preload prefixes are refused on matching interpreter commands'
     assertVerdicts([[BLOCK, 'PYTHONSTARTUP=./fixture.py python3']], {}, { cwd: '' });
 });
 
+test('recursive searches refuse reachable credential files and preserve excluded and clean searches', t => {
+    const root = exemptionFixture(t);
+    const cwd = join(root, 'search');
+    for (const dir of ['somedir/nested', 'Source/Foo', 'visible']) mkdirSync(join(cwd, dir), { recursive: true });
+    for (const path of ['.env', 'somedir/nested/.env', 'somedir/notes.md', 'Source/Foo/.env', 'visible/id_rsa', 'visible/.gitignore']) {
+        writeFileSync(join(cwd, path), path.endsWith('.gitignore') ? 'id_rsa\n' : '');
+    }
+    const blocked = [
+        'grep -r needle', 'grep -r needle .', 'grep -R needle somedir', 'grep --recursive needle somedir',
+        'grep -r . somedir', "grep -r '' somedir", "grep -rn x --exclude='*.md' Source/Foo",
+        'rg -uu needle somedir', 'rg -uuu needle somedir', 'rg --hidden needle somedir',
+        'rg --no-ignore needle visible', 'rg -u needle visible', 'rg -u --hidden needle somedir',
+    ];
+    for (const command of blocked) {
+        const { code, stderr } = runGuard(command, {}, cwd);
+        assert.equal(code, 2, command);
+        assert.ok(stderr.includes('rg') && stderr.includes('--exclude') && stderr.includes('--exclude-dir'), command);
+    }
+    assertVerdicts([
+        [ALLOW, 'rg needle'], [ALLOW, 'rg needle .'], [ALLOW, 'rg needle somedir'], [ALLOW, 'rg -u needle somedir'],
+        [ALLOW, "rg --hidden --glob '!.env' needle somedir"], [ALLOW, "grep -r needle --exclude '.env' somedir"],
+        [ALLOW, "grep -r needle --exclude='.*' somedir"], [ALLOW, 'grep -r needle --exclude-dir=nested somedir'],
+        [ALLOW, "grep -r needle --include='*.md' somedir"], [ALLOW, 'grep -r needle missing'],
+        [ALLOW, 'rg --hidden needle missing'],
+    ], {}, { cwd });
+
+    const clean = join(root, 'clean');
+    mkdirSync(join(clean, 'Source'), { recursive: true });
+    writeFileSync(join(clean, 'Source/MetricSet.cs'), '');
+    assert.equal(spawnSync('git', ['init', '-q', clean]).status, 0);
+    assert.equal(spawnSync('git', ['-C', clean, 'add', '--', 'Source/MetricSet.cs']).status, 0);
+    assertVerdicts([
+        [ALLOW, 'grep -rn foo Source'], [ALLOW, 'grep -rn foo .'], [ALLOW, 'rg foo'], [ALLOW, 'rg foo .'],
+        [ALLOW, 'git grep -n x -- Source/MetricSet.cs'],
+    ], {}, { cwd: clean });
+});
+
+test('an incomplete directory scan reports only credentials found within the depth budget', t => {
+    const cwd = exemptionFixture(t);
+    const deep = join(cwd, 'outer', ...Array<string>(33).fill('child'));
+    mkdirSync(deep, { recursive: true });
+    writeFileSync(join(deep, '.env'), '');
+    assertVerdicts([[ALLOW, 'grep -r needle outer']], {}, { cwd });
+    writeFileSync(join(cwd, 'outer/.env'), '');
+    assertVerdicts([[BLOCK, 'grep -r needle outer']], {}, { cwd });
+});
+
+test('ripgrep preprocessor options are refused independently of the directory contents', t => {
+    const cwd = exemptionFixture(t);
+    assertVerdicts([
+        [BLOCK, 'rg --pre helper needle .'], [BLOCK, 'rg --pre=helper needle .'],
+        [BLOCK, "rg --pre-glob '*.md' --pre helper needle ."], [BLOCK, "rg --pre-glob='*.md' needle ."],
+        [ALLOW, "rg -e '--pre=helper' Source"],
+    ], {}, { cwd });
+});
+
 test('Git grep checks credential paths in initialized submodules', t => {
     const cwd = exemptionFixture(t);
     const origin = join(cwd, 'submodule-origin');

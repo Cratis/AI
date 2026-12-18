@@ -567,9 +567,20 @@ safe. Use an anchored operand such as `./?x` instead. A pattern whose first char
 than `-` (such as the zsh group `.(e)nv`) is anchored; one ending in `)` (a zsh glob qualifier), or combining a group with a brace expansion, is not. The exception does not extend to `file`, `du`, `wc`,
 `readlink` or `realpath`; their existing protected-reference checks remain in effect.
 
-Remaining redesign (a command-shape allowlist per tool family, argument-file and dynamic-code handling, a
-recovered #1222 shape inventory) stays on #1223. Shipped hook changes reach a consuming repository through
-`cratis ai update`.
+#### Recorded shapes (#1222)
+
+| Shape | Decision |
+|---|---|
+| A. Literal symlink operands | Covered. Decoded paths, including quoted names with spaces, use the same credential path rules for the target. |
+| B. Ancestors of mounted secret roots | Refused for recursive search, `find` with a content-reading action, and archive creation. |
+| C. Environment and runtime inspection | Refused for bare `declare`/`typeset`, the recorded `env` wrappers and interpreter environment forms, unfiltered `nerdctl inspect`, and per-thread procfs environment reads. |
+| D. Recursive searches | Refused when the bounded name scan finds a credential file in scope for recursive `grep` or for `rg` with options that extend what it searches. Use plain `rg` for its default hidden and ignored file handling, or add `--exclude`/`--exclude-dir` to `grep`. `rg --pre` and `--pre-glob` are refused. Tracked-file discovery by broad `git grep` is out of scope; that content is already part of the repository. |
+| E. Credential stores | Refused for the recorded GitHub CLI, Hub, .NET user secrets, NuGet, Maven, Google Cloud and 1Password CLI paths, including tilde, absolute home and home-variable spellings. |
+| F. Interpreter preload settings | Refused on matching interpreter invocations, including the recorded `NODE_OPTIONS`, `PERL5OPT`, `RUBYOPT`, `PYTHONSTARTUP` and `PYTHONPATH` prefixes. Plain Node memory sizing is unchanged. |
+| G. Copy option integrity | Refused when `cp` or `rsync` operands can supply an option. Anchored operands still undergo source checks. |
+
+Remaining redesign (a command-shape allowlist per tool family, argument-file and dynamic-code handling)
+stays on #1223. Shipped hook changes reach a consuming repository through `cratis ai update`.
 
 ### Read-only admissions and deliberate refusals (#1255)
 
