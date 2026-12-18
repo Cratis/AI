@@ -2487,14 +2487,37 @@ test('zsh qualifiers formed by quoting or expansion are refused', () => {
     ]);
 });
 
+test('zsh qualifiers followed by a quoted or expanded suffix are refused', () => {
+    assertVerdicts([
+        [BLOCK, `ls README.md('e'/id/)""`],
+        [BLOCK, `ls *($'e'/id/)""`],
+        [BLOCK, `ls *($'e'/id/)"$x"`],
+        [BLOCK, `ls *($'e'/id/)$''`],
+        [BLOCK, "ls README.md(${q}/id/)''"],
+        [BLOCK, `zsh -c "ls README.md('e'/id/)''"`],
+        [BLOCK, 'ls *(e/id/)"$x"'],
+        [BLOCK, 'ls *(e/id/)$x'],
+        [ALLOW, 'ls *.txt'],
+        [ALLOW, "find . -name '*(x)*'"],
+        [ALLOW, 'echo "$(date)"'],
+        [ALLOW, "grep -E '(a|b)'"],
+        [ALLOW, `a=("$x" 'y')`],
+        [ALLOW, '[[ $x == (a|b) ]]'],
+        [ALLOW, 'diff <(ls) <(ls -a)'],
+        [ALLOW, 'ls *(.N) "$(pwd)"'],
+    ]);
+});
+
 test('parameter substitutions that turn values into zsh patterns or expand them again are refused', () => {
     assertVerdicts([
-        [BLOCK, "q='(e/id/)'; ls README.md$~q"],
-        [BLOCK, "q='(e/id/)'; ls README.md${~q}"],
+        ...['$~q', '${~q}', '${^~q}', '$^~q', '${=~q}', '$=~q', '${(L)~q}', '${(L)=^~q}'].map(parameter =>
+            [BLOCK, `q='(e/id/)'; ls README.md${parameter}`] as [string, string]),
+        [BLOCK, 'echo ${(~j.:.)q}'],
         [BLOCK, 'echo ${(@e)q}'],
         [BLOCK, 'echo "${(e)q}"'],
         [ALLOW, "echo '$~q ${~q} ${(e)q}'"],
         [ALLOW, 'echo "${(U)q}"'],
+        [ALLOW, 'echo ${^q} ${=q} ${(L)q}'],
     ]);
 });
 

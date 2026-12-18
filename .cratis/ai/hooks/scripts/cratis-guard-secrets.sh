@@ -342,12 +342,22 @@ function stem_boundary(t, start, finish, stem, nonliteral,    a, b, before, afte
     before = substr(t, a - 1, 1); after = substr(t, b + 1)
     return !(before == "$" || before == "-" || (before == "{" && substr(t, a - 2, 1) == "$") || after ~ /^(=|\+=)/)
 }
-function glob_end(t, p,    j, depth, c) {
-    for (j = p; j <= length(t); j++) {
+# The cache belongs to one input string. Zero marks an opener without a close before a word boundary.
+function glob_end(t, p, ends,    j, n, depth, c, opens) {
+    if (p in ends) return ends[p]
+    n = length(t)
+    for (j = p; j <= n; j++) {
         c = substr(t, j, 1)
-        if (c ~ /[ \t\n\047"]/) return 0
-        if (c == "(") depth++
-        else if (c == ")" && --depth == 0) return j
+        if (c ~ /[ \t\n\047"]/) break
+        if (c == "(") {
+            if (j in ends) {
+                if (!ends[j]) break
+                j = ends[j]
+            } else { ends[j] = 0; opens[++depth] = j }
+        } else if (c == ")") {
+            ends[opens[depth--]] = j
+            if (depth == 0) return j
+        }
     }
     return 0
 }
@@ -384,7 +394,7 @@ function zsh_qualifiers_run_code(w, m, start, end, explicit, closes,    i, c, ar
     }
     return hit
 }
-function word_has_zsh_code_qualifier(w, m,    i, start, explicit, trailing, depth, opens, closes, c) {
+function word_has_zsh_code_qualifier(w, m,    i, start, explicit, trailing, depth, opens, closes, c, suffix_mask) {
     if (!index(w, "(") || w !~ /[e+]/) return 0
     for (i = 1; i <= length(w); i++) {
         if (tolower(substr(m, i, 1)) != "u") continue
@@ -395,8 +405,10 @@ function word_has_zsh_code_qualifier(w, m,    i, start, explicit, trailing, dept
         else if (c == ")" && depth) {
             start = opens[depth--]; closes[start] = i
             explicit = substr(w, start + 1, 2) == "#q" && tolower(substr(m, start + 1, 2)) == "uu"
-            # Brace expansion can leave the group at the end of an alternative.
-            trailing = i == length(w) || (substr(w, i + 1, 1) ~ /[,}]/ && tolower(substr(m, i + 1, 1)) == "u")
+            # Brace alternatives and suffixes made of quotes or substitutions can leave the group at word end.
+            suffix_mask = substr(m, i + 1, 1)
+            trailing = i == length(w) || (tolower(suffix_mask) == "u" && substr(w, i + 1, 1) ~ /[,}]/) ||
+                (!depth && (suffix_mask ~ /^[LCDUc]$/ || (suffix_mask == "u" && substr(w, i + 1, 1) == "$")))
             if ((explicit || trailing) && zsh_qualifiers_run_code(w, m, start + (explicit ? 3 : 1), i, explicit, closes)) return 1
         }
     }
@@ -416,8 +428,9 @@ function scan_zsh_qualifier_groups(s, p, n, groups,    i, c, next_char, top, dep
             expansions -= substitution[depth--]
             if (!expansions && c == ")" && (start in groups) && syntax_at > start) {
                 next_char = substr(s, i + 1, 1)
+                # A quoted or expanded suffix may disappear before globbing.
                 groups[start] = substr(s, start + 1, 2) == "#q" ||
-                    (pipe_at < start && (next_char !~ /[^ ,}\t\r\n;&|)<>]/) && (next_char != ")" || depth == 0))
+                    (pipe_at < start && next_char !~ /[^ ,}\t\r\n;&|)<>\047"$`]/ && (next_char != ")" || depth == 0))
             }
             if (depth == 0) return
             continue
@@ -443,20 +456,33 @@ function scan_zsh_qualifier_groups(s, p, n, groups,    i, c, next_char, top, dep
         } else if (!expansions && c == "|") pipe_at = i
     }
 }
-# The pattern flag enables globbing on expanded text; the e flag expands the value again.
-function zsh_parameter_changes_expansion(w, m,    i, kind, prefix, span) {
+# A tilde outside the flags makes the result a pattern; inside it makes inserted strings patterns.
+# The e flag expands the value again.
+function zsh_parameter_changes_expansion(w, m,    i, j, kind, c, end, ends, span, flags) {
     if (!index(w, "$")) return 0
     for (i = 1; i <= length(w); i++) {
         kind = tolower(substr(m, i, 1))
         if (kind != "u" && kind != "d") continue
         if (kind == "u" && substr(w, i, 1) == "\\") { i++; continue }
         if (substr(w, i, 1) != "$") continue
-        prefix = substr(w, i, 3)
-        if (kind == "u" && prefix ~ /^\$~[A-Za-z_0-9@*]/ && substr(m, i + 1, 1) == "u") return 1
-        if (kind == "u" && prefix == "${~" && substr(w, i + 3, 1) != "~" && substr(m, i + 1, 2) == "uu") return 1
-        if (prefix == "${(" && match(substr(w, i + 3), /^[A-Za-z0-9@%#^_+~!-]*e[A-Za-z0-9@%#^_+~!-]*\)/)) {
-            span = substr(m, i + 1, RLENGTH + 2)
-            if ((kind == "u" && span ~ /^u+$/) || (kind == "d" && span ~ /^d+$/)) return 1
+        j = i + 1
+        if (substr(w, j, 1) == "{" && substr(m, j, 1) == kind) {
+            j++
+            if (substr(w, j, 1) == "(" && substr(m, j, 1) == kind) {
+                end = glob_end(w, j, ends)
+                if (!end) continue
+                span = substr(m, j, end - j + 1)
+                if ((kind == "u" && span !~ /^u+$/) || (kind == "d" && span !~ /^d+$/)) continue
+                flags = substr(w, j + 1, end - j - 1)
+                if ((kind == "u" && index(flags, "~")) || flags ~ /^[A-Za-z0-9@%#^_+~!-]*e[A-Za-z0-9@%#^_+~!-]*$/) return 1
+                j = end + 1
+            }
+        }
+        if (kind != "u") continue
+        for (; substr(m, j, 1) == "u"; j++) {
+            c = substr(w, j, 1)
+            if (c == "~") return 1
+            if (c != "^" && c != "=") break
         }
     }
     return 0
@@ -467,32 +493,32 @@ function report_zsh_code_qualifier() {
 # Memoized matching keeps stars and grouped globs bounded by the length of a protected stem.
 # Two literal characters are required: a generic pattern such as *.md is not a protected name.
 function glob_negation(t, p) { return substr(t, p, 1) ~ /^[~^]$/ && p > 1 && substr(t, p - 1, 1) !~ /[\/=:]/ }
-function stem_match(t, stem, p, k, literals, wildcard,    key, c, end, nextp, j, result, bracket) {
+function stem_match(t, stem, p, k, literals, wildcard, ends,    key, c, end, nextp, j, result, bracket) {
     key = p SUBSEP k SUBSEP literals SUBSEP wildcard
     if (key in SM) return SM[key]
     if (k > length(stem)) return SM[key] = (wildcard && literals >= 2 ? p - 1 : 0)
     c = substr(t, p, 1)
     if (c == "" || c ~ /[\001-\007]/) return SM[key] = 0
     nextp = 0
-    if (c ~ /[?*+@!]/ && substr(t, p + 1, 1) == "(") nextp = glob_end(t, p + 1) + 1
-    else if (c == "(" && (end = glob_end(t, p))) nextp = end + 1
+    if (c ~ /[?*+@!]/ && substr(t, p + 1, 1) == "(") nextp = glob_end(t, p + 1, ends) + 1
+    else if (c == "(" && (end = glob_end(t, p, ends))) nextp = end + 1
     if (nextp > p || c == "*" || glob_negation(t, p)) {
         if (!nextp) nextp = p + 1
         for (j = k; j <= length(stem) + 1; j++) {
-            result = stem_match(t, stem, nextp, j, literals, 1)
+            result = stem_match(t, stem, nextp, j, literals, 1, ends)
             if (result) return SM[key] = result
         }
-    } else if (c == "?") return SM[key] = stem_match(t, stem, p + 1, k + 1, literals, 1)
+    } else if (c == "?") return SM[key] = stem_match(t, stem, p + 1, k + 1, literals, 1, ends)
     else if (c == "[" && (end = bracket_end(t, p)) > 0) {
         bracket = substr(t, p + 1, end - p - 1)
         if (bracket !~ /[ \t\n\047"]/ && substr(stem, k, 1) ~ rxize("\006" bracket "\007"))
-            return SM[key] = stem_match(t, stem, end + 1, k + 1, literals, 1)
-    } else if (c == substr(stem, k, 1)) return SM[key] = stem_match(t, stem, p + 1, k + 1, literals < 2 ? literals + 1 : 2, wildcard)
+            return SM[key] = stem_match(t, stem, end + 1, k + 1, literals, 1, ends)
+    } else if (c == substr(stem, k, 1)) return SM[key] = stem_match(t, stem, p + 1, k + 1, literals < 2 ? literals + 1 : 2, wildcard, ends)
     return SM[key] = 0
 }
-function stem_units(t, m, start, stem) {
+function stem_units(t, start, stem, ends) {
     delete SM
-    return stem_match(t, stem, start, 1, 0, 0)
+    return stem_match(t, stem, start, 1, 0, 0, ends)
 }
 function test_filter_option(w) {
     return w ~ /^(-method|-class|-namespace|-trait|-filterVSTest|--filter|--filter-method|--filter-class|--filter-namespace|--treenode-filter)$/
@@ -539,7 +565,7 @@ function credential_filter_slots(A, M, n,    k, w, eq) {
         }
     }
 }
-function stem_scan(text, mode, nonliteral, test_filter, credential_filter,    t, k, stem, pos, offset, first, found, end, p, candidate) {
+function stem_scan(text, mode, nonliteral, test_filter, credential_filter,    t, k, stem, pos, offset, first, found, end, p, candidate, ends) {
     t = tolower(text)
     for (k = 1; k <= nstem; k++) {
         if (credential_filter && STEM[k] ~ /^credentials?$/) continue
@@ -563,7 +589,7 @@ function stem_scan(text, mode, nonliteral, test_filter, credential_filter,    t,
                 if (candidate != substr(stem, 1, 1) && candidate !~ /[*?[(@+!~^]/) continue
                 # Test-filter values are data; other programs can match globs across path separators.
                 if (stem == "run/secrets" && test_filter && nonliteral != "expanding" && !index(t, "/")) continue
-                end = stem_units(t, mode, p, stem)
+                end = stem_units(t, p, stem, ends)
                 if (end && stem_boundary(t, p, end, stem, nonliteral)) { first = p; found = stem; break }
             }
         }
@@ -1395,7 +1421,7 @@ function read_heredocs(s, i, n,    h, e, line, cmp, body) {
     nheredoc = 0; hd_shell = 0; hd_interp = 0
     return i
 }
-function tokenize(s,    i, n, c, c2, j, dash, delim, qualifier_syntax, qualifier_groups) {
+function tokenize(s,    i, n, c, c2, j, dash, delim, qualifier_syntax, qualifier_groups, glob_ends) {
     delete CWD; ncd = QUEUE_COUNT[qi]
     for (i = 1; i <= ncd; i++) CWD[i] = QUEUE_DIR[qi, i]
     for (i = 1; i <= ncd; i++) add_link_possible(CWD[i])
@@ -1477,7 +1503,7 @@ function tokenize(s,    i, n, c, c2, j, dash, delim, qualifier_syntax, qualifier
             addw("/dev/fd/0", "l"); wquoted = inword = 1; i = j + 1; continue
         }
         if (c == "(") {
-            j = glob_end(s, i)
+            j = glob_end(s, i, glob_ends)
             if (qualifier_syntax && (inword || nw > 0 || substr(s, i + 1, 2) == "#q") &&
                 (!j || substr(s, i, j - i + 1) ~ /[\\$`]/)) {
                 if (!(i in qualifier_groups)) scan_zsh_qualifier_groups(s, i, n, qualifier_groups)
