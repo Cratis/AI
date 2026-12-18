@@ -2420,6 +2420,43 @@ test('single-alternative shell glob groups retain protected possibilities', () =
     ]);
 });
 
+test('zsh glob qualifiers that run code are refused', () => {
+    assertVerdicts([
+        ...['/id/', ':id:', '{id}', '[id]', '<id>', '(id)', ":'id -u':"].map(delimited =>
+            [BLOCK, `ls README.md(e${delimited})`] as [string, string]),
+        [BLOCK, 'echo *(e/id/)'],
+        [BLOCK, 'ls README.md(+id)'],
+        [BLOCK, 'ls README.md{,(e/id/)}'],
+        [BLOCK, 'ls README.md{(e/id/),}'],
+        [BLOCK, 'ls README.md(#qe/id/)'],
+        [BLOCK, 'ls README(#q+id).md'],
+        [BLOCK, 'ls README.md(.e/id/)'],
+        [BLOCK, 'ls README.md(Ne:id:)'],
+        [BLOCK, 'true; echo *(e/id/)'],
+        [BLOCK, "( id -u; echo *(e:'id -u':) )"],
+        [BLOCK, "sh -c 'echo *(e/id/)'"],
+        [BLOCK, "zsh -c 'ls README.md(e/id/)'"],
+        [ALLOW, "ls 'README.md(e/id/)'"],
+        [ALLOW, String.raw`ls README.md\(e/id/\)`],
+        [ALLOW, "echo 'x(e/id/)'"],
+        [ALLOW, 'ls "README.md(e/id/)"'],
+        [ALLOW, String.raw`rg -n '\(e' README.md`],
+        [ALLOW, 'ls *(.)'],
+        [ALLOW, 'ls -d *(/)'],
+        [ALLOW, 'ls Source/**/*.cs(.)'],
+        [ALLOW, 'ls README.md(N)'],
+        [ALLOW, 'ls -l Source/(N)'],
+        [ALLOW, 'ls (Source|Documentation)'],
+        [ALLOW, 'ls README.md((e/id/))'],
+        [ALLOW, 'ls README.md(e/id/|other.md)'],
+        [ALLOW, 'ls *(L+10)'],
+        [ALLOW, 'ls *(f:u+x:)'],
+        [ALLOW, 'echo {a,b}'],
+        [ALLOW, 'ls -l .(e)nv'],
+        [BLOCK, 'cat .(e)nv'],
+    ]);
+});
+
 test('shell option changes include zsh and clustered invocation flags', () => {
     assertVerdicts([
         [BLOCK, "zsh -c 'setopt globdots extendedglob; cat ^a.txt'"],

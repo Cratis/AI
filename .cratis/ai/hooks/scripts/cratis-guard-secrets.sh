@@ -351,6 +351,90 @@ function glob_end(t, p,    j, depth, c) {
     }
     return 0
 }
+# Match the delimiter for a qualifier argument without interpreting its text.
+function zsh_qualifier_arg_end(w, i, end, closes,    c, close_char, j) {
+    c = substr(w, i, 1)
+    if (c == "(" && (i in closes)) return closes[i] < end ? closes[i] : 0
+    close_char = c == "[" ? "]" : (c == "{" ? "}" : (c == "<" ? ">" : (c == "(" ? ")" : c)))
+    j = index(substr(w, i + 1, end - i - 1), close_char)
+    return j ? i + j : 0
+}
+function zsh_qualifiers_run_code(w, m, start, end, explicit, closes,    i, c, arg, j, hit) {
+    if (!explicit) {
+        for (i = start; i < end; i++)
+            if (substr(w, i, 1) == "|" && tolower(substr(m, i, 1)) == "u") return 0
+    }
+    for (i = start; i < end; i++) {
+        c = substr(w, i, 1)
+        if (c == ":") break # History modifiers consume the rest of the list.
+        if (c == "(" && !explicit && tolower(substr(m, i, 1)) == "u") return 0
+        arg = substr(w, i + 1, 1)
+        # Keep signed numeric comparisons and delimited non-code arguments distinct from flags.
+        if ((c ~ /^[acm]$/ && match(substr(w, i + 1, end - i - 1), /^[Mwdhms]?[+-]?[0-9]+/)) ||
+            (c ~ /^[Ll]$/ && match(substr(w, i + 1, end - i - 1), /^[kKmMgGtTpP]?[+-]?[0-9]+/)) ||
+            (c == "f" && match(substr(w, i + 1, end - i - 1), /^[=+-]?[0-7?]+/))) {
+            i += RLENGTH; continue
+        }
+        if (c == "+" && arg ~ /^[A-Za-z0-9_]$/) hit = 1
+        if (i + 1 < end && (c ~ /^[ePf]$/ || c ~ /^[ug]$/ && arg !~ /^[0-9]$/) &&
+            (j = zsh_qualifier_arg_end(w, i + 1, end, closes))) {
+            if (c == "e") hit = 1
+            i = j
+        }
+    }
+    return hit
+}
+function word_has_zsh_code_qualifier(w, m,    i, start, explicit, trailing, depth, opens, closes, c) {
+    if (!index(w, "(") || w !~ /[e+]/) return 0
+    for (i = 1; i <= length(w); i++) {
+        if (tolower(substr(m, i, 1)) != "u") continue
+        c = substr(w, i, 1)
+        # The tokenizer preserves backslashes inside a raw glob group.
+        if (c == "\\") i++
+        else if (c == "(") opens[++depth] = i
+        else if (c == ")" && depth) {
+            start = opens[depth--]; closes[start] = i
+            explicit = substr(w, start + 1, 2) == "#q" && tolower(substr(m, start + 1, 2)) == "uu"
+            # Brace expansion can leave the group at the end of an alternative.
+            trailing = i == length(w) || (substr(w, i + 1, 1) ~ /[,}]/ && tolower(substr(m, i + 1, 1)) == "u")
+            if ((explicit || trailing) && zsh_qualifiers_run_code(w, m, start + (explicit ? 3 : 1), i, explicit, closes)) return 1
+        }
+    }
+    return 0
+}
+# A qualifier argument can itself contain shell quotes. Look ahead without consuming the
+# group in the command tokenizer: parentheses can also introduce a shell command.
+function quoted_zsh_code_qualifier(s, p,    i, c, quote, ansi, depth, w, m, next_char) {
+    for (i = p; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\" && (quote != "\047" || ansi)) {
+            c = substr(s, ++i, 1)
+            if (c != "" && c != "\n") { w = w c; m = m "l" }
+            continue
+        }
+        if (quote != "") {
+            if (c == quote) quote = ""
+            else { w = w c; m = m "l" }
+            continue
+        }
+        if (c == "\047" || c == "\"" || c == "`") {
+            quote = c; ansi = c == "\047" && substr(s, i - 1, 1) == "$"; continue
+        }
+        if (c ~ /[ \t\r\n]/) return 0
+        w = w c; m = m "u"
+        if (c == "(") depth++
+        else if (c == ")" && --depth == 0) {
+            next_char = substr(s, i + 1, 1)
+            # Keep a suffix marker unless the group can end a word or brace alternative.
+            if (next_char ~ /[^ ,}\t\r\n;&|)<>]/) { w = w "x"; m = m "u" }
+            return word_has_zsh_code_qualifier(w, m)
+        }
+    }
+    return 0
+}
+function report_zsh_code_qualifier() {
+    report("zsh glob qualifiers that run code are not supported", "quote the pattern or list files first")
+}
 # Memoized matching keeps stars and grouped globs bounded by the length of a protected stem.
 # Two literal characters are required: a generic pattern such as *.md is not a protected name.
 function glob_negation(t, p) { return substr(t, p, 1) ~ /^[~^]$/ && p > 1 && substr(t, p - 1, 1) !~ /[\/=:]/ }
@@ -1075,7 +1159,10 @@ function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter,
         note_link_dirs()
         commands++
         delete PROBE_WORDS; PROBE_COUNT = nw
-        for (k = 1; k <= nw; k++) PROBE_WORDS[k] = W[k]
+        for (k = 1; k <= nw; k++) {
+            PROBE_WORDS[k] = W[k]
+            if (word_has_zsh_code_qualifier(W[k], WM[k])) report_zsh_code_qualifier()
+        }
         paths_only = nonreader(W, WM, nw)
         regex_slots(W, 1, nw)
         credential_filter_slots(W, WM, nw)
@@ -1357,8 +1444,14 @@ function tokenize(s,    i, n, c, c2, j, dash, delim) {
             # The substitution supplies one descriptor operand, not a shell command separator.
             addw("/dev/fd/0", "l"); wquoted = inword = 1; i = j + 1; continue
         }
-        if (c == "(" && (j = glob_end(s, i)) > 0 && (inword || nw > 0 || substr(s, j + 1, 1) ~ /^[A-Za-z0-9_.]$/)) {
-            inword = 1; addw(substr(s, i, j - i + 1), "u"); i = j + 1; continue
+        if (c == "(") {
+            j = glob_end(s, i)
+            if ((inword || nw > 0 || substr(s, i + 1, 2) == "#q") &&
+                (!j || substr(s, i + 1, 2) == "#q" || index(substr(s, i, j - i + 1), "\\")) &&
+                quoted_zsh_code_qualifier(s, i)) report_zsh_code_qualifier()
+            if (j && (inword || nw > 0 || substr(s, j + 1, 1) ~ /^[A-Za-z0-9_.]$/)) {
+                inword = 1; addw(substr(s, i, j - i + 1), "u"); i = j + 1; continue
+            }
         }
         if (c == ";" || c == "&" || c == "|" || c == "(" || c == ")") {
             filter_compound = 1
