@@ -123,6 +123,17 @@ test('confirmed baseline denials and unsafe neighbors remain blocked', t => {
     assert.equal(large.code, 2, large.stderr);
 });
 
+test('recorded credential stores are protected across home path spellings', t => {
+    const home = exemptionFixture(t);
+    const protectedReads = opaqueStores.flatMap(path => [
+        `cat ~/${path}`, `cat "${join(home, path)}"`, `cat "$HOME/${path}"`, `cat "\${HOME}/${path}"`,
+    ]);
+    assertVerdicts(protectedReads.map(command => [BLOCK, command]), { HOME: home }, { cwd: home });
+    assertVerdicts(opaqueStores.map(path => [BLOCK, `cat "${join(home, path)}"`]), { HOME: home }, { cwd: '' });
+    writeFileSync(join(home, '.config/gh/config.yml'), '');
+    assertVerdicts([[ALLOW, 'cat ~/.config/gh/config.yml'], [ALLOW, 'ls ~/.config']], { HOME: home }, { cwd: home });
+});
+
 test('Git grep checks credential paths in initialized submodules', t => {
     const cwd = exemptionFixture(t);
     const origin = join(cwd, 'submodule-origin');
