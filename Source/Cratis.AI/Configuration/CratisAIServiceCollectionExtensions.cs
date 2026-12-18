@@ -5,6 +5,7 @@ using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
 using Cratis.AI.Conversations;
 using Cratis.AI.Providers;
+using Cratis.AI.Providers.AvailableModels;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.AI.Providers.Pools;
 using Cratis.AI.Providers.Refreshing;
@@ -82,6 +83,10 @@ public static class CratisAIServiceCollectionExtensions
         // IIdentityProvider afterwards with a plain Add also wins, as the last registration.
         services.TryAddSingleton<IAIAgents, PurposeAgents>();
         services.AddHttpContextAccessor();
+
+        // A configured catalog address can carry an access token in its path, which the factory's
+        // request logging would otherwise write at Information level.
+        services.AddHttpClient(ModelCatalogReader.HttpClientName).RemoveAllLoggers();
         services.TryAddSingleton<Cratis.Chronicle.Identities.IIdentityProvider, Cratis.Chronicle.AspNetCore.Identities.IdentityProvider>();
 
         // Resolve the agent lookup in the caller's scope so tenant-scoped sources are not captured.

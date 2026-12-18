@@ -37,6 +37,12 @@ public interface IModelCatalogReader
 [Singleton]
 public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<ModelCatalogReader> logger) : IModelCatalogReader
 {
+    /// <summary>
+    /// The name of the HTTP client catalogs are read with. It is registered without the factory's
+    /// request logging, because a configured catalog address can carry an access token in its path.
+    /// </summary>
+    public const string HttpClientName = "Cratis.AI.ModelCatalog";
+
     static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
     /// <summary>Gets the host egress authority when the package is opted in.</summary>
@@ -54,7 +60,7 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
     /// <exception cref="ModelCatalogUnavailable">The catalog was not accessible.</exception>
     internal async Task<IEnumerable<ModelName>> ReadFor(string url, IEnumerable<KeyValuePair<string, string>> headers, ConfiguredAIProvider? provider)
     {
-        var display = Egress is null ? url : "the configured provider";
+        var display = Egress is null ? OriginOf(url) : "the configured provider";
         try
         {
             var sendHeaders = Egress is null ? headers : headers.ToArray();
@@ -66,7 +72,7 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
                     CredentialPurpose.Listing,
                     provider.Type == AIProviderType.Copilot ? CredentialKind.Subscription : CredentialKind.ApiKey);
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(HttpClientName)
                 : provider is null
                     ? Egress.CreateClient(new Uri(url), slot, hasCredential: sendHeaders.Any())
                     : Egress.CreateClient(provider, new Uri(url), slot, hasCredential: sendHeaders.Any());
@@ -100,15 +106,24 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             or InvalidOperationException
             or UriFormatException)
         {
+            var failure = FailureOf(exception);
             logger.CouldNotReadCatalog(
-                DisplayNameFor(provider?.Type),
-                exception.GetType().Name,
+                ProviderNameFor(provider?.Type),
+                display,
+                failure,
                 (int?)(exception as HttpRequestException)?.StatusCode);
-            throw new ModelCatalogUnavailable(display, exception);
+            throw new ModelCatalogUnavailable(display, $"the request failed ({failure})");
         }
     }
 
-    static string DisplayNameFor(AIProviderType? providerType) => providerType switch
+    // Names the kind of failure without its message: a transport or handler message can repeat the
+    // request address, and the address can carry user information or query parameters.
+    static string FailureOf(Exception exception) =>
+        exception is HttpRequestException { HttpRequestError: not HttpRequestError.Unknown } httpFailure
+            ? httpFailure.HttpRequestError.ToString()
+            : exception.GetType().Name;
+
+    static string ProviderNameFor(AIProviderType? providerType) => providerType switch
     {
         AIProviderType.AzureOpenAI => "Azure OpenAI",
         AIProviderType.OpenAICompatible => "OpenAI-compatible gateway",
@@ -117,6 +132,11 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
         AIProviderType type => type.ToString(),
         _ => "the configured provider"
     };
+
+    static string OriginOf(string url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri)
+            ? uri.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped)
+            : "an unparseable catalog address";
 
     sealed record Catalog(IEnumerable<CatalogEntry>? Data);
 

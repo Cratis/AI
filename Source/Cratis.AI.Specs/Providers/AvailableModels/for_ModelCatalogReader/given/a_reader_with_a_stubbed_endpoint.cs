@@ -13,8 +13,8 @@ public class a_reader_with_a_stubbed_endpoint : Specification
     protected HttpStatusCode _statusCode;
     protected string _body;
     protected HttpRequestMessage _request;
-    protected ILogger<ModelCatalogReader> _logger;
     protected Exception? _failure;
+    protected CapturingLogger _logger;
 
     void Establish()
     {
@@ -23,7 +23,7 @@ public class a_reader_with_a_stubbed_endpoint : Specification
 
         var factory = Substitute.For<IHttpClientFactory>();
         factory.CreateClient(Arg.Any<string>()).Returns(_ => new HttpClient(new StubHandler(this)));
-        _logger = Substitute.For<ILogger<ModelCatalogReader>>();
+        _logger = new();
         _reader = new(factory, _logger);
     }
 
@@ -32,9 +32,9 @@ public class a_reader_with_a_stubbed_endpoint : Specification
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             context._request = request;
-            if (context._failure is { } failure)
+            if (context._failure is not null)
             {
-                return Task.FromException<HttpResponseMessage>(failure);
+                throw context._failure;
             }
 
             return Task.FromResult(new HttpResponseMessage(context._statusCode)
@@ -43,4 +43,19 @@ public class a_reader_with_a_stubbed_endpoint : Specification
             });
         }
     }
+}
+
+public class CapturingLogger : ILogger<ModelCatalogReader>
+{
+    readonly List<string> _entries = [];
+
+    public IReadOnlyList<string> Entries => _entries;
+
+    public IDisposable? BeginScope<TState>(TState state)
+        where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        _entries.Add($"{formatter(state, exception)} {exception}");
 }

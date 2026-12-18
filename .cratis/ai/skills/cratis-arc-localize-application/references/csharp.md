@@ -59,7 +59,19 @@ A job, reactor or email that must produce translated text itself uses the same c
 
 ## Specs
 
-`Cratis.Arc.Testing` has `CultureScope.For("nb")`, which sets both cultures in the current flow and restores them on dispose, and `request.WithAcceptLanguage("nb")` for an `HttpRequestMessage`.
+Reference `Cratis.Arc.Testing` and import `Cratis.Arc.Testing.Localization`. For a spec that calls code reading the ambient culture, wrap the call in `using var culture = CultureScope.For("nb");`. It sets both formatting and UI cultures for that flow, including across `await`, and restores both on disposal even if the call throws. Assert the localized behavior without a host.
+
+To test what the host selects, send the language on one request instead. `WithAcceptLanguage` appends to that request's header without changing the client's defaults or the test's culture. For a host configured to support `nb`, an excerpt using the fixture's `HttpClient`:
+
+```csharp
+using var request = new HttpRequestMessage(HttpMethod.Get, "/products")
+    .WithAcceptLanguage("nb");
+using var response = await client.SendAsync(request);
+
+response.Content.Headers.ContentLanguage.Single().ShouldEqual("nb");
+```
+
+Assert the response's localized text too if the endpoint renders it. A request-header assertion alone does not test negotiation.
 
 ## Avoid
 

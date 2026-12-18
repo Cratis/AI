@@ -47,6 +47,13 @@ const rows: Row[] = [
     { area: 'expansion', guard: 'writes', command: 'rsync -a ?x /tmp/d', outcome: 'refuse' },
     { area: 'copy option integrity', guard: 'secrets', command: 'cp ?x /tmp/d', outcome: 'refuse' },
     { area: 'copy option integrity', guard: 'secrets', command: 'rsync -a ?x /tmp/d', outcome: 'refuse' },
+    // Protected paths only permit reviewed metadata options, not option-shaped expansion.
+    { area: 'metadata reader option integrity', guard: 'secrets', command: 'ls -ld .env', outcome: 'allow' },
+    { area: 'metadata reader option integrity', guard: 'secrets', command: 'ls -lR .env', outcome: 'refuse' },
+    { area: 'metadata reader option integrity', guard: 'secrets', command: 'stat --printf=%s .env', outcome: 'allow' },
+    { area: 'metadata reader option integrity', guard: 'secrets', command: 'stat -- .env ?x', outcome: 'refuse' },
+    { area: 'metadata reader option integrity', guard: 'secrets', command: '[ -f .env ]', outcome: 'allow' },
+    { area: 'metadata reader option integrity', guard: 'secrets', command: 'test --future-option .env', outcome: 'refuse' },
     // File-list content and generated scripts are not read or evaluated.
     { area: 'file list: payload is not inspected', guard: 'writes', command: 'tar -cf /tmp/o.tar -T files.txt', outcome: 'limit' },
     { area: 'external script: behaviour is not inspected', guard: 'secrets', command: './generate-report.sh', outcome: 'limit' },

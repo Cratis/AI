@@ -12,6 +12,7 @@
 - Register by hand
 - Server rendering
 - Server-worded validation messages
+- Specs
 - Related references
 
 ## Prerequisites
@@ -107,7 +108,7 @@ The `generated/` files come from the tool (keep that directory out of version co
 1. Add the tag to `localization.json` and to the backend list.
 2. Add `locales/<tag>/<feature>.json` per feature; the second segment of the ID names the file (`app.hours.*` → `hours.json`; use canonical tags for directories, such as `pt-BR`). `cratis-l10n add <tag>` creates them with English filled in; for a partial translation, delete the keys you have not translated so the runtime falls back (the tag, its parent `nb-NO` → `nb`, then English).
 3. Optionally reword platform text in `locales/<tag>/overrides.json` using `arc.*` and `components.*` IDs. An application file beats a pack for the same ID. Write this file by hand: `cratis-l10n add` and a model renderer create only feature files and never recreate it, so keep it in version control. `overrides` is reserved, so never name a feature `overrides` (an `app.overrides.*` ID is refused).
-4. Optionally install a maintained pack, for example `@cratis/arc.locale.nb`, and `@cratis/components.locale.nb` at the same version as `@cratis/components`. Packs are optional: without one that language shows English platform text. For Norwegian Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
+4. For Norwegian Bokmål platform text, install `@cratis/arc.locale.nb` for Arc and `@cratis/components.locale.nb` at the same version as `@cratis/components` for widgets. Run `cratis-l10n build` and `cratis-l10n check`. Packs are optional: without one that language shows English platform text unless you override it. For Bokmål write `nb` (or `nb-NO`), never `no`: the packs are Bokmål, and `cratis-l10n add nb` also adds the alias `no` → `nb` so a visitor asking for `no` still gets Bokmål.
 
 Done when `await locale.setLanguage('nb')` returns `true`, the screen shows the translated text and an untranslated key shows English. A `false` result means the tag is unsupported or its catalog failed to load.
 
@@ -118,7 +119,7 @@ Mount `ArcComponentsProvider` from `@cratis/components/Localization` inside `<Ar
 ```tsx
 const components = createCatalogRegistry({
     default: 'en',
-    catalog: [overrideLoaders],
+    catalog: [packLoaders.components, overrideLoaders],
 });
 
 function Shell({ children }: { children: React.ReactNode }) {
@@ -128,7 +129,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
 Create the registry once at module level, never inside a render. During a switch, or when a load fails, the last loaded catalog stays in use, so labels never blank. An explicit `value.catalog` wins over the registry and stops the automatic loads.
 
-Supply Components text through `locales/<tag>/overrides.json` with `components.*` IDs, as shown. The Bokmål Components pack can be registered when its range matches the installed core, but `cratis-l10n check` rejects it because it lacks `sourceTemplateRevision`. Until a compatible pack passes both `build` and `check`, leave it uninstalled and keep CI enabled. `ComponentsCatalog` and `ComponentsCatalogRegistry` are exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
+`packLoaders.components` supplies the maintained Components translations. Keep `overrideLoaders` after the pack so an application override wins for the same `components.*` ID. `ComponentsCatalog` and `ComponentsCatalogRegistry` are exported from `@cratis/components/Localization`. Components' labels, including accessible names and overlay content, come from the catalog; English fills the gaps. Reword one label with `value.messages` (for example `messages: { paginator: { page: n => `Side ${n}` } }`); function-valued keys stay functions. Keep `value` stable. Without Arc's locale, put the language on `CratisComponentsProvider` (`value.locale`, `value.catalog`) and own the language state yourself. See `cratis-components-theme-application` for the label groups.
 
 ## Regional format
 
@@ -184,6 +185,37 @@ Done when two requests with different languages, rendered at the same time, each
 
 A rule message the server translates reaches the screen only when the rule runs on the server. Generated proxies carry a copy of each projectable rule; a blocking copy stops the request in the browser and shows the wording fixed at build time. In a C# backend project set `<CratisProxiesClientValidation>server</CratisProxiesClientValidation>` (a direct generator call takes `--client-validation=server`; the default is `mirrored`), remove the application's own imports of the generated validator classes, then rebuild so the proxies are regenerated. Required-property and route checks still run in the browser. Never translate by matching the English text.
 
+## Specs
+
+In a Vitest DOM spec with `@testing-library/react`, await `renderWithLocale` from `@cratis/arc.react/testing`. Each render gets its own Arc locale store and waits for the initial catalog. Supply the UI `locale`, an inline ICU `catalog` when the component needs translated messages, and a `formatLocale` only when testing a different regional format (it otherwise follows `locale`). For example, `Balance` formats the number using Arc's format locale and passes the formatted string to the message:
+
+```tsx
+import { renderWithLocale } from '@cratis/arc.react/testing';
+import { expect, it } from 'vitest';
+import { Balance } from './Balance';
+
+it('renders Bokmål text with US number formatting', async () => {
+    const view = await renderWithLocale(<Balance amount={1.5} />, {
+        locale: 'nb',
+        formatLocale: 'en-US',
+        catalog: { 'app.account.balance': 'Saldo: {amount}' },
+    });
+
+    expect(view.queryByText('Saldo: 1.5')).not.toBeNull();
+});
+```
+
+In Playwright, use the fixture when testing the browser's initial locale, not to bypass the app's switcher. Pass it to `test.use` in a file or describe group:
+
+```typescript
+import { test } from '@playwright/test';
+import { playwrightLocaleFixture } from '@cratis/arc.react/testing/playwright';
+
+test.use(playwrightLocaleFixture('nb-NO'));
+```
+
+Assert the text users see. To test a request preference different from the browser locale, pass it as the second argument: `playwrightLocaleFixture('nb-NO', 'nb, en;q=0.5')`. It overrides `Accept-Language` for the group without dropping other request headers.
+
 ## Related references
 
-Open `typescript-switcher.md` for the switcher and checks, and `typescript-tooling.md` for `cratis-l10n`, translation-service file masks and a missing pack.
+Open `typescript-switcher.md` for the switcher and checks, and `typescript-tooling.md` for `cratis-l10n`, CI gates, translation-service file masks and a missing pack.

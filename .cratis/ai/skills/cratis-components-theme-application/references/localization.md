@@ -75,7 +75,7 @@ const catalog = await registry.load('fr-FR');
 - English is built in. A catalog may be partial.
 - With Arc, pass the registry as `catalogRegistry` on `ArcComponentsProvider` (a `ComponentsCatalogRegistry`, exported from `@cratis/components/Localization`: any object with `load(tag): Promise<ComponentsCatalog>`, such as the `createCatalogRegistry` result above). Create it once and keep the reference stable. The provider loads the catalog for the current UI language, and loads again when it changes. While a language loads, or when a load fails, the last loaded catalog stays in use. An explicit `value.catalog` takes precedence and stops the automatic loads.
 - Without Arc's locale, load a fresh translator whenever the UI language changes and pass the new one as `value.catalog`.
-- For Norwegian Bokmål install `@cratis/components.locale.nb` at the same version as `@cratis/components` (its range covers one minor line), or put the needed `components.*` translations in `locales/nb/overrides.json` (see `cratis-arc-localize-application`, `references/typescript-tooling.md`).
+- For Norwegian Bokmål install `@cratis/components.locale.nb` at the same version as `@cratis/components` (its range covers one minor line). In an Arc app, run `cratis-l10n build` and `cratis-l10n check` and use the generated `packLoaders.components` in the registry (see `cratis-arc-localize-application`, `references/typescript-tooling.md`).
 - Inputs of the templates (the named values a message uses):
 
 | Catalog ID | Named inputs |
