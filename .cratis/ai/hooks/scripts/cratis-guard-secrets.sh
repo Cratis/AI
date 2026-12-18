@@ -402,32 +402,61 @@ function word_has_zsh_code_qualifier(w, m,    i, start, explicit, trailing, dept
     }
     return 0
 }
-# A qualifier argument can itself contain shell quotes. Look ahead without consuming the
-# group in the command tokenizer: parentheses can also introduce a shell command.
-function quoted_zsh_code_qualifier(s, p,    i, c, quote, ansi, depth, w, m, next_char) {
-    for (i = p; i <= length(s); i++) {
-        c = substr(s, i, 1)
-        if (c == "\\" && (quote != "\047" || ansi)) {
-            c = substr(s, ++i, 1)
-            if (c != "" && c != "\n") { w = w c; m = m "l" }
+# Quoting and substitutions can supply qualifier flags after parsing. Look ahead from an
+# active opening parenthesis without evaluating its contents or consuming shell syntax.
+# Cache every group visited, including unclosed ones, so nested openers are not rescanned.
+function scan_zsh_qualifier_groups(s, p, n, groups,    i, c, next_char, top, depth, closing, opener, substitution, expansions, syntax_at, pipe_at, start) {
+    for (i = p; i <= n; i++) {
+        c = substr(s, i, 1); top = closing[depth]
+        if (c == "\\" && (top != "\047" || substr(s, opener[depth] - 1, 1) == "$")) {
+            syntax_at = i++; continue
+        }
+        if (c == top) {
+            start = opener[depth]
+            expansions -= substitution[depth--]
+            if (!expansions && c == ")" && (start in groups) && syntax_at > start) {
+                next_char = substr(s, i + 1, 1)
+                groups[start] = substr(s, start + 1, 2) == "#q" ||
+                    (pipe_at < start && (next_char !~ /[^ ,}\t\r\n;&|)<>]/) && (next_char != ")" || depth == 0))
+            }
+            if (depth == 0) return
             continue
         }
-        if (quote != "") {
-            if (c == quote) quote = ""
-            else { w = w c; m = m "l" }
-            continue
-        }
-        if (c == "\047" || c == "\"" || c == "`") {
-            quote = c; ansi = c == "\047" && substr(s, i - 1, 1) == "$"; continue
-        }
-        if (c ~ /[ \t\r\n]/) return 0
-        w = w c; m = m "u"
-        if (c == "(") depth++
-        else if (c == ")" && --depth == 0) {
+        if (top == "\047" || top == "`") continue
+        if (c == "$") {
+            syntax_at = i
             next_char = substr(s, i + 1, 1)
-            # Keep a suffix marker unless the group can end a word or brace alternative.
-            if (next_char ~ /[^ ,}\t\r\n;&|)<>]/) { w = w "x"; m = m "u" }
-            return word_has_zsh_code_qualifier(w, m)
+            if (next_char == "(" || next_char == "{") {
+                closing[++depth] = next_char == "(" ? ")" : "}"
+                opener[depth] = ++i; substitution[depth] = 1; expansions++
+            }
+            continue
+        }
+        if (c == "`" || (top != "\"" && (c == "\047" || c == "\""))) {
+            syntax_at = i; closing[++depth] = c; opener[depth] = i; substitution[depth] = 0; continue
+        }
+        if (top == "\"") continue
+        if (!expansions && c ~ /[ \t\r\n]/) return
+        if (c == "(" || (top == "}" && c == "{")) {
+            if (!expansions) groups[i] = 0
+            closing[++depth] = c == "(" ? ")" : "}"; opener[depth] = i; substitution[depth] = 0
+        } else if (!expansions && c == "|") pipe_at = i
+    }
+}
+# The pattern flag enables globbing on expanded text; the e flag expands the value again.
+function zsh_parameter_changes_expansion(w, m,    i, kind, prefix, span) {
+    if (!index(w, "$")) return 0
+    for (i = 1; i <= length(w); i++) {
+        kind = tolower(substr(m, i, 1))
+        if (kind != "u" && kind != "d") continue
+        if (kind == "u" && substr(w, i, 1) == "\\") { i++; continue }
+        if (substr(w, i, 1) != "$") continue
+        prefix = substr(w, i, 3)
+        if (kind == "u" && prefix ~ /^\$~[A-Za-z_0-9@*]/ && substr(m, i + 1, 1) == "u") return 1
+        if (kind == "u" && prefix == "${~" && substr(w, i + 3, 1) != "~" && substr(m, i + 1, 2) == "uu") return 1
+        if (prefix == "${(" && match(substr(w, i + 3), /^[A-Za-z0-9@%#^_+~!-]*e[A-Za-z0-9@%#^_+~!-]*\)/)) {
+            span = substr(m, i + 1, RLENGTH + 2)
+            if ((kind == "u" && span ~ /^u+$/) || (kind == "d" && span ~ /^d+$/)) return 1
         }
     }
     return 0
@@ -1162,6 +1191,8 @@ function end_cmd(    k, m, w, j, hit, exempt, path_git, paths_only, test_filter,
         for (k = 1; k <= nw; k++) {
             PROBE_WORDS[k] = W[k]
             if (word_has_zsh_code_qualifier(W[k], WM[k])) report_zsh_code_qualifier()
+            if (zsh_parameter_changes_expansion(W[k], WM[k]))
+                report("zsh parameter expansion that generates patterns or re-expands values is not supported", "use a literal value or list files first")
         }
         paths_only = nonreader(W, WM, nw)
         regex_slots(W, 1, nw)
@@ -1364,7 +1395,7 @@ function read_heredocs(s, i, n,    h, e, line, cmp, body) {
     nheredoc = 0; hd_shell = 0; hd_interp = 0
     return i
 }
-function tokenize(s,    i, n, c, c2, j, dash, delim) {
+function tokenize(s,    i, n, c, c2, j, dash, delim, qualifier_syntax, qualifier_groups) {
     delete CWD; ncd = QUEUE_COUNT[qi]
     for (i = 1; i <= ncd; i++) CWD[i] = QUEUE_DIR[qi, i]
     for (i = 1; i <= ncd; i++) add_link_possible(CWD[i])
@@ -1372,6 +1403,7 @@ function tokenize(s,    i, n, c, c2, j, dash, delim) {
     effective_dir = CWD[1]; cwd_depth = 0; cwd_conditional = 0; nwrap = 0
     clear_pipeline(); pipe_input = 0; filter_compound = 0
     n = length(s); i = 1; nw = 0; word = ""; wmask = ""; inword = 0; wquoted = 0; wplain = 0; wunquoted = 0; wtranslated = 0; nheredoc = 0; hd_shell = 0; hd_interp = 0; quote_boundary = 0
+    qualifier_syntax = s ~ /[\047"\\$`]/
     delete W; delete WP; delete WM
     while (i <= n) {
         c = substr(s, i, 1)
@@ -1446,9 +1478,11 @@ function tokenize(s,    i, n, c, c2, j, dash, delim) {
         }
         if (c == "(") {
             j = glob_end(s, i)
-            if ((inword || nw > 0 || substr(s, i + 1, 2) == "#q") &&
-                (!j || substr(s, i + 1, 2) == "#q" || index(substr(s, i, j - i + 1), "\\")) &&
-                quoted_zsh_code_qualifier(s, i)) report_zsh_code_qualifier()
+            if (qualifier_syntax && (inword || nw > 0 || substr(s, i + 1, 2) == "#q") &&
+                (!j || substr(s, i, j - i + 1) ~ /[\\$`]/)) {
+                if (!(i in qualifier_groups)) scan_zsh_qualifier_groups(s, i, n, qualifier_groups)
+                if (qualifier_groups[i]) report_zsh_code_qualifier()
+            }
             if (j && (inword || nw > 0 || substr(s, j + 1, 1) ~ /^[A-Za-z0-9_.]$/)) {
                 inword = 1; addw(substr(s, i, j - i + 1), "u"); i = j + 1; continue
             }

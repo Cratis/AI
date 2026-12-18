@@ -2457,6 +2457,47 @@ test('zsh glob qualifiers that run code are refused', () => {
     ]);
 });
 
+test('zsh qualifiers formed by quoting or expansion are refused', () => {
+    const quotedFlag = String.raw`ls README.md($'\x65'/id/)`;
+    const nested = quotedFlag.replaceAll('\\', '\\\\').replaceAll('$', '\\$');
+    assertVerdicts([
+        [BLOCK, String.raw`ls README.md($'\x65/id/')`],
+        [BLOCK, quotedFlag],
+        [BLOCK, String.raw`ls README.md($'\145'/id/)`],
+        [BLOCK, String.raw`ls README.md($'\u0065'/id/)`],
+        [BLOCK, String.raw`ls README.md(e$'\x2fid\x2f')`],
+        [BLOCK, String.raw`ls README.md($'\x2b'id)`],
+        [BLOCK, `zsh -c "${nested}"`],
+        [BLOCK, `eval "${nested}"`],
+        [BLOCK, "ls README.md('e'/id/)"],
+        [BLOCK, String.raw`ls README.md(\e/id/)`],
+        [BLOCK, 'ls README.md(${:-e}/id/)'],
+        [BLOCK, 'q=e; ls README.md(${q}/id/)'],
+        [BLOCK, 'q=e/id/; ls README.md($q)'],
+        [BLOCK, 'ls README.md("$(printf e)"/id/)'],
+        [BLOCK, 'ls README.md($(printf e)/id/)'],
+        [BLOCK, 'ls README.md(`printf e`/id/)'],
+        [BLOCK, `ls README.md{,('e'/id/)}`],
+        [BLOCK, `ls README(#q'e'/id/).md`],
+        [ALLOW, 'echo "(e/id/)"'],
+        [ALLOW, "ls .('e')nv"],
+        ...['om[1,3]', 'Lk+10', 'mh-1', 'u:x:', 'P:-l:'].map(qualifier =>
+            [ALLOW, `ls README.md(${qualifier})`] as [string, string]),
+        [ALLOW, 'ls **/*.md(.N)'],
+    ]);
+});
+
+test('parameter substitutions that turn values into zsh patterns or expand them again are refused', () => {
+    assertVerdicts([
+        [BLOCK, "q='(e/id/)'; ls README.md$~q"],
+        [BLOCK, "q='(e/id/)'; ls README.md${~q}"],
+        [BLOCK, 'echo ${(@e)q}'],
+        [BLOCK, 'echo "${(e)q}"'],
+        [ALLOW, "echo '$~q ${~q} ${(e)q}'"],
+        [ALLOW, 'echo "${(U)q}"'],
+    ]);
+});
+
 test('shell option changes include zsh and clustered invocation flags', () => {
     assertVerdicts([
         [BLOCK, "zsh -c 'setopt globdots extendedglob; cat ^a.txt'"],
