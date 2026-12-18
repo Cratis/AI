@@ -7,8 +7,9 @@ namespace Cratis.AI.Workers;
 /// What a worker of one <see cref="WorkerSize"/> reserves and is bounded by, as Kubernetes quantities.
 /// </summary>
 /// <remarks>
-/// Every value is optional. A value that is unset falls back to the same value of the standard size, so declaring only the
-/// CPU and memory of the light size is enough and cannot leave its storage unpriced.
+/// Each resource with no overrides inherits both standard values. If only the request or limit is set, the other
+/// value is inherited and adjusted if needed so the request does not exceed the limit. For a light worker, setting
+/// only a request uses it as the limit instead. If both values are set, the request must not exceed the limit.
 /// </remarks>
 public class WorkerSizeResources
 {

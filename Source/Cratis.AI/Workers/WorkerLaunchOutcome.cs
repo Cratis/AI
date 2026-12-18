@@ -35,9 +35,9 @@ public enum WorkerLaunchOutcome
 
     /// <summary>
     /// The launch failed for a reason that is about the cluster rather than about the work - a
-    /// transient API failure, an expired credential on the calling process's own pod. Not launched;
-    /// the caller should leave the work scheduled and try again, the same as
-    /// <see cref="StillGoingAway"/>.
+    /// transient API failure, an expired credential on the calling process's own pod, or the configured
+    /// heavy-worker cap is reached. Not launched; the caller should leave the work scheduled and try again,
+    /// the same as <see cref="StillGoingAway"/>.
     /// </summary>
     RefusedByCluster,
 

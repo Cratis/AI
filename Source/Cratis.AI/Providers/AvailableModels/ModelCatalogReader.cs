@@ -107,7 +107,11 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
             or UriFormatException)
         {
             var failure = FailureOf(exception);
-            logger.CouldNotReadCatalog(display, failure);
+            logger.CouldNotReadCatalog(
+                ProviderNameFor(provider?.Type),
+                display,
+                failure,
+                (int?)(exception as HttpRequestException)?.StatusCode);
             throw new ModelCatalogUnavailable(display, $"the request failed ({failure})");
         }
     }
@@ -118,6 +122,16 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
         exception is HttpRequestException { HttpRequestError: not HttpRequestError.Unknown } httpFailure
             ? httpFailure.HttpRequestError.ToString()
             : exception.GetType().Name;
+
+    static string ProviderNameFor(AIProviderType? providerType) => providerType switch
+    {
+        AIProviderType.AzureOpenAI => "Azure OpenAI",
+        AIProviderType.OpenAICompatible => "OpenAI-compatible gateway",
+        AIProviderType.ZAI => "Z.ai",
+        AIProviderType.Copilot => "GitHub Copilot",
+        AIProviderType type => type.ToString(),
+        _ => "the configured provider"
+    };
 
     static string OriginOf(string url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri)
