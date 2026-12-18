@@ -120,7 +120,7 @@ describe('the C# + React application route', () => {
 
     it('teaches the constructs of a first slice', () => {
         const text = readFileSync(card, 'utf8');
-        for (const construct of [/\[Command\]/, /Handle\(/, /CommandValidator</, /\[Passive, ReadModel\]/, /\[EventType\]/, /\[Count</, /\.Observe\(\)/, /Slice<BookSeat>/, /ShouldBeRejected/, /ShouldHaveAppendedEventsInOrder/, /<DataPage</, /<CommandDialog</, /validationResults/, /dotnet build/, /35000\/health/, /curl /]) {
+        for (const construct of [/\[Command\]/, /Handle\(/, /CommandValidator</, /\[Passive, ReadModel\]/, /\[EventType\]/, /\[Count</, /\.Observe\(\)/, /Slice<BookSeat>/, /ShouldBeRejected/, /ShouldHaveAppendedEventsInOrder/, /<DataPage</, /queryArguments=/, /<CommandDialog</, /validationResults/, /dotnet build/, /35000\/health/, /curl /]) {
             assert.match(text, construct, `The card must teach ${construct}.`);
         }
     });
