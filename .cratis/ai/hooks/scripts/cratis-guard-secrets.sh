@@ -222,7 +222,8 @@ if [ -z "$command_cwd" ]; then
     case "$probe_lower" in
         *kubectl*|*printenv*|*env*|*docker*|*podman*|*nerdctl*|*"gh "*|*vault*|*pulumi*|*show-secret*|*aws*|*"az "*|*gcloud*|*kubeconfig*|*.kube*|\
         *sh*|*extglob*|*set*|*emulate*|*'-o'*|*'+o'*|*globignore*|*export*|*declare*|*id_rsa*|*id_ed25519*|*id_ecdsa*|*id_dsa*|*.pem*|*.key*|*.p12*|*.pfx*|*.jks*|*.kdbx*|*token*|*.netrc*|*.npmrc*|\
-        *credential*|*.pgpass*|*pypirc*|*secrets*|*.config*|*hosts.yml*|*settings.xml*|*oc*|*grep*|*rg*|*ag*|*find*|*tar*|*cp*|*rsync*|*zip*|*diff*|*cd*) ;;
+        *credential*|*.pgpass*|*pypirc*|*secrets*|*.config*|*hosts.yml*|*settings.xml*|*node_options*|*perl5opt*|*rubyopt*|*pythonstartup*|*pythonpath*|\
+        *oc*|*grep*|*rg*|*ag*|*find*|*tar*|*cp*|*rsync*|*zip*|*diff*|*cd*) ;;
         *) case "$command_text" in
             *'$'*|*'*'*|*'?'*|*'['*|*'{'*|*'('*|*'^'*|*'~'*|*'`'*) ;;
             *) exit 0 ;;
@@ -2960,10 +2961,31 @@ function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec,
         if (w == "secrets.json") report("git " subcommand " of a credentials file prints credentials", "name only non-credential source files; list filenames with git ls-files")
     }
 }
-function env_command_start(A, s, n, unwrap,    w, dir) {
+# Keep assignments from the parsed prefix, not option values or arguments after the executable.
+function preload_assignment(preload, w,    eq, name, append, value) {
+    eq = index(w, "="); name = substr(w, 1, eq - 1); append = sub(/\+$/, "", name)
+    if (name !~ /^(NODE_OPTIONS|PERL5OPT|RUBYOPT|PYTHONSTARTUP|PYTHONPATH)$/) return
+    value = substr(w, eq + 1)
+    if (append && name in preload) value = preload[name] value
+    preload[name] = value
+}
+function check_preload(preload, b,    name) {
+    if (b ~ /^node(js)?$/ && preload["NODE_OPTIONS"] ~ /(^|[[:space:]"])(-r|--(require|import|loader|experimental[-_]loader)([[:space:]"=]|$))/) name = "NODE_OPTIONS"
+    if (b == "perl" && preload["PERL5OPT"] != "") name = "PERL5OPT"
+    if (b == "ruby" && preload["RUBYOPT"] != "") name = "RUBYOPT"
+    if (b ~ /^python[0-9.]*$/) {
+        if (preload["PYTHONSTARTUP"] != "") name = "PYTHONSTARTUP"
+        else if (preload["PYTHONPATH"] != "") name = "PYTHONPATH"
+    }
+    if (name != "") report(name " can load code before the interpreter command is checked", "remove the interpreter preload setting from this command")
+}
+function env_command_start(A, s, n, unwrap, preload,    w, dir) {
     while (s <= n) {
         w = A[s]
-        if (is_assign(w)) { if (unwrap && protected_config(w)) config_report(); s++ }
+        if (is_assign(w)) {
+            if (unwrap) { if (protected_config(w)) config_report(); preload_assignment(preload, w) }
+            s++
+        }
         else if (w ~ /^[0-9]*[<>]/) s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1
         else if (w == "-C" || w == "--chdir" || w ~ /^(--chdir=|-C.)/) {
             if (w == "-C" || w == "--chdir") { dir = A[s + 1]; s += 2 }
@@ -2989,13 +3011,13 @@ function check_metadata_reader(A, s, n, b,    k, w, eq, kind) {
         }
     }
 }
-function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_only) {
+function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_only, preload) {
     # Preserve decoded evidence before search-pattern, Git-path and source/template exemptions.
     for (k = s; k <= n; k++) if (interpreter_hit(A[k]) != "") INLINE_HIT = 1
     nrt = 0; nwrap = 0; delete REDIRECT_TOKENS; delete ROFF; first = s
     while (s <= n) {
         w = A[s]; b = base(w)
-        if (is_assign(w)) { if (protected_config(w)) config_report(); s++; continue }
+        if (is_assign(w)) { if (protected_config(w)) config_report(); preload_assignment(preload, w); s++; continue }
         if (w ~ /^[0-9]*[<>]/) { note_redirect(A, s); s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1; continue }
         if (b in KW) { s++; continue }
         if (b == "command" || b == "builtin") { s++; if (s <= n && (A[s] == "-v" || A[s] == "-V")) return; if (s <= n && A[s] == "-p") s++; if (A[s] == "--") s++; continue }
@@ -3012,7 +3034,7 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_o
         }
         if (b == "busybox" && A[s + 1] ~ /^(env|printenv)$/) { dump_only = 1; s++; continue }
         if (b == "env") {
-            s = env_command_start(A, s + 1, n, !dump_only)
+            s = env_command_start(A, s + 1, n, !dump_only, preload)
             if (s > n) { report("env with no command prints the whole environment, including credentials (env | ... is blocked too)", "printenv NAME for one variable that is not a credential, or [ -n \"${NAME:-}\" ] && echo set to test that a variable exists"); return }
             if (dump_only) return
             continue
@@ -3025,7 +3047,7 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_o
     }
     if (expands(A[s], mask_of(A, s))) return dyn_command(A, s, n)
     b = base(A[s])
-    if (interpreter_name(b)) interpreter_invocation(A, s, n, b)
+    if (interpreter_name(b)) { check_preload(preload, b); interpreter_invocation(A, s, n, b) }
     if (b == "cd" || b == "pushd" || b == "popd") { change_directory(A, s, n, b); return }
     check_bulk_roots(A, s, n, b)
     if (b == "git") git_content(A, s, n)

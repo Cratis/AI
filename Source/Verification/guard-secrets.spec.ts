@@ -134,6 +134,27 @@ test('recorded credential stores are protected across home path spellings', t =>
     assertVerdicts([[ALLOW, 'cat ~/.config/gh/config.yml'], [ALLOW, 'ls ~/.config']], { HOME: home }, { cwd: home });
 });
 
+test('interpreter preload prefixes are refused on matching interpreter commands', t => {
+    const cwd = exemptionFixture(t);
+    const nodeOptions = [
+        '--require=./fixture.cjs', '-r ./fixture.cjs', '--import ./fixture.mjs',
+        '--loader=./fixture.mjs', '--experimental-loader ./fixture.mjs',
+    ];
+    const preloads = [
+        ...nodeOptions.map(options => `NODE_OPTIONS="${options}" node -e 'console.log(1)'`),
+        "PERL5OPT=-MFixture perl -e 'print 1'", "RUBYOPT=-r./fixture.rb ruby -e 'p 1'",
+        'PYTHONSTARTUP=./fixture.py python3', `PYTHONPATH=./fixtures python3 -c 'print(1)'`,
+    ];
+    assertVerdicts(preloads.flatMap(command => [[BLOCK, command], [BLOCK, `env ${command}`]]), {}, { cwd });
+    assertVerdicts([
+        [ALLOW, 'NODE_OPTIONS=--max-old-space-size=4096 yarn build'],
+        [ALLOW, "env NODE_OPTIONS=--max-old-space-size=4096 node -e 'console.log(1)'"],
+        [ALLOW, "env PERL5OPT=-MFixture ruby -e 'p 1'"],
+        [ALLOW, "NODE_OPTIONS='' node -e 'console.log(1)'"],
+    ], {}, { cwd });
+    assertVerdicts([[BLOCK, 'PYTHONSTARTUP=./fixture.py python3']], {}, { cwd: '' });
+});
+
 test('Git grep checks credential paths in initialized submodules', t => {
     const cwd = exemptionFixture(t);
     const origin = join(cwd, 'submodule-origin');
