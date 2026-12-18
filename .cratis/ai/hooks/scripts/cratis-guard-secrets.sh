@@ -566,10 +566,11 @@ function metadata_reader(b) { return b == "ls" || b == "stat" || b == "test" || 
 function metadata_literal_word(w, m, translated) { return !translated && !copy_word_expands(w, m) }
 # A pattern anchored by a literal first character other than `-` cannot supply an option.
 # zsh single-alternative groups such as `.(e)nv` stay admitted; a trailing `)` (a zsh glob
-# qualifier, which can run code) and extended-glob operators are not.
+# qualifier, which can run code) and extended-glob operators are not. Braces expand before
+# globbing, so a group next to a brace could end an expanded word: refuse that combination.
 function metadata_anchored(w, m, translated) {
     if (anchored_copy_pattern(w, m, translated)) return 1
-    if (translated || m !~ /^[uUdDlL]+$/ || w ~ /\)$/) return 0
+    if (translated || m !~ /^[uUdDlL]+$/ || w ~ /\)$/ || index(w, "(") && index(w, "{")) return 0
     return w ~ /^[a-zA-Z0-9_.\/][][a-zA-Z0-9_.*?,\/(){}-]*$/
 }
 function metadata_test(A, s, n, b,    k) {
