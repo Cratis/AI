@@ -216,9 +216,15 @@ TOKEN_DIRECTORY
 IFS= read -r -d '' search_tree_program <<'SEARCH_TREE' || true
 const { opendirSync, realpathSync, statSync } = require('node:fs');
 const { basename, join } = require('node:path');
-const [available, tool, hidden, follow, root, ...filters] = process.argv.slice(1);
-let remaining = Number(available);
-const directories = new Set();
+const [available, tool, hidden, follow, ...args] = process.argv.slice(1);
+const separator = args.indexOf('--');
+const filters = args.slice(0, separator);
+const roots = args.slice(separator + 1);
+const rootLimit = 8, depthLimit = 48;
+let remaining = Number(available), incomplete = false;
+const queue = [];
+const rootPaths = new Set();
+const skipsHidden = tool === 'rg' || tool === 'ag';
 
 // Portable basename subset: a filter we cannot model must not prove exclusion.
 function matches(name, glob) {
@@ -245,56 +251,79 @@ const omitDirectory = name => rules.some(rule => rule.kind === 'directory' && ru
 const fileRules = rules.filter(rule => rule.kind !== 'directory');
 const positive = fileRules.some(rule => rule.kind === 'include');
 function selected(name, underHidden) {
-    let include = tool === 'rg' ? !positive : fileRules[0]?.kind !== 'include';
+    let include = skipsHidden ? !positive : fileRules[0]?.kind !== 'include';
     let explicit = false;
     for (const rule of fileRules) {
         if (!rule.match(name)) continue;
         include = rule.kind === 'include';
         explicit = include;
     }
-    return include && (tool !== 'rg' || hidden === '1' || !underHidden || explicit);
+    return include && (!skipsHidden || hidden === '1' || !underHidden || explicit);
 }
 
-// Preserve the basename and path boundaries in the line protocol, never interpreting a name as code.
-function candidate(path) { console.log('/' + path.slice(1).replace(/[\x00-\x1f\x7f]/g, '|')); }
-function walk(path, physical, depth, underHidden) {
-    if (depth > 32 || remaining <= 0 || directories.has(physical)) return;
-    directories.add(physical);
+// Cheap superset of the filename rules, not a verdict. Only awk classifies these candidates.
+const possible = /\.env|\.pem|\.p12|\.pfx|\.(?:key|jks|keystore|kdbx)|\/id_|\.kube|kubeconfig|\/\.(?:netrc|npmrc|pgpass|pypirc|git-credentials|config|microsoft|nuget|m2|docker|ssh|aws)(?:\/|$)|credential|secrets\.ya?ml|\/environ$|\/run\/secrets\//i;
+function candidate(path) {
+    if (possible.test(path)) console.log(path.replace(/[\x00-\x1f\x7f]/g, '|'));
+}
+
+// Seed all roots before descending. Missing operands and duplicate roots spend no root slots.
+for (const root of roots) {
+    try {
+        const physical = realpathSync.native(root);
+        const info = statSync(physical);
+        const address = join(root);
+        const key = address === physical ? physical : `${address}\0${physical}`;
+        if (rootPaths.has(key)) continue;
+        if (rootPaths.size === rootLimit) { incomplete = true; break; }
+        rootPaths.add(key);
+        // A traversal-only --exclude-dir never exempts an explicit root operand.
+        if (info.isDirectory()) queue.push({ path: physical, address: address === physical ? '' : address, depth: 0, underHidden: false, parent: undefined });
+        else if (info.isFile() && selected(basename(root), false)) { candidate(root); candidate(physical); }
+    } catch { /* An unresolvable operand keeps the existing verdict. */ }
+}
+
+function scanDirectory(current) {
+    const { path, address, depth, underHidden } = current;
     let directory;
     try {
         directory = opendirSync(path);
-        for (let entry; remaining > 0 && (entry = directory.readSync()) !== null;) {
+        for (let entry; (entry = directory.readSync()) !== null;) {
+            if (remaining === 0) return false;
             remaining--;
             const name = entry.name;
-            const child = join(path, name);
-            const childHidden = underHidden || name.startsWith('.');
-            if (tool === 'rg' && hidden !== '1' && childHidden && !positive) continue;
-            try {
-                if (entry.isSymbolicLink() && follow !== '1') continue;
-                const target = entry.isSymbolicLink() ? realpathSync(child) : join(physical, name);
-                const info = entry.isSymbolicLink() ? statSync(target) : entry;
-                if (info.isDirectory()) {
-                    if ((tool !== 'rg' || name !== '.git') && !omitDirectory(name)) walk(child, target, depth + 1, childHidden);
-                } else if (info.isFile() && selected(name, childHidden)) {
-                    candidate(child);
-                    if (target !== child) candidate(target);
-                }
-            } catch { /* A missing or inaccessible entry contributes no finding. */ }
+            const childHidden = skipsHidden && (underHidden || name.startsWith('.'));
+            if (childHidden && hidden !== '1' && !positive) continue;
+            let target = path === '/' ? '/' + name : path + '/' + name;
+            const lexical = address ? join(address, name) : target;
+            let info = entry;
+            if (entry.isSymbolicLink()) {
+                if (follow !== '1') continue;
+                try { target = realpathSync.native(target); info = statSync(target); }
+                catch { continue; }
+                // Do not follow cycles; a directory may still be reachable under another root.
+                let ancestor = current;
+                while (ancestor && ancestor.path !== target) ancestor = ancestor.parent;
+                if (ancestor) continue;
+            }
+            if (info.isDirectory()) {
+                if ((skipsHidden && name === '.git') || (rules.length && omitDirectory(name))) continue;
+                if (depth === depthLimit) incomplete = true;
+                else queue.push({ path: target, address: lexical === target ? '' : lexical, depth: depth + 1, underHidden: childHidden, parent: follow === '1' ? current : undefined });
+            } else if (info.isFile() && (!fileRules.length || selected(name, childHidden))) {
+                candidate(target);
+                if (lexical !== target) candidate(lexical);
+            }
         }
-    } catch { /* An unresolved tree keeps the existing verdict. */ }
-    finally {
-        directory?.closeSync();
-        directories.delete(physical);
-    }
+        return true;
+    } catch { incomplete = true; return true; }
+    finally { directory?.closeSync(); }
 }
 
-try {
-    const physical = realpathSync(root);
-    const info = statSync(physical);
-    if (info.isDirectory() && !omitDirectory(basename(root))) walk(root, physical, 0, false);
-    else if (info.isFile() && selected(basename(root), false)) candidate(physical);
-} catch { /* The operand is not a resolvable tree. */ }
-console.log(remaining);
+for (let i = 0; i < queue.length; i++) {
+    if (!scanDirectory(queue[i])) { incomplete = true; break; }
+}
+console.log(`${remaining}:${incomplete ? 'incomplete' : 'clean'}`);
 SEARCH_TREE
 
 # Without a supplied working directory there are no literal links to resolve. Keep the cheap textual
@@ -307,7 +336,7 @@ if [ -z "$command_cwd" ]; then
     case "$probe_lower" in
         *kubectl*|*printenv*|*env*|*docker*|*podman*|*nerdctl*|*"gh "*|*vault*|*pulumi*|*show-secret*|*aws*|*"az "*|*gcloud*|*kubeconfig*|*.kube*|\
         *sh*|*extglob*|*set*|*emulate*|*'-o'*|*'+o'*|*globignore*|*export*|*declare*|*id_rsa*|*id_ed25519*|*id_ecdsa*|*id_dsa*|*.pem*|*.key*|*.p12*|*.pfx*|*.jks*|*.kdbx*|*token*|*.netrc*|*.npmrc*|\
-        *credential*|*.pgpass*|*pypirc*|*secrets*|*.config*|*hosts.yml*|*settings.xml*|*node_options*|*perl5opt*|*rubyopt*|*pythonstartup*|*pythonpath*|\
+        *credential*|*.pgpass*|*pypirc*|*secrets*|*.config*|*hosts.yml*|*settings.xml*|*node_options*|*perl5opt*|*perl5lib*|*rubyopt*|*rubylib*|*pythonstartup*|*pythonpath*|*pythonuserbase*|*pythonhome*|\
         *oc*|*grep*|*rg*|*ag*|*find*|*tar*|*cp*|*rsync*|*zip*|*diff*|*cd*) ;;
         *) case "$command_text" in
             *'$'*|*'*'*|*'?'*|*'['*|*'{'*|*'('*|*'^'*|*'~'*|*'`'*) ;;
@@ -394,6 +423,12 @@ function stem_boundary(t, start, finish, stem, nonliteral,    a, b, before, afte
     # alternatives scanned separately; only unresolved globs and expansion markers stay non-literal.
     if (nonliteral == "expanding") literal = t !~ /[][?*()`~^\001-\007]/
     else literal = !nonliteral && t !~ /[][?*{}()$`~^\001-\007]/
+    if (stem ~ /^\.(config|nuget|m2)\//) {
+        # A shell wildcard cannot supply any of the directory separators in a store path.
+        component = substr(t, start, finish - start + 1)
+        left = stem
+        if (gsub(/\//, "", component) != gsub(/\//, "", left) || substr(t, finish + 1, 1) ~ /[a-z0-9._\/-]/) return 0
+    }
     if (stem == "/environ" && substr(t, finish + 1, 1) ~ /[a-z0-9_]/) return 0
     # `.env` followed by a letter or digit is part of a longer word (Org.EnvironmentalReporting); `.envrc` stays protected.
     # Allowlist: the boundary is released only when the stem is the literal text and the rest of its path component
@@ -701,7 +736,7 @@ function regex_value(w) {
     return w ~ /^--(file|glob|iglob|include|exclude|exclude-dir|type|type-not|type-add|type-clear|max-count|max-depth|maxdepth|max-filesize|encoding|engine|pre|pre-glob|sort|sortr|threads|replace|label|directories|colors|after-context|before-context|context|ignore-file|path-separator|hostname-bin)$/
 }
 function regex_short_flag(b, c) {
-    return c ~ /^[EFGPivwxcnNlLoqsaHIhVzuUSyZ0]$/ || (c ~ /^[rRT]$/ && b != "rg")
+    return c ~ /^[EFGPivwxcnNlLoqsaHIhVzuUSyZ0]$/ || (c == "." && b == "rg") || (c ~ /^[rRT]$/ && b != "rg")
 }
 function regex_slots(A, s, n,    b, k, j, w, c, explicit, ended, attached, uncertain, key, eq) {
     delete RP; delete ROPER; delete RKEY; delete RINDEX; delete ROFF; regex_input = 0; regex_short = ""
@@ -1836,7 +1871,7 @@ function token_name(b) { return b ~ token_name_pattern() }
 function credential_store_path(path) {
     return path ~ /(^|\/)(\.config\/(gh\/hosts\.yml|hub|gcloud\/credentials\.db|op\/config)|\.microsoft\/usersecrets\/[^\/]+\/secrets\.json|\.nuget\/nuget\/nuget\.config|\.m2\/settings\.xml)$/
 }
-function sensitive_path(w, non_token_file,    l, b, mount, normalized, k) {
+function sensitive_path(w, non_token_file, scanned,    l, b, mount, normalized, k) {
     l = tolower(w); b = l; sub(/.*\//, "", b)
     if (l ~ /(^|\/)\.kube\// || b == "kubeconfig" || b ~ /\.kubeconfig$/) return "a kubeconfig"
     # Every name starting with .env stays protected (.env2, .envprod, .envrc.local, .env-prod); only the
@@ -1857,6 +1892,10 @@ function sensitive_path(w, non_token_file,    l, b, mount, normalized, k) {
     if (l ~ /\.docker\/config\.json$/) return "the Docker registry credentials"
     if (l ~ /(^|\/)(\.ssh|\.aws)\/?$/) return "a credential directory"
     if (l ~ /\/proc\/[^\/]*\/environ$/ || l ~ /\/proc\/(self|[0-9]+)\/task\/([0-9]+|[*\004])\/environ$/) return "a process environment"
+    if (scanned) {
+        for (mount in SECRET_MOUNT) if (index(l, mount "/") == 1) return "mounted secrets"
+        return ""
+    }
     for (k = 1; k <= ncd; k++) {
         normalized = tolower(absolute_path(w, cwd_at(k)))
         if (credential_store_path(normalized)) return "a credentials file"
@@ -2350,6 +2389,8 @@ function alt_kind(a,    b, d, kind, k, glob) {
         for (k = 1; k <= nextension; k++) if (b ~ ("\\." EXT[k] "$")) return "a key or certificate file"
     }
     for (k = 1; k <= nprobe2; k++) if (path_probe(a, PROBE2[k])) return sensitive_path(PROBE2[k])
+    # User Secrets uses an arbitrary project ID in the penultimate component.
+    if (glob && sub(/[^\/]+\/$/, "", d) && path_probe(d "id/" b, ".microsoft/usersecrets/id/secrets.json")) return "a credentials file"
     return ""
 }
 # The kind of protected file operand k of A names; via_pattern says the answer came from a pattern or a variable.
@@ -2757,21 +2798,28 @@ function add_bulk_root(w, m, dir) {
 }
 # One root model for all recursive/bulk readers. ROOT carries sources only; ROOT_DIR captures the cwd at
 # that operand, including ordered tar -C switches. Search defaults and find defaults enter the same model.
-function bulk_roots(A, s, n, b,    k, j, w, m, dir, ended, enabled, target, skip, value, c, values, key, eq, start, stdin_list) {
-    delete ROOT; delete ROOT_MASK; delete ROOT_DIR; nr = 0; bulk_find = 0; bulk_reads = 1
+function bulk_roots(A, s, n, b,    k, j, w, m, dir, ended, enabled, target, skip, value, c, values, key, eq, start, stdin_list, git_search) {
+    delete ROOT; delete ROOT_MASK; delete ROOT_DIR; nr = 0; bulk_find = 0; bulk_reads = 1; bulk_search = ""
     dir = effective_dir
     if (b == "git") {
         s = git_options(A, VM, s, n)
         if (!s || A[s] != "grep") return 0
         if (GIT_ROOT != "") dir = join_path(dir, GIT_ROOT)
-        for (k = s + 1; k <= n; k++) if (A[k] == "--no-index") enabled = 1
+        regex_slots(A, s, n)
+        for (k = s + 1; k <= n; k++) if (RKEY[k] ~ /^--(no-index|untracked)$/) enabled = 1
         if (!enabled) return 0
-        b = "grep"
+        b = "grep"; git_search = 1
     } else if (b ~ /^(grep|egrep|fgrep|rg|ag)$/) enabled = recursive_search(A, s, n)
     if (b ~ /^(grep|egrep|fgrep|rg|ag)$/) {
         if (!enabled) return 0
-        regex_slots(A, s, n)
-        for (k = s + 1; k <= n; k++) if (k in ROPER) { add_bulk_root(A[k], mask_of(A, k), dir); skip = 1 }
+        if (!git_search) regex_slots(A, s, n)
+        bulk_search = b
+        for (k = s + 1; k <= n; k++) if (k in ROPER) {
+            # Git pathspecs can select any descendant; detailed pathspec filtering is not a clean-tree proof.
+            if (git_search && A[k] ~ /^[!^:]|[][?*]/) add_bulk_root(".", "u", dir)
+            else add_bulk_root(A[k], mask_of(A, k), dir)
+            skip = 1
+        }
         if (!skip && (b !~ /^(rg|ag)$/ || (!pipe_input && nrt == 0 && !regex_input))) add_bulk_root(".", "u", dir)
         return nr
     }
@@ -2831,25 +2879,28 @@ function search_tree_root(w, m, dir,    path) {
     if (w !~ /^\// && ENVIRON["GS_CWD"] !~ /^\//) return ""
     return w ~ /^\// ? w : dir "/" w
 }
-function probe_search_tree(b, hidden, follow, filters, root,    cmd, line, found, remaining) {
-    if (root == "" || search_entries <= 0 || search_walks >= 8) return 0
-    search_walks++
+function probe_search_trees(b, hidden, follow, filters, roots,    cmd, line, found, clean, status) {
+    if (roots == "") return ""
     cmd = "NODE_OPTIONS= NODE_PATH= node -e " shell_quote(ENVIRON["GS_SEARCH_TREE_PROGRAM"]) " -- " \
-        search_entries " " b " " hidden " " follow " " shell_quote(root) filters " 2>/dev/null"
+        search_entries " " b " " hidden " " follow filters " --" roots " 2>/dev/null"
     while ((cmd | getline line) > 0) {
-        if (line ~ /^[0-9]+$/ && line + 0 <= search_entries) { remaining = line + 0; continue }
-        if (!found && line ~ /^\// && sensitive_path(line) != "") found = 1
+        if (line ~ /^[0-9]+:(clean|incomplete)$/ && line + 0 <= search_entries) {
+            search_entries = line + 0; clean = line ~ /:clean$/
+        } else if (!found && line ~ /^\// && sensitive_path(line, 1, 1) != "") found = 1
     }
-    close(cmd)
-    search_entries = remaining
-    return found
+    status = close(cmd)
+    if (found) return " recursively searches a tree containing credential files"
+    if (status != 0 || !clean) return " recursive search could not be checked within the directory scan limits"
+    return ""
 }
-function check_search_trees(A, s, n, b, enabled, mounted,    k, key, value, m, filters, hidden, follow, unignored, loose, positive, seen_path, path, names_only) {
-    if (b != "rg" && (b !~ /^(grep|egrep|fgrep)$/ || !enabled)) return
+function check_search_trees(A, s, n, b, roots, mounted,    k, key, value, m, filters, hidden, follow, unignored, loose, positive, names_only, result) {
+    if (b == "") return
     hidden = 0; follow = 0; unignored = 0
     if (b == "rg") {
         loose = gsub(/u/, "&", regex_short)
-        hidden = (loose >= 2); unignored = (loose >= 1); follow = (regex_short ~ /L/)
+        hidden = (loose >= 2 || index(regex_short, ".") > 0); unignored = (loose >= 1); follow = (regex_short ~ /L/)
+    } else if (b == "ag") {
+        hidden = regex_short ~ /u/; unignored = regex_short ~ /[auU]/
     } else follow = (regex_short ~ /R/)
     for (k = s + 1; k <= n; k++) {
         if (!(k in RKEY)) continue
@@ -2861,6 +2912,11 @@ function check_search_trees(A, s, n, b, enabled, mounted,    k, key, value, m, f
             if (key ~ /^--no-ignore($|-)/ && key != "--no-ignore-case") unignored = 1
             if (key == "--follow") follow = 1
             if (key !~ /^--(glob|iglob)$/) continue
+        } else if (b == "ag") {
+            if (key == "--hidden" || key == "--unrestricted") hidden = 1
+            if (key ~ /^--(all-types|unrestricted|skip-vcs-ignores)$/) unignored = 1
+            if (key == "--follow") follow = 1
+            continue
         } else {
             if (key == "--dereference-recursive") follow = 1
             if (key !~ /^--(include|exclude|exclude-dir)$/) continue
@@ -2871,26 +2927,22 @@ function check_search_trees(A, s, n, b, enabled, mounted,    k, key, value, m, f
             else { positive = 1; filters = filters " " shell_quote((key == "--iglob" ? "iinclude=" : "include=") value) }
         } else filters = filters " " shell_quote((key == "--exclude-dir" ? "directory" : substr(key, 3)) "=" value)
     }
-    if (mounted || names_only || (b == "rg" && !hidden && !unignored && !positive && !follow)) return
-    for (k = s + 1; k <= n; k++) if (k in ROPER) {
-        seen_path = 1; path = search_tree_root(A[k], mask_of(A, k), effective_dir)
-        if (probe_search_tree(b, hidden, follow, filters, path)) break
-    }
-    if (k > n && !seen_path && !(b == "rg" && (pipe_input || nrt || regex_input)))
-        if (probe_search_tree(b, hidden, follow, filters, search_tree_root(".", "u", effective_dir))) k = 0
-    if (k <= n) report(b " recursively searches a tree containing credential files", "use plain rg (skips hidden and ignored files), or for grep add --exclude or --exclude-dir for the credential files")
+    if (mounted || names_only || (b ~ /^(rg|ag)$/ && !hidden && !unignored && !positive && !follow)) return
+    result = probe_search_trees(b, hidden ? 1 : 0, follow ? 1 : 0, filters, roots)
+    if (result != "") report(b result, "use plain rg (skips hidden and ignored files), or for grep add --exclude or --exclude-dir for the credential files")
 }
-function check_bulk_roots(A, s, n, b,    k, d, mounted) {
+function check_bulk_roots(A, s, n, b,    k, d, mounted, roots, root) {
     for (d = 1; d <= ncd; d++) {
-        effective_dir = cwd_at(d); mounted = 0
+        effective_dir = cwd_at(d)
         bulk_roots(A, s, n, b)
         for (k = 1; k <= nr; k++) {
             if (ROOT[k] == "-") continue
             if (bulk_find) { PF_ROOT[++npf] = ROOT[k]; PF_MASK[npf] = ROOT_MASK[k]; PF_DIR[npf] = ROOT_DIR[k] }
             if (bulk_reads && report_mount_read(ROOT[k], ROOT_MASK[k], ROOT_DIR[k], b)) mounted = 1
+            if (bulk_search != "" && (root = search_tree_root(ROOT[k], ROOT_MASK[k], ROOT_DIR[k])) != "") roots = roots " " shell_quote(root)
         }
-        check_search_trees(A, s, n, b, nr > 0, mounted)
     }
+    check_search_trees(A, s, n, bulk_search, roots, mounted)
     effective_dir = CWD[1]
 }
 function reader(A, s, n,    b, k, w, mode, havepat, need, afterdd, kind, valued, valued2, shortvals, filenames) {
@@ -3121,29 +3173,55 @@ function git_content(A, s, n,    start, subcommand, k, w, kind, ended, pathspec,
         if (w == "secrets.json") report("git " subcommand " of a credentials file prints credentials", "name only non-credential source files; list filenames with git ls-files")
     }
 }
-# Keep assignments from the parsed prefix, not option values or arguments after the executable.
-function preload_assignment(preload, w,    eq, name, append, value) {
+function preload_name(name) {
+    return name ~ /^(NODE_OPTIONS|PERL5OPT|PERL5LIB|RUBYOPT|RUBYLIB|PYTHONSTARTUP|PYTHONPATH|PYTHONUSERBASE|PYTHONHOME|RIPGREP_CONFIG_PATH)$/
+}
+# Track only assignments in parsed binding positions. Do not evaluate expansions or source an rc file.
+function preload_assignment(preload, w, m,    eq, name, append, value) {
     eq = index(w, "="); name = substr(w, 1, eq - 1); append = sub(/\+$/, "", name)
-    if (name !~ /^(NODE_OPTIONS|PERL5OPT|RUBYOPT|PYTHONSTARTUP|PYTHONPATH)$/) return
+    if (!preload_name(name)) return
     value = substr(w, eq + 1)
-    if (append && name in preload) value = preload[name] value
+    if (expands(value, substr(m, eq + 1)) || append) value = "\001"
     preload[name] = value
 }
-function check_preload(preload, b,    name) {
-    if (b ~ /^node(js)?$/ && preload["NODE_OPTIONS"] ~ /(^|[[:space:]"])(-r|--(require|import|loader|experimental[-_]loader)([[:space:]"=]|$))/) name = "NODE_OPTIONS"
-    if (b == "perl" && preload["PERL5OPT"] != "") name = "PERL5OPT"
-    if (b == "ruby" && preload["RUBYOPT"] != "") name = "RUBYOPT"
-    if (b ~ /^python[0-9.]*$/) {
-        if (preload["PYTHONSTARTUP"] != "") name = "PYTHONSTARTUP"
-        else if (preload["PYTHONPATH"] != "") name = "PYTHONPATH"
+function remember_preload(A, s, n, b,    k, allowed, w) {
+    if (b !~ /^(export|declare|typeset)$/) return
+    allowed = b == "export"
+    for (k = s + 1; k <= n; k++) {
+        w = A[k]
+        if (w ~ /^-[[:alpha:]]*x[[:alpha:]]*$/) { allowed = 1; continue }
+        if (w ~ /^-[[:alpha:]]*p[[:alpha:]]*$/ || w == "-f") return
+        if (!allowed) continue
+        if (is_assign(w)) preload_assignment(EARLIER_PRELOAD, w, mask_of(A, k))
+        else if (preload_name(w) && !(w in EARLIER_PRELOAD)) EARLIER_PRELOAD[w] = "\001"
     }
-    if (name != "") report(name " can load code before the interpreter command is checked", "remove the interpreter preload setting from this command")
+}
+function check_preload(preload, b,    names, keys, k, name, value) {
+    if (b == "rg") {
+        name = "RIPGREP_CONFIG_PATH"
+        if ((name in preload ? preload[name] : EARLIER_PRELOAD[name]) != "")
+            report("rg configuration can widen the search or run a preprocessor", "remove RIPGREP_CONFIG_PATH from this command")
+        return
+    }
+    if (b ~ /^node(js)?$/) names = "NODE_OPTIONS"
+    else if (b == "perl") names = "PERL5OPT PERL5LIB"
+    else if (b == "ruby") names = "RUBYOPT RUBYLIB"
+    else if (b ~ /^python[0-9.]*$/) names = "PYTHONSTARTUP PYTHONPATH PYTHONUSERBASE PYTHONHOME"
+    if (names == "") return
+    split(names, keys, " ")
+    for (k = 1; k in keys; k++) {
+        name = keys[k]; value = name in preload ? preload[name] : EARLIER_PRELOAD[name]
+        if (value == "") continue
+        if (name == "NODE_OPTIONS" && value != "\001" && value !~ /(^|[[:space:]"])(-r|--(require|import|loader|experimental[-_]loader)([[:space:]"=]|$))/) continue
+        report(name " can load code before the interpreter command is checked", "remove the interpreter preload setting from this command")
+        return
+    }
 }
 function env_command_start(A, s, n, unwrap, preload,    w, dir) {
     while (s <= n) {
         w = A[s]
         if (is_assign(w)) {
-            if (unwrap) { if (protected_config(w)) config_report(); preload_assignment(preload, w) }
+            if (unwrap) { if (protected_config(w)) config_report(); preload_assignment(preload, w, mask_of(A, s)) }
             s++
         }
         else if (w ~ /^[0-9]*[<>]/) s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1
@@ -3177,7 +3255,7 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_o
     nrt = 0; nwrap = 0; delete REDIRECT_TOKENS; delete ROFF; first = s
     while (s <= n) {
         w = A[s]; b = base(w)
-        if (is_assign(w)) { if (protected_config(w)) config_report(); preload_assignment(preload, w); s++; continue }
+        if (is_assign(w)) { if (protected_config(w)) config_report(); preload_assignment(preload, w, mask_of(A, s)); s++; continue }
         if (w ~ /^[0-9]*[<>]/) { note_redirect(A, s); s += (w ~ /^[0-9]*[<>]+&?-?$/) ? 2 : 1; continue }
         if (b in KW) { s++; continue }
         if (b == "command" || b == "builtin") { s++; if (s <= n && (A[s] == "-v" || A[s] == "-V")) return; if (s <= n && A[s] == "-p") s++; if (A[s] == "--") s++; continue }
@@ -3202,12 +3280,16 @@ function analyze(A, s, n,    w, b, k, names, p, config, get, show, first, dump_o
         break
     }
     if (s > n) {
-        for (k = first; k <= n; k++) if (is_assign(A[k])) set_var(A[k], mask_of(A, k))
+        for (k = first; k <= n; k++) if (is_assign(A[k])) {
+            set_var(A[k], mask_of(A, k)); preload_assignment(EARLIER_PRELOAD, A[k], mask_of(A, k))
+        }
         return
     }
     if (expands(A[s], mask_of(A, s))) return dyn_command(A, s, n)
     b = base(A[s])
-    if (interpreter_name(b)) { check_preload(preload, b); interpreter_invocation(A, s, n, b) }
+    remember_preload(A, s, n, b)
+    if (b == "rg" || interpreter_name(b)) check_preload(preload, b)
+    if (interpreter_name(b)) interpreter_invocation(A, s, n, b)
     if (b == "cd" || b == "pushd" || b == "popd") { change_directory(A, s, n, b); return }
     check_bulk_roots(A, s, n, b)
     if (b == "git") git_content(A, s, n)
@@ -3305,7 +3387,8 @@ BEGIN {
     for (i = 1; i <= 9; i++) ESC[L[i]] = L2[i] + 0
     ESC["\\"] = 92; ESC["\047"] = 39; ESC["\""] = 34; ESC["?"] = 63
     nprobe = split(".env .env.local .env.production .envrc id_rsa id_ed25519 id_ecdsa id_dsa credentials token token.json tokens.json github_token .netrc .npmrc .pypirc .pgpass .git-credentials kubeconfig", PROBE, " ")
-    nprobe2 = split(".kube/config .aws/credentials .docker/config.json /proc/1/environ /run/secrets/token /var/run/secrets/token", PROBE2, " ")
+    stores = ".config/gh/hosts.yml .config/hub .config/gcloud/credentials.db .config/op/config .nuget/nuget/nuget.config .m2/settings.xml"
+    nprobe2 = split(".kube/config .aws/credentials .docker/config.json /proc/1/environ /run/secrets/token /var/run/secrets/token " stores, PROBE2, " ")
     for (i = 1; i <= nprobe2; i++) if (PROBE2[i] ~ /^\/(var\/)?run\/secrets\//) {
         mount = PROBE2[i]; sub(/\/[^\/]*$/, "", mount); SECRET_MOUNT[mount] = 1
     }
@@ -3313,7 +3396,7 @@ BEGIN {
     ndispatch = split("cat tac nl less more head tail bat batcat strings xxd od hexdump cut sort uniq base64 wc dd cp mv ln rsync scp tar zip shopt set setopt unsetopt emulate grep egrep fgrep rg ag sed awk gawk mawk nawk busybox jq yq gojq jaq kubectl oc docker podman nerdctl docker-compose gh vault aws az gcloud pulumi cratis printenv export declare typeset env bash sh zsh dash ksh eval", DN, " ")
     ninterp = split(".env|env .env.local|name .env.production|name .envrc|name id_rsa|name id_ed25519|name id_ecdsa|name id_dsa|name .netrc|name .npmrc|name .pgpass|name .pypirc|name .git-credentials|name kubeconfig|name .kube/|path .aws/|path .docker/|path credentials|word credential|word secrets.yaml|name secrets.yml|name /environ|name run/secrets|path .pem|suffix .key|ext .p12|ext .pfx|ext .jks|ext .keystore|ext .kdbx|ext", INTERP_SPEC, " ")
     for (i = 1; i <= ninterp; i++) { split(INTERP_SPEC[i], L, "|"); INTERP[i] = L[1]; INTERP_KIND[i] = L[2] }
-    nstem = split(".env .pem .key .p12 .pfx .jks .keystore .kdbx id_rsa id_ed25519 id_ecdsa id_dsa .netrc .npmrc .pgpass .pypirc .git-credentials .kube/ kubeconfig credentials credential secrets.yaml secrets.yml .docker/ /environ run/secrets", STEM, " ")
+    nstem = split(".env .pem .key .p12 .pfx .jks .keystore .kdbx id_rsa id_ed25519 id_ecdsa id_dsa .netrc .npmrc .pgpass .pypirc .git-credentials .kube/ kubeconfig credentials credential secrets.yaml secrets.yml .docker/ /environ run/secrets " stores, STEM, " ")
     # Separate path-only query used by the exemption layer. The baseline command classifier is unchanged.
     if (ENVIRON["GS_EXEMPTION_PATHS"] != "") {
         count = split(ENVIRON["GS_EXEMPTION_PATHS"], paths, "\n")
@@ -3328,7 +3411,7 @@ BEGIN {
         delete CWD; ncd = 1; nwrap = 0; CWD[1] = ENVIRON["GS_CWD_FALLBACK"]; effective_dir = CWD[1]
         delete LINK_DIR; delete LINK_SEEN; nlink_dir = 0; nlink_wrap = 0
         delete LINK_POSSIBLE; delete LINK_POSSIBLE_SEEN; nlink_possible = 0; link_overflow = 0; link_physical = 0; cdpath_set = CMD ~ /CDPATH=/ || CMD ~ /(export|declare|typeset|readonly|local|read|printf[ \t]+-v)[^;&|\n]*CDPATH/; add_link_possible(CWD[1])
-        search_entries = 5000; search_walks = 0
+        delete EARLIER_PRELOAD; search_entries = 100000
         nheredoc = 0; hd_shell = 0; hd_interp = 0; INLINE = 0; INLINE_HIT = interpreter_hit(CMD) != ""; commands = 0; complex = 0; simple_ok = 1; TAINT = ""
         enqueue(CMD)
         while (qi < queued) { qi++; tokenize(queue[qi]) }
