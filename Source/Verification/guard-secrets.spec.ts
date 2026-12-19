@@ -123,6 +123,206 @@ test('confirmed baseline denials and unsafe neighbors remain blocked', t => {
     assert.equal(large.code, 2, large.stderr);
 });
 
+test('recorded credential stores are protected across home path spellings', t => {
+    const home = exemptionFixture(t);
+    const protectedReads = opaqueStores.flatMap(path => [
+        `cat ~/${path}`, `cat "${join(home, path)}"`, `cat "$HOME/${path}"`, `cat "\${HOME}/${path}"`,
+    ]);
+    assertVerdicts(protectedReads.map(command => [BLOCK, command]), { HOME: home }, { cwd: home });
+    assertVerdicts(opaqueStores.map(path => [BLOCK, `cat "${join(home, path)}"`]), { HOME: home }, { cwd: '' });
+    const storePatterns = [
+        '.config/gh/hosts.ym?', '.config/gh/host[s].yml', '.config/g?/hosts.yml', '.m2/setting?.xml',
+        '.config/hu?', '.config/op/confi?', '.microsoft/usersecrets/abc/secret?.json',
+        '.config/gcloud/credential?.db', '.nuget/NuGet/NuGet.Confi?',
+    ];
+    assertVerdicts(storePatterns.map(pattern => [BLOCK, `cat ~/${pattern}`]), { HOME: home }, { cwd: home });
+    writeFileSync(join(home, '.config/gh/config.yml'), '');
+    assertVerdicts([
+        [ALLOW, 'cat ~/.config/gh/config.yml'], [ALLOW, 'cat ~/.config/gh/confi?.yml'], [ALLOW, 'ls ~/.config'],
+    ], { HOME: home }, { cwd: home });
+});
+
+test('interpreter preload prefixes are refused on matching interpreter commands', t => {
+    const cwd = exemptionFixture(t);
+    const nodeOptions = [
+        '--require=./fixture.cjs', '-r ./fixture.cjs', '--import ./fixture.mjs',
+        '--loader=./fixture.mjs', '--experimental-loader ./fixture.mjs',
+    ];
+    const preloads = [
+        ...nodeOptions.map(options => `NODE_OPTIONS="${options}" node -e 'console.log(1)'`),
+        "PERL5OPT=-MFixture perl -e 'print 1'", "RUBYOPT=-r./fixture.rb ruby -e 'p 1'",
+        'PYTHONSTARTUP=./fixture.py python3', "PYTHONPATH=./fixtures python3 -c 'print(1)'",
+        "PERL5LIB=./lib perl -e 'print 1'", "PERLLIB=./lib perl -e 'print 1'", "RUBYLIB=./lib ruby -e 'p 1'",
+        "PYTHONUSERBASE=./lib python3 -c 'print(1)'", "PYTHONHOME=./lib python3 -c 'print(1)'",
+    ];
+    const calls = [
+        ...preloads.flatMap(command => [command, `env ${command}`]),
+        ...['export', 'declare -x', 'typeset -x', 'declare', 'readonly', 'local']
+            .map(command => `${command} NODE_OPTIONS=-r./fixture.cjs; node -e 1`),
+        "NODE_OPTIONS=-r./fixture.cjs; export NODE_OPTIONS; node -e '1'",
+        "X='-r ./fixture.cjs'; NODE_OPTIONS=$X node -e '1'", "env NODE_OPTIONS=$X node -e '1'",
+    ];
+    assertVerdicts(calls.map(command => [BLOCK, command]), {}, { cwd });
+    assertVerdicts([
+        [ALLOW, 'NODE_OPTIONS=--max-old-space-size=4096 yarn build'],
+        [ALLOW, 'export NODE_OPTIONS=--max-old-space-size=4096; yarn build'],
+        [ALLOW, "export NODE_OPTIONS=--max-old-space-size=4096; node -e '1'"],
+        [ALLOW, 'NODE_OPTIONS=--max-old-space-size=4096 node -e 1'],
+        [ALLOW, "NODE_PATH=./lib node -e '1'"],
+        [ALLOW, "env NODE_OPTIONS=--max-old-space-size=4096 node -e 'console.log(1)'"],
+        [ALLOW, "env PERL5OPT=-MFixture ruby -e 'p 1'"],
+        [ALLOW, "NODE_OPTIONS='' node -e 'console.log(1)'"],
+    ], {}, { cwd });
+    assertVerdicts([[BLOCK, 'PYTHONSTARTUP=./fixture.py python3']], {}, { cwd: '' });
+});
+
+test('recursive searches refuse reachable credential files and preserve excluded and clean searches', t => {
+    const root = exemptionFixture(t);
+    const cwd = join(root, 'search');
+    for (const dir of ['somedir/nested', 'Source/Foo', 'visible', 'tk', 'gh', 'hid']) mkdirSync(join(cwd, dir), { recursive: true });
+    for (const path of [
+        '.env', 'somedir/nested/.env', 'somedir/notes.md', 'Source/Foo/.env', 'visible/id_rsa', 'visible/.gitignore',
+        'tk/token.json', 'gh/github_token', 'hid/.env',
+    ]) {
+        writeFileSync(join(cwd, path), path.endsWith('.gitignore') ? 'id_rsa\n' : '');
+    }
+    const blocked = [
+        'grep -r needle', 'grep -r needle .', 'grep -R needle somedir', 'grep --recursive needle somedir',
+        'grep -r . somedir', "grep -r '' somedir", "grep -rn x --exclude='*.md' Source/Foo",
+        'rg -uu needle somedir', 'rg -uuu needle somedir', 'rg --hidden needle somedir',
+        'rg --no-ignore needle visible', 'rg -u needle visible', 'rg -u --hidden needle somedir',
+        'rg -. needle', 'rg -n. needle',
+        ...['dot', 'vcs', 'parent', 'global', 'files'].map(kind => `rg --no-ignore-${kind} needle visible`),
+        ...['--hidden', '-u', '--unrestricted'].map(flag => `ag ${flag} needle somedir`),
+        ...['-a', '--all-types', '--skip-vcs-ignores', '-U'].map(flag => `ag ${flag} needle visible`),
+        ...['--no-index', '--untracked'].map(flag => `git grep ${flag} -e needle -- Source`),
+        'git -C Source grep --no-index needle', 'grep -r --exclude-dir=Source needle ./Source/',
+        'grep -r -e needle a b c d e f g h .',
+        'grep -r x tk', 'grep -r x gh', 'ag -f -u x hid', 'ag -fu x hid',
+    ];
+    for (const command of blocked) {
+        const { code, stderr } = runGuard(command, {}, cwd);
+        assert.equal(code, 2, command);
+        assert.ok(stderr.includes('rg') && stderr.includes('--exclude') && stderr.includes('--exclude-dir'), command);
+    }
+    assertVerdicts([
+        [ALLOW, 'rg needle'], [ALLOW, 'rg needle .'], [ALLOW, 'rg needle somedir'], [ALLOW, 'rg -u needle somedir'],
+        [ALLOW, "rg --hidden --glob '!.env' needle somedir"], [ALLOW, "grep -r needle --exclude '.env' somedir"],
+        [ALLOW, "grep -r needle --exclude='.*' somedir"], [ALLOW, 'grep -r needle --exclude-dir=nested somedir'],
+        [ALLOW, "grep -r needle --include='*.md' somedir"], [ALLOW, 'grep -r needle missing'],
+        [ALLOW, 'rg --hidden needle missing'], [ALLOW, 'ag needle'], [ALLOW, 'git grep needle'],
+        [ALLOW, 'grep -r --exclude-dir=Source --exclude=.env needle ./Source/'],
+    ], {}, { cwd });
+
+    const clean = join(root, 'clean');
+    mkdirSync(join(clean, 'Source/Foo'), { recursive: true });
+    mkdirSync(join(clean, '.yarn/cache'), { recursive: true });
+    for (const path of ['Source/MetricSet.cs', '.yarn/cache/js-tokens-npm-1.zip', '.yarn/cache/@aws-sdk-credential-provider-example.zip']) {
+        writeFileSync(join(clean, path), '');
+    }
+    assert.equal(spawnSync('git', ['init', '-q', clean]).status, 0);
+    assert.equal(spawnSync('git', ['-C', clean, 'add', '--', 'Source/MetricSet.cs']).status, 0);
+    assertVerdicts([
+        [ALLOW, 'grep -rn foo Source'], [ALLOW, 'grep -rn foo .'], [ALLOW, 'rg foo'], [ALLOW, 'rg foo .'],
+        [ALLOW, 'git grep -n x -- Source/MetricSet.cs'], [ALLOW, 'git grep --no-index foo -- Source'],
+        [ALLOW, 'ag -a foo Source'], [ALLOW, 'ag -f -u x Source'],
+        [ALLOW, 'grep -rn foo .yarn'], [ALLOW, "grep -rn x --exclude='*.md' Source/Foo"], [ALLOW, 'git grep foo'],
+    ], {}, { cwd: clean });
+    writeFileSync(join(clean, '.yarn/cache/token.json'), '');
+    assertVerdicts([[BLOCK, 'grep -rn foo .yarn']], {}, { cwd: clean });
+});
+
+test('recursive grep refuses roots it cannot resolve without shell expansion', t => {
+    const cwd = exemptionFixture(t);
+    for (const dir of ['en', 'ok', 'e?']) mkdirSync(join(cwd, dir));
+    writeFileSync(join(cwd, 'en/.env'), '');
+    for (const command of ['D=en; grep -r x $D', 'grep -r x $(printf en)', 'grep -r x {en,ok}', 'grep -r x **/en', 'grep -r x @(en|ok)']) {
+        const { code, stderr } = runGuard(command, {}, cwd);
+        assert.equal(code, 2, command);
+        assert.ok(stderr.includes('could not be checked') && stderr.includes('plain rg'), command);
+    }
+    assertVerdicts([
+        [BLOCK, 'grep -r x e?'], [ALLOW, "grep -r x 'e?'"], [ALLOW, 'rg foo'], [ALLOW, 'git grep foo'],
+    ], {}, { cwd });
+});
+
+test('recursive search checks the selected glob roots without counting regular files as directory roots', t => {
+    const cwd = join(exemptionFixture(t), 'clean');
+    for (const dir of ['Source/.hidden', '.cratis/ai/skills/first', '.cratis/ai/skills/second/SKILL.md', '.ai-work/l235/rv3/ok', 'files', 'node_modules/demo/data']) {
+        mkdirSync(join(cwd, dir), { recursive: true });
+    }
+    for (let i = 0; i < 70; i++) writeFileSync(join(cwd, 'Source', `notes-${i}.ts`), '');
+    for (let i = 0; i < 13; i++) mkdirSync(join(cwd, 'Source', `dir-${i}`));
+    for (const file of ['Source/.hidden/.env', '.cratis/ai/skills/first/SKILL.md', '.ai-work/l235/rv3/ok/a.txt', 'files/ordinary', 'node_modules/demo/data/sample-token-plan.json']) {
+        writeFileSync(join(cwd, file), '');
+    }
+    const globs = [
+        'grep -r x Source/*', 'grep -r x Source/*/', 'grep -rn x Source/*.ts',
+        'grep -rl x .cratis/ai/skills/*/SKILL.md', 'grep -r x .ai-work/l235/rv3/o*',
+        'grep -r x Source/dir-[1-9]', 'grep -r x Source/dir-[[:digit:]]', 'grep -r x Source/dir-[!3]',
+        'grep -r x files/*',
+    ];
+    assertVerdicts([
+        ...globs.map((command): [string, string] => [ALLOW, command]),
+        [ALLOW, 'grep -rn x missing/*.ts'], [BLOCK, 'grep -r x Source/.[h]idden'],
+    ], {}, { cwd });
+
+    assertVerdicts([[ALLOW, 'grep -r x node_modules']], {}, { cwd });
+    writeFileSync(join(cwd, 'node_modules/demo/data/token.json'), '');
+    assertVerdicts([[BLOCK, 'grep -r x node_modules']], {}, { cwd });
+
+    mkdirSync(join(cwd, 'Source', 'package.ts'));
+    for (const file of [
+        'Source/package.ts/.env', 'Source/dir-2/token.json', '.cratis/ai/skills/second/SKILL.md/.env',
+        '.ai-work/l235/rv3/ok/token.json', 'files/id_rsa',
+    ]) writeFileSync(join(cwd, file), '');
+    assertVerdicts(globs.map(command => [BLOCK, command]), {}, { cwd });
+});
+
+test('ordinary recursive queries stay allowed in a checkout without credential fixtures', t => {
+    const cwd = join(exemptionFixture(t), 'clean');
+    mkdirSync(cwd);
+    writeFileSync(join(cwd, 'data.json'), '{}');
+    assertVerdicts([
+        [ALLOW, 'grep -rn foo .'], [ALLOW, "rg -n foo -g '*.json'"], [ALLOW, 'grep -e .env -r .'],
+        [ALLOW, 'grep -rn extglob .'], [ALLOW, '(pushd /); grep -r foo .'],
+    ], {}, { cwd });
+});
+
+test('recursive search requires a clean result within its entry, depth and root limits', t => {
+    const cwd = exemptionFixture(t);
+    const deep = join(cwd, 'outer', ...Array<string>(49).fill('child'));
+    mkdirSync(deep, { recursive: true });
+    writeFileSync(join(deep, '.env'), '');
+    const roots = Array.from({ length: 65 }, (_, index) => `tree-${index}`);
+    for (const root of roots) mkdirSync(join(cwd, root));
+    const large = join(cwd, 'large');
+    const packages = join(large, 'node_modules');
+    mkdirSync(packages, { recursive: true });
+    // Reuse fixture entries through symlinks so the scan reaches the entry limit without writing 100,000 files.
+    for (let i = 0; i < 6_001; i++) writeFileSync(join(packages, `package-${i}`), '');
+    for (let i = 0; i < 17; i++) symlinkSync('node_modules', join(large, `alias-${i}`));
+    assertVerdicts([
+        [ALLOW, `grep -r needle missing ${roots.slice(0, 64).join(' ')}`],
+        [ALLOW, 'grep -r needle large'],
+        [BLOCK, `grep -r needle ${roots.join(' ')}`], [BLOCK, 'grep -r needle tree-*'], [BLOCK, 'grep -r needle outer'],
+        [BLOCK, 'grep -R needle large'],
+    ], {}, { cwd });
+    writeFileSync(join(large, '.env'), '');
+    assertVerdicts([[BLOCK, 'grep -r needle large/node_modules large'], [BLOCK, 'grep -r needle large']], {}, { cwd });
+});
+
+test('ripgrep preprocessor options are refused independently of the directory contents', t => {
+    const cwd = exemptionFixture(t);
+    assertVerdicts([
+        [BLOCK, 'rg --pre helper needle .'], [BLOCK, 'rg --pre=helper needle .'],
+        [BLOCK, "rg --pre-glob '*.md' --pre helper needle ."], [BLOCK, "rg --pre-glob='*.md' needle ."],
+        [BLOCK, 'RIPGREP_CONFIG_PATH=./fixture rg needle'], [BLOCK, 'env RIPGREP_CONFIG_PATH=./fixture rg needle'],
+        [BLOCK, 'export RIPGREP_CONFIG_PATH=./fixture; rg needle'],
+        [ALLOW, 'RIPGREP_CONFIG_PATH=./fixture echo needle'], [ALLOW, "rg -e '--pre=helper' Source"],
+    ], {}, { cwd });
+});
+
 test('Git grep checks credential paths in initialized submodules', t => {
     const cwd = exemptionFixture(t);
     const origin = join(cwd, 'submodule-origin');
@@ -1491,7 +1691,6 @@ test('reading credential files is blocked; templates and source files are not', 
         [ALLOW, 'rg -n id_rsa docs'],
         [ALLOW, 'jq .token data.json'],
         [ALLOW, "sed -n '/token/p' notes.txt"],
-        [ALLOW, 'grep -rn foo .'],
         [ALLOW, 'cat design/tokens.json'],
         [ALLOW, 'cat Source/Styles/tokens.css'],
         [BLOCK, 'cat secrets/tokens.json'],
@@ -1939,7 +2138,6 @@ test('brace expansion and glob patterns are checked against every protected name
         [ALLOW, 'ls *'],
         [ALLOW, 'cat .env.{example,sample}'],
         [ALLOW, "sed -n '1p' *.md"],
-        [ALLOW, "rg -n foo -g '*.json'"],
         [ALLOW, 'cat file{1,2}.txt'],
     ]);
 });
@@ -2362,7 +2560,6 @@ test('search filters and recursive operands are not literal reads when tainted',
         [ALLOW, 'grep -T .env docs'],
         [ALLOW, 'rg --regexp=.env docs'],
         [ALLOW, 'grep -ne.env README.md'],
-        [ALLOW, 'grep -e .env -r .'],
         [ALLOW, 'ag -r .env .'],
         [ALLOW, 'grep -e foo .env.example'],
         [ALLOW, 'rg -e foo .env.example'],
@@ -2556,7 +2753,6 @@ test('shell option changes include zsh and clustered invocation flags', () => {
         [ALLOW, 'bash -xo pipefail -c true'],
         ...['bash', 'sh', 'zsh'].flatMap(shell => ['-o', '+o'].map(flag =>
             [ALLOW, `${shell} ${flag} nounset -c true`] as [string, string])),
-        [ALLOW, 'grep -rn extglob .'],
         [ALLOW, 'grep -rn extglob .cratis'],
         [ALLOW, 'git log --grep extglob'],
     ]);
@@ -3036,12 +3232,12 @@ test('unresolved file operands fail closed without refusing ordinary scoped sear
     assertVerdicts([
         'grep -rn foo $(git ls-files)', 'rg foo "$DIR"',
         'for d in Source Documentation; do rg foo $d; done',
-        'grep -r x "$(echo /)"', 'rg foo `echo /`', 'tar -cf - -C "$D" ordinary',
+        'grep -r x "$(echo /)"', 'P=/; grep -r x $P', 'rg foo `echo /`', 'tar -cf - -C "$D" ordinary',
     ].map(command => [BLOCK, command]));
     assertVerdicts([
-        'cd "$(git rev-parse --show-toplevel)" && rg foo', 'popd; rg foo', 'P=/; grep -r x $P',
+        'cd "$(git rev-parse --show-toplevel)" && rg foo', 'popd; rg foo',
         'cd "$D" && rg foo Source', 'pushd $(echo /run); grep -r foo .',
-        '(cd /run); rg foo .', '(pushd /); grep -r foo .',
+        '(cd /run); rg foo .',
         'find Source | (xargs cat)', 'find Source | sh -c "xargs cat"',
         'find /run -name status.txt | (wc -l)',
         'find /run -name status.txt; sh -c "xargs cat"',
