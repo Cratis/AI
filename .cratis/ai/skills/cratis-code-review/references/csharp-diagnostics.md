@@ -46,6 +46,7 @@ Severity is the default: E Error, W Warning, I Info. Info never fails a build, e
 | `ARCCHR0029` E, `ARCCHR0031` E, `ARCCHR0032` I | Conflicting protection; invalid `[LookUpBy]`; inert or redundant protection declaration |
 | `ARCCHR0033` W, `ARCCHR0035` W, `ARCCHR0036` W | Aggregate and read model on one source; aggregate committed before the decision ends; unproven exact scope coverage (Measure, On) |
 | `ARCCHR0034` I, `ARCCHR0038` I, `ARCCHR0040` I | Method-level `[Unprotected]` does not cover parameters; a stream guard widens to the source; prefer a read-model parameter over a reader or token |
+| `ARCCHR0041` W | A write to a Chronicle-backed read model through `IMongoCollection<T>`, `DbSet<T>`, `DbContext` or an EF bulk operation; change it by appending events |
 | `ARCCHR0037` E | A per-stream read model not on the command route |
 
 ## Chronicle client (CHR)
