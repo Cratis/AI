@@ -68,6 +68,17 @@ const rows: Row[] = [
     { area: 'workflow', guard: 'secrets', command: 'cat .env.example', outcome: 'allow' },
 ];
 
+const recordedRefusals = [
+    'cat "local config"', "cat 'production config'", 'cat local_config',
+    ...['/', '/run', '/var/run'].flatMap(root => [
+        `grep -r needle ${root}`, `find ${root} -type f -exec cat {} +`, `tar -cf - ${root}`,
+    ]),
+    'declare', 'typeset', 'stdbuf -o0 env', 'busybox env', "perl -e 'print %ENV'", "ruby -e 'p ENV'",
+    'nerdctl inspect fixture', 'cat /proc/1/task/1/environ',
+];
+const recordedNeighbors = ['cat "ordinary file"', 'cp ./?x /tmp/d', 'rsync -a ./?x /tmp/d'];
+const trackedSearches = ['git grep needle', "git grep needle -- '*'", 'git grep needle -- Source'];
+
 function verdict(root: string, entry: Row): number | null {
     const result = spawnSync('/bin/bash', [join(scripts, script[entry.guard])], {
         cwd: tmpdir(), timeout: 20_000, encoding: 'utf8',
@@ -86,6 +97,19 @@ test('the support matrix rows keep their published outcome', () => {
         for (const directory of ['.cratis/ai/hooks', 'Source/Foo/bin', 'node_modules']) mkdirSync(join(root, directory), { recursive: true });
         symlinkSync('.cratis', join(root, 'control-link'));
         writeFileSync(join(root, '-x'), 'synthetic fixture');
-        for (const entry of rows) assert.equal(verdict(root, entry), status[entry.outcome], `${entry.area}: ${entry.guard}: ${entry.command}`);
+        for (const [target, link] of [
+            ['.envrc.local', 'local config'], ['.env-prod', 'production config'], ['.env_local', 'local_config'], ['ordinary.md', 'ordinary file'],
+        ]) {
+            writeFileSync(join(root, target), '');
+            symlinkSync(target, join(root, link));
+        }
+        writeFileSync(join(root, 'Source/.env'), '');
+        assert.equal(spawnSync('git', ['-C', root, 'add', '-f', '--', 'Source/.env']).status, 0);
+        const recordedRows: Row[] = [
+            ...recordedRefusals.map(command => ({ area: 'recorded', guard: 'secrets', command, outcome: 'refuse' }) as const),
+            ...recordedNeighbors.map(command => ({ area: 'recorded', guard: 'secrets', command, outcome: 'allow' }) as const),
+            ...trackedSearches.map(command => ({ area: 'tracked search', guard: 'secrets', command, outcome: 'limit' }) as const),
+        ];
+        for (const entry of [...rows, ...recordedRows]) assert.equal(verdict(root, entry), status[entry.outcome], `${entry.area}: ${entry.guard}: ${entry.command}`);
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
