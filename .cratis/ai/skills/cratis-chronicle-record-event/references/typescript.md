@@ -75,6 +75,7 @@ await store.eventLog.append(orderId, shipped, { streamType: 'Fulfilment', stream
 
 // Several facts, one source, atomic
 await store.eventLog.appendMany(orderId, [placed, discounted]);
+const once = await store.eventLog.appendOnce(orderId, placed, `place:${requestId}`); // once.wasAlreadyAppended on a repeat
 
 // Mixed sources, atomic
 await store.eventLog.appendMany([
@@ -87,6 +88,8 @@ await store.eventLog.append(orderId, placed, { namedTags: [new NamedTag('channel
 ```
 
 Check every result in the `AppendResult[]` returned by either batch overload. Plain tags combine type, entry and shared tags; named tags merge exact pairs (entry first). Supply `occurred: historicalDate` only to override kernel time. The source ID argument, not `options.eventSourceId`, selects the instance. A transport exception may leave acceptance unknown.
+
+`appendOnce(source, event, key, options?)` and `appendManyOnce` take a stable idempotency key of 1 to 512 characters (no personal data) and return `wasAlreadyAppended`; a reused key with different content returns `hasIdempotencyConflicts`. An unsupporting kernel throws `IdempotentAppendsNotSupported`.
 
 For a decision based on an earlier read, pass `concurrencyScope: { sequenceNumber: observedTail.value, eventSourceId: true }`, or `concurrencyScopes: { [orderId]: scope }` for a batch. Match the read predicate (source ID flag, `eventSourceType`, `eventStreamType`, `eventStreamId`, `eventTypes`); on conflict read and decide again. A plain append uses `ChronicleOptions.concurrencyScopeStrategy`, which is optimistic by default.
 
@@ -156,10 +159,11 @@ await store.eventLog.compensate(position, withdrawn, { tags: ['correction'] }); 
 const completed = await store.eventLog.completeStream('Fulfilment', shipmentId);  // { isSuccess, sequenceNumber } or { isSuccess: false, error }
 await store.eventLog.redact(position, 'Entered against the wrong order');
 await store.eventLog.redactForEventSource(orderId, 'Erasure request', [OrderPlaced]);
+await store.eventLog.revise(position, new OrderPlaced(correctedOrder));   // audited revision; original kept in history
 await store.eventLog.copy(orderId, newOrderId, OrderPlaced);
 ```
 
-Compensation appends a new linked fact; check its `AppendResult`. Use an ordinary corrective event for a new decision. Check `completed.isSuccess` before treating the stream as closed; `error` is `CompleteStreamError.AlreadyCompleted` or `DefaultStreamCannotBeCompleted` (only a named stream can be completed). Redaction removes content; copy returns a job ID, not proof of completion. For historical loading see [Import](typescript-import.md).
+Compensation appends a new linked fact; check its `AppendResult`. Use an ordinary corrective event for a new decision. Check `completed.isSuccess` before treating the stream as closed; `error` is `CompleteStreamError.AlreadyCompleted` or `DefaultStreamCannotBeCompleted` (only a named stream can be completed). `revise` asks the kernel to apply a revision asynchronously and does not run enrichment providers; it rejects with `RevisionsNotSupported` on a kernel without revisions. Redaction removes content; copy returns a job ID, not proof of completion. For historical loading see [Import](typescript-import.md).
 
 ## Read back
 
@@ -191,11 +195,10 @@ Global seeds apply across namespaces unless scoped. Use stable source, content a
 
 ## Not supported in this SDK
 
-- Keyed single/batch append, public prepared writes and content verification: reconcile against the intended history and business operation before retry; absence of readable content is not proof of non-acceptance.
+- Public prepared writes and content verification: reconcile against the intended history and business operation before retry; absence of readable content is not proof of non-acceptance.
 - Operation builder: accumulate `EventForEventSourceId[]` locally then call `appendMany`.
 - Ambient named-tag enrichers and addressed/audience declarations: validate the audience and pass explicit named tags; enforce access separately.
 - Framework response-completion hook: own and complete the unit in the Node handler.
-- Revision: append a correcting or compensating fact, not an in-place replacement.
 - Conditional/scope-based closure, closed-scope lookup/list and manual reopening: use an owning service with the required capability rather than a read-then-close race.
 - Metadata-only, erased-property, paged and latest-first reads: use a bounded read model or an owning service for those representations. Ordinary source reads include context and content.
 - Routed seed entries: use source-grouped seed events or an explicitly routed historical import. Import entry idempotency keys and arbitrary causation chains are not exposed; use a resumable import rather than assuming cross-import deduplication.

@@ -64,7 +64,7 @@ To have the kernel deliver events to an HTTP receiver (webhook) or to register a
 ## Not supported in this SDK
 
 - Public/private visibility or shared contract origin declarations: use a producer that owns and declares eligibility. An unspecified registration is not a substitute.
-- Keyed append-once on the outbox: reconcile uncertain publication before retrying or use a publisher supporting keyed appends; identical payloads are not deduplicated.
+- Keyed append-once on the outbox: reconcile uncertain publication before retrying, or use `appendOnce` with a stable key where the kernel supports it; identical payloads are not deduplicated otherwise.
 - Event-target projection/reducer publication and its output sequence override: use a publisher supporting event targets for state-change semantics, or explicitly append when each occurrence should publish.
-- Origin-inferred subscriptions, observer source-store override and discoverable subscription definitions: register `feeds.subscribe` explicitly and name the inbox on the observer. Selecting an input sequence alone creates no route.
+- Discoverable subscription definitions: register `feeds.subscribe` explicitly. A reactor or reducer handling another store's events gets its subscription and inbox implicitly, and `@eventStore('dispatch')` names the source store; combining it with an explicit event sequence is rejected. Selecting an input sequence alone creates no route.
 - Subscription named-tag/audience filters and pinned generation delivery: provision these routes with a supporting client; do not overwrite them with a Node definition. For ordinary feeds select types explicitly and use compatible schemas. A reactor's generation delivery option is not an inbox delivery pin.

@@ -156,7 +156,7 @@ behavior (`SomeModule/SomeFeature/Registration`), with no `Features/` wrapper.
 
 | Template | Languages | Creates | Choose when |
 | --- | --- | --- | --- |
-| `cratis` | csharp, kotlin, java | Arc and Chronicle backend, React and Vite frontend over generated proxies, the sample slices, Compose file | Default for every new application |
+| `cratis` | csharp, kotlin, java, typescript | Arc and Chronicle backend, React and Vite frontend over generated proxies, the sample slices, Compose file | Default for every new application |
 | `cratis-aspire` | csharp | The same application plus an Aspire app host project and a shared infrastructure project for telemetry, resilience and service discovery | A .NET team wants Aspire to start Chronicle, the database and the backend and show their telemetry |
 | `cratis-chronicle-console` | csharp | A console program that appends a sample event and reacts to it | Chronicle without Arc or a frontend, for a worker or a tool |
 | `cratis-chronicle-web` | csharp | A minimal web host whose sample endpoints append an event and return projected read models | Chronicle behind your own HTTP endpoints, without Arc or a frontend |
@@ -174,7 +174,7 @@ with language `csharp` for both Chronicle-only templates.
 | `[TEMPLATE]` | Template short name; defaults to `cratis` | Another template is needed |
 | `list` | Lists short name, name, languages and databases of each template | Discovering what the installed set offers |
 | `list --all` | Accepted but has no effect; `list` already shows each template's supported languages | Omit it |
-| `--language <csharp\|kotlin\|java>` | Selects the package and variant; case-insensitive, `c#` accepted | Always, when instantiating |
+| `--language <csharp\|kotlin\|java\|typescript>` | Selects the package and variant; case-insensitive, `c#` accepted; `typescript` needs a template set whose catalog lists `Cratis.Templates.TypeScript` (run `cratis update`) | Always, when instantiating |
 | `-n`, `--name <NAME>` | Project name, output directory and event store name | Always; without it the `-o` directory's name, else the current directory's name, is used |
 | `-o`, `--output <PATH>` | Output directory | The application must not land in `./<NAME>` |
 | `--database <NAME>` | `mongodb`, `postgresql`, `mssql` or `sqlite`, case-insensitive | Chronicle must store in something other than MongoDB |
