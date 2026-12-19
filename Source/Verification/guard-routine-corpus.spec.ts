@@ -58,7 +58,7 @@ const routine = [
     "gh api x --jq '.[]|{id,body}' > ordinary.json", "find . -name '*.env' > ordinary.txt",
     'shellcheck .cratis/ai/hooks/scripts/*.sh > ordinary.txt', 'rg -n foo *.cs',
     "git branch --list 'dotnet11*'", "git tag -l 'v*'", "git tag --list 'v*' 'x*'",
-    "grep -rn TODO --include='*.md' Source/Foo", "grep -rn x --exclude='*.md' Source/Foo",
+    "grep -rn TODO --include='*.md' Source/Foo",
     "grep -rn x --include '*.md' Source/Foo", "rg -g '*.md' foo", "rg --glob '*.md' foo",
     "find . -name '*.md'", "find . -iname '*.md'", "find . -path '*Foo*'",
     'for p in a:b; do echo "${p%%:*}"; done', 'echo "${p%%:*}"',
@@ -152,7 +152,7 @@ type Verdicts = [number, number, number];
 type Row = { command: string; expected: Verdicts; hostile?: boolean };
 type Request = { guard: string; cwd: string; command: string; tool?: string; path?: string; bash?: string; searchPath?: string };
 
-function repository(managed: boolean) {
+function repository(managed: boolean, cleanSearchTree = false) {
     const root = mkdtempSync(join(tmpdir(), 'cratis-routine-'));
     assert.equal(spawnSync('git', ['init', '-q', root]).status, 0);
     assert.equal(spawnSync('git', ['-C', root, 'remote', 'add', 'origin', 'https://github.com/Cratis/AI.git']).status, 0);
@@ -171,6 +171,7 @@ function repository(managed: boolean) {
         '.aws/credentials': 'synthetic fixture', 'files/ordinary.txt': 'fixture',
     };
     if (managed) files['.cratis/ai.manifest.json'] = '{"Files":[]}';
+    if (cleanSearchTree) delete files['Source/Foo/nested/.env'];
     for (const [name, contents] of Object.entries(files)) {
         mkdirSync(resolve(root, name, '..'), { recursive: true });
         writeFileSync(join(root, name), contents);
@@ -229,6 +230,12 @@ test('routine corpus: per-guard verdicts in an authored checkout', async () => {
     const root = repository(false);
     // Keep the unchanged main secrets verdict for env --version; shell-writes permits the query.
     try { await checkRows(root, routine.map(command => ({ command, expected: (command === 'env --version' ? [2, 0, 0] : [0, 0, 0]) as Verdicts }))); }
+    finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('routine corpus: recursive grep with an exclusion in a clean search tree', async () => {
+    const root = repository(false, true);
+    try { await checkRows(root, [{ command: "grep -rn x --exclude='*.md' Source/Foo", expected: [0, 0, 0] }]); }
     finally { rmSync(root, { recursive: true, force: true }); }
 });
 
