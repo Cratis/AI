@@ -20,7 +20,8 @@ license: LICENSE
 A decision record documents one durable choice, its scope, the alternatives
 and the human verdict. Consult it before changing what it governs. Keep it in
 the repository's decision set as Markdown or in Cratis Direct if Direct owns the
-choice. A handoff can summarize a decision but never holds the only copy.
+choice; a repository that selects `cratis/direct` has Direct own every decision,
+and its decision folder is a copy Direct syncs. A handoff can summarize a decision but never holds the only copy.
 Names and paths in examples are illustrative.
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
@@ -100,13 +101,13 @@ Do not write a record for:
    and `revision`. Propose only if the choice will be re-litigated, binds other
    paths, costs real rework to reverse, or rejects a reasonable alternative.
    Otherwise proceed within the records in force without proposing one.
-4. **Route the proposal to the owner.** If Direct owns it, follow
+4. **Route the proposal to the owner.** If Direct owns it (always, under `cratis/direct`), follow
    [Direct proposals and interfaces](references/direct.md): submit a proposal,
    correct any unrecorded submission, and direct the human to the **Inbox** for
    the verdict on a persisted record. Do not create a parallel Markdown record
    or use its status or stage steps. For a successor, carry forward all terms
    that must still bind, including their scope; the predecessor is replaced in full.
-5. **For a repository-owned choice, write the complete Markdown proposal.** Use
+5. **For a repository-owned choice (never under `cratis/direct`), write the complete Markdown proposal.** Use
    [the record shapes](references/record-format.md), in the configured folder if
    set, with ids following `process.decisions.id` when configured. Include the
    rejected alternatives and why, default if unanswered and its cost, timeline,

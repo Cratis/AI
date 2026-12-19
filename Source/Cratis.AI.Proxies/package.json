@@ -39,10 +39,11 @@
     "scripts": {
         "prepare": "yarn g:build",
         "clean": "yarn g:clean",
-        "build": "yarn g:build",
+        "build": "yarn g:build && node ./fix-declaration-specifiers.mjs",
+        "verify:declarations": "yarn run -T tsc -p consumer-check/tsconfig.json",
         "lint": "yarn g:lint",
         "lint:ci": "yarn g:lint:ci",
-        "ci": "yarn clean && yarn lint:ci && yarn build"
+        "ci": "yarn clean && yarn lint:ci && yarn build && yarn verify:declarations"
     },
     "peerDependencies": {
         "@cratis/arc": ">=22.14.0",
