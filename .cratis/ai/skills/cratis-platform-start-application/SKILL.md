@@ -173,8 +173,8 @@ with language `csharp` for both Chronicle-only templates.
 | --- | --- | --- |
 | `[TEMPLATE]` | Template short name; defaults to `cratis` | Another template is needed |
 | `list` | Lists short name, name, languages and databases of each template | Discovering what the installed set offers |
-| `list --all` | Accepted but has no effect; `list` already shows each template's supported languages | Omit it |
-| `--language <csharp\|kotlin\|java\|typescript>` | Selects the package and variant; case-insensitive, `c#` accepted | Always, when instantiating |
+| `list --all` | Accepted; no effect | Omit it |
+| `--language <csharp\|kotlin\|java\|typescript>` | Selects the package and variant; case-insensitive, `c#` accepted; `typescript` needs a current template set (`cratis update`) | Always, when instantiating |
 | `-n`, `--name <NAME>` | Project name, output directory and event store name | Always; without it the `-o` directory's name, else the current directory's name, is used |
 | `-o`, `--output <PATH>` | Output directory | The application must not land in `./<NAME>` |
 | `--database <NAME>` | `mongodb`, `postgresql`, `mssql` or `sqlite`, case-insensitive | Chronicle must store in something other than MongoDB |
