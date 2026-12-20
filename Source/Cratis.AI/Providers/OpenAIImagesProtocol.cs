@@ -33,6 +33,11 @@ public static class OpenAIImagesProtocol
     /// <returns>The generated images or the classified failure.</returns>
     public static async Task<Result<GeneratedImages, ImageModelFailure>> Generate(ChatCompletionsCall call, ImageGenerationRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.Count > 1 && request.Model.Value.Contains("dall-e-3", StringComparison.OrdinalIgnoreCase))
+        {
+            return ImageModelFailure.InvalidRequest("DALL·E 3 can generate only one image per request");
+        }
+
         using var content = new StringContent(BuildGenerationPayload(request).ToJsonString(), Encoding.UTF8, "application/json");
         return await Send(call, content, request.Count, cancellationToken);
     }
