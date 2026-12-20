@@ -89,9 +89,15 @@ public static class CratisAIServiceCollectionExtensions
         services.TryAddSingleton<IAIAgents, PurposeAgents>();
         services.AddHttpContextAccessor();
 
+        services.AddHttpClient(VendorHttpClient.Name)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
         // A configured catalog address can carry an access token in its path, which the factory's
         // request logging would otherwise write at Information level.
         services.AddHttpClient(ModelCatalogReader.HttpClientName).RemoveAllLoggers();
+        services.AddHttpClient(ModelCatalogReader.NoRedirectHttpClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
         services.TryAddSingleton<Cratis.Chronicle.Identities.IIdentityProvider, Cratis.Chronicle.AspNetCore.Identities.IdentityProvider>();
 
         // Resolve the agent lookup in the caller's scope so tenant-scoped sources are not captured.

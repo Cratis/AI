@@ -123,7 +123,7 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
     {
         var token = AnthropicCredential.Normalize(provider.ApiKey).Value;
         var response = await CapacityRequests.Get(
-            () => Egress?.CreateClient(new Uri(UsageUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
+            () => Egress?.CreateClient(new Uri(UsageUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(VendorHttpClient.Name),
             UsageUrl,
             [new("Authorization", $"Bearer {token}"), new("anthropic-beta", "oauth-2025-04-20")],
             options.Value.CapacityReportTimeout,
@@ -155,7 +155,7 @@ public class ClaudeSubscriptionCapacity(IHttpClientFactory httpClientFactory, IO
         // A subscription over its limit answers the probe 429 - with the same headers, which is exactly when they
         // matter most - so the windows are read whatever the status.
         var (status, _, headers) = await CapacityRequests.Send(
-            () => Egress?.CreateClient(new Uri(MessagesUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
+            () => Egress?.CreateClient(new Uri(MessagesUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(VendorHttpClient.Name),
             request,
             options.Value.CapacityReportTimeout,
             cancellationToken);

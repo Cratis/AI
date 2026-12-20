@@ -20,20 +20,24 @@ public class an_image_endpoint : Specification
 
     void Establish() => _quotaTracker = Substitute.For<IAIProviderQuotaTracker>();
 
-    protected async Task<Result<GeneratedImages, ImageModelFailure>> Generate(HttpStatusCode status, string responseBody, TimeSpan? retryAfter = null)
+    protected Task<Result<GeneratedImages, ImageModelFailure>> Generate(HttpStatusCode status, string responseBody, TimeSpan? retryAfter = null, ImageGenerationRequest? generation = null) =>
+        Generate(status, new StringContent(responseBody), retryAfter, generation);
+
+    protected async Task<Result<GeneratedImages, ImageModelFailure>> Generate(HttpStatusCode status, HttpContent content, TimeSpan? retryAfter = null, ImageGenerationRequest? generation = null)
     {
         using var http = new HttpClient(new ImageEndpoint(_ =>
         {
             _requests++;
             return Task.FromResult(new HttpResponseMessage(status)
             {
-                Content = new StringContent(responseBody),
+                Content = content,
                 Headers = { RetryAfter = retryAfter is { } wait ? new RetryConditionHeaderValue(wait) : null },
             });
         }));
         var provider = new ConfiguredAIProvider(_providerId, AIProviderType.OpenAI, AIProviderApiKey.NotSet);
-        var call = new ChatCompletionsCall(http, new Uri("https://vendor.example/v1/images/generations"), "gpt-image-1", _ => { }, provider.Type, _providerId, provider.ApiKey, _quotaTracker, Logging.NullLogger.Instance);
-        return await OpenAIImagesProtocol.Generate(call, new("A landscape", ImageSize.Square, 1, provider, "gpt-image-1"));
+        generation ??= new("A landscape", ImageSize.Square, 1, provider, "gpt-image-1");
+        var call = new ChatCompletionsCall(http, new Uri("https://vendor.example/v1/images/generations"), generation.Model, _ => { }, provider.Type, _providerId, provider.ApiKey, _quotaTracker, Logging.NullLogger.Instance);
+        return await OpenAIImagesProtocol.Generate(call, generation);
     }
 
     protected sealed class ImageEndpoint(Func<HttpRequestMessage, Task<HttpResponseMessage>> respond) : HttpMessageHandler

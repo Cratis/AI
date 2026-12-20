@@ -72,7 +72,7 @@ public class ChatGPTSubscriptionCapacity(IHttpClientFactory httpClientFactory, T
             headers.Add(new("ChatGPT-Account-Id", accountId));
         }
 
-        var response = await CapacityRequests.Get(() => Egress?.CreateClient(new Uri(UsageUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(), UsageUrl, headers, options.Value.CapacityReportTimeout, cancellationToken);
+        var response = await CapacityRequests.Get(() => Egress?.CreateClient(new Uri(UsageUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(VendorHttpClient.Name), UsageUrl, headers, options.Value.CapacityReportTimeout, cancellationToken);
         return response.Succeeded
             ? AIProviderCapacityReport.Subscription(Parse(response.Body, timeProvider.GetUtcNow()))
             : AIProviderCapacityReport.Unavailable(response.Describe("ChatGPT"));

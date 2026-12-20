@@ -88,7 +88,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
         try
         {
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(VendorHttpClient.Name)
                 : Egress.CreateClient(new Uri(TokenUrl), RefreshSlot, hasCredential: true);
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
@@ -131,7 +131,7 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     {
         try
         {
-            using var httpClient = DeviceExchangeClient(DeviceUserCodeUrl);
+            using var httpClient = DeviceExchangeClient(DeviceUserCodeUrl, initialRequest: true);
             using var content = JsonContent(new JsonObject { ["client_id"] = ClientId });
             using var response = await httpClient.PostAsync(DeviceUserCodeUrl, content, cancellationToken);
             if (!response.IsSuccessStatusCode)
@@ -235,8 +235,8 @@ public class OpenAISubscriptionTokens(IHttpClientFactory httpClientFactory, ILog
     static StringContent JsonContent(JsonObject body) => new(body.ToJsonString(), System.Text.Encoding.UTF8, "application/json");
 
     // Device-flow codes predate a provider slot and are sent only to fixed, product-owned URLs.
-    HttpClient DeviceExchangeClient(string fixedProtocolUrl) => Egress is null
-        ? httpClientFactory.CreateClient()
+    HttpClient DeviceExchangeClient(string fixedProtocolUrl, bool initialRequest = false) => Egress is null
+        ? httpClientFactory.CreateClient(initialRequest ? string.Empty : VendorHttpClient.Name)
         : Egress.CreateClient(new Uri(fixedProtocolUrl), null, hasCredential: false);
 
     async Task<OpenAISubscriptionCredential?> ExchangeAuthorizationCode(string code, string verifier, CancellationToken cancellationToken)
