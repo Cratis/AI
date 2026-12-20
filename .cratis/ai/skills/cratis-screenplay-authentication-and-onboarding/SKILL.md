@@ -256,6 +256,7 @@ in [email templates and delivery](references/email-templates.md).
 | `PLAY0125` | A second `authentication` block in one document. | Merge into one block. |
 | `PLAY0126` | A line under `authentication` is not `provider <Kind> [name <Alias>]`. | Use the provider form; there is no `tenancy` line. |
 | `PLAY0169` | Two providers resolve to the same identity. | Give one a distinct `name` alias, unique ignoring case. |
+| `PLAY1260`–`PLAY1262` | The root `platform` declaration is refused. | [Platform preset](references/platform.md). |
 | `PLAY0172` | Two files of the model folder declare the same block. | Keep one block for the application. |
 | `PLAY0183` | Configuration under a provider. | Move the value to the environment key. |
 | `PLAY0264` | A `file` path is absolute (warning). | Use a model-root-relative path. |
