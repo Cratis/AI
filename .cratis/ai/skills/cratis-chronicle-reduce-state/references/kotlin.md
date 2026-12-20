@@ -42,6 +42,7 @@ The observer ID defaults to the reducer class's simple name; the model ID defaul
 
 Apply observation annotations to the reducer class as needed:
 
+- `@GenerationDelivery(EventGenerationDelivery.Pinned)` pins the reducer to a generation (needs a kernel that supports pinning).
 - `@Tag("operations", "capacity")` labels the observer; repeat for more labels. It doesn't filter.
 - `@FilterEventsByTag("confirmed")` admits tagged input. Repeat for multiple tags, but passive local reads require **all** declared tags; use one tag when active/passive parity matters.
 - `@EventSourceType("slot")` and `@EventStreamType("booking")` constrain producing source and stream types independently; by default neither restricts input. Each configured category must match.
@@ -94,7 +95,6 @@ Registration rejects a mis-shaped reducer; fix the class instead of catching.
 
 - No self-reducing model declaration: put handlers on a separate `@Reducer`.
 - No reducer source-store selector: subscribe separately and select the receiving inbox sequence. No alternate grouping key: use a projection for different keys.
-- Generation pinning: `@GenerationDelivery(EventGenerationDelivery.Pinned)` on the reducer class (needs a kernel that supports pinning).
 - No definition-version marker: register the intended event types and arrange replay operationally after changing semantics.
 - No per-reducer event-count, byte-size or delay setting for pages: tune partition concurrency instead.
 - No reducer replay begin/end callbacks, delivery middleware pipeline or per-delivery activation: use batch origin for diagnostics and give the single reducer instance its dependencies when it is created.

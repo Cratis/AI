@@ -51,6 +51,7 @@ SlotState slot = store.getReadModels().getInstanceByKey(SlotState.class, "slot-7
 ## Configure input and storage
 
 - IDs default to simple class names. Set stable IDs on the reducer and model to survive renames. `@Reducer(eventSequence = "dispatch-input")` overrides the event-log default; a nonempty `@EventSequence("dispatch-input")` on the class takes precedence. There is no `@EventLog` or `@EventStore` annotation: a reducer that names no sequence already reads the event log.
+- `@GenerationDelivery(EventGenerationDelivery.Pinned)` on the reducer class pins a generation (needs a kernel that supports pinning).
 - Every handler groups by event source ID. `@ContextKey` has no effect; for a different key use a projection: `@FromEvent(key = …)` on a model-bound projection for a key in the payload, or the key in a projection builder.
 - `@Tag({"dispatch", "operations"})` labels the reducer without filtering. Repeat `@FilterEventsByTag("confirmed")` with another value to register multiple input tags; `@EventSourceType("slot")` and `@EventStreamType("reservations")` further restrict input. Without these annotations nothing is filtered. **Passive local reads require all configured tags**; use a single tag when the same admission rule must hold on both paths.
 - Active is the default. Mark `SlotState` with `@Passive` or set `@Reducer(isActive = false)` to register without a sink. The same key lookup on the client hosting that registration fetches matching source history and folds from null. No matching state yields null; a fold failure reaches the caller.
@@ -104,6 +105,6 @@ Registration rejects a mis-shaped reducer; fix the class instead of catching.
 **Not supported in this SDK:**
 
 - Model-owned static reducers — use a separate `@Reducer` instance. Reducer middleware and per-delivery activation are not available: a discovered reducer is created once, at registration, by the client's artifact activator (parameterless construction unless the application supplies a container-backed activator), so give that single instance its dependencies up front or register an instance yourself.
-- Source-store selector — subscribe the local store to the foreign outbox and observe the local inbox sequence instead. Pin a generation with `@GenerationDelivery(EventGenerationDelivery.Pinned)` on the reducer class (needs a kernel that supports pinning). No definition-version marker; keep events compatible and plan an explicit rebuild for changed semantics.
+- Source-store selector — subscribe the local store to the foreign outbox and observe the local inbox sequence instead. No definition-version marker; keep events compatible and plan an explicit rebuild for changed semantics.
 - Reducer page-count, byte-size and fill-delay settings — bound partition concurrency instead. Replay begin/end callbacks are not dispatched to reducers; keep folds independent of lifecycle signals.
 - Reducer-specific replay or catch-up wait — use `cratis-chronicle-inspect-observer` to inspect running state, last handled position and failures or request a rebuild. Neither fast-forward nor waiting for registration rebuilds a model.
