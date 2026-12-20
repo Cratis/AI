@@ -12,6 +12,9 @@ public record ImageModelFailure(ImageModelFailureKind Kind, string Reason, TimeS
     /// <summary>Gets whether retrying could succeed.</summary>
     public bool IsTransient => Kind is ImageModelFailureKind.RateLimited or ImageModelFailureKind.Unavailable;
 
+    /// <summary>Gets whether dispatch only found providers already paused after a rate limit.</summary>
+    internal bool IsCoolingDown { get; init; }
+
     /// <summary>Creates a failure for a purpose without a suitable image provider.</summary>
     /// <param name="reason">Why no provider could serve the request.</param>
     /// <returns>The failure.</returns>

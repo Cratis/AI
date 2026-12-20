@@ -48,6 +48,7 @@ public class ManagedImageModel(
 
     async Task<ImageResult> Run(LanguageModelPurpose purpose, Func<CancellationToken, Task<ImageResult>> execute, CancellationToken cancellationToken)
     {
+        ImageModelFailure? throttle = null;
         for (var attempt = 1; ; attempt++)
         {
             var result = await execute(cancellationToken);
@@ -57,7 +58,13 @@ public class ManagedImageModel(
                 return result;
             }
 
-            if (!result.TryGetError(out var failure) || !failure.IsTransient || attempt == MaxAttempts) return result;
+            if (!result.TryGetError(out var failure)) return result;
+
+            // The retry did not reach a vendor. Keep the actual response that triggered the pause.
+            if (failure.IsCoolingDown) return throttle ?? failure;
+            if (!failure.IsTransient || attempt == MaxAttempts) return result;
+            if (failure.Kind == ImageModelFailureKind.RateLimited) throttle = failure;
+
             var wait = failure.RetryAfter ?? _backoff[attempt - 1];
             logger.RetryingImageFailure(purpose, attempt, wait);
             await _delay(wait, cancellationToken);

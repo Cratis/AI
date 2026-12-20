@@ -71,9 +71,10 @@ public class ProviderAwareImageModel(
     {
         var skips = string.Join("; ", state.SkipReasons);
         if (!state.HasImageCapableProvider) return ImageModelFailure.NoImageProvider($"No image-capable provider could serve {purpose.Value}: {skips}");
+        if (state.Throttle is { } throttle) return throttle;
         if (pool is { AnyTransientFailure: true } transient) return ImageModelFailure.Unavailable(transient.Reason);
         if (pool is { QuotaExhaustedProviders.Count: > 0 } quota) return ImageModelFailure.QuotaExhausted(quota.Reason);
-        return ImageModelFailure.Failed($"No provider could serve the image request for {purpose.Value}: {skips}");
+        return state.Cooldown ?? ImageModelFailure.Failed($"No provider could serve the image request for {purpose.Value}: {skips}");
     }
 
     static PoolAttemptOutcome OutcomeFor(ImageModelFailureKind kind) => kind switch
@@ -164,17 +165,27 @@ public class ProviderAwareImageModel(
         var (provider, model, client) = target;
         var providerId = provider.Id;
         if (!await memberAccess.IsAllowed(providerId).WaitAsync(cancellationToken)) return Skip(state, providerId, "provider is not available to the work initiator");
-        if (provider.RateLimitedUntil > timeProvider.GetUtcNow()) return Skip(state, providerId, "provider is cooling down after a rate limit");
+        var cooldown = provider.RateLimitedUntil - timeProvider.GetUtcNow();
+        if (cooldown > TimeSpan.Zero)
+        {
+            const string reason = "provider is cooling down after a rate limit";
+            if (state.Cooldown?.RetryAfter is not { } current || cooldown < current)
+            {
+                state.Cooldown = ImageModelFailure.RateLimited(reason, cooldown) with { IsCoolingDown = true };
+            }
+
+            return Skip(state, providerId, reason);
+        }
 
         using var slot = await providerConcurrencyGate.TryEnter(providerId, cancellationToken);
         if (slot is null) return Skip(state, providerId, "provider has no available concurrency slot");
         var result = request.Image is { } image
             ? await client.Edit(new(image, request.Prompt, request.Size, provider, model), cancellationToken)
             : await client.Generate(new(request.Prompt, request.Size, request.Count, provider, model), cancellationToken);
-        return await ClassifyAttempt(providerId, result);
+        return await ClassifyAttempt(providerId, result, state);
     }
 
-    async Task<PoolAttempt<ImageResult>> ClassifyAttempt(AIProviderId providerId, ImageResult result)
+    async Task<PoolAttempt<ImageResult>> ClassifyAttempt(AIProviderId providerId, ImageResult result, DispatchState state)
     {
         if (result.TryGetResult(out var images)) return PoolAttempt<ImageResult>.Succeeded(images with { Provider = providerId });
         if (!result.TryGetError(out var failure))
@@ -183,6 +194,7 @@ public class ProviderAwareImageModel(
             return PoolAttempt<ImageResult>.Rejected(ImageModelFailure.Failed(reason), reason);
         }
 
+        if (failure.Kind == ImageModelFailureKind.RateLimited) state.Throttle ??= failure;
         if (failure.Kind is ImageModelFailureKind.RateLimited or ImageModelFailureKind.QuotaExhausted)
         {
             await _rateLimitRecorder.Record(providerId, failure.Reason);
@@ -205,6 +217,10 @@ public class ProviderAwareImageModel(
     sealed class DispatchState
     {
         public bool HasImageCapableProvider { get; set; }
+
+        public ImageModelFailure? Throttle { get; set; }
+
+        public ImageModelFailure? Cooldown { get; set; }
 
         public List<string> SkipReasons { get; } = [];
     }
