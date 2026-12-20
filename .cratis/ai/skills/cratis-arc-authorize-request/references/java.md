@@ -23,7 +23,7 @@ AuthorizationPolicy onDuty() {
 }
 ```
 
-Declare roles your application owns as classes that extend `Role` and register them as Spring beans, then write `@Roles(value = {}, types = Dispatcher.class)`; the roles and what each operation requires are at `GET /.cratis/authorization`.
+Declare roles your application owns as classes that extend `Role` and register them as Spring beans, then write `@Roles(value = {}, types = Dispatcher.class)`; the roles and what each operation requires are at `GET /.cratis/authorization`. Mark a role class with `@SystemOwnerRole` when the role belongs to the organization that owns the solution. It is surfaced and assignable only in the system owner tenant. It grants the role to nobody, and it is not the same as `operatorOnly`.
 
 After sign-in the evaluator requires the named policy, **any** listed role (exact match), then **any** listed scheme (case-insensitive). `@Authorize(roles = {"dispatcher", "supervisor"})` expresses the same role group. Repeated `@Roles` and inline roles flatten into alternatives, not cumulative requirements. Roles and schemes also accept comma-separated entries; whitespace around entries is ignored. Empty lists impose no restriction of that kind. Without a policy name no policy runs; an unknown name denies. Use `AsyncAuthorizationPolicyAdapter` for a decision returning `CompletionStage<AuthorizationResult>`. Outside Spring, `AuthorizationPolicyRegistry.register("onDuty", policy)` on the registry instance registers the policy; `find("onDuty")` returns it or null. The default registry rejects blank and duplicate names.
 
