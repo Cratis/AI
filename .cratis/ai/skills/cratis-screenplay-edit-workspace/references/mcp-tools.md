@@ -65,7 +65,7 @@ All proposal tools except `propose`, plus `read-proposal` and `apply`, accept `e
 | `find-modeling-smells` | — | `scope`, `document`, `eventFanOutThreshold`, `propertyFanInThreshold`, `offset`, `limit`, `expectedSourceRevision` | Thresholds 1–200, default 5. Advisory only |
 | `processing-record` | — | `controllerName`, `controllerContact`, `offset`, `limit`, `expectedSourceRevision` | Declared personal-data processing inventory, one row per purpose |
 | `list-release-baseline` | — | `offset`, `limit`, `expectedReleaseBaselineRevision` | Admitted revisions as `unchanged`, `changed` or `missing`; baseline status `absent`, `valid` or `unreadable` |
-| `list-model-notes` | — | `anchor`, `scope`, `kind`, `state`, `ref`, `view`, `offset`, `limit`, `expectedNotesRevision` | See [model notes and storylines](model-notes.md) |
+| `list-model-notes` | — | `anchor`, `scope`, `kind`, `state`, `ref`, `view`, `evidenceIds`, `offset`, `limit`, `expectedNotesRevision` | See [model notes and storylines](model-notes.md) |
 | `repair-capabilities` | — | — | `actions`: each no-input typed repair with its required formatting and whether it supports pinned evidence. `intentActions`: repairs that need author input (`PLAY0470`, see Establish production destinations). Also reports the structured-failure contract, including `ApplyOutcomeUnknown` |
 | `recommend-layout` | — | — | Advice only |
 
