@@ -66,7 +66,7 @@ For a ready-made selector and Components controls in the same language, mount `A
 ## Validation text
 
 - With a locale on the host, `CommandForm` shows Arc-owned failures (such as a missing required field) in English or Norwegian Bokmål. Messages authored in a rule pass through unchanged; without a locale the original messages are shown.
-- To change the wording, supply `formatValidationResult` on the form or in `CommandFormDefaults`. Decide by `reason` and `reasonDetail`, never by message text. For your own display, `formatValidationResult(result, locale, { fieldTitle, fieldName })` from `@cratis/arc/localization` returns the platform text for those failures and the original message for every other.
+- To change the wording, supply `formatValidationResult` on the form or in `CommandFormDefaults`. Decide by `reason` and `reasonDetail`, never by message text. For your own display, `createValidationFormatter(await registry.load(locale)).formatValidationResult(result, { fieldTitle, fieldName })` from `@cratis/arc/localization/catalog` (the standalone `formatValidationResult` is deprecated) returns the platform text for those failures and the original message for every other.
 - **Rule messages translated by the server.** For translated rule messages to reach the UI, run those rules on the server. See "Server-worded validation messages" in the `cratis-arc-localize-application` (where installed) skill's `references/typescript.md` for the proxy setup.
 
 ## Outside React
