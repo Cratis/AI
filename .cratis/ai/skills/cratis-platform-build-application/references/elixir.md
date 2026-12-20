@@ -19,8 +19,8 @@
   It writes `priv/cratis/event_model/`: a catalog, one document for the application, each module and each
   feature, and each document's Screenplay source. That output is generated evidence of what the code does,
   not an authored model; `cratis screenplay generate`, `conform` and `cratis view` read .NET projects only.
-- **Event model in the running application:** the explorer is served at `/.cratis/event-model` in
-  development by default (the application's `:event_model` option: `:auto`, `true` or `false`).
+- **Event model in the running application:** the explorer is served at `/.cratis/event-model` when
+  the application opts in (`event_model: true` in `config/dev.exs`; default `false`, `:auto` is rejected).
 - **The application's own MCP tools:** not supported in this SDK; keep operations on their Arc transport
   (`cratis-arc-expose-mcp-operation` gives the alternative).
 - `cratis arc commands list --url <url>` and `cratis arc queries list --url <url>` list what a running

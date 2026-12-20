@@ -28,7 +28,8 @@ Binary (`[]byte`) placement:
 | --- | --- | --- |
 | Direct field of the root struct, `[]byte` or `*[]byte`, including one promoted from an embedded struct | Yes | Yes |
 | Inside a nested struct | Yes | Refused at registration |
-| Element of a slice or array, value of a map, inside an interface value, or on a protected, indexed, unique, subject or key field | Refused at registration | Refused at registration |
+| Direct root field `[][]byte` | Yes | Yes (array of base64 strings; a nil element reads back as empty) |
+| Any other slice or array element, value of a map, inside an interface value, or on a protected, indexed, unique, subject or key field | Refused at registration | Refused at registration |
 
 A type that holds binary anywhere must also use plain ASCII property names that are unique ignoring case; a nested struct in it cannot have a property named `id`, and the struct holding the bytes cannot have one named `value`.
 
