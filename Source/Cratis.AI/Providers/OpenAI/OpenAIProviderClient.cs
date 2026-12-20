@@ -5,8 +5,10 @@ using System.Net.Http.Headers;
 using Cratis.AI.Agents;
 using Cratis.AI.Common;
 using Cratis.AI.Egress;
+using Cratis.AI.Images;
 using Cratis.AI.LanguageModels;
 using Cratis.AI.Providers.Pools;
+using Cratis.Monads;
 using Microsoft.Extensions.Logging;
 
 namespace Cratis.AI.Providers.OpenAI;
@@ -18,7 +20,7 @@ namespace Cratis.AI.Providers.OpenAI;
 /// <param name="httpClientFactory">Creates the <see cref="HttpClient"/> requests are sent with.</param>
 /// <param name="quotaTracker">Records what the response's rate-limit headers reported about the provider's remaining quota (Cratis/AI#337).</param>
 /// <param name="logger">The logger.</param>
-public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProviderQuotaTracker quotaTracker, ILogger<OpenAIProviderClient> logger) : IAIProviderImageClient
+public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProviderQuotaTracker quotaTracker, ILogger<OpenAIProviderClient> logger) : IAIProviderImageClient, IAIProviderImageGenerationClient
 {
     const string ChatCompletionsUrl = "https://api.openai.com/v1/chat/completions";
 
@@ -72,6 +74,41 @@ public class OpenAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvi
         catch (HttpRequestException exception) when (Egress is not null)
         {
             return LanguageModelResult.Failure(exception.Message);
+        }
+    }
+
+    /// <inheritdoc/>
+    public Task<Result<GeneratedImages, ImageModelFailure>> Generate(ImageGenerationRequest request, CancellationToken cancellationToken = default) =>
+        SendImageRequest(request.Provider, request.Model, "generations", call => OpenAIImagesProtocol.Generate(call, request, cancellationToken));
+
+    /// <inheritdoc/>
+    public Task<Result<GeneratedImages, ImageModelFailure>> Edit(ImageEditRequest request, CancellationToken cancellationToken = default) =>
+        SendImageRequest(request.Provider, request.Model, "edits", call => OpenAIImagesProtocol.Edit(call, request, cancellationToken));
+
+    async Task<Result<GeneratedImages, ImageModelFailure>> SendImageRequest(
+        ConfiguredAIProvider provider,
+        ModelName model,
+        string operation,
+        Func<ChatCompletionsCall, Task<Result<GeneratedImages, ImageModelFailure>>> send)
+    {
+        if (OpenAICredential.IsSubscriptionCredential(provider.ApiKey))
+        {
+            return ImageModelFailure.Failed(
+                "This OpenAI provider is configured with a ChatGPT subscription, which only a worker session's harness can use. Image requests need an OpenAI API key - configure one, or point this agent at a provider that has one.");
+        }
+
+        var requestUri = new Uri($"https://api.openai.com/v1/images/{operation}");
+
+        try
+        {
+            using var httpClient = Egress is null
+                ? httpClientFactory.CreateClient()
+                : Egress.CreateClient(requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
+            return await send(new(httpClient, requestUri, model, headers => headers.Authorization = new AuthenticationHeaderValue("Bearer", provider.ApiKey.ForUse()), Type, provider.Id, provider.ApiKey, quotaTracker, logger));
+        }
+        catch (HttpRequestException exception) when (Egress is not null)
+        {
+            return ImageModelFailure.Failed(exception.Message);
         }
     }
 }

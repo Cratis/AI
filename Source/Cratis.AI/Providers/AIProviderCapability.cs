@@ -24,4 +24,9 @@ public enum AIProviderCapability
     /// them. Independent of the generative capabilities - a provider may offer this and nothing else.
     /// </summary>
     Decision = 2,
+
+    /// <summary>
+    /// The provider can generate images.
+    /// </summary>
+    ImageGeneration = 3,
 }

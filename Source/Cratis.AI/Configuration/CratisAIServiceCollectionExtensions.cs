@@ -4,6 +4,7 @@
 using Cratis.AI.Abstractions;
 using Cratis.AI.Agents;
 using Cratis.AI.Conversations;
+using Cratis.AI.Images;
 using Cratis.AI.Providers;
 using Cratis.AI.Providers.AvailableModels;
 using Cratis.AI.Providers.OpenAI;
@@ -76,6 +77,10 @@ public static class CratisAIServiceCollectionExtensions
 
         // Reflection-based conventions skip the factory when the guarded implementation also exists.
         services.TryAddTransient<IProviderChatClientFactory, ProviderChatClientFactory>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.TryAddTransient<IImageModel>(provider => ActivatorUtilities.CreateInstance<ManagedImageModel>(
+            provider,
+            ActivatorUtilities.CreateInstance<ProviderAwareImageModel>(provider)));
 
         // Defaults for what a first host would otherwise have to write. Registered after `configure`
         // with TryAdd so anything the host supplied - WithAgents, or an identity provider of its own - wins.

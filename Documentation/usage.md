@@ -75,6 +75,9 @@ answers with a failed result that says so, and a pool skips such a member - with
 a provider failure - and tries the next. A Claude subscription token cannot take images; the
 Anthropic provider needs an API key for them.
 
+`ManagedImageModel` also records successful [image generation and editing](./image-generation.md)
+calls under their purpose, even when the provider does not report token counts.
+
 ## Read models
 
 - **`Usage/Trends/AgentUsageByWeek`, `AgentUsageByMonth`** - accumulating projections off

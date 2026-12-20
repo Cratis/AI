@@ -22,6 +22,7 @@ building with or contributing to Cratis - and the tooling that installs and chec
 - [`abstractions.md`](./abstractions.md) - the seams a consumer implements to adopt the package
   (`IAIAgents`, `IAgentExecution`, `AddCratisAI()`), including the ordering
   rule that makes Chronicle's type discovery actually see the package.
+- [Generate and edit images](./image-generation.md) - use `IImageModel` to return image bytes for a purpose.
 - [`decision-making.md`](./decision-making.md) - the decision capability: context plus a finite set
   of choices in, a probability distribution out, with no generation and no thresholds. Covers the
   capability enums, the resolver seam, and the Decision Engine service under `Source/DecisionEngine/`.

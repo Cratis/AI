@@ -46,6 +46,13 @@ public class AIProviderOptions
     public TimeSpan CompletionTimeout { get; set; } = TimeSpan.FromSeconds(45);
 
     /// <summary>
+    /// Gets or sets how long a single image request - resolution, the concurrency wait, and the vendor call together - may run
+    /// before it is abandoned. Image generation routinely takes longer than a text completion, and a timed-out image request is
+    /// never retried because the vendor may still finish and bill it, so this is longer than <see cref="CompletionTimeout"/>.
+    /// </summary>
+    public TimeSpan ImageCompletionTimeout { get; set; } = TimeSpan.FromMinutes(3);
+
+    /// <summary>
     /// Gets or sets how much life a ChatGPT subscription's access token must have left for a worker
     /// session to be dispatched with it as-is; below this it is refreshed first.
     /// </summary>

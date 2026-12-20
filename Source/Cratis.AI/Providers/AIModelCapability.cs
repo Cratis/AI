@@ -33,4 +33,9 @@ public enum AIModelCapability
     /// The model can score a bounded set of choices and return a probability distribution over them.
     /// </summary>
     Decision = 4,
+
+    /// <summary>
+    /// The model can generate images.
+    /// </summary>
+    ImageGeneration = 5,
 }
