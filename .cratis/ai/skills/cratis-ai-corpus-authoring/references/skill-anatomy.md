@@ -26,7 +26,7 @@ Use it when [need]; use [alternative] when [different need].
 
 [Runtime behavior a consumer must know: what happens, when, and what is observable.]
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir, `pyproject.toml` → python); only the project's languages are installed.
 
 ## Default path
 
@@ -70,6 +70,6 @@ small example per pattern and how a non-default mode changes behavior.]
 [Not supported in this SDK: X. Do Y instead.]
 ```
 
-State each gap in the reference of the SDK that has it, with the safe alternative, never in `SKILL.md`. Two exceptions stay neutral and short in `SKILL.md`: a capability only C# has, and a language with no SDK for the task, stated as its boundary and alternative (for example, Python has no application SDK: call the owning service through its HTTP API). Add `references/python.md` only when it states a verified boundary.
+State each gap in the reference of the SDK that has it, with the safe alternative, never in `SKILL.md`. Two exceptions stay neutral and short in `SKILL.md`: a capability only C# has, and a language with no SDK for the task, stated as its boundary and alternative (for example, a language with no SDK for that product: call the owning service through its HTTP API).
 
 Never translate syntax from another SDK on resemblance alone. Keep migration knowledge in a separately selected migration profile, not in normal guidance. A consumer's installed API takes precedence over a snippet.
