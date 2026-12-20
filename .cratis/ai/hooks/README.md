@@ -277,9 +277,10 @@ session does not trigger another `PreToolUse` check.
 The authoring setup (`yarn workspace @cratis/harness-setup run setup`) links
 `.codex/hooks.json` to the corpus asset, repairs owned stale links, and refuses occupied
 parents or user-owned hook files, even with `--force`. It leaves other Codex configuration
-alone. **Consumer activation through `cratis ai install/update` is not delivered by this
-adapter**: the CLI's Codex installation plan needs a separate change. Authoring setup
-and isolated fixtures are not evidence of installed or end-to-end Codex runtime coverage.
+alone. In consumer repositories, `cratis ai install` and `update` link `.codex/hooks.json`
+to this adapter, and Codex asks the user to review and trust it. When the repository owns
+that file, the CLI keeps it and warns that the guards are not active. Authoring setup
+and isolated fixtures are not evidence of end-to-end Codex runtime coverage.
 
 The bridge runs the store-mutation, secrets, PR-body and shell-write guards through
 Bash, using the payload's working directory and inherited environment. It never executes
