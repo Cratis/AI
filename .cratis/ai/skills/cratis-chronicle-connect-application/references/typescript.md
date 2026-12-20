@@ -81,7 +81,8 @@ Pass these as the second argument of `ChronicleOptions.fromConnectionString(uri,
 
 ## Not supported in this SDK
 
-- No public namespace ensure/remove or cache eviction on the store/client interfaces. Use authorized administrative tooling for namespace management; replace the owned client for a fresh cache.
+- `store.lookupNamespaceBinding(ns)` reads a namespace's status and incarnation without creating it, and `store.removeNamespace(ns, incarnation?)` removes one (with an incarnation, only if it is the current one; the default namespace cannot be removed). Both are optional on custom `IEventStore` implementations. No public namespace ensure or cache eviction: use authorized administrative tooling to create namespaces; replace the owned client for a fresh cache.
+- External OAuth server: set `ChronicleOptions.authentication` with `authority` (HTTPS; token endpoint discovered) or `tokenEndpoint`, an optional `scope`, and `tokenEndpointAuthMethod` (`client_secret_post` or `client_secret_basic`).
 - No borrowed gRPC channel or automatic web middleware: configure transport on the owned client and authenticate/authorize in the host before resolving the namespace.
 - No separate timed registration wait, event-types-only/deployment registration policy, configurable registration retry schedule or serverless preset. Gate traffic on inline registration, impose an outer startup budget in the host, and keep observers in a long-lived service.
 - No client options for drift/default-ID or generation validation, delivery generation, or observer concurrency. Assign stable identities and test schema/generation compatibility before deployment; size observer workloads separately.

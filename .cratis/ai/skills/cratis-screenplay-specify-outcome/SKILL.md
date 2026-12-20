@@ -216,7 +216,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 - **Finding cases:** ask the [case questions](references/case-questions.md).
 - **Handing off:** [coverage worksheet](references/coverage-worksheet.md); business readers: [scenario narrative](references/scenario-narrative.md).
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp); only the project's languages are installed.
 
 ## Avoid
 

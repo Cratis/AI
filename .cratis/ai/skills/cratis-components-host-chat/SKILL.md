@@ -20,7 +20,7 @@ compatibility: Requires react, @cratis/components, @cratis/arc, @cratis/arc.reac
 
 Cratis Components Chat, imported from the `@cratis/components/Chat` subpath, renders topic-based conversations: a list of topics, each with its own message thread, in a panel that slides in beside the work. It is a renderer. The host owns all data and every write: the components raise intents (send, start a topic, name a topic, run an action), the host runs its commands, and the updated topics and messages flow back in, normally through live (observable) queries. A message stores only its author's identifier; the host resolves names and avatars at render time. The components never learn whether a write succeeded, and their states are presentation only: the server authorizes every read and write.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. The chat lives in the React frontend whatever the backend SDK, so its bindings are in the TypeScript reference. Names in this skill are illustrative.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed. The chat lives in the React frontend whatever the backend SDK, so its bindings are in the TypeScript reference. Names in this skill are illustrative.
 
 ## When to use it
 

@@ -8,7 +8,7 @@ license: MIT
 
 Storage adapters bind a declared model to an existing collection or table. They resolve the store from the execution context, not from a query parameter. Resolving a handle in a singleton defeats this isolation. For tenant resolution itself use `cratis-arc-tenancy-typescript`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed.
 
 ## Default path
 

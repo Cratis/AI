@@ -193,8 +193,6 @@ screenplay specs <model-folder> --format json
 - Reference specs settle own-slice observers in memory and discard foreign-command facts. Lifecycle specs compare effects without running commands. The CLI does not run attachments or call external providers.
 - Before deployment check [Stage target admission](references/stage-subset.md) for the Host, executor, renderer and generated specs. For a native observer use `cratis-chronicle-react-to-fact`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
-
 ## References
 
 - [Reaction boundaries](references/reaction-boundaries.md): whose authority, whose decision and what commits together.

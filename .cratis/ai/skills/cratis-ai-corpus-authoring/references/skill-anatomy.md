@@ -47,7 +47,7 @@ Link each neutral reference (including `react-<topic>.md`) from the main body wi
 
 ## Language reference template
 
-Each supported SDK gets `references/<language>.md`; Java and Kotlin are separate. When one grows too long, split it into `references/<language>-<topic>.md` files and link those only from that language's `references/<language>.md`, because the install filter keeps or drops them together. Any other reference name is neutral and ships for every language. Never link a language reference from `SKILL.md` or a neutral reference, because a filtered install may omit it. React has a distinct client task in neutral `react-<topic>.md` references; selecting React also installs the TypeScript references.
+Each supported SDK gets `references/<language>.md`; Java and Kotlin are separate. The routing line maps only the languages whose reference ships, and a skill with no language reference has no routing line; the verifier refuses both mismatches. When one grows too long, split it into `references/<language>-<topic>.md` files and link those only from that language's `references/<language>.md`, because the install filter keeps or drops them together. Any other reference name is neutral and ships for every language. Never link a language reference from `SKILL.md` or a neutral reference, because a filtered install may omit it. React has a distinct client task in neutral `react-<topic>.md` references; selecting React also installs the TypeScript references.
 
 ```markdown
 # [Task] in [SDK]

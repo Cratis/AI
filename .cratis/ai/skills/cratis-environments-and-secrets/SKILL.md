@@ -243,7 +243,7 @@ All `config` commands act on the environment in effect and take `-e/--environmen
 - Programmatic environment-file access is C#-only; see Reading environments in code in your
   language reference.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp); only the project's languages are installed.
 
 ## Verify
 

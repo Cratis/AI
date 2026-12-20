@@ -138,7 +138,7 @@ Pass with `--stage-setting` (or as `Stage__…` environment variables on a direc
 - `Specifications:TimeoutSeconds` - deadline for a specification run in the session (default 120, 1-600).
 - `Journeys:TimeoutSeconds` - deadline for a journey replay (default 120, 1-600).
 - `BodyWorker:Enabled=false` - refuse code bodies (`STAGE-IMPL-003`).
-- `BodyWorker:WorkerPath` - select a provisioned worker, relative to the host binary if not absolute.
+- `BodyWorker:WorkerPath` - select a provisioned worker, relative to the host binary.
 - `BodyWorker:CacheDirectory` - choose a private cache for compiled units.
 - `BodyWorker:CallTimeoutMilliseconds` (50–30000) - limit an evaluation.
 - `BodyWorker:MemoryLimitMegabytes` (32–4096) - limit worker memory.
@@ -146,8 +146,8 @@ Pass with `--stage-setting` (or as `Stage__…` environment variables on a direc
 - `BodyWorker:ProfileVersion` (`3` or `4`) - target a scaffold profile.
 - `Invocations:AllowVolatileOnce=true` - let `once` abilities run; the in-memory invocation ledger otherwise
   refuses them. `Invocations:Systems:<System>:MaxConcurrent|RequestsPerSecond|MaxAttempts` limit one system.
-- `Development=false` - turn off the sandbox's development surfaces (anonymous user and tenant discovery,
-  modeled users).
+- `Development=false` - discovery needs a signed-in caller; no modeled users (or set
+  `Cratis__Arc__Introspection__RequireAuthentication=true`). Else discovery is anonymous.
 
 ### Session HTTP surface
 
