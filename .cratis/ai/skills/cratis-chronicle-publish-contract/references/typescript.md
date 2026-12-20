@@ -61,10 +61,14 @@ Verify the reactor effect independently. If no row arrived, inspect the source o
 
 To have the kernel deliver events to an HTTP receiver (webhook) or to register an external service it may call, read [webhooks and external services](typescript-integrations.md).
 
+## Keyed publication and automatic inbox routing
+
+From `@cratis/chronicle` v6.98.0, `appendOnce(eventSourceId, event, idempotencyKey)` and `appendManyOnce` on an event sequence make a retried publication idempotent. An identical retry returns the original sequence number with `wasAlreadyAppended: true` and writes nothing. They throw `IdempotentAppendsNotSupported` without sending when the connected kernel does not advertise `idempotent-appends`; they never fall back to an unkeyed append. Always check `hasIdempotencyConflicts` and `idempotencyConflicts` (`reason`: `content`, `generation` or `unverifiable`); do not rely on `isSuccess` alone. With Chronicle v19.262.0 or later, a repeated key for the same event type in another generation is refused without writing, so use a new key for a different operation.
+
+Reactors, reducers and projections that observe events of another store (`@eventStore('<store>')` on the observer or on its event types) are routed to that store's inbox and the client registers the subscription named after the source store when the artifacts register. It refuses with `ImplicitSubscriptionIsConstrained` where an existing subscription uses named tags, source namespaces or pinned generation delivery. Keep an explicit `feeds.subscribe` for filters and for an observer that names its inbox sequence; an explicit sequence cannot be combined with `@eventStore`.
+
 ## Not supported in this SDK
 
 - Public/private visibility or shared contract origin declarations: use a producer that owns and declares eligibility. An unspecified registration is not a substitute.
-- Keyed append-once on the outbox: reconcile uncertain publication before retrying or use a publisher supporting keyed appends; identical payloads are not deduplicated.
 - Event-target projection/reducer publication and its output sequence override: use a publisher supporting event targets for state-change semantics, or explicitly append when each occurrence should publish.
-- Origin-inferred subscriptions, observer source-store override and discoverable subscription definitions: register `feeds.subscribe` explicitly and name the inbox on the observer. Selecting an input sequence alone creates no route.
 - Subscription named-tag/audience filters and pinned generation delivery: provision these routes with a supporting client; do not overwrite them with a Node definition. For ordinary feeds select types explicitly and use compatible schemas. A reactor's generation delivery option is not an inbox delivery pin.

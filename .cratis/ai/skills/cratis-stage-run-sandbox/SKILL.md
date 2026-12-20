@@ -148,6 +148,9 @@ Pass with `--stage-setting` (or as `Stage__…` environment variables on a direc
   refuses them. `Invocations:Systems:<System>:MaxConcurrent|RequestsPerSecond|MaxAttempts` limit one system.
 - `Development=false` - turn off the sandbox's development surfaces (anonymous user and tenant discovery,
   modeled users).
+- `Cratis__Arc__Introspection__RequireAuthentication=true` - keep development on but require an authenticated caller for
+  discovery (add `Cratis__Arc__Introspection__Roles` for a role). Not a Stage key: `--stage-setting` prefixes every key
+  with `Stage__`, so set this as a container environment variable (`-e`), never through `--stage-setting`.
 
 ### Session HTTP surface
 
