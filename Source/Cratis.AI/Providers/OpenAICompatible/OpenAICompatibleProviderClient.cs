@@ -45,7 +45,7 @@ public class OpenAICompatibleProviderClient(IHttpClientFactory httpClientFactory
         try
         {
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(string.IsNullOrEmpty(apiKey) ? string.Empty : VendorHttpClient.Name)
                 : Egress.CreateClient(provider, requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: !string.IsNullOrEmpty(apiKey));
             return await OpenAIChatCompletionsProtocol.Complete(
                 new(
@@ -96,7 +96,7 @@ public class OpenAICompatibleProviderClient(IHttpClientFactory httpClientFactory
         try
         {
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(string.IsNullOrEmpty(apiKey) ? string.Empty : VendorHttpClient.Name)
                 : Egress.CreateClient(provider, requestUri, Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: !string.IsNullOrEmpty(apiKey));
             return await send(new(
                 httpClient,

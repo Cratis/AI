@@ -65,7 +65,7 @@ public class CopilotApiTokens(IHttpClientFactory httpClientFactory, ILogger<Copi
         try
         {
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(VendorHttpClient.Name)
                 : Egress.CreateClient(new Uri(ExchangeUrl), provider is null ? null : Egress.SlotFor(provider, CredentialPurpose.Exchange), hasCredential: true);
             httpClient.Timeout = TimeSpan.FromSeconds(10);
 

@@ -59,7 +59,7 @@ public class ZAIProviderClient(IHttpClientFactory httpClientFactory, IAIProvider
         try
         {
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(VendorHttpClient.Name)
                 : Egress.CreateClient(provider, new Uri($"{endpoint}/v1/messages"), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
             using var message = new HttpRequestMessage(HttpMethod.Post, $"{endpoint}/v1/messages")
             {
