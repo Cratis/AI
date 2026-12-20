@@ -29,6 +29,8 @@ Taught in `cratis-screenplay-declare-slice`.
 | `context`, `identity`, `provide`, `$context`, `$identity`, `$env` | Call context. |
 | `seed`, `example` | Initial events and named sample values. |
 
+There is no store or event-model construct: one application is one event store and one event model. A separate document store is a named `sink`; a separate event store or event model is a separate application reached through public events declared `from "<store>"`. A command that appends to two event stores cannot be expressed (generation reports `GEN0062` or `GEN0063`). Details in `references/reducers-graphs-sinks.md` under "Stores and event models".
+
 ## State change and state view
 
 Taught in `cratis-screenplay-declare-slice`; streams and evolution in `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`).
@@ -39,7 +41,7 @@ Taught in `cratis-screenplay-declare-slice`; streams and evolution in `cratis-sc
 | `event`, `public event`, `generation`, `tag`, `subject` | A recorded fact and its metadata. |
 | `constraint` | Uniqueness the event store enforces. |
 | `eventsource`, `stream`, `streamId`, command `stream` | Named event source types and streams. |
-| `readmodel`, `key`, `passive`, `sink` | A derived view and where it is stored. |
+| `readmodel`, `key`, `passive`, `sink` | A derived view and where it is stored. A sink places read models and graphs, never events. |
 | `projection` | Events to read model, declaratively. |
 | `reducer` | Events to read model, in code. |
 | `graph`, graph projection, graph query | Node-and-edge views. |
