@@ -75,7 +75,7 @@ Each step's `changedProperties` and its `unchanged` and `removed` flags come fro
 A returned-row cap bounds the output, not the kernel's work. Narrow these before calling:
 
 - `get_events` has no row cap, and `to` filters after the read. Narrow with a recent `from`, `eventSourceId` and `eventType`.
-- `run_ad_hoc_projection` reads every matching event on every call; `limit` caps returned instances only. Narrow with `eventSourceId` and the fewest `eventTypes`. Its fold is top-level properties by name, last write wins: joins, children and computed values need a real projection.
+- `run_ad_hoc_projection` reads every matching event on every call and refuses past 10,000 events or 8 MiB; `limit` (1–1000) caps returned instances only. Narrow with `eventSourceId` and the fewest `eventTypes`. Its fold is top-level properties by name, last write wins: joins, children and computed values need a real projection.
 - `explain_causal_trace` reads and returns one event source's whole matching history, content included, with no cap. Use it only for a source known to have a short history, with the fewest `eventType` ids.
 - `list_identities` fetches every identity before applying `limit`.
 - `list_failed_partitions` returns every failure in the namespace unless `observerId` narrows it; `diagnose_observer` fetches all of the observer's failures, with every attempt, before capping what it shows.
