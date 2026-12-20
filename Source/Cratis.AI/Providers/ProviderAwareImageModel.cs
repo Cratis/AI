@@ -46,8 +46,6 @@ public class ProviderAwareImageModel(
     IOptions<AIProviderOptions> options,
     ILogger<ProviderAwareImageModel> logger) : IImageModel
 {
-    static readonly string[] _editMediaTypes = ["image/png", "image/jpeg", "image/webp"];
-
     readonly ProviderRateLimitRecorder _rateLimitRecorder = new(providerCapacities, commandPipeline, systemExecution, requests, timeProvider, options, logger);
 
     /// <inheritdoc/>
@@ -66,9 +64,7 @@ public class ProviderAwareImageModel(
         if (request.Count is < 1 or > 10) return "An image request must ask for between 1 and 10 images";
         if (request.Size is null || request.Size.Width <= 0 || request.Size.Height <= 0) return "An image size must have positive dimensions";
         if (request.Image is not { } image) return null;
-        return image.FindProblem() ?? (_editMediaTypes.Contains(image.MediaType, StringComparer.OrdinalIgnoreCase)
-            ? null
-            : "Image edits accept image/png, image/jpeg or image/webp input");
+        return ImageFormats.FindEditProblem(image);
     }
 
     static ImageModelFailure Unserved(LanguageModelPurpose purpose, PoolDispatchResult<ImageResult>? pool, DispatchState state)

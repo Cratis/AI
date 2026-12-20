@@ -19,7 +19,7 @@ public class with_an_oversized_input : given.an_image_endpoint
         }));
         var provider = new ConfiguredAIProvider(_providerId, AIProviderType.OpenAI, AIProviderApiKey.NotSet);
         var call = new ChatCompletionsCall(http, new Uri("https://vendor.example/v1/images/edits"), "gpt-image-1", _ => { }, provider.Type, _providerId, provider.ApiKey, _quotaTracker, Logging.NullLogger.Instance);
-        var bytes = new byte[OpenAIImagesProtocol.MaxEditImageBytes + 1];
+        var bytes = new byte[ImageFormats.MaxEditImageBytes + 1];
         _png.CopyTo(bytes, 0);
         var result = await OpenAIImagesProtocol.Edit(call, new(new(bytes, "image/png"), "Add a tree", ImageSize.Square, provider, "gpt-image-1"));
         Assert.True(result.TryGetError(out _failure));

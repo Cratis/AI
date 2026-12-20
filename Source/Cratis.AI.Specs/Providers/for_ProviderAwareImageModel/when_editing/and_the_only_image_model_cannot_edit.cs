@@ -18,7 +18,7 @@ public class and_the_only_image_model_cannot_edit : given.all_dependencies
 
     async Task Because()
     {
-        var result = await _model.Edit(new(new byte[] { 1 }, "image/png"), "Add a tree", ImageSize.Square, _purpose);
+        var result = await _model.Edit(new(new byte[] { 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a }, "image/png"), "Add a tree", ImageSize.Square, _purpose);
         Assert.True(result.TryGetError(out _failure));
     }
 

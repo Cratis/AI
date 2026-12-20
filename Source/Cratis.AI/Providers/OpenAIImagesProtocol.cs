@@ -17,9 +17,6 @@ namespace Cratis.AI.Providers;
 /// <summary>Sends OpenAI-shaped image requests and accepts only embedded image bytes in the response.</summary>
 public static class OpenAIImagesProtocol
 {
-    /// <summary>The maximum byte length of an edit input.</summary>
-    internal const int MaxEditImageBytes = 50_000_000;
-
     /// <summary>The maximum buffered image response length in bytes.</summary>
     internal const int MaxResponseBytes = 64 * 1024 * 1024;
 
@@ -47,10 +44,7 @@ public static class OpenAIImagesProtocol
     /// <returns>The edited images or the classified failure.</returns>
     public static async Task<Result<GeneratedImages, ImageModelFailure>> Edit(ChatCompletionsCall call, ImageEditRequest request, CancellationToken cancellationToken = default)
     {
-        if (request.Image.Data.Length > MaxEditImageBytes)
-        {
-            return ImageModelFailure.InvalidRequest($"The edit image exceeds the {MaxEditImageBytes}-byte limit");
-        }
+        if (ImageFormats.FindEditProblem(request.Image) is { } problem) return ImageModelFailure.InvalidRequest(problem);
 
         var mediaType = request.Image.MediaType.ToLowerInvariant();
         var extension = mediaType == "image/jpeg" ? "jpg" : mediaType["image/".Length..];
@@ -88,17 +82,6 @@ public static class OpenAIImagesProtocol
         if (RequestsBase64(request.Model)) payload["response_format"] = "b64_json";
         return payload;
     }
-
-    /// <summary>Identifies an image type from its signature.</summary>
-    /// <param name="bytes">The returned image bytes.</param>
-    /// <returns>The media type, or the generic binary type when not recognized.</returns>
-    internal static string MediaTypeOf(ReadOnlySpan<byte> bytes) => bytes switch
-    {
-        [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ..] => "image/png",
-        [0xff, 0xd8, 0xff, ..] => "image/jpeg",
-        [(byte)'R', (byte)'I', (byte)'F', (byte)'F', _, _, _, _, (byte)'W', (byte)'E', (byte)'B', (byte)'P', ..] => "image/webp",
-        _ => "application/octet-stream",
-    };
 
     static bool RequestsBase64(string model) => !model.Contains("gpt-image", StringComparison.OrdinalIgnoreCase);
 
@@ -173,7 +156,8 @@ public static class OpenAIImagesProtocol
         {
             var bytes = DecodeImage(item);
             if (bytes is null) return ImageFailure(item);
-            images.Add(new(bytes, MediaTypeOf(bytes)));
+            if (ImageFormats.MediaTypeOf(bytes) is not { } mediaType) return ImageModelFailure.Failed("The image API returned an unrecognized image format");
+            images.Add(new(bytes, mediaType));
         }
 
         return new GeneratedImages(images.AsReadOnly(), call.Model, call.ProviderId, ReadUsage(body));
