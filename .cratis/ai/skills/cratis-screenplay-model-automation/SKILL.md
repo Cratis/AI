@@ -143,7 +143,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 - `approval <Name> by <Persona or Policy> [expires after <n> <unit>]`: outlets `approved`, `rejected`, `expired`.
 - `foreach <Name> over <collection property> [parallel <n>]`: `each` once per item in order, then `completed`.
 - `join <Name> all | any | at least <n>`: outlet `next`; `all` counts every incoming branch, per item when a `foreach` feeds it.
-- Authoring-only: `compute` nodes, `approval ... via <System>.<Ability>`, and a `decide` that reads an ability or compute result.
+- `compute` binds with a pure `WorkflowCompute` contract. Authoring-only: approval `via`, `decide` on ability or compute results.
 
 ### Specification forms for automation
 
