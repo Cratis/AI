@@ -20,7 +20,7 @@ license: MIT
 
 Arc's server lint plugin reads command, read-model, validator and reactor declarations and reports binding, discovery, authorization and Chronicle mistakes while code is edited, before the builder validates the graph at startup or a request fails on the wire. Every finding is named `arc-core/<rule>`; a rule keeps a .NET `ARC`/`ARCCHR` ID only where the same mistake exists on a Node server. This skill covers only that plugin for the Node Arc server; C# Arc analyzer diagnostics belong to `cratis-code-review`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed.
 
 ## When to use it
 

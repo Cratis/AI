@@ -25,13 +25,25 @@ const routingExample = `Read \`${languagePattern}\` for the project's SDK (\`.cs
 const routesLanguages = (line: string) => referencesPath(line, languagePattern) || /(?<![\w./-])(?:\.\/)?references\/<language>-/.test(line);
 const namesLanguage = (line: string, language: string) => new RegExp(`(?<![\\w-])${language}(?![\\w-]|\\.\\w)`).test(line);
 
-/** A router names the pattern instead of enumerating links to filtered files, and its routing lines name every installed language. */
+/** The languages a routing line maps a project artifact to, such as `go` in `` `go.mod` → go``. */
+const routedLanguages = (line: string) => [...line.matchAll(new RegExp(`→\\s*(${referenceLanguages.join('|')})(?![\\w-])`, 'g'))].map(match => match[1]);
+
+/**
+ * A router names the pattern instead of enumerating links to filtered files, its routing lines name every installed
+ * language, and they map no language that has no reference, which would send the reader to a file that does not exist.
+ */
 export function languageRouteProblems(subject: string, body: string, paths: string[]): string[] {
     const languages = [...new Set(paths.map(referenceLanguage).filter((language): language is string => !!language))];
-    if (!languages.length) return [];
     const routing = body.split('\n').filter(routesLanguages);
+    if (!languages.length) {
+        const mapped = [...new Set(routing.flatMap(routedLanguages))];
+        return mapped.length ? [`${subject} routing line maps ${mapped.join(', ')}, but the skill ships no language references; remove the routing line.`] : [];
+    }
     if (!routing.length) return [`${subject} has language references but never names the pattern; add one routing line such as: ${routingExample}`];
     const missing = languages.filter(language => !routing.some(line => namesLanguage(line, language)));
-    if (!missing.length) return [];
-    return [`${subject} routing line names the pattern but omits the installed ${missing.length > 1 ? 'languages' : 'language'} ${missing.join(', ')}; name every installed language on a routing line, such as: ${routingExample}`];
+    const absent = [...new Set(routing.flatMap(routedLanguages))].filter(language => !languages.includes(language));
+    return [
+        ...missing.length ? [`${subject} routing line names the pattern but omits the installed ${missing.length > 1 ? 'languages' : 'language'} ${missing.join(', ')}; name every installed language on a routing line, such as: ${routingExample}`] : [],
+        ...absent.length ? [`${subject} routing line maps ${absent.join(', ')}, but the skill ships no ${absent.length > 1 ? 'references' : 'reference'} for ${absent.length > 1 ? 'them' : 'it'}; map only the languages whose \`references/<language>.md\` exists.`] : [],
+    ];
 }

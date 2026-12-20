@@ -58,7 +58,7 @@ Use another skill for: query-backed lists and tables (`cratis-components-display
 7. Save by building the command or request from state.
 8. Verify: find the control by its accessible name, change it with the keyboard, and see state hold the semantic value; clearing gives `null` (an empty list for lists, an empty value for `NumericInput`; `NumberInput` after Tab or Enter).
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Components is React-only: its code lives in the typescript reference.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed. Components is React-only: its code lives in the typescript reference.
 
 Neutral guidance:
 
