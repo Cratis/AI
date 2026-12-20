@@ -31,10 +31,14 @@ public class and_the_vendor_exceeds_a_response_limit : given.an_image_endpoint
         failure.Kind.ShouldEqual(ImageModelFailureKind.Failed);
     }
 
-    [Fact]
-    public async Task should_fail_when_an_image_decodes_to_more_than_the_limit()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public async Task should_fail_when_an_image_decodes_to_more_than_the_limit(int extraEncodedCharacters)
     {
-        var encoded = "iVBORw0KGgoA" + new string('A', (OpenAIImagesProtocol.MaxDecodedImageBytes / 3 * 4) - 8);
+        const string pngPrefix = "iVBORw0KGgoA";
+        const int encodedLimit = (OpenAIImagesProtocol.MaxDecodedImageBytes + 2) / 3 * 4;
+        var encoded = pngPrefix + new string('A', encodedLimit - pngPrefix.Length + extraEncodedCharacters);
         var result = await Generate(HttpStatusCode.OK, $$"""{"data":[{"b64_json":"{{encoded}}"}]}""");
 
         Assert.True(result.TryGetError(out var failure));

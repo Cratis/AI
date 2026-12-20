@@ -159,8 +159,8 @@ public static class OpenAIImagesProtocol
         var images = new List<GeneratedImage>(data.GetArrayLength());
         foreach (var item in data.EnumerateArray())
         {
-            var bytes = DecodeImage(item);
-            if (bytes is null) return ImageFailure(item);
+            var decoded = DecodeImage(item);
+            if (!decoded.TryGetResult(out var bytes)) return (ImageModelFailure)decoded;
             if (ImageFormats.MediaTypeOf(bytes) is not { } mediaType) return ImageModelFailure.Failed("The image API returned an unrecognized image format");
             images.Add(new(bytes, mediaType));
         }
@@ -168,13 +168,16 @@ public static class OpenAIImagesProtocol
         return new GeneratedImages(images.AsReadOnly(), call.Model, call.ProviderId, ReadUsage(body));
     }
 
-    static byte[]? DecodeImage(JsonElement item)
+    static Result<byte[], ImageModelFailure> DecodeImage(JsonElement item)
     {
-        if (!TryGetProperty(item, "b64_json", JsonValueKind.String, out var encoded)) return null;
-
-        if (EncodedImageLength(encoded) > MaxEncodedImageLength) return null;
-        return encoded.TryGetBytesFromBase64(out var bytes) && bytes.Length is > 0 and <= MaxDecodedImageBytes ? bytes : null;
+        if (!TryGetProperty(item, "b64_json", JsonValueKind.String, out var encoded)) return ImageFailure(item);
+        if (EncodedImageLength(encoded) > MaxEncodedImageLength) return DecodedSizeFailure();
+        if (!encoded.TryGetBytesFromBase64(out var bytes) || bytes.Length == 0) return ImageFailure(item);
+        if (bytes.Length > MaxDecodedImageBytes) return DecodedSizeFailure();
+        return bytes;
     }
+
+    static ImageModelFailure DecodedSizeFailure() => ImageModelFailure.Failed($"The image API returned an image exceeding the {MaxDecodedImageBytes}-byte decoded size limit");
 
     static int EncodedImageLength(JsonElement encoded)
     {
