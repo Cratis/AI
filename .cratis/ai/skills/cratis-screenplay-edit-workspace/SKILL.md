@@ -117,15 +117,15 @@ Proposals require `expectedRevision` and `expectedCatalogRevision`. All accept `
 - `read-workspace` — page documents, semantics, event contracts, diagnostics, `repairs`, `repair-intents`, routes, streams and executable outputs.
 - `repair-capabilities` — discover no-input `actions`, author-confirmed `intentActions`, evidence support and formatting.
 - `read-ast` — AST occurrences with handles, owners and locations, filtered by `documentId`, `path`, `kind`, `name` or `semanticId`; `includeContent` returns typed nodes to edit and submit as replacements.
-- `syntax-schema` (`kind`) — the supported AST kinds, or one kind's typed members; follow each `#/$defs/<Kind>` reference with another `syntax-schema` call, before building a node.
+- `syntax-schema` (`kind`) — the supported AST kinds, or one kind's typed members; follow each `#/$defs/<Kind>` reference with another call before building a node.
 - `read-document` (`path`) — exact source bytes as base64 chunks.
 - `merged-document` — the composed model as `source`, `syntax` or `both`.
 - `describe-application` — model counts, or the logical children under a parent; trust it over directory names.
 - `find-declaration` (`name`) and `search-declarations` (`match`: `exact`, `prefix`, `contains`) — locate declarations by name and kind.
 - `declaration-details` (`address`, `kind`) — one declaration's properties, occurrences, productions, route, syntax and more, by `view`.
-- `find-references` (`address`, `kind`) — every consumer, with roles; run it before a rename or removal.
+- `find-references` (`address`, `kind`) — every consumer, with roles, before a removal; `read-occurrences` — a rename's exact spans.
 - `dependencies` (`address`, `kind`, `direction`) and `dependency-graph` (edges, cycles, order, unresolved) — what depends on what.
-- `trace-lineage` (`address`) — where a value comes from and where it goes.
+- `trace-lineage` (`address`) — where a value comes from and goes.
 - `diagnostics` — compiler findings, filtered by `checks`, `scope` or `document`.
 - `list-storylines` — storylines with steps resolved, ambiguous or missing.
 - `ui-profiles` — each UI profile's application shell, theme and shell diagnostics.

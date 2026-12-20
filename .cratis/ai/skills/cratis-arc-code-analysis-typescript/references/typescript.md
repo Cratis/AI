@@ -35,7 +35,7 @@ export default tseslint.config(
 
 A configuration object containing only `ignores` excludes those paths from every rule. List the proxy output directory and the generated metadata module that the project actually uses.
 
-The type-checked preset turns on `parserOptions.projectService`. A linted file that no `tsconfig.json` includes fails to parse: add it to a project, or ignore it. Replace the preset with `arc.configs.recommended` only when the files cannot get type information; it drops `arcchr0006` and `arcchr0010`, and `arc0003` and `arc0015` then report nothing.
+The type-checked preset turns on `parserOptions.projectService`. A linted file that no `tsconfig.json` includes fails to parse: add it to a project, or ignore it. Replace the preset with `arc.configs.recommended` only when the files cannot get type information; it drops `arcchr0006`, `arcchr0010` and `arcchr0041`, and `arc0003` and `arc0015` then report nothing.
 
 ## Run it in CI
 
