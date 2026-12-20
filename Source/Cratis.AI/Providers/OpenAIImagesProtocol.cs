@@ -3,6 +3,7 @@
 
 using System.Net;
 using System.Net.Http.Headers;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -16,6 +17,16 @@ namespace Cratis.AI.Providers;
 /// <summary>Sends OpenAI-shaped image requests and accepts only embedded image bytes in the response.</summary>
 public static class OpenAIImagesProtocol
 {
+    /// <summary>The maximum byte length of an edit input.</summary>
+    internal const int MaxEditImageBytes = 50_000_000;
+
+    /// <summary>The maximum buffered image response length in bytes.</summary>
+    internal const int MaxResponseBytes = 64 * 1024 * 1024;
+
+    /// <summary>The maximum decoded length of one returned image in bytes.</summary>
+    internal const int MaxDecodedImageBytes = 16 * 1024 * 1024;
+    const int MaxEncodedImageLength = (MaxDecodedImageBytes + 2) / 3 * 4;
+
     static readonly string[] _refusalCodes = ["content_policy_violation", "moderation_blocked", "content_filter"];
 
     /// <summary>Generates images from a prompt.</summary>
@@ -26,7 +37,7 @@ public static class OpenAIImagesProtocol
     public static async Task<Result<GeneratedImages, ImageModelFailure>> Generate(ChatCompletionsCall call, ImageGenerationRequest request, CancellationToken cancellationToken = default)
     {
         using var content = new StringContent(BuildGenerationPayload(request).ToJsonString(), Encoding.UTF8, "application/json");
-        return await Send(call, content, cancellationToken);
+        return await Send(call, content, request.Count, cancellationToken);
     }
 
     /// <summary>Edits one input image using a prompt.</summary>
@@ -36,6 +47,11 @@ public static class OpenAIImagesProtocol
     /// <returns>The edited images or the classified failure.</returns>
     public static async Task<Result<GeneratedImages, ImageModelFailure>> Edit(ChatCompletionsCall call, ImageEditRequest request, CancellationToken cancellationToken = default)
     {
+        if (request.Image.Data.Length > MaxEditImageBytes)
+        {
+            return ImageModelFailure.InvalidRequest($"The edit image exceeds the {MaxEditImageBytes}-byte limit");
+        }
+
         var mediaType = request.Image.MediaType.ToLowerInvariant();
         var extension = mediaType == "image/jpeg" ? "jpg" : mediaType["image/".Length..];
         using var imagePart = new ReadOnlyMemoryContent(request.Image.Data);
@@ -54,7 +70,7 @@ public static class OpenAIImagesProtocol
         payload.Add(size, "size");
         payload.Add(count, "n");
         if (responseFormat is not null) payload.Add(responseFormat, "response_format");
-        return await Send(call, payload, cancellationToken);
+        return await Send(call, payload, 1, cancellationToken);
     }
 
     /// <summary>Creates the JSON body for an image generation request.</summary>
@@ -86,19 +102,21 @@ public static class OpenAIImagesProtocol
 
     static bool RequestsBase64(string model) => !model.Contains("gpt-image", StringComparison.OrdinalIgnoreCase);
 
-    static async Task<Result<GeneratedImages, ImageModelFailure>> Send(ChatCompletionsCall call, HttpContent content, CancellationToken cancellationToken)
+    static async Task<Result<GeneratedImages, ImageModelFailure>> Send(ChatCompletionsCall call, HttpContent content, int requestedCount, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, call.RequestUri) { Content = content };
         call.ConfigureHeaders(request.Headers);
         try
         {
-            using var response = await VendorResponses.Send(call.HttpClient, request, cancellationToken);
+            using var response = await VendorResponses.Send(call.HttpClient, request, cancellationToken, MaxResponseBytes);
             call.QuotaTracker.Report(call.ProviderId, call.Vendor, response);
             if (!response.IsSuccessStatusCode) return await Classify(call, response, cancellationToken);
 
-            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-            return ReadImages(document.RootElement, call);
+            return await ReadImages(response.Content, call, requestedCount, cancellationToken);
+        }
+        catch (HttpRequestException exception) when (exception.HttpRequestError == HttpRequestError.ConfigurationLimitExceeded && !cancellationToken.IsCancellationRequested)
+        {
+            return ImageModelFailure.Failed("The image API response exceeded the byte limit");
         }
         catch (HttpRequestException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -131,11 +149,23 @@ public static class OpenAIImagesProtocol
             : ImageModelFailure.Unavailable(reason, result.RetryAfter);
     }
 
-    static Result<GeneratedImages, ImageModelFailure> ReadImages(JsonElement body, ChatCompletionsCall call)
+    static async Task<Result<GeneratedImages, ImageModelFailure>> ReadImages(HttpContent content, ChatCompletionsCall call, int requestedCount, CancellationToken cancellationToken)
+    {
+        await using var stream = await content.ReadAsStreamAsync(cancellationToken);
+        using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        return ReadImages(document.RootElement, call, requestedCount);
+    }
+
+    static Result<GeneratedImages, ImageModelFailure> ReadImages(JsonElement body, ChatCompletionsCall call, int requestedCount)
     {
         if (!TryGetProperty(body, "data", JsonValueKind.Array, out var data) || data.GetArrayLength() == 0)
         {
             return ImageModelFailure.Failed("The image API returned no images");
+        }
+
+        if (data.GetArrayLength() > requestedCount)
+        {
+            return ImageModelFailure.Failed("The image API returned more images than requested");
         }
 
         var images = new List<GeneratedImage>(data.GetArrayLength());
@@ -149,9 +179,20 @@ public static class OpenAIImagesProtocol
         return new GeneratedImages(images.AsReadOnly(), call.Model, call.ProviderId, ReadUsage(body));
     }
 
-    static byte[]? DecodeImage(JsonElement item) =>
-        TryGetProperty(item, "b64_json", JsonValueKind.String, out var encoded) &&
-        encoded.TryGetBytesFromBase64(out var bytes) && bytes.Length > 0 ? bytes : null;
+    static byte[]? DecodeImage(JsonElement item)
+    {
+        if (!TryGetProperty(item, "b64_json", JsonValueKind.String, out var encoded)) return null;
+
+        if (EncodedImageLength(encoded) > MaxEncodedImageLength) return null;
+        return encoded.TryGetBytesFromBase64(out var bytes) && bytes.Length is > 0 and <= MaxDecodedImageBytes ? bytes : null;
+    }
+
+    static int EncodedImageLength(JsonElement encoded)
+    {
+        // Skip the quotes. Only escaped data needs to be materialized to find its base64 length.
+        var raw = JsonMarshal.GetRawUtf8Value(encoded)[1..^1];
+        return raw.Contains((byte)'\\') ? encoded.GetString()!.Length : raw.Length;
+    }
 
     static ImageModelFailure ImageFailure(JsonElement item) =>
         item.ValueKind == JsonValueKind.Object && !item.TryGetProperty("b64_json", out _) && item.TryGetProperty("url", out _)

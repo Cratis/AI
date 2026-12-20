@@ -20,14 +20,17 @@ public class an_image_endpoint : Specification
 
     void Establish() => _quotaTracker = Substitute.For<IAIProviderQuotaTracker>();
 
-    protected async Task<Result<GeneratedImages, ImageModelFailure>> Generate(HttpStatusCode status, string responseBody, TimeSpan? retryAfter = null)
+    protected Task<Result<GeneratedImages, ImageModelFailure>> Generate(HttpStatusCode status, string responseBody, TimeSpan? retryAfter = null) =>
+        Generate(status, new StringContent(responseBody), retryAfter);
+
+    protected async Task<Result<GeneratedImages, ImageModelFailure>> Generate(HttpStatusCode status, HttpContent content, TimeSpan? retryAfter = null)
     {
         using var http = new HttpClient(new ImageEndpoint(_ =>
         {
             _requests++;
             return Task.FromResult(new HttpResponseMessage(status)
             {
-                Content = new StringContent(responseBody),
+                Content = content,
                 Headers = { RetryAfter = retryAfter is { } wait ? new RetryConditionHeaderValue(wait) : null },
             });
         }));
