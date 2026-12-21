@@ -190,7 +190,7 @@ export const RoomBoard = withViewModel(RoomBoardViewModel, ({ viewModel }) => {
 });
 ```
 
-Injected commands (`execute()`) and injected snapshot queries are safe defaults when the server needs none of the host's custom headers and no enclosing scope has to track them: `const result = await this._roomsOnFloor.perform({ floor });`.
+Injected commands (`execute()`) and injected snapshot queries are safe defaults when no enclosing scope has to track them. Injected commands send the host's header callback (through the global fallback, or the root's request defaults when `Arc` has a `locale`); injected snapshot queries send it only when `Arc` has a `locale`: `const result = await this._roomsOnFloor.perform({ floor });`.
 
 When the server needs the host's headers, or an enclosing `CommandScope` must track the command, create the command with its generated hook in the view and pass the instance to the view model. The hook sends the host's headers and joins whichever command scope is current, following it when the scope is replaced. For a snapshot query that needs the host's headers, take it from `IQueryProvider`:
 
@@ -339,7 +339,7 @@ export class RoomPanelViewModel implements IHandleProps<RoomPanelProps>, IPropsC
 }
 ```
 
-Use one mechanism per need: `@props` for values fixed at mount, `handleProps` to mirror changing props, `propsChanged` when the previous value matters. `handleProps` compares by deep equality: an inline callback prop counts as a change on every render, while a new `Date` never does (it has no enumerable keys); `propsChanged` compares each value by identity and catches both.
+Use one mechanism per need: `@props` for values fixed at mount, `handleProps` to mirror changing props, `propsChanged` when the previous value matters. `handleProps` compares by deep equality: an inline callback prop counts as a change on every render, while a new `Date` counts only when its time differs; `propsChanged` compares each value by identity and catches both.
 
 ## Route and query parameters
 
