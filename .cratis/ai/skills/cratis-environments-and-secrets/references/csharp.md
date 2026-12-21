@@ -88,9 +88,9 @@ before retrying; an exception does not imply rollback.
 | `PassphraseSources.FromEnvironment(newFallsBackToCurrent: false)` | Changing the passphrase or moving to `passphrase`: the new one must be given explicitly. |
 | `PassphraseSources.FromEnvironment(fallback)` | Ask an `IPassphraseSource` of your own (for example a hidden prompt) when the variables are unset. Implement `GetPassphrase()` and `GetNewPassphrase()`. |
 | `PassphraseSources.Fixed(passphrase, newPassphrase)` | Supply passphrases already held in memory. If the new one is omitted, it reuses the current one; supply a distinct one for a rotation. Never embed real values in source. |
-| `Create(..., kdf: ...)` | Optionally configure the cost of PBKDF2-SHA256 via `KdfParameters(Algorithm, Iterations)` with `KdfParameters.Pbkdf2Sha256`; use the library default absent a specific policy. |
+| `Create(..., kdf: ...)` | Ignored: new environments always use `KdfParameters.Default` (PBKDF2-SHA256, 600,000 iterations). |
 | `Create` or `Open` with `keyVault:` | Inject an Azure adapter implementing `IKeyVaultSecrets`: `SetAsync`, `GetAsync` (value or `null`) and `DeleteAsync`. |
-| `Create` or `Open` with `vaultHandler:` | Inject an `HttpMessageHandler` for HashiCorp Vault traffic. |
+| `Create` or `Open` with `vaultHandler:` | Ignored: HashiCorp Vault requests use the provider's own transport with redirects disabled. |
 | `SecretsProviderSpec.Parse(text)` | Validate a provider specification and get its kind, target and normalized text; prefer the ordinary `ProjectEnvironment` API for reads and writes. |
 | `SecretsProviders.Create(...)` | Construct a provider directly from the environment, document, passphrase source and optional vault adapters; an overload accepts the parsed spec. |
 | `ISecretsProvider.StoreAsync(key, value)` | Produce a protected `ConfigEntry` when implementing a tool that manages its own document persistence. |
