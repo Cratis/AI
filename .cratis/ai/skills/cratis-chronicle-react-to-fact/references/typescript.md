@@ -7,6 +7,7 @@
 - Define callbacks at runtime
 - Produce a result from a per-event class method
 - Process a page and recover
+- Occurrences and effect receipts
 - Not supported in this SDK
 
 ## Bind one handler
