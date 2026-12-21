@@ -51,9 +51,11 @@ builder.add(TaskQueries).withDrizzle({ dialect: DrizzleDialect.SQLite, database,
 | `databaseFactory(tenant, context)` | A database per tenant, returned directly or as a promise. The application caches and disposes. |
 | `readModels` | `[{ type, table }]`, each model once. |
 | `maxPageSize` | Integer from 1 to 10000, default 100. |
+| `tombstonesDatabase(namespace, context)` | Returns the Chronicle event store database of a namespace, or undefined. Without it, rows a rehearsal or branch removed stay visible there. |
 | `observation` | Omit for plain reads; see Observe. |
 
 - Supply exactly one of `database` and `databaseFactory`.
+- In a rehearsal or branch, only `DrizzleReadModels` queries read its rows. SQL on `native` reads the production tables, a MySQL table has no rehearsal or branch, and reading a `pgSchema` table fails once the rehearsal or branch has rows of its own.
 - The tenant comes from the execution context and reaches the factory lower-cased. Every access needs one; resolve readers in the request or command scope, never in a singleton.
 - Arc checks each table against its model at startup. It never creates, alters or migrates the database: add a column to the table, the model and an application-owned migration together.
 
