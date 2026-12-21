@@ -5,7 +5,7 @@ Pin persisted names before moving or renaming modules. For example, preserve `id
 ## Identity pinning and naming policy
 
 - `use Cratis.Chronicle.Events.EventType, id: ..., generation: ...` pins the schema identity. `public: true` declares a public contract, not a publication operation. For cross-store delivery use `Cratis.Chronicle.EventStoreSubscriptions.subscribe` and target the producer's inbox explicitly rather than inferring a C# assembly origin.
-- Set `id:` for reactors, reducers and declarative projections. Reactor and reducer defaults use the full module name; declarative projection defaults use the last segment. `warn_defaulted_ids` controls the one-time discovery warning for observer modules without explicit IDs.
+- Set `id:` for reactors, reducers and declarative projections. Derived defaults use the full module path for reactors, reducers and projections (`MyApp.Shipping.Forward` → `"my-app-shipping-forward"`) and the last segment for event types and read models; the casing is the compile-time `config :cratis_chronicle, :ids` (kebab by default). Renaming or moving a module changes a derived ID, so pin `id:` first; `mix chronicle.ids --otp-app my_app` lists each ID and whether it is pinned.
 - `active: false` on a reducer or `passive: true` on a declarative projection chooses on-demand evaluation instead of background maintenance. Do not use these options or a reactor's `start_at_tail: true` to mask lost progress after a rename.
 - A read model's `id:` pins its registered identifier independently of the observer ID. Inspect the resulting definition and actual sink; do not use the C# naming-policy API.
 
