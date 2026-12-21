@@ -41,4 +41,4 @@ On a localized host framework findings keep their English `message` and add `rea
 
 ## Other stacks
 
-Kotlin, Java and Elixir follow the same shared contract (the Arc localization specification: tag matching, `Accept-Language`, the `_cratisUiCulture` stream hint, cookie and response headers). Use their API only after the SDK documents it; until then rely on the frontend steps and English server text.
+Kotlin, Java and Elixir follow the same shared contract (the Arc localization specification: tag matching, `Accept-Language`, the `_cratisUiCulture` stream hint, cookie and response headers). Kotlin/Java (`ArcLocalization`) and Elixir (`localization:`) document their own APIs for it.
