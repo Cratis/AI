@@ -54,6 +54,8 @@ Ante and the application exchange events only through Chronicle outboxes and inb
 1. The application appends `UserInvitedToJoinTenant` or `UserInvitedToCreateTenant` to the outbox
    of **its own event store** (the host store; the only one Ante observes), under a fresh
    invitation id: a lowercase, hyphenated GUID, never reused, also not after revocation or acceptance.
+   The event carries an `audience` tag equal to the lobby's `Ante:Audience` (for a Performance,
+   `<name>.lobby` unless `onboarding.audience` is set); Ante never sees an untagged invitation.
 2. Ante checks the invitation type and the personas against its lists and publishes
    `InvitationTokenIssued` (the token and its expiry) or `InvitationRejected` (a reason) to its own outbox.
 3. The application sends the link `/invite/{token}` on AuthProxy's public origin.
@@ -119,7 +121,9 @@ Ante holds it until the application decides (read [sign-up review](references/si
 - `attestedProviders[]`: `key` (canonical provider identity: lowercase with spaces replaced by hyphens), `issuer` (exact validated issuer; `{tenantid}` once for Entra `common`), `acceptableAssurances` (the values AuthProxy attests, e.g. `oidc` for standard OIDC without a custom assurance). One per provider that may complete an invitation.
 - `defaultLocale`, `allowedLocales`: the locales Ante offers.
 - `reservedOrganizationNames`: names nobody can claim, compared ignoring case.
-- `branding`: `logoUrl` and `customCssUrl` (a path on Ante's host such as `/brand/logo.svg`, or an https URL), `pageTitle`, `splashMessage`, and `assets` (`configMapRef` plus `files`, each key served under `/brand/<key>`).
+- `branding`: `logoUrl` and `customCssUrl` (a path within the lobby, served under `/lobby`, such as `/brand/logo.svg`, or an https URL), `pageTitle`, `splashMessage`, and `assets` (`configMapRef` plus `files`, each key served under `/brand/<key>`).
+- `audience`: the audience the lobby answers to and the application addresses invitations to; `<performance>.lobby` when omitted.
+- `operatorAudience`: the audience the lobby addresses unrequested events (such as a self-service sign-up) to; the Performance name when omitted.
 - `eventStore`: Ante's own store, `ante-<performance>` when omitted. Set `Ante` for rendered observers; the host must use a different store.
 - `namespace`: fixed Chronicle namespace for both directions of the contract; use the default for a rendered host.
 - `image`: override only when deploying a different Ante image.
