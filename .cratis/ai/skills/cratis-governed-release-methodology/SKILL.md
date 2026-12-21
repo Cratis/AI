@@ -304,6 +304,7 @@ when checking what the consumer can obtain and verify.
 - `release-window` - set positive minutes to batch pending merges instead of releasing per PR.
 - `hotfix-labels` - map comma-separated labels that bypass the batch wait when no major blocks it.
 - `close-resolved-issues` - set to false to omit issue closure; enabled closure needs `issues: write` and a note bullet ending in `(#n)`.
+- `defer-release` - set to true so the post stage creates nothing; pass the `release-decision` output to `Cratis/release-action/finalize`.
 
 ### Release-action outputs
 

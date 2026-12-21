@@ -90,7 +90,7 @@ _scenario.Given.ForEventSource(id).ReadModel(instance);
 _scenario.Given.ForEventSource(id).Events(new MoneyDeposited(100m));
 ```
 
-Use `ReadModel` when the case needs a known value and `Events` when the history matters. A plain `new CommandScenario<TCommand>()` selects the right log from the command's mode; an untyped `CommandScenario<object>` calls `EnableDecisionReads()`. Done when the spec passes without a replacement reader.
+Use `ReadModel` when the case needs a known value and `Events` when the history matters. A plain `new CommandScenario<TCommand>()` selects the right log from the command's mode; for an untyped `CommandScenario<object>`, call `EnableDecisionReads()` before seeding or executing. Done when the spec passes without a replacement reader.
 
 ## MCP host
 
