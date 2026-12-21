@@ -87,7 +87,9 @@ Read these before putting a Workbench on any reachable network.
   and the federation enrollment endpoints (fetch the authority certificate,
   redeem an enrollment, renew a certificate). The enrollment endpoints are
   rate limited per source and size limited; redeeming needs an enrollment
-  token and renewing needs the certificate being renewed. Keep them reachable
+  token and renewing needs the certificate being renewed. Federation pull and
+  serve also skip token authentication; peers present a client certificate on
+  the federation port. Keep them reachable
   only for peers that federate.
 
 Before exposing a route, verify that the page loads and that an unauthenticated
