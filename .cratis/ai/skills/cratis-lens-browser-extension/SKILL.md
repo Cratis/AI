@@ -243,6 +243,12 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Description**: annotate what the fixture is for.
 - **Tenant image**: upload or remove an image to distinguish fixtures.
 
+### Settings: Headers
+
+- **Additional headers**: sent on every request to the app with the user and tenant headers; the panel shows the tenant header in use.
+- **Arc headers**: headers from `GET /.cratis/context` are tagged **Arc**; edit one to override it (**Overridden**), reset it to the backend's value.
+- **Add header**: enter a name and a value; a value may use `{user.id}`, `{user.roles}`, `{user.claims.<type>}`, `{user.details.<key>}`, `{tenant.id}` and the other listed variables. A header whose variable Lens cannot fill is left out.
+
 ### Commands
 
 - **Browse**: select a command from the namespace tree to see its summary.
