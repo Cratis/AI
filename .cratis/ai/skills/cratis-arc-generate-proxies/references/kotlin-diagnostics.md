@@ -63,5 +63,6 @@ Arc discovers commands, read models and validation rules at compile time. A decl
 | Code | Meaning | Fix |
 | --- | --- | --- |
 | `ARCKSP0001` | A generator option is invalid or unreadable. | Let the Arc Gradle plugin configure the generator; correct the `cratisArc` block instead of passing options by hand. |
+| `ARCKSP0002` | Declarations were still unresolved when processing ended, so no artifact module, metadata or manifest was generated. | Make the listed types resolvable in this compilation; use KSP 2.3.14 or later. |
 | `ARCKSP0400` (warning) | A declaration behaves differently across Java and Kotlin, for example a Kotlin parameter default that callers never get to omit. | Follow the message; usually remove the default or make the type explicit. |
 | `ARCKSP9999` | An unclassified generator failure. | Read the message; if the declaration looks valid, reduce it to a minimal case and report it. |
