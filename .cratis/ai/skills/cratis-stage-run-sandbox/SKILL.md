@@ -144,10 +144,9 @@ Pass with `--stage-setting` (or as `Stage__…` environment variables on a direc
 - `BodyWorker:MemoryLimitMegabytes` (32–4096) - limit worker memory.
 - `BodyWorker:CompileTimeoutSeconds` (5–600) - limit compilation.
 - `BodyWorker:ProfileVersion` (`3` or `4`) - target a scaffold profile.
-- `Invocations:AllowVolatileOnce=true` - let `once` abilities run; the in-memory invocation ledger otherwise
-  refuses them. `Invocations:Systems:<System>:MaxConcurrent|RequestsPerSecond|MaxAttempts` limit one system.
-- `Development=false` - discovery needs a signed-in caller; no modeled users (or set
-  `Cratis__Arc__Introspection__RequireAuthentication=true`). Else discovery is anonymous.
+- `Invocations:AllowVolatileOnce=true` - allow `once` abilities on the in-memory ledger. `Invocations:Systems:<System>:MaxConcurrent|RequestsPerSecond|MaxAttempts` limit one system.
+- `Development=false` - no anonymous discovery or modeled users. For signed-in discovery in development:
+  `-e Cratis__Arc__Introspection__RequireAuthentication=true` (`--stage-setting` adds `Stage__`).
 
 ### Session HTTP surface
 
