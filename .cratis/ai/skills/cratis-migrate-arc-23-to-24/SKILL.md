@@ -29,7 +29,7 @@ The `@cratis/arc`, `@cratis/arc.react`, `@cratis/arc.react.mvvm` and `@cratis/ar
 
 ## Inventory before the bump
 
-1. List the versions of `Cratis`, `Cratis.Arc.*` and `Cratis.Choreography` in every `.csproj` and `Directory.Packages.props`, and of `@cratis/arc*` in every `package.json`.
+1. List the versions of `Cratis`, `Cratis.Arc.*` and `Cratis.Choreography` in every `.csproj` and `Directory.Packages.props`, and of `@cratis/arc*` and `@cratis/eslint-plugin-arc` in every `package.json`.
 2. Search the frontend, the specs and every other consumer of command results for `conflictingEventTypeId`, `conflictingEventType`, `conflictingEventSequenceNumber` and for `key` read from the `state` of a validation result. List each use.
 3. If a project references `Cratis.Arc.Availability`, list:
    - every `using Cratis.Choreography.Availability...` and every use of `ChoreographyContextValueSource`
