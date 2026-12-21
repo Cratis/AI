@@ -23,7 +23,6 @@ Root backfill looks up earlier joined events by source ID, not by `UsingKey`. Us
     .IdentifiedBy(l => l.LineId)
     .OrderByDescending(l => l.Quantity)
     .From<LineAdded>(f => f.UsingParentKey(e => e.OrderId).UsingKey(e => e.LineId))
-    .Join<ProductListed>(j => j.On(l => l.ProductId).Set(l => l.ProductTitle).To(e => e.Title))
     .RemovedWith<LineRemoved>(r => r.UsingParentKey(e => e.OrderId).UsingKey(e => e.LineId)))
 ```
 
@@ -33,6 +32,7 @@ Root backfill looks up earlier joined events by source ID, not by `UsingKey`. Us
 | `Prepend()` | New children first. |
 | `OrderBy(c => c.P)`, `OrderByDescending(c => c.P)` | Keep sorted as children are added; one ordering per collection. |
 | `FromEventProperty<TEvent>(e => e.Item)` | The child is a value already on the event. |
+| `Join<TEvent>(j => j.Set(...))` | Matches the joined event's source id to the `IdentifiedBy` member; there is no `On`. To join on another child member (a `ProductId`), use `[Join<TEvent>(on: ...)]` on the child type. |
 | everything in the shared scope table | `From`, `Join`, `RemovedWith`, `RemovedWithJoin`, nested `Children`, `Nested`, `FromEvery`. |
 
 Without `UsingParentKey` the event source id selects the parent. Two child operations exist inside a root `From` callback:
