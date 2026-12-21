@@ -12,7 +12,7 @@ Keep the registry and logical metadata stable when changing package paths. Check
 
 ## Identity drift and orphan observers
 
-Not supported in this SDK: the C#/Elixir registration drift policy — compare the registered IDs, scopes and schemas with the registry as a pre-move gate. Use Chronicle MCP, Workbench or the CLI for namespace inventory and confirmed orphan removal.
+Not supported in this SDK: the C#/Elixir registration drift policy — compare the registered IDs, scopes and schemas with the registry as a pre-move gate. Inventory and remove confirmed orphans through Chronicle MCP, Workbench, the CLI, or `store.Observers().List(ctx)` and `Remove(ctx, id)` (`RemoveFrom(ctx, id, sequence)` pins the sequence). Removal applies to every namespace in the store, is refused for active or subscribed observers and does not unregister local declarations; stop the declaring applications first.
 
 ## Slice location and routes
 
