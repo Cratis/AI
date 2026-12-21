@@ -26,7 +26,7 @@
 | --- | --- |
 | `Microsoft.Extensions.Hosting`, `Microsoft.Extensions.DependencyInjection` | `AddHerald` |
 | `Cratis.Showrunner.Herald` | `HeraldOptions`, `EmailSenderOptions`, `EmailLookOptions`, `SmtpOptions`, `EmailRetryOptions`, `EmailTransportKind`, `SmtpSecurity` |
-| `Cratis.Showrunner.Herald.Sending` | `IEmails`, `EmailRequest`, `EmailNotQueued`, `EmailQueued`, `EmailAttemptFailed`, `QueuedEmail`, `EmailDelivery`, `HeraldEventStore`, `EmailValues`, `FailureReasons` |
+| `Cratis.Showrunner.Herald.Sending` | `IEmails`, `EmailRequest`, `EmailNotQueued`, `EmailQueued`, `EmailAttemptFailed`, `EmailAttemptStarted`, `QueuedEmail`, `EmailDelivery`, `HeraldEventStore`, `EmailValues`, `FailureReasons` |
 | `Cratis.Showrunner.Herald.Contracts.Emails` | `EmailSent`, `EmailFailed`, `EmailBounced`, `EmailId`, `EmailKind`, `EmailLanguage`, `FailureReason` |
 | `Cratis.Showrunner.Herald.Rendering` | `EmailCannotBeRendered`, `EmailImage`, `EmailRenderer`, `RenderedEmail`, `TemplateStore`, `EmailTemplate`, `EmailManifest`, `EmailValueDeclaration`, `TemplateTags`, `EmailImages`, `PlainText` |
 | `Cratis.Showrunner.Herald.Transport` | `IEmailTransport`, `EmailMessage`, `EmailAddress`, `EmailTransportException`, `MimeMessages` |
@@ -221,10 +221,10 @@ builder.AddHerald(herald => { /* as in Register */ });
 
 ## Manual delivery
 
-Use the registered `EmailDelivery` only when a controlled spec or host owns delivery instead of the worker. Do not race the hosted worker or run a second delivery process.
+Use the registered `EmailDelivery` only when a controlled spec or host owns delivery instead of the worker. Concurrent workers are safe: each attempt is taken once through `EmailAttemptStarted`.
 
 - `DeliverDue(CancellationToken)` returns `Task<int>`: one pass over sink candidates in queue-time order, returning the number selected, not the number sent.
-- `Deliver(IEventStore store, EventSourceId about, EmailId id, CancellationToken)` returns `Task`: bypasses candidate discovery but still skips missing, settled or not-yet-due mail. Pass the resolved Herald store and namespace as in Follow the outcome.
+- `Deliver(IEventStore store, EventSourceId about, EmailId id, CancellationToken)` returns `Task`: bypasses candidate discovery but still skips missing, settled, not-yet-due or in-flight mail (an attempt taken within `Retry.AttemptTimeout`). Pass the resolved Herald store and namespace as in Follow the outcome.
 - `EmailRetryOptions.DelayAfter(int attempt)` returns the capped wait for a failed attempt; use it to predict retry timing without starting the worker. The first failed attempt is 1.
 
 ## Lower-level helpers
