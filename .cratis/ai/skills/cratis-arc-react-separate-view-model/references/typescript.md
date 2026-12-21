@@ -190,9 +190,9 @@ export const RoomBoard = withViewModel(RoomBoardViewModel, ({ viewModel }) => {
 });
 ```
 
-Injected commands (`execute()`) and injected snapshot queries are safe defaults when the server needs none of the host's custom headers and no enclosing scope has to track them: `const result = await this._roomsOnFloor.perform({ floor });`.
+Injected commands (`execute()`) send the outermost host's headers and are safe when no enclosing scope has to track them. Injected snapshot queries are safe when the server needs none of the host's custom headers: `const result = await this._roomsOnFloor.perform({ floor });`.
 
-When the server needs the host's headers, or an enclosing `CommandScope` must track the command, create the command with its generated hook in the view and pass the instance to the view model. The hook sends the host's headers and joins whichever command scope is current, following it when the scope is replaced. For a snapshot query that needs the host's headers, take it from `IQueryProvider`:
+When an enclosing `CommandScope` must track the command, create the command with its generated hook in the view and pass the instance to the view model. The hook sends the host's headers and joins whichever command scope is current, following it when the scope is replaced. For a snapshot query that needs the host's headers, take it from `IQueryProvider`:
 
 ```ts
 import { injectable } from 'tsyringe';
@@ -272,7 +272,7 @@ export const RoomEditor = withViewModel(RoomEditorViewModel, ({ viewModel }) => 
 });
 ```
 
-For a query the enclosing `QueryScope` indicator must cover, call its generated hook in the view (`RoomsOnFloor.use({ floor })`) and hand the data to the view model. An injected command that needs custom headers without the hook gets them through `setHttpHeadersCallback(callback)`.
+For a query the enclosing `QueryScope` indicator must cover, call its generated hook in the view (`RoomsOnFloor.use({ floor })`) and hand the data to the view model. An injected command or query that needs headers the host does not supply gets them through `setHttpHeadersCallback(callback)`.
 
 An injected **single-item** observable query can be subscribed directly; release it in `detached()`:
 
