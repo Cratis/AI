@@ -31,10 +31,12 @@ Within a contract, the parts rank in this order:
 
 ## Re-delivery after a contract change
 
-When the model or specification list changes after delivery, the work list is the spec delta: specifications
-added, changed and removed since the delivered state. Implement and verify only that delta, keep every
-untouched specification and its code as is, and never re-implement the slice from scratch. Run the reconciliation
-below against the delta and report which specifications it covered.
+When the model or specification list changes after delivery, the work list is the contract delta: every
+specification, field, rule, default, mapping and authorization added, changed or removed since the delivered
+state. A mapping or authorization change counts even when no specification text changed. Change code only for
+that delta, keep untouched specifications and their code as is, and never re-implement the slice from scratch.
+Then run the reconciliation below over the whole slice, run the specifications of the affected behaviour, and
+report which delta items each covered.
 
 ## Reconcile in both directions
 
