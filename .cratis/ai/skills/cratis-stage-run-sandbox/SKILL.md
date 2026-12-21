@@ -138,7 +138,7 @@ Pass with `--stage-setting` (or as `Stage__…` environment variables on a direc
 - `Specifications:TimeoutSeconds` - deadline for a specification run in the session (default 120, 1-600).
 - `Journeys:TimeoutSeconds` - deadline for a journey replay (default 120, 1-600).
 - `BodyWorker:Enabled=false` - refuse code bodies (`STAGE-IMPL-003`).
-- `BodyWorker:WorkerPath` - select a provisioned worker, relative to the host binary if not absolute.
+- `BodyWorker:WorkerPath` - select a provisioned worker, relative to the host binary.
 - `BodyWorker:CacheDirectory` - choose a private cache for compiled units.
 - `BodyWorker:CallTimeoutMilliseconds` (50–30000) - limit an evaluation.
 - `BodyWorker:MemoryLimitMegabytes` (32–4096) - limit worker memory.

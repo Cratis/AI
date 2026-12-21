@@ -426,6 +426,8 @@ Declaring a bean of one of these types replaces the auto-configured one.
 
 `MongoChange` carries `getOperation()` (`INSERT`, `UPDATE`, `REPLACE`, `DELETE`, `INVALIDATE`), `getCollectionName()`, `getTenantId()`, `getDocumentKey()` and `getResumeToken()`.
 
+The auto-configuration wraps every `MongoDatabaseFactory` bean so rehearsal and branch reads see their read-model overlays. Wrap a factory you build yourself, such as one per tenant, with `MongoReadModelOverlays.wrap(factory)`; an unwrapped factory reads production only.
+
 ## Not supported in this SDK
 
 - Publisher forms of JPA single-item and by-identifier observations, and of MongoDB by-identifier observation — `observeSingle` and `observeById` on the query services return a Kotlin flow. Use a list publisher with a query selecting the one item, or write that query in Kotlin.

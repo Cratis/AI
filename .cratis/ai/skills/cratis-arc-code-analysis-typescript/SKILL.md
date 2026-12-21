@@ -20,7 +20,7 @@ license: MIT
 
 Arc's server lint plugin reads command, read-model, validator and reactor declarations and reports binding, discovery, authorization and Chronicle mistakes while code is edited, before the builder validates the graph at startup or a request fails on the wire. Every finding is named `arc-core/<rule>`; a rule keeps a .NET `ARC`/`ARCCHR` ID only where the same mistake exists on a Node server. This skill covers only that plugin for the Node Arc server; C# Arc analyzer diagnostics belong to `cratis-code-review`.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed.
 
 ## When to use it
 
@@ -52,8 +52,8 @@ Exact triggers, boundaries and fixes for each rule: see Fix a finding in your la
 
 **Presets and options**
 
-- `recommended-type-checked` (default): every rule except the opt-in name rule, with project-service type information; the only preset that runs ARCCHR0006 and ARCCHR0010.
-- `recommended`: the same rules minus ARCCHR0006 and ARCCHR0010, with all type comparisons skipped; use only without type information.
+- `recommended-type-checked` (default): every rule except the opt-in name rule, with project-service type information; the only preset that runs ARCCHR0006, ARCCHR0010 and ARCCHR0041.
+- `recommended`: the same rules minus ARCCHR0006, ARCCHR0010 and ARCCHR0041, with all type comparisons skipped; use only without type information.
 - `query-argument-name` (opt-in, in neither preset): requires each query wire argument name to equal its local parameter name; enable when the team adopts that convention, and satisfy it by renaming the local parameter, never the wire name.
 - `validator-target` option `generatedMetadata`: accepts validators without an explicit target; enable only for files whose host installs generated metadata that CI checks.
 
@@ -86,6 +86,7 @@ Exact triggers, boundaries and fixes for each rule: see Fix a finding in your la
 - `arcchr0007`: a command's handler or preparation step appending directly instead of returning events.
 - `arcchr0009`: a command field whose name reads as a secret and would be written to the causation of every appended event.
 - `arcchr0010` (type-checked preset): a keyless command returning a plain Guid beside an event, so the Guid does not select the event source; return it as the event-source response or give the command a key.
+- `arcchr0041` (type-checked preset, warning): a write through the MongoDB collection of a read model that a Chronicle projection or reducer builds; append an event instead.
 
 **Not mapped:** the .NET IDs without a Node counterpart, and why, are listed under Fix a finding in your language reference.
 

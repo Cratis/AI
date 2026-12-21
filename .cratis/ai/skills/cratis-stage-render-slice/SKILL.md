@@ -32,7 +32,7 @@ Two targets are compiled into the CLI; nothing else can be plugged in:
 
 For Cratis SDK applications, rendering produces C# only, so a Python service is not rendered.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, `*.java` → java); only the project's languages are installed.
 
 Names below (`model`, `out`, `Shop`, `Orders.Placing.PlaceOrder`) are illustrative.
 

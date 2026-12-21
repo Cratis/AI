@@ -96,4 +96,4 @@ The callback also receives `events` and `options`; `readTail` accepts optional s
 ## Not supported in this SDK
 
 - No reducer fold for a decision read, and no per-stream decision declaration. For those, read complete finite history with matching filters as above; do not treat a stored model or query error as decision evidence.
-- No protected owner claim, immediate-append barrier or early HTTP completion feature. Keep completion in the command owner, before responding, or delegate both decision and commit.
+- No protected owner claim, immediate-append barrier or early HTTP completion feature. A unit with neither events nor enrolled reads validates nothing. Keep completion in the command owner, before responding, or delegate both decision and commit. Do not manufacture an event just to validate.

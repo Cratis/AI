@@ -86,6 +86,7 @@ The fluent methods return **new options**; pass the resulting object to `connect
 - `withReadModelNamingPolicy(type -> type.getSimpleName())` selects container names; normally the read-model identifier (explicit override or class simple name) is used.
 - `withMaxReceiveMessageSize(bytes)` changes the inbound cap from 100 MiB; `null` restores gRPC's 4 MiB default, not unlimited.
 - `withMultiplexObservation(false)` opts out of shared observation streams. Leave enabled unless separate streams are required.
+- `withAppendOutcomeObservers(observer)` sees every append result, accepted or rejected, before the append returns; a throwing observer is logged and skipped and does not change the result. In Spring Boot, declare `IAppendOutcomeObserver` beans.
 - Supply an `OpenTelemetry` instance to direct client spans to application telemetry; otherwise the client uses global OpenTelemetry.
 
 ## Spring Boot ownership
@@ -124,5 +125,5 @@ The client emits OpenTelemetry spans under the `io.cratis.chronicle` scope with 
 - Namespace removal or a blocking latest-registration-result inspector — use authorized administration tooling to remove a namespace and wait for registration in the app.
 - Behavior-pattern queries — the pattern service has no blocking bridge; query from Kotlin code or another SDK.
 - API-key authentication (parsed but rejected), borrowed-channel configuration, independent connection deadline or outbound message-size option — use client credentials and an owned connection; bound readiness externally and limit application payloads.
-- Client configuration for event-types-only registration, retry budgets, job/serverless presets, artifact identity enforcement, generation delivery or observer concurrency — manage registration ownership explicitly, supervise the process and validate contracts in tests.
+- Client configuration for event-types-only registration, retry budgets, job/serverless presets, artifact identity enforcement or client-wide observer concurrency (pin generations per observer with `@GenerationDelivery`) — manage registration ownership explicitly, supervise the process and validate contracts in tests.
 - Process-wide options for serialization, concurrency, unit-of-work lifecycle, append-context enrichment or reactor outcomes — keep contracts explicit, select append options and transaction boundaries in application code, and use Spring request context where applicable.

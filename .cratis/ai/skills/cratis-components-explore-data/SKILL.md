@@ -17,7 +17,7 @@ compatibility: Requires react and @cratis/components; PivotViewer also requires 
 
 Three Cratis Components surfaces cover exploration. Each owns its interaction and rendering; the application owns loading, authorization and what a selection means. None fetches data, pages a server or reads Chronicle. Names in examples are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed. Cratis Components is a React library, so the frontend always uses the TypeScript reference, whatever SDK serves its queries.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed. Cratis Components is a React library, so the frontend always uses the TypeScript reference, whatever SDK serves its queries.
 
 ## When to use it
 

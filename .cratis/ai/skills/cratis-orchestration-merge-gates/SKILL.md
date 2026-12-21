@@ -22,9 +22,7 @@ A merge turn lets the next authorized lane integrate one assembled pull request.
 
 Use `cratis-engineering-ci-gates` for gate content and run watching, `cratis-engineering-release-trains` to assemble the candidate, `cratis-orchestration-lanes` for briefs and handoffs, and `cratis-engineering-review-rounds` to commission and count reviews. An affected iteration check on a lane branch never substitutes for the Tier 1 ready-to-merge gate on the assembled candidate or the Tier 2 or CI integration gate.
 
-Merge turns are SDK-independent; there are no SDK references for this workflow. For application work:
-
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Merge turns are SDK-independent; there are no SDK references for this workflow; application work belongs to the skill that owns it.
 
 ## Default path
 

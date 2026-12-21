@@ -102,4 +102,4 @@ Silo grain storage: with `Stage:Orleans:Storage` unset and no MongoDB target (si
 - Export exits `0` and the manifest's `authentication` and `sinks` match what the deployment provides.
 - The host starts without exit `78`.
 - An unauthenticated request to a protected operation is refused, and a request with principal headers sent directly to Stage (not through the proxy) is treated as unauthenticated.
-- Data is still there after a restart.
+- Data is still there after a restart. Silo state (workflow runs, the invocation ledger, deliveries, jobs) lives in MongoDB database `<eventStore>+silo` on the storage connection, or in the database named by `Stage:Orleans:ConnectionString` and `Stage:Orleans:DatabaseName`. Without a MongoDB target it falls back to memory with a warning and is lost on restart, and a later major release will refuse to start. With PostgreSQL, SQL Server or an external kernel, set `Stage:Orleans:ConnectionString`.

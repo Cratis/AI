@@ -11,6 +11,7 @@
 - Change history
 - Read back
 - Seed
+- Keyed appends, revisions and bounded reads
 - Not supported in this SDK
 
 Names are illustrative. Import from `@cratis/chronicle`; `@field` comes from `@cratis/fundamentals`. The client runs on Node, not in a browser. Event classes must be loaded during artifact discovery before the first append.
@@ -189,13 +190,19 @@ class ProductCatalogSeeding implements ICanSeedEvents {
 
 Global seeds apply across namespaces unless scoped. Use stable source, content and multiplicity; removing a declaration does not remove history. Nothing needs calling: obtaining the store sends the seeds of every imported `@seeder` class with the store's other artifacts, and again after a reconnect. The kernel applies each seed once per namespace, so repeated startups add no duplicates. To keep seeds out of an environment, do not import the seeder module there (or exclude it with a `!` entry in `discoveryPatterns`). `store.seeding` offers the same builder for seeds added in code; follow it with `await store.seeding.register()`.
 
+## Keyed appends, revisions and bounded reads
+
+- `appendOnce(eventSourceId, event, key, options?)` and `appendManyOnce(eventSourceId, events, key, options?)` append under a stable key of 1 to 512 characters, with no personal data. The result says whether the call wrote the event (`wasAlreadyAppended`) and carries `idempotencyConflicts`. They reject with `IdempotentAppendsNotSupported` when the kernel does not support keyed appends.
+- `revise(sequenceNumber, event)` requests a revision that keeps the original content in history. The kernel applies it asynchronously and enrichers do not run. It rejects with `RevisionsNotSupported` when the kernel serves no revisions.
+- `getPage(request)` and `getLatest(count, filter?)` read bounded pages (1 to 1000), the latter newest first. `getMetadataAt(n)` reads metadata without payload; `getFromSequenceNumberWithErasedProperties(...)` adds erased property paths when available.
+- Seeding: `for` and `forEventSource` take an optional routing argument, and `forEvents` seeds events that each carry their own source and routing.
+- Unknown append outcome: `prepare(event)`, then `appendPrepared(eventSourceId, prepared)`; after an unknown result compare with `verifyContent(sequenceNumber, prepared, eventSourceId)`. `equal` confirms the write; `unavailable` is never proof of a duplicate or of non-acceptance.
+- Scoped or conditional closure: `completeStream(scope, expectedTailSequenceNumber?)`; check with `isStreamCompleted(scope)` and list with `getClosedStreams(within?)`. An older kernel rejects with `ClosedStreamScopesNotSupported`.
+
 ## Not supported in this SDK
 
-- Keyed single/batch append, public prepared writes and content verification: reconcile against the intended history and business operation before retry; absence of readable content is not proof of non-acceptance.
 - Operation builder: accumulate `EventForEventSourceId[]` locally then call `appendMany`.
 - Ambient named-tag enrichers and addressed/audience declarations: validate the audience and pass explicit named tags; enforce access separately.
 - Framework response-completion hook: own and complete the unit in the Node handler.
-- Revision: append a correcting or compensating fact, not an in-place replacement.
-- Conditional/scope-based closure, closed-scope lookup/list and manual reopening: use an owning service with the required capability rather than a read-then-close race.
-- Metadata-only, erased-property, paged and latest-first reads: use a bounded read model or an owning service for those representations. Ordinary source reads include context and content.
-- Routed seed entries: use source-grouped seed events or an explicitly routed historical import. Import entry idempotency keys and arbitrary causation chains are not exposed; use a resumable import rather than assuming cross-import deduplication.
+- Manual reopening of a closed scope: declare reopening events with `@closesStream({ reopenedBy })` instead.
+- Import entry idempotency keys and arbitrary causation chains are not exposed; use a resumable import rather than assuming cross-import deduplication.

@@ -10,7 +10,7 @@ The Node server resolves one tenant per execution and carries it unchanged throu
 
 This skill covers the Node server SDK only. Other Arc SDKs offer different tenancy options; for those, and for the cross-SDK isolation checklist, use `cratis-arc-isolate-tenant` instead.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed.
 
 ## When to use
 

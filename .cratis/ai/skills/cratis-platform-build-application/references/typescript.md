@@ -1,7 +1,7 @@
 # Build a Cratis application in TypeScript
 
-- **Start:** a new application starts from the template (`cratis new --language typescript`); follow
-  `cratis-platform-start-application`. For an existing Node service, host Arc in it with
+- **Start:** a new application starts from the template (`cratis new --language typescript`; run `cratis update` first
+  for a current template set); follow `cratis-platform-start-application`. For an existing Node service, host Arc in it with
   `cratis-arc-host-application`, after `cratis-arc-select-backend-sdk`.
 - **Code from the model:** not supported in this SDK. Implement every slice by hand from the accepted model
   with `cratis-platform-deliver-slice`.
