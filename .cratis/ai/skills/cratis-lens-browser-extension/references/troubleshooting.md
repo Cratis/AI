@@ -113,8 +113,8 @@ catalog route. Lens uses `POST` with a JSON body for commands and `GET` with
 route parameters for queries. Both carry the selected context headers.
 
 **No payload form.** See Commands in the skill for the ordered schema lookups.
-Arc's command catalog uses `payloadSchema`; Lens looks for `schema`. Without a
-matching schema Lens sends `{}` and offers no raw JSON editor. Use the app
+Lens reads the catalog's `payloadSchema`, then the fallback lookups. Without a
+schema Lens sends `{}` and offers no raw JSON editor. Use the app
 client for commands that require input (`cratis-arc-invoke-command`).
 
 **A call failed but no details are visible.** Click the failure status icon to

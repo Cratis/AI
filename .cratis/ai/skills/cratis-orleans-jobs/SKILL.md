@@ -121,7 +121,7 @@ Leave the step grain's lifecycle operations (prepare, start, retry, stop, status
 **Start and manage jobs**
 
 - Jobs service: start (key, request), start (key, job id, request), stop, delete, restart (failed job whose steps never ran), resume-failed (failed job from its prepared checkpoint; only once every silo runs 2.18+), stop-and-drain (timeout; zero polls).
-- Start errors: `NotAdmitted` (nothing written), `AlreadyBeenPrepared`, `AlreadyCompleted`, `InvalidStepPlan`, `CouldNotPrepareJobSteps`, `NoJobStepsToStart` (empty plan, job completes), `FailedStartingSomeJobSteps` (job **is** running), `AllJobStepsFailedStarting`, `NotFailed`, `StepsMayHaveRun` (restart refused), `CompletionPending`, `RestartConflict`, `Unknown`.
+- Start errors: `NotAdmitted` (nothing written), `AlreadyBeenPrepared`, `AlreadyCompleted`, `InvalidStepPlan`, `CouldNotPrepareJobSteps`, `NoJobStepsToStart` (empty plan, job completes), `FailedStartingSomeJobSteps` (job **is** running), `AllJobStepsFailedStarting`, `NotFailed`, `StepsMayHaveRun` (restart refused), `CompletionPending`, `RestartConflict`, `NamespaceRefused` (jobs storage refused the scope and namespace, e.g. a database owned by another tenant; nothing started), `Unknown`.
 - Stop result: stopped, not found, unknown job type, refused (`JobIsCompleted`, `JobIsNotRunning`, `CouldNotPersistStop`, `Unknown`).
 - Delete result: deleted, not found, unknown job type, refused (`JobIsCompleted`, `JobIsAlreadyBeingRemoved`, `CouldNotPersistRemoval`, `Unknown`).
 - Drain result: drained, timed out (call again), completed, not found, unknown job type.
