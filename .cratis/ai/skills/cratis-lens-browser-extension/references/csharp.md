@@ -6,8 +6,6 @@
 - **Fixtures**: supply development-only `ICanProvideUsers` and `ICanProvideTenants` implementations; Arc discovers them. Use `User` with its `ClientPrincipal` for each user, and a `Tenant` with id and name for each tenant. No providers means empty lists; use Settings for local fixtures. An application identity-details provider supplies the details schema.
 - **Availability**: register `WithAvailability()` on the Arc builder, or `AddArcAvailability()` on services. There is no override route: Lens sends overrides with each request in `x-cratis-availability-overrides`, and a host reached directly accepts them as sent only in `Development` (behind AuthProxy, the signed rehearsal proof carries them). Verify that the general structure and availability model routes are both accessible.
 
-**Not supported by Lens against this SDK:** a command payload form from the stock `payloadSchema` field. Execute payload-bearing commands with the application client instead.
-
 ## Stage sandbox
 
 For a sandbox with modeled users, enable `Stage:Sandbox:Users` while Stage is in development mode. Sandboxes default to development outside `Production`; `Stage:Development` overrides this for sandboxes, not published applications. Do not combine the users switch with `Stage:Sandbox:ForwardedIdentity`. Run Lens from the sandbox machine: Stage accepts a selected user only from loopback by default. `Stage:Sandbox:UsersAllowRemote` broadens that trust; leave it off for local Lens use. Use Stage's **Acting as** picker when you do not need Lens; an accepted explicit Lens principal takes precedence. See `cratis-stage-run-sandbox`.

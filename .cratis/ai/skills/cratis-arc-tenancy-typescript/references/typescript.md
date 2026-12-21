@@ -85,7 +85,7 @@ Observable queries differ by transport:
 | Direct SSE (`GET` on the query route with `Accept: text/event-stream`) | 400 or 403 with the query result, like any query |
 | WebSocket upgrade, per query or on `/.cratis/queries/ws` | Upgrade refused with 400 or 403 before it opens |
 | Multiplexed SSE stream `GET /.cratis/queries/sse` | 500 (logged), no stream |
-| Multiplexed SSE `POST /.cratis/queries/sse/subscribe` or `/unsubscribe` | 500 when the tenant is rejected; 404 when it resolves to a different tenant or caller than the stream |
+| Multiplexed SSE `POST /.cratis/queries/sse/subscribe` or `/unsubscribe` | 500 when the tenant is rejected (404 for a query that declares caller identity); 404 when it resolves to a different tenant or caller than the stream |
 
 Each multiplexed control request resolves the tenant again and must match the stream, so send the same selection on the stream and on every control request. A browser `EventSource` sends no custom headers, so with header selection the stream carries no tenant: select by claim or subdomain for browser clients.
 

@@ -173,7 +173,7 @@ Rules: [Localized strings](references/localized-strings.md).
 - `theme <Name>` (top level) — `implements <DesignSystem>`, `compatible with <Package>`, `palette`, `values`, and per-mode blocks. Every color token needs a value in every mode. A profile's theme must implement the design system.
 - `sample data <Name>` (top level) — `title`, `locale`, and `shape <ReadModel>` with `row` and `<field> = <literal>` (nested rows for collections). Activate it from a profile.
 - `<base>.<locale>.strings` companion files with `key = "value"` — use `$strings.<key>` for titles, labels, toolbar button titles, notify, confirm and validation messages.
-  - Values use ICU 1 apostrophe quoting (`''`, `'{'`); a placeholder is one name or number, no plural or select.
+  - Values use ICU 1 apostrophe quoting (`''`, `'{'`); placeholders can be simple, `plural`, `selectordinal` or `select` (each choice needs an `other` branch).
 
 ### Tools and SDK surfaces
 

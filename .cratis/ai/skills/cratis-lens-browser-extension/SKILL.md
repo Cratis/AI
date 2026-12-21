@@ -36,14 +36,14 @@ switch user or tenant; it selects rehearsals only.
 ## When to use it
 
 - **Use Lens** to see the running application as another user, role or tenant
-  without signing in again. Also use it to run a parameterless command or a
+  without signing in again. Also use it to run a command or a
   route-parameter query and read the raw outcome (validation, authorization,
   exceptions) or turn an audience or slice on or off and let the UI follow.
 - **Diagnose live queries** with `cratis-arc-diagnose-live-query`, not an empty Lens
   diagnostics panel (see Query Diagnostics).
-- **Use the application's own client** for a command that needs a payload, or a
-  query with query-string arguments, paging or sorting. Lens sends none of these;
-  see `cratis-arc-invoke-command`.
+- **Use the application's own client** for a query with query-string
+  arguments, paging or sorting. Lens sends none of these; see
+  `cratis-arc-invoke-command`.
 - **Use specs, not Lens,** to prove an authorization, tenancy or availability rule.
   Lens shows you one manual run and is not evidence that a rule holds.
 - **In a Stage sandbox**, Stage's own **Acting as** picker switches users without an
@@ -248,9 +248,9 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Browse**: select a command from the namespace tree to see its summary.
 - **Search**: filter by case-insensitive label substring.
 - **Refresh**: reload the command catalog.
-- **Payload**: Lens uses the catalog entry's `schema`, or tries schema lookups in order: `GET /.cratis/types/{type}`, `GET /.cratis/schema/{type}`, `GET /.cratis/schemas/{type}`, `GET /.cratis/types?type={type}`, with the type URL-encoded.
+- **Payload**: Lens uses the catalog entry's `payloadSchema` (Arc's stock catalog field), or tries schema lookups in order: `GET /.cratis/types/{type}`, `GET /.cratis/schema/{type}`, `GET /.cratis/schemas/{type}`, `GET /.cratis/types?type={type}`, with the type URL-encoded.
 - **Schema editor**: supports nested objects, booleans, numbers, integers, comma-separated arrays, text and enum suggestions. Also used for identity details.
-- **No form**: stock Arc supplies `payloadSchema`, not `schema`, and does not serve those fallbacks. Lens sends `{}` and has no raw JSON editor. Use the app client for commands requiring input.
+- **No form**: with no schema found Lens sends `{}` and has no raw JSON editor. Use the app client for such commands.
 - **Execute**: sends a `POST` with the payload and context headers.
 - **Status**: success uses `isSuccess` if present, otherwise HTTP 2xx; opens success details automatically, and the failure icon toggles details.
 - **Result**: shows validation (field, severity, message), else payload rows, else messages including returned exception text.

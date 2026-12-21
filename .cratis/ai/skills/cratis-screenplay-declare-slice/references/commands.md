@@ -244,14 +244,14 @@ A command cannot produce a `public` event; publish through an outbound `Translat
 
 A source marked "No" compiles and documents intent, but executable binding refuses the model with `PLAY0268`. When a slice must reach an executable verdict, use a verified host binding for trusted context. Never let the caller supply its own tenant, claims or audit identity.
 
-Mappings copy values; they do not calculate, with one exception: a clock expression (`today ± N days`, `now ± N hours|minutes`, `date of <property>`) can be the source, so a derived value need not be caller-supplied. It is evaluated in the command's calendar, then the application time zone, then UTC. `now ± N days` is 24 hours elapsed. A reaction-invoked command reads the triggering event's occurrence instant. An optional `Date?` target is accepted. A bad expression reports `PLAY1181`. The mapping is not a caller-overridable default: the caller cannot replace it. Other arithmetic belongs in a `handler` body or in the projection that reads the events. A mapping source or condition with `&&`, `||` or a call such as `Math.max(a, b)` outside inline code warns `PLAY1220` (an error later); rewrite it as a Screenplay condition or move it into a `rule` or inline code block.
+Mappings copy values; they do not calculate, with one exception: a clock expression (`today ± N days`, `now ± N hours|minutes`, `date of now`) can be the source, so a derived value need not be caller-supplied. It is evaluated in the command's calendar, then the application time zone, then UTC. `now ± N days` is 24 hours elapsed. A reaction-invoked command reads the triggering event's occurrence instant. An optional `Date?` target is accepted. A wrong target type reports `PLAY1181`; `date of` anything but `now` reports `PLAY0268`. The mapping is not a caller-overridable default: the caller cannot replace it. Other arithmetic belongs in a `handler` body or in the projection that reads the events. A mapping source or condition with `&&`, `||` or a call such as `Math.max(a, b)` outside inline code warns `PLAY1220` (an error later); rewrite it as a Screenplay condition or move it into a `rule` or inline code block.
 
 ```play excerpt
 produces InvoiceIssued
   for id
   dueDate  = today + 14 days
   issuedAt = now
-  issuedOn = date of issuedAt
+  issuedOn = date of now
 ```
 
 ## Responses
