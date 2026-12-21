@@ -34,7 +34,7 @@ If inspection points to a write, identify the exact target and effect, preserve 
 - **Replay observer / Replay partition** — reprocess the observer, or limit replay to one event source when only its state needs rebuilding.
 - **Fast forward** — skip unhandled events to the tail, discarding failed partitions while retaining built state; not a retry.
 - **Clear quarantine** — lift quarantine only after addressing its cause.
-- **Remove observer** — remove the selected observer when explicitly retiring it.
+- **Remove observer** — retire the observer store-wide: deletes its definition, state and failed partitions in every namespace (and a projection's definition), not read models; refused while it runs.
 - **Failed partitions / Retry** — inspect failure attempts first; request recovery of the selected partition after repair.
 - **Failed partition groups** — compare counts, quarantine, time range and example partitions by observer and failure kind.
 - **Constraints / Reindex** — when authorized to rebuild constraint indexes, confirm the namespace-wide event-log job and follow its job ID.
