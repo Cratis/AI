@@ -45,7 +45,7 @@ An unauthenticated browser is sent to the sign-in page.
   password, which skips the setup page. Afterwards sign in normally and add
   further users on the **Users** screen.
 
-Repeated failed sign-ins are throttled per user name and per user name and address. Passwords
+Repeated failed sign-ins are throttled by two counters: one per user name and one per user name and address. Passwords
 need at least eight characters.
 
 When the kernel is configured to trust a reverse proxy for HTTP sign-in, the
