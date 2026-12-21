@@ -29,7 +29,7 @@ Taught in `cratis-screenplay-declare-slice`.
 | `context`, `identity`, `provide`, `$context`, `$identity`, `$env` | Call context. |
 | `seed`, `example` | Initial events and named sample values. |
 
-There is no store or event-model construct: one application is one event store and one event model. A separate document store is a named `sink`; a separate event store or event model is a separate application reached through public events declared `from "<store>"`. A command that appends to two event stores cannot be expressed (generation reports `GEN0062` or `GEN0063`). Details in `references/reducers-graphs-sinks.md` under "Stores and event models".
+There is no store or event-model construct: one application is one event store and one event model. A separate document store is a named `sink`; a separate event store or event model is a separate application reached through public events declared `from "<store>"`. A command that appends to two event stores cannot be expressed. `GEN0062` and `GEN0063` report unsupported backend-scope provenance and same-name collisions across scopes, not the two-store command itself. Details in `references/reducers-graphs-sinks.md` under "Stores and event models".
 
 ## State change and state view
 

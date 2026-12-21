@@ -122,7 +122,7 @@ Before writing, checking or repairing a description, read [the pull request cont
 
 ### Release labels
 
-These are the default meanings. The Cratis Go SDKs are still v0.x and label a breaking change `minor`; see [Release labels and publication](references/pr-labels-and-release.md).
+These are the default meanings. The Cratis Go SDKs label a breaking change `minor` until a maintainer raises their major ceiling; see [Release labels and publication](references/pr-labels-and-release.md).
 
 - `major` — something a consumer compiles against, runs or relies on breaks; needs a human's explicit confirmation of that release and a human merge, every time.
 - `minor` — a new capability a consumer can adopt; nothing existing changes.

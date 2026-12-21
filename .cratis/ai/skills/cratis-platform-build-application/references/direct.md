@@ -16,7 +16,7 @@
 - Runner placement and fallback
 - Share a machine with the runner
 
-Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work; read gate evidence before proposing a change. Every change takes an idempotency key. A browser sign-in offers read, general writes (`direct:write`), content writes (`direct:content.write`, approved separately), work and capture access; it does not offer story or decision-record access. Never log claim payloads or credentials.
+Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work; read gate evidence before proposing a change. Every change takes an idempotency key. A browser sign-in offers read, general writes (`direct:write`), content writes (`direct:content.write`, approved separately), work, capture, story and decision-record access, each approved at the consent screen. Never log claim payloads or credentials.
 
 For internal Cratis engineering in a repository whose own rules declare its workflow governed by Cratis Direct, follow `cratis-engineering-work-in-direct` (in `cratis/engineering/core`) instead; this reference covers using Direct while building an application.
 
@@ -36,7 +36,7 @@ These tools need the `direct:read` access and change nothing.
 | `direct_evidence_list` | Lists the evidence behind an evaluation. |
 | `direct_evidence_get` | Reads the metadata of one piece of evidence. |
 | `direct_issue_read` | Reads an issue's body, labels and story as Cratis Direct holds them. |
-| `direct_issue_list` | Lists the issues of one story, delivery or journey. Listing a story also needs the `story:read` access, which sign-in does not offer yet. |
+| `direct_issue_list` | Lists the issues of one story, delivery or journey. Listing a story also needs the `story:read` access, which you approve at sign-in as `direct:mcp:story.read`. |
 | `direct_runners_list` | Lists the runners that take your work, with state, health and load. |
 | `direct_work_where` | Shows where work you started runs. |
 | `direct_runners_eligible` | Explains which runners are eligible for work you can see. |
@@ -95,12 +95,14 @@ the launching person's authority. The lifecycle:
 
 ## Stories
 
-The story tools need the `story:read` or `story:write` access. Sign-in does not offer these yet, so a client signed in
-with a browser cannot call them today.
+The story tools need the `story:read` or `story:write` access. At sign-in, approve `direct:mcp:story.read` and
+`direct:mcp:story.write`; sign in again to add them to an existing client.
 
 The tools that change a story also take a `harness` and a `session`: the name of your agent and its local session
-identifier. Cratis Direct records them with the change. They are not credentials, and they grant nothing. None of these
-tools starts a journey or approves anything.
+identifier. Cratis Direct records them with the change. They are not credentials, and they grant nothing. Marking a story ready is a person's own
+act in Cratis Direct: `direct_story_ready_preview` only shows whether it can be marked and returns the link. Once a person has marked it
+ready and all its issues are filed, `direct_story_start_journey` starts its journey; a story that is not ready, is parked or has unfiled issues is refused
+with the state to fix. No story tool approves anything.
 
 | Tool | Scope | What it does |
 | --- | --- | --- |
@@ -109,6 +111,8 @@ tools starts a journey or approves anything.
 | `direct_story_search` | `story:read` | Searches story titles in a tracked repository. A story you just created may take a moment to appear; read it with the handle `direct_story_create` returned. |
 | `direct_story_update` | `story:write` | Changes a story's title or description. Fields you leave out stay as they are. |
 | `direct_story_file_issue` | `story:write` | Files an issue in one of the story's repositories and links it to the story. The issue reaches the provider shortly afterwards. |
+| `direct_story_ready_preview` | `story:read` | Shows whether the story can be marked ready now, or why not, and the link where a person marks it. It never marks it. |
+| `direct_story_start_journey` | `story:write` | Starts the journey of a ready story whose issues are all filed. An already started story answers with its existing delivery. |
 
 ## Decision records
 
@@ -126,7 +130,7 @@ cite each record by number and revision.
 | `direct_decisions_history_export` | `decisions:read` | Exports every transition of the records you can read for an audit, as CSV or JSON. Only an organization maintainer may ask. |
 | `direct_decision_propose` | `decisions:propose` | Proposes a record, or with `replaces` a successor to an accepted one. A proposal missing a required section comes back as `returned` with what is missing, and nothing is recorded. |
 
-Decision records have their own access: `decisions:read` to read and `decisions:propose` to propose. Sign-in does not offer these yet, so a client signed in with a browser cannot call these tools today; `direct:read` and `direct:write` do not cover them.
+Decision records have their own access: `decisions:read` to read and `decisions:propose` to propose. Approve `direct:mcp:decisions.read` and `direct:mcp:decisions.propose` at sign-in; `direct:read` and `direct:write` do not cover them.
 
 No tool, scope or token accepts, returns, rejects or defers a record. That verdict is a person's, given in Cratis Direct, where a
 proposal waits as a decision in the Inbox, in the sidebar count and in `direct_my_work` (kind `decision`). Nobody can accept a record
