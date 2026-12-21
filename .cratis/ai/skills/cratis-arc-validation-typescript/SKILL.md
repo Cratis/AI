@@ -32,7 +32,7 @@ Names below are the SDK's API names; your language reference shows them in use.
 - A decision that needs data the command loads anyway, or that only the handler can make → return a rejection (400) or denial (403) from preparation or handling. These never run on the validate-only route.
 - Who may act → authorization, never a validator, because a trusted caller can lower the blocking severity and nothing lowers authorization.
 - A rule every command or query must pass → a global pipeline filter.
-- Types, required, optional, nullable and default values → field declarations; a violation is `malformedRequest`, not a rule finding.
+- Types, required, optional, nullable and default values → field declarations; violations are binding failures, not validator findings.
 
 ## Runtime behaviour
 
@@ -44,7 +44,7 @@ Names below are the SDK's API names; your language reference shows them in use.
 - Validators are constructed once while the application builds, without a request or tenant, to check their selectors; at runtime they are transient by default, a fresh instance for each model they check. Constructors declare rules and keep injected services; state is read inside asynchronous rules.
 - A rule, condition or predicate that throws while it runs (including a missing required read model or a failing resolver) replaces that validator's findings for that model with one Error-severity `validatorFailed` finding with no members. Like any finding it passes the severity filter, so a trusted caller that allows Error waives it.
 - A validator that cannot be constructed, a validator or handler service that cannot be resolved, or a throwing low-level validation function fails validation outright: one `validatorFailed` or `dependencyUnavailable` finding with no members replaces every finding and blocks whatever the allowed severity. In both cases the error goes to the logger, never to the caller.
-- Malformed input yields one finding with reason `malformedRequest`, no actionable message and no members.
+- Malformed input yields one finding with a generic message and no members. The reason is `malformedRequest` except when localization is enabled and the first binding issue is a missing required command field: then it is `rule`, with `reasonDetail: 'Required'` and `messageArguments: { field }`.
 
 ## Default path
 

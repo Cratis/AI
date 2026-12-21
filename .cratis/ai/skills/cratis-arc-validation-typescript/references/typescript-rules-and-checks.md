@@ -96,6 +96,8 @@ describe('when registering a task with an empty title', given(a_task_registratio
 
 Zero writes counts as evidence only after `execute`; `validate` never reaches
 the handler, so it would pass with no rule at all. If the title finding is
-missing, check the validator is registered on the scenario; if the result is
-`malformedRequest`, the input left out a required field. Pair this with a valid-input spec that asserts
+missing, check the validator is registered on the scenario. A binding failure is
+`malformedRequest`; with localization, if the first issue is a missing required
+command field, it reports `rule`, `reasonDetail: 'Required'` and `messageArguments: { field }`,
+with no members. Pair this with a valid-input spec that asserts
 `shouldBeSuccessful()` and one write.

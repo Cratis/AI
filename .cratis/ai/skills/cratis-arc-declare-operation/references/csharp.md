@@ -29,7 +29,7 @@ Before `Build()`, register your implementation: `builder.Services.AddScoped<ISea
 
 ## Declaration and binding
 
-Declare exactly one `Execute`, at most one `Compensate` and optionally one `AfterCommit` for work that is only safe after the command committed and succeeded. `AfterCommit` runs at most once and is not durable; use a reactor for guaranteed delivery. Its hooks share the cooperative `CommandOperationOptions.AfterCommitTimeout` budget (30 seconds by default). Failure or expiry appears in `result.HasPostCommitOperationFailures` and the affected outcome's `AfterCommit` without changing the committed outcome.
+Declare exactly one `Execute`, at most one `Compensate` and optionally one `AfterCommit` for work that is only safe after the command committed and succeeded. `AfterCommit` runs at most once and is not durable; use a reactor for guaranteed delivery. Its hooks share the cooperative `CommandOperationOptions.AfterCommitTimeout` budget (30 seconds by default); a hook the deadline prevents or outlasts reports `BudgetExpired`. Failure or expiry appears in `result.HasPostCommitOperationFailures` and the affected outcome's `AfterCommit` without changing the committed outcome.
 
 Each method is a public, concrete, nongeneric instance method returning `void`, `Task` or `ValueTask`; never `async void`. Omit `Compensate` only when there is no business reversal. Arc resolves required service parameters for all declared methods before any invocation. Each accepts at most one `CancellationToken`; only compensation can also take one `CommandOperationFailure`. Don't overload methods, use by-reference, pointer, optional or `params` arguments, or inject a service locator (`IServiceProvider`, `IServiceScope`, `IServiceScopeFactory`).
 
