@@ -221,10 +221,10 @@ builder.AddHerald(herald => { /* as in Register */ });
 
 ## Manual delivery
 
-Use the registered `EmailDelivery` only when a controlled spec or host owns delivery instead of the worker. Concurrent workers are safe: each attempt is taken once through `EmailAttemptStarted`.
+Use the registered `EmailDelivery` only when a controlled spec or host owns delivery instead of the worker. Concurrent workers do not run the same attempt (each is taken once through `EmailAttemptStarted`), but delivery is at-least-once: an email can still be sent more than once.
 
 - `DeliverDue(CancellationToken)` returns `Task<int>`: one pass over sink candidates in queue-time order, returning the number selected, not the number sent.
-- `Deliver(IEventStore store, EventSourceId about, EmailId id, CancellationToken)` returns `Task`: bypasses candidate discovery but still skips missing, settled, not-yet-due or in-flight mail (an attempt taken within `Retry.AttemptTimeout`). Pass the resolved Herald store and namespace as in Follow the outcome.
+- `Deliver(IEventStore store, EventSourceId about, EmailId id, CancellationToken)` returns `Task`: bypasses candidate discovery but still skips missing, settled, not-yet-due or mail with an attempt in progress (taken within `Retry.AttemptTimeout`). Pass the resolved Herald store and namespace as in Follow the outcome.
 - `EmailRetryOptions.DelayAfter(int attempt)` returns the capped wait for a failed attempt; use it to predict retry timing without starting the worker. The first failed attempt is 1.
 
 ## Lower-level helpers
@@ -265,7 +265,7 @@ Use an isolated pickup folder. Send one request through the host’s `IEmails` a
 - The returned `EmailId` means queued, not delivered; wait for `EmailSent`.
 - A value the manifest does not declare, or a missing required one, throws before anything is queued.
 - Null or empty `Language` uses the default language. A syntactically valid request can fall back even if its culture is unknown; only the selected language must be a known culture.
-- Every host that calls `AddHerald` runs the delivery worker; each attempt is taken once through `EmailAttemptStarted`, so several instances do not send the same email twice. An attempt left without an outcome is retried after `Retry.AttemptTimeout`.
+- Every host that calls `AddHerald` runs the delivery worker; each attempt is taken once through `EmailAttemptStarted`, so instances do not run the same attempt. Delivery is at-least-once: a send can succeed and its `EmailSent` recording fail, and an attempt left without an outcome is retried after `Retry.AttemptTimeout`, so the same email can be sent more than once.
 - Read outcomes from the resolved store as well as the configured `Namespace`; even the default namespace can be in an overridden store.
 - Template and image files are read again at delivery. A render failure may indicate a removed or changed file; inspect lookup, data and image references rather than assuming a file changed.
 
