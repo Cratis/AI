@@ -125,6 +125,7 @@ As on DataPage: `query`, `queryArguments`, `emptyMessage`, `dataKey`, selection 
 | --- | --- |
 | `className`, `pt` | Style the table root or parts; the `table` part names it. |
 | `mobileLayout`, `mobileBreakpoint` | Cards below the viewport breakpoint. |
+| `rowClassName` | Extra class per row (also on cards); DataPage takes it too. |
 
 ### DataTableCore
 

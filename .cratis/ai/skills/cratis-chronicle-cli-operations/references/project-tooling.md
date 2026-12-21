@@ -121,8 +121,8 @@ edit generated output to force a match.
 
 `cratis ai install` records the selected profiles, harnesses and languages in
 `.cratis/ai.json`. `cratis ai update` re-applies that selection; its own options
-are only `--source`, `--force` and `--dry-run` (global options such as `--output`
-still apply). Run `install` again to change the selection.
+are only `--source`, `--force`, `--dry-run` and `--accept-moved-tags` (global
+options such as `--output` still apply). Run `install` again to change the selection.
 When stdin is redirected, install cannot prompt: pass `--profiles` and
 `--harnesses` (`--languages` is optional), or it exits 5 and downloads nothing.
 A CI job or agent session whose stdin is still a terminal can reach a prompt, so

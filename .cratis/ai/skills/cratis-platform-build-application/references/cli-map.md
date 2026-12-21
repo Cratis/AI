@@ -40,7 +40,7 @@ person's decision on one reviewed revision (`cratis-screenplay-accept-model`).
 
 | Command | What it does |
 | --- | --- |
-| `cratis screenplay mcp [path]` | Runs the Screenplay MCP server. An AI client starts it; you rarely run it by hand. Without a path it serves `mcpServers.screenplay.root` from `.cratis/ai.json`, else the folder that already holds the `.play` files, else `Source`/`src` when it holds Screenplay workspace state, else a `Screenplay` folder that is created only on the first write. A configured root that does not exist, or `enabled: false`, refuses to start |
+| `cratis screenplay mcp [path]` | Runs the Screenplay MCP server. An AI client starts it; you rarely run it by hand. Without a path, and without `.cratis/ai.json` or `--project-root`, the server picks its own workspace (host roots, else Documents/Screenplay); otherwise it serves `mcpServers.screenplay.root` from `.cratis/ai.json`, else the folder that already holds the `.play` files, else `Source`/`src` when it holds Screenplay workspace state, else a `Screenplay` folder that is created only on the first write. A configured root that does not exist, or `enabled: false`, refuses to start |
 | `cratis screenplay mcp --project-root <dir>` | Resolves the model root from that project's `.cratis/ai.json` instead of the working directory |
 | `cratis screenplay mcp --project-root-env <VARIABLE>` | Reads the project directory from an environment variable the AI host sets; refuses when the host does not supply an absolute path |
 | `cratis screenplay desktop install`, `status`, `update`, `uninstall` | Installs, inspects, updates or removes the Screenplay server in Claude Desktop and ChatGPT Desktop |
@@ -253,4 +253,4 @@ for the protocol, and `cratis extension new` uses `-o` for its output folder.
 | `cratis extension new`, `verify`, `update`, `vendor` | Creating, checking, moving and vendoring extension packages | `cratis-screenplay-author-extension` |
 | `cratis affected select`, `projects`, `run`, `replay` | Selecting the .NET tests a change can reach | `cratis-ci-pipeline-performance` |
 | `cratis ai test` | Conformance fixtures for an AI corpus; can spend model quota | `cratis-ai-corpus-authoring` |
-| `cratis init`, `get-started`, `version`, `release-notes`, `completions`, `report-error` | Project context for AI tools, setup status, versions, release history, shell completion, feedback | `cratis-chronicle-cli-operations` |
+| `cratis init`, `get-started`, `version`, `release-notes`, `completions`, `chronicle report-error` | Project context for AI tools, setup status, versions, release history, shell completion, feedback | `cratis-chronicle-cli-operations` |

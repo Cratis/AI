@@ -8,7 +8,7 @@
 - Build and run
 - Leave this card
 
-Start with a `cratis new` MongoDB scaffold. Replace `CratisApp` with your root namespace. Put the module beside `Program.cs` and slices in its subfolders. The scaffold supplies the framework types and MongoDB `Observe()`. CI builds this example and runs its specs.
+Start with a `cratis new` MongoDB scaffold. Replace `CratisApp` with your root namespace. Put the module beside `Program.cs` and slices in its subfolders. The scaffold supplies the framework types and MongoDB `Observe()`.
 
 ## Backend
 
@@ -107,6 +107,7 @@ public record Workshop(WorkshopId Id, string Title, int Seats, [Count<SeatBooked
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <ManagePackageVersionsCentrally>false</ManagePackageVersionsCentrally>
   </PropertyGroup>
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -266,8 +267,8 @@ curl -sG 'http://localhost:5000/api/workshops/listing/all-workshops?waitForFirst
   --data-urlencode 'title=Event modelling'
 ```
 
-Expected: registration and the first booking return `"isSuccess":true`; repeating the booking returns `"isSuccess":false` with `Workshop is full` in `validationResults`, and that row's `booked` is 1.
+Expected: registration and the first booking return `"isSuccess":true`; a repeat booking returns `"isSuccess":false` with `Workshop is full` in `validationResults`, and that row's `booked` is 1.
 
 ## Leave this card
 
-Read the owning skill, where installed, only for what the card does not cover: `cratis-arc-declare-command` (return shapes, authorization), `cratis-arc-validate-command`, `cratis-chronicle-protect-decision` (other guards, scopes), `cratis-chronicle-project-view` (joins, other projections), `cratis-arc-expose-query` (paging, other parameters), `cratis-components-display-list`, `cratis-components-submit-form` and `cratis-arc-react-bind-slice` (layout, fields, binding). Reactors, constraints and diagnosis: `cratis-chronicle-react-to-fact`, `cratis-chronicle-constrain-append`, `cratis-platform-diagnose-slice`.
+For what the card omits, read the owning skill where installed: `cratis-arc-declare-command` (return shapes, authorization), `cratis-arc-validate-command`, `cratis-chronicle-protect-decision` (other guards, scopes), `cratis-chronicle-project-view` (joins, other projections), `cratis-arc-expose-query` (paging, other parameters), `cratis-components-display-list`, `cratis-components-submit-form` and `cratis-arc-react-bind-slice` (layout, fields, binding). Reactors, constraints and diagnosis: `cratis-chronicle-react-to-fact`, `cratis-chronicle-constrain-append`, `cratis-platform-diagnose-slice`.

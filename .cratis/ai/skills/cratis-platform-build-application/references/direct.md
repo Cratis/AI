@@ -16,7 +16,7 @@
 - Runner placement and fallback
 - Share a machine with the runner
 
-Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work; read gate evidence before proposing a change. Every change takes an idempotency key. A browser sign-in offers read, general writes (`direct:write`), content writes (`direct:content.write`, approved separately), work, capture, story and decision-record access, each approved at the consent screen. Never log claim payloads or credentials.
+Connect to `https://app.cratis.direct/mcp` or use `cratis direct mcp` after signing in. Start with the waiting work; read gate evidence before proposing a change. Every change takes an idempotency key. A browser sign-in offers read, general writes (`direct:write`, approve `direct:mcp:content.write`), content writes (`direct:content.write`, approve `direct:mcp:content-studio.write`), work, capture, story and decision-record access, each approved at the consent screen. Never log claim payloads or credentials.
 
 For internal Cratis engineering in a repository whose own rules declare its workflow governed by Cratis Direct, follow `cratis-engineering-work-in-direct` (in `cratis/engineering/core`) instead; this reference covers using Direct while building an application.
 
