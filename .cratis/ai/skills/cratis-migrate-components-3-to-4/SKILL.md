@@ -22,7 +22,7 @@ Components 3 rendered through PrimeReact 11. Components 4 renders its own markup
 | An import from the `Canvas` or `PivotViewer` subpath cannot resolve `pixi.js`, or the install reports it as a missing peer | `pixi.js` is an optional peer, no longer a dependency of the package | Applications that use `Canvas` or `PivotViewer` |
 | `PivotViewerOptimized`, `CommandStepperContent` or an internal helper of `Canvas` or `Filter` is missing | Exports that were never a contract are removed | Applications that imported them |
 | The install no longer brings `primeicons` | A string icon is still rendered as a class on an `<i>` element, but `primeicons` is no longer a peer of Components | Applications that pass PrimeIcons class strings |
-| Dates in `DatePickerInput` follow the locale and ignore `dateFormat`; `clientFiltering` on a query table changes nothing | Both props are still accepted and do nothing. Without `serverQuery`, table filtering applies only to the loaded page | Applications that set them |
+| Dates in `DatePickerInput` follow `formatLocale` when set and ignore `dateFormat`; `clientFiltering` on a query table changes nothing | Both props are still accepted and do nothing. Without `serverQuery`, table filtering applies only to the loaded page | Applications that set them |
 
 Not a break in Components 4, and still worth doing now: the `Button` props `text`, `link`, `outlined`, `rounded` and `severity` are deprecated and still work. A codemod moves them to `variant`, `tone` and `shape`.
 

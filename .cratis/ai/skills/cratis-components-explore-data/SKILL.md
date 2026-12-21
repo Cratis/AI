@@ -59,7 +59,7 @@ Filtering the complete server result belongs in query arguments; a loaded-collec
 - Navigates by array index and never sorts: order versions oldest first. `currentVersionIndex` is read once at mount.
 - **Read model view**: stacked version cards, a date timeline, previous/next buttons and wheel stepping (the page does not scroll under the pointer, except inside a card). A card's back shows its events. Hovering or focusing a timeline entry previews; clicking a card selects.
 - **Events view**: every version's events in version order on one timeline, neither re-sorted nor de-duplicated; the selected version's events (by `sequenceNumber`) are highlighted.
-- Timestamps must be dates, not strings. Timeline dates use the nearest React Aria locale provider; event times use the browser locale.
+- Timestamps must be dates, not strings. The version timeline uses the provider's `formatLocale` or the nearest React Aria locale. Event timestamps and dates in `Properties` use the provider's `formatLocale`, then its `locale`, then the browser locale.
 - Its root is full viewport height with its own dark theme as `--tm-*` custom properties on that root; set a height in host CSS to embed it. No loading, error or empty state; no document-level shortcuts.
 - `ReadModelView` and `EventsView` fill their nearest positioned ancestor and find `--tm-*` only inside a TimeMachine root. Alone, wrap them in a positioned element with a bounded height and hidden overflow that declares the `--tm-*` properties (see Standalone wrapper in your language reference); a height alone lets them escape and lose their colors.
 

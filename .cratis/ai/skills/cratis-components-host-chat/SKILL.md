@@ -155,7 +155,7 @@ If a sent message never appears, check that the command persisted it and the mes
 - `ChatTopic`, `ChatMessage` — the shapes under Data above; extend them with host fields.
 - `ChatIdentifier` — string or any value with a string form.
 - `ChatAuthor` — `name`, `kind`, optional `hasAvatar`, `avatarVersion` (changes to bust the image cache) and `initials` (the built-in avatar derives initials from `name`; use `renderAvatar` for custom ones).
-- `ChatAuthorKind` — `User` or `Agent`; decides avatar lookup and mention styling.
+- `ChatAuthorKind` — `User` or `Agent`; decides avatar lookup and styling for mentions whose names are not shared across kinds.
 - `ChatMention` — `id`, `name`, `kind`; what `onSendMessage` reports and a message stores.
 - `MentionCandidate` — `id`, `name`, `hasAvatar`, `kind`, optional `avatarVersion`.
 - `ChatTypingAuthor` — `id`, `name`, `hasAvatar`, `kind`.
