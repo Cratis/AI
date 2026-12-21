@@ -73,6 +73,7 @@ A custom read-model identifier is `static readonly readModelId = 'orders'` on th
 |---|---|
 | `@setFrom(Event)` | Set from the same-named event field; `@setFrom(Event, 'other')` when names differ; `@setFrom(Event, { eventPropertyName: 'other', setOnce: true })` keeps the first value. |
 | `@setValue(Event, value)` | Set a constant; `null` clears. |
+| `@setFromTemplate(Event, '${first} ${last}')` | Set a string from text with `${...}` event-value interpolations; write the template in plain quotes, without the outer backticks. `{ setOnce: true }` keeps the first value. Fluent: `set(m => m.name).toTemplate('...')`. |
 | `@setFromContext(Event, 'occurred')` | Set from event context; also takes an accessor `c => c.occurred` or `{ contextProperty, setOnce }`. |
 | `@addFrom(Event, 'field')`, `@subtractFrom(Event, 'field')` | Add or subtract a numeric event field; the name defaults to the model field. |
 | `@increment(Event)`, `@decrement(Event)`, `@count(Event)` | Plus one, minus one, count. A second argument is a constant key for one shared instance. |
@@ -171,7 +172,7 @@ export class OrderDetailsProjection implements IProjectionFor<OrderDetails> {
 | Root only | `fromAll`, `fromEventSequence`, `containerName`, `notRewindable`, `passive`, `variantOf(identity, m => m.id)`, `entersOn(Event, key?)` |
 | Any scope | `from`, `join`, `fromEvery`, `removedWith`, `removedWithJoin`, `children`, `nested`, `autoMap`, `noAutoMap`, `withInitialValues(() => model)` |
 | Keys in `from` / `join` | `usingKey`, `usingKeyFromContext`, `usingConstantKey`, `usingCompositeKey(k => k.set(x => x.a).to(e => e.a))`, `usingParentKey`, `usingParentKeyFromContext`, `usingParentCompositeKey`, `usingConstantParentKey` |
-| Properties | `set(...)` / `setOnce(...)` then `to`, `toValue`, `toEventSourceId`, `toEventContextProperty('occurred')`, `toCausedBy()`; `add(...).with`, `subtract(...).with`, `increment`, `decrement`, `count`; `setThisValue()` for a child that is the value itself |
+| Properties | `set(...)` / `setOnce(...)` then `to`, `toValue`, `toTemplate`, `toEventSourceId`, `toEventContextProperty('occurred')`, `toCausedBy()`; `add(...).with`, `subtract(...).with`, `increment`, `decrement`, `count`; `setThisValue()` for a child that is the value itself |
 | Dictionary entries | pass a key as second argument to `set`, `setOnce`, `add`, `subtract`, `increment`, `decrement`, `count`: an event accessor `e => e.category`, `DictionaryKey.fromEventContext('occurred')` or `DictionaryKey.causedBy(...)`; `removeKey(m => m.dict, key)` removes an entry |
 | Children | `identifiedBy`, `prepend`, `orderBy`, `orderByDescending`, `fromEventProperty(e => e.item)`; inside `from`: `addChild(m => m.tags, e => e.tag)` or `addChild(m => m.items, c => c.identifiedBy(...).usingKey(...))` |
 | Nested | `clearWith(Event)` |
