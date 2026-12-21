@@ -63,7 +63,7 @@ output path is configured, and repository overrides can run other commands.
 - **What it sees.** Tracked files that differ from `HEAD` plus untracked,
   non-ignored files. Committed work is invisible: after a commit the runner
   finds nothing and stays silent, so it is not a pre-push gate. The shipped
-  gates ignore changes under `.cratis/`, `.pi/`, `.claude/` and `.ai-work/`.
+  gates ignore changes under `.cratis/`, `.pi/` and `.claude/`, and in the agent scratch folder.
 - **Which gates run.** A gate runs when a changed file matches its `changed`
   globs and not its `excludeChanged` globs, every `requires` entry holds, and
   its project is found. Otherwise it is skipped (no matching change) or a
