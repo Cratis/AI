@@ -57,6 +57,7 @@ public record ParkingPermit(String id, String zone) {
 | --- | --- |
 | Unannotated | The caller, by name (case-insensitive) |
 | `@FromServices` | The Spring container |
+| `@CallerIdentity(CallerIdentityPart.ID)` or `USER_NAME` (non-null `String`) | The verified principal (`sub`, or `preferred_username` then the principal name); not a client argument, so a request value is discarded and a caller without the claim gets 403 |
 | `QueryRequest` | The request: `getArguments()`, `getPaging()`, `getSorting()` |
 | `QueryContext` | The execution context: principal, tenant, correlation |
 | Spring Data `Pageable` / `Sort` | The request's paging and sorting; see `cratis-arc-page-query` (where installed) |
