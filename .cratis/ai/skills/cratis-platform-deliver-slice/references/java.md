@@ -100,7 +100,7 @@ public record IssuePermit(@CommandKey PermitId permitId, String holder, LocalDat
 - **Input validation.** Implement `BlockingCommandValidator<IssuePermit>` (`getCommandType()`,
   `validate(command, context)` returns `List<ValidationResult>`). Register it as a Spring
   `@Bean CommandValidator<IssuePermit>` wrapped in `new BlockingCommandValidatorAdapter<>(...)` (see
-  `cratis-arc-validate-command`).
+  `cratis-arc-validation-kotlin` where installed).
 - **Rule over stored state.** Add a read-model parameter to `handle`, such as
   `handle(PermitQuota quota)` or `Optional<PermitQuota>` when the model may not exist yet. Arc resolves
   it from the read model whose key is the command key. Throughout this reference, "list" means the

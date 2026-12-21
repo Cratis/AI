@@ -28,7 +28,7 @@ Never hold a scoped service in a singleton: it would pin one tenant's namespace.
 | Member | Purpose | Skill that teaches it |
 | --- | --- | --- |
 | `EventLog`, `GetEventSequence(id)`, `EventSources`, `UnitOfWorkManager`, `Occurrences`, `Seeding` | Append and read events, transactions, effect receipts, seed data | `cratis-chronicle-record-event` |
-| `GetDecisionReads()` | Reads that guard a decision | `cratis-chronicle-guard-decision` |
+| `GetDecisionReads()` | Reads that guard a decision | `cratis-chronicle-protect-decision` |
 | `Constraints` | Server-enforced append rules | `cratis-chronicle-constrain-append` |
 | `EventTypes` | Registered event types and generations | `cratis-chronicle-evolve-event` |
 | `Reactors`, `ReadModelReactors` | Side effects | `cratis-chronicle-react-to-fact` |

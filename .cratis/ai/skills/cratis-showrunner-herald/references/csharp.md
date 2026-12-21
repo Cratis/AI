@@ -83,6 +83,7 @@ Set only what differs from the default. `Sender`, `Look`, `Smtp` and `Retry` are
 | `Retry.MaxAttempts` | `int`, `6` | Above zero. |
 | `Retry.InitialDelay` | `TimeSpan`, 30 seconds | Above zero; doubles after each failure. |
 | `Retry.MaxDelay` | `TimeSpan`, 1 hour | Not shorter than `InitialDelay`. |
+| `Retry.AttemptTimeout` | `TimeSpan`, 5 minutes | An attempt with no outcome after this is delivered again. |
 | `PollingInterval` | `TimeSpan`, 5 seconds | Above zero. |
 | `Namespace` | `EventStoreNamespaceName.Default` | The namespace of every Herald fact. |
 | `EventStore` | `EventStoreName.NotSet` | Not set means the `IEventStore` the Chronicle registration provides, else `ChronicleClientOptions.EventStore`. Set it only to record in another store, or when facts land in an unexpected store. |
@@ -161,7 +162,7 @@ public class InvitationEmailFailures(IInvitationDesk desk) : IReactor
 - `EmailSent(EmailId EmailId, EmailKind Kind, EmailLanguage Language, int Attempts)` — `Language` is the template actually used.
 - `EmailFailed(EmailId EmailId, EmailKind Kind, EmailLanguage Language, FailureReason Reason, int Attempts)` — `Language` is the one requested; `Attempts` counts transport attempts, so zero means rendering failed before the first attempt; it does not prove a file changed.
 - `EmailBounced(EmailId EmailId, EmailKind Kind, FailureReason Reason)`.
-- Herald’s own events are for diagnosis, not projection: `EmailQueued(EmailId EmailId, EmailKind Kind, EmailLanguage Language, RecipientAddress Address, RecipientName Name, EmailValues Values, DateTimeOffset QueuedAt)`, whose address, name and values are `[PII]` concepts, and `EmailAttemptFailed(EmailId EmailId, int Attempt, FailureReason Reason, DateTimeOffset NextAttemptAt)`.
+- Herald’s own events are for diagnosis, not projection: `EmailQueued(EmailId EmailId, EmailKind Kind, EmailLanguage Language, RecipientAddress Address, RecipientName Name, EmailValues Values, DateTimeOffset QueuedAt)`, whose address, name and values are `[PII]` concepts, and `EmailAttemptFailed(EmailId EmailId, int Attempt, FailureReason Reason, DateTimeOffset NextAttemptAt)`, and `EmailAttemptStarted(EmailId EmailId, int Attempt)`.
 
 For either event-log or read-model queries, resolve the registered `HeraldEventStore` and `IOptions<HeraldOptions>` from DI; use both values even with the default namespace:
 
@@ -264,7 +265,7 @@ Use an isolated pickup folder. Send one request through the host’s `IEmails` a
 - The returned `EmailId` means queued, not delivered; wait for `EmailSent`.
 - A value the manifest does not declare, or a missing required one, throws before anything is queued.
 - Null or empty `Language` uses the default language. A syntactically valid request can fall back even if its culture is unknown; only the selected language must be a known culture.
-- Every host that calls `AddHerald` runs the delivery worker. Register Herald in one instance only, because competing workers can deliver the same email.
+- Every host that calls `AddHerald` runs the delivery worker; each attempt is taken once through `EmailAttemptStarted`, so several instances do not send the same email twice. An attempt left without an outcome is retried after `Retry.AttemptTimeout`.
 - Read outcomes from the resolved store as well as the configured `Namespace`; even the default namespace can be in an overridden store.
 - Template and image files are read again at delivery. A render failure may indicate a removed or changed file; inspect lookup, data and image references rather than assuming a file changed.
 
