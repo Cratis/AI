@@ -89,7 +89,7 @@ findings arrive in its normal result.
 | Build fails with `A rule is required before its options` | `when`, `unless` or a `with...` option precedes every rule on the chain |
 | Build fails with `Only direct concept members can ignore concept rules` | `ignoreConceptRules()` follows a nested path |
 | Build fails with `Unbound handle parameters` | `handle()` or `provide()` takes a service without `@inject(...)` or generated metadata |
-| 400 with reason `malformedRequest`, no message | Binding rejected the wire shape (missing required field, wrong type) before any rule ran |
+| 400 with a generic message and no members | Binding rejected the wire shape before any rule ran. The reason is `malformedRequest`, or `rule` with `reasonDetail: 'Required'` and `messageArguments: { field }` when localization is enabled and the first binding issue is a missing required command field |
 | Build fails with `Validator ... must not be singleton` | The validator is marked `@singleton()` or registered as a singleton; leave it transient or use `@scoped()` |
 | 400 with reason `validatorFailed`, message `The value could not be validated.` | A rule, condition or predicate threw, or `readModelForValidation` found nothing without `{ optional: true }`; a trusted caller allowing `Severity.Error` waives it |
 | 400 with reason `validatorFailed`, message `Validation failed` | A validator could not be constructed, or a low-level `validate` or filter threw; blocks at every threshold |
@@ -124,8 +124,8 @@ export const saveNote = defineCommand({
 ```
 
 - Keep the Zod schema for shape. A schema failure, refinements such as
-  `z.string().min(3)` included, is one `malformedRequest` finding with no
-  members; return user-facing checks from `validate` or a filter.
+  `z.string().min(3)` included, is one binding finding with no members;
+  return user-facing checks from `validate` or a filter.
 - A throwing `validate` or filter yields one `validatorFailed` finding that
   replaces all others and blocks whatever the allowed severity.
 - For queries the filter type is `QueryFilter`. `defineObservableQuery` takes

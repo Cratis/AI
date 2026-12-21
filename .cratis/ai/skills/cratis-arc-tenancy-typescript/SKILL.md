@@ -22,7 +22,7 @@ Read `references/<language>.md` for the project's SDK (Node server `package.json
 ## Runtime behavior
 
 1. **Authenticate.** A rejected credential, or a missing principal on an operation that requires one, answers 401 before any tenant work.
-2. **Resolve.** The server selects a candidate, normalizes and validates it, then applies the required-tenant and membership checks, answering 400 or 403. Nothing downstream runs for a rejected request.
+2. **Resolve.** The server selects a candidate, normalizes and validates it, then applies the required-tenant and membership checks, answering 400 or 403. A mismatch with the v2 forwarded caller's verified tenant answers 401. Nothing downstream runs for a rejected request.
 3. **Carry.** The tenant is frozen into the execution context. Each execution gets its own service scope bound to that tenant; storage integrations route from it and never check membership.
 4. **Hold.** A decision lasts as long as its execution: one HTTP request; one direct server-sent-event subscription; every subscription on one WebSocket or multiplexed server-sent-event connection (reconnect to switch tenant). Commands returned by a Chronicle reactor, and reactors and reducers activated in scopes, take the event's namespace; a direct call uses the context its caller supplies.
 

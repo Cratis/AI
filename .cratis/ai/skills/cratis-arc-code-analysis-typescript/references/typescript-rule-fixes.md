@@ -81,7 +81,7 @@ Each rule is named `arc-core/<rule>`. "Reports" is the exact shape the rule reco
 - **ARC0011:** roles are strings; there is no `nameof`.
 - **ARC0013:** validation selectors are captured, never invoked on input, and unwrap concepts automatically.
 - **ARC0016–ARC0018:** operations are returned `CommandOperation` objects, not annotated methods.
-- **ARC0020–ARC0021:** ASP.NET Core attributes and authentication schemes do not exist in the Node host.
+- **ARC0020–ARC0021:** The Node host has no ASP.NET Core attributes. Register named handlers in `authenticationSchemes` and select them with `@authorize({ schemes })`.
 - **ARCCHR0001:** there is no aggregate `On` method-signature convention to check.
 - **ARCCHR0002:** a second `@key()` on one command throws when the class is defined.
 - **ARCCHR0004:** an explicit event type id equal to the class name is not redundant here: it keeps the persisted identity stable across minification or renaming.
