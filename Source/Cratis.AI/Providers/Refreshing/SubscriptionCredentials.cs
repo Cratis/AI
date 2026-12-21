@@ -2,6 +2,7 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using Cratis.AI.Abstractions;
+using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Authorization;
 using Cratis.Arc.Http;
@@ -38,6 +39,11 @@ public interface ISubscriptionCredentials
 /// the one component that can persist it.
 /// </para>
 /// <para>
+/// A Claude sign-in is kept current the same way. Anthropic rotates its refresh token too, and a
+/// worker is only ever given the access token, so the sign-in is refreshed while its access token
+/// still has <see cref="ClaudeSubscriptionCredential.MinimumRemainingLifetime"/> to run.
+/// </para>
+/// <para>
 /// Anything that is not a subscription credential passes straight through untouched: an API key does
 /// not expire and has nothing to rotate.
 /// </para>
@@ -47,6 +53,7 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
     // Serializes exchanges and pending-token recovery in this process.
     readonly SemaphoreSlim _gate = new(1, 1);
     readonly IOpenAISubscriptionTokens _tokens;
+    readonly IClaudeSubscriptionTokens? _claude;
     readonly IHttpRequestContextAccessor? _requests;
     readonly SubscriptionRotation? _rotation;
     readonly IAIAlerts _alerts;
@@ -92,6 +99,22 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
         IOptions<AIProviderOptions> options,
         ILogger<SubscriptionCredentials> logger)
         : this(tokens, alerts, options, logger) => _rotation = rotation;
+
+    /// <summary>Initializes subscription refresh for both request and background dispatch, for every vendor.</summary>
+    /// <param name="rotation">The revision-aware persistence path.</param>
+    /// <param name="tokens">Performs the exchange against OpenAI's token endpoint.</param>
+    /// <param name="claude">Performs the exchange against Anthropic's token endpoint.</param>
+    /// <param name="alerts">Where a credential failure that stops all work is reported.</param>
+    /// <param name="options">Where the refresh margin is read from.</param>
+    /// <param name="logger">The logger.</param>
+    internal SubscriptionCredentials(
+        SubscriptionRotation rotation,
+        IOpenAISubscriptionTokens tokens,
+        IClaudeSubscriptionTokens claude,
+        IAIAlerts alerts,
+        IOptions<AIProviderOptions> options,
+        ILogger<SubscriptionCredentials> logger)
+        : this(rotation, tokens, alerts, options, logger) => _claude = claude;
 
     SubscriptionCredentials(
         IOpenAISubscriptionTokens tokens,
@@ -153,6 +176,11 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
             return current;
         }
 
+        if (attempt.Type == AIProviderType.Anthropic)
+        {
+            return await RefreshClaudeUnderGate(provider, attempt, current, cancellationToken);
+        }
+
         var credential = OpenAISubscriptionCredential.TryParse(current);
         if (credential is null)
         {
@@ -199,7 +227,9 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
                 return null;
             }
 
-            _logger.RefreshedSubscriptionCredential(provider, OpenAISubscriptionCredential.TryParse(replacement)!.ExpiresAt);
+            _logger.RefreshedSubscriptionCredential(
+                provider,
+                ClaudeSubscriptionCredential.TryParse(replacement)?.ExpiresAt ?? OpenAISubscriptionCredential.TryParse(replacement)!.ExpiresAt);
             return replacement;
         }
         catch (Exception)
@@ -208,6 +238,41 @@ public class SubscriptionCredentials : ISubscriptionCredentials, IDisposable
             // that might include it.
             return null;
         }
+    }
+
+    async Task<AIProviderApiKey?> RefreshClaudeUnderGate(AIProviderId provider, SubscriptionRotationAttempt attempt, AIProviderApiKey current, CancellationToken cancellationToken)
+    {
+        var credential = ClaudeSubscriptionCredential.TryParse(current);
+        if (credential is null)
+        {
+            _logger.SubscriptionCredentialUnusable(provider);
+            await Alert(
+                provider,
+                "A subscription credential cannot be read",
+                $"Provider {provider} holds a Claude sign-in that could not be parsed, so no work can be dispatched on it. Sign in with Claude again in Settings under AI.");
+            return null;
+        }
+
+        if (!credential.NeedsRefresh(_options.Value.SubscriptionRefreshMargin, DateTimeOffset.UtcNow))
+        {
+            return current;
+        }
+
+        _logger.RefreshingSubscriptionCredential(provider, credential.ExpiresAt);
+        var claude = _claude ?? _requests?.Current?.RequestServices.GetService<IClaudeSubscriptionTokens>()
+            ?? throw new InvalidOperationException("Claude sign-in refresh is not configured. Register AddCratisAI and resolve ISubscriptionCredentials from the host.");
+        var refreshed = await claude.Refresh(credential, cancellationToken);
+        if (refreshed is null)
+        {
+            // A sign-in that can no longer be refreshed ends every worker session and completion on
+            // the provider, in a background pass nobody is watching - so it alerts, like ChatGPT.
+            var detail = $"Anthropic refused to refresh the Claude sign-in for provider {provider}, so no work can be dispatched on it once its access token runs out. " +
+                "The sign-in has most likely been revoked or replaced - sign in with Claude again in Settings under AI.";
+            await Alert(provider, "A subscription credential could not be refreshed", detail);
+            return null;
+        }
+
+        return await Record(provider, attempt, refreshed.ToApiKey());
     }
 
     /// <summary>

@@ -6,6 +6,7 @@ using Cratis.AI.Agents;
 using Cratis.AI.Conversations;
 using Cratis.AI.Images;
 using Cratis.AI.Providers;
+using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.AvailableModels;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.AI.Providers.Pools;
@@ -116,6 +117,7 @@ public static class CratisAIServiceCollectionExtensions
         services.TryAddSingleton<ISubscriptionCredentials>(provider => new SubscriptionCredentials(
             provider.GetRequiredService<SubscriptionRotation>(),
             provider.GetRequiredService<IOpenAISubscriptionTokens>(),
+            provider.GetRequiredService<IClaudeSubscriptionTokens>(),
             provider.GetRequiredService<IAIAlerts>(),
             provider.GetRequiredService<IOptions<AIProviderOptions>>(),
             provider.GetRequiredService<ILogger<SubscriptionCredentials>>()));

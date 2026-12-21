@@ -23,42 +23,54 @@ public class AnthropicModelListing(IModelCatalogReader reader) : ICanListAvailab
     /// <inheritdoc/>
     public async Task<IEnumerable<ModelName>> List(ConfiguredAIProvider provider)
     {
-        // Claude setup tokens authenticate Claude Code but do not authorize Anthropic's model-list
-        // endpoint - asking always returns 401 even though completions work. This used to answer
-        // with Direct's own hardcoded Anthropic catalog, which is exactly the assumption #1187 is
-        // about: it presented four model names nobody had verified as the vendor's own answer, and a
-        // tier mapped to one of them dispatched to a model that might not exist.
-        var subscriptionToken = ProviderCatalogs.IsSubscriptionToken(provider);
-
-        // A second key is often already configured for the usage and cost reports, and it is an
-        // ordinary organization key as far as the Messages API is concerned. Asking with it is worth
-        // a try before telling somebody to type four model names by hand - and when Anthropic
-        // refuses it too, the failure says exactly that rather than blaming the subscription token
-        // for a refusal that came from the other key.
-        var credential = subscriptionToken || !ProviderCatalogs.HasValue(provider.ApiKey)
-            ? provider.UsageApiKey
-            : provider.ApiKey;
-
-        if (!ProviderCatalogs.HasValue(credential))
+        if (!ProviderCatalogs.HasValue(provider.ApiKey))
         {
-            var reason = subscriptionToken
-                ? "a Claude subscription token cannot read Anthropic's model list, and no usage reporting key is configured to ask with instead - name the models for each tier by hand"
-                : "the provider has no credential to ask with";
-            throw new ModelCatalogUnavailable("Anthropic", reason);
+            return ProviderCatalogs.HasValue(provider.UsageApiKey)
+                ? await Read(provider, provider.UsageApiKey)
+                : throw new ModelCatalogUnavailable("Anthropic", "the provider has no credential to ask with");
         }
 
+        if (!ProviderCatalogs.IsSubscriptionToken(provider))
+        {
+            return await Read(provider, provider.ApiKey);
+        }
+
+        // A Claude OAuth token reads the model list when it is sent as a bearer token with the OAuth
+        // beta header, which is how HeadersFor sends it. A token minted with a narrower scope may
+        // still be refused, so the usage reporting key - an ordinary organization key as far as the
+        // Messages API is concerned - is the second thing to ask with before telling somebody to
+        // type model names by hand.
         try
         {
-            var headers = AnthropicCredential.HeadersFor(credential).Append(new("anthropic-version", ApiVersion));
-            return await ProviderCatalogs.Read(reader, provider, "https://api.anthropic.com/v1/models?limit=100", headers);
+            return await Read(provider, provider.ApiKey);
         }
-        catch (ModelCatalogUnavailable exception) when (subscriptionToken)
+        catch (ModelCatalogUnavailable refused) when (!ProviderCatalogs.HasValue(provider.UsageApiKey))
         {
-            var refusedBoth = "a Claude subscription token cannot read Anthropic's model list, and the usage reporting key was refused for it as well "
-                + $"({exception.Message.TrimEnd('.')}) - name the models for each tier by hand";
-            throw new ModelCatalogUnavailable("Anthropic", refusedBoth);
+            throw new ModelCatalogUnavailable(
+                "Anthropic",
+                $"the Claude subscription token was refused ({refused.Message.TrimEnd('.')}) and no usage reporting key is configured to ask with instead - sign in again, or name the models for each tier by hand");
+        }
+        catch (ModelCatalogUnavailable)
+        {
+            try
+            {
+                return await Read(provider, provider.UsageApiKey);
+            }
+            catch (ModelCatalogUnavailable exception)
+            {
+                throw new ModelCatalogUnavailable(
+                    "Anthropic",
+                    $"the Claude subscription token was refused, and the usage reporting key was refused for it as well ({exception.Message.TrimEnd('.')}) - sign in again, or name the models for each tier by hand");
+            }
         }
     }
+
+    Task<IEnumerable<ModelName>> Read(ConfiguredAIProvider provider, AIProviderApiKey credential) =>
+        ProviderCatalogs.Read(
+            reader,
+            provider,
+            "https://api.anthropic.com/v1/models?limit=100",
+            AnthropicCredential.HeadersFor(credential).Append(new("anthropic-version", ApiVersion)));
 }
 
 /// <summary>
@@ -193,8 +205,8 @@ static class ProviderCatalogs
     public static bool HasValue(ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
 
     /// <summary>
-    /// Whether the completion credential is an Anthropic subscription (OAuth) token, which cannot
-    /// list models - so listing asks with the usage reporting key instead. Fail-closed: an unreleased
+    /// Whether the completion credential is an Anthropic subscription (OAuth) token or sign-in, which
+    /// Anthropic may refuse for the model list - so listing falls back to the usage reporting key. Fail-closed: an unreleased
     /// credential envelope throws, because the listing must not proceed with it.
     /// </summary>
     /// <param name="provider">The provider whose catalog is read.</param>

@@ -8,6 +8,7 @@ using Cratis.AI.Providers.Copilot;
 using Cratis.AI.Providers.Reconfiguring;
 using Cratis.AI.Providers.Refreshing;
 using Cratis.AI.Providers.Removing;
+using Cratis.AI.Providers.SigningIn;
 using Cratis.Chronicle;
 using Cratis.Chronicle.EventSequences.Concurrency;
 
@@ -22,7 +23,7 @@ internal static class ProviderCredentialEvents
     static readonly Type[] _types =
     [
         typeof(OpenAIProviderAdded), typeof(OpenAIProviderReconfigured), typeof(OpenAIModelConfigured),
-        typeof(OpenAICodexProviderAdded), typeof(OpenAICodexProviderDisconnected), typeof(OpenAISubscriptionCredentialRefreshed),
+        typeof(OpenAICodexProviderAdded), typeof(OpenAICodexProviderDisconnected), typeof(OpenAISubscriptionCredentialRefreshed), typeof(ClaudeSubscriptionCredentialRefreshed), typeof(ClaudeSubscriptionSignedIn),
         typeof(CopilotProviderAdded), typeof(CopilotProviderConnected), typeof(CopilotProviderDisconnected),
         typeof(AnthropicProviderAdded), typeof(AnthropicProviderReconfigured), typeof(AnthropicModelConfigured),
         typeof(AzureOpenAIProviderAdded), typeof(AzureOpenAIProviderReconfigured), typeof(AzureOpenAIModelConfigured),

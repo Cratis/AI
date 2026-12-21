@@ -21,6 +21,12 @@ namespace Cratis.AI.Providers.Anthropic;
 /// Claude Code CLI reads it from <c>CLAUDE_CODE_OAUTH_TOKEN</c> rather than
 /// <c>ANTHROPIC_API_KEY</c>.
 /// </item>
+/// <item>
+/// A <b>Claude sign-in</b> (<see cref="ClaudeSubscriptionCredential"/>) is a JSON record holding a
+/// short-lived OAuth access token and the refresh token that replaces it. It authenticates exactly
+/// like an OAuth token: <see cref="Normalize"/> answers its access token, so every caller that sends
+/// the credential sends that.
+/// </item>
 /// </list>
 /// Both are pasted into the same "API key" field in a provider's configuration, look alike at a
 /// glance, and only differ by this prefix - so the distinction is drawn here once rather than
@@ -61,12 +67,22 @@ public static class AnthropicCredential
     }
 
     /// <summary>
-    /// Removes whitespace introduced when an Anthropic credential is copied from wrapped terminal
-    /// output. Anthropic keys and OAuth tokens contain no whitespace; call this after revealing a
+    /// Whether the credential is a Claude sign-in, which Cratis AI keeps current by refreshing it.
+    /// </summary>
+    /// <param name="apiKey">The stored credential, already revealed.</param>
+    /// <returns><see langword="true"/> when it is a complete sign-in record.</returns>
+    public static bool IsSignIn(AIProviderApiKey apiKey) => ClaudeSubscriptionCredential.TryParse(apiKey) is not null;
+
+    /// <summary>
+    /// Gets the value to authenticate with. Removes whitespace introduced when an Anthropic
+    /// credential is copied from wrapped terminal output - Anthropic keys and OAuth tokens contain
+    /// none - and answers the access token of a Claude sign-in record. Call this after revealing a
     /// protected credential, never on ciphertext or on another provider's credential format.
     /// </summary>
     /// <param name="apiKey">The revealed Anthropic credential.</param>
-    /// <returns>The credential without pasted whitespace, suitable for HTTP headers or worker secrets.</returns>
+    /// <returns>The credential to send, suitable for HTTP headers or worker secrets.</returns>
     public static AIProviderApiKey Normalize(AIProviderApiKey apiKey) =>
-        new string([.. apiKey.ForUse().Where(character => !char.IsWhiteSpace(character))]);
+        ClaudeSubscriptionCredential.TryParse(apiKey) is { } signIn
+            ? new AIProviderApiKey(signIn.Access)
+            : new string([.. apiKey.ForUse().Where(character => !char.IsWhiteSpace(character))]);
 }
