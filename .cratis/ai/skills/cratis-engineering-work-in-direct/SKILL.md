@@ -17,7 +17,7 @@ Cratis Direct owns the facts about issues, pull requests and work in a governed 
 - **No `gh` and no provider API**, not even when a Direct tool is missing or refused.
 - **Git is local only.** Never fetch, pull, push or list remote refs; Direct, the adapter or the person does that. Do not assume a pushed branch starts delivery: work is delivered through a journey Direct admitted.
 - **Never open or merge the pull request.** Direct opens, describes and tracks it.
-- **Close only what is settled.** Direct closes a delivered issue once its changes are published or explicitly exempted and, in addition, it is either verified with evidence or a person waived verification. Only a person may waive. An interactive session may close or reopen (`direct_issue_close`, `direct_issue_reopen`) an issue the session's own journey delivered, never before that point, or a verified duplicate or obsolete issue, with a comment giving the reason first.
+- **Close only what is settled.** Direct closes a delivered issue once its changes are published or explicitly exempted and, in addition, it is either verified with evidence or a person waived verification. Only a person may waive. An interactive session may close or reopen (`direct_issue_close`, `direct_issue_reopen`) an issue the person's own journey delivered only after Direct shows it published or exempted and verified or waived, or a verified duplicate or obsolete issue, with a comment giving the reason first. A merged pull request with the issue still open is expected.
 
 ## Check that this skill applies
 

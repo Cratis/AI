@@ -13,7 +13,7 @@ Pin persisted names before moving or renaming modules. For example, preserve `id
 
 - Run `mix chronicle.discover --otp-app my_app` to inspect declarations. Include the right OTP application or explicitly compose artifacts across packages, and compare with the running store.
 - Set `drift_policy: :warn` to log and continue, `:ignore` to skip the check, or `:fail` to refuse registration on warning-level findings (reactor and event contract). Reducer/projection findings are informational. `:fail` also refuses registration if the check cannot complete; `:warn` logs and continues. Drift can detect changed event schema at the same generation and missing observers or changed handled events; it is not proof of a safe rename.
-- Check `Cratis.Chronicle.Client.await_registration` for the outcome and `Cratis.Chronicle.Client.identity_drift` for findings. Inventory and remove confirmed orphans through Chronicle MCP, Workbench or the CLI using the right store and sequence.
+- Check `Cratis.Chronicle.Client.await_registration` for the outcome and `Cratis.Chronicle.Client.identity_drift` for findings. Inventory and remove confirmed orphans through Chronicle MCP, Workbench, the CLI, or `Cratis.Chronicle.Observers.get_all/1` and `Cratis.Chronicle.Observers.remove/2` (pass `event_sequence_id:`), using the right store and sequence.
 
 ## Slice location and routes
 

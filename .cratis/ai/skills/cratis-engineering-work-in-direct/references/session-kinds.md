@@ -50,7 +50,7 @@ A person works with a client they signed in to Direct from a browser.
 
 - Read issues, journeys, gates and evidence.
 - File, comment on and label issues the person asked about, and set assignees on them with `direct_issue_update`.
-- Close or reopen an issue with `direct_issue_close` or `direct_issue_reopen` only when the person's own journey delivered it or it is a verified duplicate or obsolete; comment the reason first.
+- Close or reopen an issue with `direct_issue_close` or `direct_issue_reopen` only when the person's own journey delivered it and Direct shows it published or exempted and verified or waived, or it is a verified duplicate or obsolete; comment the reason first. A merged pull request with the issue still open is expected.
 - Put a question in the person's Direct Inbox with `direct_question_ask` when it must outlive the conversation.
 - Answer a waiting question (`direct_question_answer`) or supply a gate explanation (`direct_gate_explain`), only with the answer or reason the person gave, because both are recorded as the person's own. A submitted explanation is not a pass; read `direct_gate_latest` for the outcome.
 - Ask Direct to start governed work with `direct_journey_start`, only when the person asks for that. When the request exceeds what the person may admit, nothing starts and the tool returns a link for an eligible person to approve.
