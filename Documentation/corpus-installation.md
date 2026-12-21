@@ -44,6 +44,24 @@ cratis ai install --profiles cratis/engineering,cratis/chronicle/client-go --lan
 
 Arc Go libraries use `cratis/arc/go` instead of `cratis/chronicle/client-go`. Never select both for shared Go guidance.
 
+## Automatic update pull requests
+
+After each confirmed stable Cratis/AI release, the Publish workflow uses that release tag to plan corpus updates for Cratis repositories with a CLI-managed install. It reports the outcome for each repository. The default is a dry run: no branches or pull requests are changed.
+
+Consumers select delivery with `corpusUpdates.delivery` in `.cratis/ai.json`:
+
+| Value | Delivery when writes are enabled |
+| --- | --- |
+| `pull-request` (default) | Open or refresh a `no-release` pull request from `cratis/ai-corpus-update`. |
+| `release-candidate` | Prepare the update branch and comment on an open release-train pull request so its owner can fold the update in. If no train is open, wait for one. |
+| `off` | Skip this repository. |
+
+If an update stops on an edited managed file, review it locally with `cratis ai status` and `cratis ai update --dry-run`. Only use `cratis ai update --force` after reviewing what it would overwrite.
+
+Before the first run, install the Cratis Automation GitHub App on the consumer repositories with Contents and Pull requests read/write and Metadata read. In Cratis/AI, create the `ai-corpus-updates` environment, allow deployments only from the `main` branch, and set the `CRATIS_AUTOMATION_APP_ID` variable and `AUTOMATION_APP_PRIVATE_KEY` secret there. Do not make the App key available at repository or organization scope to Cratis/AI. The release job runs only when the Cratis/AI repository variable `AI_CORPUS_UPDATES_ENABLED` is `true`; set it after the App and environment are in place, and every later release then runs a dry run.
+
+Review a dry-run summary before enabling writes. For a canary or retry, run **Update Cratis AI Corpus Consumers** from `main`, supply `ai-version` without the `v` prefix, and set `repositories` to a small comma-separated list of repository names such as `Workflows,Fundamentals`. Leave `apply` off to preview, then enable it for the canary. After reviewing that result, set the Cratis/AI repository variable `AI_CORPUS_UPDATES_APPLY` to `true` to enable writes on future releases. Leave `AI_CORPUS_UPDATES_CLOSE_SUPERSEDED` unset unless the automation should close proven superseded manual pull requests; this separate setting only takes effect when applying updates.
+
 ## Install for one harness
 
 Claude Code, Codex, GitHub Copilot and Cursor can install the corpus as a plugin from the marketplace manifests in this repository. A plugin exposes every skill; it does not apply a profile.

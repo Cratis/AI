@@ -1,0 +1,87 @@
+# Copyright (c) Cratis. All rights reserved.
+# Licensed under the MIT license. See LICENSE file in the project root for full license information.
+
+name: Update Cratis AI Corpus Consumers
+
+on:
+  workflow_dispatch:
+    inputs:
+      ai-version:
+        description: Exact stable Cratis/AI release version, without the v prefix.
+        type: string
+        required: true
+      apply:
+        description: Write to consumer repositories instead of reporting the planned changes.
+        type: boolean
+        default: false
+      repositories:
+        description: Optional comma-separated list of exact Cratis repository names (without owner).
+        type: string
+        default: ''
+      close-superseded:
+        description: Allow closing proven superseded manual corpus PRs after delivery.
+        type: boolean
+        default: false
+      cli-version:
+        description: Exact stable Cratis.Cli tool version.
+        type: string
+        default: '3.185.1'
+
+permissions: {}
+
+jobs:
+  resolve-release:
+    name: Resolve the stable release tag
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      sha: ${{ steps.resolve.outputs.sha }}
+    steps:
+      - name: Get the commit for the exact tag
+        id: resolve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AI_VERSION: ${{ inputs.ai-version }}
+        run: |
+          stable='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
+          if [[ ! "$AI_VERSION" =~ $stable ]]; then
+            echo 'Expected a stable AI version (major.minor.patch, without v).' >&2
+            exit 1
+          fi
+
+          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$AI_VERSION" --jq '.object | [.type, .sha] | @tsv')
+          while true; do
+            read -r kind sha <<< "$object"
+            if [[ ! "$sha" =~ ^[a-fA-F0-9]{40}$ ]]; then
+              echo 'The AI tag did not return a full Git object SHA.' >&2
+              exit 1
+            fi
+            case "$kind" in
+              commit) break ;;
+              tag) object=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq '.object | [.type, .sha] | @tsv') ;;
+              *) echo 'The AI tag must point to a commit.' >&2; exit 1 ;;
+            esac
+          done
+          printf 'sha=%s\n' "$sha" >> "$GITHUB_OUTPUT"
+
+  update-consumers:
+    name: Update Cratis AI corpus consumers
+    if: github.ref == 'refs/heads/main'
+    needs: resolve-release
+    permissions:
+      contents: read
+    uses: Cratis/Workflows/.github/workflows/update-ai-corpus-consumers.yml@c6dca5a158f84c342ae5e63f5b4b81dcc09ecc67 # main on 2026-12-21
+    # Pass only the App key; the callee reads it from the ai-corpus-updates environment.
+    secrets:
+      AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}
+    with:
+      ai-version: ${{ inputs.ai-version }}
+      ai-sha: ${{ needs.resolve-release.outputs.sha }}
+      apply: ${{ inputs.apply }}
+      repositories: ${{ inputs.repositories }}
+      close-superseded: ${{ inputs.close-superseded }}
+      cli-version: ${{ inputs.cli-version }}

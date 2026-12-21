@@ -249,6 +249,152 @@ for (const status of [0, 1, 4]) {
     });
 }
 
+const manualUpdate = parse(readFileSync(new URL('../../.github/workflows/update-ai-corpus-consumers.yml', import.meta.url), 'utf8'));
+const reusableUpdate = 'Cratis/Workflows/.github/workflows/update-ai-corpus-consumers.yml@c6dca5a158f84c342ae5e63f5b4b81dcc09ecc67';
+const automaticConsumerUpdate = workflow.jobs['update-consumers'];
+const manualConsumerUpdate = manualUpdate.jobs['update-consumers'];
+const resolveRelease = manualUpdate.jobs['resolve-release'];
+
+for (const [trigger, job] of [['release', automaticConsumerUpdate], ['dispatch', manualConsumerUpdate]] as const) {
+    test(`should call the shared corpus updater with a read-only token on ${trigger}`, () => {
+        assert.equal(job.uses, reusableUpdate);
+        assert.deepEqual(job.permissions, { contents: 'read' });
+        assert.deepEqual(job.secrets, { AUTOMATION_APP_PRIVATE_KEY: '${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}' });
+    });
+}
+
+test('should update consumers only after a confirmed stable release shipped on main', () => {
+    assert.deepEqual(new Set(automaticConsumerUpdate.needs), new Set(['release', 'release-confirmed', 'verify-published']));
+    assert.ok(!workflow.jobs['verify-published'].needs.includes('update-consumers'));
+
+    const main = 'refs/heads/main';
+    for (const [event, ref, publish, prerelease, expected, enabled = 'true'] of [
+        ['push', main, 'true', 'false', true],
+        ['push', main, 'true', 'false', false, ''],
+        ['push', main, 'true', 'false', false, 'false'],
+        ['workflow_dispatch', main, 'true', 'false', true],
+        ['pull_request', main, 'true', 'false', false],
+        ['pull_request_target', main, 'true', 'false', false],
+        ['push', 'refs/heads/other', 'true', 'false', false],
+        ['workflow_dispatch', 'refs/heads/other', 'true', 'false', false],
+        ['push', main, 'false', 'false', false],
+        ['push', main, 'true', 'true', false],
+        ['push', main, 'true', '', false],
+    ] as const) {
+        const allowed = runInNewContext(automaticConsumerUpdate.if, {
+            github: { ref, event_name: event }, needs: { release: { outputs: { publish, prerelease } } },
+            vars: { AI_CORPUS_UPDATES_ENABLED: enabled },
+        }, { timeout: 100 });
+        assert.equal(allowed, expected, `${event}, ${ref}, publish=${publish}, prerelease=${prerelease}, enabled=${enabled}`);
+    }
+
+    assert.deepEqual(automaticConsumerUpdate.with, {
+        'ai-version': '${{ needs.release.outputs.version }}',
+        'ai-sha': '${{ github.sha }}',
+        apply: "${{ vars.AI_CORPUS_UPDATES_APPLY == 'true' }}",
+        'close-superseded': "${{ vars.AI_CORPUS_UPDATES_CLOSE_SUPERSEDED == 'true' }}",
+    });
+});
+
+test('should allow a manual dry run on main without enabling writes or closing PRs by default', () => {
+    assert.deepEqual(Object.keys(manualUpdate.on), ['workflow_dispatch']);
+    for (const job of [resolveRelease, manualConsumerUpdate]) {
+        assert.equal(job.if, "github.ref == 'refs/heads/main'");
+    }
+    const { inputs } = manualUpdate.on.workflow_dispatch;
+    assert.equal(inputs['ai-version'].required, true);
+    assert.equal(inputs['ai-version'].type, 'string');
+    for (const input of ['apply', 'close-superseded']) {
+        assert.equal(inputs[input].type, 'boolean');
+        assert.equal(inputs[input].default, false);
+    }
+    assert.equal(inputs.repositories.default, '');
+    assert.ok(!inputs['cli-version'].required);
+    assert.deepEqual(resolveRelease.permissions, { contents: 'read' });
+    assert.equal(resolveRelease.outputs.sha, '${{ steps.resolve.outputs.sha }}');
+    assert.equal(manualConsumerUpdate.needs, 'resolve-release');
+    assert.deepEqual(manualConsumerUpdate.with, {
+        'ai-version': '${{ inputs.ai-version }}',
+        'ai-sha': '${{ needs.resolve-release.outputs.sha }}',
+        apply: '${{ inputs.apply }}',
+        repositories: '${{ inputs.repositories }}',
+        'close-superseded': '${{ inputs.close-superseded }}',
+        'cli-version': '${{ inputs.cli-version }}',
+    });
+    for (const step of resolveRelease.steps as WorkflowStep[]) {
+        assert.doesNotMatch(step.run ?? '', /\$\{\{\s*inputs\s*[.\[]/);
+    }
+});
+
+const taggedCommit = 'a'.repeat(40);
+const annotatedTag = 'b'.repeat(40);
+
+function resolveTag(version: string, target = 'commit') {
+    const step = (resolveRelease.steps as WorkflowStep[]).find(step => step.id === 'resolve');
+    assert.ok(step?.run);
+    assert.equal(step.env?.AI_VERSION, '${{ inputs.ai-version }}');
+    const gh = `gh() {
+  printf '%s\\n' "$2" >&2
+  if [[ "$1" != api ]]; then return 2; fi
+  case "$2" in
+    repos/Cratis/AI/git/ref/tags/v1.2.3)
+      case "$TARGET" in
+        commit) printf 'commit\\t%s\\n' "$TAGGED_COMMIT" ;;
+        tag) printf 'tag\\t%s\\n' "$ANNOTATED_TAG" ;;
+        blob) printf 'blob\\t%s\\n' "$TAGGED_COMMIT" ;;
+        invalid-sha) printf 'commit\\t1234567\\n' ;;
+        missing) return 1 ;;
+      esac ;;
+    "repos/Cratis/AI/git/tags/$ANNOTATED_TAG") printf 'commit\\t%s\\n' "$TAGGED_COMMIT" ;;
+    *) return 2 ;;
+  esac
+}`;
+    const directory = mkdtempSync(join(tmpdir(), 'resolve-ai-tag-'));
+    const output = join(directory, 'output');
+    try {
+        writeFileSync(output, '');
+        const result = spawnSync('bash', ['--noprofile', '--norc', '-e', '-o', 'pipefail'], {
+            input: `${gh}\n${step.run}`,
+            env: {
+                PATH: process.env.PATH, AI_VERSION: version, GITHUB_REPOSITORY: 'Cratis/AI', GITHUB_OUTPUT: output,
+                TARGET: target, TAGGED_COMMIT: taggedCommit, ANNOTATED_TAG: annotatedTag,
+            },
+            encoding: 'utf8',
+            timeout: 5_000,
+        });
+        assert.ifError(result.error);
+        return { status: result.status, stderr: result.stderr, output: readFileSync(output, 'utf8').trim() };
+    } finally {
+        rmSync(directory, { recursive: true, force: true });
+    }
+}
+
+test('should resolve the commit of either a lightweight or an annotated stable tag', () => {
+    for (const target of ['commit', 'tag']) {
+        const result = resolveTag('1.2.3', target);
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.output, `sha=${taggedCommit}`);
+    }
+});
+
+test('should refuse invalid or prerelease versions before querying for a tag', () => {
+    for (const version of ['1.2.3-rc.1', 'v1.2.3', '01.2.3', '1.2', '1.2.3; echo injected', '']) {
+        const result = resolveTag(version);
+        assert.equal(result.status, 1, version);
+        assert.equal(result.output, '');
+        assert.doesNotMatch(result.stderr, /^repos\//m);
+    }
+});
+
+test('should refuse a missing tag or a tag without a valid commit SHA', () => {
+    for (const target of ['missing', 'blob', 'invalid-sha']) {
+        const result = resolveTag('1.2.3', target);
+        assert.equal(result.status, 1, target);
+        assert.equal(result.output, '');
+        assert.match(result.stderr, /^repos\/Cratis\/AI\/git\/ref\/tags\/v1\.2\.3$/m);
+    }
+});
+
 const harnessArch = workflow.jobs['publish-agent-harnesses-arch'];
 const harnessMerge = workflow.jobs['publish-agent-harnesses'];
 const mergeStep = harnessMerge.steps.find((step: { name?: string }) => step.name === 'Publish and verify multi-architecture manifests');
