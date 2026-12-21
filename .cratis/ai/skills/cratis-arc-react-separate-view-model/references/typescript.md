@@ -339,7 +339,7 @@ export class RoomPanelViewModel implements IHandleProps<RoomPanelProps>, IPropsC
 }
 ```
 
-Use one mechanism per need: `@props` for values fixed at mount, `handleProps` to mirror changing props, `propsChanged` when the previous value matters. `handleProps` compares by deep equality: an inline callback prop counts as a change on every render, while a new `Date` never does (it has no enumerable keys); `propsChanged` compares each value by identity and catches both.
+Use one mechanism per need: `@props` for values fixed at mount, `handleProps` to mirror changing props, `propsChanged` when the previous value matters. `handleProps` compares by deep equality: an inline callback prop counts as a change on every render, while a new `Date` counts only when its time differs; `propsChanged` compares each value by identity and catches both.
 
 ## Route and query parameters
 
