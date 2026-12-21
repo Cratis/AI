@@ -144,13 +144,9 @@ Pass with `--stage-setting` (or as `Stage__…` environment variables on a direc
 - `BodyWorker:MemoryLimitMegabytes` (32–4096) - limit worker memory.
 - `BodyWorker:CompileTimeoutSeconds` (5–600) - limit compilation.
 - `BodyWorker:ProfileVersion` (`3` or `4`) - target a scaffold profile.
-- `Invocations:AllowVolatileOnce=true` - let `once` abilities run; the in-memory invocation ledger otherwise
-  refuses them. `Invocations:Systems:<System>:MaxConcurrent|RequestsPerSecond|MaxAttempts` limit one system.
-- `Development=false` - turn off the sandbox's development surfaces (anonymous user and tenant discovery,
-  modeled users).
-- `Cratis__Arc__Introspection__RequireAuthentication=true` - keep development on but require an authenticated caller for
-  discovery (add `Cratis__Arc__Introspection__Roles` for a role). Not a Stage key: `--stage-setting` prefixes every key
-  with `Stage__`, so set this as a container environment variable (`-e`), never through `--stage-setting`.
+- `Invocations:AllowVolatileOnce=true` - allow `once` abilities on the in-memory ledger. `Invocations:Systems:<System>:MaxConcurrent|RequestsPerSecond|MaxAttempts` limit one system.
+- `Development=false` - no anonymous discovery or modeled users. For signed-in discovery in development:
+  `-e Cratis__Arc__Introspection__RequireAuthentication=true` (`--stage-setting` adds `Stage__`).
 
 ### Session HTTP surface
 

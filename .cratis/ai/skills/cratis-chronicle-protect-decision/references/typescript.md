@@ -86,7 +86,7 @@ The callback also receives `events` and `options`; `readTail` accepts optional s
 
 ## Decision reads
 
-From `@cratis/chronicle` v6.98.0, `store.decisionReads` folds a projection into a guard and appends against it. `admit(Model)` checks the local definition: a single flat event-log projection keyed by event source ID, with a closed set of event types and a string or GUID key. A reducer-produced read model, a join, children, an open-ended event set or an invalid key is refused with `DecisionReadRefused`; read its `reason` (`DecisionReadRefusalReason`).
+`store.decisionReads` folds a projection into a guard and appends against it. `admit(Model)` checks the local definition: a single flat event-log projection keyed by event source ID, with a closed set of event types and a string or GUID key. A reducer-produced read model, a join, children, an open-ended event set or an invalid key is refused with `DecisionReadRefused`; read its `reason` (`DecisionReadRefusalReason`).
 
 - `getDetached(Model, key)` folds a fresh read and enrolls nothing; pass it to `appendMany(eventLog, events, [read])`. A protected read can be absent (`exists === false`).
 - Inside a unit of work, `get(Model, key)` folds and enrolls the read. Commit validates every enrolled read, in the same batch as buffered event-log appends, or alone when the unit has no events. A stale guard leaves `unitOfWork.isSuccess` false; `unitOfWork.getDecisionConflicts?.()` (or `getConflicts(result, reads)` for `appendMany`) names the model and key to read again.
