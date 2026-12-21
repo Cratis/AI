@@ -57,7 +57,7 @@ public class InvoiceListProjection : IProjectionFor<InvoiceListItem> { /* ... */
 public record InvoiceListItem(InvoiceId Id, decimal Amount);
 ```
 
-- `[EventType(id, generation)]`: generation defaults to the first; change it only for contract evolution (`cratis-chronicle-evolve-event`). `[Tombstone]` marks a deletion event, not a retired ID.
+- `[EventType(id, generation)]`: generation defaults to the first; change it only for contract evolution (`cratis-chronicle-evolve-event`). `[Tombstone]` is obsolete and has no effect; mark a closing event type with `[ClosesStream]` instead.
 - `[Reactor(id, eventSequence)]` selects a sequence; `[EventSequence]` or `[EventLog]` on the reactor overrides the sequence argument. A reactor-level `[EventStore]` instead selects the foreign store's inbox or the connected store's event log. Do not combine it with explicit sequence settings. Changing sequence changes progress and `ReactorDelivery.Id` used for receipts. Keep store and namespace stable too.
 - `[Reactor(id, effectEpoch: ...)]` (also with `eventSequence`) starts a new returned-event idempotency key space without changing `ReactorDelivery.Id`. Keep the epoch for retries/replays; increase only to deliberately allow new output for the same historical input. External effects still need their own duplicate protection.
 - `[OnceOnly]` on a reactor prevents replay; on a handler it skips only that handler during replay. Neither prevents initial catch-up after an ID change.
