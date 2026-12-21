@@ -106,7 +106,7 @@ The proxy ships pages for provider selection, tenant selection and errors. To re
 | `403.html` | The application's identity verdict refused the person. |
 | `no-organization.html` | A signed-in person belongs to no tenant. |
 | `tenant-not-found.html` | Tenant verification did not confirm the tenant. |
-| `service-unavailable.html` | The tenants endpoint could not answer. |
+| `service-unavailable.html` | A `Required` service or the tenants endpoint could not answer. |
 
 ## Telemetry
 
