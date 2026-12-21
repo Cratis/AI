@@ -32,7 +32,7 @@ environment-variable form use `__` for `:`.
 | `Secrets:Path` | folder | any key | One file per setting, named like the key with `__` for `:`; trailing newline removed; names starting `.` skipped. |
 | `Secrets:SigningKeyFile` | file path | `Ante:Invitations:Token:PrivateKeyPem` | PEM RSA private key, at least 2048 bits. |
 | `Secrets:VerificationKeyFile` | file path | `Ante:Invitations:Token:PublicKeyPem` | Optional extra trusted public key. |
-| `Development:Enabled` | bool | none | Generate or reuse a local signing key. Rejected with a production-like environment name (`Production`, `Prod`, `Live`, `Staging`, `Stage`, `Preprod`), in Kubernetes or with a non-loopback public URL. |
+| `Development:Enabled` | bool | none | Generate or reuse a local signing key. Rejected with a production-like environment name (`Production`, `Prod`, `Live`, `Staging`, `Stage`, `Preprod`), in Kubernetes or with a non-local `PublicBaseUrl` or `ApplicationUrl`. |
 | `Development:DataPath` | folder | none | Location of the local signing key; mount it if the key must persist across restarts. |
 
 The same instance still needs `Cratis:Chronicle:ConnectionString` and `Cratis:MongoDB`, normally

@@ -37,7 +37,7 @@ Names such as the `invitation` kind, `inviter.name` and `Ledger` are illustrativ
 
 1. **Send is a gate.** Sending checks the recipient address and renders the email at once, with the templates and images on disk at that moment. An unknown kind, a missing manifest or template, an undeclared value, a missing or blank required value, a refused placeholder, a missing or unsupported image, invalid language syntax, an unsupported selected culture or an invalid address fails the call, and nothing is queued.
 2. **Queued, not sent.** On success Herald appends `EmailQueued` against the event source the email is about and returns a new email id. It does not wait for the mail server. Every successful send queues a new email; Herald cannot guarantee exactly-once enqueue.
-3. **Background delivery.** Each poll discovers candidates from the materialized `QueuedEmail` sink, which can lag or be rebuilding. For each candidate, the worker checks the event log by event source and email id; it skips missing, settled or not-yet-due mail. It renders due mail again from current files before handing it to the transport. A failed round is logged and the worker polls again.
+3. **Background delivery.** Each poll discovers candidates from the materialized `QueuedEmail` sink, which can lag or be rebuilding. For each candidate, the worker checks the event log by event source and email id; it skips missing, settled, not-yet-due or already-taken mail. It renders due mail again from current files before handing it to the transport. A failed round is logged and the worker polls again.
 4. **Outcomes, all against the same event source:**
    - accepted by the server → `EmailSent`;
    - server unreachable, sign-in refused or timed out → `EmailAttemptFailed` with the next attempt time; the wait starts at the initial delay and doubles up to the maximum delay. A refused sign-in is retried because the configuration can be fixed while the email waits;
@@ -140,7 +140,7 @@ Use the project's reference for the exact form of each item.
 **Off-path operations** (see Manual delivery and Lower-level helpers in your language reference)
 
 - Deliver due — run one worker pass in a controlled spec or host; returns the candidate count, not the number sent.
-- Deliver one — check and attempt one email by its store, event source and id without sink lookup; does not override due time or settled state. Do not run concurrently with another worker.
+- Deliver one — check and attempt one email by its store, event source and id without sink lookup; does not override due time or settled state. A concurrent worker cannot take the same attempt.
 - Retry delay calculation — get the capped wait after a failed attempt for a spec or diagnostic.
 - Resolved store name — use the registered resolver to scope diagnostics.
 - Client-options resolver — use only outside the host’s registration, where the settings supply the store.
