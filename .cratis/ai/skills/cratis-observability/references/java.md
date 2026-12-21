@@ -124,7 +124,7 @@ cratis:
 - The span name is the contextual name, for example `execute com.example.orders.RegisterOrder` or `perform <query name>`. A subscription observation lasts for the subscription's lifetime, and each pushed result is its own emission.
 - Only `error` and thrown failures mark the observation as failed; `invalid`, `unauthorized` and `not_ready` do not. A Chronicle constraint or concurrency violation in a command surfaces as `invalid`, and an append error as `error`.
 - With Micrometer's default meter handler, each observation becomes a timer named after it (`arc.command`, …) with the tags above and an `error` tag. Count rejections and errors per command from that timer's count by `arc.outcome`.
-- The tag keys are constants in `ArcObservationTags` (`OPERATION`, `ARTIFACT`, `QUERY`, `OUTCOME`, `CORRELATION_ID`). Arc never records command values, query arguments, tenant, user, claims, headers or cookies.
+- The tag keys are constants in `ArcObservationTags` (`OPERATION`, `ARTIFACT`, `QUERY`, `OUTCOME`, `CORRELATION_ID`). Arc's observations never record command values, query arguments, tenant, user, claims, headers or cookies. With OpenTelemetry on the classpath, `ArcObservabilityAutoConfiguration` also registers `OpenTelemetryAuditTelemetry`, which tags the current span of every admitted request with `cratis.tenant`, `cratis.rehearsal` and `cratis.selection.elevated`, and adds a `cratis.audit` span event per audited action, so the tenant does reach spans.
 
 ## Correlation
 
