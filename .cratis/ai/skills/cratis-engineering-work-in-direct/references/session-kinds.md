@@ -58,4 +58,4 @@ A person works with a client they signed in to Direct from a browser.
 
 - Claim work. `direct_work_claim`, `direct_work_heartbeat`, `direct_work_release` and `direct_work_report` need a one-time proof or a live claim, which signing in does not provide. Seeing them listed is not an offer of work.
 - Deliver. The default for an implementation request is to hand the work to Direct: start the journey, or tell the person to start it in Direct. Make local edits only when the person explicitly wants them made in this session; then commit locally and hand the branch to the person without fetching, pushing or opening a pull request.
-- Assign, edit, close or reopen an issue. Direct offers no tool for these: skip the GitHub self-assignment step and ask the person when one is needed.
+- Assign, edit, close or reopen an issue. These stay the person's even though tools exist: skip the GitHub self-assignment step and ask the person when one is needed.

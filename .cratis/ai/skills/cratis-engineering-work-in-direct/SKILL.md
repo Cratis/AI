@@ -56,7 +56,7 @@ Stop and tell the person what was done, what remains and who must do it, when:
 - **A call is refused as forbidden or not found.** Direct answers the same for missing, hidden and other-organization items; report the call and do not probe.
 - **The step is a person's:** approving a start or a gate, assigning, editing or reopening an issue, fetching or pushing outside a worker.
 - **The step is Direct's:** pushing a worker's branch, the pull request, releasing, closing the issue. Wait; do not do it for Direct.
-- **The pull request merged and the issue is open.** That is expected until its changes are published or exempted and it is verified or waived. No `direct` tool records either: give the person the evidence (what was observed, on which published version) to record under Verify issue in the journey's Release section. Waiving is their choice alone.
+- **The pull request merged and the issue is open.** That is expected until its changes are published or exempted and it is verified or waived. Only a person records verification or waiver (`direct_release_record`/`_exempt` cover release): give the person the evidence (what was observed, on which published version) to record under Verify issue in the journey's Release section. Waiving is their choice alone.
 - **The claim is lost** in a registered session. Stop working; authority does not come back.
 
 ## Done when
