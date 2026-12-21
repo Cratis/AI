@@ -41,8 +41,9 @@ switch user or tenant; it selects rehearsals only.
   exceptions) or turn an audience or slice on or off and let the UI follow.
 - **Diagnose live queries** with `cratis-arc-diagnose-live-query`, not an empty Lens
   diagnostics panel (see Query Diagnostics).
-- **Use the application's own client** for a query with query-string arguments, paging or sorting. Lens sends none of these;
-  see `cratis-arc-invoke-command`.
+- **Use the application's own client** for a query with query-string
+  arguments, paging or sorting. Lens sends none of these; see
+  `cratis-arc-invoke-command`.
 - **Use specs, not Lens,** to prove an authorization, tenancy or availability rule.
   Lens shows you one manual run and is not evidence that a rule holds.
 - **In a Stage sandbox**, Stage's own **Acting as** picker switches users without an
