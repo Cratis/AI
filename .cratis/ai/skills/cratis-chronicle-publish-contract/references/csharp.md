@@ -80,7 +80,7 @@ public class TrackClearance(ITracking tracking) : IReactor
 }
 ```
 
-When shared types lack origin, `[EventStore("dispatch")]` on the reactor or reducer chooses the external store. For a configured reactor source use `options.ExplicitArtifacts.RegisterReactor<TrackClearance>(ReactorRegistrationOptions.FromEventStore(sourceName))`. Never combine an observer source override with an explicit sequence. Local ownership does not select the local outbox: use `[EventSequence("outbox")]` on a reactor reading it.
+When shared types lack origin, `[EventStore("dispatch")]` on the reactor or reducer chooses the external store (naming the connected store itself selects its event log). For a configured reactor source use `options.ExplicitArtifacts.RegisterReactor<TrackClearance>(ReactorRegistrationOptions.FromEventStore(sourceName))`. Never combine an observer source override with an explicit sequence. Local ownership does not select the local outbox: use `[EventSequence("outbox")]` on a reactor reading it.
 
 ```csharp
 var inbox = consumer.GetEventSequence($"{EventSequenceId.InboxPrefix}dispatch");

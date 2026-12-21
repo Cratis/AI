@@ -56,6 +56,10 @@ internal static partial class VendorErrorBody
 
             return Redact(text, redaction);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception)
         {
             // Diagnostics must not turn the vendor's HTTP failure into a second failure, including

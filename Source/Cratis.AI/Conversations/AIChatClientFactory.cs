@@ -3,6 +3,7 @@
 
 using System.ClientModel;
 using System.ClientModel.Primitives;
+using System.Net;
 using Anthropic;
 using Anthropic.Core;
 using Cratis.AI.Common;
@@ -49,6 +50,15 @@ public static class AIChatClientFactory
     // The OpenAI SDK gives up on a request after 100 seconds. A model that reasons over a large prompt - structuring a whole
     // project's brief - takes longer than that to answer a single request, and the SDK retries it three times, each timing out the same way.
     static readonly TimeSpan _networkTimeout = TimeSpan.FromMinutes(20);
+
+    // Chat clients own their HttpClient, but share the connection pool across turns.
+    static readonly SocketsHttpHandler _anthropicHandler = new()
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = DecompressionMethods.All,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+        UseCookies = false,
+    };
 
     /// <summary>
     /// Resolves which model identifier to talk to: an explicit override first, then whatever the
@@ -203,30 +213,26 @@ public static class AIChatClientFactory
         return alreadyNamesVersion ? normalized : $"{normalized}/v1";
     }
 
-    /// <summary>Builds an Anthropic Messages SDK client with the supplied checked HTTP transport when guarded.</summary>
+    /// <summary>Builds an Anthropic Messages SDK client with the transport for the current egress mode.</summary>
     /// <param name="modelId">The model to use.</param>
     /// <param name="apiKey">The provider's credential.</param>
-    /// <param name="http">The checked transport, or null to use the existing SDK behavior.</param>
+    /// <param name="http">The checked transport, or null to use the direct transport.</param>
     /// <returns>The SDK chat client.</returns>
     internal static TemperatureOmittingChatClient AnthropicSdkChat(string modelId, AIProviderApiKey apiKey, HttpClient? http = null)
     {
-        var options = http is null
-            ? new ClientOptions { ApiKey = AnthropicCredential.Normalize(apiKey).Value }
-            : new ClientOptions
-            {
-                ApiKey = AnthropicCredential.Normalize(apiKey).Value,
-                AuthToken = null,
-                BaseUrl = ClaudeCodeCompletion.VendorOrigin.GetLeftPart(UriPartial.Authority),
-                HttpClient = http
-            };
+        var options = new ClientOptions { ApiKey = AnthropicCredential.Normalize(apiKey).Value };
+        if (http is not null)
+        {
+            options.AuthToken = null;
+            options.BaseUrl = ClaudeCodeCompletion.VendorOrigin.GetLeftPart(UriPartial.Authority);
+        }
 
-        // AnthropicClient's own disposal is handed to the IChatClient wrapper AsIChatClient()
-        // returns - the caller disposes the returned client, not this one, exactly as Studio's
-        // own original code already assumed. CA2000 cannot trace ownership through the wrapping
-        // extension method, so it reads this as a leak; it is not one.
+        options.HttpClient = http ?? new HttpClient(_anthropicHandler, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
+
+        // The SDK's chat adapter does not dispose the SDK client. Delegate ownership to our wrapper.
 #pragma warning disable CA2000
         return new TemperatureOmittingChatClient(
-            new AnthropicClient(options).AsIChatClient(),
+            new OwnedAnthropicChatClient(new AnthropicClient(options)),
             modelId);
 #pragma warning restore CA2000
     }
@@ -286,4 +292,19 @@ public static class AIChatClientFactory
 #pragma warning restore OPENAI001
 
     static bool HasValue(Cratis.Concepts.ConceptAs<string>? value) => !string.IsNullOrWhiteSpace(value?.Value);
+
+    sealed class OwnedAnthropicChatClient(AnthropicClient sdk) : DelegatingChatClient(sdk.AsIChatClient())
+    {
+        protected override void Dispose(bool disposing)
+        {
+            try
+            {
+                base.Dispose(disposing);
+            }
+            finally
+            {
+                if (disposing) sdk.Dispose();
+            }
+        }
+    }
 }

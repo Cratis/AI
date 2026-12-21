@@ -146,7 +146,7 @@ public AsyncIdentityDetailsProvider<WorkspaceIdentity> identityDetails(UserProfi
 ```
 
 - `context.getClaims()` holds the principal's claims in order; the resolved tenant is appended under the configured claim type only when that exact claim is absent. With memberships for two tenants, the first `tenant_id` claim is the same whichever tenant the request selected, so never derive the tenant here. Serve tenant-specific permissions from an authorized query that reads `getTenantId()` from a `QueryContext` parameter.
-- Returning an unauthorized result yields 403 and no cache cookie. The response carries `id`, `name`, `isAuthenticated`, `isAuthorized`, `roles` and `details`.
+- Returning an unauthorized result yields 403 and no cache cookie. The response carries `id`, `name`, `isAuthenticated`, `isAuthorized`, `roles` and `details`, plus `rehearsal` and `switching` when rehearsal switching is configured.
 - KSP exports the details type from a public provider class or the declared return type of a public method in a public class, here the `@Bean` factory; it does not inspect the anonymous class body. A package-private factory or configuration class is skipped and the generated client lacks the type. When no public declaration exposes it, annotate the details record with `@ExportedType` (`io.cratis.arc.artifacts`).
 - `ARCKSP0307` fails the build when the bound details type is raw, a wildcard, `Object`, a type variable, generic, nested, package-private, not a concrete class (interface, enum or abstract), a `java.` type, or has an unsupported property graph. Declare a public top-level record or class and bind it exactly.
 

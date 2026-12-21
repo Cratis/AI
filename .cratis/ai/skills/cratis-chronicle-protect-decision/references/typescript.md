@@ -5,7 +5,7 @@
 - Read, decide and append
 - Guard more than one dependency
 - Choose a policy only for writes without explicit evidence
-- Guarded decision reads
+- Decision reads
 - Not supported in this SDK
 
 ## Read, decide and append
@@ -84,12 +84,16 @@ const options = ChronicleOptions.fromConnectionString(connectionString, {
 
 The callback also receives `events` and `options`; `readTail` accepts optional source ID, source type, stream type and stream ID in that order. Returning `undefined` disables that check; throwing aborts preparation. Explicit scopes bypass the strategy. There is no independent first-append switch.
 
-## Guarded decision reads
+## Decision reads
 
-`store.decisionReads` folds an admitted projection read model and guards a later append on the state it was read from. `admit(Type)` checks eligibility locally; an ineligible shape (reducer, join, hierarchy, event-property routing, key not the event source ID) is refused with a reason. `getDetached(Type, key)` returns a `DecisionRead` (`instance`, `exists`) with no unit of work; `get(Type, key)` enrolls the read in the current unit of work (`unit.hasEnrolledDecisionReads`). Append detached reads with `store.decisionReads.appendMany(log, events, [read])`, which returns `{ isSuccess, results, concurrencyViolations, conflicts }`; `getConflicts` maps violations to the affected model and key. A read made through another client connection, or before a reconnect, is refused. A later redaction or revision of the read events is not detected; use an explicit scope where that matters.
+`store.decisionReads` folds a projection into a guard and appends against it. `admit(Model)` checks the local definition: a single flat event-log projection keyed by event source ID, with a closed set of event types and a string or GUID key. A reducer-produced read model, a join, children, an open-ended event set or an invalid key is refused with `DecisionReadRefused`; read its `reason` (`DecisionReadRefusalReason`).
+
+- `getDetached(Model, key)` folds a fresh read and enrolls nothing; pass it to `appendMany(eventLog, events, [read])`. A protected read can be absent (`exists === false`).
+- Inside a unit of work, `get(Model, key)` folds and enrolls the read. Commit validates every enrolled read, in the same batch as buffered event-log appends, or alone when the unit has no events. A stale guard leaves `unitOfWork.isSuccess` false; `unitOfWork.getDecisionConflicts?.()` (or `getConflicts(result, reads)` for `appendMany`) names the model and key to read again.
+- An empty `appendMany` only validates the guards. Do not supply an explicit concurrency scope for an enrolled key.
+- The guard detects later appends of the model's event types for that key. It does not detect a later redaction or revision of events already folded.
 
 ## Not supported in this SDK
 
-- No dependency description, reducer fold or per-stream decision declaration. For a model that is not an admitted projection, read complete finite history with matching filters as above; do not treat a stored model or query error as decision evidence.
-- No protected validator/handler injection. Take the read in the command owner and carry it (or explicit predicates) all the way to the append, or send the intent to a service that can acquire and enforce every read.
-- No protected owner claim, immediate-append barrier, guarded empty completion or early HTTP completion feature. An empty unit validates nothing; a batch with explicit keyed scopes needs an event. Keep completion in the command owner, before responding, or delegate both decision and commit. Do not manufacture an event just to validate.
+- No reducer fold for a decision read, and no per-stream decision declaration. For those, read complete finite history with matching filters as above; do not treat a stored model or query error as decision evidence.
+- No protected owner claim, immediate-append barrier or early HTTP completion feature. A unit with neither events nor enrolled reads validates nothing. Keep completion in the command owner, before responding, or delegate both decision and commit. Do not manufacture an event just to validate.

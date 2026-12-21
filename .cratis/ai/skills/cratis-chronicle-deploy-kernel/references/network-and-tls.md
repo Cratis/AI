@@ -92,9 +92,9 @@ connections keep the one they started with.
 - In Kubernetes, mount the whole Secret as a directory, or select keys with
   `items`. A Secret mounted with `subPath` is never updated, so the renewal
   never reaches the kernel. Allow about a minute for the kubelet to sync.
-- Kernels before 19.172.11 do not detect a renewal delivered through a
-  symbolic link, which is how a Secret volume updates; Kubernetes updates the
-  volume, but those kernels need a restart to serve it.
+- A kernel that does not detect a renewal delivered through a symbolic link,
+  which is how a Secret volume updates, needs a restart to serve it even though
+  Kubernetes updated the volume. Run the latest kernel release to avoid this.
 - Only the TLS certificate reloads. The encryption certificate never does;
   see Encryption certificate below.
 

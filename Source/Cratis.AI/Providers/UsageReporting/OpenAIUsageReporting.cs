@@ -36,7 +36,7 @@ public class OpenAIUsageReporting(IHttpClientFactory httpClientFactory, TimeProv
         using var httpClient = Egress?.CreateClient(
             new Uri("https://api.openai.com"),
             Egress.SlotFor(provider.Id.Value.ToString("D"), provider.Type, CredentialPurpose.Usage, CredentialKind.ApiKey),
-            hasCredential: !string.IsNullOrWhiteSpace(provider.UsageApiKey.Value)) ?? httpClientFactory.CreateClient();
+            hasCredential: !string.IsNullOrWhiteSpace(provider.UsageApiKey.Value)) ?? httpClientFactory.CreateClient(VendorHttpClient.Name);
 
         var usage = await ReadUsage(httpClient, provider, startTime);
         var costs = await ReadCosts(httpClient, provider, startTime);

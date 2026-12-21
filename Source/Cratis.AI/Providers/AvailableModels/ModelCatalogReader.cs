@@ -43,6 +43,9 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
     /// </summary>
     public const string HttpClientName = "Cratis.AI.ModelCatalog";
 
+    /// <summary>The name of the catalog client that does not follow redirects.</summary>
+    internal const string NoRedirectHttpClientName = HttpClientName + ".NoRedirect";
+
     static readonly TimeSpan _timeout = TimeSpan.FromSeconds(5);
 
     /// <summary>Gets the host egress authority when the package is opted in.</summary>
@@ -63,7 +66,8 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
         var display = Egress is null ? OriginOf(url) : "the configured provider";
         try
         {
-            var sendHeaders = Egress is null ? headers : headers.ToArray();
+            var sendHeaders = headers.ToArray();
+            var hasHeaders = sendHeaders.Length > 0;
             var slot = Egress is null || provider is null
                 ? null
                 : Egress.SlotFor(
@@ -72,10 +76,10 @@ public class ModelCatalogReader(IHttpClientFactory httpClientFactory, ILogger<Mo
                     CredentialPurpose.Listing,
                     provider.Type == AIProviderType.Copilot ? CredentialKind.Subscription : CredentialKind.ApiKey);
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient(HttpClientName)
+                ? httpClientFactory.CreateClient(hasHeaders ? NoRedirectHttpClientName : HttpClientName)
                 : provider is null
-                    ? Egress.CreateClient(new Uri(url), slot, hasCredential: sendHeaders.Any())
-                    : Egress.CreateClient(provider, new Uri(url), slot, hasCredential: sendHeaders.Any());
+                    ? Egress.CreateClient(new Uri(url), slot, hasCredential: hasHeaders)
+                    : Egress.CreateClient(provider, new Uri(url), slot, hasCredential: hasHeaders);
             httpClient.Timeout = _timeout;
 
             using var request = new HttpRequestMessage(HttpMethod.Get, url);

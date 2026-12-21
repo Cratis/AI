@@ -33,7 +33,7 @@ The model supplies the structure (providers, personas, invitation types, sign-up
 Performance equivalent, plus the environment. Configure the rendered application separately where
 noted below. Names in examples are illustrative.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (`.csproj` → csharp); only the project's languages are installed.
 
 ## When to use it
 
