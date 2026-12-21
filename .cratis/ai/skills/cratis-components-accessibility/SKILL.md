@@ -79,7 +79,7 @@ Read `references/<language>.md` for the project's SDK (Node server `package.json
 - **Refusal:** when a confirm is not accepted, focus returns to the confirm button, or to the title if confirm is unavailable or disabled, and a polite live region announces the provider's refusal message.
 - **Refusal feedback:** a per-dialog callback replaces the announced text, the focus target or both for one refusal; returning nothing keeps the defaults.
 - **Held keys:** the predefined confirm button ignores auto-repeated Enter and Space, so a held key cannot re-confirm after a refusal. A custom footer has no such guard.
-- **Steppers:** step headers are an ordered list of buttons, not tabs; the current header is marked as the current step and each panel is labelled by its header. In the stepper dialog, Submit appears only on a valid last step and receives focus when it appears; it has no initial-focus or refusal-feedback choice.
+- **Steppers:** step headers are an ordered list of buttons, not tabs; the current header is marked as the current step and each panel is labelled by its header. In the stepper dialog, Submit appears only on a valid last step; focus stays in the field being edited and Submit is the next Tab stop; it has no initial-focus or refusal-feedback choice.
 - **Confirmation dialog:** the standard confirmation dialog focuses the confirming button (Ok or Yes), and its X, Escape and backdrop always cancel. For a destructive action that must open on Cancel, render a dialog with initial focus cancel instead.
 - **Busy indicator dialog:** focuses its title; the spinner is a status region named by the message, or the title. The user cannot dismiss it, so always close it from code.
 
