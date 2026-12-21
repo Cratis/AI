@@ -17,4 +17,4 @@ The JVM Arc Chronicle integration adds a `Command` causation entry containing th
 
 ## Not supported in this SDK
 
-- Arc verified-caller capability installers and signed v2 nonce stores: use host credential verification or route to the capability-owning service. The platform bridge accepts only ingress-attested identity, not signed credentials.
+- Arc verified-caller capability installers: use host credential verification or route to the capability-owning service. The platform bridge accepts only ingress-attested identity; review signed v2 via `cratis.arc.forwarded-identity.v2` and its `ForwardedIdentityNonceStore` bean.

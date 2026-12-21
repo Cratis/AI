@@ -88,6 +88,7 @@ Reducer folds that serve read-model reads still use the global instance, so pref
 | --- | --- | --- |
 | `Chronicle append <event type id>` | One append | `chronicle.event_type`, `chronicle.event_source_id`, `chronicle.event_sequence_id`, `chronicle.event_store`, `chronicle.namespace` |
 | `Chronicle schedule append <event type id>` | `scheduleAppend` | `chronicle.event_type`, `chronicle.event_source_id`, `chronicle.event_sequence_id`, `chronicle.event_store`, `chronicle.namespace` |
+| `Chronicle compensate <event type id>` | `compensate` | `chronicle.event_type`, `chronicle.event_store`, `chronicle.namespace` (event source id empty) |
 | `Chronicle appendMany` | A batch, including a unit-of-work commit | `chronicle.event_sequence_id`, `chronicle.event_store`, `chronicle.namespace`, `chronicle.event_count` |
 | `Chronicle observe <event type id>` | A reactor handles one event (middlewares included) | `chronicle.observer_id`, `chronicle.event_type`, `chronicle.event_source_id`, `chronicle.event_sequence_id`, `chronicle.sequence_number`, `chronicle.is_replay` |
 | `Chronicle reduce <event type id>` | A reducer folds one event | as for observe |
