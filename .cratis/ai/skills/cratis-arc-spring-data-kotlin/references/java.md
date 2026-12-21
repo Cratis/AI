@@ -426,7 +426,7 @@ Declaring a bean of one of these types replaces the auto-configured one.
 
 `MongoChange` carries `getOperation()` (`INSERT`, `UPDATE`, `REPLACE`, `DELETE`, `INVALIDATE`), `getCollectionName()`, `getTenantId()`, `getDocumentKey()` and `getResumeToken()`.
 
-The auto-configuration wraps every `MongoDatabaseFactory` bean so rehearsal and branch reads see their read-model overlays. Wrap a factory you build yourself, such as one per tenant, with `MongoReadModelOverlays.wrap(factory)`; an unwrapped factory reads production only.
+By default the auto-configuration wraps every `MongoDatabaseFactory` bean so rehearsal and branch reads see their read-model overlays; a bean named `arcMongoReadModelOverlays` replaces that wrapping (for example with one that wraps nothing). Wrap a factory you build yourself, such as one per tenant, with `MongoReadModelOverlays.wrap(factory)`; an unwrapped factory reads production only.
 
 ## Not supported in this SDK
 

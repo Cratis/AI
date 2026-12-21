@@ -102,7 +102,7 @@ The package root exports the provider, its configuration, message and icon types
 | `cratisDarkModeSelector` | The product's own theme selector, with the matching `--cratis-*` values assigned under it. |
 | `PivotViewerOptimized` | `PivotViewer`. |
 | `CommandStepperContent` | No replacement. Use `CommandStepper` or `StepperCommandDialog`. |
-| Internal helpers of `Canvas` (`getInitials`, `reactionsExcludingUser`, `matchCandidates`, `applyMention`, `EMOJI_CATALOG`, `DEFAULT_EMOJIS`) and `Filter` (`buildFilterValues`, `buildRangeValues`, `RenderedHistogramBucket`) | No replacement. Inline the logic the application needs. |
+| Internal helpers of `Canvas` (`getInitials`, `reactionsExcludingUser`, `matchCandidates`, `activeMentionQuery`, `applyMention`, `MentionApplied`, `EMOJI_CATALOG`, `EmojiCategoryKey`, `DEFAULT_EMOJIS`, `QUICK_ROW_SIZE`) and `Filter` (`buildFilterValues`, `buildRangeValues`, `RenderedHistogramBucket`) | No replacement. Inline the logic the application needs. |
 
 ## Provider
 
