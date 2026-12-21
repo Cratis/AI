@@ -119,7 +119,7 @@ Use the production image for anything other people or systems reach. Resolve `cr
 
 ## Configuration catalog
 
-The bindable settings operators usually set, grouped by JSON object; tuning keys such as `scheduledAppends.*`, `histograms.*` and the MongoDB telemetry thresholds are in the option classes. Consult the [option index](references/kernel-options.md) for meanings and value sets before overriding one. Arrays use `[]`; named entries use `*`.
+Common settings, by JSON object; tuning keys (`scheduledAppends.*`, `histograms.*`) are in the option classes. See the [option index](references/kernel-options.md) before overriding one. Arrays use `[]`; named entries use `*`.
 
 - `Root`: `port`, `bindTimeout`, `healthCheckEndpoint`, `maxReceiveMessageSize`, `maxSendMessageSize`, `strictEventTypeSchemaEventStores`.
 - `health`: `port`, `tls`, `exclusive`.
