@@ -180,7 +180,7 @@ See [events and constraints](references/events-and-constraints.md) for names, ev
 
 ### Read models and projections
 
-Read [projections](references/projections.md) for mappings (`every`/`all`, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong or ambiguous lookups, or [projection replay](references/projection-replay.md) if replay creates, resurrects or loses rows.
+Read [projections](references/projections.md) for mapping rules (`every`/`all`, templates, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong lookups, or [projection replay](references/projection-replay.md) for replay errors.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only; never stored or queried.
@@ -199,7 +199,7 @@ Read [projections](references/projections.md) for mappings (`every`/`all`, dicti
 - `no automap` / `automap`: same-name copying off or back on.
 - `sequence <Name>`: a non-default event sequence.
 - Mappings: `target = <expr>` (or `set target to`), `set once`, `clear`, `increment`, `decrement`, `count`, `add … by`, `subtract … by`. Dictionary entries (dynamic keys, `remove`): see projections.
-- Expressions: event paths, `$eventSourceId` (as a value, not a dictionary key), `$eventContext.<member>`, `$causedBy.subject|name|userName`, literals; backtick templates are authoring-only. Arithmetic: only one `<a> * <b>` after `add`/`subtract … by`.
+- Expressions: event paths, `$eventSourceId` (value, not dictionary key), `$eventContext.<member>`, `$causedBy.subject|name|userName`, literals. Backtick templates: `set` or `set once` scalar text in `from` or `join`. Arithmetic: one `<a> * <b>` after `add`/`subtract … by`.
 
 ### Reducers, graphs and sinks
 
