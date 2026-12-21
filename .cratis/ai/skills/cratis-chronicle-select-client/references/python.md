@@ -3,10 +3,10 @@
 `cratis-chronicle` is an experimental, async-first Python client. It is not on PyPI: install it from GitHub, which also installs the generated contracts (`cratis-chronicle-contracts`) from the Chronicle repository. Installing needs network access and `git`; Python 3.10 or newer.
 
 ```shell
-python -m pip install "cratis-chronicle @ git+https://github.com/Cratis/Chronicle.Python@main"
+python -m pip install "cratis-chronicle @ git+https://github.com/Cratis/Chronicle.Python@v1.0.0"
 ```
 
-In a project that must not follow `main`, replace `main` with a reviewed release tag or commit in `pyproject.toml`. The client follows the newest kernel, so pair it with a matching kernel image.
+Pin the release tag (or a reviewed commit) in `pyproject.toml`. The capability list below describes v1.0.0; `main` already carries features that release lacks, so following `main` changes what is available. The client follows the newest kernel, so pair it with a matching kernel image.
 
 Run a disposable kernel for development; everything is lost when it stops:
 
