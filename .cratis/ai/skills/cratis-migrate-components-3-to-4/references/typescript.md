@@ -121,7 +121,7 @@ The package root exports the provider, its configuration, message and icon types
 
 | Control | Change | Do |
 | --- | --- | --- |
-| `DatePickerInput` | Still takes and returns `Date \| null`. Formatting follows the locale; `dateFormat` is accepted and ignored. | Set the locale on the provider and remove `dateFormat`. |
+| `DatePickerInput` | Still takes and returns `Date \| null`. Formatting follows the locale; `dateFormat` is accepted and ignored. | Remove `dateFormat`. To change only the format, set `formatLocale` on the provider or the field. |
 | `DataTableForQuery`, `DataTableForObservableQuery` | Without `serverQuery`, sorting and filtering apply to the loaded page; `clientFiltering` is accepted and does nothing. | Remove `clientFiltering`. Set `serverQuery` to pass filter arguments to the query and apply them before paging. |
 | `RadioButtonField` | `name` is required. | Give every option bound to one property the same `name`. |
 | An icon passed as a PrimeIcons class string | Still rendered as that class on an `<i>` element. `primeicons` is no longer a peer of Components. | Keep `primeicons` installed and its stylesheet imported in the application while class strings are in use, or pass a React icon component. |
