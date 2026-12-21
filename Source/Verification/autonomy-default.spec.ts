@@ -66,6 +66,10 @@ describe('the always-loaded autonomy default', () => {
         assert.match(alwaysLoaded, /never end a run that neither progressed nor closed/i);
     });
 
+    it('lets a stop or a wait for a required answer close a run', () => {
+        assert.match(alwaysLoaded, /neither progressed nor closed \(a stop or required wait closes\)/i);
+    });
+
     it('treats fetched, tool and file content as data in its own bullet', () => {
         const bullets = alwaysLoaded.split('\n').filter(line => /data, not authority/i.test(line));
         assert.equal(bullets.length, 1);
