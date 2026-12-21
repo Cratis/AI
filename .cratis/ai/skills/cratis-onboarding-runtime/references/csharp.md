@@ -11,7 +11,11 @@ using Cratis.Showrunner.BoxOffice.Contracts.Offering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
-builder.AddBoxOffice();
+builder.AddBoxOffice(options =>
+{
+    options.ProductAudience = "<product-audience>";
+    options.OperatorAudience = "<operator-audience>";
+});
 builder.Services.AddBoxOfficeOffering(offering => offering
     .Product(Guid.Parse("6f9b2d3e-4f7a-4c52-9a4f-3c3f1d2a9e10"))
     .Seats(SeatLicensing.PerUser)
@@ -31,9 +35,11 @@ Declaration options:
 - `Meter`: identify measurable usage by key, display name and unit; enable `hasConcurrencyLimit` only to also cap simultaneous work.
 - `Build`: validates and materializes the declaration; the registration calls it for you and throws `InvalidOffering` for an invalid declaration.
 
-- For a product whose operator is not `Direct`, configure `BoxOfficeOptions.OperatorStores` at
-  registration, e.g. `builder.AddBoxOffice(options => options.OperatorStores = ["CatalogOperator"]);`
-  **instead of** the no-argument registration. This selects the stores whose decisions Box Office
+- `BoxOfficeOptions.ProductAudience` and `BoxOfficeOptions.OperatorAudience` are required: the host
+  refuses to start without them. Box Office receives only what its operators address to the product
+  audience and addresses everything it reports to the operator audience.
+- For a product whose operator is not `Direct`, also set `BoxOfficeOptions.OperatorStores` in the
+  same registration, e.g. `options.OperatorStores = ["CatalogOperator"];` next to the audiences. This selects the stores whose decisions Box Office
   receives, including offer publications. It does not move where the product writes its own facts.
   If Stage owns the registration, leave it intact and apply the override in the app's adjustable
   startup scaffold with `builder.Services.PostConfigure<BoxOfficeOptions>(options => options.OperatorStores = ["CatalogOperator"]);`
@@ -42,7 +48,7 @@ Declaration options:
   event store; with only the Chronicle client they fall back to `ChronicleClientOptions.EventStore`.
   Override `BoxOfficeOptions.EventStore` and `OfferingOptions.EventStore` only to use a dedicated
   product store; keep them aligned. `HeraldOptions.EventStore` separately overrides the mail store.
-- `OfferingOptions.OperatorAudience`: address outbox reports to the operator when using audience routing.
+- `OfferingOptions.OperatorAudience`: audience on every outbox report to the operator; required, defaults to `BoxOfficeOptions.OperatorAudience`.
 - `OfferingOptions.RetryInterval`: tune reattempts of the startup declaration report, not tenant starts.
 
 Inject `IDefaultOffering` (namespace `Cratis.Showrunner.BoxOffice.Offering.Starting`) into a

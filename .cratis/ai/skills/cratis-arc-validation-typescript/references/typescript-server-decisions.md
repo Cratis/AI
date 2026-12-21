@@ -123,7 +123,7 @@ if (task.owner !== principal.id) return denied('Only the owner can rename a task
 - Over HTTP a 500 carries `An unexpected error occurred` instead of the
   exception text unless `exposeExceptionDetails` is set in `ArcOptions` or
   `Cratis.Arc.exposeExceptionDetails` in settings; it defaults to on only when
-  `DOTNET_ENVIRONMENT`, `ASPNETCORE_ENVIRONMENT` or `NODE_ENV` is
+  the first set of `DOTNET_ENVIRONMENT`, `ASPNETCORE_ENVIRONMENT`, `NODE_ENV` is
   `development`. In-process callers (`executeCommand`, scenarios) see the text.
 
 ## Severity filtering

@@ -67,8 +67,9 @@ and `Audience` under the token options and the separate attestation trust below:
 
 Match the host and Ante namespaces, including when the store names differ. `Ante:HostStores`
 selects distinct trusted producer stores other than Ante's own; each gets a separate inbox and
-subscription. Use multiple stores only for one trusted product. With `Ante:Audience` set, Ante
-only receives outbox events tagged for that audience. Replies address the request's `from`
+subscription. Use multiple stores only for one trusted product. `Ante:Audience` and
+`Ante:OperatorAudience` are both required; Ante refuses to start without them. Ante only
+receives outbox events tagged for `Ante:Audience`. Replies address the request's `from`
 audience, falling back to `Ante:OperatorAudience` when no `from` tag exists.
 
 Use a concrete `Ante:HostAppUrl` for join handoff: only organization creation substitutes

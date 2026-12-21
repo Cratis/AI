@@ -135,5 +135,5 @@ Options and conditions need a preceding rule on the chain.
 - `shouldHaveValidationErrors` — any finding except `validatorFailed` and `dependencyUnavailable`; `malformedRequest` satisfies it, so it does not prove a rule ran.
 - `shouldHaveValidationErrorFor` — a message containing the text; a substring match, so use it only when wording is specified.
 - `shouldHaveValidationErrorBecauseOf` — a finding with the given reason, infrastructure reasons included; use it for `malformedRequest`, `validatorFailed` or `dependencyUnavailable`.
-- `shouldHaveRuleFailure` — on any command or query result, a finding with the given reason and optional member, severity and correlation ID; infrastructure reasons never match. Pass the member and the reason your rule reports (`rule` for validator rules) so a binding failure cannot satisfy it.
+- `shouldHaveRuleFailure` — on any command or query result, a finding with the given reason and optional member, severity and correlation ID; `validatorFailed` and `dependencyUnavailable` never match. Pass the member and the reason your rule reports (`rule` for validator rules) so a binding failure cannot satisfy it.
 - `QueryScenario.for` and `perform` — run a query with its validators and assert its validation results.

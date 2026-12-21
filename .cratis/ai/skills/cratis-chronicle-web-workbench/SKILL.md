@@ -41,6 +41,7 @@ If inspection points to a write, identify the exact target and effect, preserve 
 - **Jobs** — inspect status and progress; stop or resume the selected job, or tick one or more jobs (or **Select all**) and delete them, only when managing their lifecycle. Deleting a single job is not confirmed.
 - **Recommendations** — inspect active or ignored suggestions; perform an approved action, ignore a suggestion or unignore it to restore visibility.
 - **Read Models** — query occurrences and use historical views to compare state over time.
+- **Branches** — list rehearsals and branches (kind, origin, fork point, lease, status) and browse the events or read models of an active, expiring or expired one. Read-only.
 - **Identities** — inspect recorded identities when investigating attribution.
 - **Seed Data** — inspect namespace-specific entries; use the store view for global entries.
 
