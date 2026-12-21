@@ -137,10 +137,10 @@ The append wait and SDK observer waits below accept a `timeout`; the default is 
 
 | Wait | Use |
 | --- | --- |
-| `await handler.WaitTillActive()` / `WaitTillActiveAndGetState()` | A projection, reducer or reactor handler is active, before the act |
+| `await handler.WaitTillActive()` | A projection, reducer or reactor handler is active, before the act; reducer and reactor handlers also have `WaitTillActiveAndGetState()` |
 | `await handler.WaitTillSubscribed()` | The handler is subscribed |
 | `await handler.WaitTillReachesEventSequenceNumber(number)` | The handler has processed up to that position |
-| `await handler.WaitForState(runningState)` / `WaitForStateAndGetState(runningState)` | The observer reaches that `ObserverRunningState` |
+| `await handler.WaitForState(runningState)` | The observer reaches that `ObserverRunningState`; reducer and reactor handlers also have `WaitForStateAndGetState(runningState)` |
 | `await handler.WaitForThereToBeFailedPartitions()` | A failure is the expected outcome; returns the failed partitions |
 | `await EventStore.Reactors.WaitForHandlerById(reactorId)` | A reactor declared without a class is registered |
 | `await EventStore.WaitForRegistration()` | The client's artifacts are registered with the kernel |
