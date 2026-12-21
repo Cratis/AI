@@ -37,14 +37,14 @@ Names such as the `invitation` kind, `inviter.name` and `Ledger` are illustrativ
 
 1. **Send is a gate.** Sending checks the recipient address and renders the email at once, with the templates and images on disk at that moment. An unknown kind, a missing manifest or template, an undeclared value, a missing or blank required value, a refused placeholder, a missing or unsupported image, invalid language syntax, an unsupported selected culture or an invalid address fails the call, and nothing is queued.
 2. **Queued, not sent.** On success Herald appends `EmailQueued` against the event source the email is about and returns a new email id. It does not wait for the mail server. Every successful send queues a new email; Herald cannot guarantee exactly-once enqueue.
-3. **Background delivery.** Each poll discovers candidates from the materialized `QueuedEmail` sink, which can lag or be rebuilding. For each candidate, the worker checks the event log by event source and email id; it skips missing, settled, not-yet-due or already-taken mail. It renders due mail again from current files before handing it to the transport. A failed round is logged and the worker polls again.
+3. **Background delivery.** Each poll discovers candidates from the materialized `QueuedEmail` sink, which can lag or be rebuilding. For each candidate, the worker checks the event log by event source and email id; it skips missing, settled, not-yet-due or mail whose attempt is already taken. It renders due mail again from current files before handing it to the transport. A failed round is logged and the worker polls again.
 4. **Outcomes, all against the same event source:**
    - accepted by the server → `EmailSent`;
    - server unreachable, sign-in refused or timed out → `EmailAttemptFailed` with the next attempt time; the wait starts at the initial delay and doubles up to the maximum delay. A refused sign-in is retried because the configuration can be fixed while the email waits;
    - sender, recipient or message refused for good (an SMTP 550–554 reply) → `EmailFailed` at once;
    - last allowed attempt failed → `EmailFailed` with the number of attempts;
    - the renderer reports `EmailCannotBeRendered` during delivery → `EmailFailed` with the attempts made so far (zero if the transport was never called).
-5. **Delivery can repeat.** Every instance that registers Herald runs the worker. Before handing an email to the transport an instance records `EmailAttemptStarted` for that attempt, and only one instance can, so several instances send each email once. If the instance stops before recording an outcome, the email is delivered again as the next attempt after the attempt timeout, so the recipient may rarely get it twice.
+5. **Delivery can repeat.** Every instance that registers Herald runs the worker. Before handing an email to the transport an instance records `EmailAttemptStarted` for that attempt, and only one instance can take each attempt, so concurrent instances do not run the same attempt. Delivery is at-least-once, not exactly-once: a send can succeed and the `EmailSent` recording fail, or an attempt can time out and be retried after the attempt timeout, so the recipient can get the same email more than once.
 6. **One store, one namespace.** Herald uses the configured event store override if set; otherwise it uses the application’s store, falling back to Chronicle’s client configuration. It uses the configured namespace regardless of the tenant that triggered the send. Read from that resolved store and namespace together, even when the namespace is the default.
 
 ## Default path
@@ -140,7 +140,7 @@ Use the project's reference for the exact form of each item.
 **Off-path operations** (see Manual delivery and Lower-level helpers in your language reference)
 
 - Deliver due — run one worker pass in a controlled spec or host; returns the candidate count, not the number sent.
-- Deliver one — check and attempt one email by its store, event source and id without sink lookup; does not override due time or settled state. A concurrent worker cannot take the same attempt.
+- Deliver one — check and attempt one email by its store, event source and id without sink lookup; does not override due time or settled state. A concurrent worker cannot take the same attempt, but delivery stays at-least-once.
 - Retry delay calculation — get the capped wait after a failed attempt for a spec or diagnostic.
 - Resolved store name — use the registered resolver to scope diagnostics.
 - Client-options resolver — use only outside the host’s registration, where the settings supply the store.

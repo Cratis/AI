@@ -90,7 +90,7 @@ Other direct settings below are relative to `Ante:`:
 - `Organization:ReservedNames`: prevent registration of names set aside by the product.
 - `DefaultLocale`: choose the lobby's fallback locale.
 - `SupportedLocales`: constrain the locales visitors can select.
-- `PathBase`: serve the lobby under a path beside an application on the same host, such as `/lobby`; point AuthProxy's `Invite:Lobby:Frontend:BaseUrl` and `Invite:Lobby:Registration:BaseUrl` under it. Branding paths are within the lobby. Keep `/_invite`, `/.well-known/ante` and health probes at the root; an overlapping path fails startup. With a path base Ante strips forwarded identity from requests outside it, which is what makes `Cratis:Arc:TrustForwardedIdentityHeaders=true` safe.
+- `PathBase`: serve the lobby under a path beside an application on the same host, such as `/lobby`; point AuthProxy's `Invite:Lobby:Frontend:BaseUrl` and `Invite:Lobby:Registration:BaseUrl` under it. Branding paths are within the lobby. Keep `/_invite`, `/.well-known/ante` and health probes at the root; an overlapping path fails startup. With a path base Ante strips forwarded identity (`x-ms-client-principal*`) only from requests outside it, such as `/_invite` and `/.well-known/ante`; requests under it keep those headers. Set `Cratis:Arc:TrustForwardedIdentityHeaders=true` only when the lobby path is reachable solely through the authenticating proxy, which strips client-supplied identity headers and forwards the signed-in identity; never expose Ante's port or the lobby path directly.
 - `LogoUrl`: replace the lobby wordmark with an image.
 - `CustomCssUrl`: style the lobby with a same-origin HTTP(S) or cross-origin HTTPS stylesheet.
 - `PageTitle`: set the browser tab title before the lobby loads.
