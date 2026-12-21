@@ -241,11 +241,11 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Tenant id**: value sent in the selection header.
 - **Tenant name**: label for selecting a fixture.
 - **Description**: annotate what the fixture is for.
-- **Tenant image**: upload or remove an image to distinguish fixtures.
+- **Tenant image**: an image to distinguish fixtures.
 
 ### Settings: Headers
 
-- **Additional headers**: sent with user and tenant headers; popup calls send them to the page origin only, without redirects. `GET /.cratis/context` headers are tagged **Arc**; edit to override, reset to restore.
+- **Additional headers**: sent with user and tenant headers; popup calls: page origin only, no redirects. `GET /.cratis/context` headers are tagged **Arc**; edit to override, reset to restore.
 - **Add header**: a name and a value with variables such as `{user.id}`, `{user.claims.<type>}` or `{tenant.id}`; unfillable headers are left out.
 
 ### Commands
@@ -284,7 +284,7 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
   - **Off** anywhere above a path wins.
   - Otherwise the nearest **On** at or above the path applies.
   - The tree shows where an inherited state comes from.
-- **Slice parts**: hover over the count to see part kinds and full names.
+- **Slice parts**: hover the count for part kinds and names.
 - **Apply**: every change sends the complete override set, which replaces the
   previous one: behind AuthProxy Lens posts it to the proxy; otherwise it sends it
   as the `x-cratis-availability-overrides` header on every request.
