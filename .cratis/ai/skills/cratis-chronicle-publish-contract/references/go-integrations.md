@@ -30,7 +30,7 @@ Import `github.com/cratis/chronicle.go/webhooks`. `dispatched` is the `events.Ty
 
 ## Describe an external service
 
-An external service names an HTTP endpoint or database that the kernel itself contacts, for example as a capture source.
+An external service names an HTTP or gRPC endpoint or a database that the kernel itself contacts, for example as a capture source.
 
 ```go
 err := store.ExternalServices().Register(ctx, "CarrierApi",
@@ -43,6 +43,7 @@ Import `github.com/cratis/chronicle.go/externalservices`.
 | Option | Use |
 | --- | --- |
 | `HTTP(url)` | HTTP endpoint; combine with `WithHeader`, `WithBasicAuth`, `WithBearerToken`, `WithOAuth` |
+| `GRPC(url)` | gRPC endpoint a capture calls a method on (route `package.Service/Method`); the server must have gRPC server reflection enabled; headers and authorization apply as for HTTP |
 | `PostgreSQL(db)`, `MSSQL(db)` | Database endpoint; `db` is `externalservices.Database{Host, Port, Name, Username, Password, Options}`, port `0` for the provider default |
 | `WithOption(key, value)` | Extra database provider setting |
 
@@ -73,7 +74,7 @@ Import `github.com/cratis/chronicle.go/captures`. Register the external service 
 
 | Authoring call | Meaning |
 | --- | --- |
-| `API(service, route, poll)` | Poll an external HTTP service; interval units `s`, `m`, `h`, `d` |
+| `API(service, route, poll)` | Poll an external HTTP or gRPC service; interval units `s`, `m`, `h`, `d` |
 | `Webhook(path, options...)`, `MessageTopic(topic)` | Other sources; authoring only for now |
 | `Key(path)` | Stable identity used to detect changes |
 | `Added()`, `Removed()` | An item appeared or disappeared |

@@ -21,7 +21,7 @@
 
 ## What Elixir gives you
 
-The Chronicle client creates OpenTelemetry spans through the OpenTelemetry API, emits `:telemetry` events for the same operations and propagates trace context to the kernel. Arc emits `:telemetry` events and `Logger` metadata only; it creates no OpenTelemetry spans. Neither library creates OpenTelemetry metrics: metrics come from the `:telemetry` events. Names such as `MyApp`, `PlaceOrder`, `OrderPlaced` and `acme.shop` are illustrative.
+The Chronicle client creates OpenTelemetry spans through the OpenTelemetry API, emits `:telemetry` events for the same operations and propagates trace context to the kernel. Arc emits `:telemetry` events and `Logger` metadata and creates no OpenTelemetry spans of its own. Every request Arc admits emits `[:cratis, :arc, :request, :admitted]` (`tenant`, `rehearsal`, `elevated?`), and each audited action emits `[:cratis, :arc, :audit]`. When the application has `opentelemetry_api`, an admitted request also tags the current span with `cratis.tenant`, `cratis.rehearsal` and `cratis.selection.elevated`, and each audited action adds a `cratis.audit` span event. Neither library creates OpenTelemetry metrics: metrics come from the `:telemetry` events. Names such as `MyApp`, `PlaceOrder`, `OrderPlaced` and `acme.shop` are illustrative.
 
 ## Setup
 

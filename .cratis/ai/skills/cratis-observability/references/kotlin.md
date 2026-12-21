@@ -117,7 +117,7 @@ The starter decorates the `CommandPipeline`, `QueryPipeline`, `ObservableQueryPi
 - **Failure.** Only `error` fails the span. A thrown exception is attached to the observation. A returned result that holds exceptions attaches a generic error. Inside a command, a Chronicle constraint or concurrency violation surfaces as `invalid` and an append error as `error`; there is no separate append-rejected outcome.
 - **Nesting.** Arc reopens the observation scope on every coroutine resume. Through the OpenTelemetry bridge, Chronicle append spans and other instrumented calls made from a handler therefore nest under the Arc span.
 - **Cardinality** is bounded by the number of command and query types, and nothing folds excess values. Never generate command classes or query names dynamically.
-- **Never recorded.** Arc never records command values, query arguments, tenant or user identifiers, claims, headers or cookies. HTTP server spans come from Spring's own request observation, not from Arc.
+- **Never recorded.** Arc's observations never record command values, query arguments, tenant or user identifiers, claims, headers or cookies. With OpenTelemetry on the classpath, `ArcObservabilityAutoConfiguration` also registers `OpenTelemetryAuditTelemetry`, which tags the current span of every admitted request with `cratis.tenant`, `cratis.rehearsal` and `cratis.selection.elevated`, and adds a `cratis.audit` span event per audited action, so the tenant does reach spans. User identifiers, claims, headers and cookies stay off. HTTP server spans come from Spring's own request observation, not from Arc.
 
 ## Correlation
 
@@ -222,7 +222,7 @@ If something is missing:
 
 ## Gotchas
 
-- `ChronicleOptions.copy` drops `readModelNamingPolicy`, `defaultGraphSinkTypeId`, `multiplexObservation` and `observerDeliveryScopes`. Set `openTelemetry` in the constructor, or call `copy` before any `with…` call.
+- `ChronicleOptions.copy` drops `readModelNamingPolicy`, `defaultGraphSinkTypeId`, `multiplexObservation`, `observerDeliveryScopes` and `appendOutcomeObservers`. Set `openTelemetry` in the constructor, or call `copy` before any `with…` call.
 - The client resolves its tracer once. If its first span comes before the SDK is registered globally, it keeps a no-op tracer for its lifetime, and the OpenTelemetry API refuses a later global registration. Register first, or pass the instance in `ChronicleOptions`.
 - Span names embed class names, query names and event type ids. Group dashboards by tags and attributes, never by span name.
 - Chronicle client spans and Arc observations record thrown exceptions with message and stack. Keep protected values out of exceptions; if filtering before storage, also remove the Chronicle span’s Error status description, not just the exception event fields.
