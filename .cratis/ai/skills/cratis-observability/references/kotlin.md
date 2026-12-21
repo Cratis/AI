@@ -89,8 +89,8 @@ All client spans are `INTERNAL`. Each one is a child of whatever span is current
 | Attribute (`ChronicleTraces.*` key) | On |
 | --- | --- |
 | `chronicle.event_sequence_id` (`EVENT_SEQUENCE_ID`) | Every span |
-| `chronicle.event_type` (`EVENT_TYPE`) | Single append, compensate, single observe and reduce |
-| `chronicle.event_source_id` (`EVENT_SOURCE_ID`) | Single append, single observe and reduce, reducer batch (first event's id); empty on compensate |
+| `chronicle.event_type` (`EVENT_TYPE`) | Single and schedule append, compensate, single observe and reduce |
+| `chronicle.event_source_id` (`EVENT_SOURCE_ID`) | Single and schedule append, single observe and reduce, reducer batch (first event's id); empty on compensate |
 | `chronicle.event_store` (`EVENT_STORE`), `chronicle.namespace` (`NAMESPACE`) | Append, schedule append, appendMany, compensate |
 | `chronicle.observer_id` (`OBSERVER_ID`) | Every observe and reduce span |
 | `chronicle.sequence_number` (`SEQUENCE_NUMBER`), `chronicle.is_replay` (`IS_REPLAY`) | Single observe and reduce |

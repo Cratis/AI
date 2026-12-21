@@ -46,7 +46,7 @@ The Chronicle client depends only on the OpenTelemetry API. Until the host start
 Send one `PlaceOrder` command over HTTP. Done when the backend shows one trace that contains:
 
 - the HTTP server span;
-- below it, `cratis.chronicle.client.event_sequence.append` for one event, or `…append_many` when the command returns several events for one event source;
+- below it, `cratis.chronicle.client.event_sequence.append` for a single-event command without schedules (several events or any schedule create no client span);
 - below that, the kernel's append span (kernel export is configured separately, see `references/chronicle-kernel-export.md`).
 
 Your `[:arc, :command, :stop]` handler must also have seen `success?: true` for `MyApp.Orders.PlaceOrder`. A missing kernel span means propagation or kernel export; see Trace propagation.
@@ -57,7 +57,7 @@ Arc wraps every command and query run in `:telemetry.span/3`. This covers HTTP, 
 
 | Event | Metadata |
 | --- | --- |
-| `[:arc, :command, :start \| :stop]` | `command` (module), `correlation_id`; `:stop` adds `success?` |
+| `[:arc, :command, :start \| :stop]` | `command` (module), `correlation_id`, `rehearsal`; `:stop` adds `success?` |
 | `[:arc, :query, :start \| :stop]` | `read_model` (module), `query` (name), `correlation_id`; `:stop` adds `success?` |
 
 - `:stop` carries `duration` in native time units. Arc catches handler exceptions, logs them and returns them as results, so a failure is a `:stop` with `success?: false`, not an `:exception` event.
@@ -70,7 +70,7 @@ Arc wraps every command and query run in `:telemetry.span/3`. This covers HTTP, 
 | Span | Kind | Created for |
 | --- | --- | --- |
 | `cratis.chronicle.client.event_sequence.append` | client | A single-event append (`append`, `append_with_result`, `append_and_wait_for_completion`) |
-| `cratis.chronicle.client.event_sequence.append_many` | client | `append_many`, `append_many_with_result`, `append_many_for_event_sources`, a non-empty unit-of-work commit |
+| `cratis.chronicle.client.event_sequence.append_many` | client | `append_many` and a non-empty unit-of-work commit (`append_many_with_result`, `append_many_for_event_sources` and `append_many_with_schedules` create none) |
 | `cratis.chronicle.client.event_sequence.compensate` | client | `EventLog.compensate/3` |
 | `cratis.chronicle.client.reactor.handle` | consumer | Each event passed to a reactor's `handle/2` or `handle_replay/2` |
 | `cratis.chronicle.client.reactor.handle_batch` | consumer | Each call of a reactor batch function |
@@ -206,7 +206,7 @@ A reactor's `handle/2` runs inside its `reactor.handle` span. Appends it makes, 
   - `debug`: a skipped lag poll.
 
   The client adds no correlation metadata to its logs.
-- **Arc** sets `:arc_correlation_id` and `:arc_tenant` (the resolved tenant) as Logger metadata while a run executes, then restores the previous metadata. Show them with `config :logger, :default_formatter, metadata: [:arc_correlation_id, :arc_tenant]`.
+- **Arc** sets `:arc_correlation_id`, `:arc_tenant` and `:arc_rehearsal` (the resolved tenant) as Logger metadata while a run executes, then restores the previous metadata. Show them with `config :logger, :default_formatter, metadata: [:arc_correlation_id, :arc_tenant]`.
 - **Arc error logs.** Arc logs a handler exception at `error` with its message and stacktrace. It logs an artifact's non-validation error at `warning` with the inspected value. Both can contain payload values, so redact or drop them before logs leave the machine. Keep `expose_exceptions` off outside development.
 
 ## Application-authored signals

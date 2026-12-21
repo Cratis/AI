@@ -129,7 +129,7 @@ func Instrument(app *arc.Application, tel *telemetry) http.Handler {
 if err := app.Start(ctx); err != nil {
     return err
 }
-server := &http.Server{Addr: ":8080", Handler: Instrument(app, tel), ReadHeaderTimeout: 10 * time.Second}
+server := &http.Server{Addr: ":8080", Handler: Instrument(app, tel), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 30 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
 ```
 
 - An incoming `traceparent` becomes the parent of the server span, and command and query handlers receive that span in their `ctx`: pass that `ctx` on to Chronicle so the append joins the trace.
