@@ -26,7 +26,7 @@ environment-variable form use `__` for `:`.
 | `RegistrationEnabled` | bool, default `true` | `Ante:Registration:Enabled` | Always off when `SignUp` is `JoinTenant`. |
 | `RegistrationReview` | bool | `Ante:Registration:Review` | When true, holds sign-ups for a decision. False does not override the ordinary review setting. |
 | `InvitationTypes` | list | none (runtime check) | List `JoinTenant` or `CreateTenant` or both. Leave unset to allow both; an empty list fails validation. |
-| `Personas` | list | none (runtime check) | Grantable personas; ordinal comparison; unset or empty accepts any role. |
+| `Personas` | list | none (runtime check) | Grantable personas; ordinal comparison; unset or empty accepts any role unless `AccessControl:DeclarationStores` is set (then declared non-operator roles only). |
 | `DefaultLocale`, `AllowedLocales` | string, list | `Ante:DefaultLocale`, `Ante:SupportedLocales` | |
 | `Legal:Folder`, `Legal:TermsAndConditions`, `Legal:PrivacyPolicy` | paths | `Ante:Legal:Source=Files`, `Ante:Legal:Files:*` | The folder holds `terms` (or `terms-and-conditions`, `terms_and_conditions`) and `privacy` (or `privacy-policy`, `privacy_policy`) as `.md`, `.markdown`, `.html`, `.htm` or `.txt`; explicit paths win. Omit `Legal` to leave ordinary legal configuration alone. |
 | `Secrets:Path` | folder | any key | One file per setting, named like the key with `__` for `:`; trailing newline removed; names starting `.` skipped. |
@@ -61,7 +61,7 @@ and `Audience` under the token options and the separate attestation trust below:
 - `Attestation:LobbyScope`: the lobby authentication scope shared with AuthProxy; never an organization name.
 - `Attestation:PublicKeys` (each `KeyId`, `PublicKeyPem`): AuthProxy's pinned public keys, RSA of at least 2048 bits; never a private key.
 - `Attestation:Providers` (each `Key`, `Issuer`, `AcceptableAssurances`): one entry per provider that may complete an invitation; keys must be unique.
-- `Attestation:MaximumLifetimeSeconds` (10-60), `Attestation:MaximumAuthenticationAgeSeconds` (1-900): tighten only.
+- `Attestation:MaximumLifetimeSeconds` (10-60), `Attestation:MaximumAuthenticationAgeSeconds` (1-900): tighten only. `RequireRecipientEmailEvidence`: pair with AuthProxy `Invite:RequireVerifiedEmail`.
 
 ## Direct host settings
 

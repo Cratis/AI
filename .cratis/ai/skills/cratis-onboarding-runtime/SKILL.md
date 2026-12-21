@@ -116,7 +116,7 @@ Ante holds it until the application decides (read [sign-up review](references/si
 - `invitationTypes`: `JoinTenant`, `CreateTenant`; empty allows both. List the model's invitation kinds.
 - `personas`: the personas an invitation may grant; empty accepts any. List the model's personas.
 - `legal.configMapRef`: a ConfigMap holding `terms.md` and `privacy.md`; omit for no legal step.
-- `attestedProviders[]`: `key` (canonical provider identity: lowercase with spaces replaced by hyphens), `issuer` (exact validated issuer), `acceptableAssurances` (the values AuthProxy attests, e.g. `oidc` for standard OIDC without a custom assurance). One per provider that may complete an invitation.
+- `attestedProviders[]`: `key` (canonical provider identity: lowercase with spaces replaced by hyphens), `issuer` (exact validated issuer; `{tenantid}` once for Entra `common`), `acceptableAssurances` (the values AuthProxy attests, e.g. `oidc` for standard OIDC without a custom assurance). One per provider that may complete an invitation.
 - `defaultLocale`, `allowedLocales`: the locales Ante offers.
 - `reservedOrganizationNames`: names nobody can claim, compared ignoring case.
 - `branding`: `logoUrl` and `customCssUrl` (a path on Ante's host such as `/brand/logo.svg`, or an https URL), `pageTitle`, `splashMessage`, and `assets` (`configMapRef` plus `files`, each key served under `/brand/<key>`).
@@ -138,7 +138,7 @@ Ante holds it until the application decides (read [sign-up review](references/si
 
 - `authentication.providers.<Identity>.<key>`: provider values; `EntraId` needs `tenantId`, `clientId`, `clientSecret`; `OpenId` needs `authority`, `clientId`, `clientSecret`; `GitHub`, `Google`, `Apple` need `clientId`, `clientSecret`. Set `invitationCompletion` to `false` to stop a provider completing invitations.
 - `ante.mongodb.server`: Ante's MongoDB server; required by a Performance with onboarding.
-- `onboarding.lobbyBackendBaseUrl`, `onboarding.registrationBaseUrl`, `onboarding.subjectAlreadyExistsUrl`, `onboarding.tenantClaim`, `onboarding.emailClaim`, `onboarding.attestation.lifetimeSeconds`: optional AuthProxy overrides; set one only to change what is derived. Any account that holds an invitation link can accept it; set AuthProxy `Invite:RequireVerifiedEmail` (with `Invite:EmailClaim`) to bind it to the invited address.
+- `onboarding.lobbyBackendBaseUrl`, `onboarding.registrationBaseUrl`, `onboarding.subjectAlreadyExistsUrl`, `onboarding.tenantClaim`, `onboarding.emailClaim`, `onboarding.attestation.lifetimeSeconds`: optional AuthProxy overrides; set one only to change what is derived. Any account that holds an invitation link can accept it; set the Performance's `onboarding.requireRecipientEmail: true` (needs `attestedProviders`) to bind it to the invited address.
 - `onboarding.email.sender`, `onboarding.email.server.host`, `.port`, `.username`, `.password` (a secret): the rendered application's mail server for Herald.
 
 ### Direct Ante host options
