@@ -12,7 +12,7 @@ release; with neither, the first release bumps from zero). The branch name does
 not select the version of a merged PR.
 
 The action's main stage decides and sets outputs; its successful post stage
-creates the GitHub release. Let artifact-publish jobs depend on the release job,
+creates the GitHub release (with `defer-release`, the `finalize` action does). Let artifact-publish jobs depend on the release job,
 so they wait for that post stage, and verify the exact tag exists and points at
 what you meant to ship. Release creation is a no-op when the commit is already
 released, even if an explicit version returned `should-publish`. A competing
