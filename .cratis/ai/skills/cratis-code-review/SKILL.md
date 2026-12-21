@@ -185,8 +185,9 @@ model; unnamed models must be left untouched.
   (`cratis-platform-deliver-slice`, `references/contract-reconciliation.md`).
 - **Business question:** ask in plain business language whether the behavior is
   right at all for its user, grounded only in the accepted contract, model or
-  issue. Never invent a requirement; report a finding as a question anchored to
+  issue. Never invent a requirement; report an open finding as a question anchored to
   one element (`cratis-modeling-review-event-model`, `references/business-review.md`).
+  Code that breaks a requirement the accepted contract or issue states is a blocker.
 - **Managed output:** block hand edits to Stage-managed files or their markers;
   customization belongs in the designated extension points (`cratis-stage-render-slice`).
 - **Derived specs:** block removal or weakening of assertions that would leave
