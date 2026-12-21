@@ -771,7 +771,7 @@ jobs:
       needs.release.outputs.publish == 'true' && needs.release.outputs.prerelease == 'false'
     permissions:
       contents: read
-    uses: Cratis/Workflows/.github/workflows/update-ai-corpus-consumers.yml@c6dca5a158f84c342ae5e63f5b4b81dcc09ecc67 # main on 2026-12-21
+    uses: Cratis/Workflows/.github/workflows/update-ai-corpus-consumers.yml@7c0fd15b421f73b461c54966dc2f23fe866e09af # main on 2026-12-21
     # Pass only the App key; the callee reads it from the ai-corpus-updates environment.
     secrets:
       AUTOMATION_APP_PRIVATE_KEY: ${{ secrets.AUTOMATION_APP_PRIVATE_KEY }}

@@ -250,7 +250,7 @@ for (const status of [0, 1, 4]) {
 }
 
 const manualUpdate = parse(readFileSync(new URL('../../.github/workflows/update-ai-corpus-consumers.yml', import.meta.url), 'utf8'));
-const reusableUpdate = 'Cratis/Workflows/.github/workflows/update-ai-corpus-consumers.yml@c6dca5a158f84c342ae5e63f5b4b81dcc09ecc67';
+const reusableUpdate = 'Cratis/Workflows/.github/workflows/update-ai-corpus-consumers.yml@7c0fd15b421f73b461c54966dc2f23fe866e09af';
 const automaticConsumerUpdate = workflow.jobs['update-consumers'];
 const manualConsumerUpdate = manualUpdate.jobs['update-consumers'];
 const resolveRelease = manualUpdate.jobs['resolve-release'];
