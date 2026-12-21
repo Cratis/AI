@@ -103,6 +103,6 @@ To wait for a job outcome, stop, resume or delete a job, or read the kernel's op
 
 ## Recover a failed partition
 
-Use the CLI or Workbench for authorized partition retry and partition quarantine clearance. The kernel queues both mutations and returns `Accepted`. The Go client rejects that outcome for `RetryPartition` and `ClearPartitionQuarantine` and returns `*observation.OutcomeUnknownError`. If you already called either method, do not resubmit the command, even through another tool: it may already be queued. Inspect the same observer, sequence and partition for progress instead.
+For an authorized partition retry or quarantine clearance, the kernel queues the request. `RetryPartition` reports `observation.RecoveryAccepted`; `ClearPartitionQuarantine` reports `result.Outcome == observation.QuarantineAccepted`. Acceptance means queued, not completed. If the reply is lost or the outcome is ambiguous, do not resubmit through the same or another tool: the request may already be queued. Inspect the same observer, sequence and partition for progress instead.
 
 **Common mistakes:** Don't automatically repeat a mutation after `*observation.OutcomeUnknownError`. `Replay(ctx, id, sequence)` returns a `jobs.Handle` on acceptance, not completion; use `handle.WaitForCompletion(ctx, timeout)`.
