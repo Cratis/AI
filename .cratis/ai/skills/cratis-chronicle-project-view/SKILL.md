@@ -40,7 +40,7 @@ A read model has one builder: a projection or a reducer.
 - **Version guard.** Chronicle stores each definition with the registering client's software version and compares by semantic-version precedence. A registration older than the stored one is ignored (warning logged, Workbench recommendation); an equal, missing or unparseable version replaces it: identical versions give no protection. A version change never replays. Roll back by redeploying the old code under a higher version. Only the .NET client sends a version today (see its reference); other SDKs always replace.
 - **Counters see events, not transitions.** A duplicate "added" or "closed" event drifts a counter and replay reproduces the drift. Refuse the non-transition in the producing command.
 - **Joins consume events, not other read models.** An unmatched join creates nothing.
-- **No Chronicle form for Screenplay `update only`** (ESM v82, must not backfill): [join precedence](references/join-precedence.md#screenplay-update-only-handlers).
+- **Update only** (no create, no backfill): C# root `From` `UpdateOnly()`; Screenplay: [join precedence](references/join-precedence.md#screenplay-update-only-handlers).
 - **Graph writes are watermarked.** Each node and edge remembers the sequence number that last wrote it, so a redelivered event is skipped and an increment is not applied twice.
 
 ## Default path
