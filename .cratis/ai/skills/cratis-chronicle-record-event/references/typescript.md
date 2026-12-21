@@ -196,12 +196,13 @@ Global seeds apply across namespaces unless scoped. Use stable source, content a
 - `revise(sequenceNumber, event)` requests a revision that keeps the original content in history. The kernel applies it asynchronously and enrichers do not run. It rejects with `RevisionsNotSupported` when the kernel serves no revisions.
 - `getPage(request)` and `getLatest(count, filter?)` read bounded pages (1 to 1000), the latter newest first. `getMetadataAt(n)` reads metadata without payload; `getFromSequenceNumberWithErasedProperties(...)` adds erased property paths when available.
 - Seeding: `for` and `forEventSource` take an optional routing argument, and `forEvents` seeds events that each carry their own source and routing.
+- Unknown append outcome: `prepare(event)`, then `appendPrepared(eventSourceId, prepared)`; after an unknown result compare with `verifyContent(sequenceNumber, prepared, eventSourceId)`. `equal` confirms the write; `unavailable` is never proof of a duplicate or of non-acceptance.
+- Scoped or conditional closure: `completeStream(scope, expectedTailSequenceNumber?)`; check with `isStreamCompleted(scope)` and list with `getClosedStreams(within?)`. An older kernel rejects with `ClosedStreamScopesNotSupported`.
 
 ## Not supported in this SDK
 
-- Public prepared writes and content verification: reconcile against the intended history and business operation before retry; absence of readable content is not proof of non-acceptance.
 - Operation builder: accumulate `EventForEventSourceId[]` locally then call `appendMany`.
 - Ambient named-tag enrichers and addressed/audience declarations: validate the audience and pass explicit named tags; enforce access separately.
 - Framework response-completion hook: own and complete the unit in the Node handler.
-- Conditional/scope-based closure, closed-scope lookup/list and manual reopening: use an owning service with the required capability rather than a read-then-close race.
+- Manual reopening of a closed scope: declare reopening events with `@closesStream({ reopenedBy })` instead.
 - Import entry idempotency keys and arbitrary causation chains are not exposed; use a resumable import rather than assuming cross-import deduplication.
