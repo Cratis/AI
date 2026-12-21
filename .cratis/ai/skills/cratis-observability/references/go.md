@@ -266,7 +266,7 @@ Stop the HTTP server and Arc together: call `server.Shutdown` and `app.Shutdown`
 
 Send one `RegisterOrder` command that appends an event. Done when the backend shows:
 
-- one trace with the server span named after the command's Arc route, a client span `Cratis.Chronicle.Contracts.Sequences.EventSequences/Append` under it, and the kernel's `cratis.chronicle.event_sequence.append` under that (when the kernel exports to the same collector);
+- one trace with the server span named after the command's Arc route, a client span `Cratis.Chronicle.Contracts.Sequences.EventSequences/AppendManyForEventSources` under it (`…/AppendManyForEventSourcesWithNamedTags` when events carry named tags), even for a single event, and the kernel's `cratis.chronicle.event_sequence.append_many` under that (when the kernel exports to the same collector);
 - a point on your recorder-backed operations metric for the command with outcome `success` (see [Arc diagnostics](go-arc-diagnostics.md));
 - the `Arc HTTP request completed` log record (at Debug) with the same `traceId` and the `correlationId` echoed in the response.
 

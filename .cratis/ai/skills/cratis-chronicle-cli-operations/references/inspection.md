@@ -50,7 +50,8 @@ Exit codes are stable and worth branching on. JSON errors carry the matching
 | 9 | `strict_unaccepted` | Strict render acceptance failed |
 | 10 | `unexpected_error` | Internal CLI failure |
 
-Chronicle store commands return 0 to 5, or 10 for an internal CLI failure. Codes 6 and 9 come from rendering and
+Chronicle store commands return 0 to 5, or 10 for an internal CLI failure;
+`constraints reindex --wait` exits 8 when it cannot verify the started job's outcome. Otherwise codes 6 and 9 come from rendering and
 7 and 8 from model comparison (`cratis screenplay conform-namespace`); none of
 them is a Chronicle read failure.
 
