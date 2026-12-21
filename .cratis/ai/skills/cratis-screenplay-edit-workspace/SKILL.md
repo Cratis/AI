@@ -103,7 +103,7 @@ A valid proposal can still change the wrong thing, so check every changed refere
 
 ## Capability catalog
 
-Proposals require `expectedRevision` and `expectedCatalogRevision`. All accept `expectedReleaseBaselineRevision` except `propose`. Page with `offset` and `limit`, echoing the returned revision on continuation. See [the tool reference](references/mcp-tools.md) for arguments, defaults and views.
+See [the tool reference](references/mcp-tools.md) for proposal revisions, pagination, arguments and views.
 
 ### Session and state
 
@@ -123,7 +123,8 @@ Proposals require `expectedRevision` and `expectedCatalogRevision`. All accept `
 - `describe-application` — model counts, or the logical children under a parent; trust it over directory names.
 - `find-declaration` (`name`) and `search-declarations` (`match`: `exact`, `prefix`, `contains`) — locate declarations by name and kind.
 - `declaration-details` (`address`, `kind`) — one declaration's properties, occurrences, productions, route, syntax and more, by `view`.
-- `find-references` (`address`, `kind`) — every consumer, with roles, before a removal; `read-occurrences` — a rename's exact spans.
+- `find-references` — semantic dependency owners and roles, e.g. before removal.
+- `read-occurrences` — exact saved-file spans `propose-rename` would rewrite, or why the target cannot be renamed this way. Then `propose-rename`, review and `apply`.
 - `dependencies` (`address`, `kind`, `direction`) and `dependency-graph` (edges, cycles, order, unresolved) — what depends on what.
 - `trace-lineage` (`address`) — where a value comes from and goes.
 - `diagnostics` — compiler findings, filtered by `checks`, `scope` or `document`.

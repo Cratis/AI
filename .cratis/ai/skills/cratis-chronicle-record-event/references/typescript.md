@@ -95,6 +95,8 @@ For provenance, wrap the write in `identityProvider.run(actor, () => causationMa
 
 For shared payload fields, configure `ChronicleOptions.fromConnectionString(connectionString, { eventEnrichmentProviders: [(content, ctx) => { if (ctx.event instanceof OrderPlaced) content.origin = 'checkout'; }] })`. Declare the field in the intended schema. Providers run in order on the serialized object, not the event instance; tags and envelope are separate.
 
+For named tags, register `EventTagEnricher` objects (`getTags(context)`) in the `eventTagEnrichers` option; they run in registration order after the built-in enrichers, and throwing rejects the append. Mark an event class `@audience()` to make an audience mandatory (a missing audience throws `MissingAudience`), or a field to supply its value. Set `audiences` on `ChronicleOptions` to name, per source store, the audiences its implicit subscriptions accept. An audience is routing, not authorization; enforce access separately.
+
 ## Declared event source
 
 ```ts
@@ -196,13 +198,12 @@ Global seeds apply across namespaces unless scoped. Use stable source, content a
 - `revise(sequenceNumber, event)` requests a revision that keeps the original content in history. The kernel applies it asynchronously and enrichers do not run. It rejects with `RevisionsNotSupported` when the kernel serves no revisions.
 - `getPage(request)` and `getLatest(count, filter?)` read bounded pages (1 to 1000), the latter newest first. `getMetadataAt(n)` reads metadata without payload; `getFromSequenceNumberWithErasedProperties(...)` adds erased property paths when available.
 - Seeding: `for` and `forEventSource` take an optional routing argument, and `forEvents` seeds events that each carry their own source and routing.
-- Unknown append outcome: `prepare(event)`, then `appendPrepared(eventSourceId, prepared)`; after an unknown result compare with `verifyContent(sequenceNumber, prepared, eventSourceId)`. `equal` confirms the write; `unavailable` is never proof of a duplicate or of non-acceptance.
+- Unknown append outcome: `prepare(event)`, then `appendPrepared(eventSourceId, prepared)`; after an unknown result compare with `verifyContent(sequenceNumber, prepared, eventSourceId)`. `equal` proves only that matching content sits at that position, not that this attempt committed it: an earlier identical event also compares equal, so use it with a keyed append or another record of which attempt wrote the position. `unavailable` is never proof of a duplicate or of non-acceptance.
 - Scoped or conditional closure: `completeStream(scope, expectedTailSequenceNumber?)`; check with `isStreamCompleted(scope)` and list with `getClosedStreams(within?)`. An older kernel rejects with `ClosedStreamScopesNotSupported`.
 
 ## Not supported in this SDK
 
 - Operation builder: accumulate `EventForEventSourceId[]` locally then call `appendMany`.
-- Ambient named-tag enrichers and addressed/audience declarations: validate the audience and pass explicit named tags; enforce access separately.
 - Framework response-completion hook: own and complete the unit in the Node handler.
-- Manual reopening of a closed scope: declare reopening events with `@closesStream({ reopenedBy })` instead.
+- Manual reopening of a closed scope: `reopenedBy` lifts only a closure owned by a closing event, never a manual closure. Send the operator to the authorized repair workflow for the kernel.
 - Import entry idempotency keys and arbitrary causation chains are not exposed; use a resumable import rather than assuming cross-import deduplication.
