@@ -61,7 +61,7 @@ public class AnthropicProviderClient(
         try
         {
             using var httpClient = Egress is null
-                ? httpClientFactory.CreateClient()
+                ? httpClientFactory.CreateClient(VendorHttpClient.Name)
                 : Egress.CreateClient(new Uri($"{BaseUrl}/v1/messages"), Egress.SlotFor(provider, CredentialPurpose.Completion), hasCredential: true);
             var payload = BuildPayload(model, prompt, images, effort).ToJsonString();
 

@@ -119,7 +119,8 @@ Registration rejects a mis-shaped reactor; fix the class instead of catching.
 ## Not supported in this SDK
 
 - No `@EventLog` or `@EventStore` annotation: a reactor without an explicit sequence already reads the event log, and a source store is never inferred. `@ContextKey` can be applied but nothing reads it, so it changes no key.
-- No reactor generation pin, automatic source-store inbox selection, output-stream annotation, dynamic typed builder or raw delegate subscription. Register compatible typed handlers, select the local sequence explicitly, and wrap routed outputs.
+- Generation pinning: `@GenerationDelivery(EventGenerationDelivery.Pinned)` on the class (needs a kernel that supports pinning).
+- No automatic source-store inbox selection, output-stream annotation, dynamic typed builder or raw delegate subscription. Register compatible typed handlers, select the local sequence explicitly, and wrap routed outputs.
 - No per-event activation option or dedicated model-key annotation. Keep services stateless; resolve a different key explicitly.
 - No built-in receiver delivery key, effect epoch, guarded multi-target reactor return, general custom result interpreter or occurrence/receipt reactor contract. Use receiver-owned receipts; send decisions requiring concurrency checks to the owning write path instead of returning commands or unguarded facts.
 - No reactor page count/byte/delay or partition concurrency controls. Bound downstream work inside the handler without acknowledging early.

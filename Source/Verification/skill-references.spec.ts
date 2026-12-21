@@ -83,11 +83,13 @@ test('a skill with language references names the base or topic pattern', () => {
     assert.deepEqual(check(route, 'references/csharp.md'), []);
     assert.deepEqual(check(`${route} Then \`go.mod\` → go.`, 'references/csharp.md', 'references/go.md'), []);
     assert.deepEqual(check('Read `references/<language>-streams.md` (`go.mod` → go).', 'references/go-streams.md'), []);
-    assert.deepEqual(check(`${route} Then \`go.mod\` → go; for streams, read \`references/go-streams.md\`.`, 'references/go.md', 'references/go-streams.md'), []);
+    assert.deepEqual(check(`${route} Then \`go.mod\` → go; for streams, read \`references/go-streams.md\`.`, 'references/csharp.md', 'references/go.md', 'references/go-streams.md'), []);
     assert.match(check('Read `references/csharp.md`.', 'references/csharp.md')[0], /never names the pattern.*references\/<language>\.md/);
     assert.match(check('See `other-skill/references/<language>.md`.', 'references/csharp.md')[0], /never names the pattern/);
     assert.match(check(route, 'references/csharp.md', 'references/go.md')[0], /omits the installed language go/);
     assert.match(check(route, 'references/go.md', 'references/go-streams.md')[0], /omits the installed language go/);
+    assert.match(check(route.replace('csharp)', 'csharp, `go.mod` → go)'), 'references/csharp.md')[0], /maps go, but the skill ships no reference/);
+    assert.match(check(route, 'references/boundaries.md')[0], /ships no language references; remove the routing line/);
 });
 
 test('only a reference of the same language may link a language reference', () => {

@@ -42,10 +42,10 @@ public class ShippingEvents {
 
 ## Verify delivery
 
-Replay a real old payload and append a new one; verify delivered generation and values separately. In a reactor or reducer, `context.getEventType().toString()` gives the delivered type as `id+generation`, for example `ParcelRouted+2`; the context does not carry the originally appended generation.
+Replay a real old payload and append a new one; verify delivered generation and values separately. In a reactor or reducer, `context.getEventType().toString()` gives the delivered type as `id+generation`, for example `ParcelRouted+2`; `context.getAppendedGeneration()` is the generation at append time, or `null` when the kernel does not report it.
 
 ## Not supported in this SDK
 
 - **Directional or bidirectional value tables:** no Java builder method for either. Keep stored codes stable and translate at the reader boundary, or have a client with value-map support own registration if the stored representations must differ. A constant is not a conditional mapping.
 - **Additional generation-validation switch:** the client always asks the kernel to validate the generation chain, so an incomplete chain fails registration; the adjacent-edge check still applies. Check registration results, inspect the registered chain and exercise historical fixtures in both directions.
-- **Pinned observer generation:** do not assume a typed Java handler pins delivery. Test compatibility delivery during catch-up and live processing; keep the old reader or use a pin-capable reader where a specific generation is mandatory.
+- **Pinned observer generation:** compatibility delivery does not pin. Annotate the reactor or reducer class with `@GenerationDelivery(EventGenerationDelivery.Pinned)` (`io.cratis.chronicle.observation`) to get each event in the generation its handler declares. Pinning needs a kernel that supports it. Test delivery during catch-up and live processing. A pinned reactor whose live and replay handlers use different generations of one event type is rejected.

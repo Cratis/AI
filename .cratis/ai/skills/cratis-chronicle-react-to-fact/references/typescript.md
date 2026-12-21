@@ -123,7 +123,8 @@ Batch declaration mistakes fail registration; outcome mistakes fail the page:
 
 ## Not supported in this SDK
 
-- Automatic source-store/inbox selection, class-wide output stream ID or event metadata-provider interfaces: explicitly select the receiving sequence and return routed wrappers.
+- A reactor, reducer or projection that handles another store's events reads that store's inbox. Declare the store with `@eventStore('name')` on the reactor or on its event types; the store is inferred from the event types when they declare one. It cannot be combined with an explicit event sequence (`EventStoreCannotBeCombinedWithExplicitEventSequence`), and event types from several stores are refused (`MultipleEventStoresDefined`).
+- Class-wide output stream ID or event metadata-provider interfaces: explicitly select the receiving sequence and return routed wrappers.
 - Injected read-model arguments/key resolvers, reactor invocation middleware or per-event activation switch: use services, an explicit lookup and an application wrapper; keep per-event state local.
 - Guarded ordered reactor returns, effect epochs, occurrence handlers with receipted effects: use an owning decision service for concurrency, or a durable application work queue with atomic receipts; never assume an automatic cross-system transaction.
 - Reactor partition concurrency knob (`batchSize.maxConcurrency` is not one): bound downstream work within your handler. No reactor quarantine-clear or wait-for-position helper: inspect observer state and use the operator recovery path.

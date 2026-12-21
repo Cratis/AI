@@ -8,7 +8,7 @@ license: MIT
 
 An in-process scenario exercises Arc's operation pipeline without opening a network listener. Use it to prove binding, authorization, validation, service resolution, execution and the result envelope. A direct call to business logic proves the decision, not that Arc enforces those stages. Keep most decision cases at that smaller boundary.
 
-Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
+Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed.
 
 ## Default path
 

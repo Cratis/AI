@@ -26,7 +26,7 @@ the CLI's own description of itself for an agent: start with `--index`, read one
 
 | Command | What it does |
 | --- | --- |
-| `cratis new [template] --language csharp\|kotlin\|java -n <Name> -o <dir>` | Creates an application from a template. `cratis new list` shows the templates; `cratis update` refreshes them. Skill: `cratis-platform-start-application` |
+| `cratis new [template] --language csharp\|kotlin\|java\|typescript -n <Name> -o <dir>` | Creates an application from a template. `cratis new list` shows the templates; `cratis update` refreshes them. Skill: `cratis-platform-start-application` |
 | `cratis ai install` | Chooses profiles, languages and harnesses, installs this corpus into the repository and records the choice in `.cratis/ai.json` |
 | `cratis ai update` | Re-synchronizes the recorded choice |
 | `cratis ai status` | Shows what is configured, installed, available and locally modified; changes nothing |

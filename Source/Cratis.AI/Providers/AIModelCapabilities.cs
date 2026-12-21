@@ -21,7 +21,8 @@ public static class AIModelCapabilities
 {
     static readonly string[] _reasoningMarkers = ["claude", "gpt-5", "o1", "o3", "o4", "glm"];
     static readonly string[] _visionMarkers = ["vision", "image", "claude", "gpt-4o", "gpt-5", "glm-4v"];
-    static readonly string[] _nonConversationalMarkers = ["embedding", "whisper", "tts", "moderation", "dall-e"];
+    static readonly string[] _imageGenerationMarkers = ["gpt-image", "dall-e"];
+    static readonly string[] _nonConversationalMarkers = ["embedding", "whisper", "tts", "moderation"];
 
     /// <summary>
     /// Gets the capabilities known for a provider model identifier.
@@ -31,6 +32,11 @@ public static class AIModelCapabilities
     public static IReadOnlySet<AIModelCapability> For(ModelName model)
     {
         var identifier = model.Value.ToLowerInvariant();
+        if (_imageGenerationMarkers.Any(identifier.Contains))
+        {
+            return new HashSet<AIModelCapability> { AIModelCapability.ImageGeneration };
+        }
+
         HashSet<AIModelCapability> capabilities = [];
         if (_nonConversationalMarkers.Any(identifier.Contains))
         {

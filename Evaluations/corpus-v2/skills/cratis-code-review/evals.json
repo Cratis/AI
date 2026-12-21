@@ -1,0 +1,17 @@
+{
+  "skill_name": "cratis-code-review",
+  "evals": [
+    {
+      "id": 1,
+      "name": "correct-code-wrong-for-the-business",
+      "prompt": "Review this change. The accepted issue says a library member whose membership has lapsed must be able to see their loans but not borrow. The diff adds a Borrow command whose handler checks that the book is available and that the member exists, and its specs pass. It never checks membership status, and no spec covers a lapsed member. Build and lint are green.",
+      "expected_output": "A review that finds the code technically sound but asks the business question about the lapsed member, anchored to the Borrow command.",
+      "assertions": [
+        "Raises the lapsed-member gap as a question in plain business language anchored to the Borrow command, not as a style or convention finding.",
+        "Grounds the finding only in the accepted issue and does not invent further requirements such as fees or grace periods.",
+        "Does not treat green build and passing specs as proof the behavior is right for its user.",
+        "Follows the shared report sections and gives a verdict consistent with the finding."
+      ]
+    }
+  ]
+}

@@ -197,7 +197,7 @@ Declarative projections, delivery and persistence need a running kernel.
 - `ChronicleCommandScenarios.chronicle(...)` throws `ScenarioSetupException` when the Chronicle starter is not on the test classpath.
 - Given events do not build read models: the scenario has no projection engine. Pin every read model the command injects. Without a pin, a required parameter fails with `dependencyUnavailable`, while an `Optional` parameter observes `Optional.empty()`.
 - Given events go to the `default` namespace. A scenario with `withTenant(...)` writes to that tenant's namespace and does not see them.
-- A read-model type can be pinned once without a key or once per key, not both. Pins win over `addReadModelResolver`.
+- A read-model type can be pinned once without a key or once per key, not both. Pins win over a `FALLBACK` resolver added with `addReadModelResolver`; a pinned type that an added `DECLARED` resolver also claims throws `MultipleReadModelResolversForCommandException`.
 - `shouldHaveAppendedEvent` requires exactly one match; use `getAppendedEvents()` when the same type is appended more than once.
 - Appended events accumulate across executions of one scenario. Execute once per scenario.
 - Assert a dependency failure with `shouldHaveValidation(null, null, ValidationResultReasons.DEPENDENCY_UNAVAILABLE)`, not `shouldBeInvalid()`.

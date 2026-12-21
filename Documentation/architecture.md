@@ -13,6 +13,7 @@ Common/          cross-cutting concepts and helpers (WeekKey, MonthKey, ModelNam
 Harnesses/       the CLI harness a job session runs under (Harness: Claude, Pi, Copilot)
 Agents/          agent identity, causation, and the IAgentExecution scope
 LanguageModels/  the single-shot completion contract (ILanguageModel, IVisionLanguageModel for image input, LanguageModelResult, ManagedLanguageModel)
+Images/          image generation and editing (IImageModel, image bytes and media types, ManagedImageModel)
 Providers/       provider vocabulary, vendor clients, pools, tiers, resolution
 Usage/           the usage subsystem: concepts, the event, the command, the read models
 Decisions/       bounded decisions (IDecisions): context in, a probability distribution over the caller's choices out

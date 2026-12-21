@@ -80,7 +80,7 @@ public class ZAICodingPlanCapacity(IHttpClientFactory httpClientFactory, IOption
     {
         var url = $"{BaseFor(provider.Endpoint)}{QuotaPath}";
         var response = await CapacityRequests.Get(
-            () => Egress?.CreateClient(provider, new Uri(url), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
+            () => Egress?.CreateClient(provider, new Uri(url), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(VendorHttpClient.Name),
             url,
             [new("Authorization", $"Bearer {provider.ApiKey.ForUse().Trim()}")],
             options.Value.CapacityReportTimeout,

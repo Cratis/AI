@@ -38,7 +38,7 @@ public class AnthropicUsageReporting(IHttpClientFactory httpClientFactory, TimeP
         using var httpClient = Egress?.CreateClient(
             new Uri("https://api.anthropic.com"),
             Egress.SlotFor(provider.Id.Value.ToString("D"), provider.Type, CredentialPurpose.Usage, CredentialKind.ApiKey),
-            hasCredential: !string.IsNullOrWhiteSpace(provider.UsageApiKey.Value)) ?? httpClientFactory.CreateClient();
+            hasCredential: !string.IsNullOrWhiteSpace(provider.UsageApiKey.Value)) ?? httpClientFactory.CreateClient(VendorHttpClient.Name);
 
         var usage = await ReadUsage(httpClient, provider, startingAt);
         var costs = await ReadCosts(httpClient, provider, startingAt);

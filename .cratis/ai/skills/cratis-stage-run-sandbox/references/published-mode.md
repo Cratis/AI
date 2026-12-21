@@ -95,9 +95,11 @@ The frontend, the model's `/api` operations, `/.cratis/*`, `/stage/status`, `/st
 
 Everything else a sandbox offers answers `404`: API documentation, the Workbench proxy, the read-model browser, `/stage/load`, admission, specification runs and package endpoints. Prove behaviour in a sandbox before exporting.
 
+Silo grain storage: with `Stage:Orleans:Storage` unset and no MongoDB target (silo connection or published storage connection), grain state falls back to memory and the host logs a warning. An explicit `Stage:Orleans:Storage=MongoDB` without a connection, or a connection string file that cannot be read, is a configuration refusal (exit `78`); an unreadable secret never becomes memory-only grains. In memory mode, whether by fallback or `Stage:Orleans:Storage=InMemory`, `once` abilities are refused unless `Stage:Invocations:AllowVolatileOnce=true` accepts that a restart can repeat the effect.
+
 ## Checks
 
 - Export exits `0` and the manifest's `authentication` and `sinks` match what the deployment provides.
 - The host starts without exit `78`.
 - An unauthenticated request to a protected operation is refused, and a request with principal headers sent directly to Stage (not through the proxy) is treated as unauthenticated.
-- Data is still there after a restart.
+- Data is still there after a restart. Silo state (workflow runs, the invocation ledger, deliveries, jobs) lives in MongoDB database `<eventStore>+silo` on the storage connection, or in the database named by `Stage:Orleans:ConnectionString` and `Stage:Orleans:DatabaseName`. Without a MongoDB target it falls back to memory with a warning and is lost on restart, and a later major release will refuse to start. With PostgreSQL, SQL Server or an external kernel, set `Stage:Orleans:ConnectionString`.

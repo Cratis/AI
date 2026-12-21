@@ -74,7 +74,7 @@ public class CopilotCapacity(IHttpClientFactory httpClientFactory, IOptions<AIPr
     public async Task<AIProviderCapacityReport> Report(ConfiguredAIProvider provider, CancellationToken cancellationToken)
     {
         var response = await CapacityRequests.Get(
-            () => Egress?.CreateClient(new Uri(UserUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(),
+            () => Egress?.CreateClient(new Uri(UserUrl), Egress.SlotFor(provider, CredentialPurpose.Usage), hasCredential: true) ?? httpClientFactory.CreateClient(VendorHttpClient.Name),
             UserUrl,
             [new("Authorization", $"token {CopilotCredential.AccessTokenFor(provider.ApiKey)}")],
             options.Value.CapacityReportTimeout,

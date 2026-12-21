@@ -16,6 +16,13 @@ public static class AIProviderCapabilities
     static readonly IReadOnlySet<AIProviderCapability> _conversationalAndAgentic =
         new HashSet<AIProviderCapability> { AIProviderCapability.Conversational, AIProviderCapability.Agentic };
 
+    static readonly IReadOnlySet<AIProviderCapability> _openAIImages = new HashSet<AIProviderCapability>
+    {
+        AIProviderCapability.Conversational,
+        AIProviderCapability.Agentic,
+        AIProviderCapability.ImageGeneration,
+    };
+
     static readonly IReadOnlySet<AIProviderCapability> _agentic =
         new HashSet<AIProviderCapability> { AIProviderCapability.Agentic };
 
@@ -37,6 +44,8 @@ public static class AIProviderCapabilities
         // engine handed an agent session would have nothing to say, and declaring the capability it
         // lacks is what stops that being configurable in the first place.
         AIProviderType.DecisionEngine => _decision,
+
+        AIProviderType.OpenAI or AIProviderType.AzureOpenAI or AIProviderType.OpenAICompatible => _openAIImages,
 
         _ => _conversationalAndAgentic,
     };

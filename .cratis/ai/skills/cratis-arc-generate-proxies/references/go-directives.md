@@ -72,3 +72,4 @@ A declaration can compile and still not be discoverable. `arc-vet` reports such 
 | ARC0014 | A generic function or generic-receiver method is a query. | Use a concrete declaration, or ignore the helper. |
 | ARC0015 | A query converts a primitive argument field to a concept. | Declare the field as the concept. |
 | ARC0019 | One declaration has both `allow-anonymous` and `authorize`. | Keep one. A query overriding its model's rule is fine. |
+| ARCCHR0041 | Code writes a Chronicle-backed read model through the MongoDB driver. | Append events instead. Name models registered in an unimported package with `-arcreadmodelwrites.models=path.Type`. |

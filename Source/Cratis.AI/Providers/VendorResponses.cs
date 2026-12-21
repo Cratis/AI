@@ -15,8 +15,10 @@ internal static class VendorResponses
     /// <param name="client">The configured HTTP client.</param>
     /// <param name="request">The vendor request.</param>
     /// <param name="cancellationToken">The caller's cancellation token.</param>
+    /// <param name="maxResponseBytes">An optional lower byte limit for successful responses.</param>
     /// <returns>The response, owned by the caller.</returns>
-    internal static async Task<HttpResponseMessage> Send(HttpClient client, HttpRequestMessage request, CancellationToken cancellationToken)
+    internal static async Task<HttpResponseMessage> Send(
+        HttpClient client, HttpRequestMessage request, CancellationToken cancellationToken, long maxResponseBytes = long.MaxValue)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(client.Timeout);
@@ -25,7 +27,8 @@ internal static class VendorResponses
         {
             if (response.IsSuccessStatusCode)
             {
-                await response.Content.LoadIntoBufferAsync(client.MaxResponseContentBufferSize).WaitAsync(deadline.Token);
+                var bufferLimit = Math.Min(client.MaxResponseContentBufferSize, maxResponseBytes);
+                await response.Content.LoadIntoBufferAsync(bufferLimit, deadline.Token).WaitAsync(deadline.Token);
             }
 
             return response;

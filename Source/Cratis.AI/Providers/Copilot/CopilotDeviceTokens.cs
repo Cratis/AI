@@ -105,7 +105,7 @@ public class CopilotDeviceTokens(
 
         try
         {
-            using var httpClient = CreateClient(DeviceCodeUrl);
+            using var httpClient = CreateClient(DeviceCodeUrl, initialRequest: true);
             using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 ["client_id"] = options.Value.ClientId,
@@ -213,10 +213,10 @@ public class CopilotDeviceTokens(
     }
 
     // These transaction codes predate a provider slot and only go to fixed vendor URLs.
-    HttpClient CreateClient(string fixedProtocolUrl)
+    HttpClient CreateClient(string fixedProtocolUrl, bool initialRequest = false)
     {
         var httpClient = Egress is null
-            ? httpClientFactory.CreateClient()
+            ? httpClientFactory.CreateClient(initialRequest ? string.Empty : VendorHttpClient.Name)
             : Egress.CreateClient(new Uri(fixedProtocolUrl), null, hasCredential: false);
         httpClient.Timeout = TimeSpan.FromSeconds(15);
 
