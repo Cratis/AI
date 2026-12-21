@@ -125,6 +125,9 @@ internal sealed class GuardedEgressRegistration
         services.Replace(ServiceDescriptor.Singleton<IOpenAISubscriptionTokens>(provider => new OpenAISubscriptionTokens(
             provider.GetRequiredService<IHttpClientFactory>(),
             provider.GetRequiredService<ILogger<OpenAISubscriptionTokens>>()) { Egress = provider.GetRequiredService<ProviderEgress>() }));
+        services.Replace(ServiceDescriptor.Singleton<IClaudeSubscriptionTokens>(provider => new ClaudeSubscriptionTokens(
+            provider.GetRequiredService<IHttpClientFactory>(),
+            provider.GetRequiredService<ILogger<ClaudeSubscriptionTokens>>()) { Egress = provider.GetRequiredService<ProviderEgress>() }));
         services.Replace(ServiceDescriptor.Singleton<ICopilotApiTokens>(provider => new CopilotApiTokens(
             provider.GetRequiredService<IHttpClientFactory>(),
             provider.GetRequiredService<ILogger<CopilotApiTokens>>()) { Egress = provider.GetRequiredService<ProviderEgress>() }));

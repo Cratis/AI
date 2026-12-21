@@ -10,6 +10,7 @@ using Cratis.AI.Providers.Copilot;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.AI.Providers.RateLimiting;
 using Cratis.AI.Providers.Reconfiguring;
+using Cratis.AI.Providers.Refreshing;
 using Cratis.AI.Providers.SettingAllowedTeamMembers;
 using Cratis.AI.Providers.SettingConcurrency;
 using Cratis.AI.Providers.SettingHarnesses;
@@ -36,7 +37,7 @@ namespace Cratis.AI.Providers.Listing;
 /// <param name="Type">Which vendor this provider talks to.</param>
 /// <param name="Endpoint">The endpoint this provider is reached at, for the vendors that need one.</param>
 /// <param name="MaxConcurrentJobs">How many units of work may run on this provider at once - zero for no limit. Set at creation from the vendor's Added event, and overridable afterwards via <see cref="AIProviderConcurrencySet"/>.</param>
-/// <param name="IsSubscription">Whether the provider has a connected subscription credential (ChatGPT or Copilot) rather than a metered API key.</param>
+/// <param name="IsSubscription">Whether the provider has a connected subscription credential (ChatGPT, Copilot or a Claude sign-in) rather than a metered API key.</param>
 /// <param name="SubscriptionExpiresAt">When the subscription's current access token runs out. Direct refreshes it before dispatch, so this moving forward is the sign the credential is healthy - and it standing still is the sign it is not.</param>
 /// <param name="TierModels">Which concrete models this provider offers for each capability tier - <see langword="null"/> until configured, and unset tiers derived from the catalog the provider published (#865, #1187).</param>
 /// <param name="UsageCapacity">How many tokens this provider may consume within its usage-reporting window - <see langword="null"/> until configured (issue #1061).</param>
@@ -92,8 +93,11 @@ public record AIProvider(
     [SetValue<OpenAICodexProviderDisconnected>(false)]
     [SetValue<CopilotProviderConnected>(true)]
     [SetValue<CopilotProviderDisconnected>(false)]
+    [SetValue<ClaudeSubscriptionCredentialConfigured>(true)]
+    [SetValue<AnthropicProviderReconfigured>(false)]
     bool IsSubscription = false,
     [SetFrom<OpenAISubscriptionCredentialConfigured>(nameof(OpenAISubscriptionCredentialConfigured.ExpiresAt))]
+    [SetFrom<ClaudeSubscriptionCredentialConfigured>(nameof(ClaudeSubscriptionCredentialConfigured.ExpiresAt))]
     DateTimeOffset? SubscriptionExpiresAt = null,
     [SetFrom<AIProviderTierModelsSet>(nameof(AIProviderTierModelsSet.Models))]
     TierModels? TierModels = null,

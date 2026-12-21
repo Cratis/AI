@@ -6,30 +6,29 @@ using Cratis.AI.Providers;
 namespace Cratis.AI.Providers.AvailableModels.for_AnthropicModelListing.when_listing;
 
 /// <summary>
-/// A Claude subscription token authenticates Claude Code but not Anthropic's model-list endpoint.
-/// This used to answer with four model names Direct carried hardcoded - one of which named a model
-/// that does not exist - presented as though Anthropic had published them. Saying it cannot be asked
-/// is the honest answer, and the one an operator can act on (#1187).
+/// A Claude OAuth token reads the model list when it is sent as a bearer token with the OAuth beta
+/// header, so the provider's own credential is the first thing to ask with.
 /// </summary>
 public class and_the_provider_uses_a_claude_setup_token : Specification
 {
     readonly IModelCatalogReader _reader = Substitute.For<IModelCatalogReader>();
-    Exception _result;
+    IEnumerable<KeyValuePair<string, string>> _headers;
+    IEnumerable<ModelName> _result;
 
-    async Task Because() => _result = await Cratis.Specifications.Catch.Exception(async () =>
-    {
-        var listing = new AnthropicModelListing(_reader);
-        await listing.List(new ConfiguredAIProvider(
-            AIProviderId.New(),
-            AIProviderType.Anthropic,
-            "sk-ant-oat01-subscription"));
-    });
+    void Establish() =>
+        _reader.Read(Arg.Any<string>(), Arg.Do<IEnumerable<KeyValuePair<string, string>>>(headers => _headers = headers))
+            .Returns([new ModelName("claude-sonnet-4-5")]);
 
-    [Fact] void should_report_that_the_catalog_cannot_be_read() => _result.ShouldBeOfExactType<ModelCatalogUnavailable>();
+    async Task Because() => _result = await new AnthropicModelListing(_reader).List(new ConfiguredAIProvider(
+        AIProviderId.New(),
+        AIProviderType.Anthropic,
+        "sk-ant-oat01-subscription"));
 
-    [Fact] void should_say_the_models_must_be_named_by_hand() => _result.Message.ShouldContain("by hand");
+    [Fact] void should_answer_with_what_anthropic_listed() => _result.ShouldContainOnly(new ModelName("claude-sonnet-4-5"));
 
     [Fact]
-    async Task should_not_call_the_model_list_endpoint() =>
-        await _reader.DidNotReceive().Read(Arg.Any<string>(), Arg.Any<IEnumerable<KeyValuePair<string, string>>>());
+    void should_ask_as_a_bearer_of_the_token() =>
+        _headers.ShouldContain(new KeyValuePair<string, string>("Authorization", "Bearer sk-ant-oat01-subscription"));
+
+    [Fact] void should_ask_with_the_oauth_beta() => _headers.ShouldContain(new KeyValuePair<string, string>("anthropic-beta", "oauth-2025-04-20"));
 }

@@ -61,6 +61,11 @@ internal sealed class SubscriptionRotation(IChronicleClient client, IOptions<Chr
             OpenAIModelConfigured configured => configured.ApiKey,
             OpenAICodexProviderAdded added => added.ApiKey,
             OpenAISubscriptionCredentialRefreshed refreshed => refreshed.ApiKey,
+            AnthropicProviderAdded added => added.ApiKey,
+            AnthropicProviderReconfigured reconfigured => reconfigured.ApiKey,
+            AnthropicModelConfigured configured => configured.ApiKey,
+            ClaudeSubscriptionCredentialRefreshed refreshed => refreshed.ApiKey,
+            ClaudeSubscriptionSignedIn signedIn => signedIn.ApiKey,
             _ => AIProviderApiKey.NotSet
         };
         if (credential == AIProviderApiKey.NotSet)
@@ -126,6 +131,9 @@ internal sealed class SubscriptionRotationAttempt(
     /// <summary>Gets the current credential from the revision-bound snapshot.</summary>
     internal AIProviderApiKey? Current => current?.ApiKey;
 
+    /// <summary>Gets the vendor of the provider the snapshot was read from.</summary>
+    internal AIProviderType? Type => current?.Type;
+
     /// <summary>Finds a previously exchanged replacement for this revision.</summary>
     /// <returns>The replacement if one is pending publication.</returns>
     internal async Task<AIProviderApiKey?> Recover()
@@ -156,7 +164,10 @@ internal sealed class SubscriptionRotationAttempt(
             }
         }
 
-        if (!new RecordRefreshedOpenAISubscription(provider, replacement).Handle(current).TryGetResult(out var events))
+        var recording = current?.Type == AIProviderType.Anthropic
+            ? new RecordRefreshedClaudeSubscription(provider, replacement).Decide(current)
+            : new RecordRefreshedOpenAISubscription(provider, replacement).Handle(current);
+        if (!recording.TryGetResult(out var events))
         {
             return false;
         }
