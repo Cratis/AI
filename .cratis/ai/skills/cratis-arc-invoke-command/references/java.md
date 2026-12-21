@@ -71,6 +71,6 @@ In a Chronicle reactor, hand follow-up commands to the injected `ChronicleComman
 ## Not supported in this SDK
 
 - No in-process bind-by-name/body entry point: pass a registered instance or use the HTTP route.
-- No typed refusal extractor, retryable or missing-handler flag, or stable error code on the result: use structured validation reasons where provided; correlate unknown failures with host diagnostics rather than matching messages or retrying automatically.
+- No typed refusal extractor, missing-handler flag or stable error code on the result (`isRetryable()` marks a `CommandResult.retryable(id, message)` failure): use structured validation reasons where provided; correlate unknown failures with host diagnostics rather than matching messages or retrying automatically.
 - No general exception-mapper registration: use `ValidationFailure` for known validation exceptions; leave unexpected faults intact.
 - No operation/recovery observations on the command result: use server-side persistence evidence. No receipt-aware occurrence command executor: a reactor follow-up is the only tracked delivery route; do not present an ordinary pipeline call as once-per-occurrence.
