@@ -140,3 +140,6 @@ Ante verifies invitations signed with a previous key.
 The operator points AuthProxy's lobby backend (`/_invite`, `/.well-known/ante`) at the Ante Service
 and derives AuthProxy's onboarding URLs, issuer, audience and attestation key from the first ingress
 host; set `onboarding.lobbyBackendBaseUrl` in the environment only to override the backend.
+It also adds a tenantless AuthProxy service `lobby` with path prefix `/lobby` on Ante's Service (the
+application service becomes `Default`), sets `onboarding.lobbyFrontendBaseUrl` to `https://<host>/lobby/`,
+and runs Ante with `Ante__PathBase=/lobby` and forwarded identity trusted.

@@ -245,7 +245,7 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 
 ### Settings: Headers
 
-- **Additional headers**: sent with the user and tenant headers on every request. Headers from `GET /.cratis/context` are tagged **Arc**; edit to override, reset to restore.
+- **Additional headers**: sent with the user and tenant headers; the popup's own calls send them only to the page origin and refuse redirects. Headers from `GET /.cratis/context` are tagged **Arc**; edit to override, reset to restore.
 - **Add header**: a name and a value with variables such as `{user.id}`, `{user.claims.<type>}` or `{tenant.id}`; unfillable headers are left out.
 
 ### Commands

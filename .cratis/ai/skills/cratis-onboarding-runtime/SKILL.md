@@ -24,7 +24,7 @@ contract, derived from the model and a Cratis environment:
 
 | Part | Does |
 |---|---|
-| **AuthProxy** | The only public entry point. Signs people in with the model's providers, validates invitation links (`/invite/{token}`), signs an attestation of who completed sign-in, and routes the lobby paths (`/_invite`, `/.well-known/ante`) to Ante. |
+| **AuthProxy** | The only public entry point. Signs people in with the model's providers, validates invitation links (`/invite/{token}`), signs an attestation of who completed sign-in, and routes Ante's lobby pages (`/lobby`, through a tenantless service, so a person with no organization yet reaches them) and the invitation paths (`/_invite`, `/.well-known/ante`) to Ante. |
 | **Ante** | One per application. Turns invitations into signed tokens, serves the lobby and self-service sign-up (`/register`), presents legal terms, records acceptance and publishes outcomes. Sends no email and does not know what a persona may do. |
 | **The application** | Owns the persona list, who is invited, delivering the link (through Herald), membership and provisioning. An application rendered from the model already does this. |
 
