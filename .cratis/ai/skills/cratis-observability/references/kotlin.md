@@ -79,6 +79,7 @@ All client spans are `INTERNAL`. Each one is a child of whatever span is current
 | --- | --- |
 | `Chronicle append <event type id>` | One event is appended |
 | `Chronicle appendMany` | A batch is appended, including each event-source group a unit of work commits |
+| `Chronicle schedule append <event type id>` | An append is scheduled |
 | `Chronicle compensate <event type id>` | An event is compensated |
 | `Chronicle observe <event type id>` | A reactor handles one event; also covers the reactor middlewares |
 | `Chronicle observe batch <method>` | A reactor batch handler runs |
@@ -90,7 +91,7 @@ All client spans are `INTERNAL`. Each one is a child of whatever span is current
 | `chronicle.event_sequence_id` (`EVENT_SEQUENCE_ID`) | Every span |
 | `chronicle.event_type` (`EVENT_TYPE`) | Single append, compensate, single observe and reduce |
 | `chronicle.event_source_id` (`EVENT_SOURCE_ID`) | Single append, single observe and reduce, reducer batch (first event's id); empty on compensate |
-| `chronicle.event_store` (`EVENT_STORE`), `chronicle.namespace` (`NAMESPACE`) | Append, appendMany, compensate |
+| `chronicle.event_store` (`EVENT_STORE`), `chronicle.namespace` (`NAMESPACE`) | Append, schedule append, appendMany, compensate |
 | `chronicle.observer_id` (`OBSERVER_ID`) | Every observe and reduce span |
 | `chronicle.sequence_number` (`SEQUENCE_NUMBER`), `chronicle.is_replay` (`IS_REPLAY`) | Single observe and reduce |
 | `chronicle.event_count` (`EVENT_COUNT`) | appendMany, batch observe and reduce |
