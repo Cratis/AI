@@ -4,6 +4,7 @@
 using System.Collections.Immutable;
 using Cratis.AI.Abstractions;
 using Cratis.AI.Configuration;
+using Cratis.AI.Providers.Anthropic;
 using Cratis.AI.Providers.OpenAI;
 using Cratis.Arc.Tenancy;
 using Cratis.Chronicle;
@@ -19,6 +20,8 @@ public class all_dependencies : Specification
 {
     protected SubscriptionCredentials _credentials;
     protected IOpenAISubscriptionTokens _tokens;
+    protected IClaudeSubscriptionTokens _claude;
+    protected AIProviderType _type = AIProviderType.OpenAICodex;
     protected IAIAlerts _alerts;
     protected AIProviderOptions _options;
     protected AIProviderId _provider;
@@ -46,6 +49,7 @@ public class all_dependencies : Specification
     {
         _provider = AIProviderId.New();
         _tokens = Substitute.For<IOpenAISubscriptionTokens>();
+        _claude = Substitute.For<IClaudeSubscriptionTokens>();
         _alerts = Substitute.For<IAIAlerts>();
         _options = new AIProviderOptions();
         _client = Substitute.For<IChronicleClient>();
@@ -54,11 +58,14 @@ public class all_dependencies : Specification
         _client.GetEventStore(Arg.Any<EventStoreName>(), Arg.Any<EventStoreNamespaceName>()).Returns(store);
         _tenants.Current.Returns(new TenantId("tenant"));
         store.EventTypes.GetEventTypeFor(Arg.Any<Type>()).Returns(call => TypeFor(call.Arg<Type>()));
-        store.ReadModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_provider).Returns(_ => new ConfiguredAIProvider(_provider, AIProviderType.OpenAICodex, _current));
+        store.ReadModels.GetInstanceById<ConfiguredAIProvider>((EventSourceId)_provider).Returns(_ => new ConfiguredAIProvider(_provider, _type, _current));
         store.EventLog.GetTailSequenceNumber((EventSourceId)_provider, filterEventTypes: Arg.Any<IEnumerable<EventType>>()).Returns(_ => _revision);
         store.EventLog.GetFromSequenceNumber(Arg.Any<EventSequenceNumber>(), (EventSourceId)_provider, Arg.Any<IEnumerable<EventType>>()).Returns(call =>
         {
-            var published = EventAt(_revision, new OpenAISubscriptionCredentialRefreshed(_current));
+            object refreshed = _type == AIProviderType.Anthropic
+                ? new ClaudeSubscriptionCredentialRefreshed(_current)
+                : new OpenAISubscriptionCredentialRefreshed(_current);
+            var published = EventAt(_revision, refreshed);
             return _staged.Prepend(published).Where(item => item.Context.SequenceNumber.Value >= call.Arg<EventSequenceNumber>().Value &&
                 call.Arg<IEnumerable<EventType>>().Contains(item.Context.EventType)).ToImmutableList();
         });
@@ -95,6 +102,7 @@ public class all_dependencies : Specification
         .AddCratisAI(_ => { })
         .AddLogging()
         .AddSingleton(_tokens)
+        .AddSingleton(_claude)
         .AddSingleton(_client)
         .AddSingleton(_tenants)
         .AddSingleton(Options.Create(_options))
@@ -106,7 +114,7 @@ public class all_dependencies : Specification
     SubscriptionRotation NewRotation() => new(_client, Options.Create(new ChronicleClientOptions { EventStore = "store" }), _tenants);
 
     SubscriptionCredentials NewCredentials(SubscriptionRotation rotation) =>
-        new(rotation, _tokens, _alerts, Options.Create(_options), Substitute.For<ILogger<SubscriptionCredentials>>());
+        new(rotation, _tokens, _claude, _alerts, Options.Create(_options), Substitute.For<ILogger<SubscriptionCredentials>>());
 
     static EventType TypeFor(Type type) => new(type.Name, EventTypeGeneration.First);
 

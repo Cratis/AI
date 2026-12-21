@@ -3,7 +3,7 @@
 
 ---
 title: Anthropic credentials
-description: Choose the correct transport for Console keys and Claude subscription tokens.
+description: Choose the correct transport for Console keys, Claude subscription tokens and Claude sign-ins.
 ---
 
 `Cratis.AI.Providers.Anthropic.AnthropicCredential` accepts revealed `AIProviderApiKey` values.
@@ -12,21 +12,52 @@ an Anthropic credential. This applies to both previously stored and newly entere
 
 | Method | Result |
 | --- | --- |
-| `Normalize(apiKey)` | An `AIProviderApiKey` without whitespace. Use this value when building worker secrets. |
+| `Normalize(apiKey)` | An `AIProviderApiKey` without whitespace, or the access token of a Claude sign-in. Use this value when building worker secrets. |
 | `IsOAuthToken(apiKey)` | Whether the normalized value starts with `sk-ant-oat`, using an ordinal prefix comparison. |
+| `IsSignIn(apiKey)` | Whether the credential is a Claude sign-in record that Cratis AI refreshes. |
 | `HeadersFor(apiKey)` | Normalized OAuth bearer authorization plus the OAuth beta header, or a normalized `x-api-key` header for a console key. |
 
 Normalize only **after revealing** a protected value. Do not normalize ciphertext or apply this
 Anthropic-specific rule to other providers' credential formats. An unset credential remains unset.
 Normalization does not refresh an expired token, increase account quota, or guarantee authentication.
 
+## Signing in with Claude
+
+Instead of pasting a token from `claude setup-token`, an Anthropic provider can be signed in to a
+Claude subscription. The provider may be added with a blank API key for this.
+
+1. `StartClaudeSubscriptionSignIn(provider)` answers a `ClaudeSubscriptionSignInOffer`: the claude.ai
+   address to sign in at and when the offer expires (15 minutes). Nothing is recorded.
+2. The person signs in and Anthropic shows a code (`code#state`), because a server has no browser to
+   receive a redirect.
+3. `CompleteClaudeSubscriptionSignIn(provider, code)` redeems the code and records
+   `ClaudeSubscriptionSignedIn` and `ClaudeSubscriptionCredentialConfigured`. The whole callback
+   address is accepted as well as the code.
+
+The verifier that redeems the code stays in the process that made the offer. A restart, or another
+replica answering the paste, means starting the sign-in again.
+
+The credential is a JSON record, `{"type":"oauth","access":…,"refresh":…,"expires":…}` - the shape
+Pi keeps in `~/.pi/agent/auth.json`, so such a record can also be pasted as the API key. Everything
+that sends the credential reads its access token through `Normalize`; the refresh token is read only
+to refresh it, and a worker is never given it.
+
+Anthropic access tokens last about eight hours and Anthropic rotates the refresh token on every
+refresh. `ISubscriptionCredentials.EnsureCurrent` refreshes a sign-in whose access token has less than
+four hours left (`ClaudeSubscriptionCredential.MinimumRemainingLifetime`, or the configured
+`SubscriptionRefreshMargin` when that is longer) and records `ClaudeSubscriptionCredentialRefreshed`
+before answering. Completions, model discovery and capacity readings use the recorded credential as
+it is, so a host runs `IClaudeSubscriptionRefreshes.RefreshDue` on a schedule, once per tenant; ten
+minutes is enough. A refresh Anthropic refuses raises an alert asking for a new sign-in.
+
 ## Subscription transport and runtime
 
 A setup token is not a Console API key. Subscription completions use the **unmodified official
 Claude Code CLI**, not the Messages API with fabricated Claude Code identity headers.
 `HeadersFor` is a credential-format helper, not permission to use a subscription against any
-Anthropic endpoint. Model discovery still reports `ModelCatalogUnavailable` without a separate
-key authorized for the Models API; CLI aliases are never recorded as a discovered catalog.
+Anthropic endpoint. Model discovery asks the Models API with the subscription token as a bearer
+token first, then with the usage reporting key when Anthropic refuses the token, and reports
+`ModelCatalogUnavailable` when both are refused; CLI aliases are never recorded as a discovered catalog.
 
 Install [official Claude Code](https://code.claude.com/docs/en/setup) in the environment that runs
 `Cratis.AI`, including your container image. The `claude` executable must be on the service's

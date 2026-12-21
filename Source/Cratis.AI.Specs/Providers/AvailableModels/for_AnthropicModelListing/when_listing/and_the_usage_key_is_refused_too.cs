@@ -6,8 +6,8 @@ using Cratis.AI.Providers;
 namespace Cratis.AI.Providers.AvailableModels.for_AnthropicModelListing.when_listing;
 
 /// <summary>
-/// When the second key is refused as well, the failure has to say so. Blaming the subscription token
-/// for a refusal that came from the other key sends somebody to replace the wrong credential.
+/// When the second key is refused as well, the failure has to say both were, so nobody replaces only
+/// one of them and expects it to help.
 /// </summary>
 public class and_the_usage_key_is_refused_too : Specification
 {
