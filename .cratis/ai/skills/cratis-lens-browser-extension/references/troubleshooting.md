@@ -130,9 +130,9 @@ SDK reference; do not relax a deployed host's configuration for Lens.
 
 ## Availability
 
-- **Tools unavailable:** the structure or model route returned 404 and neither call failed in another way. Check that the host
-  supports and enables the development tools in your SDK reference, then verify
-  `/.cratis/structure` and `/.cratis/availability/model` at the selected origin.
+- **Tools unavailable:** the structure or model route returned 401, 403 or 404 and neither call failed in another way. Check that the host
+  supports and enables the development tools in your SDK reference and that the session may
+  access them, then verify `/.cratis/structure` and `/.cratis/availability/model` at the selected origin.
 - **A switch is ignored**: **Off** anywhere above a path wins over **On** below it.
   The tree shows where an inherited state comes from.
 - **Overrides vanished**: they belong to this browser profile and origin; another
