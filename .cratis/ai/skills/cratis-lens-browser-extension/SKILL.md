@@ -280,8 +280,9 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
   - Otherwise the nearest **On** at or above the path applies.
   - The tree shows where an inherited state comes from.
 - **Slice parts**: hover over the count to see part kinds and full names.
-- **Apply**: every change posts the complete override set, which replaces the
-  previous one.
+- **Apply**: every change sends the complete override set, which replaces the
+  previous one: behind AuthProxy Lens posts it to the proxy; otherwise it sends it
+  as the `x-cratis-availability-overrides` header on every request.
   - The overrides apply to this browser only, not to other callers of the host.
   - The application's open availability sessions decide again, so its UI follows
     without a reload.
