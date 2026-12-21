@@ -31,7 +31,7 @@ Read `references/<language>.md` for the project's SDK (Node server `package.json
 ## How it behaves
 
 - **Recognition is by import.** A rule sees an artifact only when its Arc decorators are imported directly from the Arc core package, field markers from Fundamentals, and Chronicle markers from the Chronicle client package or its `reactors`, `events` or `compliance` entry points (aliases and namespace imports count). Wrapper decorators and local re-export modules are invisible, so such artifacts get no findings.
-- **Two presets, both strict.** Each enables its rules as errors on all `.ts` and `.tsx` files. Neither sets a parser or ignores anything: the project supplies the TypeScript parser and its own ignores.
+- **Two presets, both strict.** Each enables its rules as errors (ARCCHR0041 warns) on all `.ts` and `.tsx` files. Neither sets a parser or ignores anything: the project supplies the TypeScript parser and its own ignores.
 - **Type information widens coverage.** Without it, ARC0003 and ARC0015 report nothing and the binding rules compare counts only, without saying so.
 - **Rules are bounded static analysis.** Each recognizes specific shapes (stated per rule in the language reference); a clean run is not proof of correctness, especially for the Chronicle rules.
 - **No automatic fixes.** The right fix depends on intent (wire contract, intended access, replay behavior), so apply it by hand.

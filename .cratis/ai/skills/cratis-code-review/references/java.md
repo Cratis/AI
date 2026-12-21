@@ -16,7 +16,7 @@ Use for Java applications on the JVM Arc and Chronicle SDKs. Consume authorized 
 
 Use the authorized Arc KSP output to identify what was checked. Errors prevent adapter and manifest generation; warnings still need review on changed code. IDs below use the `ARCKSP` prefix.
 
-- **Setup:** `0001` invalid processor configuration; `9999` an unclassified processor error, not a source-level rule to suppress.
+- **Setup:** `0001` invalid processor configuration; `0002` unresolved declaration; `9999` an unclassified processor error, not a source-level rule to suppress.
 - **Build:** the `io.cratis.arc` Gradle plugin enables KSP and treats compiler warnings as errors. Treat a build that disables either, or suppresses an `ARCKSP` error, as a finding.
 - **Command:** `0100` missing command annotation (warning), `0101` unsupported declaration, `0102` invalid handler, `0103` invalid preparation method, `0104` unsupported parameter, `0105` unsupported return, `0106` ambiguous key, `0107` unused prepared value (warning), `0108` contradictory access policy, `0109` ambiguous response, `0110` invalid event routing metadata.
 - **Query:** `0200` unsupported read model, `0201` invalid method, `0202` ambiguous overload, `0203` unsupported parameter, `0204` unsupported return, `0205` transport/result mismatch, `0206` ambiguous or duplicate route, `0207` duplicate qualified name, `0208` invalid infrastructure parameter, `0209` unsupported Kotlin default parameter, `0210` invalid host adapter.
