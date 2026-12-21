@@ -3,10 +3,10 @@
 `cratis-chronicle` is an experimental, async-first Python client. It is not on PyPI: install it from GitHub, which also installs the generated contracts (`cratis-chronicle-contracts`) from the Chronicle repository. Installing needs network access and `git`; Python 3.10 or newer.
 
 ```shell
-python -m pip install "cratis-chronicle @ git+https://github.com/Cratis/Chronicle.Python@v1.0.0"
+python -m pip install "cratis-chronicle @ git+https://github.com/Cratis/Chronicle.Python@main"
 ```
 
-Pin the release tag (or a reviewed commit) in `pyproject.toml`. The capability list below describes v1.0.0; `main` already carries features that release lacks, so following `main` changes what is available. The client follows the newest kernel, so pair it with a matching kernel image.
+In a project that must not follow `main`, replace `main` with a reviewed release tag or commit in `pyproject.toml`. The capability list below describes the latest release; `main` can already carry features that release lacks, so check the installed source before relying on a gap. The client follows the newest kernel, so pair it with a matching kernel image.
 
 Run a disposable kernel for development; everything is lost when it stops:
 
@@ -24,7 +24,7 @@ docker run --rm -p 127.0.0.1:35000:35000 cratis/chronicle:latest-development
 | Reducers, projections, reactors | `@reducer`, `@projection`, `@reactor` |
 | Read the event log or a read model by key | `get_for_event_source_id`, `read_models.get_instance_by_key` |
 
-Not available: event-type migrations between generations, passive reducers, model-bound projections, watching a read model, compliance and encryption, aggregates and units of work, seeding, jobs, webhooks, observer management, telemetry and framework integration. Do not emulate them with the generated stubs; do that work from a supported client or the Chronicle CLI, and name the gap in the change.
+Not available in the latest release: event-type migrations between generations, passive reducers, model-bound projections, watching a read model, compliance and encryption, aggregates and units of work, seeding, jobs, webhooks, observer management, telemetry and framework integration. Do not emulate them with the generated stubs; do that work from a supported client or the Chronicle CLI, and name the gap in the change.
 
 ## Arc applications
 
