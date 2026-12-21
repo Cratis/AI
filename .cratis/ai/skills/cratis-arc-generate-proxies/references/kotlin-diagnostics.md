@@ -7,7 +7,7 @@
 - Contract types and validation
 - Build setup and interoperability
 
-Arc discovers commands, read models and validation rules at compile time. A declaration it cannot describe is reported against that declaration with a stable `ARCKSP` code. An error stops generation for the whole module: no endpoints, no manifest and no TypeScript clients are produced until it is fixed. A warning compiles, but usually means Arc ignores something you expected it to pick up. Fix the declaration; do not suppress the code.
+Arc discovers commands, read models and validation rules at compile time. A declaration it cannot describe is reported against that declaration with a stable `ARCKSP` code. An error stops generation for the whole module: no endpoints, no manifest and no TypeScript clients are produced until it is fixed. A warning compiles, but usually means Arc ignores something you expected it to pick up. Fix the declaration; do not suppress the code. Writes to a Chronicle-backed read model are reported by detekt, not KSP: add `detektPlugins("io.cratis:arc-detekt:<version>")`, enable `arc: WriteToReadModel`, run `detektMain`, and list models built by `IProjectionFor` or `@Reducer` under `models`.
 
 ## Commands
 
