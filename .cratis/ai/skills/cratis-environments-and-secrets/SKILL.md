@@ -165,8 +165,8 @@ out of the repository or manage them centrally. Set the provider at `env init`; 
 | Provider | Use when | Credentials come from |
 |---|---|---|
 | `passphrase` (default) | Secrets travel encrypted with the repository. AES-256-GCM; key from PBKDF2-SHA256 with a per-environment salt (600,000 iterations); each ciphertext is bound to its key. | `CRATIS_PASSPHRASE`, `CRATIS_PASSPHRASE_FILE`, or the hidden prompt. |
-| `azurekeyvault://<vault>` | The team runs Azure Key Vault. `<vault>` is a name (`<name>.vault.azure.net`), a host or a URL; `azure-keyvault://` is an alias. | The default Azure credential chain: Azure CLI login, managed identity, workload identity. |
-| `hashivault://<address>/<mount>[/<path>]` | The team runs HashiCorp Vault with a KV v2 mount. HTTPS; `hashivault+http://` only for a development server. | `VAULT_TOKEN`, else `VAULT_ROLE_ID` + `VAULT_SECRET_ID`, else `VAULT_K8S_ROLE` with the token in `VAULT_K8S_TOKEN_FILE` (default: the pod's service-account token). `VAULT_AUTH_MOUNT`, `VAULT_NAMESPACE` adjust auth mount and namespace. |
+| `azurekeyvault://<vault>` | The team runs Azure Key Vault. `<vault>` is a name (`<name>.vault.azure.net`), a host or a URL; optional `/<prefix>` replaces `cratis` in names; `azure-keyvault://` is an alias. | The default Azure credential chain: Azure CLI login, managed identity, workload identity. |
+| `hashivault://<address>/<mount>[/<path>]` | The team runs HashiCorp Vault with a KV v2 mount. HTTPS; trust the origin via `VAULT_ADDR` or `~/.cratis/vault-trust.json`. `hashivault+http://` needs loopback and `CRATIS_VAULT_ALLOW_HTTP=1`. | `VAULT_TOKEN`, else `VAULT_ROLE_ID` + `VAULT_SECRET_ID`, else `VAULT_K8S_ROLE` with the token in `VAULT_K8S_TOKEN_FILE` (default: the pod's service-account token). `VAULT_AUTH_MOUNT`, `VAULT_NAMESPACE` adjust auth mount and namespace. |
 
 ## Capability catalog
 
