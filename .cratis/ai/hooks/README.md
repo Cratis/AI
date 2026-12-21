@@ -442,7 +442,7 @@ A person edits settings; `cratis ai update` replaces managed files using the CLI
 operations, not agent Write/Edit calls. Before reference classification, the shell guard admits
 only these standalone install/repair operations (Node must be available):
 
-- Literal `cratis ai init`, `cratis ai update` or `cratis ai restore`, optionally followed only by
+- Literal `cratis ai update`, optionally followed only by
   `--force` or `--dry-run`. Other arguments receive no exception. This invokes the CLI rather than
   granting file-content writes.
 - `ln -s`, `ln -sf` or `ln -sfn` with exactly a target and a link. The link must be below `.pi/`,

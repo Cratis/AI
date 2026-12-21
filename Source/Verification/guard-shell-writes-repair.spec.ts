@@ -145,9 +145,8 @@ test('a corpus without a manifest never admits link repairs, including former bo
             [BLOCK, 'ln -s ../../.cratis/ai/prompts .pi/extensions/prompts'],
             [BLOCK, 'ln -s ../.cratis/ai/prompts .pi/prompts'],
             [BLOCK, 'ln -s ../.cratis/ai/skills .claude/skills'],
-            [ALLOW, 'cratis ai init --force'],
+            [ALLOW, 'cratis ai update --force'],
             [ALLOW, 'cratis ai update --dry-run'],
-            [ALLOW, 'cratis ai restore'],
         ], repo);
     } finally { repo.dispose(); }
 });

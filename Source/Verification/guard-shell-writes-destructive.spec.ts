@@ -63,7 +63,7 @@ add('block', [
 add('block', ['mv "$OLDPWD" /tmp/d'], 'unresolved move source', 'root', 'secrets');
 add('allow', [
     'rm -rf ./Source/Foo/bin/', 'mv Source/Foo/bin /tmp/build-destination', 'find . -print', 'git status', 'echo "$PWD"',
-    'cratis ai init', 'cratis ai update', 'cratis ai restore', 'dotnet format .', 'docker build -t x .', 'npx prettier --write .',
+    'cratis ai update', 'dotnet format .', 'docker build -t x .', 'npx prettier --write .',
     'yarn eslint --fix .', 'npx eslint .', 'cp README.md .', 'cp src/a.txt ./', 'mv Source/Verification/README.md .',
     'mv -t . Source/Verification/README.md', 'mv --target-directory=. README.md', 'tar -czf /tmp/o.tgz .',
     'chmod -R u+w .', 'find .', 'find . -type f', 'find . -exec echo {} \\;', 'find . -exec ls {} +',
