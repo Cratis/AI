@@ -5,14 +5,22 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
-    <DefaultItemExcludes>$(DefaultItemExcludes);Specs/**</DefaultItemExcludes>
     <CratisReadProtection>On</CratisReadProtection>
     <CratisProxiesOutputPath>$(MSBuildThisFileDirectory)</CratisProxiesOutputPath>
     <CratisProxiesSegmentsToSkip>$([System.String]::Copy('$(RootNamespace)').Split('.').Length)</CratisProxiesSegmentsToSkip>
     <CratisProxiesSkipOutputDeletion>true</CratisProxiesSkipOutputDeletion>
     <CratisProxiesSkipCommandNameInRoute>true</CratisProxiesSkipCommandNameInRoute>
     <CratisProxiesUseSourceFileAsOutputFile>true</CratisProxiesUseSourceFileAsOutputFile>
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
+  <!-- Like the cratis template (1.11+): specifications live beside the slices and compile in Debug only. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+    <IsTestProject>true</IsTestProject>
+    <CratisSpecificationsReadableNames>false</CratisSpecificationsReadableNames>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(Configuration)' != 'Debug'">
+    <Compile Remove="**/when_*.cs;**/when_*/**;**/for_*/**;**/given/**" />
+  </ItemGroup>
   <ItemGroup>
     <Content Remove="package.json" />
     <None Remove="package.json" />
@@ -22,5 +30,12 @@
     <PackageReference Include="Cratis.Arc.MongoDB" Version="24.9.0" />
     <PackageReference Include="Cratis.Chronicle" Version="19.184.3" />
     <PackageReference Include="Cratis.Fundamentals" Version="7.34.5" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Configuration)' == 'Debug'">
+    <PackageReference Include="Cratis.Arc.Chronicle.Testing" Version="24.9.0" />
+    <PackageReference Include="Cratis.Specifications.XUnit" Version="5.3.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" PrivateAssets="all" />
   </ItemGroup>
 </Project>

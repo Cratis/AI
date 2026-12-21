@@ -57,15 +57,14 @@ const expectedCardFiles: Record<string, string> = {
     'Workshops/Registration/RegisterWorkshop.cs': 'csharp',
     'Workshops/Booking/BookSeat.cs': 'csharp',
     'Workshops/Listing/Workshop.cs': 'csharp',
-    'Specs/Specs.csproj': 'xml',
-    'Specs/when_booking_a_seat_with_one_free.cs': 'csharp',
-    'Specs/when_booking_a_seat_in_a_full_workshop.cs': 'csharp',
+    'Workshops/Booking/when_booking_a_seat/with_one_free.cs': 'csharp',
+    'Workshops/Booking/when_booking_a_seat/in_a_full_workshop.cs': 'csharp',
     'Workshops/Registration/RegisterWorkshopDialog.tsx': 'tsx',
     'Workshops/Workshops.tsx': 'tsx'
 };
 const languageOf: Record<string, string> = { '.cs': 'csharp', '.tsx': 'tsx', '.csproj': 'xml' };
 
-/** The released versions the example compiles against: the compatibility rows, plus the two test-host packages they do not list. */
+/** The released versions the example compiles against: the compatibility rows, plus the xUnit v2 test packages the scaffold uses that they do not list. */
 function pinned() {
         const compatibility = readFileSync(join(repositoryRoot, 'Documentation/compatibility.md'), 'utf8');
         const row = (name: string) => new RegExp(`^\\| ${name} \\| (\\d+\\.\\d+\\.\\d+) \\|`, 'm').exec(compatibility)?.[1] ?? assert.fail(`${name} row missing.`);
@@ -73,7 +72,8 @@ function pinned() {
         const xunit = /`xunit\.v3` (\d+\.\d+\.\d+)/.exec(compatibility)?.[1] ?? assert.fail('xunit.v3 pin missing.');
     const pins: Record<string, string> = {
             Cratis: arc, 'Cratis.Arc.MongoDB': arc, 'Cratis.Arc.Chronicle.Testing': arc, 'Cratis.Chronicle': chronicle, 'Cratis.Fundamentals': fundamentals,
-            'Cratis.Specifications.XUnit.v3': specifications, 'xunit.v3': xunit, 'Microsoft.NET.Test.Sdk': '18.12.0', 'xunit.runner.visualstudio': '4.0.1'
+            'Cratis.Specifications.XUnit.v3': specifications, 'xunit.v3': xunit, 'Cratis.Specifications.XUnit': specifications, 'xunit': '2.9.3',
+            'Microsoft.NET.Test.Sdk': '18.12.0', 'xunit.runner.visualstudio': '4.0.1'
     };
     return { arc, components, fundamentals, pins };
 }
@@ -137,9 +137,7 @@ describe('the C# + React application route', () => {
         for (const [, name, version] of readFileSync(join(scaffold, 'CratisApp.csproj'), 'utf8').matchAll(/<PackageReference Include="([^"]+)" Version="([^"]+)"/g)) {
             if (name in pins) { assert.equal(version, pins[name], `${name} in CratisApp.csproj`); checked++; }
         }
-        const specs = cardFiles().find(file => file.path === 'Specs/Specs.csproj')?.source ?? '';
-        for (const [, name] of specs.matchAll(/<PackageReference Include="([^"]+)"/g)) assert.ok(name in pins, `Specs package ${name} has no pinned version.`);
-        assert.ok(checked >= 4, 'The example must pin Arc, Chronicle, Fundamentals and Specifications packages.');
+        assert.ok(checked >= 9, 'The example must pin the Arc, Chronicle, Fundamentals, Specifications and test packages.');
         const npm = JSON.parse(readFileSync(join(scaffold, 'package.json'), 'utf8')) as { dependencies: Record<string, string> };
         assert.deepEqual(
             [npm.dependencies['@cratis/arc'], npm.dependencies['@cratis/arc.react'], npm.dependencies['@cratis/components'], npm.dependencies['@cratis/fundamentals']],
@@ -168,10 +166,10 @@ describe('the C# + React application route', () => {
             for (const { path, source } of files) {
                 const target = join(app, path);
                 mkdirSync(dirname(target), { recursive: true });
-                writeFileSync(target, source.replace(/(<PackageReference Include=")([^"]+)(" Version=")\*"/g, (_, a, name, b) => `${a}${name}${b}${pinned().pins[name]}"`));
+                writeFileSync(target, source);
             }
             run('dotnet', ['build', '-c', 'Release', '-warnaserror', 'CratisApp.csproj'], app);
-            run('dotnet', ['run', '-c', 'Release', '--project', 'Specs/Specs.csproj'], app);
+            run('dotnet', ['test', '-c', 'Debug', 'CratisApp.csproj'], app);
             run('npm', ['ci', '--no-audit', '--no-fund'], app);
             run(join(app, 'node_modules/.bin/tsc'), ['--noEmit'], app);
         } finally {
