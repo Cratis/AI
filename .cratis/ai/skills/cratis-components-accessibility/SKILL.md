@@ -13,7 +13,7 @@ license: MIT
 - Capability catalog
 - Verify the screen
 
-Cratis Components ship the roles, keyboard models, focus management, error association and live regions of their own controls. The application still owns every name it supplies, translating built-in text the message packs lack, page structure, route-change announcements and the verification of its workflows.
+Cratis Components ship the roles, keyboard models, focus management, error association and live regions of their own controls. The application still owns every name it supplies, translating built-in text its catalog lacks, page structure, route-change announcements and the verification of its workflows.
 
 Read `references/<language>.md` for the project's SDK (Node server `package.json` → typescript); only the project's languages are installed. Cratis Components is React-only, so its props, enums and import paths are in the typescript reference. Names in examples are illustrative.
 
@@ -25,7 +25,7 @@ Read `references/<language>.md` for the project's SDK (Node server `package.json
 
 ## Default path
 
-1. **Configure once.** Mount the components provider at the root with the user's language and the message packs on (see Provider and localization). For a language without a pack, supply messages for every message group in use. Done when switching the user's language changes the spoken names of dialog actions, paginator buttons and toast close buttons.
+1. **Configure once.** Mount the components provider at the root with the user's language and a Components catalog (see Provider and localization). For keys the catalog lacks, supply messages for every message group in use. Done when switching the user's language changes the spoken names of dialog actions, paginator buttons and toast close buttons.
 2. **Name every focusable control.** Point a visible label at the control, or pass the component's name prop. For a group control (toggle group, tabs, tag group, segmented date input), reference the visible label by id, because a group has no single labelable element. Icon-only buttons require a name; hide decorative icons from assistive technology. Done when every control in the accessibility tree has a meaningful, translated name and none is named by placeholder text alone.
 3. **Use the built-in command fields.** In a command form or dialog, a field's title is its accessible name, and its validation errors are attached as a hidden description while the invalid state is exposed. Add only your own help text, by id. Done when an invalid submit leaves each field describing its help text and every error, once.
 4. **Choose the dialog's initial focus.** Keep the default (the confirm button) for an ordinary dialog. For an irreversible or destructive confirmation, focus the dismissing button, because a second press of the key that opened the dialog confirms a focused confirm button. For a dialog that must be read first, or one with a custom footer or none, focus the title. Done when opening a destructive dialog by keyboard and pressing Enter again does not perform the action.
@@ -36,8 +36,8 @@ Read `references/<language>.md` for the project's SDK (Node server `package.json
 
 ### Provider and localization
 
-- **Language, message packs and format:** see `cratis-components-theme-application` (`references/localization.md`). With a message pack on (English and Norwegian Bokmål ship), names in the message groups below are translated; other languages speak English until you supply messages. A name outside the groups (the data page actions menubar) needs its own prop.
-- **Locale:** the UI language tag also sets the spoken strings of React Aria-based controls (step buttons, date segments); an invalid tag falls back to US English. Alone it turns on no message pack and sets no text direction.
+- **Language, catalog and format:** see `cratis-components-theme-application` (`references/localization.md`). With a catalog, names in the message groups below are translated; keys it lacks speak English until you supply messages. A name outside the groups (the data page actions menubar) needs its own prop.
+- **Locale:** the UI language tag also sets the spoken strings of React Aria-based controls (step buttons, date segments); an invalid tag falls back to US English. Alone it translates no Components labels and sets no text direction.
 - **Direction:** toolbar and menubar arrow keys follow the layout's CSS direction; set the document direction (`dir`) yourself for right-to-left languages.
 - **Message groups:** dialog, stepper, paginator, data table, column filter, filter, toolbar, notifications, dropdown, date picker, command (validation summary, GUID errors, password toggle), controls (chip, tag removal) and language selector. Your language reference lists their keys and instance overrides.
 - **Component label sets:** the schema, markdown, icon-picker and configuration editors, time machine, pivot viewer, canvas controls and chat take their own labels object instead of provider messages, merged over exported English defaults; pass only translated keys.
