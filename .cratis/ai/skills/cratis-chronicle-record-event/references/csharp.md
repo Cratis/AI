@@ -108,7 +108,7 @@ var result = await eventLog.AppendManyWithSchedules(
 
 - `AppendManyWithSchedules` commits the events and the schedules together, or neither; inspect `result.Schedules`. A refused event or schedule, or a key being delivered at that moment, refuses the whole call. Inside a unit of work use `unitOfWork.AddScheduledEvents(eventSequenceId, schedules)`; an Arc command returns `ScheduledAppend` values beside its events (`cratis-arc-declare-command`).
 - `ScheduleAppend(key, due, eventSourceId, @event, ...)` schedules alone and returns `ScheduleAppendResult` (`Status`: `Scheduled`, `AlreadyScheduled`, `Delivering`, `Rejected`; `IsScheduled`, `Revision`, `Errors`). The same key while pending replaces it.
-- `CancelScheduledAppend(key)` returns `CancelScheduledAppendResult` (`IsCancelled`; `Status` also reports `NotFound`, `Delivered`, `Delivering`, `Failed`); a cancel and the delivery cannot both win. `GetScheduledAppend(key)` and `GetScheduledAppends(eventSourceId?, state?, limit?)` (default 100, at most 1000) list them, earliest due first.
+- `CancelScheduledAppend(key)` returns `CancelScheduledAppendResult`. `IsCancelled` is true for `Cancelled` or `AlreadyCancelled`; other `Status` values are `NotFound`, `Delivered`, `Delivering` and `Failed`. A cancel and the delivery cannot both win. `GetScheduledAppend(key)` and `GetScheduledAppends(eventSourceId?, state?, limit?)` (default 100, at most 1000) list them, earliest due first.
 
 ## Choose a conditional path
 

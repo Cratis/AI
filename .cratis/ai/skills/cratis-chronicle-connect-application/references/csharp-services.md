@@ -95,7 +95,7 @@ Analyzer CHR0057 warns about the first two at build time; treat it as an error.
 
 ## Federation management
 
-Federation lets two independently operated kernels exchange public events. It is set up by operators, normally in the Workbench or CLI; `cratis-chronicle-deploy-kernel` owns the model and the kernel configuration. The same operations exist on the client for automation:
+Federation lets two independently operated kernels exchange public events. Operators normally set it up in the Workbench. The CLI has no federation commands. `cratis-chronicle-deploy-kernel` owns the model and the kernel configuration. The same operations exist on the client for automation:
 
 | Member on `IChronicleClient` | Operations |
 | --- | --- |
