@@ -19,7 +19,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 ## Capability catalog
 
-C#-only: derived publication, the output sequence override, keyed append-once, named tag and audience selection, and pinned generation delivery. From any other SDK, let a C# client own that producer or route definition and do not overwrite it.
+C#-only: derived publication, the output sequence override and pinned generation delivery. C# and TypeScript only: keyed append-once, named tag and audience selection. From any other SDK, let a supporting client own that producer or route definition and do not overwrite it.
 
 - **Public or private registration:** Declare public eligibility for a deliberate external contract; keep internal types private. A contract origin can imply public visibility where supported. Unspecified visibility permits appends with a warning; it is not evidence of a public contract.
 - **Sequence checks:** The outbox refuses private types; the event log refuses public ones. Other sequences do not enforce this boundary. A visibility failure rejects the whole append batch. Outbox browsing shows only currently public types, so a filtered view is not a security audit of raw contents.
