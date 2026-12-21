@@ -41,6 +41,7 @@ Upgrade `ws://localhost:8080/.cratis/queries/ws`. Wait for `Connected`; `payload
 ```json
 {"type":"Subscribe","queryId":"open","revision":1,"payload":{"queryName":"Run.Open","arguments":{},"transferMode":"delta"}}
 ```
+
 ```json
 {"type":"Unsubscribe","queryId":"open","revision":1}
 ```
@@ -53,6 +54,8 @@ POST /.cratis/queries/sse/subscribe   (application/json)
 POST /.cratis/queries/sse/unsubscribe   (application/json)
 {"connectionId":"ID","queryId":"open","revision":1}
 ```
+
+With `arc.ObservableOptions{SingleRequestSubscribe:true}` the GET may carry the first subscription as one base64url JSON `?subscribe=` value, so it does not depend on a second request reaching the same instance. An untrusted origin gets 403 before the value is read; the option off or a repeated parameter gets 400; an oversize value gets 414.
 
 A 200 empty POST can be a no-op. Read `QueryResult.payload` on the open connection for the matching `queryId` and revision; `Unauthorized` or `Error` terminates that subscription, not siblings. Check malformed input (400), wrong/missing owner (404), oversize (413), capacity (429) or stopping host (503). Hub arguments are text/null; paging and sorting are flat `page`, `pageSize`, `sortBy`, `sortDirection`, not a QUERY body.
 

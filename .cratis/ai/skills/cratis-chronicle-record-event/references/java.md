@@ -94,6 +94,8 @@ Closing an unfinished unit rolls back; `rollback()` explicitly discards. The cur
 
 See [history, import and seeding](java-history.md) for inspection, administration and bootstrap.
 
+**Schedule a later fact:** `log.scheduleAppend(key, due, sourceId, event)` stores it until it is due; check `isScheduled()`. `appendManyWithSchedules`, `cancelScheduledAppend(key)`, `getScheduledAppend(key)` and `getScheduledAppends(...)` work as in Kotlin, and `ScheduledAppendsNotSupported` means the kernel lacks the capability (`getSupportsScheduledAppends()`).
+
 ## Payload value types
 
 | Value | Stored as | Rule |
