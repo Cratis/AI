@@ -140,7 +140,7 @@ server := &http.Server{Addr: ":8080", Handler: Instrument(app, tel), ReadHeaderT
 
 ## Arc: logs and correlation
 
-Arc logs nothing unless `arc.Options.Logger` is set; it never falls back to `slog.Default`. With a logger it writes, always with the request `ctx`:
+Arc logs nothing unless `arc.Options.Logger` is set; it never falls back to `slog.Default`. With a logger it writes, always with the request `ctx`, among others (rehearsal audits also log `Audit <action>` at Info with `subject` and `tenant`):
 
 | Level | Message | Fields |
 | --- | --- | --- |
@@ -148,6 +148,8 @@ Arc logs nothing unless `arc.Options.Logger` is set; it never falls back to `slo
 | Error | `Command callback failed` | `command`, `correlationId`, `error` |
 | Error | `query failed`, `observable query failed` | `query`, `error` |
 | Error | `Chronicle outcome unknown; reconcile before resubmission` | `correlationId`, `store`, `namespace`, `sequence` |
+
+Set `arc.Options.Telemetry` to an `auditing.Telemetry` adapter to tag each admitted request span with `cratis.tenant`, `cratis.rehearsal` and `cratis.selection.elevated` and to add `cratis.audit` span events; nil leaves them out.
 
 `error` holds your callback's error value. Where logs leave the machine and errors can carry sensitive text, reduce that attribute to the error type in your handler.
 
@@ -233,7 +235,7 @@ func newClient(tel *telemetry, logger *slog.Logger, options ...chronicle.ClientO
 | Level | Messages |
 | --- | --- |
 | Info | `client connected`, `client reconnect scheduled`, `client closed` |
-| Warn | `client connection ended`, `reactor handler shadowed`, `reducer fold shadowed` |
+| Warn | `client connection ended`, `kernel no longer knows the connection; reconnecting`, `observer stream ended; resubscribing`, `reactor handler shadowed`, `reducer fold shadowed` |
 | Error | `client preparation failed`, `connection hook panicked`, `reactor partition failed`, `reactor after middleware failed`, `reactor replay notification failed`, `reactor replay notification activation failed`, `reducer operation failed`, `reducer replay notification failed`, `read-model reactor failed (not retried)`, `read-model error reporter panicked` |
 
 Every record carries only `operation`, `stage` and `category`, where `category` is `none`, `canceled`, `deadline`, `end_of_stream`, `panic` or `failure`. Error text, artifact names, metadata and payloads are never logged, so a `failure` points you at the operation and stage, not the cause. The handler must be concurrency-safe and non-blocking, and must not call `Client.Close`. Lifecycle records use the client's own context, so they carry no trace.

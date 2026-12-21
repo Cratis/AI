@@ -222,7 +222,7 @@ If something is missing:
 
 ## Gotchas
 
-- `ChronicleOptions.copy` drops `readModelNamingPolicy`, `defaultGraphSinkTypeId`, `multiplexObservation` and `observerDeliveryScopes`. Set `openTelemetry` in the constructor, or call `copy` before any `with…` call.
+- `ChronicleOptions.copy` drops `readModelNamingPolicy`, `defaultGraphSinkTypeId`, `multiplexObservation`, `observerDeliveryScopes` and `appendOutcomeObservers`. Set `openTelemetry` in the constructor, or call `copy` before any `with…` call.
 - The client resolves its tracer once. If its first span comes before the SDK is registered globally, it keeps a no-op tracer for its lifetime, and the OpenTelemetry API refuses a later global registration. Register first, or pass the instance in `ChronicleOptions`.
 - Span names embed class names, query names and event type ids. Group dashboards by tags and attributes, never by span name.
 - Chronicle client spans and Arc observations record thrown exceptions with message and stack. Keep protected values out of exceptions; if filtering before storage, also remove the Chronicle span’s Error status description, not just the exception event fields.
