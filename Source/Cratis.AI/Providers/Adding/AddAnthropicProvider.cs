@@ -13,7 +13,7 @@ namespace Cratis.AI.Providers.Adding;
 /// tenant-scoped <c>ISecurityTokenProtector</c>.
 /// </summary>
 /// <param name="Name">The provider's display name.</param>
-/// <param name="ApiKey">The Anthropic API key.</param>
+/// <param name="ApiKey">The Anthropic API key or Claude setup token - blank when the provider is to be signed in to a Claude subscription instead (<see cref="SigningIn.StartClaudeSubscriptionSignIn"/>).</param>
 /// <param name="MaxConcurrentJobs">How many worker sessions may run on it at once - zero for no limit.</param>
 [Command]
 [Authorize(Policy = AIManagementPolicy.Name)]
@@ -38,8 +38,9 @@ public class AddAnthropicProviderValidator : CommandValidator<AddAnthropicProvid
     /// </summary>
     public AddAnthropicProviderValidator()
     {
+        // The key may be left blank: the provider is then signed in to a Claude subscription from
+        // its row, which is the way to use a subscription without minting a token by hand.
         RuleFor(_ => _.Name).NotEqual(AIProviderName.NotSet).WithMessage("A name is required");
-        RuleFor(_ => _.ApiKey).NotEqual(AIProviderApiKey.NotSet).WithMessage("An API key is required");
     }
 }
 

@@ -18,6 +18,7 @@ using Cratis.AI.Providers.SettingConcurrency;
 using Cratis.AI.Providers.SettingHarnesses;
 using Cratis.AI.Providers.SettingTierModels;
 using Cratis.AI.Providers.SettingUsageCapacity;
+using Cratis.AI.Providers.SigningIn;
 using Cratis.AI.Providers.UsageReporting.SettingCredential;
 using Cratis.Arc.Authorization;
 
@@ -99,6 +100,8 @@ public record ConfiguredAIProvider(
     [SetFrom<AzureOpenAIModelConfigured>(nameof(AzureOpenAIModelConfigured.ApiKey))]
     [SetFrom<OpenAICompatibleModelConfigured>(nameof(OpenAICompatibleModelConfigured.ApiKey))]
     [SetFrom<OpenAISubscriptionCredentialRefreshed>(nameof(OpenAISubscriptionCredentialRefreshed.ApiKey))]
+    [SetFrom<ClaudeSubscriptionCredentialRefreshed>(nameof(ClaudeSubscriptionCredentialRefreshed.ApiKey))]
+    [SetFrom<ClaudeSubscriptionSignedIn>(nameof(ClaudeSubscriptionSignedIn.ApiKey))]
     [SetFrom<OpenAICodexProviderDisconnected>(nameof(OpenAICodexProviderDisconnected.ApiKey))]
     [SetFrom<CopilotProviderAdded>(nameof(CopilotProviderAdded.ApiKey))]
     [SetFrom<CopilotProviderConnected>(nameof(CopilotProviderConnected.ApiKey))]
