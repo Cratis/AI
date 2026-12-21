@@ -1,4 +1,4 @@
-# Local topology of an application in C#
+# Local topology of a C# application
 
 
 ## Aspire

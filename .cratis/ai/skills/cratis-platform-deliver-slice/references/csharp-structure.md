@@ -1,4 +1,4 @@
-# Lay out a slice in C#
+# Lay out a C# slice
 
 ## Contents
 

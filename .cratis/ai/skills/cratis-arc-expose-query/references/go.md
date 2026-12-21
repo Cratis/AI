@@ -81,6 +81,7 @@ type InZoneArguments struct {
 - Supported: primitives and named scalars, numeric enums, standard text codecs, concepts, pointers and `serialization.Optional[T]` of those, and flat collections. There is no nested-object binding.
 - Names come from `json` tags and match case-insensitively. A malformed value is rejected before the performer runs.
 - `page`, `pageSize`, `sortBy` and `sortDirection` are reserved.
+- For the caller's own data, tag a plain `string` field `query:"callerIdentity=id"` (the `sub` claim) or `query:"callerIdentity=userName"` (`preferred_username`, else the principal name) instead of accepting an owner argument. Arc fills it from the verified principal and drops any request value under that name, in the query string, a QUERY body or a hub subscription. The field is left out of discovery, proxies and OpenAPI. A caller that is not authenticated or lacks a non-blank claim gets 403 on HTTP, SSE, WebSocket and both hubs before arguments are read; the query does not run. Any other tag form, a nested or unexported marker, or a name the host reads fails registration or `Build`.
 - Lists on GET accept repeated keys and comma-separated values; use QUERY arrays for literal commas. For a custom scalar conversion use `queries.WithArguments(queries.BindArgument("zone", func(a *InZoneArguments, v string) { a.Zone = v }, queries.ArgumentOptions[string]{Required: true}))`; `DecodeText` and `DecodeJSON` select converters by input.
 - HTTP QUERY sends `arguments`, `paging` and `sorting` in a JSON body.
 

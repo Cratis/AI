@@ -66,7 +66,7 @@ On governed work, use the verified caller with `direct:read` and issue access. S
 
 When the deployed semantics might differ from the intended model, validate the intended input and compare it with the exact baseline you have evidence was deployed. Neither successful validation nor a structural diff proves a running slice works.
 
-- `cratis screenplay validate <path>`: validate a root `.play` and its imports, or a model directory. Exit `0` passes the selected gate; exit `1` refuses input, scope or gate configuration; exit `5` reports failed validation. Diagnostics, not exit alone, identify the difference.
+- `cratis screenplay validate <path>`: validate a root `.play` and its imports, or a model directory. Exit `0` passes the selected gate; exit `1` refuses input, scope or gate configuration; exit `5` reports failed validation or rejected options. Diagnostics, not exit alone, identify the difference.
 - `--scope <address>`: focus source diagnostics on a module, feature or slice and direct dependents; inspect whole-model counts separately. Do not combine scoped validation with `--executable`.
 - `--executable`: check whole-application executable binding in addition to source validity.
 - `--target cratis`: with `--executable`, also check target admission in memory; use `--name` only when the application name must be overridden.
