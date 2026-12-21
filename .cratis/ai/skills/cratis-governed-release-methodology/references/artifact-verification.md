@@ -22,7 +22,7 @@ observations and stop before promotion.
 
 **Cratis AI.** The release-confirmation job checks that the exact GitHub release
 exists after release-action's post stage and before publish jobs can start.
-The final gate rejects a lost release decision or a mismatch in publish-job
+The final gate rejects a determined release that published nothing or a mismatch in publish-job
 results for the `Cratis.AI` NuGet package and `@cratis/ai` npm package. Confirm
 both exact versions at their registries; neither passing release creation nor
 one package's presence proves the pair shipped. Check the required

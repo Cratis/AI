@@ -190,7 +190,7 @@ export const RoomBoard = withViewModel(RoomBoardViewModel, ({ viewModel }) => {
 });
 ```
 
-Injected commands (`execute()`) send the outermost host's headers and are safe when no enclosing scope has to track them. Injected snapshot queries are safe when the server needs none of the host's custom headers: `const result = await this._roomsOnFloor.perform({ floor });`.
+Injected commands (`execute()`) and injected snapshot queries are safe defaults when no enclosing scope has to track them. Injected commands send the host's header callback (through the global fallback, or the root's request defaults when `Arc` has a `locale`); injected snapshot queries send it only when `Arc` has a `locale`: `const result = await this._roomsOnFloor.perform({ floor });`.
 
 When an enclosing `CommandScope` must track the command, create the command with its generated hook in the view and pass the instance to the view model. The hook sends the host's headers and joins whichever command scope is current, following it when the scope is replaced. For a snapshot query that needs the host's headers, take it from `IQueryProvider`:
 
