@@ -265,7 +265,7 @@ Use an isolated pickup folder. Send one request through the host’s `IEmails` a
 - The returned `EmailId` means queued, not delivered; wait for `EmailSent`.
 - A value the manifest does not declare, or a missing required one, throws before anything is queued.
 - Null or empty `Language` uses the default language. A syntactically valid request can fall back even if its culture is unknown; only the selected language must be a known culture.
-- Every host that calls `AddHerald` runs the delivery worker; each attempt is taken once through `EmailAttemptStarted`, so instances do not run the same attempt. Delivery is at-least-once: a send can succeed and its `EmailSent` recording fail, and an attempt left without an outcome is retried after `Retry.AttemptTimeout`, so the same email can be sent more than once.
+- Every host that calls `AddHerald` runs the delivery worker; each attempt is taken once through `EmailAttemptStarted`, so instances do not run the same attempt. Delivery is at-least-once: a send can succeed and its `EmailSent` recording fail or the instance stop first, and an attempt left without an outcome is retried after `Retry.AttemptTimeout`, so the same email can be sent more than once.
 - Read outcomes from the resolved store as well as the configured `Namespace`; even the default namespace can be in an overridden store.
 - Template and image files are read again at delivery. A render failure may indicate a removed or changed file; inspect lookup, data and image references rather than assuming a file changed.
 

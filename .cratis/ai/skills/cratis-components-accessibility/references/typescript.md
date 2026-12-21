@@ -173,7 +173,7 @@ Test with role and name queries (`getByRole('button', { name: 'Project role' })`
 
 - `Message` (`@cratis/components/Display`): `severity`, `text`; `live={false}` inside an existing live region.
 - Query tables (`DataTableForQuery`, `DataTableForObservableQuery`) and `DataPage`: `emptyMessage` (required), `loadingMessage`, `failureMessage`, `unauthorizedMessage`, `filteredEmptyMessage`. A reload that already has rows keeps them and sets `aria-busy` (and `data-busy`) on the table or card list instead of showing the loading row.
-- Card layout (query tables only): `mobileLayout='cards'` renders a `role='list'` of cards below `mobileBreakpoint` (CSS px, default 640); omit it to keep the table at every width. Card status messages use `role='status'`, failures `role='alert'`.
+- Card layout (`DataTableCore`, the query tables and `DataPage`): `mobileLayout='cards'` renders a `role='list'` of cards below `mobileBreakpoint` (CSS px, default 640); omit it to keep the table at every width. Card status messages use `role='status'`, failures `role='alert'`.
 - `toast` (`@cratis/components/Notifications`): `toast.success({ title })` and the other severities; options `dismissible`, `duration` (`0` keeps it), `render` for a custom body; `toast.dismiss(id)` removes one. `setToastDispatch()` redirects toasts to your own system.
 - `ErrorBoundary` (`Common`): `fallback` (node, or `(reset) => node`), `onError(error, errorInfo)`, `onReset()`.
 
