@@ -14,7 +14,7 @@ data class Delivery(val id: String) {
 }
 ```
 
-For example, if `board.active` is a tenant-specific `StateFlow<List<Delivery>>`, a snapshot can read its current list, even an empty one. A cold `Flow` wrapping that same state is not itself a `StateFlow`. A JDK `Flow.Publisher` or an adapted RxJava source (requires `io.cratis:arc-rxjava3`) can also stream without exposing readable state. In the reader's scope, collect `board.active.take(2).collect { rows -> inspectIds(rows) }` while making one distinct matching write **after** seeing the baseline. A state flow conflates equal values: publish a new list, don't mutate the current list in place. Compare under the same caller, tenant, arguments and page throughout.
+For example, if `board.active` is a tenant-specific `StateFlow<List<Delivery>>`, a snapshot can read its current list, even an empty one. A cold `Flow` wrapping that same state is not itself a `StateFlow`. A JDK `Flow.Publisher` or an adapted RxJava source (requires `io.cratis:arc-rxjava3`, which is built from source because it is not published to Maven Central) can also stream without exposing readable state. In the reader's scope, collect `board.active.take(2).collect { rows -> inspectIds(rows) }` while making one distinct matching write **after** seeing the baseline. A state flow conflates equal values: publish a new list, don't mutate the current list in place. Compare under the same caller, tenant, arguments and page throughout.
 
 Set `Q` to the actual generated query URL. Supply the affected caller's credentials and tenant headers to each probe without recording them.
 

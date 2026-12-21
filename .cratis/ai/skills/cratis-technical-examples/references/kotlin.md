@@ -182,8 +182,9 @@ sample extract for code that must compile.
    `io.cratis:arc-spring-data-mongodb`, `io.cratis:arc-spring-data-jpa`,
    `io.cratis:arc-chronicle-spring-boot-starter`,
    `io.cratis:arc-openapi-spring-boot-starter`,
-   `io.cratis:arc-observability-spring-boot-starter`,
-   `io.cratis:arc-rxjava3`.
+   `io.cratis:arc-observability-spring-boot-starter`.
+   `io.cratis:arc-rxjava3` is not published to Maven Central, so an example that
+   needs it cannot be checked against a release.
 3. Paste the example unchanged and run `gradle compileKotlin`.
 
 Done when it compiles against the published artifact. Delete the scratch
