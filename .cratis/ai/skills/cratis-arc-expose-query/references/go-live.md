@@ -30,7 +30,7 @@ For `ChronicleOwned`, supply `RendererOptions.Release(ctx, rawDocs)` as a callba
 
 ## Transport and budgets
 
-Prefer the generated observable client. Direct SSE and WebSocket send full results. On the multiplexed hub, SSE uses companion POST subscribe/unsubscribe controls with connection and query IDs; WebSocket sends control frames. Cancel/unsubscribe when leaving the view. An omitted transfer mode uses legacy full data plus changes for identifiable collections. `transferMode: "full"` suppresses changes; `"delta"` starts with a full result then reports changes against acknowledged deliveries. Identity is not an authorization rule. Without identity, expect full data.
+Prefer the generated observable client. Direct SSE and WebSocket send full results. On the multiplexed hub, SSE uses companion POST subscribe/unsubscribe controls with connection and query IDs (or, with `arc.ObservableOptions{SingleRequestSubscribe:true}`, one base64url `GET …/sse?subscribe=` carries the first subscription from trusted origins); WebSocket sends control frames. Cancel/unsubscribe when leaving the view. An omitted transfer mode uses legacy full data plus changes for identifiable collections. `transferMode: "full"` suppresses changes; `"delta"` starts with a full result then reports changes against acknowledged deliveries. Identity is not an authorization rule. Without identity, expect full data.
 
 Set only the limits you mean to change, e.g. `arc.Options{Observable: arc.ObservableOptions{MaxConnectionsPerOwner: 4}}`. Zero selects defaults:
 
