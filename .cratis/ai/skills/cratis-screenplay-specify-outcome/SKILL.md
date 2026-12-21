@@ -16,7 +16,7 @@ A `specification` names a concrete scenario in its slice, `statemachine` or `wor
 `screenplay specs` (or the read-only MCP `run-specifications` tool) binds the model to its executable semantic model and runs the selected executable specifications in memory. The default runner starts no Arc, Chronicle, database or network, and runs no attached code. A specification that calls a query implemented by a performer is omitted with informational `PLAY0270`; it does not appear as unsupported. Each selected scenario ends as one of:
 
 - **passed**: every stated outcome matched.
-- **failed**: the report shows expected and actual facts, state, response or rows, and each fixture value's origin.
+- **failed**: differences show expected/actual values. `--verbose` (MCP `verbose: true`) adds snapshots and safe fixture details; `pii`/`secret` stay hidden.
 - **unsupported**: the scenario reached something the evaluator cannot execute, such as an opaque body, a policy predicate or a generated value nobody pinned. It reports a capability and a reason. An unsupported scenario never counts as a pass, and it never satisfies `then error`.
 
 Before writing or reviewing, read [scenario discipline](references/scenario-discipline.md).

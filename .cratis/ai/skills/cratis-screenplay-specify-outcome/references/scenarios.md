@@ -234,6 +234,6 @@ specification HarbourIsFull
 
 ## Reading a failed or unsupported result
 
-- **Failed.** The report lists the expected and actual facts, the state, the response or the rows. It also names where every effective fixture value came from: authored, example or override. Fix whichever side is wrong, the model or the expectation.
+- **Failed.** The report shows expected and actual values for differing properties. `--verbose` (MCP `verbose: true`) adds full snapshots and, when safe, effective fixture provenance for example-based scenarios. `pii` and `secret` values are withheld in both modes. Fix whichever side is wrong, the model or the expectation.
 - **Unsupported.** The report names a capability and a reason, for example `IdentityAllocation` or an opaque body. Pin the missing value, or record the outcome as unverified and prove it at the first executable boundary. Never turn the assertion into a weaker one.
 - **The model did not bind** (exit code `3` with diagnostics such as `PLAY0524`, a missing required property, or `PLAY0389`, a missing caller). Fix the specification, then run it again.
