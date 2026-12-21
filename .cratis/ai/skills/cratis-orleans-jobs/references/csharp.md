@@ -191,7 +191,7 @@ builder.Services.AddSingleton(Options.Create(new JobsOptions
 }));
 ```
 
-Property names: `MaxParallelSteps`, `MaxConcurrentStepStarts`, `MaxActiveStepsPerJob`, `MaxStepAttempts`, `StepRetryBackoff`, `MaxStepRetryBackoff`, `StepCheckpointBatchInterval`, `StepCheckpointFlushInterval`, `StepStopTimeout`, `StepLeaseTimeout`, `JobWatchdogInterval`, `StepDeliveryMaxAttempts`, `StepDeliveryRetryDelay`, `MaxStepDeliveryRetryDelay`, `MaxInlineStepPlanSize`, `UnresolvableJobTimeout`, `TerminalJobRetention`, `MaxTerminalJobsPerCleanup`, `DeadJobThreshold`, `CleanupCadence`, `MaxConcurrentCleanup`, `MaxConcurrentRehydration`. Count values below 1 are treated as 1.
+Property names: `MaxParallelSteps`, `MaxConcurrentStepStarts`, `MaxActiveStepsPerJob`, `MaxStepAttempts`, `StepRetryBackoff`, `MaxStepRetryBackoff`, `StepCheckpointBatchInterval`, `StepCheckpointFlushInterval`, `StepStopTimeout`, `StepLeaseTimeout`, `JobWatchdogInterval`, `StepDeliveryMaxAttempts`, `StepDeliveryRetryDelay`, `MaxStepDeliveryRetryDelay`, `MaxInlineStepPlanSize`, `UnresolvableJobTimeout`, `UnresolvableJobWindow` (default zero, off: opt in to failing running jobs of a type no silo knows, only after every silo supports fenced removal and continuing failed jobs from checkpoints), `TerminalJobRetention`, `MaxTerminalJobsPerCleanup`, `DeadJobThreshold`, `CleanupCadence`, `MaxConcurrentCleanup`, `MaxConcurrentRehydration`. Count values below 1 are treated as 1.
 
 ## Recovery, admission, tenancy and placement
 

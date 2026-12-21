@@ -206,7 +206,7 @@ A reactor's `handle/2` runs inside its `reactor.handle` span. Appends it makes, 
   - `debug`: a skipped lag poll.
 
   The client adds no correlation metadata to its logs.
-- **Arc** sets `:arc_correlation_id`, `:arc_tenant` and `:arc_rehearsal` (the resolved tenant) as Logger metadata while a run executes, then restores the previous metadata. Show them with `config :logger, :default_formatter, metadata: [:arc_correlation_id, :arc_tenant]`.
+- **Arc** sets `:arc_correlation_id`, `:arc_tenant` (the resolved tenant) and `:arc_rehearsal` as Logger metadata while a run executes, then restores the previous metadata. Show them with `config :logger, :default_formatter, metadata: [:arc_correlation_id, :arc_tenant, :arc_rehearsal]`.
 - **Arc error logs.** Arc logs a handler exception at `error` with its message and stacktrace. It logs an artifact's non-validation error at `warning` with the inspected value. Both can contain payload values, so redact or drop them before logs leave the machine. Keep `expose_exceptions` off outside development.
 
 ## Application-authored signals

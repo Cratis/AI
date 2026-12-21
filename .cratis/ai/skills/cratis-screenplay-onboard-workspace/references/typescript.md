@@ -29,9 +29,9 @@ monaco.editor.create(element, {
 
 ## What the editor checks
 
-Editor diagnostics carry the compiler's `PLAY` codes, so a squiggle and a CLI diagnostic for the same condition agree. They cover a subset: unknown slice types and primitive types, references to undeclared policies and events, tab indentation and unclosed code fences. **A clean editor is not a valid model.** Run the `screenplay` gate before treating the text as accepted.
+Editor diagnostics carry the compiler's `PLAY` codes, so a squiggle and a CLI diagnostic for the same condition agree. They cover a subset of the compiler's checks, listed in Screenplay's editor diagnostics reference; semantic binding and executable readiness stay with the C# compiler. **A clean editor is not a valid model.** Run the `screenplay` gate before treating the text as accepted.
 
-Quick fixes are offered for `PLAY0479` (replace the retired `?` suffix with `optional`, once or for the whole document) and `PLAY0471` (remove a redundant event `id` line).
+Quick fixes include `PLAY0479` (replace the retired `?` suffix with `optional`, once or for the whole document), `PLAY0471` (remove a redundant event `id` line) and `PLAY1229` (remove either the `choose` or the `parameter` line for an input both chosen and bound).
 
 ## Highlight a construct of your own (edge case)
 

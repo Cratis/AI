@@ -127,7 +127,7 @@ Leave the step grain's lifecycle operations (prepare, start, retry, stop, status
 - Drain result: drained, timed out (call again), completed, not found, unknown job type.
 - Jobs manager for (scope, namespace): rehydrate, start (generic), resume (true/false), resume-if-running, stop, retry failed steps, delete, jobs of type, jobs by query (type, statuses, created before, skip, take - default 100), all jobs, clean up dead jobs.
 - Resume outcomes: success, `JobIsCompleted`, `JobAlreadyRunning`, `JobIsNotRunning`; cannot resume: `JobIsNotPrepared`, `JobCannotBeResumed`, `NotAdmitted`, `MissingStepPlan`, `NotFailed`, `Unknown`; or steps failed to resume.
-- Retry failed steps: count of steps run again, or `Unknown`, `NotSupported`, `JobIsNotCompletedWithFailures`, `CouldNotPersist`.
+- Retry failed steps: count of steps run again, or `Unknown`, `NotSupported`, `JobIsNotCompletedWithFailures`, `CouldNotPersist`, `CouldNotStart` (failed steps reopened but not started again).
 - Job grain: stop, resume, resume-if-running, resume-failed, restart, remove, retry failed; job drain: stop-and-drain (drained, timed out, completed).
 - Job state: status and status history, progress (total, successful, failed, stopped, unreachable steps; completed, stopped, has-failures), created, request, plan, pending drain.
 - Step stop errors: timeout (not quiescent), report failed, write failed.

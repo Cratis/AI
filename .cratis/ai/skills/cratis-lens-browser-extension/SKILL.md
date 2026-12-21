@@ -45,7 +45,7 @@ switch user or tenant; it selects rehearsals only.
   arguments, paging or sorting. Lens sends none of these; see
   `cratis-arc-invoke-command`.
 - **Use specs, not Lens,** to prove an authorization, tenancy or availability rule.
-  Lens shows you one manual run and is not evidence that a rule holds.
+  One manual run is not evidence that a rule holds.
 - **In a Stage sandbox**, Stage's own **Acting as** picker switches users without an
   extension. For Lens to import users, Stage must be in development mode, have
   modeled users, and explicitly enable `Stage:Sandbox:Users`. Lens's explicit
@@ -63,7 +63,7 @@ tab in another window, then the most recently used inspectable tab. It then runs
 script in the page and decides, in order:
 
 1. **Arc React context**: walks the React tree under the element with id `root`
-   and looks for Arc's context. This is the normal signal for an Arc React frontend.
+   and looks for Arc's context.
 2. **Studio-hosted path**: a page path of the form
    `/projects/<id>/application/<id>` counts as Arc.
 3. **Script could not run**: a `localhost` or `127.0.0.1` page counts as Arc.
@@ -88,7 +88,7 @@ With an active user, Lens sets three headers on matching requests:
   `identityProvider` (`aad` when empty), `userId`, `userDetails`, `userRoles`
   (`authenticated` and `anonymous` when the user has no roles) and `claims` as
   `typ`/`val` pairs. Identity details and application properties are spread over
-  this object. Use ASCII fixtures to avoid encoding and decoding failures.
+  this object. Use ASCII fixtures.
 
 With an active tenant, Lens sets `x-cratis-tenant-id` to the tenant id. When the
 backend answers `GET /.cratis/context`, its `tenantHeader` sets the header name
@@ -109,11 +109,11 @@ The headers are applied by browser request rules:
 
 ### Switching context
 
-After a different user or tenant is saved, the background worker tries to do three things in order:
+After a different user or tenant is saved, the background worker, in order:
 
 1. Lens replaces the header rules.
 2. It removes the `.cratis-identity` cookie for the backend and page origins.
-3. It reloads **every** open tab at those origins, including background tabs.
+3. It reloads **every** open tab at those origins.
 
 Reload lets the frontend resolve identity again. **Saved** confirms storage,
 not successful rule installation or backend authentication.
@@ -226,7 +226,7 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Add user**: create a fixture; **Save user** applies changes, **Cancel** discards them, **Close** dismisses a read-only view.
 - **User id**: stable fixture identifier sent to the backend.
 - **Username or identifier**: name sent in the forwarded principal.
-- **Display name**: label for identifying the fixture in Lens.
+- **Display name**: label shown in Lens.
 - **Identity provider**: label the principal Azure Active Directory, GitHub, Google, Twitter or Facebook; this does not sign you in.
 - **Roles**: enter comma-separated fixture roles.
 - **Claims**: add or remove type/value pairs to exercise claim-based behavior.
@@ -243,12 +243,17 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Description**: annotate what the fixture is for.
 - **Tenant image**: upload or remove an image to distinguish fixtures.
 
+### Settings: Headers
+
+- **Additional headers**: sent with the user and tenant headers on every request. Headers from `GET /.cratis/context` are tagged **Arc**; edit to override, reset to restore.
+- **Add header**: a name and a value with variables such as `{user.id}`, `{user.claims.<type>}` or `{tenant.id}`; unfillable headers are left out.
+
 ### Commands
 
 - **Browse**: select a command from the namespace tree to see its summary.
 - **Search**: filter by case-insensitive label substring.
 - **Refresh**: reload the command catalog.
-- **Payload**: Lens uses the catalog entry's `payloadSchema` (Arc's stock catalog field), or tries schema lookups in order: `GET /.cratis/types/{type}`, `GET /.cratis/schema/{type}`, `GET /.cratis/schemas/{type}`, `GET /.cratis/types?type={type}`, with the type URL-encoded.
+- **Payload**: from the catalog entry's `payloadSchema`, else the first of `GET /.cratis/types/{type}`, `/.cratis/schema/{type}`, `/.cratis/schemas/{type}` and `/.cratis/types?type={type}` (type URL-encoded) that answers.
 - **Schema editor**: supports nested objects, booleans, numbers, integers, comma-separated arrays, text and enum suggestions. Also used for identity details.
 - **No form**: with no schema found Lens sends `{}` and has no raw JSON editor. Use the app client for such commands.
 - **Execute**: sends a `POST` with the payload and context headers.
@@ -263,7 +268,7 @@ Python applications use Arc for Python and the Chronicle Python client (`cratis-
 - **Route parameters**: enter values for `{name}` placeholders; Lens URL-encodes them.
 - **Perform**: sends a `GET` with context headers.
 - **Status**: opens success details automatically; the failure icon toggles details.
-- **Result**: a table of rows from the first recognized field (`data`, `result`, `items`, `results`, `value`, `payload`, `content`), or messages if no rows; pagination is local to that table.
+- **Result**: rows from the first of `data`, `result`, `items`, `results`, `value`, `payload`, `content` as a table (local paging), else messages.
 - **Not supported**: query-string arguments, server paging, sorting and live subscriptions; use the app client.
 
 ### Availability
