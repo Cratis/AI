@@ -22,7 +22,7 @@ Names such as `Reindex`, `IReindexShard`, `ShardSink` and `CacheWarmer` are illu
 
 Packages: `Cratis.Choreography` (jobs, workers, state machines, hosting, in-memory storage), `Cratis.Choreography.Storage.MongoDB` or `Cratis.Choreography.Storage.Sql` (durable jobs storage), `Cratis.Choreography.Chronicle` (event-sourced state machines, the append action), `Cratis.Choreography.Arc` (the execute-command action).
 
-Namespaces: `Cratis.Choreography.Hosting` (hosting, options, placement, admission), `Cratis.Choreography.Setup` (jobs storage registration), `Cratis.Choreography.Jobs` (jobs, steps, keys, results, `JobsOptions`), `Cratis.Choreography.Jobs.Stages`, `Cratis.Choreography.Jobs.Placement`, `Cratis.Choreography.Storage.Jobs` (`JobState`, `JobStepState`, `JobQuery`, statuses), `Cratis.Choreography.Workers`, `Cratis.Choreography.Tenancy`, `Cratis.Choreography.StateMachines`, `Cratis.Choreography` (`WellKnownGrainStorageProviders`), `Cratis.Monads` (`Result`, `Catch`).
+Namespaces: `Cratis.Choreography.Hosting` (hosting, options, placement, admission), `Cratis.Choreography.Setup` (MongoDB and SQL jobs storage registration), `Cratis.Choreography.Storage` (`IJobsStorage`, in-memory jobs storage registration), `Cratis.Choreography.Jobs` (jobs, steps, keys, results, `JobsOptions`), `Cratis.Choreography.Jobs.Stages`, `Cratis.Choreography.Jobs.Placement`, `Cratis.Choreography.Storage.Jobs` (`JobState`, `JobStepState`, `JobQuery`, statuses), `Cratis.Choreography.Workers`, `Cratis.Choreography.Tenancy`, `Cratis.Choreography.StateMachines`, `Cratis.Choreography` (`WellKnownGrainStorageProviders`), `Cratis.Monads` (`Result`, `Catch`).
 
 Default path: let Choreography host Orleans, add durable jobs storage and give your state types a codec.
 
