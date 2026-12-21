@@ -51,6 +51,7 @@
 - authentication
 - authentication.eventStoreAccess[]
 - authentication.externalAdministratorClaim
+- authentication.externalApplicationClaim
 - authentication.adminUser
 - authentication.signInThrottling
 - authentication.http
@@ -546,6 +547,11 @@ The retry, parking and quarantine policy for webhooks. It has the same settings 
 
 - `type` — The exact, case-sensitive claim type, for example "roles".
 - `value` — The exact, case-sensitive claim value, for example "chronicle-admin".
+
+## authentication.externalApplicationClaim
+
+- `type` — The exact, case-sensitive claim type an external authority puts only on application tokens, for example "idtyp".
+- `value` — The exact, case-sensitive claim value, for example "app". Unset, `federation.enrollment.applications` and `federation.hosted.applications` grant nothing with an external authority.
 
 ## authentication.adminUser
 
