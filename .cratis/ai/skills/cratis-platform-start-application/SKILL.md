@@ -45,8 +45,8 @@ not need `dotnet new` to run.
 - **The name drives the output.** `-n MyApp` replaces the template's sample name in file names and
   contents, creates `./MyApp` unless `-o` names another directory, and becomes the Chronicle event store
   name with `/ \ . " $ * < > : | ?` and spaces removed.
-- **Post-creation steps run after the files are written.** .NET templates add their Cratis package
-  references and restore them; restore runs only when `dotnet` is on `PATH` and is otherwise reported
+- **Post-creation steps run after the files are written.** .NET templates restore their packages,
+  and all but `cratis` first add their Cratis references; restore runs only when `dotnet` is on `PATH` and is otherwise reported
   as not performed. Gradle templates mark their scripts executable. The frontend dependency install runs
   an external program, so it is a *script*: declined unless `--allow-scripts yes`. Every Cratis template
   step continues on error, so the exit code stays `0` when one is declined or fails; read the summary
