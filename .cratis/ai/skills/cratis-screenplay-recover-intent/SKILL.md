@@ -164,6 +164,7 @@ For replay, the booking input screen exposes `action BookRoom` with a command-bo
 
 Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Node server `package.json` → typescript, `*.kt` → kotlin, `*.java` → java, `go.mod` → go, `mix.exs` → elixir); only the project's languages are installed.
 
+- **Only some areas are wanted:** write a [scope statement](references/scope.md) first; score only in-scope areas.
 - **Documentation without ground truth:** preserve Stated claims, locators and explicit assumptions; report plausibility, not fidelity.
 - **The recording does not identify the subject or time window:** leave the storage inference unresolved. Never match a stored fact by a displayed name alone.
 - **Source or captured requests:** use `cratis-modeling-trace-existing-behavior` for generation, conformance and black-box replay. See Source-derived evidence in your language reference.
