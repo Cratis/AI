@@ -13,7 +13,7 @@ import test, { type TestContext } from 'node:test';
 const root = resolve(import.meta.dirname, '../..');
 const bridge = join(root, '.cratis/ai/harnesses/cursor/hooks.mjs');
 const store = 'cratis-guard-store-mutations.sh';
-const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh'];
+const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh', 'cratis-guard-writes.sh'];
 const replay = 'cratis chronicle observers replay my-observer --yes';
 
 function payload(command = 'git status') {
@@ -30,7 +30,7 @@ function fixture(t: TestContext, scripts: Record<string, string> = {}) {
 function native(input: unknown) {
     return spawnSync(process.execPath, [bridge], {
         cwd: root, encoding: 'utf8', timeout: 25000, input: typeof input === 'string' ? input : JSON.stringify(input),
-        env: { ...process.env, CRATIS_HOOKS_ALLOW_STORE_MUTATIONS: '0' },
+        env: { ...process.env, CRATIS_HOOKS_ALLOW_STORE_MUTATIONS: '0', CRATIS_HOOKS_ALLOW_PROTECTED_WRITES: '0' },
     });
 }
 
@@ -49,7 +49,10 @@ function denied(code: number | null, output: unknown) {
 test('native Cursor configuration fails closed and runs from the project root', () => {
     const template = JSON.parse(readFileSync(join(root, '.cratis/ai/harnesses/cursor/hooks.json'), 'utf8'));
     const { command } = template.hooks.beforeShellExecution[0];
-    assert.deepEqual(template, { version: 1, hooks: { beforeShellExecution: [{ command, timeout: 30, failClosed: true }] } });
+    assert.deepEqual(template, { version: 1, hooks: {
+        beforeShellExecution: [{ command, timeout: 30, failClosed: true }],
+        preToolUse: [{ command, matcher: '^(Write|Delete)$', timeout: 30, failClosed: true }],
+    } });
     const result = spawnSync('bash', ['-c', command], { cwd: root, encoding: 'utf8', timeout: 25000, input: JSON.stringify(payload()) });
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(JSON.parse(result.stdout), { permission: 'allow' });
@@ -58,6 +61,51 @@ test('native Cursor configuration fails closed and runs from the project root', 
 test('a Chronicle replay is denied', () => {
     const result = native(payload(replay));
     denied(result.status, result.stdout);
+});
+
+function filePayload(tool_name: string, tool_input: object) {
+    return { hook_event_name: 'preToolUse', conversation_id: 'cursor-test', workspace_roots: [root], cwd: '', tool_name, tool_input };
+}
+
+for (const [tool, key] of [['Write', 'file_path'], ['Delete', 'file_path'], ['Delete', 'path']]) {
+    test(`${tool} with ${key} is denied for a protected file and allowed for an ordinary one`, () => {
+        const [blocked, allowed] = ['.env', 'Source/notes.txt'].map(name => native(filePayload(tool, { [key]: join(root, name) })));
+        denied(blocked.status, blocked.stdout);
+        assert.match(blocked.stderr, /cratis-guard-writes/);
+        assert.equal(allowed.status, 0, allowed.stderr);
+        assert.deepEqual(JSON.parse(allowed.stdout), { permission: 'allow' });
+    });
+}
+
+const refusedFileCalls = {
+    'a Write without a file': filePayload('Write', { content: 'value' }),
+    'a Write with a file that is not text': filePayload('Write', { file_path: 42, path: 'notes.txt' }),
+    'a Delete that also names a protected file': filePayload('Delete', { file_path: 'notes.txt', path: '.env' }),
+    'a Delete of a blank path': filePayload('Delete', { path: ' ' }),
+    'a file tool without a name': filePayload('', { file_path: 'notes.txt' }),
+    'an event name that is not text': { ...filePayload('Write', { file_path: 'notes.txt' }), hook_event_name: ['preToolUse'] },
+};
+
+for (const [name, input] of Object.entries(refusedFileCalls)) {
+    test(`${name} is denied`, () => {
+        const result = native(input);
+        denied(result.status, result.stdout);
+    });
+}
+
+for (const input of [{ target: 'notes.txt' }, { path: ['notes.txt'] }]) {
+    test(`a Delete with the unknown arguments ${JSON.stringify(input)} is allowed with a warning`, () => {
+        const result = native(filePayload('Delete', input));
+        assert.equal(result.status, 0);
+        assert.match(result.stderr, /could not read the file/);
+    });
+}
+
+test('a relative Write path is checked from the project folder when the cwd is blank', () => {
+    const result = native(filePayload('Write', { file_path: '.env' }));
+    denied(result.status, result.stdout);
+    assert.match(result.stderr, /no usable working directory/);
+    assert.match(result.stderr, /cratis-guard-writes/);
 });
 
 const unusableDirectories = { blank: '', missing: undefined, deleted: join(root, 'no-such-directory'), relative: 'relative', file: bridge };
