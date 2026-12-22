@@ -69,9 +69,24 @@ for (const [name, cwd] of Object.entries(unusableDirectories)) {
         assert.deepEqual(JSON.parse(allowed.stdout), { permission: 'allow' });
         assert.match(allowed.stderr, /no usable working directory/);
         denied(blocked.status, blocked.stdout);
+        assert.match(blocked.stderr, /no usable working directory/);
         assert.match(blocked.stderr, /cratis-guard-store-mutations/);
     });
 }
+
+test('the guards receive and run in the project folder when the cwd is blank', async t => {
+    const check = `const { cwd } = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.error(JSON.stringify([cwd, process.cwd()]))`;
+    const scriptsDirectory = fixture(t, { [store]: `node -e "$(cat <<'CHECK'\n${check}\nCHECK\n)"` });
+    const result = await guarded({ ...payload(), cwd: '' }, { scriptsDirectory });
+    assert.equal(result.code, 0);
+    assert.deepEqual(JSON.parse(result.context[1]), [process.cwd(), process.cwd()]);
+});
+
+test('a guard failure still reports the replaced cwd', async t => {
+    const result = await guarded({ ...payload(), cwd: '' }, { scriptsDirectory: fixture(t, { [store]: 'exit 1' }) });
+    denied(result.code, result.output);
+    assert.match(result.context[0], /no usable working directory/);
+});
 
 for (const output of ['[]', '42', 'null', '{"decision":true}', '{"hookSpecificOutput":[]}', '{"hookSpecificOutput":{"permissionDecision":"ask"}}']) {
     test(`a guard that exits 0 with the unreadable verdict ${output} blocks the command`, async t => {

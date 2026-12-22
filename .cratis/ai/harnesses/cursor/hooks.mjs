@@ -43,15 +43,17 @@ function normalizeShellPayload(payload) {
 export async function cursorGuard(input, { scriptsDirectory = scripts, executable = 'bash', timeoutMs = 10_000, totalBudgetMs = 20_000, platform = process.platform } = {}) {
     // The guards parse POSIX shell text and Windows sessions run PowerShell, so nothing can be checked there.
     if (platform === 'win32') return allow(['The Cratis shell guards are not enforced on Windows.']);
+    const notes = [];
+    const withNotes = result => ({ ...result, context: [...notes, ...result.context] });
     try {
         const payload = JSON.parse(input);
         const canonical = normalizeShellPayload(payload);
         if (!canonical) return deny('Malformed Cursor shell-hook payload.');
+        if (canonical.cwd !== payload.cwd) notes.push('Cursor sent no usable working directory; the Cratis guards used the project folder.');
         const { denied, context } = await runShellGuards(canonical, { scriptsDirectory, executable, timeoutMs, totalBudgetMs });
-        if (denied !== undefined) return deny(denied);
-        return allow(canonical.cwd === payload.cwd ? context : ['Cursor sent no usable working directory; the Cratis guards used the project folder.', ...context]);
+        return withNotes(denied === undefined ? allow(context) : deny(denied));
     } catch {
-        return deny('Cursor shell guard could not validate its input or run the managed guards.');
+        return withNotes(deny('Cursor shell guard could not validate its input or run the managed guards.'));
     }
 }
 
