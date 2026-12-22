@@ -85,7 +85,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Join | Copy values from an event of another event source, matched through a property of the read model that holds that source's id. On a root event each joined type also supplies its latest earlier event, not merged by time: one field per type ([join precedence](references/join-precedence.md)). |
 | FromEvery | Apply a mapping on every event type the projection already handles (last changed, last sequence number). Can exclude child events. |
 | FromAll | Subscribe to every type, including unrelated events that can create otherwise empty instances, keyed by event source id by default. Use for sequence-wide statistics. |
-| FromAll with other mappings | An event with its own From mapping or a declared join applies the all-events mappings once, through that mapping and its key; an unmatched join still creates nothing. A child-only event applies them once to the parent; child events cannot be excluded (use FromEvery for that). |
+| FromAll with other mappings | An event with its own From mapping or a declared join applies the all-events mappings once, through that mapping and its key; an unmatched join creates nothing unless C# opts in to the fallback. A child-only event applies them once to the parent; child events cannot be excluded (use FromEvery for that). |
 | RemovedWith | Delete the instance, or one child, on an event. The key can come from an event property, so an event of another source can remove a root. Removal changes the read model only; events stay in the log. |
 | RemovedWithJoin | Remove a child from every parent holding it, on an event of the child's own source. Children only: at the root it removes nothing. |
 
