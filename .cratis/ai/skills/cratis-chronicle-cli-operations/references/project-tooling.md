@@ -134,7 +134,8 @@ cratis ai update --dry-run
 ```
 
 Both commands take whatever the corpus source currently holds; the installed
-revision does not pin later runs. To reproduce a reviewed revision, pass
+revision does not pin later runs. Only a configured plugin whose tag moved stops
+them, before any write, until you review it and pass `--accept-moved-tags`. To reproduce a reviewed revision, pass
 `--source <local Cratis/AI checkout>` or set `CRATIS_AI_SOURCE`, and use a fresh
 checkout of the reviewed revision on every run. The CLI reads the corpus files
 that match its layout and your selection from the working tree, not from a

@@ -68,7 +68,7 @@ in memory only: never log it, put it in an exception message, or write it to a t
 | `GetEntry(key)` | Get the stored `ConfigEntry(Kind, Value)` or `null`. Inspect only `Kind` (`Plain`, `Secure`, `Reference`) or `IsSecret`, not `Value`; plain entries can hold misclassified credentials. |
 | `GetValueAsync(key)` | One value, with secrets decrypted or fetched; `null` when unset. |
 | `GetAllAsync()` | Every key with its value resolved. Unlocks every secret, so prefer `GetValueAsync` for the keys you need. |
-| `SetAsync(key, value, secret)` | Store a value. `secret` alone decides: a `secrets.` key is not made secret automatically as `cratis config set` does. Replacing a vault secret deletes the old vault entry. |
+| `SetAsync(key, value, secret)` | Store a value. `secret` alone decides: a `secrets.` key is not made secret automatically as `cratis config set` does. Replacing a vault secret deletes the old vault entry unless another key in this environment still references it. |
 | `RemoveAsync(key)` | Remove a key, deleting its vault entry for a `ref:`; `false` when it was not set. |
 | `ChangePassphraseAsync()` | Re-encrypt under a new passphrase and salt; returns the count. Passphrase provider only, otherwise it throws. |
 | `ChangeSecretsProviderAsync(providerSpec)` | Move all secrets to another provider and return the moved count; requesting `passphrase` on a passphrase environment rotates its passphrase. |

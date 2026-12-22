@@ -37,7 +37,7 @@ The Screenplay model stays the same across deployments. Settings and secrets var
   not with `env init`.
 - **The environment in effect**, in order of precedence: explicit `--environment` (`-e` where
   supported), `CRATIS_ENVIRONMENT`, the user's selection in `.cratis/local/selected-environment`,
-  then `development`. The selection is per user; `env select` cannot override the variable.
+  then `development`. The selection is local to this checkout; `env select` cannot override the variable.
   `cratis init`, `cratis env init`, `cratis env select` and a `cratis run` that writes local mail
   add `.cratis/local/` to `.gitignore`.
 - **Creating does not select.** `env init` takes the target name as an argument; pass `-e <name>`
@@ -212,7 +212,7 @@ If any cleanup fails, reread storage metadata before retrying; the new file may 
 | `config set secrets.<Name>` | A named secret: always stored as a secret, with or without `--secret`, so it also rejects an argument value. |
 | `config get <KEY>` | Read a value only after verifying it is non-sensitive. Plain entries print verbatim; entries stored as secrets print `[secret]`. Exit `1` if not set. |
 | `config get <KEY> --show-secret` | Resolve and print a secret. For a person at their own terminal only; an agent never runs it. |
-| `config rm <KEY>` | Remove a key; a `ref:` secret is deleted from the vault too. Exit `1` if not set. |
+| `config rm <KEY>` | Remove a key; a `ref:` secret is deleted from the vault too, unless another key in this environment still references it. Exit `1` if not set. |
 
 All `config` commands act on the environment in effect and take `-e/--environment`.
 
