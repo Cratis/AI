@@ -1,4 +1,4 @@
-# Append constraints in C#
+# Append constraints with the C# client
 
 ## Contents
 
