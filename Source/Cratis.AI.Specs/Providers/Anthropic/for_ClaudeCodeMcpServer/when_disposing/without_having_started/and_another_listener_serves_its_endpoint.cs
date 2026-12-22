@@ -15,12 +15,9 @@ public class and_another_listener_serves_its_endpoint : Specification
     Exception? _error;
     HttpStatusCode? _status;
 
-    void Establish()
+    async Task Establish()
     {
-        _server = new([]);
-        _other = new HttpListener();
-        _other.Prefixes.Add(_server.Endpoint.ToString());
-        _other.Start();
+        (_server, _other) = await given.OccupiedServerPort.Create(Listen);
         _serving = Serve();
         _http = new HttpClient();
     }
@@ -37,6 +34,22 @@ public class and_another_listener_serves_its_endpoint : Specification
 
     [Fact] void should_leave_the_other_listener_reachable() => _error.ShouldBeNull();
     [Fact] void should_leave_the_other_listener_answering() => _status.ShouldEqual(HttpStatusCode.NoContent);
+
+    static HttpListener Listen(Uri endpoint)
+    {
+        var listener = new HttpListener();
+        try
+        {
+            listener.Prefixes.Add(endpoint.ToString());
+            listener.Start();
+            return listener;
+        }
+        catch
+        {
+            listener.Close();
+            throw;
+        }
+    }
 
     async Task Serve()
     {

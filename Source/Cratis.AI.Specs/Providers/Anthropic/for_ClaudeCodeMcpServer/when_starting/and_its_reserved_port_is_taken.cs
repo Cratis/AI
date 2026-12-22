@@ -17,12 +17,10 @@ public class and_its_reserved_port_is_taken : Specification
     Exception? _error;
     HttpStatusCode? _status;
 
-    void Establish()
+    async Task Establish()
     {
-        _server = new([]);
+        (_server, _occupant) = await given.OccupiedServerPort.CreateWithTcpListener();
         _reservedPort = _server.Endpoint.Port;
-        _occupant = new TcpListener(IPAddress.Loopback, _reservedPort);
-        _occupant.Start();
         _http = new HttpClient();
         _http.DefaultRequestHeaders.TryAddWithoutValidation("Authorization", _server.Authorization);
     }
