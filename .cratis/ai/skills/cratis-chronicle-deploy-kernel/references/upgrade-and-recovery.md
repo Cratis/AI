@@ -106,7 +106,9 @@ path on a copy of production data, not on an empty database.
 9. Afterwards, gate on the application's observers, not on kernel readiness:
    readiness does not mean observers have caught up. The `cratis` CLI's
    `diagnose` command with required observers is the check
-   (`cratis-chronicle-cli-operations` skill).
+   (`cratis-chronicle-cli-operations` skill). If an old node completed a replay
+   of a joined SQL projection during the mixed window, the positions of its
+   joined events are missing: replay that projection in full.
 
 When several nodes start together, one applies the schema changes and the
 others wait for it, up to five minutes. Event store and namespace databases are
