@@ -37,49 +37,49 @@ Names are illustrative.
 package main
 
 import (
-	"context"
-	"log"
-	"net"
-	"os"
+    "context"
+    "log"
+    "net"
+    "os"
 
-	"github.com/Cratis/Stage/Source/Extensions/Go/extension"
+    "github.com/Cratis/Stage/Source/Extensions/Go/extension"
 )
 
 func main() {
-	listen := os.Getenv("STAGE_EXTENSION_LISTEN")
-	if listen == "" {
-		listen = "0.0.0.0:50051"
-	}
+    listen := os.Getenv("STAGE_EXTENSION_LISTEN")
+    if listen == "" {
+        listen = "0.0.0.0:50051"
+    }
 
-	backend := extension.New("ParcelCarrier", "1.0.0").
-		Setting("region", true).
-		Secret("apiKey", true).
-		Ability("BookPickup", extension.Idempotent, bookPickup, "NoCapacity")
+    backend := extension.New("ParcelCarrier", "1.0.0").
+        Setting("region", true).
+        Secret("apiKey", true).
+        Ability("BookPickup", extension.Idempotent, bookPickup, "NoCapacity")
 
-	listener, err := net.Listen("tcp", listen)
-	if err != nil {
-		log.Fatal(err)
-	}
-	log.Fatal(backend.Serve(listener))
+    listener, err := net.Listen("tcp", listen)
+    if err != nil {
+        log.Fatal(err)
+    }
+    log.Fatal(backend.Serve(listener))
 }
 
 func bookPickup(ctx context.Context, call *extension.Call) (extension.Outcome, error) {
-	apiKey, ok, err := call.Host.Secret(ctx, "apiKey")
-	if err != nil {
-		return extension.Outcome{}, err
-	}
-	if !ok {
-		return extension.NotSent("No carrier API key is set."), nil
-	}
-	// carrier stands for your client of the outside system; pass the idempotency key so a retry cannot book twice.
-	trackingNumber, booked, err := carrier.TryBook(ctx, apiKey, call.Input, call.IdempotencyKey)
-	if err != nil {
-		return extension.Outcome{}, err
-	}
-	if !booked {
-		return extension.Returned("{}", "NoCapacity"), nil
-	}
-	return extension.Returned(`{"trackingNumber":"`+trackingNumber+`"}`, ""), nil
+    apiKey, ok, err := call.Host.Secret(ctx, "apiKey")
+    if err != nil {
+        return extension.Outcome{}, err
+    }
+    if !ok {
+        return extension.NotSent("No carrier API key is set."), nil
+    }
+    // carrier stands for your client of the outside system; pass the idempotency key so a retry cannot book twice.
+    trackingNumber, booked, err := carrier.TryBook(ctx, apiKey, call.Input, call.IdempotencyKey)
+    if err != nil {
+        return extension.Outcome{}, err
+    }
+    if !booked {
+        return extension.Returned("{}", "NoCapacity"), nil
+    }
+    return extension.Returned(`{"trackingNumber":"`+trackingNumber+`"}`, ""), nil
 }
 ```
 
