@@ -355,7 +355,9 @@ that the guards are not active. The contract is the
 `cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
 
 The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
-and working directory, without executing the command. It answers `{"permission":"allow"}` or a
+and working directory, without executing the command. When Cursor sends no usable working directory
+(blank, missing or no longer there), the guards check the command from the project root and say so on
+stderr; a relative path in a command that runs elsewhere can then be resolved wrongly. It answers `{"permission":"allow"}` or a
 denial with exit **2**. The explicit allow is required because fail-closed hooks treat an empty
 response as a failure; a denial from any other hook still wins. Malformed input and guard errors
 are denied. Crashes, timeouts and a missing Node executable block every shell command. Input is
