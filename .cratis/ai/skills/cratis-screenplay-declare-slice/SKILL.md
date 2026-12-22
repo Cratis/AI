@@ -186,7 +186,7 @@ Read [projections](references/projections.md) for mapping rules (`every`/`all`, 
 - `passive`: replayed for command decisions only; never stored or queried.
 - `projection <Name> => <ReadModel>`: the default view builder.
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
-- `update only` on a root `from <Event> key <property>` (ESM v82) never creates a row; Stage refuses it ([projections](references/projections.md)).
+- `update only` on a root `from <Event> key <property>` (ESM v82) never creates a row ([projections, with Stage's limits](references/projections.md)).
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
 - `all`: every event type in the sequence, one instance per event source (rare; projection level).

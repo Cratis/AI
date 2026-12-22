@@ -160,7 +160,7 @@ query GetMyBillingProfile => CustomerProfileReadModel optional
 ```
 
 - Only `$identity.id` and `$identity.userName` (also `$context.identity.id` and `.userName`) are admitted, on `String` parts or concepts based on `String`, in a single `by` line or in a composite `by` block of a single-instance lookup. Other sources, including claims and declared identity details, and any `from` on a graph query key are `PLAY1240`; a non-text part, such as a `Uuid` id, is `PLAY1241`.
-- `filter … from <source>` and `scoped to identity` stay unadmitted (`PLAY0268`). A performer query cannot take an identity-sourced argument (`PLAY0810`).
+- `filter … from <source>` and `scoped to identity` stay unadmitted (`PLAY0268`). A performer query cannot take a `by` key, key part or `filter` value `from $identity.*` or `from $context.*` (`PLAY0810`). Use a declarative query with a caller-sourced `by` key, or pass the value as an explicit caller argument.
 - The evaluator fills the key before authorization and selection, ignores a request value for that part, and answers `Unauthorized` when the caller is unauthenticated or the value is missing. A policy can still compare the filled key.
 - Specify it with `given caller` (`authenticated`, `userName "alice"`) and omit the part from the query's arguments.
 - When the request supplies the key, keep the policy-held pattern: a policy comparing a claim with the argument.
