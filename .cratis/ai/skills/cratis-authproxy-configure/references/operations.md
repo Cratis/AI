@@ -34,7 +34,7 @@ The proxy encrypts its session cookie, its sign-in cookies and every token it is
 | Azure Blob Storage | The proxy runs on Azure and no volume should be managed. | `DataProtection:Store` = `AzureBlob`, `DataProtection:AzureBlob:BlobUri` |
 | Redis | Redis is already running, or the proxy runs outside Azure. | `DataProtection:Store` = `Redis`, `DataProtection:Redis:ConnectionString` |
 
-- With no path and no store, the key ring is neither persisted nor shared. That is acceptable only on a developer machine.
+- With no path and no store, ASP.NET Core uses its per-machine default, which replicas do not share and a replaced container loses. That is acceptable only on a developer machine.
 - Azure Blob Storage authenticates with the managed or workload identity of the proxy; there is no secret to configure. The container must exist, and the identity needs read and write access to the blob.
 
 ## Behind an ingress or load balancer
@@ -92,7 +92,7 @@ Outside the `LocalDevelopment` profile a signed hop requires an HTTPS backend UR
 
 - `TrustedCertificateAuthoritiesPath` is optional. When set, it replaces the system roots for backend hosts.
 - `BackendTls:RequireTlsOnIdentityHops: true` requires HTTPS on every hop that carries identity, also without signing. It defaults to `false`.
-- `Profile: LocalDevelopment` lets a signed hop use plain HTTP and no client certificate. It never belongs in a deployed environment.
+- `Profile: LocalDevelopment` lets a signed hop use plain HTTP and no client certificate; with `RequireTlsOnIdentityHops`, plain HTTP only to a loopback address. It never belongs in a deployed environment.
 
 ## Replace the built-in pages
 
