@@ -189,7 +189,7 @@ Read [projections](references/projections.md) for mapping rules (`every`/`all`, 
 - `update only` on a root `from <Event> key <property>` (ESM v82) never creates a row ([projections, with Stage's limits](references/projections.md)).
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
-- `all`: every event type in the sequence, one instance per event source (rare; projection level).
+- `all` [`include unmatched joins`]: every event type, one instance per event source (rare; projection level).
 - `join <label> on <property>` with `with <Event>` blocks: keeps another entity's values current.
 - `children <property> identified by <expr>` with `parent <expr>`, `insert first|last`, `sort by <path> [ascending|descending]`: a collection.
 - `nested <property>` with `clear with <Event>`: an optional sub-object.

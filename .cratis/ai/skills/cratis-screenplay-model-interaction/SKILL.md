@@ -41,9 +41,9 @@ The compiler checks references and shapes but never runs UI or evaluates a guard
 
 Plan with [Screen design](references/screen-design.md). For tables and actions, run `cratis screenplay guide` or use the example.
 
-1. Put the list in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, `table` columns and `on row-click navigate to <Detail> by <key>`.
+1. Put the list in the StateView slice: `title`, `data <ReadModel>[] via query <Query>`, `table` columns and `on row-click navigate to <Detail> by <detail's key>`, not the row's field.
 2. For commands needing no selection, add `action <Command> for screen` with a `label`.
-3. Use `presentation placement "row-menu"` for the list's item action so the table supplies the row without navigating. Use a keyed query and read-only `summary` for details.
+3. Use `presentation placement "row-menu"` for item actions so the table supplies the row without navigating. Use a keyed query and read-only `summary` for details.
 4. Add a `form` only to change defaults, such as labels or opening the item after submit.
 5. Compile, inspect the UI contract, check ESM admission and try each action in the intended renderer.
 
