@@ -242,7 +242,7 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 > Codex checks shell commands and patches. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
 > extension under `../harnesses/pi/extensions/` (its `bash` tool feeds the store-mutation, secrets, shell-write and PR-body guards, its
 > `write` and `edit` tools the write guard). OpenCode also checks its native file tools.
-> The Copilot adapter checks the Copilot CLI file tools too. The Cursor adapter does not run the file-tool write guard.
+> The Copilot CLI and Cursor adapters check their file tools too.
 >
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
@@ -334,8 +334,8 @@ entry, so these guards are not enforced on Windows/PowerShell hosts.
 
 The Copilot CLI file tools `create`, `edit` and `apply_patch` run the write guard on every file
 they name, including each file in a patch. A call that names no readable path is denied. This was
-verified in Copilot CLI 1.0.128. The guards
-prevent mistakes; they are not a security boundary that a determined agent cannot pass.
+verified in Copilot CLI 1.0.128. The guards prevent mistakes; they are not a security boundary
+that a determined agent cannot pass.
 
 The bridge runs the store-mutation, secrets, PR-body and shell-write guards on shell calls without
 executing the pending command. Malformed shell or file-tool input and guard errors fail closed:
@@ -354,28 +354,32 @@ select `copilot` as well to have patches checked.
 **Not wired:** the VS Code file tools (such as `create_file` and `replace_string_in_file`), Stop
 gates or verification of the VS Code terminal tool. This is not full Copilot hook coverage.
 
-## Cursor shell-command adapter (partial)
+## Cursor command and file-tool adapter (partial)
 
-`../harnesses/cursor/hooks.json` registers one `beforeShellExecution` command with
-`failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
+`../harnesses/cursor/hooks.json` registers a `beforeShellExecution` command and a `preToolUse`
+command for `Write` and `Delete`, both with `failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
 when `cursor` is selected. If the repository already owns that file, the CLI keeps it and warns
 that the guards are not active. The contract is the
 [Agents Window hook documentation](https://docs.grok.com/build/agents-window/hooks), where
 `cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
 
 The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
-and working directory, without executing the command. It answers `{"permission":"allow"}` or a
+and working directory, without executing the command. When Cursor sends a blank working directory,
+the first workspace root is used, so a relative path in a command that runs elsewhere can be
+resolved wrongly. The write guard checks the file of each `Write` (which also carries string
+replacements) and `Delete`. The `Delete` arguments are undocumented: a call without `file_path` or
+`path` is allowed with a warning. The adapter answers `{"permission":"allow"}` or a
 denial with exit **2**. The explicit allow is required because fail-closed hooks treat an empty
 response as a failure; a denial from any other hook still wins. Malformed input and guard errors
-are denied. Crashes, timeouts and a missing Node executable block every shell command. Input is
+are denied. Crashes, timeouts and a missing Node executable block every shell command and file edit. Input is
 limited to 16 MiB and two seconds, and the guards share a 20-second budget inside the 30-second
 native timeout. Warnings go to stderr.
 
 When the repository also has `.claude/settings.json`, third-party hook loading (on by default)
 runs its guards as well, so each command is checked twice with the same verdict.
 
-**Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the command and
-says so on stderr), MCP tools, file edits, Stop gates, the read-only opening turns of cloud agents,
+**Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the call and
+says so on stderr), MCP tools, other editing tools and Tab completions, Stop gates, the read-only opening turns of cloud agents,
 and the Terminal UI, which reads other hook files. The adapter is tested against the documented
 contract, not inside a running Cursor session.
 
