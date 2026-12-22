@@ -100,7 +100,7 @@ module Facilities
 
 - `action <Command> [for item|screen]` — offer a command; children: `label "…"`, `with <input> from <binding>`, `navigate to <Screen>`.
 - `presentation <key> "…"` — renderer hints for a plain `action <Command> for item`. With `placement "row-menu"`, Stage moves the action into each row’s menu only if the composed screen has exactly one table. Otherwise it stays inline and needs one selected row.
-- `action "<label>" [for item|screen]` + `when <cond> execute <Command>` (with nested `with`) … + `otherwise hidden` | `otherwise execute <Command>` — a guarded action; at most one `navigate to`.
+- `action "<label>" [for item|screen]` + `when <cond> execute <Command>` (with nested `with`) … + `otherwise hidden` | `otherwise execute <Command>` — a guarded action; at most one `navigate to`. It runs the command at once and opens no form. Use it when `with` supplies every required input; otherwise put the guarded action on the screen that collects the input.
 - Conditions: `item.<path>` `== != > >= < <= contains` or `starts with` a literal, combined with `and`, `or` and parentheses.
 
 ### Widgets
