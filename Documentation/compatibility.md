@@ -8,7 +8,7 @@ The product releases the v2 platform skills were checked against. Profile-scoped
 | --- | --- | --- |
 | Arc | 24.9.0 | `Cratis`, `Cratis.Arc.*`, `@cratis/arc`, `@cratis/arc.react` |
 | Chronicle | 19.184.3 | `Cratis.Chronicle`, `.AspNetCore`, `.Testing`, the `cratis/chronicle` image |
-| Components | 4.63.1 | `@cratis/components` |
+| Components | 4.86.1 | `@cratis/components` |
 | Fundamentals | 7.34.5 | `Cratis.Fundamentals`, `@cratis/fundamentals` |
 | Specifications | 5.3.0 | `Cratis.Specifications.XUnit.v3` (with `xunit.v3` 4.0.2) |
 | Screenplay | 7.37.0 | The standalone Screenplay tool and MCP server the modeling and Screenplay skills author against |

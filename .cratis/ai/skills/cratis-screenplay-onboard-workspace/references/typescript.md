@@ -33,6 +33,8 @@ Editor diagnostics carry the compiler's `PLAY` codes, so a squiggle and a CLI di
 
 Quick fixes include `PLAY0479` (replace the retired `?` suffix with `optional`, once or for the whole document), `PLAY0471` (remove a redundant event `id` line) and `PLAY1229` (remove either the `choose` or the `parameter` line for an input both chosen and bound).
 
+**Insert suggested read-only agents block** answers no diagnostic: invoke Quick Fix on the first line of an application-scope `.play` file (not one imported into a module or feature). It appears only when the application has eligible queries and no `agents` block. Review the inserted allowlist with `cratis-screenplay-accept-model`.
+
 ## Highlight a construct of your own (edge case)
 
 ```typescript
