@@ -151,7 +151,7 @@ Parts concatenate in order: text is unchanged, booleans are `true` or `false`, a
 
 | Diagnostic | What to change |
 | --- | --- |
-| `PLAY1202` | Use `set` or `set once` on scalar text, not a collection, a non-text target or an arithmetic operand. |
+| `PLAY1202` | Use `set` or `set once` on scalar text, not an enum, a collection, a non-text target or an arithmetic operand. Assign an enum property a declared value directly. |
 | `PLAY1203` | A template key or parent key reaching the binder is refused. Map the stored identity property instead. A template in a typed composite key part fails earlier, at source compilation (`PLAY0073`). |
 | `PLAY1204` | A graph mapping cannot use a template. Read the desired text from an event property. |
 | `PLAY1205` | Move the assignment from `every` or `all` to a `from` or `join` handler. |

@@ -46,7 +46,7 @@ The Chronicle client depends only on the OpenTelemetry API. Until the host start
 Send one `PlaceOrder` command over HTTP. Done when the backend shows one trace that contains:
 
 - the HTTP server span;
-- below it, `cratis.chronicle.client.event_sequence.append` for a single-event command without schedules (several events or any schedule create no client span);
+- below it, `cratis.chronicle.client.event_sequence.append` for a single-event command without schedules, or `cratis.chronicle.client.event_sequence.append_many` for several events of one source or any schedule;
 - below that, the kernel's append span (kernel export is configured separately, see `references/chronicle-kernel-export.md`).
 
 Your `[:arc, :command, :stop]` handler must also have seen `success?: true` for `MyApp.Orders.PlaceOrder`. A missing kernel span means propagation or kernel export; see Trace propagation.
@@ -70,8 +70,9 @@ Arc wraps every command and query run in `:telemetry.span/3`. This covers HTTP, 
 | Span | Kind | Created for |
 | --- | --- | --- |
 | `cratis.chronicle.client.event_sequence.append` | client | A single-event append (`append`, `append_with_result`, `append_and_wait_for_completion`) |
-| `cratis.chronicle.client.event_sequence.append_many` | client | `append_many` and a non-empty unit-of-work commit (`append_many_with_result`, `append_many_for_event_sources` and `append_many_with_schedules` create none) |
+| `cratis.chronicle.client.event_sequence.append_many` | client | `append_many`, `append_many_with_result`, `append_many_for_event_sources`, `append_many_with_schedules` and a non-empty unit-of-work commit |
 | `cratis.chronicle.client.event_sequence.compensate` | client | `EventLog.compensate/3` |
+| `cratis.chronicle.client.event_sequence.schedule_append` | client | `EventLog.schedule_append/5`: the registration, not the later delivery |
 | `cratis.chronicle.client.reactor.handle` | consumer | Each event passed to a reactor's `handle/2` or `handle_replay/2` |
 | `cratis.chronicle.client.reactor.handle_batch` | consumer | Each call of a reactor batch function |
 | `cratis.chronicle.client.reducer.reduce` | consumer | Each event passed to a reducer's `reduce/3` |
@@ -79,14 +80,14 @@ Arc wraps every command and query run in `:telemetry.span/3`. This covers HTTP, 
 
 Attributes:
 
-- Append, append-many and compensate spans carry `cratis.event_store.name`, `cratis.event_store.namespace`, `cratis.event_sequence.id` and `cratis.correlation_id`. Append and compensate spans add `cratis.event_type.id`, and append-many spans add `cratis.event.count`. `cratis.event_source.id` appears only when enabled (see Event source ids).
+- Append, append-many, schedule-append and compensate spans carry `cratis.event_store.name`, `cratis.event_store.namespace`, `cratis.event_sequence.id` and `cratis.correlation_id`. Append, schedule-append and compensate spans add `cratis.event_type.id`, and append-many spans add `cratis.event.count`. `cratis.event_source.id` appears only when enabled (see Event source ids).
 - Per-event reactor and reducer spans carry `cratis.event_sequence.id`, `cratis.event_type.id`, `cratis.observer.id` and the handled event's `cratis.correlation_id`. Batch spans carry only `cratis.event_sequence.id` and `cratis.observer.id`.
 
 Behaviour:
 
 - A call that returns `{:error, _}` sets status Error. The description is a fixed classification: the error tuple's first atom or the struct's module. A raised exception adds an `exception` event carrying only `exception.type` and is re-raised. Messages, reasons and stacktraces are never recorded, and no `error.type` attribute is set.
 - A reactor or reducer handler that raises is caught and becomes an error result, so it shows as status Error.
-- Rejection and failure are not separated consistently. A rejected append-many (constraint, concurrency or append errors) sets Error. A rejected single append or unit-of-work commit does not. Decide between rejection and failure from the call's return value.
+- Rejection and failure are not separated consistently. A rejected append-many or unit-of-work commit (constraint, concurrency or append errors) sets Error. A rejected single append does not. Decide between rejection and failure from the call's return value.
 - Inside an active unit of work, appends are buffered and have no span of their own. The commit creates one `append_many` span carrying the unit of work's correlation id. A rollback or an empty commit creates no span.
 
 ## Chronicle telemetry events
@@ -96,6 +97,7 @@ Spans emit `:start`, `:stop` and `:exception`. Their `duration` is in native uni
 | Event | Measurements | Metadata |
 | --- | --- | --- |
 | `[:cratis, :chronicle, :client, :append, …]` (append, append-many, commit, compensate) | `duration` | `event_sequence_id`, `event_count`; `error: true` on a `:stop` whose call returned `{:error, _}` |
+| `[:cratis, :chronicle, :client, :schedule_append, …]` (`schedule_append/5`) | `duration` | `event_sequence_id`, `event_count`, `error` as above |
 | `[:cratis, :chronicle, :client, :reactor, :handle, …]` | `duration` | `reactor_id`, `event_type_id`, `error` as above |
 | `[:cratis, :chronicle, :client, :reactor, :handle_batch, …]` | `duration` | `reactor_id`, `function`, `event_count`, `error` |
 | `[:cratis, :chronicle, :client, :reducer, :reduce, …]` | `duration` | `reducer_id`, `event_type_id`, `error` |

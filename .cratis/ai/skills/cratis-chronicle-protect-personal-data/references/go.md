@@ -41,7 +41,7 @@ Use one opaque subject per event. If it is the source, omit the tag. If known on
 
 ## Read and release
 
-After authorization, `reader := readmodels.For(store.ReadModels(), model)` binds the registered model. `instance, err := reader.Get(ctx, key)` releases it; use `instance.Value` only when `err == nil && instance.Exists`. Managed watches also release; do not release their results again. Validate at-rest protection separately with synthetic data.
+After authorization, `reader := readmodels.For(store.ReadModels(), model)` binds the registered model. `instance, err := reader.Get(ctx, key)` releases it; use `instance.Value` only when `err == nil && instance.Exists`. Do not release its result again. `Watch` refuses any model with classified properties with `chronicle.ErrUnsupported`; use keyed reads instead. Validate at-rest protection separately with synthetic data.
 
 For a raw sink document, **keep the original JSON**, including `__subject` and per-property `__subjects`:
 

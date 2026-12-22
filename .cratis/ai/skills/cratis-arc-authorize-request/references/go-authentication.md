@@ -48,6 +48,7 @@ func Bearer(key jwt.Keyfunc, options ...jwt.ParserOption) authentication.Handler
         if claims.Subject == "" { return authentication.Failed("bearer token has no subject"), nil }
         return authentication.Authenticated(identity.NewPrincipal(identity.PrincipalData{
             ID: claims.Subject, Name: claims.Name, AuthenticationType: "Bearer", Roles: claims.Roles,
+            Claims: []identity.Claim{{Type: "sub", Value: claims.Subject}}, // read by callerIdentity=id, which never uses ID
         }))
     })
 }
