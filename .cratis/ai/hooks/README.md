@@ -241,7 +241,8 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 > Hooks use native wiring rather than a shared folder adapter: Claude Code reads `.claude/settings.json`;
 > Codex checks shell commands and patches. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
 > extension under `../harnesses/pi/extensions/` (its `bash` tool feeds the store-mutation, secrets, shell-write and PR-body guards, its
-> `write` and `edit` tools the write guard). Copilot, Cursor and OpenCode do not run the file-tool write guard.
+> `write` and `edit` tools the write guard). OpenCode also checks its native file tools.
+> Copilot and Cursor do not run the file-tool write guard.
 >
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
@@ -369,7 +370,7 @@ says so on stderr), MCP tools, file edits, Stop gates, the read-only opening tur
 and the Terminal UI, which reads other hook files. The adapter is tested against the documented
 contract, not inside a running Cursor session.
 
-## OpenCode shell-command adapter (partial)
+## OpenCode shell and file adapters (partial)
 
 `../harnesses/opencode/plugins/cratis-ai.js` is an
 [OpenCode plugin](https://opencode.ai/docs/plugins/). `cratis ai install` and `cratis ai update`
@@ -389,13 +390,17 @@ or workspace and a working directory it cannot find locally. V2 does not expose 
 session's active environment moved to another machine. The plugin still checks the command
 text, but can resolve relative paths against the wrong directory in that case.
 
+The plugin checks `edit`, `write`, and `apply_patch` on V1 and `edit`, `write`, and `patch`
+on V2. It checks each patch target, including move destinations, before any write runs.
+Relative file paths use the V1 instance directory or the V2 session directory. V2 has the
+same machine and workspace limits for file tools as it does for shell calls.
+
 **Fails open** when OpenCode does not load the plugin: a load error is only logged, and `--pure`
-disables external plugins. A missing or broken guard file stops the shell tool instead.
+disables external plugins. Once the plugin loads, a missing or broken guard file stops the call.
 **Requires a POSIX shell:** the guards parse POSIX shell text. OpenCode also names its tool `bash` when
 `shell` is configured as PowerShell on macOS or Linux; the guards can then misread a command and allow
-it. Keep a POSIX shell configured. A plugin that runs later can also change the command after the check.
-**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, file edits, and
-Stop gates.
+it. Keep a POSIX shell configured. A plugin that runs later can change the arguments after the check.
+**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, and Stop gates.
 
 ## Cleanup of delivered work
 

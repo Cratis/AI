@@ -132,9 +132,12 @@ export async function runShellGuards(payload, options) {
 /** Return each path named by a patch header once, including move destinations. */
 export function patchTargets(text) {
     const paths = new Set();
-    for (const line of text.split(/\r?\n/)) {
-        const match = /^\s*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/.exec(line);
-        if (match) paths.add(match[1]);
+    for (const line of text.split(/\r\n?|\n/)) {
+        const match = /^\s*\*\*\* (?:Add File|Update File|Delete File|Move to):(.*)$/s.exec(line);
+        if (!match) continue;
+        const path = match[1].trim();
+        if (!path || path.includes('\0')) throw new Error('Malformed patch file header.');
+        paths.add(path);
     }
     return [...paths];
 }

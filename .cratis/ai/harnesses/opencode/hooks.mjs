@@ -5,15 +5,21 @@ import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runShellGuards } from '../../hooks/scripts/cratis-shell-guards.mjs';
+import { patchTargets, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
+const guardOptions = { scriptsDirectory: scripts, executable: 'bash', timeoutMs: 10_000, totalBudgetMs: 20_000 };
 const pathScheme = /^[a-z][a-z\d+._-]*:/i;
 
-function localPath(value) {
+function validatePath(value) {
     if (typeof value !== 'string' || !value.trim() || /[\0\r\n]/.test(value)) {
         throw new Error('Malformed OpenCode path.');
     }
+    return value;
+}
+
+function localPath(value) {
+    validatePath(value);
     const path = value.startsWith('local:') ? value.slice('local:'.length) : value;
     if (pathScheme.test(path)) throw new Error('Cratis guards cannot check paths on another machine or workspace.');
     if (!path.trim()) throw new Error('Malformed OpenCode path.');
@@ -47,6 +53,20 @@ export async function opencodeV2ShellGuard({ sessionID, args, getSession }) {
     return opencodeGuard({ sessionID, args: { command: args?.command }, directory: requireDirectory(directory) });
 }
 
+export async function opencodeWriteGuard({ sessionID, tool, args, directory, getSession }) {
+    const paths = tool === 'apply_patch' || tool === 'patch'
+        ? (typeof args?.patchText === 'string' ? patchTargets(args.patchText) : [])
+        : [getSession ? args?.path : args?.filePath];
+    if (!paths.length) throw new Error('OpenCode patch has no file header.');
+    const targets = paths.map(getSession ? localPath : validatePath);
+    const cwd = getSession ? await sessionDirectory(sessionID, getSession) : requireDirectory(directory);
+    const { denied, context } = await runWriteGuard({
+        cwd, hook_event_name: 'PreToolUse', session_id: sessionID || 'opencode',
+    }, targets, guardOptions);
+    if (denied !== undefined) throw new Error(denied);
+    return context;
+}
+
 function normalizeShellPayload(sessionID, args, directory) {
     const { command, workdir } = args ?? {};
     if (typeof command !== 'string' || !command.trim() || command.includes('\0')) return;
@@ -64,12 +84,12 @@ function normalizeShellPayload(sessionID, args, directory) {
  * Returns guard warnings, or throws the denial: a rejected `tool.execute.before` hook is what stops the tool.
  * Options are for isolated tests; the plugin uses the managed scripts and deadlines.
  */
-export async function opencodeGuard({ sessionID, args, directory }, { scriptsDirectory = scripts, executable = 'bash', timeoutMs = 10_000, totalBudgetMs = 20_000 } = {}) {
+export async function opencodeGuard({ sessionID, args, directory }, options = {}) {
     let result;
     try {
         const canonical = normalizeShellPayload(sessionID, args, directory);
         result = canonical
-            ? await runShellGuards(canonical, { scriptsDirectory, executable, timeoutMs, totalBudgetMs })
+            ? await runShellGuards(canonical, { ...guardOptions, ...options })
             : { denied: 'Malformed OpenCode shell-tool arguments.' };
     } catch {
         result = { denied: 'OpenCode shell guard could not validate its input or run the managed guards.' };

@@ -95,6 +95,35 @@ for (const workdir of ['gpu:/tmp', 'wrk_example:/tmp', 'file:///tmp', '/no-such-
     });
 }
 
+for (const [version, pathField, patchTool] of [['V1', 'filePath', 'apply_patch'], ['V2', 'path', 'patch']] as const) {
+    for (const tool of ['edit', 'write']) {
+        test(`${version} ${tool} guards only valid, unprotected file paths`, async () => {
+            const before = await plugin(version);
+            const protectedPath = version === 'V1' ? '.cratis/ai.json' : '../.cratis/ai.json';
+            await before(tool, { [pathField]: 'notes.txt' });
+            for (const path of [undefined, 42, '', 'bad\0path', protectedPath]) {
+                await assert.rejects(before(tool, { [pathField]: path }));
+            }
+        });
+    }
+
+    test(`${version} ${patchTool} checks all patch targets before allowing the call`, async () => {
+        const before = await plugin(version);
+        const protectedPath = version === 'V1' ? '.cratis/ai.json' : '../.cratis/ai.json';
+        const patch = (...lines: string[]) => ({ patchText: ['*** Begin Patch', ...lines, '*** End Patch'].join('\n') });
+        await before(patchTool, patch('*** Add File: notes.txt', '+note'));
+        await assert.rejects(before(patchTool, patch('*** Add File: notes.txt', '+note', `*** Delete File:${protectedPath}`)));
+        await assert.rejects(before(patchTool, patch('*** Update File: notes.txt', `*** Move to: ${protectedPath}`)));
+        await assert.rejects(before(patchTool, patch('*** Add File: notes.txt', '+note', '*** Delete File:')));
+    });
+}
+
+test('V2 file edit accepts a local path but denies a path on another machine', async () => {
+    const before = await plugin('V2');
+    await before('edit', { path: `local:${join(sessionDirectory, 'notes.txt')}` });
+    await assert.rejects(before('edit', { path: 'gpu:/tmp/notes.txt' }));
+});
+
 const malformed = {
     'missing arguments': undefined,
     'missing command': {},

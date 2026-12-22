@@ -18,22 +18,26 @@ function logWarnings(warnings, log) {
     void Promise.resolve().then(() => log(warnings.join('\n'))).catch(() => {});
 }
 
+const v1Writes = new Set(['edit', 'write', 'apply_patch']);
+const v2Writes = new Set(['edit', 'write', 'patch']);
+
 export default {
     id: 'cratis-ai',
     async setup(ctx) {
         await ctx.tool.hook('execute.before', async ({ tool, sessionID, input }) => {
-            if (tool !== 'shell' || process.platform === 'win32') return;
-            const { opencodeV2ShellGuard } = await loadGuard();
-            const warnings = await opencodeV2ShellGuard({ sessionID, args: input, getSession: request => ctx.session.get(request) });
+            if (process.platform === 'win32' || (tool !== 'shell' && !v2Writes.has(tool))) return;
+            const guards = await loadGuard();
+            const request = { tool, sessionID, args: input, getSession: query => ctx.session.get(query) };
+            const warnings = await (tool === 'shell' ? guards.opencodeV2ShellGuard : guards.opencodeWriteGuard)(request);
             logWarnings(warnings, message => console.warn(message));
         });
     },
     async server({ client, directory }) {
         return {
             'tool.execute.before': async ({ tool, sessionID }, { args }) => {
-                if (tool !== 'bash' || process.platform === 'win32') return;
-                const { opencodeGuard } = await loadGuard();
-                const warnings = await opencodeGuard({ sessionID, args, directory });
+                if (process.platform === 'win32' || (tool !== 'bash' && !v1Writes.has(tool))) return;
+                const guards = await loadGuard();
+                const warnings = await (tool === 'bash' ? guards.opencodeGuard : guards.opencodeWriteGuard)({ tool, sessionID, args, directory });
                 logWarnings(warnings, message => client.app.log({ body: { service: 'cratis-ai', level: 'warn', message } }));
             },
         };
