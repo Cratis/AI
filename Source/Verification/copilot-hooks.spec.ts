@@ -16,6 +16,7 @@ const store = 'cratis-guard-store-mutations.sh';
 const secrets = 'cratis-guard-secrets.sh';
 const pullRequest = 'cratis-guard-pr-body.sh';
 const shellWrites = 'cratis-guard-shell-writes.sh';
+const writes = 'cratis-guard-writes.sh';
 const replay = 'cratis chronicle observers replay my-observer --yes';
 
 function payload(command = 'git status') {
@@ -24,7 +25,7 @@ function payload(command = 'git status') {
 
 function fixture(scripts: Record<string, string> = {}) {
     const directory = mkdtempSync(join(tmpdir(), 'copilot-hooks-'));
-    for (const guard of [store, secrets, pullRequest, shellWrites]) {
+    for (const guard of [store, secrets, pullRequest, shellWrites, writes]) {
         writeFileSync(join(directory, guard), scripts[guard] ?? 'exit 0', { mode: 0o644 });
     }
     return { directory, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
@@ -33,7 +34,7 @@ function fixture(scripts: Record<string, string> = {}) {
 function native(input: unknown) {
     return spawnSync(process.execPath, [bridge], {
         cwd: root, encoding: 'utf8', timeout: 25000, input: typeof input === 'string' ? input : JSON.stringify(input),
-        env: { ...process.env, CRATIS_HOOKS_ALLOW_STORE_MUTATIONS: '0' },
+        env: { ...process.env, CRATIS_HOOKS_ALLOW_STORE_MUTATIONS: '0', CRATIS_HOOKS_ALLOW_PROTECTED_WRITES: '0' },
     });
 }
 
@@ -82,9 +83,9 @@ for (const [name, makePayload] of Object.entries(shapes)) {
     });
 }
 
-for (const toolName of ['view', 'edit', 'read_bash', 'LIST_BASH', 'stop_bash']) {
-    test(`${toolName} is allowed without running the shell guards`, async t => {
-        const f = fixture({ [store]: 'exit 1' });
+for (const toolName of ['view', 'read_bash', 'LIST_BASH', 'stop_bash']) {
+    test(`${toolName} is allowed without running the guards`, async t => {
+        const f = fixture({ [store]: 'exit 1', [writes]: 'exit 1' });
         t.after(f.cleanup);
         const result = await guarded({ toolName, toolArgs: { path: 'fixture.txt' } }, { scriptsDirectory: f.directory });
         assert.equal(result.code, 0, result.reason);
@@ -100,6 +101,49 @@ for (const toolName of ['powershell', 'PowerShell', 'pwsh', 'write_bash', 'Write
         denied(result.status, result.stdout, result.stderr);
     });
 }
+
+const patch = (...lines: string[]) => ['*** Begin Patch', ...lines, '*** End Patch', ''].join('\n');
+const fileCalls = {
+    'create': (path: string) => ({ toolName: 'create', toolArgs: { path, file_text: 'value' } }),
+    'edit': (path: string) => ({ toolName: 'edit', toolArgs: { path, old_str: 'old', new_str: 'new' } }),
+    'edit with encoded arguments': (path: string) => ({ toolName: 'edit', toolArgs: JSON.stringify({ path, old_str: 'old', new_str: 'new' }) }),
+    'apply_patch': (path: string) => ({ toolName: 'apply_patch', toolArgs: patch('*** Add File: ordinary.txt', '+value', `*** Update File: ${path}`, '@@', '-old', '+new') }),
+    'apply_patch with an input argument': (path: string) => ({ toolName: 'apply_patch', toolArgs: { input: patch(`*** Delete File: ${path}`) } }),
+};
+
+for (const [name, call] of Object.entries(fileCalls)) {
+    test(`${name} is denied for a protected file and allowed for an ordinary one`, () => {
+        const [relative, absolute, ordinary] = ['.env', join(root, '.env'), 'Source/notes.txt']
+            .map(path => native({ cwd: root, sessionId: 'copilot-test', ...call(path) }));
+        for (const result of [relative, absolute]) {
+            assert.match(denied(result.status, result.stdout, result.stderr), /cratis-guard-writes/);
+        }
+        assert.equal(ordinary.status, 0, ordinary.stderr);
+        assert.equal(ordinary.stdout, '');
+    });
+}
+
+const unreadableFileCalls = {
+    'edit without a path': { toolName: 'edit', toolArgs: { old_str: 'old', new_str: 'new' } },
+    'create with a control character in the path': { toolName: 'create', toolArgs: { path: 'notes\n.txt' } },
+    'edit with a relative cwd': { cwd: 'relative', toolName: 'edit', toolArgs: { path: 'notes.txt' } },
+    'patch without a file header': { toolName: 'apply_patch', toolArgs: patch('+value') },
+    'patch without text': { toolName: 'apply_patch', toolArgs: {} },
+};
+
+for (const [name, call] of Object.entries(unreadableFileCalls)) {
+    test(`${name} is explicitly denied`, () => {
+        const result = native({ cwd: root, ...call });
+        denied(result.status, result.stdout, result.stderr);
+    });
+}
+
+test('a write guard that fails denies the edit', async t => {
+    const f = fixture({ [writes]: 'exit 1' });
+    t.after(f.cleanup);
+    const result = await guarded({ cwd: root, ...fileCalls.edit('notes.txt') }, { scriptsDirectory: f.directory });
+    denied(result.code, result.output, result.reason ?? '');
+});
 
 const malformed = {
     'bad JSON': '{',
