@@ -490,7 +490,8 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
   other tools: `.codex/hooks.json`, `.codex/config.toml`, `.cursor/hooks.json`, `.cursor/mcp.json`,
   `.github/hooks/**`, `.github/copilot/settings.json`, `.github/copilot/settings.local.json`,
   `.opencode/plugin/**`, `.opencode/plugins/**`, and `opencode.json` or `opencode.jsonc` at the root
-  or in `.opencode`. Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
+  or in `.opencode`. Codex and OpenCode also load theirs from subfolders, so those are blocked by
+  exact path in any folder; a glob or a folder operand that only contains a nested one is not. Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
   a shell command that writes to or deletes one of those whole folders is blocked; name the file instead
 - The installed `.cratis/ai/**` corpus, including when its manifest is missing or unreadable.
   Project-owned files inside it stay writable: `.cratis/ai/rules/project.md`,

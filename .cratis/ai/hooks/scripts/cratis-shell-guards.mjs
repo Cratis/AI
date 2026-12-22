@@ -132,12 +132,12 @@ export async function runShellGuards(payload, options) {
 /** Return each path named by a patch header once, including move destinations. */
 export function patchTargets(text) {
     const paths = new Set();
-    // The harness parsers split only on LF and also trim U+0085, which JavaScript does not count as white space.
-    // Any other control character could make this path differ from the one they open.
+    // The harness parsers split only on LF. Codex also trims U+0085, OpenCode keeps it in the file name: that and any
+    // other control character could make this path differ from the one they open, so such a header is refused.
     for (const line of text.split('\n')) {
         const match = /^[\s\u0085]*\*\*\* (?:Add File|Update File|Delete File|Move to):(.*)$/s.exec(line);
         if (!match) continue;
-        const path = match[1].replace(/^[\s\u0085]+|[\s\u0085]+$/g, '');
+        const path = match[1].trim();
         if (!path || /\p{Cc}/u.test(path)) throw new Error('Malformed patch file header.');
         paths.add(path);
     }

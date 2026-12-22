@@ -253,6 +253,9 @@ environment_patterns=('.env' '.env.*' '*.env')
 # The hook file of every harness, and the project settings that can switch those hooks off or load other tools. Keep this
 # on one line of plain quoted patterns: cratis-guard-shell-writes-repair.mjs reads it.
 control_patterns=('.claude/settings.json' '.claude/settings.local.json' '.mcp.json' '.pi/settings.json' '.pi/extensions/*' '.codex/hooks.json' '.codex/config.toml' '.cursor/hooks.json' '.cursor/mcp.json' '.github/hooks/*' '.github/copilot/settings.json' '.github/copilot/settings.local.json' '.opencode/plugin/*' '.opencode/plugins/*' '.opencode/opencode.json' '.opencode/opencode.jsonc' 'opencode.json' 'opencode.jsonc' '.cratis/ai.manifest.json' '.cratis/ai.json')
+# Codex and OpenCode also load these from any folder between the repository root and the working directory. They match
+# literal paths only: as reference globs they would turn every ordinary folder glob (src/*) into a control reference.
+nested_control_patterns=('*/.codex/hooks.json' '*/.codex/config.toml' '*/.opencode/plugin/*' '*/.opencode/plugins/*' '*/.opencode/opencode.json' '*/.opencode/opencode.jsonc' '*/opencode.json' '*/opencode.jsonc')
 
 # Glob-language intersection, not expansion/eval. A star has an epsilon transition and
 # a character loop. The product automaton accepts iff the two patterns share a spelling.
@@ -336,9 +339,9 @@ function intersects(pattern,    i, j, k, a, b, next_state) {
     return 0
 }
 BEGIN {
-    # One process for the whole list: policy patterns never hold a line break.
-    tokens(ENVIRON["REF_LEFT"], 1); count = split(ENVIRON["REF_RIGHT"], patterns, "\n")
-    for (p = 1; p <= count; p++) if (intersects(patterns[p])) exit 0
+    # One process for the whole list, one pattern per input line: policy patterns never hold a line break.
+    tokens(ENVIRON["REF_LEFT"], 1)
+    while ((getline pattern) > 0) if (intersects(pattern)) exit 0
     exit 1
 }
 AWK
@@ -348,8 +351,9 @@ names_match() {
     shift
     [ "$#" -gt 0 ] || return 1
     if [ "$reference_pattern" = 1 ]; then
+        # Standard input, not the environment, whose size the system limits.
         printf -v list '%s\n' "$@"
-        if REF_LEFT="$value" REF_RIGHT="${list%$'\n'}" LC_ALL=C awk "$glob_program" </dev/null; then return 0
+        if REF_LEFT="$value" LC_ALL=C awk "$glob_program" <<<"${list%$'\n'}"; then return 0
         else status=$?; [ "$status" = 1 ] || parser_failed; fi
         return 1
     fi
@@ -492,6 +496,7 @@ agent_control_in_root() {
             done <<<"$managed"
         fi
     fi
+    if [ "$reference_pattern" = 0 ] && names_match "$target_rel" "${nested_control_patterns[@]}"; then return 0; fi
     control_match "$target_rel" "${control_patterns[@]}"
 }
 

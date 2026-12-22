@@ -261,6 +261,7 @@ test('only write-target words are classified: pure readers drop out, everything 
                 'cat a &> .env', 'cat a >| .env', 'grep x f | sed -i s/a/b/ .env',
                 'rm .codex/hooks.json', 'echo x > .codex/config.toml', 'mv .cursor/hooks.json x', 'rm -rf .github/hooks', 'rm -rf .github',
                 'sed -i s/a/b/ .github/copilot/settings.json', 'cp x .opencode/plugins/cratis-ai.js', 'echo x > opencode.json',
+                'rm Source/.codex/config.toml', 'cd Source && echo x > opencode.json',
                 'sed -i s/a/b/ .claude/settings.json', 'cp x .pi/settings.json', 'mv x .cratis/ai/rules/general.md',
                 'dd of=.env', 'install x .mcp.json',
                 'curl -o .claude/settings.json http://x', 'git apply .cratis/ai/evil.patch', 'rm .mcp.json',

@@ -125,6 +125,11 @@ test('V2 file edit accepts a local path but denies a path on another machine', a
     await assert.rejects(before('edit', { path: 'gpu:/tmp/notes.txt' }));
 });
 
+test('V2 patch refuses a file name whose control character the harness parsers treat differently', async () => {
+    const before = await plugin('V2');
+    await assert.rejects(before('patch', { patchText: '*** Begin Patch\n*** Add File: notes.txt\u0085\n+x\n*** End Patch' }));
+});
+
 const malformed = {
     'missing arguments': undefined,
     'missing command': {},
