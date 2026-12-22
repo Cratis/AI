@@ -99,9 +99,10 @@ the renderer bundled with the CLI:
 - One event trigger can produce events and invoke commands, including acknowledge-only refusal
   handling. Direct events append before commands, preserving each list's order. Unhandled refusal
   stops later commands; already accepted events are not rolled back. Delivery-based keys deduplicate
-  the direct appends on redelivery; this is not a guarantee for other effects. Atomic batches make
+  the direct appends on redelivery. Returned commands have no such keys: a redelivery runs every one
+  again, including those that already succeeded, so make each command safe to repeat. Atomic batches make
   the direct production batch atomic, not the reaction. Stage refuses direct productions with event-producing
-  refusal branches (idempotency keys can overlap), and mixed productions and invocations across
+  refusal branches (rerun commands can append their events twice), and mixed productions and invocations across
   separate triggers on the same event in one reaction (ordering would change), with `STAGE-ESM-037`.
   Attached C# bodies are separate: return only a determinable events-only or commands-only effect
   (or no effect); mixed or undeterminable results are refused with the same code.

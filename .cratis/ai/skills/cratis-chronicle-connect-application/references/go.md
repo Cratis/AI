@@ -35,7 +35,7 @@ For a wiring test only, in a disposable namespace call `res, err := s.EventLog()
 
 ## Endpoint, security and supervision options
 
-Below, `With…` options are in `chronicle` and are passed to `Dial` or `NewClient`. Never log raw URIs. `chronicle.ParseConnectionString(uri)` validates syntax without I/O; unknown and duplicate keys fail. Percent-encode reserved credential characters.
+Below, `With…` options are in `chronicle` and are passed to `Dial` or `NewClient`. Never log raw URIs. `chronicle.ParseConnectionString(uri)` validates syntax without I/O; unknown and duplicate keys fail. Percent-encode reserved credential characters, or attach raw values from your secret store to the parsed endpoint with `WithCredentials(clientID, secret)` or `WithAPIKey(key)`; each returns a copy and an error. Pass the copy's `StringWithCredentials()` to `WithConnectionString` and never log it; `String()` omits credentials.
 
 - `WithConnectionString("chronicle://one:35000,two:35000")` uses direct endpoints. Default is `chronicle://localhost:35000`; omitted TLS credentials use the public development OAuth client, not anonymous auth. For a matching local self-signed kernel only, `WithDevelopmentDefaults()` permits its certificate.
 - `chronicle+srv://cluster.example` re-resolves `_chronicle._tcp.cluster.example` each generation. Trust DNS: the target receives credentials. At most 64 candidates. `?srvNameServer=127.0.0.1:53` selects DNS or `WithSRVResolver(resolver)` supplies a cancelable resolver.
