@@ -85,22 +85,22 @@ module Facilities
 
 - `screen <Name>` — owned by a slice, or free at document, module or feature level.
 - `title "…"|$strings.<key>`; `description "…"` (one per screen).
-- `title "<fallback>"|$strings.<key> from data <ReadModel>.<property>` — the heading shows the loaded item's property. See [data-bound title](references/data-bound-title.md).
+- `title "<fallback>"|$strings.<key> from data <ReadModel>.<property>` — the heading shows [the item's property](references/data-bound-title.md).
 - `data <ReadModel>` | `data <ReadModel>[]`, then `via query <Query> [by <param>]` — what the screen shows; `by` takes a scalar argument only (a composite key is refused, `PLAY0661`).
 - Groups, identity details and caller-keyed queries are never screen-side: [caller and groups](references/shell-and-data.md#caller-groups-and-identity).
-- `filter <argument> = <literal>` under `data … via query` — the screen passes a fixed value for one caller-supplied filter. See [fixed filter values](references/fixed-filters.md).
+- `filter <argument> = <literal>` under `data … via query` — [a fixed value](references/fixed-filters.md) for one caller-supplied filter.
 - `available for|when|with …` on `data` or `action` — narrow who sees the element; never widens the command or query (`PLAY1172`).
 - `data <Shape>[] [as <alias>]` (no `via`) — a free screen's *need*; `shape <Name>` (top level) declares typed fields for it.
 - `uses screen <Screen>` in a slice, then `data <need|alias> via query <Query> [by <param>]` and `<field> from <path>` where the names differ — adopt a free screen. Unadopted: design-only (`PLAY1164`, information). Unprovided need: warning (`PLAY1155`). Misfit provision: error ([adoption checks](references/shell-and-data.md)).
 - Names resolve inside-out; qualify (`Queue.All`) when ambiguous.
-- `sketch|mockup|image <path>` — visuals beside the model; never executed.
+- `sketch|mockup|image <path>` — visuals only; never executed.
 - `file <path>` — an external file realizes the screen; a fenced `react|typescript|html|csharp` block in a section or slot realizes that part inline.
 
 ### Actions and subjects
 
 - `action <Command> [for item|screen]` — offer a command; children: `label "…"`, `with <input> from <binding>`, `navigate to <Screen>`.
-- `presentation <key> "…"` — renderer hints for a plain `action <Command> for item`. With `placement "row-menu"`, Stage uses each row’s menu only if the composed screen has exactly one table; otherwise it stays inline and needs one selected row.
-- `action "<label>" [for item|screen]` + `when <cond> execute <Command>` (with nested `with`) … + `otherwise hidden` | `otherwise execute <Command>` — a guarded action; at most one `navigate to`. It opens no form, so `with` must supply every required input ([guarded actions](references/command-inputs.md#guarded-actions)).
+- `presentation <key> "…"` — renderer hints for a plain `action <Command> for item`. With `placement "row-menu"`, Stage uses each row’s menu only if the composed screen has exactly one table; otherwise it is inline and needs a selected row.
+- `action "<label>" [for item|screen]` + `when <cond> execute <Command>` (with nested `with`) … + `otherwise hidden` | `otherwise execute <Command>` — a guarded action; at most one `navigate to`. It opens no form; `with` must supply [every required input](references/command-inputs.md#guarded-actions).
 - Conditions: `item.<path>` `== != > >= < <= contains` or `starts with` a literal, combined with `and`, `or` and parentheses.
 
 ### Widgets
