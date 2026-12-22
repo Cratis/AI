@@ -1,4 +1,4 @@
-# Protect technician contact details in C#
+# C#: Protect technician contact details
 
 ## Contents
 
@@ -113,4 +113,4 @@ To redact event content instead, use `await eventStore.EventLog.Redact(sequenceN
 
 - PII on an `EventSourceId` type: use an opaque surrogate and a separately marked property. Erasable geospatial converter values are not supported either: omit personal coordinates or model erasable scalar fields separately.
 - No strict option on `IReadModels.Release`: if all-or-nothing verification is required, use the compliance service contract with `ReleaseRequest.Strict = true`, require the strict response echo and reject errors; `FailedProperties` identifies the first failing path, not every failure. Intentional erasure is not a strict error.
-- No append-time SDK option to omit retained causation values. Set kernel `events.causationPropertyRetention` to `Omit` (default `Retain`) for subsequent writes. Subject erasure does not scrub old causation values; handle them through separately authorized redaction.
+- No append-time SDK option to omit retained causation values. The ASP.NET Core client records each request's path, query string and route values as causation, so keep personal data out of URLs or set kernel `events.causationPropertyRetention` to `Omit` (default `Retain`) for subsequent writes. Subject erasure does not scrub old causation values; handle them through separately authorized redaction.
