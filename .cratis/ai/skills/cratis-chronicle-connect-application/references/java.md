@@ -118,7 +118,7 @@ For namespaces and identity names use the bridges on the unwrapped store: `Names
 | `ProjectionRegistrationNotApplied` | The kernel accepted a projection but could not apply it; read `failure` and fix the definition |
 | `ObserverHasNoHandlers`, `InvalidHandlerSignature` | A reactor or reducer has no handler, or a handler with parameters the client cannot supply; fix the method |
 
-The client emits OpenTelemetry spans under the `io.cratis.chronicle` scope with no client setup when the application runs the OpenTelemetry SDK: `Chronicle append <EventType>`, `Chronicle appendMany`, `Chronicle observe <EventType>`, `Chronicle reduce <EventType>` and the `observe batch` / `reduce batch` variants. A refused append or throwing handler ends its span with an error. An observation span is **not** a child of the append span; correlate them by the `chronicle.event_source_id` attribute or the correlation ID.
+The client emits OpenTelemetry spans under the `Cratis.Chronicle.Client` scope with no client setup when the application registers the OpenTelemetry SDK globally: `cratis.chronicle.client.event_sequence.*` for appends, `cratis.chronicle.client.reactor.handle` and `cratis.chronicle.client.reducer.handle`. A refused append or throwing handler ends its span with an error. An observation span is **not** a child of the append span; correlate them by the `cratis.correlation_id` attribute.
 
 ## Not supported in this SDK
 
