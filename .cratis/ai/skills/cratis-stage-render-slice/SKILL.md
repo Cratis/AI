@@ -277,6 +277,7 @@ customization; mistakes show at build or run time.
 | Your own types | Adapters and services, in your own namespace |
 | Dependency import | Project and package references, build properties |
 | `Customizations/styles.css` | Font and `--cratis-*` design-token overrides |
+| `Customizations/index.tsx` | Row classes, form field wrappers, own components, navigation filter |
 
 The file names, hook signatures and shapes are in your language reference (Host hooks, Your own types,
 Dependencies, Styles). Rules for every seam:

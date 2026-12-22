@@ -8,6 +8,7 @@
 - Your own types
 - Dependencies
 - Styles
+- Table rows and form fields
 - Configuration, identity and tracing
 - Programmatic planning
 - Not supported in this SDK
@@ -194,6 +195,32 @@ React renders, so your declarations win:
 - CSS installs nothing: add npm packages to `package.json`, a scaffold edit.
 - Restart the dev server after creating or deleting the file.
 - Styling only: screens and their bindings come from the model.
+
+## Table rows and form fields
+
+`Customizations/index.tsx` (or `index.ts` without JSX, never both) exports `customize`. Stage waits for it
+before React renders; if the module fails to load or the function throws, the application does not render.
+
+```tsx
+import type { StageCustomize, StageFieldWrapperProps } from '@cratis/stage.runtime';
+
+const FieldFrame = ({ command, field, children }: StageFieldWrapperProps) =>
+    <div className={`field-${command}-${field}`}>{children}</div>;
+
+export const customize: StageCustomize = stage => {
+    stage.rowClass(({ readModel, row }) => readModel === 'ParcelSummary' && row.late ? 'late' : undefined);
+    stage.fieldWrapper(FieldFrame);
+};
+```
+
+- `rowClass` applies to every row of Stage's own tables, not to boards. `readModel` is set only when the
+  table declares one.
+- `fieldWrapper` applies to each top-level field of Stage's command forms. It must render `children`, or
+  the field disappears from the form.
+- Each hook holds one registration and the last one wins. A provider or wrapper that throws is logged in
+  the browser console and skipped.
+- Put the CSS for the classes in `Customizations/styles.css`. Stage's own table, form and chrome components
+  cannot be replaced.
 
 ## Configuration, identity and tracing
 
