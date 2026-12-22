@@ -75,7 +75,9 @@ recovery before an approved real render.
   `--strict` refuses instead (`5`, original Screenplay codes); a `--scope` naming an excluded unit
   gives `CLI-RENDER-039`.
 - **Omitted specs (Cratis):** an unsupported scenario can appear in refusals with no generated
-  test; `STAGE-PLAN-007` summarizes ordinary specification omissions. Review the original scenarios
+  test; `STAGE-PLAN-007` summarizes ordinary specification omissions. `STAGE-ESM-024` on a view
+  specification that uses `given clock` is such an omission, listed as an error when something else
+  refuses the plan; fix the other diagnostics and keep the clock. Review the original scenarios
   against generated executable tests, even in strict mode.
 - **Omitted owners (Cratis):** for eligible unsupported event members a non-strict plan may omit
   the event and dependent owners. Review `STAGE-DEGRADE-001` (root) and `STAGE-DEGRADE-005`
@@ -84,10 +86,11 @@ recovery before an approved real render.
 - **Throwing performer (Cratis):** `STAGE-IMPL-006` and `STAGE-NOT-RUNNABLE.md` identify unverified
   query bodies; the endpoint exists but throws on invocation. Supply a supported implementation
   attachment or arrange a separately owned implementation; DI registration alone does not fix it.
-- **Throwing command handler (Cratis):** `STAGE-DEGRADE-003` means a handler body is written in a
-  language other than C#. The plan is `Degraded`: the command renders, but its handler throws before
-  returning any events. Add a `csharp` body. Strict mode refuses the plan instead, and so does a
-  selected reaction that invokes the command.
+- **Throwing command handler (Cratis):** `STAGE-DEGRADE-002` means a handler is only described with
+  `implementation` hints; `STAGE-DEGRADE-003` means its body is in a language other than C#. The plan
+  is `Degraded`: the command renders, but its handler throws before returning any events. Add a
+  `csharp` body. Strict mode refuses the plan instead, and so does a selected reaction that invokes
+  the command.
 - **Unsupported or disabled (Axon):** inspect `UNSUPPORTED.md` when emitted, and compare disabled
   JUnit tests with the modeled scenarios. Do not treat a skipped test as delivered behavior.
 
@@ -126,10 +129,11 @@ the renderer bundled with the CLI:
   Boolean target renders, but the comparison never matches, so the gate denies every caller (and under
   `not` it still never allows). Any other target, such as a collection or another type, is refused with
   `STAGE-ESM-015`. Carry the compared value as text or a UUID.
-- `STAGE-IMPL-002` is a command handler described with `implementation` hints but no C# body, or one
-  in another language. No engine can run it; attach a C# body in the model or implement the handler by
-  hand. The sandbox and the specification executor also report it for a `may produce` handler, which
-  the renderer does accept.
+- `STAGE-IMPL-002` is a command handler without a usable C# body that a reaction invokes, or whose
+  requirement is missing or inconsistent. A `cratis` version with an older renderer also reports it for
+  every described handler. No engine can run such a handler; attach a C# body in the model or implement
+  it by hand. The sandbox and the specification executor also report it for a `may produce` handler,
+  which the renderer does accept.
 - `STAGE-SCREEN-008` is a form whose command name matches more than one command. The message lists the
   candidates; name the intended command unambiguously in the model. A `typeName` or `route` on the form
   does not resolve it.
