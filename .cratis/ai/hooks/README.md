@@ -388,6 +388,9 @@ with OpenCode 1.19.6: an allowed command ran and a Chronicle replay was stopped.
 
 **Fails open** when OpenCode does not load the plugin: a load error is only logged, and `--pure`
 disables external plugins. A missing or broken guard file stops the shell tool instead.
+**Requires a POSIX shell:** the guards parse POSIX shell text. OpenCode also names its tool `bash` when
+`shell` is configured as PowerShell on macOS or Linux; the guards can then misread a command and allow
+it. Keep a POSIX shell configured. A plugin that runs later can also change the command after the check.
 **Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, file edits, and
 Stop gates.
 

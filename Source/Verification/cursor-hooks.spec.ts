@@ -60,6 +60,14 @@ test('a Chronicle replay is denied', () => {
     denied(result.status, result.stdout);
 });
 
+for (const output of ['[]', '42', 'null', '{"decision":true}', '{"hookSpecificOutput":[]}', '{"hookSpecificOutput":{"permissionDecision":"ask"}}']) {
+    test(`a guard that exits 0 with the unreadable verdict ${output} blocks the command`, async t => {
+        const scriptsDirectory = fixture(t, { [store]: `printf '%s' '${output}'` });
+        const result = await guarded(payload(), { scriptsDirectory });
+        denied(result.code, result.output);
+    });
+}
+
 const malformed = {
     'bad JSON': '{',
     'null payload': 'null',

@@ -69,6 +69,16 @@ function runGuard(script, input, cwd, executable, timeoutMs) {
     });
 }
 
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+// A verdict this adapter cannot read is unknown, never permission to execute the pending tool.
+function readableVerdict(output) {
+    const specific = isObject(output) ? output.hookSpecificOutput : null;
+    return (specific === undefined || isObject(specific)) &&
+        [undefined, 'approve', 'block'].includes(output.decision) &&
+        [undefined, 'allow', 'deny'].includes(specific?.permissionDecision);
+}
+
 function inspectResult(result, guard, context) {
     const stderr = result.stderr.trim();
     if (result.failure || result.signal || result.code !== 0) {
@@ -79,6 +89,7 @@ function inspectResult(result, guard, context) {
     if (!result.stdout.trim()) return;
 
     const output = JSON.parse(result.stdout);
+    if (!readableVerdict(output)) return `${guard}: unreadable verdict.`;
     const specific = output.hookSpecificOutput;
     if (specific?.permissionDecision === 'deny' || output.decision === 'block') {
         return specific?.permissionDecisionReason || output.reason || `Blocked by ${guard}.`;
