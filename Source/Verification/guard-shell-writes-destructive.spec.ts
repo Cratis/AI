@@ -722,6 +722,43 @@ test('a folder that contains nested harness settings is not deleted, an installe
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a linked settings folder protects the folder that holds the link', async () => {
+    const root = scratchRepository();
+    try {
+        for (const file of ['templates/config.toml', 'plugins/x.js', 'plain/readme.md']) {
+            mkdirSync(join(root, file, '..'), { recursive: true });
+            writeFileSync(join(root, file), 'fixture');
+        }
+        for (const [link, target] of [
+            ['web/.codex', '../templates'], ['tool/.opencode/plugins', '../../plugins'], ['other/.codex', '../plain'],
+            ['broken/.codex', '../missing'], ['node_modules/pkg/.codex', '../../templates'],
+        ] as const) {
+            mkdirSync(join(root, link, '..'), { recursive: true });
+            symlinkSync(target, join(root, link));
+        }
+        for (const [command, status] of [
+            ['mv web archived', 2], ['mv web/.codex archived', 2], ['rm -rf tool', 2],
+            ['mv other archived', 0], ['mv broken archived', 0], ['rm -rf node_modules', 0], ['mv plain archived', 0],
+        ] as const) assert.equal((await shellVerdict(command, root)).status, status, command);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a checkout below a node_modules folder keeps its harness settings protected', async () => {
+    const root = scratchRepository();
+    try {
+        const checkout = join(root, 'node_modules/demo');
+        for (const file of ['web/opencode.json', 'node_modules/pkg/opencode.json']) {
+            mkdirSync(join(checkout, file, '..'), { recursive: true });
+            writeFileSync(join(checkout, file), 'fixture');
+        }
+        assert.equal((await shellVerdict('rm -rf node_modules/demo', root)).status, 0);
+        mkdirSync(join(checkout, '.git'));
+        for (const [command, status] of [['mv web archived', 2], ['rm -rf node_modules', 0], ['rm -rf node_modules/pkg', 0]] as const)
+            assert.equal((await shellVerdict(command, checkout)).status, status, command);
+        assert.equal((await shellVerdict('mv node_modules archived', root)).status, 2);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a glob matcher that fails with the shell\'s own status refuses the reference', () => {
     const root = scratchRepository();
     try {

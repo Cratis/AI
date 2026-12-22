@@ -492,7 +492,7 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
   `.opencode/plugin/**`, `.opencode/plugins/**`, and `opencode.json` or `opencode.jsonc` at the root
   or in `.opencode`. Codex and OpenCode also load theirs from subfolders, so those are blocked by
   exact path in any folder, by a glob that expands to an existing one, and when a command deletes or
-  moves a folder that contains one (outside `node_modules`). Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
+  moves a folder that contains one, also through a linked settings folder (outside the checkout's own `node_modules`). Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
   a shell command that writes to or deletes one of those whole folders is blocked; name the file instead
 - The installed `.cratis/ai/**` corpus, including when its manifest is missing or unreadable.
   Project-owned files inside it stay writable: `.cratis/ai/rules/project.md`,
