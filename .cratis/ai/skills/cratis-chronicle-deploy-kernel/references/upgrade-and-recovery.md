@@ -30,6 +30,12 @@ storage need nothing special. In Kubernetes, scale to zero and back or use the
 `Recreate` strategy for that upgrade; in Azure Container Apps, use single
 revision mode with no overlap.
 
+Search the same notes for replay steps. For example, crossing into the release
+that carries joined-event positions through a replay: if a node on the old
+version completes a replay during a rolling replace, those positions are lost.
+Once every node runs the new version, replay the affected SQL projections with
+joins in full.
+
 The `cratis` CLI's `check-release` is not this check: it tells whether a
 *client* release fits a running kernel (kernel version, client contracts,
 event type registrations), not whether two kernel versions can share a
