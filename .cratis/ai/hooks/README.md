@@ -239,10 +239,9 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 [corpus README](../README.md)), and `cratis ai status` reports a hand-edited managed file as drift.
 
 > Hooks use native wiring rather than a shared folder adapter: Claude Code reads `.claude/settings.json`;
-> Codex has a shell-only adapter described below. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
+> Codex checks shell commands and patches. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
 > extension under `../harnesses/pi/extensions/` (its `bash` tool feeds the store-mutation, secrets, shell-write and PR-body guards, its
-> `write` and `edit` tools the write guard); Copilot would read `.github/hooks/*.json`, and no
-> Copilot wiring ships yet.
+> `write` and `edit` tools the write guard). Copilot, Cursor and OpenCode do not run the file-tool write guard.
 >
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
@@ -263,16 +262,14 @@ conversion and Git's assume-unchanged or skip-worktree settings can hide raw dis
 use those settings, independently verify raw file contents or remove the hiding settings before
 relying on this check.
 
-## Codex shell-command adapter (partial)
+## Codex shell and patch adapter (partial)
 
-[`../harnesses/codex/hooks.json`](../harnesses/codex/hooks.json) registers one native
-`PreToolUse` command running `hooks.mjs` for `^Bash$`. Per the
-[Codex hook contract](https://developers.openai.com/codex/hooks/), shell calls and unified
-`exec_command` calls are normalized to `tool_name: "Bash"`, with shell text in
-`tool_input.command`. The adapter requires that canonical payload, an absolute existing
-`cwd`, a nonempty `session_id`, and `hook_event_name: "PreToolUse"`. It does not match
-raw `exec_command` or invent tool aliases. `write_stdin` input to an already-running
-session does not trigger another `PreToolUse` check.
+[`../harnesses/codex/hooks.json`](../harnesses/codex/hooks.json) registers separate
+`PreToolUse` hooks for `Bash` and `apply_patch`. Review and trust the new patch hook once
+before relying on it. Per the [Codex hook contract](https://developers.openai.com/codex/hooks/),
+Codex normalizes shell and `exec_command` calls to `Bash`. Both hooks read `tool_input.command`
+and require an absolute, existing `cwd` and a nonempty `session_id`. `write_stdin` input to
+an already-running session does not trigger another check.
 
 The authoring setup (`yarn workspace @cratis/harness-setup run setup`) links
 `.codex/hooks.json` to the corpus asset, repairs owned stale links, and refuses occupied
@@ -284,18 +281,20 @@ and isolated fixtures are not evidence of end-to-end Codex runtime coverage.
 
 The bridge runs the store-mutation, secrets, PR-body and shell-write guards through
 Bash, using the payload's working directory and inherited environment. It never executes
-the pending command. A denial is final; the later guard cannot override it. Malformed
+the pending command. For `apply_patch`, it runs the write guard on each distinct path
+named by an add, update, delete or move header. Relative paths use the payload's working
+directory. A denial is final. Malformed
 input, a missing managed guard, spawn failure, signal, unexpected nonzero exit, malformed
 JSON output, excessive output, or an internal deadline produces explicit denial JSON and
 exit **2**, not synthetic success. Child warnings are retained as model-visible context;
-child allow/rewrite decisions are not forwarded. Input is limited to 1 MiB and two seconds;
-each child has ten seconds plus bounded process-group termination/reaping, shorter than
-the native thirty-second hook deadline. Cleanup targets only the detached child process
+child allow/rewrite decisions are not forwarded. Input is limited to 16 MiB and two seconds.
+Each child has ten seconds plus bounded cleanup. Patch checks share a 20-second budget
+inside the native 30-second timeout. Cleanup targets only the detached child process
 group on macOS/Linux; processes deliberately escaping that group are not contained.
 
 This is a guardrail, **not absolute enforcement**. Node, Bash and Git are required to
-launch the adapter; native callback failure, crash, timeout, or malformed-response behavior
-can fail open before a supported denial is received. Other local hook configurations and
+launch the adapter. A crash, timeout, missing Node or malformed response can let a command
+or edit through. Other local hook configurations and
 specialized tool paths are outside this adapter's control. The existing scripts retain
 their own deliberate allowances and limits: missing `jq` makes the store, secret and write guards refuse every call;
 the quality gate blocks changed trees (dry runs warn only).
@@ -303,10 +302,8 @@ PR checks can allow with an unchecked/offline warning; command-text parsing cann
 execution. Inherited `CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=1` and existing script configuration
 are preserved. An adapter exit **0** is not proof that every underlying check ran.
 
-**Not wired:** `apply_patch`/file-write protection (a patch is not a single-file write),
-an explicit quality-gate tool, Stop gates, SessionStart, SessionEnd,
-and automatic worktree cleanup. Use the repository's explicit verification and cleanup
-workflows; this slice neither provides full hook parity nor completes Codex integration.
+**Not covered:** MCP file tools, a quality-gate tool, Stop gates, SessionStart,
+SessionEnd and automatic worktree cleanup.
 
 ## GitHub Copilot shell-command adapter (partial)
 

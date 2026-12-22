@@ -99,9 +99,23 @@ function inspectResult(result, guard, context) {
     if (typeof specific?.additionalContext === 'string') context.push(specific.additionalContext);
 }
 
+const writeGuard = 'cratis-guard-writes.sh';
+const guardDeadline = totalBudgetMs => totalBudgetMs === undefined ? Infinity : performance.now() + totalBudgetMs;
+
+async function inspectGuard(guard, input, cwd, context, options, deadline) {
+    const { scriptsDirectory, executable, timeoutMs } = options;
+    const remaining = deadline - performance.now();
+    if (remaining <= 0) return budgetExceeded;
+    const result = await runGuard(join(scriptsDirectory, guard), input, cwd, executable, Math.min(timeoutMs, remaining));
+    const deadlineLimitedGuard = remaining <= timeoutMs && result.failure === 'Guard deadline exceeded.';
+    if (performance.now() >= deadline || deadlineLimitedGuard) return budgetExceeded;
+    return inspectResult(result, guard, context);
+}
+
 /** Run the managed guards in order against the same normalized shell-hook payload. */
-export async function runShellGuards(payload, { scriptsDirectory, executable, timeoutMs, totalBudgetMs }) {
-    const deadline = totalBudgetMs === undefined ? Infinity : performance.now() + totalBudgetMs;
+export async function runShellGuards(payload, options) {
+    const { scriptsDirectory, totalBudgetMs } = options;
+    const deadline = guardDeadline(totalBudgetMs);
     // Preflight every guard: a missing later guard cannot be hidden by an earlier allowance.
     for (const guard of guards) {
         if (!statSync(join(scriptsDirectory, guard)).isFile()) return { denied: `Missing managed guard: ${guard}.` };
@@ -109,12 +123,30 @@ export async function runShellGuards(payload, { scriptsDirectory, executable, ti
     const input = JSON.stringify(payload);
     const context = [];
     for (const guard of guards) {
-        const remaining = deadline - performance.now();
-        if (remaining <= 0) return { denied: budgetExceeded };
-        const result = await runGuard(join(scriptsDirectory, guard), input, payload.cwd, executable, Math.min(timeoutMs, remaining));
-        const deadlineLimitedGuard = remaining <= timeoutMs && result.failure === 'Guard deadline exceeded.';
-        if (performance.now() >= deadline || deadlineLimitedGuard) return { denied: budgetExceeded };
-        const denied = inspectResult(result, guard, context);
+        const denied = await inspectGuard(guard, input, payload.cwd, context, options, deadline);
+        if (denied !== undefined) return { denied };
+    }
+    return { context };
+}
+
+/** Return each path named by a patch header once, including move destinations. */
+export function patchTargets(text) {
+    const paths = new Set();
+    for (const line of text.split(/\r?\n/)) {
+        const match = /^\s*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+?)\s*$/.exec(line);
+        if (match) paths.add(match[1]);
+    }
+    return [...paths];
+}
+
+/** Check the literal edit targets in order and stop at the first denial. */
+export async function runWriteGuard(payload, paths, options) {
+    const deadline = guardDeadline(options.totalBudgetMs);
+    if (!statSync(join(options.scriptsDirectory, writeGuard)).isFile()) return { denied: `Missing managed guard: ${writeGuard}.` };
+    const context = [];
+    for (const file_path of paths) {
+        const input = JSON.stringify({ ...payload, tool_name: 'Edit', tool_input: { file_path } });
+        const denied = await inspectGuard(writeGuard, input, payload.cwd, context, options, deadline);
         if (denied !== undefined) return { denied };
     }
     return { context };
