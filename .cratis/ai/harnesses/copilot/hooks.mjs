@@ -4,7 +4,7 @@
 import { statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runShellGuards } from '../../hooks/scripts/cratis-shell-guards.mjs';
+import { readHookInput, runShellGuards } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
 const inputLimit = 16 * 1024 * 1024;
@@ -58,25 +58,8 @@ export async function copilotGuard(input, { scriptsDirectory = scripts, executab
     }
 }
 
-async function readInput() {
-    const bytes = await new Promise((accept, reject) => {
-        const chunks = [];
-        let size = 0;
-        const fail = error => { clearTimeout(timer); process.stdin.destroy(); reject(error); };
-        const timer = setTimeout(() => fail(new Error('Input deadline exceeded.')), inputDeadlineMs);
-        process.stdin.on('data', chunk => {
-            size += chunk.length;
-            if (size > inputLimit) fail(new Error('Input too large.'));
-            else chunks.push(chunk);
-        });
-        process.stdin.once('end', () => { clearTimeout(timer); accept(Buffer.concat(chunks, size)); });
-        process.stdin.once('error', fail);
-    });
-    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-}
-
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-    const result = await readInput().then(input => copilotGuard(input), () => deny('Malformed or incomplete Copilot hook input.'));
+    const result = await readHookInput({ limit: inputLimit, deadlineMs: inputDeadlineMs }).then(input => copilotGuard(input), () => deny('Malformed or incomplete Copilot hook input.'));
     if (result.output) process.stdout.write(`${JSON.stringify(result.output)}\n`);
     if (result.reason) process.stderr.write(`${result.reason}\n`);
     else if (result.context?.length) process.stderr.write(`${result.context.join('\n')}\n`);

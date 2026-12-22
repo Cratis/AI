@@ -239,10 +239,10 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 [corpus README](../README.md)), and `cratis ai status` reports a hand-edited managed file as drift.
 
 > Hooks use native wiring rather than a shared folder adapter: Claude Code reads `.claude/settings.json`;
-> Codex has a shell-only adapter described below. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
+> Codex checks shell commands and patches. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
 > extension under `../harnesses/pi/extensions/` (its `bash` tool feeds the store-mutation, secrets, shell-write and PR-body guards, its
-> `write` and `edit` tools the write guard); Copilot would read `.github/hooks/*.json`, and no
-> Copilot wiring ships yet.
+> `write` and `edit` tools the write guard). OpenCode also checks its native file tools.
+> Copilot and Cursor do not run the file-tool write guard.
 >
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
@@ -263,16 +263,14 @@ conversion and Git's assume-unchanged or skip-worktree settings can hide raw dis
 use those settings, independently verify raw file contents or remove the hiding settings before
 relying on this check.
 
-## Codex shell-command adapter (partial)
+## Codex shell and patch adapter (partial)
 
-[`../harnesses/codex/hooks.json`](../harnesses/codex/hooks.json) registers one native
-`PreToolUse` command running `hooks.mjs` for `^Bash$`. Per the
-[Codex hook contract](https://developers.openai.com/codex/hooks/), shell calls and unified
-`exec_command` calls are normalized to `tool_name: "Bash"`, with shell text in
-`tool_input.command`. The adapter requires that canonical payload, an absolute existing
-`cwd`, a nonempty `session_id`, and `hook_event_name: "PreToolUse"`. It does not match
-raw `exec_command` or invent tool aliases. `write_stdin` input to an already-running
-session does not trigger another `PreToolUse` check.
+[`../harnesses/codex/hooks.json`](../harnesses/codex/hooks.json) registers separate
+`PreToolUse` hooks for `Bash` and `apply_patch`. Review and trust the new patch hook once
+before relying on it. Per the [Codex hook contract](https://developers.openai.com/codex/hooks/),
+Codex normalizes shell and `exec_command` calls to `Bash`. Both hooks read `tool_input.command`
+and require an absolute, existing `cwd` and a nonempty `session_id`. `write_stdin` input to
+an already-running session does not trigger another check.
 
 The authoring setup (`yarn workspace @cratis/harness-setup run setup`) links
 `.codex/hooks.json` to the corpus asset, repairs owned stale links, and refuses occupied
@@ -284,18 +282,20 @@ and isolated fixtures are not evidence of end-to-end Codex runtime coverage.
 
 The bridge runs the store-mutation, secrets, PR-body and shell-write guards through
 Bash, using the payload's working directory and inherited environment. It never executes
-the pending command. A denial is final; the later guard cannot override it. Malformed
+the pending command. For `apply_patch`, it runs the write guard on each distinct path
+named by an add, update, delete or move header. Relative paths use the payload's working
+directory. A denial is final. Malformed
 input, a missing managed guard, spawn failure, signal, unexpected nonzero exit, malformed
 JSON output, excessive output, or an internal deadline produces explicit denial JSON and
 exit **2**, not synthetic success. Child warnings are retained as model-visible context;
-child allow/rewrite decisions are not forwarded. Input is limited to 1 MiB and two seconds;
-each child has ten seconds plus bounded process-group termination/reaping, shorter than
-the native thirty-second hook deadline. Cleanup targets only the detached child process
+child allow/rewrite decisions are not forwarded. Input is limited to 16 MiB and two seconds.
+Each child has ten seconds plus bounded cleanup. Patch checks share a 20-second budget
+inside the native 30-second timeout. Cleanup targets only the detached child process
 group on macOS/Linux; processes deliberately escaping that group are not contained.
 
 This is a guardrail, **not absolute enforcement**. Node, Bash and Git are required to
-launch the adapter; native callback failure, crash, timeout, or malformed-response behavior
-can fail open before a supported denial is received. Other local hook configurations and
+launch the adapter. A crash, timeout, missing Node or malformed response can let a command
+or edit through. Other local hook configurations and
 specialized tool paths are outside this adapter's control. The existing scripts retain
 their own deliberate allowances and limits: missing `jq` makes the store, secret and write guards refuse every call;
 the quality gate blocks changed trees (dry runs warn only).
@@ -303,10 +303,8 @@ PR checks can allow with an unchecked/offline warning; command-text parsing cann
 execution. Inherited `CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=1` and existing script configuration
 are preserved. An adapter exit **0** is not proof that every underlying check ran.
 
-**Not wired:** `apply_patch`/file-write protection (a patch is not a single-file write),
-an explicit quality-gate tool, Stop gates, SessionStart, SessionEnd,
-and automatic worktree cleanup. Use the repository's explicit verification and cleanup
-workflows; this slice neither provides full hook parity nor completes Codex integration.
+**Not covered:** MCP file tools, a quality-gate tool, Stop gates, SessionStart,
+SessionEnd and automatic worktree cleanup.
 
 ## GitHub Copilot shell-command adapter (partial)
 
@@ -347,6 +345,68 @@ process-group cleanup) reduce the risk of reaching it; they do not guarantee enf
 **Not wired:** edit/create protection, Stop gates or verification of the VS Code
 terminal tool. This adapter is a shell guardrail, not full Copilot hook coverage.
 
+## Cursor shell-command adapter (partial)
+
+`../harnesses/cursor/hooks.json` registers one `beforeShellExecution` command with
+`failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
+when `cursor` is selected. If the repository already owns that file, the CLI keeps it and warns
+that the guards are not active. The contract is the
+[Agents Window hook documentation](https://docs.grok.com/build/agents-window/hooks), where
+`cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
+
+The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
+and working directory, without executing the command. It answers `{"permission":"allow"}` or a
+denial with exit **2**. The explicit allow is required because fail-closed hooks treat an empty
+response as a failure; a denial from any other hook still wins. Malformed input and guard errors
+are denied. Crashes, timeouts and a missing Node executable block every shell command. Input is
+limited to 16 MiB and two seconds, and the guards share a 20-second budget inside the 30-second
+native timeout. Warnings go to stderr.
+
+When the repository also has `.claude/settings.json`, third-party hook loading (on by default)
+runs its guards as well, so each command is checked twice with the same verdict.
+
+**Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the command and
+says so on stderr), MCP tools, file edits, Stop gates, the read-only opening turns of cloud agents,
+and the Terminal UI, which reads other hook files. The adapter is tested against the documented
+contract, not inside a running Cursor session.
+
+## OpenCode shell and file adapters (partial)
+
+`../harnesses/opencode/plugins/cratis-ai.js` is an
+[OpenCode plugin](https://opencode.ai/docs/plugins/). `cratis ai install` and `cratis ai update`
+link `.opencode/plugins/cratis-ai.js` to it when `opencode` is selected; other plugins in that
+folder are left alone. A repository-owned file at that path is kept, with a warning that the
+guards are not active.
+
+The plugin checks the `bash` tool on OpenCode V1 (1.18.29 or later) and `shell` on V2.
+It runs the same four shell guards, with ten seconds per guard and 20 seconds in total.
+A denial or guard error stops the command and gives the model a reason. Warnings go to
+OpenCode's log on V1 and standard error on V2.
+
+V1 resolves a relative `workdir` from the instance directory. V2 uses an explicit local
+absolute `workdir`, or resolves from the session directory when `workdir` is relative or
+missing. It accepts `local:` paths and expands `~`. It refuses an explicitly named machine
+or workspace and a working directory it cannot find locally. V2 does not expose whether a
+session's active environment moved to another machine. The plugin still checks the command
+text, but can resolve relative paths against the wrong directory in that case.
+
+The plugin checks `edit`, `write`, and `apply_patch` on V1 and `edit`, `write`, and `patch`
+on V2. It checks each patch target, including move destinations, before any write runs.
+Relative file paths use the V1 instance directory or the V2 session directory. V2 has the
+same machine and workspace limits for file tools as it does for shell calls.
+
+In a scratch repository with a local mock model, V1 1.19.6 and V2 2.6.6 ran an allowed
+shell command from a subdirectory, stopped a denied shell command before execution,
+and refused an `edit` to `.cratis/ai.json` without changing the file.
+
+**Fails open** when OpenCode does not load the plugin: a load error is only logged, and `--pure`
+disables external plugins. Once the plugin loads, a missing or broken guard file stops the call.
+**Requires a POSIX shell:** the guards parse POSIX shell text. OpenCode also names its tool `bash` when
+`shell` is configured as PowerShell on macOS or Linux; the guards can then misread a command and allow
+it. Keep a POSIX shell configured. A plugin that runs later can change the arguments after the check.
+**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, the V2 `machine.copy` and
+`machine.move` tools (off by default), and Stop gates.
+
 ## Cleanup of delivered work
 
 `scripts/cratis-cleanup-worktrees.sh` removes linked worktrees after their work ships. It reports
@@ -372,7 +432,7 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
 - **When it runs.** After a Bash command that delivers or integrates work, and at the start of every
   session, so orphans left by any earlier session, crash or harness are collected too.
   Claude Code and Pi are wired (`settings.template.json`, the `cratis-hooks` Pi extension).
-  Harnesses with no hook wiring (Copilot, Cursor, OpenCode) rely on the **ship-changes** prompt, whose
+  Harnesses without this hook (Codex, Copilot, Cursor, OpenCode) rely on the **ship-changes** prompt, whose
   final step runs the same script, and on running it by hand.
 - **By hand.** `bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh [--dry-run]` from any worktree;
   run from the main checkout to also collect the worktree you are standing in. A dry run uses existing
@@ -426,6 +486,17 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
 - `.env`, `.env.*`, `*.env` — secrets
 - Agent controls: `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`,
   `.pi/settings.json`, `.pi/extensions/**`, `.cratis/ai.manifest.json` and `.cratis/ai.json`
+- The other harnesses' hook files, and the project settings that can switch those hooks off or load
+  other tools: `.codex/hooks.json`, `.codex/config.toml`, `.cursor/hooks.json`, `.cursor/mcp.json`,
+  `.github/hooks/**`, `.github/copilot/settings.json`, `.github/copilot/settings.local.json`,
+  `.opencode/plugin/**`, `.opencode/plugins/**`, and `opencode.json` or `opencode.jsonc` at the root
+  or in `.opencode`. Codex and OpenCode also load theirs from subfolders, so those are blocked by
+  exact path in any folder, by a glob that expands to an existing one, and when a command deletes or
+  moves a folder that contains one, also through a linked settings folder (outside the checkout's own `node_modules`). Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
+  a shell command that writes to or deletes one of those whole folders is blocked; name the file instead.
+  This guards against mistakes. It is not a security boundary that a determined agent cannot pass.
+  On a case-insensitive disk, spell `node_modules` in lower case: when it is a link into another checkout,
+  another spelling such as `NODE_MODULES` can be refused
 - The installed `.cratis/ai/**` corpus, including when its manifest is missing or unreadable.
   Project-owned files inside it stay writable: `.cratis/ai/rules/project.md`,
   `.cratis/ai/rules/project/**` and `.cratis/ai/quality-gates.project.json`.
