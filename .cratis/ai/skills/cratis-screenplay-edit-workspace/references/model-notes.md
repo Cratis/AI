@@ -26,7 +26,7 @@ An anchor is `{ "semanticId": … }` or `{ "application": true }`. Because the a
 | `state` | `open` (default), `resolved`, `orphaned`, `all` |
 | `ref` | An exact reference ID in `refs` or `resolution.ref` |
 | `view` | `items` (default), `findings` (one `model-note.open-question` finding per open question), `evidence` (direct evidence per slice, command, event, read model and specification in scope) or `evidence-gaps` (those with no counted evidence) |
-| `evidenceIds` | With `evidence-gaps`: up to 10000 evidence ids you supply; the result adds `unusedEvidenceIds`, the supplied ids no counted note cites |
+| `evidenceIds` | Only with `evidence` and `evidence-gaps`: up to 10000 evidence ids you supply; the result adds `unusedEvidenceIds`, the supplied ids no counted note cites |
 
 Continuation pages need `expectedNotesRevision`.
 
