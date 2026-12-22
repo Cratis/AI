@@ -16,6 +16,8 @@ A join maps the joined event's payload and, with `ToEventContextProperty`, its c
 
 Root backfill looks up earlier joined events by source ID, not by `UsingKey`. Use source IDs for joins that must work in either event order. If the explicit key differs, create the root with its match value before appending the joined event. Backfill runs after local mappings and can overwrite them, so give each field one owner.
 
+A join-only event that matches no instance is dropped, even with `FromAll`. `.FromAll(a => a.Count(m => m.EventCount).WithUnmatchedJoinFallback())` applies the `FromAll` mappings, not the join's, to an instance keyed by the event source id. It works at the root only, and turning it on replays the projection. When a join-only event does match, counters in `FromAll` start from zero and replace the stored value: do not combine them with join-only event types.
+
 ## Children
 
 ```csharp

@@ -166,7 +166,7 @@ public class ProductSalesProjection : IProjectionFor<ProductSales>
 | `FromEvery(...)`: every event type the projection already handles, including child events | `Set(...)` and `SetOnce(...)` with `ToValue`, `ToEventSourceId`, `ToEventContextProperty`; `ExcludeChildProjections()` keeps child events from triggering it. |
 | `FromAll(...)`: every event type in the sequence, creating instances keyed by event source id by default. Combines with `From<T>`: that event applies these mappings once, with its configured key. Child-only events apply to the parent, using the child's parent key; there is no `ExcludeChildProjections()` | `Set`, `SetOnce`, `Count`, `Increment`, `Decrement`, each of the counters also with a dictionary and an event-context key selector, such as `Count(m => m.ByType, c => c.EventType.Id)`. |
 
-A join-only event that matches no instance is dropped, even with `FromAll`. `.FromAll(a => a.Count(m => m.EventCount).WithUnmatchedJoinFallback())` applies the `FromAll` mappings, not the join's, to an instance keyed by the event source id. It works at the root only, and turning it on replays the projection. When a join-only event does match, counters in `FromAll` start from zero and replace the stored value: do not combine them with join-only event types.
+Join-only events with `FromAll`: read [Joins](csharp-fluent-shapes.md#joins) first.
 
 ## Read next
 
