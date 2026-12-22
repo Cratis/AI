@@ -83,9 +83,9 @@ Erase with `seq.Redact(ctx, position, reason)` or `seq.RedactForEventSource(ctx,
 
 ## Not supported in this SDK
 
-- No ordinary keyed single/batch append, single-event preparation or stored-content comparison. Reconcile in the same history; neither correlation nor an import key makes ordinary writes retry-safe.
+- No keyed batch append, single-event preparation or stored-content comparison. For one retry-safe event use `AppendOnce(ctx, key, source, event, options...)` from the first attempt; a kernel without the capability returns `chronicle.ErrUnsupported`. Otherwise reconcile in the same history; neither correlation nor an import key makes other writes retry-safe.
 - No grouped operation builder: accumulate, inspect or clear a slice of entries before `AppendBatch`. No automatic request-response completion: own the commit boundary explicitly.
-- No ambient named-tag scopes/enrichers, audience declarations or field-derived routing: validate audience in application code, pass named tags and routes explicitly, and authorize independently.
+- No audience declarations or field-derived routing: validate audience in application code, pass routes explicitly, and authorize independently. For shared named tags use `events.WithAmbientTags(ctx, tags...)` (an ambient `audience` applies only on the outbox) or the client option `chronicle.WithEventTagEnrichers(...)`.
 - No source-definition lookup/watch (`Observe` returns unsupported): share the writer's registered definition rather than discovering routes at runtime.
 - No expected-tail closure overload, closed-scope query/list or manual reopen: use a service supporting the required closure operation, not an unchecked close after a separate read.
-- No metadata-only lookup, erased-properties read, paged/tag-filtered or latest-first browse: inspect context from scoped full reads where authorized; use an appropriate read model for bounded queries or an owning service for restricted content.
+- No metadata-only lookup or erased-properties read: inspect context from scoped full reads where authorized, or use an owning service for restricted content. To browse, use `ReadPage(ctx, eventsequences.ForwardPage(nil, 100, filter))` or `ReadLatest(ctx, 100, filter)`, at most 1000 events per page; continue from `page.Next`. `PageFilter.Tags` matches ordinary tags, not named tags.
