@@ -192,7 +192,7 @@ stamp=$(bash "$local" stamp /abs/Chronicle)
    # Chronicle.Go, from the repository root
    CHRONICLE_INTEGRATION_CONNECTION_STRING=chronicle://localhost:35000 \
    CHRONICLE_INTEGRATION_CONTAINER=chronicle-go \
-     go test -tags=integration -count=1 -timeout=10m ./internal/integration ./chronicletest/...
+     go test -tags=integration -count=1 -timeout=14m ./internal/integration ./chronicletest/...
 
    # Arc.Go, from integrations/chronicle
    CHRONICLE_INTEGRATION_CONNECTION_STRING=chronicle://localhost:35000 \
