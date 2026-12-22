@@ -90,8 +90,9 @@ The tour name passed to `useTourNudge` must be one the backend accepts.
 - **Stage.** Cue draws no stage. The function child of `TourOverlayShell` draws it from the playback (`step`, `timeMs`, `isPlaying`, `chapterIndex`, `sectionIndex` and the controls). `stage` is a number whose meaning is yours; steps are cumulative, and seeking back shows the stage as it was.
 - **Time.** A narrated step lasts as long as its line takes to say. Give `durationMs` only to a step with empty narration, such as a pause. Write narration to be heard: short sentences, no abbreviations.
 - **Voice.** Without `speech` on the provider, or when the service is unavailable, the tour plays silently with subtitles. A line that fails does not stop the tour; the voice button offers to try again. Browsers allow sound only after a user gesture; the overlay's play and voice buttons unlock it.
-- **Nudge.** `isNudgeShown` is true only after the person's history has loaded and shows they have not started the tour, so a button never points and then withdraws. `recordStart` records the first start only. Pass a second argument, `useTourNudge('order-desk', hasDoneTheWork)`, to suppress the nudge for another reason.
+- **Nudge.** `isNudgeShown` is true only after the person's history has loaded and shows they have neither started the tour nor dismissed its offer, so a button never points and then withdraws. `recordStart` records the first start only; `recordDismissal()` hides the nudge at once and records the dismissal. Pass a second argument, `useTourNudge('order-desk', hasDoneTheWork)`, to suppress the nudge for another reason.
 - **Closing.** Escape or the close button calls `onClose`.
+- **Progress.** `TourOverlayShell` does not record position or finish. A player of your own resumes across devices with `useCueTours`: wait for `isLoaded`, read `positionIn(tour)`, fall back to the first step when the saved position is missing or no longer in the script, then call `recordPosition` as it moves and `recordFinish` at the end.
 
 ## Catalog
 
@@ -105,7 +106,7 @@ The tour name passed to `useTourNudge` must be one the backend accepts.
 | `callout` | `{ x, y, text, space? }`: a label shown while the step plays. Draw it with `TourCalloutBubble` |
 | `space` | `world` (default; board coordinates, follows the camera), `screen` (pixels from the board's top left), `editor` (pixels from the center of the open space), `toolbar` (pixels from the left edge and the vertical center) |
 | `selfPacedContent` | A record from chapter id to Markdown; the transport then offers to read at one's own pace. `resolveTourMedia(markdown, mediaUrls)` replaces relative media paths with bundled addresses |
-| `useCueTours()` | `isLoaded`, `hasStarted(tour)`, `recordStart(tour)` when `useTourNudge` is not enough |
+| `useCueTours()` | When `useTourNudge` is not enough: `isLoaded`, `hasStarted(tour)`, `hasFinished(tour)`, `hasDismissed(tour)`, `positionIn(tour)`, `recordStart(tour)`, `recordPosition(tour, chapter, line)`, `recordFinish(tour)`, `recordDismissal(tour)` |
 | `CueProvider` `labels` | Your texts for the overlay's buttons (`close`, `play`, `pause`, `previousChapter`, `nextChapter`, `chapters` and the rest of `CueLabels`); those left out stay English. Narration and titles are translated by writing the script in that language |
 | `CueProvider` `stageBoundary` | Your own error boundary component around the stage. By default a stage that fails to draw shows a small panel with a retry button and the transport keeps working |
 | CSS properties | `--cue-viewport-top` (where the tour's layer starts below the top of the window, default `0`) and `--cue-z-index` (default `9999`). Colors follow the `--cratis-*` tokens |

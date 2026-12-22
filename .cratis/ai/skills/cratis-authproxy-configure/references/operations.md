@@ -91,6 +91,7 @@ Outside the `LocalDevelopment` profile a signed hop requires an HTTPS backend UR
 ```
 
 - `TrustedCertificateAuthoritiesPath` is optional. When set, it replaces the system roots for backend hosts.
+- A configured client certificate is also offered to the HTTPS hosts of `Link:ExchangeUrl`, `SignIn:NotifyUrl`, `Invite:StageUrl` and `Invite:ExchangeUrl`, even without signing or `RequireTlsOnIdentityHops`. Matching is by hostname only: give an endpoint that must not receive the certificate its own hostname.
 - `BackendTls:RequireTlsOnIdentityHops: true` requires HTTPS on every hop that carries identity, also without signing. It defaults to `false`.
 - `Profile: LocalDevelopment` lets a signed hop use plain HTTP and no client certificate; with `RequireTlsOnIdentityHops`, plain HTTP only to a loopback address. It never belongs in a deployed environment.
 
