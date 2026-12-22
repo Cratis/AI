@@ -46,9 +46,9 @@ Inside the scope, `useQueryScope()` returns the same aggregated `isPerforming`.
 
 ## When the live connection drops
 
-Arc reconnects on its own and re-subscribes the mounted queries; a screen needs no code for it. The schedule depends on the transport:
+Arc reconnects on its own and re-subscribes the mounted queries; queries keep their last result meanwhile, and a screen needs no code for it. The schedule depends on the transport:
 
-- **WebSocket connections and the shared server-sent-events stream:** the first retry comes after one second and each further retry waits half a second longer, up to ten seconds. A successful connection resets the count. After 100 failed attempts in a row Arc stops retrying that connection. Open it again with `reconnectQueries()` from the Arc context or a page reload. A query that subscribes on a shared connection afterwards also reopens it; do not rely on that.
+- **WebSocket connections and the shared server-sent-events stream:** the first retry comes after one second and each further retry waits half a second longer, up to ten seconds. A successful connection resets the count. After 100 failed attempts in a row, about 15 minutes, Arc stops retrying that connection. On the shared hub connections (from Arc 25.78) every subscribed query then gets a failed result: `isSuccess` false, `isRetryable` true, `errorCode` equal to `observableQueryConnectionAbandoned` (from `@cratis/arc/queries`) and `data` without the last rows. Show that the connection was lost rather than an empty list. Arc tries again when the browser comes online, the page becomes visible or a new query subscribes on that connection, and mounted queries then receive fresh results. `reconnectQueries()` from the Arc context does it on demand. Direct mode reports no such result, and neither does an observable Suspense query that already received data.
 - **A direct server-sent-events stream:** the browser's `EventSource` reconnects by its own rules; Arc applies no schedule and no attempt limit.
 - **Polling:** there is no connection to restore; failed polls back off within the configured polling options and continue.
 

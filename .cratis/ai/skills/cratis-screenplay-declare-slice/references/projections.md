@@ -91,7 +91,7 @@ projection InvoiceBalance
 - Missing: `PaymentRecorded` for an invoice that has no row: no row is created and nothing is written.
 - Late creation: `InvoiceRegistered` arriving after that payment starts `outstanding` at the total; the earlier payment is not applied. A `join` would have applied it.
 
-The model form selects ESM v82 and requires at least one such handler there. Stage refuses it on the Cratis target until Chronicle provides an explicit no-backfill update path, and it must not be rewritten as a join, which can backfill by event-source id. See [Screenplay#716](https://github.com/Cratis/Screenplay/issues/716).
+The model form selects ESM v82 and requires at least one such handler there. Stage renders it (from 6.80) as Chronicle's `UpdateOnly()` or `[FromEvent<T>(updateOnly: true)]`. It still refuses an event that the projection also uses in a join or a `remove via join` (`STAGE-ESM-093`). It also generates no read-model or query specification whose events reach the handler (`STAGE-ESM-011`), because Chronicle's `ReadModelScenario` does not honor update-only handlers ([Chronicle#7004](https://github.com/Cratis/Chronicle/issues/7004)); prove those cases against a running store. Never rewrite the handler as a join, which can backfill by event-source id.
 
 For each event, write down its event source, its payload and the row it should change before writing the handler. Test two rows that would collide under the wrong key.
 

@@ -131,7 +131,7 @@ public IEnumerable<EventForEventSourceId> Handle() =>
 
 `EventForEventSourceId` is in `Cratis.Chronicle.EventSequences`. Use it only when an event belongs to a different source than the command's own.
 
-- **Order.** The values commit atomically, grouped by event source: returned as `A1, B1, A2`, they can commit as `A1, A2, B1`. When the order across sources matters, return `EventsWithConcurrencyScopes`.
+- **Order.** The values commit atomically and in the order returned, also across event sources (from Arc 25.78; earlier versions group them by event source, so `A1, B1, A2` can commit as `A1, A2, B1`).
 - **Occurrence time.** Set `Occurred` on the value to record when a fact happened, for an import or a backfill: `new(AccountId, new FundsDeposited(From, Amount)) { Occurred = creditedAt }`. Left unset, the event carries the append time.
 
 ## Server-allocated identity
