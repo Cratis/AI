@@ -107,12 +107,12 @@ Each gate line holds one form.
 - `available with <availabilities>` holds when the named availabilities hold. Write names with `and`, `or` and parentheses. `not` is not allowed.
 - **Precedence.** `not` binds tighter than `and`, and `and` binds tighter than `or`. Use parentheses whenever grouping changes who gets the offer.
 - **`not`** applies to exactly one audience name, and only in a `for` line. `available for not Incident` is valid. `not (Plus)`, `not not Plus` and `with not Rollout` are errors.
-- **One form per line.** `available for Plus when ...` is an error. To mix forms in one rule, use an `availability` block. Several `available` lines on one construct must all hold.
+- **One form per line.** `available for Plus when ...` is an error. To mix forms in one rule, use an `availability` block.
 
 ### Where a gate goes
 
 - **Module, feature or slice:** the gate applies to everything beneath. Prefer the highest level that fits.
-- **Command or query:** the gate applies at the request boundary. An Arc host gates a read model as a whole, so give every query of one read model the same gate.
+- **Command or query:** gated at the request boundary. An Arc host gates a whole read model, so give all its queries the same gate. A query with a `performer` takes no gate of its own (`PLAY1263`): gate its slice, feature or module.
 - **Screen:** the rendered client hides the screen's navigation entry and refuses its route. The server enforces the screen's commands and queries.
 - **Screen `action` (a plain command action, not a guarded `when ... execute` action) or screen `data` element:** the gate can only narrow what the bound part allows. The client asks with the values of the data the screen shows. Placements of the same command or query on one screen should carry the same gate.
 - **Nowhere else.** Events, read models, projections, reactions and screen elements with nothing bound (sections, tables, summaries, components) take no gate.
