@@ -143,16 +143,16 @@ model is still being assembled.
 | *(no `signup` line)* | Turns self-signup off, so newcomers arrive only by invitation. The host enforces this. |
 | `invite tenant as <Persona>` | An invitation from the application's operator that creates a tenant. The invitee becomes `<Persona>` in it. It is one line with no body. On Stage, `<Persona>` is also the persona of a sign-up's first member. `as` accepts a comma-separated list, but a sign-up's first member receives only the first persona. |
 | `invite member` | An invitation into an existing tenant. It needs both of its body lines. |
-| `  by <Persona>, ...` | Under `invite member`: the personas allowed to send the invitation. |
-| `  grant <Persona>, ...` | Under `invite member`: the personas the invitee receives. |
+| `by <Persona>, ...` | Under `invite member`: the personas allowed to send the invitation. |
+| `grant <Persona>, ...` | Under `invite member`: the personas the invitee receives. |
 | `legal terms` | The documents a newcomer must accept. It needs at least one `file` line. The host collects and records acceptance; the declaration establishes no compliance. |
-| `  file <path>` | Under `legal terms`: one document. List exactly two, terms first and privacy second; Stage renders them in that order (`STAGE-ONBOARDING-004` otherwise). Put `privacy` in the privacy file's name: `cratis run` takes the first path containing `privacy` (any case) as the privacy policy and the first other path as the terms, and ignores any further file. |
+| `file <path>` | Under `legal terms`: one document. List exactly two, terms first and privacy second; Stage renders them in that order (`STAGE-ONBOARDING-004` otherwise). Put `privacy` in the privacy file's name: `cratis run` takes the first path containing `privacy` (any case) as the privacy policy and the first other path as the terms, and ignores any further file. |
 | `offering <Name>` | The offering a new tenant starts on, written as an identifier. Screenplay validates it against no catalog; the provisioning host resolves it. Without the line, the model leaves the offering unspecified. |
 | `emails` | Template files for the emails onboarding sends, plus their image folder. |
-| `  invitation file <path>` | Under `emails`: the invitation a newcomer receives. |
-| `  welcome file <path>` | Under `emails`: the welcome sent after someone joins. |
-| `  signupDeclined file <path>` | Under `emails`: the email sent when a held sign-up is declined. |
-| `  images <folder>` | Under `emails`: the folder holding images that the templates use. |
+| `invitation file <path>` | Under `emails`: the invitation a newcomer receives. |
+| `welcome file <path>` | Under `emails`: the welcome sent after someone joins. |
+| `signupDeclined file <path>` | Under `emails`: the email sent when a held sign-up is declined. |
+| `images <folder>` | Under `emails`: the folder holding images that the templates use. |
 
 Every persona named by `as`, `by` or `grant` must be declared with `persona`; there are no
 free-text roles (`PLAY0831`). An email name other than the three above is `PLAY0832`.
