@@ -218,7 +218,8 @@ function controlLinkNames(repo: ReturnType<typeof scratchRepository>) {
         '.claude/settings.json', '.claude/settings.local.json', '.claude/SETTINGS.JSON',
         '.claude/hooks/guard.sh', '.claude/agents/guard.md', '.github/workflows/x.yml',
         '.pi/settings.json', '.pi/extensions', '.pi/extensions/guard.ts', '.pi/agents/guard.md',
-        '.cursor/agents/guard.md', '.opencode/agents/guard.md',
+        '.cursor/agents/guard.md', '.opencode/agents/guard.md', '.cursor/hooks.json', '.cursor/mcp.json',
+        '.github/copilot/settings.json', '.opencode/plugins/cratis-ai.js', '.opencode/opencode.json',
     ];
     const aliases = [
         ['.claude/prompt-links', '.claude', 'settings.json'],

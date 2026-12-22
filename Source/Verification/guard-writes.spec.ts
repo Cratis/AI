@@ -931,9 +931,14 @@ test('agent controls and installed trees are protected without blocking authored
     const consumer = scratchRepository('https://github.com/Consumer/App.git');
     const source = scratchRepository('git@github.com:Cratis/AI.git');
     const toolCall = piToolCall();
-    const controls = ['.claude/settings.json', '.claude/settings.local.json', '.mcp.json', '.pi/settings.json', '.pi/extensions/custom/index.ts', '.cratis/ai.json', '.cratis/ai.manifest.json'];
+    const controls = ['.claude/settings.json', '.claude/settings.local.json', '.mcp.json', '.pi/settings.json', '.pi/extensions/custom/index.ts', '.cratis/ai.json', '.cratis/ai.manifest.json',
+        '.codex/hooks.json', '.codex/config.toml', '.cursor/hooks.json', '.cursor/mcp.json', '.github/hooks/cratis-ai.json',
+        '.github/copilot/settings.json', '.github/copilot/settings.local.json', '.opencode/plugin/x.js', '.opencode/plugins/cratis-ai.js',
+        '.opencode/opencode.json', '.opencode/opencode.jsonc', 'opencode.json', 'opencode.jsonc',
+        'Source/.codex/config.toml', 'Source/Web/.codex/hooks.json', 'Source/.opencode/plugins/x.js', 'Source/opencode.json'];
     const managed = ['.cratis/ai/hooks/settings.template.json', '.cratis/ai/skills/custom/SKILL.md', '.claude/agents/custom.md', '.pi/agents/custom.md'];
-    const ordinary = ['Source/Ordinary.cs', '.cratis/ai.json.backup', '.cratis/ai.manifest.json.backup', '.claude-like/settings.json', '.pi-like/settings.json', '.mcp.json.backup', '.claude/skills/x/SKILL.md', '.claude/commands/local.md', '.claude/settings.fragments/local.json', '.pi/skills/x/SKILL.md'];
+    const ordinary = ['Source/Ordinary.cs', '.cratis/ai.json.backup', '.cratis/ai.manifest.json.backup', '.claude-like/settings.json', '.pi-like/settings.json', '.mcp.json.backup', '.claude/skills/x/SKILL.md', '.claude/commands/local.md', '.claude/settings.fragments/local.json', '.pi/skills/x/SKILL.md',
+        '.github/workflows/ci.yml', '.github/copilot-instructions.md', '.cursor/rules/x.mdc', '.codex/prompts/x.md', '.opencode/agents/x.md', 'Source/my-opencode.json', 'Source/config.toml'];
     try {
         commitAuthoringLayout(source.root);
         mkdirSync(join(consumer.root, '.cratis', 'ai', 'hooks'), { recursive: true });

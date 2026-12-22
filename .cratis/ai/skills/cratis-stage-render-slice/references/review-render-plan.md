@@ -122,8 +122,13 @@ the renderer bundled with the CLI:
   Boolean target renders, but the comparison never matches, so the gate denies every caller (and under
   `not` it still never allows). Any other target, such as a collection or another type, is refused with
   `STAGE-ESM-015`. Carry the compared value as text or a UUID.
-- `STAGE-IMPL-002` is a command handler described with `implementation` hints but no C# body. No
-  engine can run it; attach the body in the model or implement the handler by hand.
+- `STAGE-IMPL-002` is a command handler described with `implementation` hints but no C# body, or one
+  in another language. No engine can run it; attach a C# body in the model or implement the handler by
+  hand. The sandbox and the specification executor also report it for a `may produce` handler, which
+  the renderer does accept.
+- `STAGE-SCREEN-008` is a form whose command name matches more than one command. The message lists the
+  candidates; name the intended command unambiguously in the model. A `typeName` or `route` on the form
+  does not resolve it.
 
 ## Reconcile the slice and prove UI parity
 

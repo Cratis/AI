@@ -29,7 +29,7 @@ function fixture(first = 'exit 0', second = 'exit 0') {
 function native(input: unknown, env: NodeJS.ProcessEnv = {}) {
     return spawnSync(process.execPath, [bridge], {
         cwd: root, encoding: 'utf8', timeout: 25000, input: typeof input === 'string' ? input : JSON.stringify(input),
-        env: { ...process.env, CRATIS_HOOKS_ALLOW_STORE_MUTATIONS: '0', ...env },
+        env: { ...process.env, CRATIS_HOOKS_ALLOW_STORE_MUTATIONS: '0', CRATIS_HOOKS_ALLOW_PROTECTED_WRITES: '0', ...env },
     });
 }
 function denied(result: { code: number; output: { hookSpecificOutput: { permissionDecision: string } } }) {
@@ -37,15 +37,13 @@ function denied(result: { code: number; output: { hookSpecificOutput: { permissi
     assert.equal(result.output.hookSpecificOutput.permissionDecision, 'deny');
 }
 
-test('native Codex schema matches normalized Bash only and has no automatic lifecycle actions', () => {
+test('native Codex schema keeps the Bash hook and registers a separate patch hook', () => {
     const template = JSON.parse(readFileSync(join(root, '.cratis/ai/harnesses/codex/hooks.json'), 'utf8'));
     assert.deepEqual(Object.keys(template.hooks), ['PreToolUse']);
-    const entries = template.hooks.PreToolUse;
-    assert.equal(entries.length, 1);
-    assert.equal(entries[0].matcher, '^Bash$');
-    assert.equal(entries[0].hooks.length, 1);
-    assert.equal(entries[0].hooks[0].timeout, 30);
-    const command = entries[0].hooks[0].command;
+    const command = 'node "$(git rev-parse --show-toplevel)/.cratis/ai/harnesses/codex/hooks.mjs"';
+    assert.deepEqual(template.hooks.PreToolUse, ['^Bash$', '^apply_patch$'].map(matcher => ({
+        matcher, hooks: [{ type: 'command', command, timeout: 30 }],
+    })));
     const nested = join(root, 'Source/Verification');
     const result = spawnSync('bash', ['-c', command], { cwd: nested, encoding: 'utf8', input: JSON.stringify({ ...payload(), cwd: nested }) });
     assert.equal(result.status, 0, result.stderr);
@@ -81,7 +79,53 @@ test('native Codex refuses shell writes to agent controls through the real scrip
     } finally { rmSync(project, { recursive: true, force: true }); }
 });
 
-test('malformed input and unnormalized or patch tools explicitly deny', () => {
+function patchPayload(...lines: string[]) {
+    return { ...payload(['*** Begin Patch', ...lines, '*** End Patch'].join('\n')), tool_name: 'apply_patch' };
+}
+
+for (const [operation, ...lines] of [
+    ['add', '*** Add File: .env', '+value'],
+    ['update', '*** Update File: .cratis/ai.json', '@@', '-old', '+new'],
+    ['delete', '*** Delete File: .cratis/ai.json'],
+    ['move', '*** Update File: notes.txt', '  *** Move to: .env', '@@', '-old', '+new'],
+]) {
+    test(`native Codex denies a protected ${operation} after an ordinary patch target`, () => {
+        const result = native(patchPayload('*** Add File: ordinary.txt', '+value', ...lines));
+        assert.equal(result.status, 2, result.stderr);
+        const verdict = JSON.parse(result.stdout).hookSpecificOutput;
+        assert.equal(verdict.permissionDecision, 'deny');
+        assert.match(verdict.permissionDecisionReason, /cratis-guard-writes/);
+    });
+}
+
+for (const size of [1, 1024 * 1024]) {
+    test(`native Codex allows a multi-file patch with ${size} bytes of added text`, () => {
+        const result = native(patchPayload('*** Add File: src/[id].tsx', `+${'a'.repeat(size)}`,
+            '*** Update File: README.md', '@@', '-old', '+*** Add File: .env'));
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout, '');
+    });
+}
+
+for (const [name, header] of [
+    ['a carriage return inside the path', '*** Add File: notes\r/../.env'],
+    ['a trailing next-line character', '*** Add File: .env\u0085'],
+    ['a leading next-line character', '\u0085*** Add File: .env'],
+]) {
+    test(`native Codex denies a protected path disguised by ${name}`, () => {
+        assert.equal(native(patchPayload(header, '+value')).status, 2);
+    });
+}
+
+test('a write guard that exits unexpectedly cannot allow the patch', async () => {
+    const f = fixture();
+    try {
+        writeFileSync(join(f.directory, 'cratis-guard-writes.sh'), 'exit 1');
+        denied(await shellGuard(JSON.stringify(patchPayload('*** Add File: notes.txt', '+value')), { scriptsDirectory: f.directory }));
+    } finally { f.cleanup(); }
+});
+
+test('malformed input and unnormalized tools explicitly deny', () => {
     for (const input of ['', '{', 'null', '[]', '{}', { ...payload(), tool_name: 'exec_command' },
         { ...payload(), tool_name: 'apply_patch' }, { ...payload(), hook_event_name: 'Stop' },
         { ...payload(), session_id: '' }, { ...payload(), cwd: 'relative' }, { ...payload(), cwd: '/does-not-exist-codex' },
