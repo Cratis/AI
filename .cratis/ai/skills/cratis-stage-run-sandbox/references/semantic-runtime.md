@@ -4,7 +4,7 @@
 
 Named rules, command and concept validations and reducer transitions can run in an isolated body worker. A timeout, memory breach or worker failure (`STAGE-IMPL-007`/`008`/`009`) is unsupported execution, not a validation rejection. Policies, reactions and query performers with code bodies can leave the session ready with warnings but refuse operations that reach them (`STAGE-IMPL-003`).
 
-C# command handler bodies, inline or from a file, run after authorization and validation when every `produces` is unconditional. Described handlers, other languages and `may produce` are refused with `STAGE-IMPL-002`; conditional productions beside a handler are refused too. Keep the body pure, because one request can run it more than once. A body that fails or returns a malformed payload appends nothing.
+C# command handler bodies, inline or from a file, run after authorization and validation when every `produces` is unconditional. Described handlers, other languages and `may produce` are listed as unsupported without blocking the rest of the model: authorization and validation still run, and a request that reaches the handler is refused with nothing appended (`STAGE-IMPL-002` in the specification executor); conditional productions beside a handler are refused too. Keep the body pure, because one request can run it more than once. A body that fails or returns a malformed payload appends nothing.
 
 ## Protected command reads
 
