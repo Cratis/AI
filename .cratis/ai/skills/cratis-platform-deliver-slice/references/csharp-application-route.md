@@ -171,7 +171,7 @@ export const RegisterWorkshopDialog = () => (
 );
 ```
 
-Bind the title search to `queryArguments`; a blank search leaves the title unfiltered.
+Bind the title search to `queryArguments`; a blank search leaves the title unfiltered. `rowClassName` marks full workshops; style `.workshop-full` in the application's CSS.
 
 ```tsx
 // Workshops/Workshops.tsx
@@ -201,7 +201,8 @@ export const Workshops = () => {
             {refusal && <p role="alert">{refusal}</p>}
             <DataPage<AllWorkshops, Workshop, AllWorkshopsParameters> query={AllWorkshops}
                 queryArguments={{ title: search || undefined }} title="Workshops"
-                emptyMessage={search ? 'No matching workshops' : 'No workshops yet'} dataKey="id">
+                emptyMessage={search ? 'No matching workshops' : 'No workshops yet'} dataKey="id"
+                rowClassName={workshop => workshop.booked >= workshop.seats ? 'workshop-full' : ''}>
                 <DataPage.MenuItems>
                     <DataPage.MenuItem label="Register" command={() => { void showRegister(); }} />
                     <DataPage.MenuItem<Workshop> label="Book seat" disableOnUnselected
