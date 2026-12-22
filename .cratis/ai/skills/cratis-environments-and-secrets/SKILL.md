@@ -159,20 +159,23 @@ Any protected value read must be unlocked through its provider.
 ## Choosing a secrets provider
 
 Default to **passphrase** for a team sharing an encrypted file. Choose a vault to keep secrets
-out of the repository or manage them centrally. Set the provider at `env init`; migrate it with
+out of the repository or manage them centrally. Give each project its own vault or prefix/path:
+default names omit the project, so two projects sharing a vault, environment name and key
+overwrite each other's secret. Set the provider at `env init`; migrate it with
 `env change-secrets-provider`.
 
 | Provider | Use when | Credentials come from |
 |---|---|---|
 | `passphrase` (default) | Secrets travel encrypted with the repository. AES-256-GCM; key from PBKDF2-SHA256 with a per-environment salt (600,000 iterations); each ciphertext is bound to its key. | `CRATIS_PASSPHRASE`, `CRATIS_PASSPHRASE_FILE`, or the hidden prompt. |
 | `azurekeyvault://<vault>` | The team runs Azure Key Vault. `<vault>` is a name (`<name>.vault.azure.net`), a host or a URL; a `/<prefix>` replaces `cratis` in names; `azure-keyvault://` is an alias. | The default Azure credential chain: Azure CLI login, managed identity, workload identity. |
-| `hashivault://<address>/<mount>[/<path>]` | The team runs HashiCorp Vault with a KV v2 mount. HTTPS; trust the origin (`VAULT_ADDR` or `~/.cratis/vault-trust.json`); `hashivault+http://` needs loopback and `CRATIS_VAULT_ALLOW_HTTP=1`. | `VAULT_TOKEN`, else `VAULT_ROLE_ID` + `VAULT_SECRET_ID`, else `VAULT_K8S_ROLE` with the token in `VAULT_K8S_TOKEN_FILE` (default: the pod's service-account token). `VAULT_AUTH_MOUNT`, `VAULT_NAMESPACE` adjust auth mount and namespace. |
+| `hashivault://<address>/<mount>[/<path>]` | The team runs HashiCorp Vault with a KV v2 mount. HTTPS; trust the origin (`VAULT_ADDR` or `~/.cratis/vault-trust.json`); `hashivault+http://` needs loopback and `CRATIS_VAULT_ALLOW_HTTP=1`. | `VAULT_TOKEN`, else `VAULT_ROLE_ID` + `VAULT_SECRET_ID`, else `VAULT_K8S_ROLE` with the token in `VAULT_K8S_TOKEN_FILE` (default: the pod's service-account token). The first one set is used; a failed login does not try the next. `VAULT_AUTH_MOUNT` overrides the auth mount only for an origin trusted through `VAULT_ADDR`; a trust-file entry's `authMount` wins. `VAULT_NAMESPACE` sets the namespace. |
 
 ## Capability catalog
 
 `env` and `config` use exit `0` for success, `1` for environment/key not found, `3` for an
 unavailable vault secret, `4` for a wrong passphrase (do not guess or retry in a loop), and `5`
-for validation. Common options:
+for validation, including an untrusted vault origin or a rejected HashiCorp Vault login. An
+unreachable HashiCorp Vault exits `10`. Common options:
 
 - `-o/--output <table|plain|json|json-compact>` selects human or structured output.
 - `-q/--quiet` selects reduced output where supported; it is **not** a redaction option.
@@ -211,7 +214,7 @@ If any cleanup fails, reread storage metadata before retrying; the new file may 
 | `config set <KEY> --secret` | Set a secret from stdin (trailing newline dropped) or a hidden prompt. An argument value or an empty value exits `5`. |
 | `config set secrets.<Name>` | A named secret: always stored as a secret, with or without `--secret`, so it also rejects an argument value. |
 | `config get <KEY>` | Read a value only after verifying it is non-sensitive. Plain entries print verbatim; entries stored as secrets print `[secret]`. Exit `1` if not set. |
-| `config get <KEY> --show-secret` | Resolve and print a secret. For a person at their own terminal only; an agent never runs it. |
+| `config get <KEY> --show-secret` | Resolve and print a secret. The CLI does not check for a terminal, so redirected output and CI logs receive the value. For a person at their own terminal only; an agent never runs it. |
 | `config rm <KEY>` | Remove a key; a `ref:` secret is deleted from the vault too, unless another key in this environment still references it. Exit `1` if not set. |
 
 All `config` commands act on the environment in effect and take `-e/--environment`.
@@ -228,7 +231,8 @@ All `config` commands act on the environment in effect and take `-e/--environmen
 ### Other consumers
 
 - `extension restore -e/--environment <name>` targets the named environment for host registry lookup.
-- `extension restore --root <path>` selects the model folder; use it if running from elsewhere.
+- `extension restore --root <path>` selects the model folder only; registry credentials still come
+  from the project containing the current directory, so run it from inside that project.
 - `extension restore --locked` requires pinned references and never rewrites the lock; omit only
   when authorized to resolve and pin new references.
 - `extension restore --source <folder|oci://host/prefix>` fetches from a vendored folder or mirror;
@@ -236,7 +240,8 @@ All `config` commands act on the environment in effect and take `-e/--environmen
 - `run -e/--environment <name>` targets registry lookup and runtime configuration. Use the model
   folder for extensions so the lock file ships with it. `--detach` is rejected for models with
   authentication, onboarding or extensions; use a foreground run for these.
-- `screenplay environment [<path>]` inventories model keys without checking an environment.
+- `screenplay environment [<path>]` (the Screenplay tool, not a `cratis` command) inventories
+  model keys without checking an environment.
   Without extension contracts it cannot list unmapped `systems.` settings; use `config --requires`.
 - `screenplay environment --format <text|json>` chooses the human-readable list (`text`, the
   default) or structured JSON for tools.
