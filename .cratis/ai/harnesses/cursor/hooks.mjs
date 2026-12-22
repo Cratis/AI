@@ -20,13 +20,21 @@ function deny(reason) {
     return { code: 2, output: { permission: 'deny', user_message: reason, agent_message: reason }, context: [reason] };
 }
 
+function isDirectory(path) {
+    try {
+        return isAbsolute(path) && statSync(path).isDirectory();
+    } catch {
+        return false;
+    }
+}
+
 function normalizeShellPayload(payload) {
     if (payload?.hook_event_name !== 'beforeShellExecution') return;
-    const { command, cwd } = payload;
+    const { command } = payload;
     if (typeof command !== 'string' || !command.trim() || command.includes('\0')) return;
-    if (typeof cwd !== 'string' || !isAbsolute(cwd) || !statSync(cwd).isDirectory()) return;
+    // Cursor can send a blank cwd. Project hooks run from the project root, so check the command there instead of refusing it.
     return {
-        hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd,
+        hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, cwd: isDirectory(payload.cwd) ? payload.cwd : process.cwd(),
         session_id: payload.conversation_id || 'cursor',
     };
 }
@@ -35,13 +43,17 @@ function normalizeShellPayload(payload) {
 export async function cursorGuard(input, { scriptsDirectory = scripts, executable = 'bash', timeoutMs = 10_000, totalBudgetMs = 20_000, platform = process.platform } = {}) {
     // The guards parse POSIX shell text and Windows sessions run PowerShell, so nothing can be checked there.
     if (platform === 'win32') return allow(['The Cratis shell guards are not enforced on Windows.']);
+    const notes = [];
+    const withNotes = result => ({ ...result, context: [...notes, ...result.context] });
     try {
-        const canonical = normalizeShellPayload(JSON.parse(input));
+        const payload = JSON.parse(input);
+        const canonical = normalizeShellPayload(payload);
         if (!canonical) return deny('Malformed Cursor shell-hook payload.');
+        if (canonical.cwd !== payload.cwd) notes.push('Cursor sent no usable working directory; the Cratis guards used the project folder.');
         const { denied, context } = await runShellGuards(canonical, { scriptsDirectory, executable, timeoutMs, totalBudgetMs });
-        return denied === undefined ? allow(context) : deny(denied);
+        return withNotes(denied === undefined ? allow(context) : deny(denied));
     } catch {
-        return deny('Cursor shell guard could not validate its input or run the managed guards.');
+        return withNotes(deny('Cursor shell guard could not validate its input or run the managed guards.'));
     }
 }
 
