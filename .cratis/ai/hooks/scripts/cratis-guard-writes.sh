@@ -250,7 +250,9 @@ origin_matches() {
 # One policy vocabulary for normal Write/Edit and whole-command reference checks.
 manifest_patterns=(package.json Directory.Packages.props global.json NuGet.config yarn.lock package-lock.json pnpm-lock.yaml packages.lock.json)
 environment_patterns=('.env' '.env.*' '*.env')
-control_patterns=('.claude/settings.json' '.claude/settings.local.json' '.mcp.json' '.pi/settings.json' '.pi/extensions/*' '.cratis/ai.manifest.json' '.cratis/ai.json')
+# The hook file of every harness, and the project settings that can switch those hooks off or load other tools. Keep this
+# on one line of plain quoted patterns: cratis-guard-shell-writes-repair.mjs reads it.
+control_patterns=('.claude/settings.json' '.claude/settings.local.json' '.mcp.json' '.pi/settings.json' '.pi/extensions/*' '.codex/hooks.json' '.codex/config.toml' '.cursor/hooks.json' '.cursor/mcp.json' '.github/hooks/*' '.github/copilot/settings.json' '.github/copilot/settings.local.json' '.opencode/plugin/*' '.opencode/plugins/*' '.opencode/opencode.json' '.opencode/opencode.jsonc' 'opencode.json' 'opencode.jsonc' '.cratis/ai.manifest.json' '.cratis/ai.json')
 
 # Glob-language intersection, not expansion/eval. A star has an epsilon transition and
 # a character loop. The product automaton accepts iff the two patterns share a spelling.
@@ -316,36 +318,47 @@ function compatible(a, b) {
     if (b != "*" && b != "?") return accepts(a, b, 1)
     return 1
 }
-BEGIN {
-    tokens(ENVIRON["REF_LEFT"], 1); tokens(ENVIRON["REF_RIGHT"], 2); push(1, 1)
+# Whether the reference and one policy pattern share a spelling. Every pattern starts from an empty automaton.
+function intersects(pattern,    i, j, k, a, b, next_state) {
+    for (i = 1; i <= N[2]; i++) delete A[2, i]
+    N[2] = 0; last = 0; split("", seen)
+    tokens(pattern, 2); push(1, 1)
     while (next_state < last) {
         if (last > 65536) exit 2
         i = L[++next_state]; j = R[next_state]
-        if (i > N[1] && j > N[2]) exit 0
+        if (i > N[1] && j > N[2]) return 1
         a = A[1, i]; b = A[2, j]
         if (a == "*") push(i + 1, j)
         if (b == "*") push(i, j + 1)
         if (i <= N[1] && j <= N[2] && compatible(a, b)) push(i + (a != "*"), j + (b != "*"))
         if (i <= N[1] && j <= N[2] && compatible("?", b)) for (k = 1; k <= JUMPS[i]; k++) push(JUMP[i, k], j + (b != "*"))
     }
+    return 0
+}
+BEGIN {
+    # One process for the whole list: policy patterns never hold a line break.
+    tokens(ENVIRON["REF_LEFT"], 1); count = split(ENVIRON["REF_RIGHT"], patterns, "\n")
+    for (p = 1; p <= count; p++) if (intersects(patterns[p])) exit 0
     exit 1
 }
 AWK
 
 names_match() {
-    local value="$1" pattern status LC_ALL=C
+    local value="$1" pattern status list LC_ALL=C
     shift
+    [ "$#" -gt 0 ] || return 1
+    if [ "$reference_pattern" = 1 ]; then
+        printf -v list '%s\n' "$@"
+        if REF_LEFT="$value" REF_RIGHT="${list%$'\n'}" LC_ALL=C awk "$glob_program" </dev/null; then return 0
+        else status=$?; [ "$status" = 1 ] || parser_failed; fi
+        return 1
+    fi
     for pattern in "$@"; do
-        if [ "$reference_pattern" = 1 ]; then
-            if REF_LEFT="$value" REF_RIGHT="$pattern" LC_ALL=C awk "$glob_program" </dev/null; then return 0
-            else status=$?; [ "$status" = 1 ] || parser_failed; fi
-        else
-            shopt -s nocasematch
-            # Intentional policy glob matching, not literal filename equality.
-            # shellcheck disable=SC2053
-            if [[ "$value" == $pattern ]]; then shopt -u nocasematch; return 0; fi
-            shopt -u nocasematch
-        fi
+        shopt -s nocasematch
+        # Intentional policy glob matching, not literal filename equality.
+        # shellcheck disable=SC2053
+        if [[ "$value" == $pattern ]]; then shopt -u nocasematch; return 0; fi
+        shopt -u nocasematch
     done
     return 1
 }

@@ -486,6 +486,12 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
 - `.env`, `.env.*`, `*.env` — secrets
 - Agent controls: `.claude/settings.json`, `.claude/settings.local.json`, `.mcp.json`,
   `.pi/settings.json`, `.pi/extensions/**`, `.cratis/ai.manifest.json` and `.cratis/ai.json`
+- The other harnesses' hook files, and the project settings that can switch those hooks off or load
+  other tools: `.codex/hooks.json`, `.codex/config.toml`, `.cursor/hooks.json`, `.cursor/mcp.json`,
+  `.github/hooks/**`, `.github/copilot/settings.json`, `.github/copilot/settings.local.json`,
+  `.opencode/plugin/**`, `.opencode/plugins/**`, and `opencode.json` or `opencode.jsonc` at the root
+  or in `.opencode`. Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
+  a shell command that writes to or deletes one of those whole folders is blocked; name the file instead
 - The installed `.cratis/ai/**` corpus, including when its manifest is missing or unreadable.
   Project-owned files inside it stay writable: `.cratis/ai/rules/project.md`,
   `.cratis/ai/rules/project/**` and `.cratis/ai/quality-gates.project.json`.
