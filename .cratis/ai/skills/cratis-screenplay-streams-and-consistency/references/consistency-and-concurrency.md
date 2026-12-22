@@ -5,7 +5,6 @@
 - 1. Invariant table (fill before writing constraints)
 - 2. Where a rule can be enforced
 - 3. Record each state-dependent rule that the model cannot enforce
-- Limit a count across event sources
 - 4. Concurrency scenarios
 - 5. Three different guarantees (do not conflate)
 - 6. Lost acknowledgements
@@ -170,8 +169,8 @@ projection MemberLoansProjection => MemberLoans
 - Loans recorded only on items before this change are not counted; backfilling the member facts
   is separate work.
 
-The complete model with specifications is Screenplay's
-[member-loan-limit.play](https://github.com/Cratis/Screenplay/blob/main/Documentation/screenplay/fixtures/member-loan-limit.play).
+The Screenplay command documentation has the complete model with specifications, under
+"Limit a count across many event sources".
 
 ## 4. Concurrency scenarios
 For each enforced or recorded rule write three short scenarios:
