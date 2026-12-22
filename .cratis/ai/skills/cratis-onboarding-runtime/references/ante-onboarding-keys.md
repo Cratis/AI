@@ -70,9 +70,9 @@ selects distinct trusted producer stores other than Ante's own; each gets a sepa
 subscription. Use multiple stores only for one trusted product. `Ante:Audience` and
 `Ante:OperatorAudience` are both required; Ante refuses to start without them. Ante only
 receives outbox events tagged for `Ante:Audience`. A Stage-rendered application reads the same
-key to tag its invitations: set `Ante:Audience` to the same value on the application and on Ante.
-Without it the application starts, but publishing an invitation fails with
-`LobbyAudienceNotConfigured`. Replies address the request's `from`
+key to tag its invitations. In a Performance with onboarding enabled, Stage Manager sets it on both.
+Elsewhere, set `Ante:Audience` to the same value on the application and on Ante. Without it the
+application starts, but publishing an invitation fails with `LobbyAudienceNotConfigured`. Replies address the request's `from`
 audience, falling back to `Ante:OperatorAudience` when no `from` tag exists.
 
 Use a concrete `Ante:HostAppUrl` for join handoff: only organization creation substitutes

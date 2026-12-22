@@ -80,7 +80,7 @@ With `alias Cratis.Chronicle.{Observers, FailedPartitions}`, use `Observers.get_
 
 ## Not supported in this SDK
 
-- On-demand (passive) reducer reads: keep the reducer active and read the stored instance.
+- On-demand (passive) reducer reads through `ReadModels`: keep the reducer active and read the stored instance, or fold an inactive one with `DecisionReads.get/2` in a unit of work or `DecisionReads.get_detached/2` outside one.
 - Model-owned reducer discovery or instance activation: use a separate reducer module; use middleware for instrumentation.
 - Reducer sequence selection or foreign-store inbox routing: register against the owning store's event log or use an SDK with reducer routing. A query's `event_sequence_id:` does not retarget the reducer.
 - Reducer labels and server-side tag, source-type or stream-type filters: registration sends empty tags and filters. Subscribe to distinct event types where possible; a context guard may preserve state but does not narrow delivery.
