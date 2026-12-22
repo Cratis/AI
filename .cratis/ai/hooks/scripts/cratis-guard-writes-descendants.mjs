@@ -6,7 +6,6 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
-const checkoutMarker = Buffer.from('.git');
 const entryDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 function patternExpression(pattern) {
@@ -57,6 +56,11 @@ function exists(path, fs) {
     return absentAsFalse(() => Boolean(fs.lstatSync(path)));
 }
 
+/** Ask the filesystem, so a case-insensitive one recognizes the same checkouts as Git does. */
+function isCheckout(folder, fs) {
+    return exists(join(folder, '.git'), fs);
+}
+
 function inventoryBudget(now, maxEntries, maxMs) {
     const started = now();
     let entries = 0;
@@ -74,7 +78,7 @@ function insideDependency(path, context) {
     let dependency = false;
     for (let folder = path; ; folder = dirname(folder)) {
         context.budget(1);
-        if (exists(join(folder, '.git'), context.fs)) return dependency;
+        if (isCheckout(folder, context.fs)) return dependency;
         if (basename(folder) === 'node_modules') dependency = true;
         if (dirname(folder) === folder) return false;
     }
@@ -108,7 +112,7 @@ function inspectDirectory({ path, dependency }, context, stack) {
     if (!unlinkedDirectory(before)) throw new Error('directory changed');
     stack.push({ path, before });
     const entries = context.fs.readdirSync(path, { encoding: 'buffer' });
-    const frame = { path, dependency: dependency && !entries.some(entry => checkoutMarker.equals(entry)) };
+    const frame = { path, dependency: dependency && !isCheckout(path, context.fs) };
     for (const entry of entries) {
         // Decode losslessly or refuse the inventory; replacement characters can hide names.
         const name = entryDecoder.decode(entry);
@@ -122,13 +126,15 @@ function inspectFrame(frame, context, stack) {
         if (!unchanged(frame.before, context.fs.lstatSync(frame.path))) throw new Error('directory changed');
         return 0;
     }
-    if (context.visited.has(frame.path)) return 0;
-    context.visited.add(frame.path);
+    // An exempt visit skips nested settings, so it must not stand in for a visit without the exemption.
+    const visit = `${frame.dependency ? 'dependency' : 'owned'}:${frame.path}`;
+    if (context.visited.has(visit)) return 0;
+    context.visited.add(visit);
     return inspectDirectory(frame, context, stack);
 }
 
-function walk(root, context) {
-    const stack = [{ path: root, dependency: insideDependency(root, context) }];
+function walk(root, dependency, context) {
+    const stack = [{ path: root, dependency }];
     while (stack.length) {
         context.budget();
         if (inspectFrame(stack.pop(), context, stack)) return 1;
@@ -140,8 +146,10 @@ function inspectOperand(operand, context) {
     context.budget();
     if (!existingDirectory(operand, context.fs)) return 0;
     const root = context.fs.realpathSync(operand);
-    if (root !== operand && !insideDependency(operand, context) && inspectSettingsFolder(operand, context)) return 1;
-    if (walk(root, context)) return 1;
+    // A link outside node_modules addresses the settings as the checkout's own, wherever its target is stored.
+    const dependency = insideDependency(operand, context);
+    if (root !== operand && !dependency && inspectSettingsFolder(operand, context)) return 1;
+    if (walk(root, dependency && insideDependency(root, context), context)) return 1;
     if (context.fs.realpathSync(operand) !== root) throw new Error('operand changed');
     return 0;
 }

@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import * as filesystem from 'node:fs';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import test from 'node:test';
@@ -757,6 +757,33 @@ test('a checkout below a node_modules folder keeps its harness settings protecte
             assert.equal((await shellVerdict(command, checkout)).status, status, command);
         assert.equal((await shellVerdict('mv node_modules archived', root)).status, 2);
     } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the node_modules exemption does not depend on operand order, the link used or the case of .git', async () => {
+    const { inspectDescendants } = await import(pathToFileURL(descendants).href);
+    const root = scratchRepository();
+    const plain = realpathSync(mkdtempSync(join(tmpdir(), 'cratis-guard-descendants-')));
+    try {
+        for (const file of [join(plain, 'out/node_modules/pkg/opencode.json'), join(root, 'node_modules/pkg/projects/app/opencode.json'), join(root, 'node_modules/demo/web/opencode.json')]) {
+            mkdirSync(join(file, '..'), { recursive: true });
+            writeFileSync(file, 'fixture');
+        }
+        const operands = [join(plain, 'out'), join(plain, 'out/node_modules/pkg')];
+        assert.equal(inspectDescendants(operands, ['*/opencode.json']), 1);
+        assert.equal(inspectDescendants(operands.reverse(), ['*/opencode.json']), 1);
+
+        mkdirSync(join(root, 'web'));
+        symlinkSync('../node_modules/pkg', join(root, 'web/.opencode'));
+        assert.equal((await shellVerdict('mv web/.opencode/projects/app archived', root)).status, 2);
+        assert.equal((await shellVerdict('rm -rf node_modules/pkg/projects/app', root)).status, 0);
+
+        mkdirSync(join(root, 'node_modules/demo/.GIT'));
+        const recognized = existsSync(join(root, 'node_modules/demo/.git'));
+        assert.equal((await shellVerdict('mv node_modules archived', root)).status, recognized ? 2 : 0);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(plain, { recursive: true, force: true });
+    }
 });
 
 test('a glob matcher that fails with the shell\'s own status refuses the reference', () => {
