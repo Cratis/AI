@@ -9,7 +9,9 @@ import { patchTargets, runShellGuards, runWriteGuard } from '../../hooks/scripts
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
 const guardOptions = { scriptsDirectory: scripts, executable: 'bash', timeoutMs: 10_000, totalBudgetMs: 20_000 };
-const pathScheme = /^[a-z][a-z\d+._-]*:/i;
+// OpenCode V2 reads `name:` as a machine or workspace only before a rooted path; `docs:notes.md` is a local file name.
+const localPrefix = /^local:(?=\/|~|\\|[a-z]:[\\/])/i;
+const environmentPrefix = /^[a-z][\w.+-]+:(?:\/|~|\\|[a-z]:[\\/])/i;
 
 function validatePath(value) {
     if (typeof value !== 'string' || !value.trim() || /[\0\r\n]/.test(value)) {
@@ -20,9 +22,8 @@ function validatePath(value) {
 
 function localPath(value) {
     validatePath(value);
-    const path = value.startsWith('local:') ? value.slice('local:'.length) : value;
-    if (pathScheme.test(path)) throw new Error('Cratis guards cannot check paths on another machine or workspace.');
-    if (!path.trim()) throw new Error('Malformed OpenCode path.');
+    const path = value.replace(localPrefix, '');
+    if (environmentPrefix.test(path)) throw new Error('Cratis guards cannot check paths on another machine or workspace.');
     if (path === '~') return homedir();
     if (path.startsWith('~/')) return resolve(homedir(), `.${path.slice(1)}`);
     return path;

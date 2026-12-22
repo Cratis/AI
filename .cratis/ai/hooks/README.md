@@ -404,7 +404,8 @@ disables external plugins. Once the plugin loads, a missing or broken guard file
 **Requires a POSIX shell:** the guards parse POSIX shell text. OpenCode also names its tool `bash` when
 `shell` is configured as PowerShell on macOS or Linux; the guards can then misread a command and allow
 it. Keep a POSIX shell configured. A plugin that runs later can change the arguments after the check.
-**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, and Stop gates.
+**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, the V2 `machine.copy` and
+`machine.move` tools (off by default), and Stop gates.
 
 ## Cleanup of delivered work
 

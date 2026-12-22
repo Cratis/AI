@@ -107,6 +107,16 @@ for (const size of [1, 1024 * 1024]) {
     });
 }
 
+for (const [name, header] of [
+    ['a carriage return inside the path', '*** Add File: notes\r/../.env'],
+    ['a trailing next-line character', '*** Add File: .env\u0085'],
+    ['a leading next-line character', '\u0085*** Add File: .env'],
+]) {
+    test(`native Codex denies a protected path disguised by ${name}`, () => {
+        assert.equal(native(patchPayload(header, '+value')).status, 2);
+    });
+}
+
 test('a write guard that exits unexpectedly cannot allow the patch', async () => {
     const f = fixture();
     try {

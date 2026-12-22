@@ -121,6 +121,7 @@ for (const [version, pathField, patchTool] of [['V1', 'filePath', 'apply_patch']
 test('V2 file edit accepts a local path but denies a path on another machine', async () => {
     const before = await plugin('V2');
     await before('edit', { path: `local:${join(sessionDirectory, 'notes.txt')}` });
+    await before('edit', { path: 'docs:notes.md' });
     await assert.rejects(before('edit', { path: 'gpu:/tmp/notes.txt' }));
 });
 
