@@ -244,6 +244,9 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 > `write` and `edit` tools the write guard). OpenCode also checks its native file tools.
 > The Copilot CLI and Cursor adapters check their file tools too.
 >
+> The advisory pattern pass and the quality gate have no native wiring in Codex, Copilot, Cursor or OpenCode.
+> Run the quality gate script by hand there before you deliver a change.
+>
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
 > Instead the bridge registers a `cratis_quality_gate` tool that runs the same script in the foreground:
