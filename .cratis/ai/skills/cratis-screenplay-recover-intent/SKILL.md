@@ -136,6 +136,8 @@ For replay, the booking input screen exposes `action BookRoom` with a command-bo
 ### Check the candidate
 
 - `screenplay <root>`: compile; inferred commands nothing issues report `PLAY0533`.
+- `screenplay specs <root>`: every specification written from the evidence must pass; `unsupported` is not a pass.
+- `cratis screenplay validate <root> --executable --target cratis`: run it before promising a rendered or running candidate. A model with no compile or completeness findings can still be refused here; record each refusal with its code.
 - `--check data-bindings,input-surfaces,field-origins,query-keys,event-consumers,navigation,personas,purposes,privilege,enum-pinning` (any subset) or `--check all`: completeness findings; add `--warnaserror` to gate and `--scope` to limit. `enum-pinning` flags an unnumbered enum used by an event property; number its members when they must keep a legacy system's identities.
 - `screenplay lineage <address> [--direction upstream|downstream|both] [--format json]`: where a property or screen field value comes from and goes. Exits 0 when complete, 1 with breaks, 2 when it cannot run. A `missing` break marks a value nothing in the candidate supplies. Lineage does not follow `uses screen` adoption, so trace the adopting read-model property upstream rather than the free screen's field.
 - `cratis screenplay diff <before> <after> [--format json]`: compare declarations. Two persisted catalogs require the same application identity; otherwise the CLI matches by exact kind and address. For independent workspaces, pass a root `.play` with its imports on one side to omit persisted identities. Renames then appear as removal plus addition.

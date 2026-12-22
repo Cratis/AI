@@ -238,6 +238,22 @@ An optional property may hide two situations. If the business names the absent c
 
 A `null` in a command or event specification value is refused with `PLAY0350`: in Chronicle an optional fact is a separate event. Optional read-model values may be `null`, so do not add another event for every nullable view field.
 
+Stage refuses a command whose produced event has an optional property (`STAGE-ESM-005`). To render an optional text such as a checkout note, give it its own event and make the command input required but possibly empty:
+
+```play excerpt
+command CheckOut
+  id   AssetId identifier
+  note Note
+  produces CheckedOut
+    for id
+  produces when note != ""
+    NoteRecorded
+      for id
+      note = note
+```
+
+`produces when note != null` on an optional input does not bind (`PLAY0268`), so a type without an empty value, such as a date, needs a separate command or a required choice the user makes. Ask the owner which one the business means; do not invent a placeholder date.
+
 ## Interview and review questions
 
 Ask one missing question at a time. Without the owner, record the question, owner and a conservative option in `STATE.md`. Assume only when authorized, label it `ASSUMED` in `documentation` and `STATE.md`, and never change an identity on an assumption without approval.
