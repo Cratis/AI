@@ -242,7 +242,10 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 > Codex checks shell commands and patches. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
 > extension under `../harnesses/pi/extensions/` (its `bash` tool feeds the store-mutation, secrets, shell-write and PR-body guards, its
 > `write` and `edit` tools the write guard). OpenCode also checks its native file tools.
-> Copilot and Cursor do not run the file-tool write guard.
+> The Copilot CLI and Cursor adapters check their file tools too.
+>
+> The advisory pattern pass and the quality gate have no native wiring in Codex, Copilot, Cursor or OpenCode.
+> Run the quality gate script by hand there before you deliver a change.
 >
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
@@ -306,7 +309,7 @@ are preserved. An adapter exit **0** is not proof that every underlying check ra
 **Not covered:** MCP file tools, a quality-gate tool, Stop gates, SessionStart,
 SessionEnd and automatic worktree cleanup.
 
-## GitHub Copilot shell-command adapter (partial)
+## GitHub Copilot command and file-tool adapter (partial)
 
 `../harnesses/copilot/hooks.json` registers one `preToolUse` command. With the Copilot
 integration in `cratis ai install` or `cratis ai update`, selecting `copilot` links
@@ -332,8 +335,13 @@ containing `bash`, `shell`, `pwsh`, `terminal`, `exec`, or `command`. `read_bash
 `list_bash`, `stop_bash`, and non-shell tools such as `view` pass without starting the guards. The hook has no Windows `powershell`
 entry, so these guards are not enforced on Windows/PowerShell hosts.
 
-The bridge runs the store-mutation, secrets, PR-body and shell-write guards without
-executing the pending command. Malformed shell input and guard errors fail closed:
+The Copilot CLI file tools `create`, `edit` and `apply_patch` run the write guard on every file
+they name, including each file in a patch. A call that names no readable path is denied. This was
+verified in Copilot CLI 1.0.128. The guards prevent mistakes; they are not a security boundary
+that a determined agent cannot pass.
+
+The bridge runs the store-mutation, secrets, PR-body and shell-write guards on shell calls without
+executing the pending command. Malformed shell or file-tool input and guard errors fail closed:
 the adapter reports a denial with exit **2**. Warnings go to stderr, not to the hook
 response. Node and Git are required for the configured hook; if either is missing,
 the hook errors and Copilot denies every tool call, not just shell calls.
@@ -342,33 +350,41 @@ The native **30-second timeout fails open**. A 2-second stdin deadline, a 16 MiB
 limit and a shared **20-second guard budget** (with 10 seconds per guard and bounded
 process-group cleanup) reduce the risk of reaching it; they do not guarantee enforcement.
 
-**Not wired:** edit/create protection, Stop gates or verification of the VS Code
-terminal tool. This adapter is a shell guardrail, not full Copilot hook coverage.
+Copilot CLI also runs the hooks in a repository's `.claude/settings.json`. The write guard there
+reads the `path` that `create` and `edit` send, but not the bare patch text of `apply_patch`, so
+select `copilot` as well to have patches checked.
 
-## Cursor shell-command adapter (partial)
+**Not wired:** the VS Code file tools (such as `create_file` and `replace_string_in_file`), Stop
+gates or verification of the VS Code terminal tool. This is not full Copilot hook coverage.
+A VS Code `apply_patch` call is checked like the CLI one (not yet verified in VS Code). A patch header quoted in the context lines of a
+patch also counts as a file header, so such an edit can be denied.
 
-`../harnesses/cursor/hooks.json` registers one `beforeShellExecution` command with
-`failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
+## Cursor command and file-tool adapter (partial)
+
+`../harnesses/cursor/hooks.json` registers a `beforeShellExecution` command and a `preToolUse`
+command for `Write` and `Delete`, both with `failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
 when `cursor` is selected. If the repository already owns that file, the CLI keeps it and warns
 that the guards are not active. The contract is the
 [Agents Window hook documentation](https://docs.grok.com/build/agents-window/hooks), where
 `cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
 
 The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
-and working directory, without executing the command. When Cursor sends no usable working directory
-(blank, missing or no longer there), the guards check the command from the project root and say so on
-stderr; a relative path in a command that runs elsewhere can then be resolved wrongly. It answers `{"permission":"allow"}` or a
+and working directory, without executing the command. The write guard checks the file of each `Write`
+(which also carries string replacements) and `Delete`. The `Delete` arguments are undocumented: a call
+without a text `file_path` or `path` is allowed with a warning. When Cursor sends no usable working
+directory (blank, missing or no longer there), the guards check the call from the project root and say so
+on stderr; a relative path in a call that runs elsewhere can then be resolved wrongly. The adapter answers `{"permission":"allow"}` or a
 denial with exit **2**. The explicit allow is required because fail-closed hooks treat an empty
 response as a failure; a denial from any other hook still wins. Malformed input and guard errors
-are denied. Crashes, timeouts and a missing Node executable block every shell command. Input is
+are denied. Crashes, timeouts and a missing Node executable block every shell command and file edit. Input is
 limited to 16 MiB and two seconds, and the guards share a 20-second budget inside the 30-second
 native timeout. Warnings go to stderr.
 
 When the repository also has `.claude/settings.json`, third-party hook loading (on by default)
 runs its guards as well, so each command is checked twice with the same verdict.
 
-**Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the command and
-says so on stderr), MCP tools, file edits, Stop gates, the read-only opening turns of cloud agents,
+**Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the call and
+says so on stderr), MCP tools, other editing tools and Tab completions, Stop gates, the read-only opening turns of cloud agents,
 and the Terminal UI, which reads other hook files. The adapter is tested against the documented
 contract, not inside a running Cursor session.
 
