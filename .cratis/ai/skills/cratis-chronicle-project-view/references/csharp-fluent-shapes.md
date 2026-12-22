@@ -16,6 +16,8 @@ A join maps the joined event's payload and, with `ToEventContextProperty`, its c
 
 Root backfill looks up earlier joined events by source ID, not by `UsingKey`. Use source IDs for joins that must work in either event order. If the explicit key differs, create the root with its match value before appending the joined event. Backfill runs after local mappings and can overwrite them, so give each field one owner.
 
+A join-only event that matches no instance is dropped, even with `FromAll`. `.FromAll(a => a.Count(m => m.EventCount).WithUnmatchedJoinFallback())` applies the `FromAll` mappings, not the join's, to an instance keyed by the event source id. It works at the root only, and turning it on replays the projection. When a join-only event does match, counters in `FromAll` start from zero and replace the stored value: do not combine them with join-only event types.
+
 ## Children
 
 ```csharp
@@ -48,7 +50,7 @@ Without `UsingParentKey` the event source id selects the parent. Two child opera
     .ClearWith<OrderReleased>())
 ```
 
-`Nested` projects one optional object on a nullable member. `From` creates or updates it; `ClearWith<TEvent>()` sets the member back to null and can be repeated. Inside a child scope, give the nested `From` the child's key with `UsingKey`.
+`Nested` projects one optional object on a nullable member. `From` creates or updates it; `ClearWith<TEvent>()` sets the member back to null and can be repeated. Inside a child scope, give the nested `From` the child's key with `UsingKey`. A join inside a nested object of a child item updates every item, in every parent, whose nested `On` member holds the joined event's key. Older kernels do not run such a join: keep it on the item itself there.
 
 ## Removal
 
