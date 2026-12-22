@@ -10,6 +10,7 @@
 - Query scenario
 - Observable query scenario
 - Event scenario
+- In-memory event store
 - Read-model scenario
 - Reactor scenario
 - Fidelity and the running kernel
@@ -154,6 +155,20 @@ history, _ := scenario.EventLog().ReadSource(t.Context(), "parcel-1", eventseque
 - Concurrency: `eventsequences.WithScope(eventsequences.Scope{Expectation: eventsequences.Exact(n)})` or `NoMatchingEvent()`.
 - The substitute accepts an **events-only registry**. A registry that also declares constraints, read models, projections, reducers or reactors fails construction with `ErrFidelityUnavailable`: give the scenario a registry holding just the event types, or use `Engine: Kernel` for the full one. Constraint and concurrency behaviour always needs `Engine: Kernel`.
 - `scenario.Client` and `scenario.Store` are the production client and the isolated event store, for reads the helpers do not wrap. Do not replace them.
+
+## In-memory event store
+
+When the code under test takes a `*chronicle.EventStore`, give it a private one without a kernel:
+
+```go
+memory := chronicletest.NewInMemoryEventStore(t, chronicletest.Config{Registry: registry})
+log := memory.Store.EventLog()
+```
+
+- It accepts a full registry but registers only the event types: projections, reducers and reactors do not run as observers.
+- Single and same-source batch appends and finite event reads work. `Get` on a passive reducer read model and `GetAll` with an event count fold the stored events. Projection reads return `chronicle.ErrUnsupported`.
+- Appends of an event type that a constraint names, or that has several generations, return `chronicle.ErrUnsupported` and store nothing. So do appends that request a concurrency check. Protected event registrations are refused.
+- `OpenInMemoryEventStore(ctx, cfg)` returns an error instead of failing the test, and you call `Close`. Pass neither a kernel engine nor a connection string.
 
 ## Read-model scenario
 
