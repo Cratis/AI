@@ -1,4 +1,4 @@
-# Protect technician contact details in C#
+# C#: Protect technician contact details
 
 ## Contents
 
