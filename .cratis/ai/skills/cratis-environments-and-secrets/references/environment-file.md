@@ -20,7 +20,7 @@ config:
 | Entry | Meaning |
 |---|---|
 | `key: value` | A plain value. |
-| `key: { secure: <base64> }` | A secret encrypted by the passphrase provider (nonce, authentication tag and ciphertext). Bound to its key, so moving the ciphertext to another key fails. Safe to commit. |
+| `key: { secure: <base64> }` | A secret encrypted with AES-256-GCM by the passphrase provider (nonce, authentication tag and ciphertext). Bound to its key, so moving the ciphertext to another key fails. Safe to commit. |
 | `key: { ref: <reference> }` | A secret kept in Azure Key Vault or HashiCorp Vault. The file holds only the reference. |
 
 `secretsProvider`, `encryptionSalt` and `encryption` describe where secrets live. The salt is per
@@ -35,14 +35,23 @@ in the skill.
 
 ## Vault storage
 
+Default names omit the project: two projects sharing a vault, environment name and key overwrite
+each other's secret, and removing it in one deletes it for the other. Use a separate vault or prefix/path.
+
 - **Azure Key Vault**: the readable prefix starts as `cratis-<environment>-<key>`. Characters other
   than ASCII letters and digits become `-`; the CLI trims and caps the prefix at 100 characters,
   then appends `-` and eight hex characters derived from the original environment and key. Use
   the stored `ref:`, not a guessed name. Authenticate to the vault before using the secret.
 - **HashiCorp Vault**: KV v2 at `<path>/<environment>/<key>` inside the mount; `<path>` defaults
   to `cratis`. The file holds that path as `ref:`.
+- **HashiCorp Vault login**: `VAULT_TOKEN`, else AppRole with `VAULT_ROLE_ID` and `VAULT_SECRET_ID`,
+  else Kubernetes with `VAULT_K8S_ROLE` and the token in `VAULT_K8S_TOKEN_FILE` (default: the pod's
+  service-account token). The first one set is used; a failed login does not try the next.
+  `VAULT_AUTH_MOUNT` overrides the auth mount only for an origin trusted through `VAULT_ADDR`; a
+  trust-file entry's `authMount` wins. `VAULT_NAMESPACE` sets the namespace.
 - Removing a key (`cratis config rm`), overwriting a vault secret with a plain value, or removing
-  the environment (`cratis env rm`) deletes the vault entry as well.
+  the environment (`cratis env rm`) deletes the vault entry as well. Removing or
+  overwriting one key keeps an entry that another key in the same environment still references.
 
 ## If env or config is missing
 
