@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import * as filesystem from 'node:fs';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, relative, resolve } from 'node:path';
 import test from 'node:test';
@@ -705,6 +705,100 @@ test('review r1 environment inventory handles control characters and unclassifia
         assert.equal(inspectDescendants([directory], environmentPatterns, { fs }), 2);
         assert.equal(inspectDescendants([directory], environmentPatterns), 0);
         assert.equal((await shellVerdict('rm -rf output', root)).status, 0);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a folder that contains nested harness settings is not deleted, an installed package may be', async () => {
+    const root = scratchRepository();
+    try {
+        for (const file of ['src/App/.codex/config.toml', 'web/opencode.json', 'web2/.opencode/plugins/x.js', 'node_modules/pkg/opencode.json', 'ordinary/.codex/prompts/x.md']) {
+            mkdirSync(join(root, file, '..'), { recursive: true });
+            writeFileSync(join(root, file), 'fixture');
+        }
+        for (const [command, status] of [
+            ['rm -rf src', 2], ['rm -rf web', 2], ['mv web2 elsewhere', 2], ['rm web/*.json', 2],
+            ['rm -rf node_modules', 0], ['rm -rf ordinary', 0],
+        ] as const) assert.equal((await shellVerdict(command, root)).status, status, command);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a linked settings folder protects the folder that holds the link', async () => {
+    const root = scratchRepository();
+    try {
+        for (const file of ['templates/config.toml', 'plugins/x.js', 'plain/readme.md']) {
+            mkdirSync(join(root, file, '..'), { recursive: true });
+            writeFileSync(join(root, file), 'fixture');
+        }
+        for (const [link, target] of [
+            ['web/.codex', '../templates'], ['tool/.opencode/plugins', '../../plugins'], ['other/.codex', '../plain'],
+            ['broken/.codex', '../missing'], ['node_modules/pkg/.codex', '../../templates'],
+        ] as const) {
+            mkdirSync(join(root, link, '..'), { recursive: true });
+            symlinkSync(target, join(root, link));
+        }
+        for (const [command, status] of [
+            ['mv web archived', 2], ['mv web/.codex archived', 2], ['rm -rf tool', 2],
+            ['mv other archived', 0], ['mv broken archived', 0], ['rm -rf node_modules', 0], ['mv plain archived', 0],
+        ] as const) assert.equal((await shellVerdict(command, root)).status, status, command);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a checkout below a node_modules folder keeps its harness settings protected', async () => {
+    const root = scratchRepository();
+    try {
+        const checkout = join(root, 'node_modules/demo');
+        for (const file of ['web/opencode.json', 'node_modules/pkg/opencode.json']) {
+            mkdirSync(join(checkout, file, '..'), { recursive: true });
+            writeFileSync(join(checkout, file), 'fixture');
+        }
+        assert.equal((await shellVerdict('rm -rf node_modules/demo', root)).status, 0);
+        mkdirSync(join(checkout, '.git'));
+        for (const [command, status] of [['mv web archived', 2], ['rm -rf node_modules', 0], ['rm -rf node_modules/pkg', 0]] as const)
+            assert.equal((await shellVerdict(command, checkout)).status, status, command);
+        assert.equal((await shellVerdict('mv node_modules archived', root)).status, 2);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('the node_modules exemption does not depend on operand order, the link used or the case of .git', async () => {
+    const { inspectDescendants } = await import(pathToFileURL(descendants).href);
+    const root = scratchRepository();
+    const plain = realpathSync(mkdtempSync(join(tmpdir(), 'cratis-guard-descendants-')));
+    try {
+        for (const file of [join(plain, 'out/node_modules/pkg/opencode.json'), join(root, 'node_modules/pkg/projects/app/opencode.json'), join(root, 'node_modules/demo/web/opencode.json')]) {
+            mkdirSync(join(file, '..'), { recursive: true });
+            writeFileSync(file, 'fixture');
+        }
+        const operands = [join(plain, 'out'), join(plain, 'out/node_modules/pkg')];
+        assert.equal(inspectDescendants(operands, ['*/opencode.json']), 1);
+        assert.equal(inspectDescendants(operands.reverse(), ['*/opencode.json']), 1);
+
+        mkdirSync(join(root, 'web'));
+        symlinkSync('../node_modules/pkg', join(root, 'web/.opencode'));
+        assert.equal((await shellVerdict('mv web/.opencode/projects/app archived', root)).status, 2);
+        assert.equal((await shellVerdict('rm -rf node_modules/pkg/projects/app', root)).status, 0);
+
+        mkdirSync(join(root, 'node_modules/demo/.GIT'));
+        const recognized = existsSync(join(root, 'node_modules/demo/.git'));
+        assert.equal((await shellVerdict('mv node_modules archived', root)).status, recognized ? 2 : 0);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
+        rmSync(plain, { recursive: true, force: true });
+    }
+});
+
+test('a glob matcher that fails with the shell\'s own status refuses the reference', () => {
+    const root = scratchRepository();
+    try {
+        const bin = join(root, 'bin');
+        mkdirSync(bin);
+        writeFileSync(join(bin, 'awk'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        const writes = resolve(descendants, '../cratis-guard-writes.sh');
+        const input = JSON.stringify({ cwd: root, tool_input: { file_paths: ['src/a?ts'] } });
+        const status = (path: string | undefined) => spawnSync('bash', [writes, '--references'], {
+            cwd: root, input, encoding: 'utf8', env: { ...process.env, PATH: path, CRATIS_HOOKS_ALLOW_PROTECTED_WRITES: '0' },
+        }).status;
+        assert.equal(status(process.env.PATH), 0);
+        assert.equal(status(`${bin}:${process.env.PATH}`), 2);
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 

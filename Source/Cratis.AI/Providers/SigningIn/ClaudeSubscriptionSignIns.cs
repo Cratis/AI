@@ -14,6 +14,7 @@ namespace Cratis.AI.Providers.SigningIn;
 /// Runs the sign-in for a Claude subscription: offers the address to sign in at, then redeems the
 /// code Anthropic shows the person once they have.
 /// </summary>
+[Obsolete("Held a sign-in in one process only. The sign-in commands now record the offer, so any replica can redeem it; use StartClaudeSubscriptionSignIn and CompleteClaudeSubscriptionSignIn.")]
 public interface IClaudeSubscriptionSignIns
 {
     /// <summary>
@@ -33,13 +34,6 @@ public interface IClaudeSubscriptionSignIns
 }
 
 /// <summary>
-/// What a person needs to sign a provider in to their Claude subscription.
-/// </summary>
-/// <param name="AuthorizationUrl">Where to sign in. Not a secret: it carries only the hash of the verifier that redeems the code.</param>
-/// <param name="ExpiresAt">When the offer stops being redeemable.</param>
-public record ClaudeSubscriptionSignInOffer(string AuthorizationUrl, DateTimeOffset ExpiresAt);
-
-/// <summary>
 /// The default <see cref="IClaudeSubscriptionSignIns"/>.
 /// <para>
 /// The verifier that redeems a code is held in this process only, never recorded: it is a secret
@@ -52,6 +46,7 @@ public record ClaudeSubscriptionSignInOffer(string AuthorizationUrl, DateTimeOff
 /// <param name="tenants">Keeps one tenant's sign-ins apart from another's.</param>
 /// <param name="timeProvider">The clock offers expire by.</param>
 /// <param name="logger">The logger.</param>
+[Obsolete("Held a sign-in in one process only. The sign-in commands now record the offer, so any replica can redeem it; use StartClaudeSubscriptionSignIn and CompleteClaudeSubscriptionSignIn.")]
 [Singleton]
 public class ClaudeSubscriptionSignIns(
     IClaudeSubscriptionTokens tokens,
@@ -88,7 +83,7 @@ public class ClaudeSubscriptionSignIns(
             return "There is no sign-in waiting for this provider any more - it expired, or the service restarted. Start another one.";
         }
 
-        var (code, state) = Parse(pasted);
+        var (code, state) = ClaudeSignInCode.Parse(pasted);
         if (string.IsNullOrWhiteSpace(code))
         {
             return "Paste the code Anthropic shows after you sign in.";
@@ -109,32 +104,6 @@ public class ClaudeSubscriptionSignIns(
         _pending.TryRemove(key, out _);
         logger.ClaudeSignInCompleted(provider);
         return credential;
-    }
-
-    static (string? Code, string? State) Parse(string pasted)
-    {
-        var value = pasted.Trim();
-        if (Uri.TryCreate(value, UriKind.Absolute, out var uri) && uri.Query.Length > 1)
-        {
-            return FromQuery(uri.Query[1..]);
-        }
-
-        if (value.Contains('#'))
-        {
-            var parts = value.Split('#', 2);
-            return (parts[0].Trim(), parts[1].Trim());
-        }
-
-        return value.Contains("code=") ? FromQuery(value) : (value, null);
-    }
-
-    static (string? Code, string? State) FromQuery(string query)
-    {
-        var values = query.Split('&')
-            .Select(pair => pair.Split('=', 2))
-            .Where(pair => pair.Length == 2)
-            .ToDictionary(pair => pair[0], pair => Uri.UnescapeDataString(pair[1]));
-        return (values.GetValueOrDefault("code"), values.GetValueOrDefault("state"));
     }
 
     void ForgetExpired()

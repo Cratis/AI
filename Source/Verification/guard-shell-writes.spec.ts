@@ -259,6 +259,9 @@ test('only write-target words are classified: pure readers drop out, everything 
             // A reader never hides a write elsewhere in the command.
             ...['cat a.txt; cp x .env', 'ls | tee .mcp.json', 'cat a > .env', 'cat a >> .env', 'cat a 2> .env',
                 'cat a &> .env', 'cat a >| .env', 'grep x f | sed -i s/a/b/ .env',
+                'rm .codex/hooks.json', 'echo x > .codex/config.toml', 'mv .cursor/hooks.json x', 'rm -rf .github/hooks', 'rm -rf .github',
+                'sed -i s/a/b/ .github/copilot/settings.json', 'cp x .opencode/plugins/cratis-ai.js', 'echo x > opencode.json',
+                'rm Source/.codex/config.toml', 'cd Source && echo x > opencode.json',
                 'sed -i s/a/b/ .claude/settings.json', 'cp x .pi/settings.json', 'mv x .cratis/ai/rules/general.md',
                 'dd of=.env', 'install x .mcp.json',
                 'curl -o .claude/settings.json http://x', 'git apply .cratis/ai/evil.patch', 'rm .mcp.json',
@@ -980,6 +983,8 @@ test('directory references use owned-tree policy without tracking directory chan
             [BLOCK, 'popd; cat .env'], [ALLOW, 'cd sub; cat .env'],
             [ALLOW, 'cd src && echo ok > out.txt'], [ALLOW, 'pushd src; echo ok > out.txt'],
             [ALLOW, 'ls .claude'], [ALLOW, 'ls .cratis/ai'],
+            [ALLOW, 'mkdir -p .github/workflows && cp ci.yml .github/workflows/ci.yml'], [ALLOW, 'git add .github .codex/hooks.json opencode.json'],
+            [ALLOW, 'cat .codex/hooks.json opencode.json'], [ALLOW, 'cp x .cursor/rules/x.mdc'],
         ], repo.root);
         const paths = ['.claude', '.cratis/ai', '.pi/extensions', '.claude/managed-custom', 'src', '.github/workflows'];
         const result = spawnSync('bash', [join(guard, '../cratis-guard-writes.sh'), '--references'], { cwd: repo.root, input: JSON.stringify({ cwd: repo.root, tool_input: { file_paths: paths } }), encoding: 'utf8', env: environment() });

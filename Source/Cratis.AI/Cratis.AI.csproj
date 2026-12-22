@@ -98,6 +98,7 @@
         <PackageReference Include="Microsoft.Extensions.Options" />
         <!-- Worker/agent scheduling (Docker + Kubernetes runtimes). -->
         <PackageReference Include="KubernetesClient" />
+        <PackageReference Include="YamlDotNet" />
         <PackageReference Include="Docker.DotNet.Enhanced" />
         <!-- Conversations/ (plan Section 5.4) - the IChatClient shape Studio's own conversational
              stack (ChatClient, multi-turn tool calling) is built around, distinct from the

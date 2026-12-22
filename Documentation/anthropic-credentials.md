@@ -27,15 +27,18 @@ Instead of pasting a token from `claude setup-token`, an Anthropic provider can 
 Claude subscription. The provider may be added with a blank API key for this.
 
 1. `StartClaudeSubscriptionSignIn(provider)` answers a `ClaudeSubscriptionSignInOffer`: the claude.ai
-   address to sign in at and when the offer expires (15 minutes). Nothing is recorded.
+   address to sign in at and when the offer expires (15 minutes). It records
+   `ClaudeSubscriptionSignInOffered`, which holds the PKCE verifier (encrypted with the namespace key, like
+   the API key) and the state. A later offer replaces it.
 2. The person signs in and Anthropic shows a code (`code#state`), because a server has no browser to
    receive a redirect.
 3. `CompleteClaudeSubscriptionSignIn(provider, code)` redeems the code and records
    `ClaudeSubscriptionSignedIn` and `ClaudeSubscriptionCredentialConfigured`. The whole callback
    address is accepted as well as the code.
 
-The verifier that redeems the code stays in the process that made the offer. A restart, or another
-replica answering the paste, means starting the sign-in again.
+The command that completes the sign-in reads the offer from the passive `PendingClaudeSubscriptionSignIn`
+read model, so any replica can redeem the code, also after a restart. Signing in or removing the provider
+ends the offer; an expired offer is refused and the person starts another one.
 
 The credential is a JSON record, `{"type":"oauth","access":…,"refresh":…,"expires":…}` - the shape
 Pi keeps in `~/.pi/agent/auth.json`, so such a record can also be pasted as the API key. Everything
