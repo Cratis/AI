@@ -63,12 +63,6 @@ test('a Chronicle replay is denied', () => {
     denied(result.status, result.stdout);
 });
 
-test('a blank cwd falls back to the workspace root', () => {
-    const [allowed, blocked] = ['git status', replay].map(command => native({ ...payload(command), cwd: '' }));
-    assert.equal(allowed.status, 0, allowed.stderr);
-    denied(blocked.status, blocked.stdout);
-});
-
 function filePayload(tool_name: string, tool_input: object) {
     return { hook_event_name: 'preToolUse', conversation_id: 'cursor-test', workspace_roots: [root], cwd: '', tool_name, tool_input };
 }
@@ -88,10 +82,47 @@ test('a Write without a readable file is denied', () => {
     denied(result.status, result.stdout);
 });
 
-test('a Delete whose arguments are unknown is allowed with a warning', () => {
-    const result = native(filePayload('Delete', { target: 'notes.txt' }));
-    assert.equal(result.status, 0);
-    assert.match(result.stderr, /could not read the file/);
+for (const input of [{ target: 'notes.txt' }, { path: ['notes.txt'] }]) {
+    test(`a Delete with the unknown arguments ${JSON.stringify(input)} is allowed with a warning`, () => {
+        const result = native(filePayload('Delete', input));
+        assert.equal(result.status, 0);
+        assert.match(result.stderr, /could not read the file/);
+    });
+}
+
+test('a relative Write path is checked from the project folder when the cwd is blank', () => {
+    const result = native(filePayload('Write', { file_path: '.env' }));
+    denied(result.status, result.stdout);
+    assert.match(result.stderr, /no usable working directory/);
+    assert.match(result.stderr, /cratis-guard-writes/);
+});
+
+const unusableDirectories = { blank: '', missing: undefined, deleted: join(root, 'no-such-directory'), relative: 'relative', file: bridge };
+
+for (const [name, cwd] of Object.entries(unusableDirectories)) {
+    test(`a ${name} cwd is replaced by the project folder and the command is still checked`, () => {
+        const [allowed, blocked] = ['git status', replay].map(command => native({ ...payload(command), cwd }));
+        assert.equal(allowed.status, 0, allowed.stderr);
+        assert.deepEqual(JSON.parse(allowed.stdout), { permission: 'allow' });
+        assert.match(allowed.stderr, /no usable working directory/);
+        denied(blocked.status, blocked.stdout);
+        assert.match(blocked.stderr, /no usable working directory/);
+        assert.match(blocked.stderr, /cratis-guard-store-mutations/);
+    });
+}
+
+test('the guards receive and run in the project folder when the cwd is blank', async t => {
+    const check = `const { cwd } = JSON.parse(require('fs').readFileSync(0, 'utf8')); console.error(JSON.stringify([cwd, process.cwd()]))`;
+    const scriptsDirectory = fixture(t, { [store]: `node -e "$(cat <<'CHECK'\n${check}\nCHECK\n)"` });
+    const result = await guarded({ ...payload(), cwd: '' }, { scriptsDirectory });
+    assert.equal(result.code, 0);
+    assert.deepEqual(JSON.parse(result.context[1]), [process.cwd(), process.cwd()]);
+});
+
+test('a guard failure still reports the replaced cwd', async t => {
+    const result = await guarded({ ...payload(), cwd: '' }, { scriptsDirectory: fixture(t, { [store]: 'exit 1' }) });
+    denied(result.code, result.output);
+    assert.match(result.context[0], /no usable working directory/);
 });
 
 for (const output of ['[]', '42', 'null', '{"decision":true}', '{"hookSpecificOutput":[]}', '{"hookSpecificOutput":{"permissionDecision":"ask"}}']) {
@@ -108,9 +139,6 @@ const malformed = {
     'another event': { ...payload(), hook_event_name: 'beforeMCPExecution' },
     'missing command': { ...payload(), command: undefined },
     'NUL byte in a command': payload('git status\0'),
-    'blank cwd without a workspace root': { ...payload(), cwd: '', workspace_roots: [] },
-    'relative cwd': { ...payload(), cwd: 'relative' },
-    'file cwd': { ...payload(), cwd: bridge },
 };
 
 for (const [name, input] of Object.entries(malformed)) {

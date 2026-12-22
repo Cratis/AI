@@ -353,6 +353,8 @@ select `copilot` as well to have patches checked.
 
 **Not wired:** the VS Code file tools (such as `create_file` and `replace_string_in_file`), Stop
 gates or verification of the VS Code terminal tool. This is not full Copilot hook coverage.
+A VS Code `apply_patch` call is checked like the CLI one (not yet verified in VS Code). A patch header quoted in the context lines of a
+patch also counts as a file header, so such an edit can be denied.
 
 ## Cursor command and file-tool adapter (partial)
 
@@ -364,11 +366,11 @@ that the guards are not active. The contract is the
 `cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
 
 The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
-and working directory, without executing the command. When Cursor sends a blank working directory,
-the first workspace root is used, so a relative path in a command that runs elsewhere can be
-resolved wrongly. The write guard checks the file of each `Write` (which also carries string
-replacements) and `Delete`. The `Delete` arguments are undocumented: a call without `file_path` or
-`path` is allowed with a warning. The adapter answers `{"permission":"allow"}` or a
+and working directory, without executing the command. The write guard checks the file of each `Write`
+(which also carries string replacements) and `Delete`. The `Delete` arguments are undocumented: a call
+without a text `file_path` or `path` is allowed with a warning. When Cursor sends no usable working
+directory (blank, missing or no longer there), the guards check the call from the project root and say so
+on stderr; a relative path in a call that runs elsewhere can then be resolved wrongly. The adapter answers `{"permission":"allow"}` or a
 denial with exit **2**. The explicit allow is required because fail-closed hooks treat an empty
 response as a failure; a denial from any other hook still wins. Malformed input and guard errors
 are denied. Crashes, timeouts and a missing Node executable block every shell command and file edit. Input is

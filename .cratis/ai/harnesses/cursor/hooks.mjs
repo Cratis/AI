@@ -20,18 +20,16 @@ function deny(reason) {
     return { code: 2, output: { permission: 'deny', user_message: reason, agent_message: reason }, context: [reason] };
 }
 
-// Cursor can send a blank cwd; the workspace root is then the best known directory.
-function workingDirectory(payload) {
-    const cwd = payload.cwd || payload.workspace_roots?.[0] || process.env.CURSOR_PROJECT_DIR;
-    if (typeof cwd !== 'string' || !isAbsolute(cwd) || !statSync(cwd).isDirectory()) throw new Error('Invalid working directory.');
-    return cwd;
+function isDirectory(path) {
+    try {
+        return isAbsolute(path) && statSync(path).isDirectory();
+    } catch {
+        return false;
+    }
 }
 
 function canonicalPayload(payload, tool_name, tool_input) {
-    return {
-        hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: workingDirectory(payload),
-        session_id: payload.conversation_id || 'cursor',
-    };
+    return { hook_event_name: 'PreToolUse', tool_name, tool_input, cwd: payload.cwd, session_id: payload.conversation_id || 'cursor' };
 }
 
 async function guardShell(payload, options) {
@@ -43,10 +41,10 @@ async function guardShell(payload, options) {
 async function guardFileTool(payload, options) {
     const { tool_name: tool, tool_input: input } = payload;
     if (tool !== 'Write' && tool !== 'Delete') return { context: [] };
-    const path = input?.file_path ?? input?.path;
+    const path = [input?.file_path, input?.path].find(value => typeof value === 'string');
     // The Delete arguments are not documented, so an unknown shape must not block every deletion.
     if (path === undefined && tool === 'Delete') return { context: ['The Cratis write guard could not read the file of this Delete call.'] };
-    if (typeof path !== 'string' || !path.trim() || /\p{Cc}/u.test(path)) return { denied: 'This Cursor file-tool call names no file that the write guard can check.' };
+    if (!path?.trim() || /\p{Cc}/u.test(path)) return { denied: 'This Cursor file-tool call names no file that the write guard can check.' };
     return runWriteGuard(canonicalPayload(payload, 'Edit', {}), [path], options);
 }
 
@@ -56,14 +54,21 @@ const eventGuards = { beforeShellExecution: guardShell, preToolUse: guardFileToo
 export async function cursorGuard(input, { scriptsDirectory = scripts, executable = 'bash', timeoutMs = 10_000, totalBudgetMs = 20_000, platform = process.platform } = {}) {
     // The guards parse POSIX shell text and Windows sessions run PowerShell, so nothing can be checked there.
     if (platform === 'win32') return allow(['The Cratis guards are not enforced on Windows.']);
+    const notes = [];
+    const withNotes = result => ({ ...result, context: [...notes, ...result.context] });
     try {
         const payload = JSON.parse(input);
         const guard = Object.hasOwn(eventGuards, payload?.hook_event_name) && eventGuards[payload.hook_event_name];
         if (!guard) return deny('Malformed Cursor hook payload.');
+        // Cursor can send a blank cwd. Project hooks run from the project root, so check the call there instead of refusing it.
+        if (!isDirectory(payload.cwd)) {
+            payload.cwd = process.cwd();
+            notes.push('Cursor sent no usable working directory; the Cratis guards used the project folder.');
+        }
         const { denied, context } = await guard(payload, { scriptsDirectory, executable, timeoutMs, totalBudgetMs });
-        return denied === undefined ? allow(context) : deny(denied);
+        return withNotes(denied === undefined ? allow(context) : deny(denied));
     } catch {
-        return deny('Cursor guard could not validate its input or run the managed guards.');
+        return withNotes(deny('Cursor guard could not validate its input or run the managed guards.'));
     }
 }
 
