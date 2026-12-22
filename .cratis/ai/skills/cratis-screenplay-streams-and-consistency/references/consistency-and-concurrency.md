@@ -160,14 +160,18 @@ projection MemberLoansProjection => MemberLoans
 
 - When two borrows for the same member decide at the same time, the second returns `Conflict` /
   `DecisionStateChanged` and records neither fact. The caller sends it again for a new decision.
+  Two borrows for different members and different items do not conflict.
 - Only commands that make the read and require the limit are guarded. A reaction, an import or
   another command that appends `LoanTaken` can exceed it.
 - A protected read refuses a missing row, so the registration fact must create it with
   `active = 0`.
 - Protect the count itself: one registration per member and per item, no member removal while
   loans are active, no item removal while it is on loan, and a return only by the borrower.
+  A return records `ItemReturned` on the item and `LoanReturned` on the member, also in one command.
 - Loans recorded only on items before this change are not counted; backfilling the member facts
   is separate work.
+- The reference evaluator runs this model and its race. That does not prove a target: check that
+  Stage admits it, and prove the race on the target.
 
 The Screenplay command documentation has the complete model with specifications, under
 "Limit a count across many event sources".

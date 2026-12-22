@@ -19,6 +19,9 @@ Identify a diagnostic's subject from its code and `arguments`, never from the me
 | `PLAY1258` | Error: a role that is not `operator only` carries an `operator only` role, directly or indirectly. Remove the carry, or mark the carrying role `operator only` if only the operator should assign it. |
 | `PLAY1259` | Error: a rehearsal or override `authorize` policy needs a subject, command or query data, or recorded state. Name a caller-only policy. |
 | `PLAY1260`, `PLAY1261`, `PLAY1262` | Error: `platform` is malformed, indented or repeated; `platform standard` lacks an explicitly authored `agents` block with `tokens personal`; or `platform standard-oauth` is used before OAuth agent tokens exist. Write `platform standard` once, with no body, add the `agents` block deliberately and list only the operations the owner approves. Do not author the block merely to silence the error. |
+| `PLAY1265` | Warning: navigation passes parameters, but none is named after the destination screen's key. Rename the parameter to the key the destination reads its data by; the row's field may keep its own name. |
+| `PLAY1266` | Warning: the selected table row has no field with the name that keys the shown screen. Add the field to the row type, or key the shown screen by a field the row has. |
+| `PLAY1267` | Warning: a `data` or `populate` lookup names neither a `by` or `filter` parameter of the query nor the read model's `key` property. Correct the name; do not add a query parameter merely to silence it. |
 | `PLAY1232` | A graph query has the same name as an ordinary query in its slice. Both are agent operations in one name space; rename one. |
 | `PLAY0982` | Retired; never reported. From ESM v79 performed and graph queries have operation identities and may be in the `agents` block. Do not remove them from an allowlist on its account. |
 | `PLAY1167` | More than 20 operations are exposed to agents. Ask the owner which focused set agents need. |

@@ -142,6 +142,14 @@ that match its layout and your selection from the working tree, not from a
 recorded commit, so eligible untracked or ignored files are included and a clean
 `git status` is not enough.
 
+When the corpus supplies them, install and update also link command and file guards
+for the selected harness: `.codex/hooks.json`, `.github/hooks/cratis-ai.json`
+(Copilot CLI), `.cursor/hooks.json` and `.opencode/plugins/cratis-ai.js`. A file your
+repository already owns at that path is kept, and the CLI warns that the guards are
+not active; read that warning before you rely on them. Codex and Copilot CLI load the
+hooks only after you trust them or the folder. The Copilot, Cursor and OpenCode guards are
+not enforced on Windows. The guards prevent mistakes and are not a security boundary. `.cratis/ai/hooks/README.md` lists what each harness checks.
+
 `.pi/agents` links to Pi-native corpus adapters when available. Do not
 hand-edit generated adapters to restore missing tools; update the CLI/corpus.
 
