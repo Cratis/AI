@@ -65,4 +65,4 @@ Read erased property paths with `getFromSequenceNumberWithErasedProperties` on t
 ## Not supported in this SDK
 
 - Custom compliance metadata providers: use the property/type decorators and verify the registered schema instead.
-- Per-append causation property retention policy: configure `events.causationPropertyRetention` on the kernel (`Omit` rather than `Retain` for future causation property values). Handle historical and downstream copies separately.
+- Per-append causation property retention policy: configure `events.causationPropertyRetention` on the kernel (`Omit` rather than `Retain` for future causation property values). Handle historical and downstream copies separately. To keep only request URLs out, pass `causationRequestDetails: 'routeTemplateOnly'` to each `withRequestCausation` call (Chronicle.TypeScript 6.106.0 or later); its default stores the path and query string.
