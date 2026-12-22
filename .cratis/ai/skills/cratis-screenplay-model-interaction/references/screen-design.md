@@ -63,6 +63,14 @@ For a `StateView` slice there is no submission. Pre is what happens on entry (an
   - act on it: `action <Command> for item`
   - see it beside the list: `show <Screen> by <key> from <table>.selection` in a template slot
   - open its page: `on row-click navigate to <Screen> by <key>`
+- Check what the name after `by` refers to in each place:
+
+  | Where | The name after `by` is |
+  |---|---|
+  | `navigate to <Screen> by <key>` | The target screen's key. The row's field can have another name. |
+  | `show <Screen> by <key> from <table>.selection` | The shown screen's key, and also a field on the selected row. When the row has no such field, add it to the row type or key the shown screen by a field the row has. |
+  | `data <ReadModel> via query <Query> by <name>` and `populate via query <Query> by <name>` | A `by` or `filter` parameter of the query, or the read model's `key` property. |
+
 - Order the steps so that no state appears before the step that leads to it.
 
 ## One actor per screen
