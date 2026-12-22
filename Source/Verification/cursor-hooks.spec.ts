@@ -77,10 +77,21 @@ for (const [tool, key] of [['Write', 'file_path'], ['Delete', 'file_path'], ['De
     });
 }
 
-test('a Write without a readable file is denied', () => {
-    const result = native(filePayload('Write', { content: 'value' }));
-    denied(result.status, result.stdout);
-});
+const refusedFileCalls = {
+    'a Write without a file': filePayload('Write', { content: 'value' }),
+    'a Write with a file that is not text': filePayload('Write', { file_path: 42, path: 'notes.txt' }),
+    'a Delete that also names a protected file': filePayload('Delete', { file_path: 'notes.txt', path: '.env' }),
+    'a Delete of a blank path': filePayload('Delete', { path: ' ' }),
+    'a file tool without a name': filePayload('', { file_path: 'notes.txt' }),
+    'an event name that is not text': { ...filePayload('Write', { file_path: 'notes.txt' }), hook_event_name: ['preToolUse'] },
+};
+
+for (const [name, input] of Object.entries(refusedFileCalls)) {
+    test(`${name} is denied`, () => {
+        const result = native(input);
+        denied(result.status, result.stdout);
+    });
+}
 
 for (const input of [{ target: 'notes.txt' }, { path: ['notes.txt'] }]) {
     test(`a Delete with the unknown arguments ${JSON.stringify(input)} is allowed with a warning`, () => {
