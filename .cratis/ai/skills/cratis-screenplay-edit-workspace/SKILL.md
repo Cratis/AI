@@ -133,7 +133,7 @@ See [the tool reference](references/mcp-tools.md) for proposal revisions, pagina
 - `find-fixtures`, `find-assertion-gaps`, `find-specification-obligations` — specification assignments and origin, slices with no `then` assertion, per-declaration obligations (met or unmet).
 - `find-modeling-smells`, `processing-record` — advisory modeling questions; the personal-data processing inventory.
 - `list-release-baseline` — admitted event revisions, each `unchanged`, `changed` or `missing`.
-- `list-model-notes` — notes by `anchor`, `scope`, `kind`, `state` or `ref`, as `items` or open-question `findings`.
+- `list-model-notes` — notes by anchor, scope, kind, state, ref, as `items`, `findings`, `evidence`, `evidence-gaps`.
 
 ### Propose
 

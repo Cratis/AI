@@ -50,6 +50,10 @@ if err := r.AddConstraint(rule); err != nil { return err }
 - Add `b.PerEventSourceType()`, `b.PerEventStreamType()` or `b.PerEventStreamID()` only for dimensions that should separate otherwise competing claims. They combine on either kind; by default none are added. Source ID identifies ownership. No sequence selection means every sequence independently. `b.ForEventSequences(events.EventLog, events.Outbox)` adds specific sequences; repeated selections, including `ForEventLog`, form a union.
 - Instead of static text, use `b.WithMessageProvider(func(v constraints.Violation) string { if v.Type == constraints.Unique { return "Reserved: {PropertyName}" }; return "" })`. The client invokes it per returned violation, possibly concurrently, then substitutes `{DetailKey}`. Empty preserves the kernel message; last message setter wins.
 
+## Close a stream by event
+
+Build `constraints.ClosesStream("order-finalized", finalized.Descriptor()).ReopenedBy(reopened.Descriptor()).Build()`, check the error and register it with `r.AddConstraint`. The default scope is source ID, stream type and stream ID; any `PerEvent...` call replaces it with the dimensions you select. `EventStreamIDFrom(path)` takes the stream ID from the payload; every closing and reopening event must have that path. Later appends are rejected with `constraints.StreamClosed`. Reopening removes only this declaration's closure, not a manual one. A kernel without the capability, or `WithSkipCompatibilityCheck`, fails registration with `chronicle.ErrUnsupported`. A unique event type is not a stream closure.
+
 ## Prepare and inspect definitions
 
 Use `chronicle.RegisterConstraintFactory(r, []string{"DepotCode"}, factory, define)` only for dependency-based preparation: `define` takes a context and constructed dependency and returns `([]constraints.Definition, error)`. Declare the output identities up front, use the registry's own descriptors and check registration errors. Temporary factory output cannot retain a runtime message provider; use static text instead.
@@ -81,5 +85,4 @@ Check `result.Errors` separately: when `result.Disposition == eventsequences.Rej
 ## Not supported in this SDK
 
 - Value-specific removal: `RemovedWith` accepts event descriptors, not paths. If releasing all the owner's tuples is incorrect, have a supporting SDK own the definition.
-- Event-driven closure (including closure dimensions, payload-derived stream ID, shared close owner and reopening events): register the rule through a supporting SDK. Go writers can receive `constraints.StreamClosed`; a unique event type is not a stream closure.
 - Application-level constraint reindex operation: have an operator request and monitor the rebuild for the correct store, namespace, sequence and rules. Re-registering an unchanged registry is not a rebuild; the kernel starts one itself only for a new property rule or one whose index-affecting definition changed (`references/operations.md`).

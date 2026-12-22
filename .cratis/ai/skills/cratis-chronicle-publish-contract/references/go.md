@@ -1,6 +1,6 @@
 # Publish and receive a contract in Go
 
-Use `github.com/cratis/chronicle.go` (package `chronicle`) and its `events`, `eventsequences` and `eventstoresubscriptions` subpackages. Names are illustrative. Have the owning producer declare and verify public visibility; Go can select the outbox but cannot declare eligibility.
+Use `github.com/cratis/chronicle.go` (package `chronicle`) and its `events`, `eventsequences` and `eventstoresubscriptions` subpackages. Names are illustrative. The owning producer declares visibility: in Go, register the type with `events.WithPublic()`. The kernel then refuses it on the event log, so use a separate private type there. `events.WithPrivate()` reverts it; omitting both keeps the stored value. Visibility does not route: still append to the outbox.
 
 ## Default: consume by origin
 
@@ -74,8 +74,8 @@ To have the kernel deliver events to an HTTP receiver (webhook), register an ext
 
 ## Not supported in this SDK
 
-- Public/private visibility declarations and assembly-wide origins: let a visibility-capable producer own registration/publication; specify Go consumer origin per type or observer.
+- Assembly-wide origins: specify Go consumer origin per type or observer.
 - Event-target projection/reducer publication and output override: explicitly append the approved fact, or use a producer that supports state-change publication. Input sequence selection never sets output.
-- Keyed ordinary outbox append: reconcile ambiguous results using an application occurrence ID; do not blindly retry or repurpose import keys.
+- Keyed outbox batch append: for one event use `AppendOnce(ctx, key, source, event)` on the outbox sequence and retry with the same key and inputs. Reconcile ambiguous batches using an application occurrence ID; do not blindly retry or repurpose import keys.
 - Discoverable named subscription definitions: explicitly register at startup or let observer origins provision the feed.
 - Named-tag/audience subscription filters and pinned generation delivery: use a capable client to own the definition; keep Go's automatic route off that feed. Ordinary Go filters rely on kernel compatible delivery, not a generation pin. Consumer-side filtering is not a disclosure boundary.

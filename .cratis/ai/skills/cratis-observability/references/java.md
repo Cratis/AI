@@ -22,15 +22,17 @@ Java applications use the JVM Cratis libraries: the Chronicle client (blocking `
 
 | Source | Mechanism | Name |
 | --- | --- | --- |
-| Chronicle client | OpenTelemetry API spans (kind Internal); no metrics, no logs | Scope `io.cratis.chronicle` |
+| Chronicle client | OpenTelemetry API spans (kinds Client and Consumer); no metrics, no logs | Scope `Cratis.Chronicle.Client` |
 | Arc (Spring Boot) | Micrometer Observations, turned into spans and timers by the host's Micrometer handlers | `arc.command`, `arc.query`, `arc.observable.query`, `arc.authentication`, `arc.identity.details` |
 | Arc correlation filter | Request header, response header, request attribute, MDC | `X-Correlation-ID`, MDC `arc.correlation_id` |
 
-The client ships only the OpenTelemetry API and never starts an SDK. Its tracer comes from the `OpenTelemetry` set in `ChronicleOptions`, otherwise from `GlobalOpenTelemetry`, resolved at the first span rather than when the client is built.
+The client ships only the OpenTelemetry API and never starts an SDK. Its tracer comes from the `OpenTelemetry` set in `ChronicleOptions`, otherwise from `GlobalOpenTelemetry`, once that is registered, rather than when the client is built.
+
+**Check the resolved `io.cratis:chronicle` version.** The names below are those of client 7.21.0 and later. The Arc Chronicle starter can resolve an older client, which uses the scope `io.cratis.chronicle` and `Chronicle …` span names, records raw event source ids and exception messages, leaves a rejected append's span unset, and sends no trace context to the kernel.
 
 ## Host setup
 
-There is no subscription step: every tracer obtained from the registered SDK exports, including `io.cratis.chronicle`. Choose one of:
+There is no subscription step: every tracer obtained from the registered SDK exports, including `Cratis.Chronicle.Client`. Choose one of:
 
 - **SDK autoconfigure (default).** Add `io.opentelemetry:opentelemetry-sdk-extension-autoconfigure` and `io.opentelemetry:opentelemetry-exporter-otlp`, then call `AutoConfiguredOpenTelemetrySdk.initialize()` first thing in `main`. It reads the standard `OTEL_*` variables (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`, `OTEL_TRACES_SAMPLER`, `OTEL_PROPAGATORS`, …), registers the SDK globally and flushes on JVM shutdown. Set `OTEL_EXPORTER_OTLP_PROTOCOL` explicitly to match the collector port (`grpc` on 4317, `http/protobuf` on 4318).
 - **OpenTelemetry Java agent.** Start the JVM with `-javaagent:<path>/opentelemetry-javaagent.jar` and the same `OTEL_*` variables; it registers globally before `main`. Never combine it with `initialize()`: the second global registration throws.
@@ -86,18 +88,19 @@ Reducer folds that serve read-model reads still use the global instance, so pref
 
 | Span | When | Attributes |
 | --- | --- | --- |
-| `Chronicle append <event type id>` | One append | `chronicle.event_type`, `chronicle.event_source_id`, `chronicle.event_sequence_id`, `chronicle.event_store`, `chronicle.namespace` |
-| `Chronicle schedule append <event type id>` | `scheduleAppend` | `chronicle.event_type`, `chronicle.event_source_id`, `chronicle.event_sequence_id`, `chronicle.event_store`, `chronicle.namespace` |
-| `Chronicle compensate <event type id>` | `compensate` | `chronicle.event_type`, `chronicle.event_store`, `chronicle.namespace` (event source id empty) |
-| `Chronicle appendMany` | A batch, including a unit-of-work commit | `chronicle.event_sequence_id`, `chronicle.event_store`, `chronicle.namespace`, `chronicle.event_count` |
-| `Chronicle observe <event type id>` | A reactor handles one event (middlewares included) | `chronicle.observer_id`, `chronicle.event_type`, `chronicle.event_source_id`, `chronicle.event_sequence_id`, `chronicle.sequence_number`, `chronicle.is_replay` |
-| `Chronicle reduce <event type id>` | A reducer folds one event | as for observe |
-| `Chronicle observe batch <method>` / `Chronicle reduce batch <method>` | A batch handler runs | `chronicle.observer_id`, `chronicle.event_sequence_id`, `chronicle.event_count` |
+| `cratis.chronicle.client.event_sequence.append` | One append | `cratis.event_type.id`, `cratis.event_type.generation`, `cratis.event_sequence.id`, `cratis.event_store.name`, `cratis.event_store.namespace` |
+| `cratis.chronicle.client.event_sequence.schedule_append` | `scheduleAppend` | as for append |
+| `cratis.chronicle.client.event_sequence.compensate` | `compensate` | as for append |
+| `cratis.chronicle.client.event_sequence.append_many` | A batch, including a unit-of-work commit | `cratis.event_sequence.id`, `cratis.event_store.name`, `cratis.event_store.namespace`, `cratis.event.count` |
+| `cratis.chronicle.client.reactor.handle` | A reactor handles one event (middlewares included) or a batch | `cratis.observer.id`, `cratis.observer.type`, `cratis.event_sequence.id`; one event: `cratis.event_type.id`, `cratis.event_type.generation`, `cratis.event_sequence.number`, `cratis.replay`; batch: `cratis.event.count` |
+| `cratis.chronicle.client.reducer.handle` | A reducer folds one event or a batch | as for reactors |
 
-- The span is current while its work runs, so an outgoing call made inside a reactor nests under `Chronicle observe …`.
-- An append nests under whatever span is current, such as the Arc command span. An observe or reduce span is not a child of the append that caused it; join them by `chronicle.event_source_id` or by the event's correlation id.
-- A thrown failure sets status Error, using the exception message as the description, and records the exception (message and stack) as a span event. Failures that throw: authorization refusals, kernel errors, transport errors and handler exceptions. Constraint violations, concurrency violations and append errors come back on `AppendResult` (`isSuccess()` is false) and leave the span status unset.
-- Name constants: `ChronicleTraces.INSTRUMENTATION_NAME`, and attribute keys such as `ChronicleTraces.Companion.getEVENT_SOURCE_ID()`, `getOBSERVER_ID()` and `getIS_REPLAY()`.
+- `cratis.correlation_id` is on every append span and on single-event reactor and reducer spans, not on batch handler spans.
+- The older `chronicle.*` attributes are still emitted beside these, but are deprecated and will be removed. Do not build on them.
+- The span is current while its work runs, so an outgoing call made inside a reactor nests under the reactor span.
+- An append nests under whatever span is current, such as the Arc command span. A reactor or reducer span is a root, not a child of the append that caused it; join them by `cratis.correlation_id`.
+- A rejected append (constraint violation, concurrency violation or append error, where `AppendResult.isSuccess()` is false) sets status Error with `error.type=rejected`. A thrown failure (authorization refusal, kernel or transport error, handler exception) sets status Error with the exception class in `error.type` and in an `exception` event; message and stack are never recorded. The outcome is in `cratis.chronicle.event_sequence.outcome` or `cratis.chronicle.observer.outcome`.
+- Name constants: `WellKnownTelemetryNames` (`io.cratis.chronicle.diagnostics`), such as `SCOPE`, `APPEND` and `OBSERVER_ID`. All are strings.
 - To add application data to reactor spans, implement `BlockingReactorMiddleware` (discovered like other artifacts). Keep its `beforeInvoke`/`afterInvoke` quick, because they block the handler; `afterInvoke` runs whether the handler returned or threw.
 
 ## Arc observations
@@ -157,11 +160,11 @@ Print it with `%X{arc.correlation_id}` in the log pattern.
 
 ## Event source ids
 
-The client always records the raw id as `chronicle.event_source_id` on single-append, observe and reduce spans, and has no mode setting. When ids can identify a person, replace them in the SDK before export. The processor below produces the kernel's `Hashed` value: HMAC-SHA256 over the UTF-8 id, keyed with the UTF-8 key (at least 32 characters), first 16 bytes as 32 lowercase hex characters. Give it the kernel's key from a secret store. To get the effect of `Omitted`, set a constant instead of the hash.
+The client never records event source ids on spans and has no mode setting. Correlate by `cratis.correlation_id`. Only a client older than 7.21.0 records the raw `chronicle.event_source_id`. While a host resolves such a client and ids can identify a person, replace them in the SDK before export. The processor below produces the kernel's `Hashed` value: HMAC-SHA256 over the UTF-8 id, keyed with the UTF-8 key (at least 32 characters), first 16 bytes as 32 lowercase hex characters. Give it the kernel's key from a secret store. To get the effect of `Omitted`, set a constant instead of the hash.
 
 ```java
 final class HashedEventSourceIds implements SpanProcessor {
-    private static final AttributeKey<String> EVENT_SOURCE_ID = ChronicleTraces.Companion.getEVENT_SOURCE_ID();
+    private static final AttributeKey<String> EVENT_SOURCE_ID = AttributeKey.stringKey("chronicle.event_source_id");
     private final SecretKeySpec key;
 
     HashedEventSourceIds(String key) {
@@ -170,7 +173,6 @@ final class HashedEventSourceIds implements SpanProcessor {
     }
 
     @Override public void onStart(Context parentContext, ReadWriteSpan span) {
-        if (!ChronicleTraces.INSTRUMENTATION_NAME.equals(span.getInstrumentationScopeInfo().getName())) return;
         String id = span.getAttribute(EVENT_SOURCE_ID);
         if (id != null) span.setAttribute(EVENT_SOURCE_ID, hash(id));
     }
@@ -205,7 +207,7 @@ With the Java agent, do the same in an agent extension, or delete or hash the at
 
 ## Trace propagation
 
-The client does not send trace context to the kernel, so kernel spans start their own traces. Correlate them by event store, event sequence, event type and time, or by the correlation id stored on the event. A host-level gRPC instrumentation that injects W3C context, such as the Java agent's, may join them. Confirm that the kernel span has the application span as its parent in exported data before you rely on it.
+The client injects the current span's trace context into every gRPC call, using the propagators of the `OpenTelemetry` in `ChronicleOptions`, otherwise the global one. With W3C propagators, the kernel's spans join the application's trace. Of the caller's baggage, only a `cratis.correlation_id` that is a valid UUID is sent.
 
 ## Logs and client diagnostics
 
@@ -217,22 +219,20 @@ Send one `RegisterOrder` command. Done when one trace holds:
 
 - the HTTP server span,
 - `execute com.example.orders.RegisterOrder` with `arc.outcome=success`,
-- under it, `Chronicle append OrderRegistered` (or `Chronicle appendMany` when the command commits a unit of work),
+- under it, `cratis.chronicle.client.event_sequence.append` (or `append_many` when the command commits a unit of work),
 
-and the `arc.command` timer has a point for that artifact. Expect the kernel's append span in a separate trace. If a Chronicle span is missing, check first that the SDK was registered globally before the first Chronicle call.
+and the `arc.command` timer has a point for that artifact. Expect the kernel's append span in the same trace when the kernel exports. If a Chronicle span is missing, check first that the SDK was registered globally before the first Chronicle call.
 
 ## Not supported in this SDK
 
 - One-call Cratis setup and composing with an existing builder: use `AutoConfiguredOpenTelemetrySdk` or the Java agent, as in Host setup.
 - Health-check filtering: register a Micrometer `ObservationPredicate`, or drop those spans in the sampler or collector.
-- Cratis metric views, series limits and the exception-detail switch: configure Micrometer `MeterFilter`s or SDK views yourself. Client spans always carry exception messages, so keep protected values out of exceptions thrown by reactors and reducers, and strip the Error status description and the `exception.message` and `exception.stacktrace` event fields before storage when they can carry protected values.
+- Cratis metric views, series limits and the exception-detail switch: configure Micrometer `MeterFilter`s or SDK views yourself. Client spans carry only the exception class.
 - `cratis.arc.*` spans and metrics (`cratis.arc.command.duration`, `cratis.arc.command.outcomes`, observable query metrics): use the `arc.*` observations and timers above.
 - Pipeline-stage spans, controller-action spans, and validation or authorization span events: use the operation's `arc.outcome`, and Spring's own HTTP observations for controllers.
 - The `append_rejected` outcome and `_other` name folding: rejections show as `invalid` or `error`, and `arc.artifact` is bounded by the set of command classes.
 - Read-protection counter and database client metrics: none.
-- Unit-of-work commit and rollback spans, read-side operation spans, client metrics and client span naming mode: none. Commits appear as `Chronicle appendMany`.
-- `error.type`-only error recording: see the exception-message line above.
-- Event source id modes: use the processor under Event source ids.
-- Trace propagation to the kernel: see Trace propagation.
-- `cratis.correlation_id` on spans: the id is `arc.correlation_id` in MDC, baggage and the observation context.
+- Unit-of-work commit and rollback spans, read-side operation spans, client metrics and client span naming mode: none. Commits appear as `append_many` spans.
+- Event source id modes: none; see Event source ids.
+- `cratis.correlation_id` on Arc spans: only Chronicle client spans carry it. In Arc the id is `arc.correlation_id` in MDC, baggage and the observation context.
 - Client diagnostics logger: collect standard error.

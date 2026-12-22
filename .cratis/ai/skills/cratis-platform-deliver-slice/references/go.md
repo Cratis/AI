@@ -211,8 +211,8 @@ func TestIssuingWithoutAPlateIsRefused(t *testing.T) {
 - Generate adapters and the TypeScript client with `arc-gen` from the module root:
   `GOWORK=off GOTOOLCHAIN=local arc-gen -config arc-gen.json ./permits/...`. It writes
   `zz_arc_generated.go` per package with `RegisterArtifacts(builder)`; call that instead of hand
-  registration. Mark the command `//arc:command`; a command whose return type is not `Outcome[R]`
-  needs `response=none` or a value contract. Details: `cratis-arc-generate-proxies` (where installed).
+  registration. Mark the command `//arc:command`; a handler that returns only `error` needs nothing
+  more, but one returning a value other than `Outcome[R]` needs `response=none` or a value contract. Details: `cratis-arc-generate-proxies` (where installed).
 - `/.cratis/commands` and `/.cratis/queries` are anonymous by default in `Development` and require
   authentication by default elsewhere. Override with `Introspection.RequireAuthentication`, or set
   `Introspection.Roles` to require authentication and any listed role. Without configured authentication,
