@@ -42,7 +42,7 @@ async function sessionDirectory(sessionID, getSession) {
     } catch {
         throw new Error('Cratis guards could not look up the OpenCode session directory.');
     }
-    return requireDirectory(session?.data?.location?.directory);
+    return requireDirectory(session?.location?.directory);
 }
 
 export async function opencodeV2ShellGuard({ sessionID, args, getSession }) {

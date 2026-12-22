@@ -35,7 +35,7 @@ const versions = [['V1', 'bash'], ['V2', 'shell']] as const;
 
 async function plugin(version: 'V1' | 'V2', path = join(harness, 'plugins/cratis-ai.js'), getSession = async (request: { sessionID: string }) => {
     assert.equal(request.sessionID, sessionID);
-    return { data: { location: { directory: sessionDirectory } } };
+    return { location: { directory: sessionDirectory } };
 }) {
     const { default: definition } = await import(pathToFileURL(path).href);
     if (version === 'V1') {

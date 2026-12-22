@@ -395,6 +395,10 @@ on V2. It checks each patch target, including move destinations, before any writ
 Relative file paths use the V1 instance directory or the V2 session directory. V2 has the
 same machine and workspace limits for file tools as it does for shell calls.
 
+In a scratch repository with a local mock model, V1 1.19.6 and V2 2.6.6 ran an allowed
+shell command from a subdirectory, stopped a denied shell command before execution,
+and refused an `edit` to `.cratis/ai.json` without changing the file.
+
 **Fails open** when OpenCode does not load the plugin: a load error is only logged, and `--pure`
 disables external plugins. Once the plugin loads, a missing or broken guard file stops the call.
 **Requires a POSIX shell:** the guards parse POSIX shell text. OpenCode also names its tool `bash` when
