@@ -147,7 +147,8 @@ for the selected harness: `.codex/hooks.json`, `.github/hooks/cratis-ai.json`
 (Copilot CLI), `.cursor/hooks.json` and `.opencode/plugins/cratis-ai.js`. A file your
 repository already owns at that path is kept, and the CLI warns that the guards are
 not active; read that warning before you rely on them. Codex and Copilot CLI load the
-hooks only after you trust them or the folder. The Copilot, Cursor and OpenCode guards are
+hooks only after you trust them or the folder; Codex asks again when an update adds a hook.
+No guard checks files that an MCP tool writes. The Copilot, Cursor and OpenCode guards are
 not enforced on Windows. The guards prevent mistakes and are not a security boundary. `.cratis/ai/hooks/README.md` lists what each harness checks.
 
 `.pi/agents` links to Pi-native corpus adapters when available. Do not
