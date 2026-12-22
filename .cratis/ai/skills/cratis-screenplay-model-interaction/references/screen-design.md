@@ -58,6 +58,11 @@ For a `StateView` slice there is no submission. Pre is what happens on entry (an
 - A step that shows state shows one screen and one view: the view that answers the question the person has at that point. Which views a screen with several areas needs is decided in `cratis-modeling-design-event-model`.
 - A submission step shows no view. What the person sees next is its own post step.
 - Navigation to a screen that shows one record passes that record's identifier: `navigate to <Screen> by <param>` from a row, or `with <name> from <binding>` after a submit. Pass a value the slice already has; do not invent a field to carry it.
+- The name after `by` is the target screen's key: the name in its `data … by <key>`. It is not the row's field. The two differ when the detail has its own read model with another key name. With a row field `id` and a detail screen that reads `data MemberDetail via query MemberById by memberId`, write `on row-click navigate to MemberDetails by memberId`. Writing `by id` compiles without a diagnostic, and the detail screen opens without its key.
+- Choose what a row offers by what the person wants to do with it:
+  - act on it: `action <Command> for item`
+  - see it beside the list: `show <Screen> by <key> from <table>.selection` in a template slot
+  - open its page: `on row-click navigate to <Screen> by <key>`
 - Order the steps so that no state appears before the step that leads to it.
 
 ## One actor per screen
