@@ -377,11 +377,17 @@ link `.opencode/plugins/cratis-ai.js` to it when `opencode` is selected; other p
 folder are left alone. A repository-owned file at that path is kept, with a warning that the
 guards are not active.
 
-The plugin handles `tool.execute.before` for the `bash` tool, including calls made by subagents.
-It runs the same four guards in the directory OpenCode resolves from `workdir`, with ten seconds
-per guard and 20 seconds in total. A denial, malformed arguments or a guard error rejects the hook,
-which stops the command and gives the model the reason. Warnings go to the OpenCode log. Verified
-with OpenCode 1.19.6: an allowed command ran and a Chronicle replay was stopped.
+The plugin checks the `bash` tool on OpenCode V1 (1.18.29 or later) and `shell` on V2.
+It runs the same four shell guards, with ten seconds per guard and 20 seconds in total.
+A denial or guard error stops the command and gives the model a reason. Warnings go to
+OpenCode's log on V1 and standard error on V2.
+
+V1 resolves a relative `workdir` from the instance directory. V2 uses an explicit local
+absolute `workdir`, or resolves from the session directory when `workdir` is relative or
+missing. It accepts `local:` paths and expands `~`. It refuses an explicitly named machine
+or workspace and a working directory it cannot find locally. V2 does not expose whether a
+session's active environment moved to another machine. The plugin still checks the command
+text, but can resolve relative paths against the wrong directory in that case.
 
 **Fails open** when OpenCode does not load the plugin: a load error is only logged, and `--pure`
 disables external plugins. A missing or broken guard file stops the shell tool instead.

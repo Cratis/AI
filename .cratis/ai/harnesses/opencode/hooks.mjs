@@ -2,11 +2,50 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import { statSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { homedir } from 'node:os';
+import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runShellGuards } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
+const pathScheme = /^[a-z][a-z\d+._-]*:/i;
+
+function localPath(value) {
+    if (typeof value !== 'string' || !value.trim() || /[\0\r\n]/.test(value)) {
+        throw new Error('Malformed OpenCode path.');
+    }
+    const path = value.startsWith('local:') ? value.slice('local:'.length) : value;
+    if (pathScheme.test(path)) throw new Error('Cratis guards cannot check paths on another machine or workspace.');
+    if (!path.trim()) throw new Error('Malformed OpenCode path.');
+    if (path === '~') return homedir();
+    if (path.startsWith('~/')) return resolve(homedir(), `.${path.slice(1)}`);
+    return path;
+}
+
+function requireDirectory(directory) {
+    if (typeof directory === 'string' && isAbsolute(directory) && statSync(directory, { throwIfNoEntry: false })?.isDirectory()) {
+        return directory;
+    }
+    throw new Error('The OpenCode working directory does not exist locally.');
+}
+
+async function sessionDirectory(sessionID, getSession) {
+    let session;
+    try {
+        session = await getSession({ sessionID });
+    } catch {
+        throw new Error('Cratis guards could not look up the OpenCode session directory.');
+    }
+    return requireDirectory(session?.data?.location?.directory);
+}
+
+export async function opencodeV2ShellGuard({ sessionID, args, getSession }) {
+    const workdir = args?.workdir === undefined || args.workdir === '' ? undefined : localPath(args.workdir);
+    const directory = workdir && isAbsolute(workdir)
+        ? workdir
+        : resolve(await sessionDirectory(sessionID, getSession), workdir ?? '.');
+    return opencodeGuard({ sessionID, args: { command: args?.command }, directory: requireDirectory(directory) });
+}
 
 function normalizeShellPayload(sessionID, args, directory) {
     const { command, workdir } = args ?? {};

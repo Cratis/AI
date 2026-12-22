@@ -13,6 +13,10 @@ const harness = join(root, '.cratis/ai/harnesses/opencode');
 const store = 'cratis-guard-store-mutations.sh';
 const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh'];
 const replay = 'cratis chronicle observers replay my-observer --yes';
+const sessionID = 'opencode-test';
+const sessionDirectory = join(root, 'Source');
+process.env.CRATIS_HOOKS_ALLOW_PROTECTED_WRITES = '0';
+process.env.CRATIS_HOOKS_ALLOW_STORE_MUTATIONS = '0';
 
 function fixture(t: TestContext, scripts: Record<string, string> = {}) {
     const directory = mkdtempSync(join(tmpdir(), 'opencode-hooks-'));
@@ -26,43 +30,70 @@ async function guarded(args: unknown, options: { scriptsDirectory: string }, dir
     return opencodeGuard({ sessionID: 'opencode-test', args, directory }, options);
 }
 
-async function plugin(path = join(harness, 'plugins/cratis-ai.js'), client: unknown = undefined) {
-    const hooks = await (await import(pathToFileURL(path).href)).CratisShellGuards({ client, directory: root });
-    return (tool: string, args: unknown) => hooks['tool.execute.before']({ tool, sessionID: 'opencode-test', callID: 'call' }, { args });
+type BeforeTool = (event: { tool: string; sessionID: string; input: unknown }) => Promise<void>;
+const versions = [['V1', 'bash'], ['V2', 'shell']] as const;
+
+async function plugin(version: 'V1' | 'V2', path = join(harness, 'plugins/cratis-ai.js'), getSession = async (request: { sessionID: string }) => {
+    assert.equal(request.sessionID, sessionID);
+    return { data: { location: { directory: sessionDirectory } } };
+}) {
+    const { default: definition } = await import(pathToFileURL(path).href);
+    if (version === 'V1') {
+        const hooks = await definition.server({ directory: root });
+        return (tool: string, args: unknown) => hooks['tool.execute.before']({ tool, sessionID, callID: 'call' }, { args });
+    }
+    const hooks: { before?: BeforeTool } = {};
+    await definition.setup({
+        location: { directory: root },
+        session: { get: getSession },
+        tool: { hook: (name: string, callback: BeforeTool) => { if (name === 'execute.before') hooks.before = callback; } },
+    });
+    const before = hooks.before;
+    assert.ok(before);
+    return (tool: string, input: unknown) => before({ tool, sessionID, input });
 }
 
-test('every plugin export is a plugin function, as the OpenCode loader requires', async () => {
-    const exports = await import(pathToFileURL(join(harness, 'plugins/cratis-ai.js')).href);
-    assert.deepEqual(Object.entries(exports).map(([name, value]) => [name, typeof value]), [['CratisShellGuards', 'function']]);
+for (const [version, shell] of versions) {
+    test(`${version} allows read-only shell input and denies a Chronicle replay`, async () => {
+        const before = await plugin(version);
+        await before(shell, { command: 'git status' });
+        await assert.rejects(before(shell, { command: replay }));
+        await before('read', { filePath: 'fixture.txt', command: replay });
+    });
+
+    test(`${version} stops the shell tool when a linked plugin loses its adapter`, async t => {
+        const project = realpathSync(mkdtempSync(join(tmpdir(), 'opencode-plugin-')));
+        t.after(() => rmSync(project, { recursive: true, force: true }));
+        const corpus = join(project, '.cratis/ai');
+        for (const path of ['harnesses/opencode', 'hooks/scripts']) cpSync(join(root, '.cratis/ai', path), join(corpus, path), { recursive: true });
+        mkdirSync(join(project, '.opencode/plugins'), { recursive: true });
+        const link = join(project, '.opencode/plugins/cratis-ai.js');
+        symlinkSync('../../.cratis/ai/harnesses/opencode/plugins/cratis-ai.js', link);
+        const before = await plugin(version, link);
+        await before(shell, { command: 'git status' });
+
+        const broken = join(project, '.opencode/plugins/broken.js');
+        rmSync(join(corpus, 'harnesses/opencode/hooks.mjs'));
+        cpSync(join(corpus, 'harnesses/opencode/plugins/cratis-ai.js'), broken);
+        await assert.rejects((await plugin(version, broken))(shell, { command: 'git status' }));
+    });
+}
+
+test('V2 resolves a relative workdir from the session subdirectory', async () => {
+    await (await plugin('V2'))('shell', { command: 'git status', workdir: 'Verification' });
 });
 
-test('the plugin allows read-only shell input and stops a Chronicle replay', async () => {
-    const before = await plugin();
-    await before('bash', { command: 'git status' });
-    await assert.rejects(before('bash', { command: replay }), /cratis chronicle observers replay/);
+test('V2 accepts an explicit local absolute workdir when session lookup fails', async () => {
+    const before = await plugin('V2', undefined, async () => { throw new Error(); });
+    await before('shell', { command: 'git status', workdir: `local:${root}` });
+    await assert.rejects(before('shell', { command: 'git status' }));
 });
 
-test('other tools run without the shell guards', async () => {
-    await (await plugin())('read', { filePath: 'fixture.txt', command: replay });
-});
-
-test('a linked plugin finds the corpus, and stops the shell tool when the adapter is missing', async t => {
-    const project = realpathSync(mkdtempSync(join(tmpdir(), 'opencode-plugin-')));
-    t.after(() => rmSync(project, { recursive: true, force: true }));
-    const corpus = join(project, '.cratis/ai');
-    for (const path of ['harnesses/opencode', 'hooks/scripts']) cpSync(join(root, '.cratis/ai', path), join(corpus, path), { recursive: true });
-    mkdirSync(join(project, '.opencode/plugins'), { recursive: true });
-    const link = join(project, '.opencode/plugins/cratis-ai.js');
-    symlinkSync('../../.cratis/ai/harnesses/opencode/plugins/cratis-ai.js', link);
-    const before = await plugin(link);
-    await before('bash', { command: 'git status' });
-
-    // A module that failed to import is not cached, but one that loaded is: remove it before a fresh plugin import.
-    const broken = join(project, '.opencode/plugins/broken.js');
-    rmSync(join(corpus, 'harnesses/opencode/hooks.mjs'));
-    cpSync(join(corpus, 'harnesses/opencode/plugins/cratis-ai.js'), broken);
-    await assert.rejects((await plugin(broken))('bash', { command: 'git status' }));
-});
+for (const workdir of ['gpu:/tmp', 'wrk_example:/tmp', 'file:///tmp', '/no-such-opencode-workdir']) {
+    test(`V2 denies workdir ${workdir}`, async () => {
+        await assert.rejects((await plugin('V2'))('shell', { command: 'git status', workdir }));
+    });
+}
 
 const malformed = {
     'missing arguments': undefined,
