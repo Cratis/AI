@@ -71,6 +71,8 @@ For a `StateView` slice there is no submission. Pre is what happens on entry (an
   | `show <Screen> by <key> from <table>.selection` | The shown screen's key, and also a field on the selected row. When the row has no such field, add it to the row type or key the shown screen by a field the row has. |
   | `data <ReadModel> via query <Query> by <name>` and `populate via query <Query> by <name>` | A `by` or `filter` parameter of the query, or the read model's `key` property. |
 
+  The compiler warns when it can tell that a name is wrong: `PLAY1265` for navigation, `PLAY1266` for a table selection and `PLAY1267` for a `data` or `populate` lookup. It stays silent when it cannot resolve the row type, query or key, so a clean compile does not prove the name; an older compiler never warns.
+
 - Order the steps so that no state appears before the step that leads to it.
 
 ## One actor per screen
