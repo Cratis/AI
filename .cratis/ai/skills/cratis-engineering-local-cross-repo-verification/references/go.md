@@ -214,7 +214,7 @@ workflow change under the `github-actions` rule.
 
 ## Capability catalog
 
-**Go workspace and resolution**
+### Go workspace and resolution
 
 - `go work init DIR...`: creates `go.work` in the current directory; absolute directories become
   absolute `use` lines. Run it in scratch only.
@@ -239,14 +239,14 @@ workflow change under the `github-actions` rule.
 - `go get MODULE@vX.Y.Z`, then `go mod tidy`: the released pin update after shipping; never during
   the proof.
 
-**Helper commands that still apply**
+### Helper commands that still apply
 
 - `stamp PRODUCER`: names a local kernel image.
 - `check REPO [--staged]`: finds stamps and the feed path in changed and untracked files; blind
   to `go.work` and `replace`.
 - `clean --stamp STAMP [--apply]`: lists, then removes, that stamp's image tags.
 
-**Kernel integration tests**
+### Kernel integration tests
 
 - `-tags=integration`: selects the kernel integration tests in both repositories.
 - `CHRONICLE_INTEGRATION_CONNECTION_STRING`: the kernel endpoint, required by both.
