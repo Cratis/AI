@@ -340,6 +340,7 @@ Each entry is keyed by the full observer key `<observer id>#<event store>#<names
 ## registration
 
 - `acceptAsynchronously` — Whether the kernel accepts registrations durably and applies them in the background instead of applying them before it answers.
+- `claimBasedRetirement` — Whether a client's full registration also retires projections the same registrant registered before a kernel restart but now omits. Off by default. Enable it only when no older kernel is running and the data stores hold no registrant records from an earlier version; restarting the kernel does not remove those records.
 - `maxConcurrentRegistrations` — How many distinct registrations one registering grain applies at the same time.
 - `maxQueueAgeSeconds` — How long a registration may wait in the queue, in seconds, before it is answered with a retryable "busy" response instead of waiting for the caller's call timeout.
 - `busyRetryAfterSeconds` — The number of seconds a busy response tells the caller to wait before it retries.

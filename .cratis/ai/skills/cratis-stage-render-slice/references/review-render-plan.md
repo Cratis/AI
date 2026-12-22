@@ -84,6 +84,10 @@ recovery before an approved real render.
 - **Throwing performer (Cratis):** `STAGE-IMPL-006` and `STAGE-NOT-RUNNABLE.md` identify unverified
   query bodies; the endpoint exists but throws on invocation. Supply a supported implementation
   attachment or arrange a separately owned implementation; DI registration alone does not fix it.
+- **Throwing command handler (Cratis):** `STAGE-DEGRADE-003` means a handler body is written in a
+  language other than C#. The plan is `Degraded`: the command renders, but its handler throws before
+  returning any events. Add a `csharp` body. Strict mode refuses the plan instead, and so does a
+  selected reaction that invokes the command.
 - **Unsupported or disabled (Axon):** inspect `UNSUPPORTED.md` when emitted, and compare disabled
   JUnit tests with the modeled scenarios. Do not treat a skipped test as delivered behavior.
 
