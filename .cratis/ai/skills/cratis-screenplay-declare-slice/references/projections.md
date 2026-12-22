@@ -58,6 +58,7 @@ Compiling does not report a read-model field that neither automatic mapping nor 
 - A projection-level `all` subscribes to every event type, including types no `from` names, and runs its mappings for each.
 - Use one `every` or `all` block per level. Inside `children` or `nested`, `all` loses the system-wide subscription and behaves as `every` (warning PLAY0380).
 - `all` keeps the event-source default key: it produces one instance per event source that appends any event, never one total across sources. A `from` with its own key still routes that event by that key.
+- An event type that only a `join` handles updates nothing when the join matches no instance, even with `all`. Add `include unmatched joins` as a line in the root `all` block to run the `all` mappings on the instance keyed by the event's source instead; the join mappings are not applied. A matching join routes the event as before. An older compiler rejects the line. It is allowed once, only at the root (`PLAY1264`). The executable model refuses it (`PLAY0268`), so such a projection cannot be specified or rendered yet; use it only when the owner wants those events counted.
 - The reference evaluator refuses `all` beside removals, children or nested objects. Keep a projection you want to specify flat, or prove it on the runtime.
 
 ## Routing: which instance an event changes

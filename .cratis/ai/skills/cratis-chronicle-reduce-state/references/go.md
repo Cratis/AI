@@ -40,6 +40,7 @@ Pass the following options to the **same** registration, only as needed:
 - `reducers.WithGenerationDelivery(events.Pinned)` requests the declared generation instead of compatibility mode. Select one registered generation per event ID per reducer. Historical protected shapes are not supported; fold the current representation instead.
 - `reducers.WithVersion("peak-rule-b")` changes the definition fingerprint. Change the marker when changing fold or replay callback logic: method bodies are not fingerprinted.
 - Active maintenance is the default. `reducers.WithActive(false)` disables maintenance without enabling on-demand folding. For on-demand reads, use `reducers.Passive()` or declare the model with `readmodels.Passive()` at registration. `reader.Get(ctx, key)` then reads and folds source/type history locally without a sink. These reads do **not** apply active observer metadata filters. Do not use them as concurrency tokens.
+- For one key's history, `reader.GetSnapshots(ctx, key)` folds the source's events locally, for passive and materialized reducers, and returns one snapshot per correlation. `Removed` is true when the reducer left no model after that group; `Instance` is then the zero value. Events of one correlation are grouped even when others lie between them, so the last snapshot can differ from the current state: read that with `Get`. Protected events and unknown event generations are refused with `chronicle.ErrUnsupported`. A fold error discards all snapshots.
 - For a historical collection, `n := events.Count(50); page, err := reader.GetAll(ctx, &n)` where `reader := readmodels.For(store.ReadModels(), model)`. The count bounds matching events globally **before** grouping, not events per source or a sequence position. `page.ProcessedEventsCount` includes events for instances later removed.
 
 ## Receiver activation and replay lifecycle
@@ -93,4 +94,4 @@ Use `ops := store.Observers()`, `id := observation.ID("probe-peak")` and the red
 
 - Automatic self-reducing model discovery or a reducer middleware chain: explicitly register typed functions or a separate scoped receiver.
 - Reducer page event, byte and delay settings: leave page formation to Chronicle; tune partition concurrency instead.
-- Reducer snapshots and sessions: use a bounded collection fold for historical analysis, or the protected decision mechanism for writes.
+- Reducer sessions: use snapshots or a bounded collection fold for historical analysis, or the protected decision mechanism for writes.
