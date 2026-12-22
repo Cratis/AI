@@ -65,7 +65,8 @@ cwd="" file="" notebook="" new_content="" new_string="" references="" parser_sta
     # Slurping parses the whole input before any output, and exactly one document is accepted,
     # so no field from a later document can stand in for the sentinel.
     if length == 1 then .[0] else error("expected one JSON document") end
-    | [field(.cwd), field(.tool_input.file_path), field(.tool_input.notebook_path),
+    # Copilot CLI also runs Claude hooks, and names the file in `path`.
+    | [field(.cwd), field(.tool_input.file_path // .tool_input.path), field(.tool_input.notebook_path),
      field(.tool_input.content), field(.tool_input.new_string), (field(.tool_input.file_paths) | if . == "" then "[]" else . end)]
     | .[] | ., "\u0000"
 ' <<<"$input" 2>/dev/null && printf 'ok\0') || parser_failed

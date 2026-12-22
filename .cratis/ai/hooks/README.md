@@ -242,7 +242,7 @@ rather than overwriting — the rest of that file is yours — and re-copy after
 > Codex checks shell commands and patches. The Pi harness bridges the same scripts to its own events through the `cratis-hooks`
 > extension under `../harnesses/pi/extensions/` (its `bash` tool feeds the store-mutation, secrets, shell-write and PR-body guards, its
 > `write` and `edit` tools the write guard). OpenCode also checks its native file tools.
-> Copilot and Cursor do not run the file-tool write guard.
+> The Copilot adapter checks the Copilot CLI file tools too. The Cursor adapter does not run the file-tool write guard.
 >
 > In Pi the quality gate is not run at the end of a turn. Pi waits for end-of-turn handlers before it
 > starts the next prompt, so a gate run there froze the session for as long as the build and tests took.
@@ -306,7 +306,7 @@ are preserved. An adapter exit **0** is not proof that every underlying check ra
 **Not covered:** MCP file tools, a quality-gate tool, Stop gates, SessionStart,
 SessionEnd and automatic worktree cleanup.
 
-## GitHub Copilot shell-command adapter (partial)
+## GitHub Copilot command and file-tool adapter (partial)
 
 `../harnesses/copilot/hooks.json` registers one `preToolUse` command. With the Copilot
 integration in `cratis ai install` or `cratis ai update`, selecting `copilot` links
@@ -332,8 +332,13 @@ containing `bash`, `shell`, `pwsh`, `terminal`, `exec`, or `command`. `read_bash
 `list_bash`, `stop_bash`, and non-shell tools such as `view` pass without starting the guards. The hook has no Windows `powershell`
 entry, so these guards are not enforced on Windows/PowerShell hosts.
 
-The bridge runs the store-mutation, secrets, PR-body and shell-write guards without
-executing the pending command. Malformed shell input and guard errors fail closed:
+The Copilot CLI file tools `create`, `edit` and `apply_patch` run the write guard on every file
+they name, including each file in a patch. A call that names no readable path is denied. This was
+verified in Copilot CLI 1.0.128. The guards
+prevent mistakes; they are not a security boundary that a determined agent cannot pass.
+
+The bridge runs the store-mutation, secrets, PR-body and shell-write guards on shell calls without
+executing the pending command. Malformed shell or file-tool input and guard errors fail closed:
 the adapter reports a denial with exit **2**. Warnings go to stderr, not to the hook
 response. Node and Git are required for the configured hook; if either is missing,
 the hook errors and Copilot denies every tool call, not just shell calls.
@@ -342,8 +347,12 @@ The native **30-second timeout fails open**. A 2-second stdin deadline, a 16 MiB
 limit and a shared **20-second guard budget** (with 10 seconds per guard and bounded
 process-group cleanup) reduce the risk of reaching it; they do not guarantee enforcement.
 
-**Not wired:** edit/create protection, Stop gates or verification of the VS Code
-terminal tool. This adapter is a shell guardrail, not full Copilot hook coverage.
+Copilot CLI also runs the hooks in a repository's `.claude/settings.json`. The write guard there
+reads the `path` that `create` and `edit` send, but not the bare patch text of `apply_patch`, so
+select `copilot` as well to have patches checked.
+
+**Not wired:** the VS Code file tools (such as `create_file` and `replace_string_in_file`), Stop
+gates or verification of the VS Code terminal tool. This is not full Copilot hook coverage.
 
 ## Cursor shell-command adapter (partial)
 
