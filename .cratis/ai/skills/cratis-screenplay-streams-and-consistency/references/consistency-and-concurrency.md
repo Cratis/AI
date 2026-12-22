@@ -5,6 +5,7 @@
 - 1. Invariant table (fill before writing constraints)
 - 2. Where a rule can be enforced
 - 3. Record each state-dependent rule that the model cannot enforce
+- Limit a count across event sources
 - 4. Concurrency scenarios
 - 5. Three different guarantees (do not conflate)
 - 6. Lost acknowledgements
