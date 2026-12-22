@@ -493,7 +493,10 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
   or in `.opencode`. Codex and OpenCode also load theirs from subfolders, so those are blocked by
   exact path in any folder, by a glob that expands to an existing one, and when a command deletes or
   moves a folder that contains one, also through a linked settings folder (outside the checkout's own `node_modules`). Other files in `.github`, `.cursor`, `.codex` and `.opencode` stay writable, but
-  a shell command that writes to or deletes one of those whole folders is blocked; name the file instead
+  a shell command that writes to or deletes one of those whole folders is blocked; name the file instead.
+  This guards against mistakes. It is not a security boundary that a determined agent cannot pass.
+  On a case-insensitive disk, spell `node_modules` in lower case: when it is a link into another checkout,
+  another spelling such as `NODE_MODULES` can be refused
 - The installed `.cratis/ai/**` corpus, including when its manifest is missing or unreadable.
   Project-owned files inside it stay writable: `.cratis/ai/rules/project.md`,
   `.cratis/ai/rules/project/**` and `.cratis/ai/quality-gates.project.json`.
