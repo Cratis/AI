@@ -49,3 +49,7 @@ toolbar invoiceActions
 | `PLAY0913` | Malformed form-field `choose`, single-result query or missing show field. For a toolbar picker, also no unique key of the input's concept or a required caller-supplied parameter. | Correct the line or use a compatible list query and show field. |
 
 Compile with the Screenplay CLI and expect `0 error(s)`: an editor's quick check does not verify query compatibility. Compilation isn't a rendering test; try the picker in the intended renderer.
+
+## Guarded actions
+
+A guarded action (`action "<label>"` with `when <cond> execute <Command>`) runs its command at once and opens no form. Use it when `with` can supply every required input from the item or screen. When a person must enter something, such as a note or an assignee, navigate to the screen that collects it and put the guarded action there. Otherwise every click is refused because required inputs are missing.

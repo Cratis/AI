@@ -53,6 +53,10 @@ optionally calls one command (`--verify-command <NAME>`, `--verify-args <JSON>`)
 (`--verify-query <NAME>`, `--verify-params <JSON>`), stops the sandbox and writes one report; use `-o json`.
 It is not allowed with `--detach` or `--engine eventmodel`; `--timeout` bounds it (default 300 seconds).
 
+It exits `5` when Stage cannot run one of the model's specifications, even if everything else is ready. The same model
+can still start with `cratis run --detach`, so use that to try commands and screens, and report the refused
+specifications as not run. Prove those with `screenplay specs`.
+
 ## Reading the result
 
 - Exit `0` means a completed report, not a pass. Exit `1` covers invalid model/catalog input, selected specification refusal, report I/O errors and worker option errors during semantic execution (such as a missing worker path or invalid limit). Exit `2` covers top-level argument errors such as missing `--model`/`--output`, an invalid profile, an unknown engine or invalid semantic selection syntax. Use a new report path and never use a report from a non-zero exit.

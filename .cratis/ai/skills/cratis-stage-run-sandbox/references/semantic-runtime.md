@@ -32,6 +32,11 @@ Stage runs state machines, workflows and the ability-invocation ledger on its ow
 - `Orleans:SiloPort` (default 21111) and `Orleans:GatewayPort` (default 31000) move the silo when something else in the container needs those ports. The kernel keeps the Orleans default ports.
 - Instead of repeating settings on every start, mount a `cratis-stage.json` file and name its path in the `STAGE_CONFIG` environment variable of a directly started container. It holds the same keys under a `Stage` object and is reloaded on change.
 
+## Known limits
+
+- **Caller identifier in policies.** A policy that compares with `$identity.id` can deny every persona, because the sandbox may evaluate it without the caller's identifier. Prove the policy with `screenplay specs`, report the slice as not tried in the sandbox, and do not loosen the policy to get a result.
+- **Repeated live reads.** Do not poll an observable query with `?waitForFirstResult=true`. Repeated reads can fault the session: every later query answers 501 until a restart, and the restart discards the recorded facts.
+
 ## Reviewer feedback in a sandbox
 
 Off unless the host configuration asks for it. Without it there are no feedback routes, no `/stage/model-references` and no feedback button.

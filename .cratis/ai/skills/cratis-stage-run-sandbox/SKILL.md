@@ -35,8 +35,8 @@ The sandbox uses CLI and HTTP, not an application SDK. For the validate, specs a
 ## How a session behaves
 
 - **Startup.** Image pull, kernel boot, compilation and admission precede registration and world rebuild (`loading`, API 503). Wait for `ready` or `unsupported`, not just an open port.
-- **Semantic engine (default).** Checks authorization, validation, requirements, conditional production and constraints before appending a batch of facts. Model refusal stops the CLI run. See [semantic runtime details](references/semantic-runtime.md) for code bodies, protected reads, date checks and sensitive facts.
-- **Answers.** Commands return Arc's `CommandResult`: failed validation or constraints give 400 (constraint name in `reasonDetail`), denied callers 403, and unsupported operations 501 (`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers). A model rejection is not an engine gap; neither is a successful interaction.
+- **Semantic engine (default).** Checks authorization, validation, requirements, conditional production and constraints before appending a batch of facts. Model refusal stops the CLI run. See [semantic runtime details](references/semantic-runtime.md) for code bodies, protected reads, date checks, sensitive facts and known limits (`$identity.id` policies, polling live queries).
+- **Answers.** Commands return Arc's `CommandResult`: failed validation or constraints give 400 (constraint name in `reasonDetail`), denied callers 403, and unsupported operations 501 (`Stage-Unsupported-Capability` and `Stage-Unsupported-Artifact` headers). A model rejection is not an engine gap.
 - **State.** Semantic read models live in Stage, not in Chronicle projections. Workbench shows the event log, not these views. In-memory facts accumulate uncapped until the container stops; keep sessions short. An unresolved append faults the session (`Unsupported(World)`, status `unsupported`) until restart.
 - **Standalone identity.** On `/api/**`, Stage tries the user menu's `role` persona if authorized, then the first authorized persona. Without a requirement or qualifying persona, it uses the default: the menu's role, else the persona satisfying most module requirements, else the first declared; anonymous without personas. Authorization still applies. `/.cratis/me` sees the default and `/stage/**` gets no persona. Stage strips incoming identity headers; anyone reaching the port can act as the sandbox personas.
 - **AuthProxy identity.** For `authentication`, the CLI sets `Stage:Sandbox:ForwardedIdentity=true`: Stage plays no persona and trusts the unsigned headers AuthProxy forwards for the signed-in user. Only enable this when **every request goes through AuthProxy**, which strips client identity headers and writes its own. Keep the Stage API private; use the proxied address for signed-in authorization tests, not replay.
@@ -46,7 +46,7 @@ The sandbox uses CLI and HTTP, not an application SDK. For the validate, specs a
 
 Have the model folder, a running Docker engine with `docker` on the path, and permission to start a local
 container and exercise the chosen interaction; model acceptance grants none of these. Agree on the expected
-result first. Names here are illustrative: scheduling a delivery should make it appear in the pending list.
+result first. For example, scheduling a delivery should make it appear in the pending list.
 
 1. **Prepare.** Use a folder holding only the intended application. Check its identities, services and
    extensions; if an effect could reach a shared system, stop until a disposable target is configured. Use
