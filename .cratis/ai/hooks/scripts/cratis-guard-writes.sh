@@ -341,8 +341,9 @@ function intersects(pattern,    i, j, k, a, b, next_state) {
 BEGIN {
     # One process for the whole list, one pattern per input line: policy patterns never hold a line break.
     tokens(ENVIRON["REF_LEFT"], 1)
-    while ((getline pattern) > 0) if (intersects(pattern)) exit 0
-    exit 1
+    while ((status = (getline pattern)) > 0) if (intersects(pattern)) exit 0
+    # 3 is the only "no match": the shell itself reports 1 when it cannot supply the list.
+    exit status < 0 ? 2 : 3
 }
 AWK
 
@@ -354,7 +355,7 @@ names_match() {
         # Standard input, not the environment, whose size the system limits.
         printf -v list '%s\n' "$@"
         if REF_LEFT="$value" LC_ALL=C awk "$glob_program" <<<"${list%$'\n'}"; then return 0
-        else status=$?; [ "$status" = 1 ] || parser_failed; fi
+        else status=$?; [ "$status" = 3 ] || parser_failed; fi
         return 1
     fi
     for pattern in "$@"; do
@@ -669,7 +670,8 @@ if [ "$reference_mode" = 1 ]; then
     if [ "${#inventory_directories[@]}" -gt 0 ]; then
         inventory_status=0
         if command -v node >/dev/null 2>&1; then
-            node "$script_directory/cratis-guard-writes-descendants.mjs" "${#environment_patterns[@]}" "${environment_patterns[@]}" "${inventory_directories[@]}" || inventory_status=$?
+            node "$script_directory/cratis-guard-writes-descendants.mjs" "$((${#environment_patterns[@]} + ${#nested_control_patterns[@]}))" \
+                "${environment_patterns[@]}" "${nested_control_patterns[@]}" "${inventory_directories[@]}" || inventory_status=$?
         else inventory_status=2; fi
         case "$inventory_status" in
             0) ;;

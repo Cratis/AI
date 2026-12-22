@@ -708,6 +708,36 @@ test('review r1 environment inventory handles control characters and unclassifia
     } finally { rmSync(root, { recursive: true, force: true }); }
 });
 
+test('a folder that contains nested harness settings is not deleted, an installed package may be', async () => {
+    const root = scratchRepository();
+    try {
+        for (const file of ['src/App/.codex/config.toml', 'web/opencode.json', 'web2/.opencode/plugins/x.js', 'node_modules/pkg/opencode.json', 'ordinary/.codex/prompts/x.md']) {
+            mkdirSync(join(root, file, '..'), { recursive: true });
+            writeFileSync(join(root, file), 'fixture');
+        }
+        for (const [command, status] of [
+            ['rm -rf src', 2], ['rm -rf web', 2], ['mv web2 elsewhere', 2], ['rm web/*.json', 2],
+            ['rm -rf node_modules', 0], ['rm -rf ordinary', 0],
+        ] as const) assert.equal((await shellVerdict(command, root)).status, status, command);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a glob matcher that fails with the shell\'s own status refuses the reference', () => {
+    const root = scratchRepository();
+    try {
+        const bin = join(root, 'bin');
+        mkdirSync(bin);
+        writeFileSync(join(bin, 'awk'), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+        const writes = resolve(descendants, '../cratis-guard-writes.sh');
+        const input = JSON.stringify({ cwd: root, tool_input: { file_paths: ['src/a?ts'] } });
+        const status = (path: string | undefined) => spawnSync('bash', [writes, '--references'], {
+            cwd: root, input, encoding: 'utf8', env: { ...process.env, PATH: path, CRATIS_HOOKS_ALLOW_PROTECTED_WRITES: '0' },
+        }).status;
+        assert.equal(status(process.env.PATH), 0);
+        assert.equal(status(`${bin}:${process.env.PATH}`), 2);
+    } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('a clean dependency-shaped tree completes inventory within the production budget', async context => {
     const { inspectDescendants } = await import(pathToFileURL(descendants).href);
     const root = scratchRepository();

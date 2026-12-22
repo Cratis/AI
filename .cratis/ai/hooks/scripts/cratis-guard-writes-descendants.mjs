@@ -2,15 +2,23 @@
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 import * as filesystem from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TextDecoder } from 'node:util';
 
 const entryDecoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-function nameMatcher(patterns) {
-    const expressions = patterns.map(pattern => new RegExp(`^${pattern.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'is'));
-    return name => expressions.some(expression => expression.test(name));
+function patternExpression(pattern) {
+    return new RegExp(`^${pattern.split('*').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`, 'is');
+}
+
+/** A pattern with a slash names a nested path; every other pattern names a file or folder at any depth. */
+function entryMatcher(patterns) {
+    const names = patterns.filter(pattern => !pattern.includes('/')).map(patternExpression);
+    const paths = patterns.filter(pattern => pattern.includes('/')).map(patternExpression);
+    // No harness starts in an installed package, so a settings file shipped inside one controls nothing.
+    return (name, path) => names.some(expression => expression.test(name)) ||
+        !path.split(sep).includes('node_modules') && paths.some(expression => expression.test(path));
 }
 
 function unchanged(before, after) {
@@ -40,8 +48,8 @@ function inventoryBudget(now, maxEntries, maxMs) {
 
 function inspectEntry(directory, name, context, stack) {
     context.budget(1);
-    if (context.matches(name)) return 1;
     const path = join(directory, name);
+    if (context.matches(name, path)) return 1;
     if (unlinkedDirectory(context.fs.lstatSync(path))) stack.push({ path });
     return 0;
 }
@@ -89,7 +97,7 @@ function inspectOperand(operand, context) {
 // Injection is for deterministic specs only; the CLI always uses the fixed production limits.
 // No file contents, input evaluation, or nested symlink traversal are involved.
 export function inspectDescendants(paths, patterns, { fs = filesystem, now = () => performance.now(), maxEntries = 250000, maxMs = 5000 } = {}) {
-    const context = { fs, visited: new Set(), matches: nameMatcher(patterns), budget: inventoryBudget(now, maxEntries, maxMs) };
+    const context = { fs, visited: new Set(), matches: entryMatcher(patterns), budget: inventoryBudget(now, maxEntries, maxMs) };
     try {
         for (const operand of paths) {
             if (inspectOperand(operand, context)) return 1;
