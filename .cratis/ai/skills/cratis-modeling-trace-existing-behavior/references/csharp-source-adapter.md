@@ -239,7 +239,7 @@ Each `GenerationDiagnostic` has a `Code`, `Severity` (`Information`, `Warning`, 
 | `GEN0022`–`GEN0032`, `GEN0052`, `GEN0053` | lowering | A fact uses an unknown or undefined kind, strength, phase or role. Fix the adapter; this is not a loss. |
 | `GEN0009`, `GEN0043`–`GEN0045`, `GEN0051`, `GEN0055`, `GEN0056` | resolution | Something a fact refers to is missing or incomplete. Emit the missing fact or drop the reference. |
 | `GEN0011`–`GEN0021` | concepts | Concept representation, name, attribute or validation rule is conflicting, missing or unsupported. |
-| `GEN0033`–`GEN0037`, `GEN0100`, `GEN0104` | specifications | Recovered scenario, step or value conflicts, is invalid or is incomplete. An event source that does not bind to the identity type (`GEN0100`) or a number Screenplay cannot represent exactly (`GEN0104`) omits the whole scenario. |
+| `GEN0033`–`GEN0037`, `GEN0100`, `GEN0104` | specifications | Recovered scenario, step or value conflicts, is invalid or is incomplete. An event source that does not bind to the identity type, or a literal one in a read-model scenario when no recovered fact establishes the producing command's identifier (both `GEN0100`), or a number Screenplay cannot represent exactly (`GEN0104`) omits the whole scenario. |
 | `GEN0098`, `GEN0099` | composite types | Two types share a name, or a type contains itself; the type is left out. |
 | `GEN0101`–`GEN0103` | validators | A rule has no `validate` form, declarations disagree on a rule, or an adapter emitted a derived validator application. |
 | `GEN0040`, `GEN0041` | dispositions | A fact was omitted, or could not be classified. |
