@@ -173,7 +173,16 @@ query GetMyBillingProfile => CustomerProfileReadModel optional
 
 ## Performer
 
-Use `performer` only when a projection cannot give the required answer. Attach one `file <path>` or tagged code fence. Screenplay reports an implementation requirement with the query shape and leaves the opaque read out of executable binding; a reference specification cannot run it.
+Use `performer` only when a projection cannot give the required answer. Attach one `file <path>` or tagged code fence. Screenplay reports an implementation requirement with the query shape and leaves the opaque read out of executable binding; a reference specification cannot run it. Do not put `available` on a query with a performer (`PLAY1263`); put it on the slice, feature or module:
+
+```play excerpt
+slice StateView FindProducts
+  available for Plus
+
+  query FindProducts => Product[]
+    performer
+      file FindProducts.cs
+```
 
 Stage supplies the declared arguments and query context to the C# body:
 

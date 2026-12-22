@@ -77,7 +77,7 @@ Each proposal result has a one-paragraph `summary` for reporting. Check the deta
 
 - `read-proposal` with `view: "changes"`; if `droppedCommentCount` is not zero, also `view: "dropped-comments"`.
 - `view: "before"` and `view: "after"` with each changed `documentId` return exact bytes as base64 pages.
-- `view: "diagnostics"` (authoring checks) and `view: "executable-diagnostics"`. `introducedExecutableErrors` must be empty; otherwise fix them in a new proposal.
+- `view: "diagnostics"` (authoring checks) and `view: "executable-diagnostics"`. `introducedExecutableErrors` must be empty; otherwise fix them in a new proposal, using each error's `guidance` (example, hint) when present.
 - `stateChange` shows identity state before and after; `workspace-state` `view: "before"`/`"after"` with the proposal ID pages the exact identity bytes.
 - `orphanedNotes` lists notes whose anchor disappears. A null value with unreadable notes means unknown, not none.
 - `view: "semantic-diff"` shows model-level changes. Read `view: "release-baseline"` when event contracts change and `view: "notes"` for notes proposals.
