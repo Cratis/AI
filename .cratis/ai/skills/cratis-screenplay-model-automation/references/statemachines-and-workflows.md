@@ -63,7 +63,7 @@ The machine takes its starting state from the followed read model once, when the
 - **The value:** it selects the first declared state whose name, or PascalCase form of the name, equals it, ignoring case.
 - **Otherwise** (no such field, several, or a value that matches no state) the machine starts in its `initial` state.
 
-Keep one such field, with values that match the state names, when the read model should decide the start. Do not give the read model an unrelated field with one of these names. In a specification, expect the resolved state rather than always `initial`. The reference runner runs the resolved state's entry effects once on activation, before those of any transition the same event causes; expect both.
+Keep one such field, with values that match the state names, when the read model should decide the start. Do not give the read model an unrelated field with one of these names. In a specification, expect the resolved state rather than always `initial`. The reference runner runs the resolved state's entry effects once on activation, before those of any transition the same event causes; expect both. It models one activation per instance. A deployed application can run entry effects again on redelivery or when the machine activates again, so make every receiver safe to repeat.
 
 ## Workflow compute and binding limits
 
