@@ -347,6 +347,50 @@ process-group cleanup) reduce the risk of reaching it; they do not guarantee enf
 **Not wired:** edit/create protection, Stop gates or verification of the VS Code
 terminal tool. This adapter is a shell guardrail, not full Copilot hook coverage.
 
+## Cursor shell-command adapter (partial)
+
+`../harnesses/cursor/hooks.json` registers one `beforeShellExecution` command with
+`failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
+when `cursor` is selected. If the repository already owns that file, the CLI keeps it and warns
+that the guards are not active. The contract is the
+[Agents Window hook documentation](https://docs.grok.com/build/agents-window/hooks), where
+`cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
+
+The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
+and working directory, without executing the command. It answers `{"permission":"allow"}` or a
+denial with exit **2**. The explicit allow is required because fail-closed hooks treat an empty
+response as a failure; a denial from any other hook still wins. Malformed input and guard errors
+are denied. Crashes, timeouts and a missing Node executable block every shell command. Input is
+limited to 16 MiB and two seconds, and the guards share a 20-second budget inside the 30-second
+native timeout. Warnings go to stderr.
+
+When the repository also has `.claude/settings.json`, third-party hook loading (on by default)
+runs its guards as well, so each command is checked twice with the same verdict.
+
+**Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the command and
+says so on stderr), MCP tools, file edits, Stop gates, the read-only opening turns of cloud agents,
+and the Terminal UI, which reads other hook files. The adapter is tested against the documented
+contract, not inside a running Cursor session.
+
+## OpenCode shell-command adapter (partial)
+
+`../harnesses/opencode/plugins/cratis-ai.js` is an
+[OpenCode plugin](https://opencode.ai/docs/plugins/). `cratis ai install` and `cratis ai update`
+link `.opencode/plugins/cratis-ai.js` to it when `opencode` is selected; other plugins in that
+folder are left alone. A repository-owned file at that path is kept, with a warning that the
+guards are not active.
+
+The plugin handles `tool.execute.before` for the `bash` tool, including calls made by subagents.
+It runs the same four guards in the directory OpenCode resolves from `workdir`, with ten seconds
+per guard and 20 seconds in total. A denial, malformed arguments or a guard error rejects the hook,
+which stops the command and gives the model the reason. Warnings go to the OpenCode log. Verified
+with OpenCode 1.19.6: an allowed command ran and a Chronicle replay was stopped.
+
+**Fails open** when OpenCode does not load the plugin: a load error is only logged, and `--pure`
+disables external plugins. A missing or broken guard file stops the shell tool instead.
+**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, file edits, and
+Stop gates.
+
 ## Cleanup of delivered work
 
 `scripts/cratis-cleanup-worktrees.sh` removes linked worktrees after their work ships. It reports
@@ -372,7 +416,7 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
 - **When it runs.** After a Bash command that delivers or integrates work, and at the start of every
   session, so orphans left by any earlier session, crash or harness are collected too.
   Claude Code and Pi are wired (`settings.template.json`, the `cratis-hooks` Pi extension).
-  Harnesses with no hook wiring (Copilot, Cursor, OpenCode) rely on the **ship-changes** prompt, whose
+  Harnesses without this hook (Codex, Copilot, Cursor, OpenCode) rely on the **ship-changes** prompt, whose
   final step runs the same script, and on running it by hand.
 - **By hand.** `bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh [--dry-run]` from any worktree;
   run from the main checkout to also collect the worktree you are standing in. A dry run uses existing

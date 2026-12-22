@@ -108,3 +108,21 @@ export async function runShellGuards(payload, { scriptsDirectory, executable, ti
     }
     return { context };
 }
+
+/** Read one complete UTF-8 hook payload from stdin, within a size limit and a deadline. */
+export async function readHookInput({ limit, deadlineMs }) {
+    const bytes = await new Promise((accept, reject) => {
+        const chunks = [];
+        let size = 0;
+        const fail = error => { clearTimeout(timer); process.stdin.destroy(); reject(error); };
+        const timer = setTimeout(() => fail(new Error('Input deadline exceeded.')), deadlineMs);
+        process.stdin.on('data', chunk => {
+            size += chunk.length;
+            if (size > limit) fail(new Error('Input too large.'));
+            else chunks.push(chunk);
+        });
+        process.stdin.once('end', () => { clearTimeout(timer); accept(Buffer.concat(chunks, size)); });
+        process.stdin.once('error', fail);
+    });
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+}
