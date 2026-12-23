@@ -29,7 +29,7 @@ A concept body accepts `description`, `file`, a `generate` line, a `validate` bl
 
 ## Time of day
 
-Use `Time` for opening hours, cut-offs and similar values, not `String`: it is validated and ordered. It has no date and no zone. Using it selects ESM v86.
+Use `Time` for opening hours, cut-offs and similar values, not `String`: it is validated and ordered. It has no date and no zone. Using it selects ESM v86, which the standalone tool accepts from 7.46; an older one answers `PLAY0008`.
 
 ```play
 concept OpeningTime : Time
