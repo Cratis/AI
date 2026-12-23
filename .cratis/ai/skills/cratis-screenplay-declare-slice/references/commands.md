@@ -62,10 +62,10 @@ In a command body, `approve by <word>` with `optional`, `identifier`, `generated
 | --- | --- |
 | `reads Desk` | Looks the view up by the command's identifier (requires the `command reads protected` preamble). |
 | `reads Desk by deskId` | Looks it up by a named command property. |
-| `reads Account as source by sourceId` | Aliased read. Every read of the same view needs an alias once there are two. |
+| `reads Account as source by sourceId` | Aliased read. Every read of the same view needs an alias once there are two. The alias starts with a lowercase letter or an underscore; otherwise the line is refused with `PLAY0175`. |
 | `reads ResourceMonth as totals` followed by an indented `by` block of `part = source` lines | Composite key: every key part mapped once from a required scalar command property. |
 
-Refer to the state as `<alias>.<property>` or, for an unaliased read, `<ReadModel>.<property>`, in `require` conditions and in production mappings. A `produces when` condition cannot use it; it tests only command properties, literals, enum members and clock operands.
+Refer to the state as `<alias>.<property>` or, for an unaliased read, `<ReadModel>.<property>`, in `require` conditions and in production mappings. A `produces when` condition cannot use it; it tests only command properties, literals, enum members and clock operands. The Cratis target refuses an enum operand there (`STAGE-ESM-006`, with a message about destinations and mappings) but accepts one in `require`. When each member records a different fact, use a command per outcome, such as `CloseDealAsWon` and `CloseDealAsLost`.
 
 Declare the application-root `command reads protected` preamble whenever a command decides from a read. With it, the decision is guarded against the view changing between the read and the append, a missing instance rejects with `<ReadModel> does not exist.`, and read paths may feed event mappings. Without it, a read-fed decision is authoring intent only and executable binding refuses it.
 
@@ -218,7 +218,7 @@ Lines inside a production:
 
 - `for <property>` names the command property that is the event source for this event. State it on every plain `produces`; an omission with an available identifier reports information `PLAY0478`. Different productions of one command may target different event sources.
 - `stream <Name>` and `tag <value>` set the stream and add tags for this append only.
-- `<eventProperty> = <source>` maps a value. Without a handler, map every required property; an unmapped optional property is absent. Nothing is copied by name. A fixed-output handler supplies the whole payload, not just unmapped properties.
+- `<eventProperty> = <source>` maps a value. Without a handler, map every required property; an unmapped optional property is absent. The Cratis target refuses an event with an optional property (`STAGE-ESM-005`); see the rendering pattern in the stream patterns of `cratis-screenplay-streams-and-consistency`. Nothing is copied by name. A fixed-output handler supplies the whole payload, not just unmapped properties.
 - A source can be a dotted path into a composite property or a protected read.
 
 Several unconditional productions are appended in the written order, all or nothing.

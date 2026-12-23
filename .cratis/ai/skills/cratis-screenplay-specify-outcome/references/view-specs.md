@@ -27,7 +27,7 @@ specification SeatsLeftAfterTwoBookings
     available = 10
 ```
 
-To assert what a caller gets back, keep the `given` events and add `when query` with `then result` (the query's arguments are the lines under `when query`). Use `when append` only when the point is one particular event on top of the history, as below. A specification has at most one `when`, so a sequence of events belongs in `given`.
+To assert what a caller gets back, keep the `given` events and add `when query` with `then result` (the query's arguments are the lines under `when query`). Every expected row states the read model's key property, even when the point is another value (`PLAY0351`). Use `when append` only when the point is one particular event on top of the history, as below. A specification has at most one `when`, so a sequence of events belongs in `given`.
 
 For a projection text template, give `firstName = "Ada"` and `lastName = "Lovelace"` on the event and assert `fullName = "Ada Lovelace"` under `then readmodel`. To prove `set once`, follow the first fact with another for the same row that supplies different text, and assert that the first value remains.
 

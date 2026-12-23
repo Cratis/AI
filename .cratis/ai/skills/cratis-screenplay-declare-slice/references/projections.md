@@ -152,7 +152,7 @@ Parts concatenate in order: text is unchanged, booleans are `true` or `false`, a
 
 | Diagnostic | What to change |
 | --- | --- |
-| `PLAY1202` | Use `set` or `set once` on scalar text, not an enum, a collection, a non-text target or an arithmetic operand. Assign an enum property a declared value directly. |
+| `PLAY1202` | Use `set` or `set once` on scalar text, not an enum, a collection, a non-text target or an arithmetic operand. Assign an enum property its member as quoted text, `stage = "won"`; a bare member is read as an event property (`PLAY0273`). |
 | `PLAY1203` | A template key or parent key reaching the binder is refused. Map the stored identity property instead. A template in a typed composite key part fails earlier, at source compilation (`PLAY0073`). |
 | `PLAY1204` | A graph mapping cannot use a template. Read the desired text from an event property. |
 | `PLAY1205` | Move the assignment from `every` or `all` to a `from` or `join` handler. |
@@ -231,7 +231,7 @@ The fragment assumes the concepts and the events are declared elsewhere in the m
 `join <label> on <property>` matches the joined event's **event source id** against the read-model property. A payload field with the same name does not establish the match. The label is for readers.
 
 - A join enriches instances that exist. It never creates one.
-- When a `from` later sets the `on` property, the latest joined values are looked up, so both arrival orders end in the same state. Prove both orders in specifications.
+- When a `from` later sets the `on` property, the latest joined values are looked up, so both arrival orders end in the same state. Prove both orders in specifications. A `with` block that sets the `on` property does not trigger that lookup: the row keeps the old joined values until the next joined event. When an event moves rows to another record, as a merge does, carry the new joined values on that event and set them in the same `with` block.
 - Inside a `with` block, `automap` copies same-named properties of the joined event.
 - Inside `children`, the child's identity is what must match.
 
