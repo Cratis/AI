@@ -20,7 +20,7 @@ export HOME="$ROOT/home" TMPDIR="$ROOT/tmp" GIT_CONFIG_NOSYSTEM=1
 lift() {
     awk -v name="$1" '$0 ~ "^" name "\\(\\)" { inside = 1 } inside { print } inside && /^}$/ { exit }' "$ENTRYPOINT"
 }
-for function_name in classify_push_failure remember_workspace push_workspaces report; do
+for function_name in classify_push_failure remember_workspace push_workspaces post_callback_with_backoff report; do
     lift "$function_name" >> "$ROOT/functions.sh"
     grep -q "^${function_name}()" "$ROOT/functions.sh" || { echo "FAILED to lift $function_name"; exit 1; }
 done
