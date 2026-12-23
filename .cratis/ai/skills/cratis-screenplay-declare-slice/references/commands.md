@@ -176,7 +176,7 @@ validate
 
 Pin both sides of the boundary: with `given clock "2026-03-10T12:00:00Z"` and `minimumNotice = 30`, `startsAt` at 12:30:00Z passes and 12:29:59Z is refused. A runtime without support refuses the whole document.
 
-Clock operands are admitted in command `require` conditions, `produces when`, and as the right operand of a property rule on a `Date` or `DateTime` property. They are read in the command's calendar:
+Clock operands are admitted in command `require` conditions, `produces when`, and as the right operand of a property rule on a `Date` or `DateTime` property, never with a [`Time`](concepts-and-generated-values.md#time-of-day). They are read in the command's calendar:
 
 - `calendar "<IANA id>"` fixes the zone for this command.
 - `calendar from $context.<member>` reads a member of the application `context` block .

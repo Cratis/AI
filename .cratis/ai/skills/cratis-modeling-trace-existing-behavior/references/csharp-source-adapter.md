@@ -163,7 +163,7 @@ return DotNetEnumConceptFacts.AddTo(context, contribution with
 - **Capabilities:** also declare `ConceptRepresentation` (enums) and `TypeUseBinding` (an artifact that is also used as a field type).
 - **Composites** become Screenplay `type` blocks at any depth. One gives way when any adapter declares a concept for the same type. A name shared by two different types (`GEN0098`) or a cycle (`GEN0099`) leaves the type out and keeps its consumers.
 - **Enums** become concepts that keep their member numbers. A flags enum, an empty enum and numbers that are not distinct 32-bit integers are refused with a `DOTNETENUM` diagnostic.
-- `System.TimeOnly` keeps its plain name and reports `DOTNETFT0001`; Screenplay has no time-of-day type.
+- `System.TimeOnly` keeps its plain name and reports `DOTNETFT0001`; the adapter does not map it to Screenplay's `Time` primitive.
 - With `ArtifactDeclarationFact` instead of `ArtifactFact`, call `DotNetEnumConceptFacts.AddToAtomic`.
 
 ## Validators
