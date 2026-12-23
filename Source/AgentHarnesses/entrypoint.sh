@@ -551,10 +551,11 @@ report() {
         # gets exactly one chance at the end of a session that already cost real time and money -
         # a bare curl treats a rollout's brief connectivity gap the same as a permanent outage,
         # discarding the result and leaving the work stuck Running until the 24h stuck-work sweep
-        # sees it. --retry-all-errors covers whatever shape that gap takes (connection refused, a
-        # timeout, a stray 5xx) with curl's own exponential backoff, capped so this still exits in
-        # bounded time when the callback URL is genuinely gone rather than momentarily interrupted.
-        jq -cn \
+        # sees it. A rollout takes minutes, not seconds, so post_callback_with_backoff keeps trying
+        # with a growing, capped delay for DIRECT_CALLBACK_RETRY_WINDOW_SECONDS (default fifteen
+        # minutes) and still exits in bounded time when the callback URL is genuinely gone.
+        local payload
+        payload=$(jq -cn \
             --arg status "$status" \
             --arg detail "$detail" \
             --argjson inputTokens "$input_tokens" \
@@ -577,11 +578,47 @@ report() {
                 end)
              + (if $status != "failed" or $pushCategory == "" then {} else
                    {pushFailure: {category: (if (["rejected-permission", "rejected-non-fast-forward", "rejected-hook", "auth-failed", "network", "unknown"] | index($pushCategory)) == null then "unknown" else $pushCategory end)}}
-                end)' |
-        curl -fsS --retry 6 --retry-max-time 90 --retry-connrefused --retry-all-errors \
-            -X POST "${DIRECT_CALLBACK_URL}" -H 'Content-Type: application/json' "${auth_args[@]}" -d @- \
+                end)') || payload=''
+        post_callback_with_backoff "${DIRECT_CALLBACK_URL}" "$payload" "${auth_args[@]}" \
             || log "Failed to report status '${status}' to ${DIRECT_CALLBACK_URL} after retries"
     fi
+}
+
+# Posts a worker's final callback and keeps trying, with a delay that doubles from one second up to
+# DIRECT_CALLBACK_RETRY_MAX_DELAY_SECONDS (default 30), until DIRECT_CALLBACK_RETRY_WINDOW_SECONDS
+# (default 900) have passed. The first argument is the URL, the second the JSON body, any others are
+# extra curl arguments (the authorization header). Every attempt is bounded, so a TERM that arrives
+# while waiting is acted on within a minute. An answer that says the request itself is wrong (400,
+# 405, 409, 410, 413, 422) is final: trying again cannot change it. Returns 0 once the callback was
+# accepted, 1 when it was refused for good or the window ran out.
+post_callback_with_backoff() {
+    local url="$1" payload="$2"
+    shift 2
+    local window="${DIRECT_CALLBACK_RETRY_WINDOW_SECONDS:-900}"
+    local cap="${DIRECT_CALLBACK_RETRY_MAX_DELAY_SECONDS:-30}"
+    local started="$SECONDS" delay=1 code status
+    while true; do
+        status=0
+        code=$(printf '%s' "$payload" | curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 60 \
+            -X POST "$url" -H 'Content-Type: application/json' "$@" --data-binary @- 2>/dev/null) || status=$?
+        # A curl that reached the server prints the answer; one that could not has no answer to read.
+        [[ "$status" -eq 0 && ( -z "$code" || "$code" == 2* ) ]] && return 0
+        [[ "$status" -eq 0 ]] || code=000
+        case "$code" in
+            400|405|409|410|413|422)
+                log "Callback to ${url} was refused with ${code}; it will not be retried"
+                return 1
+                ;;
+        esac
+        if (( SECONDS - started + delay > window )); then
+            log "Callback to ${url} still answered ${code} after $((SECONDS - started))s; giving up"
+            return 1
+        fi
+        log "Callback to ${url} answered ${code}; trying again in ${delay}s"
+        sleep "$delay" &
+        wait $! || true
+        delay=$(( delay * 2 > cap ? cap : delay * 2 ))
+    done
 }
 
 # Fetches a build failure's already-captured log into the workspace, when this unit of work was
