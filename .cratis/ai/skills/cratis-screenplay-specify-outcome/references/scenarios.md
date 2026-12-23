@@ -187,7 +187,7 @@ specification TheHourStrikes
     for "ovens"
 ```
 
-`when clock` requires `given clock`. 07:00 is excluded; 08:00 and 09:00 fire at their due times. `given clock` alone fixes "now" for `$context.occurred` and gives the facts in the scenario their occurrence time. A specification that seeds events for a projection mapping `$eventContext.occurred` therefore needs it too; without it the runner reports the specification unsupported ("this fact carries no occurrence time"). Stage skips such a view specification (`STAGE-ESM-024`), so `screenplay specs` is its only proof. `given time zone "<IANA id>"` fixes the local day for calendar and `today` rules.
+`when clock` requires `given clock`. 07:00 is excluded; 08:00 and 09:00 fire at their due times. `given clock` alone fixes "now" for `$context.occurred` and gives the facts in the scenario their occurrence time. A specification that seeds events for a projection mapping `$eventContext.occurred` therefore needs it too; without it the runner reports the specification unsupported ("this fact carries no occurrence time"). Stage renders and runs such a view specification from 6.88, for a clock with whole milliseconds. An older Stage, including one bundled in the `cratis` CLI, skips it with `STAGE-ESM-024`, and then `screenplay specs` is its only proof. Stage still skips a clock with `when appended` or a redelivery, and does not run `$eventContext.occurred` in a join, or in an `every` mapping whose scope has joins. `given time zone "<IANA id>"` fixes the local day for calendar and `today` rules.
 
 To deliver one existing fact to one reaction again, use `when redelivered <Event> to <Reaction>`:
 
