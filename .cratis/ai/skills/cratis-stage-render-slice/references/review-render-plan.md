@@ -76,8 +76,9 @@ recovery before an approved real render.
   gives `CLI-RENDER-039`.
 - **Omitted specs (Cratis):** an unsupported scenario can appear in refusals with no generated
   test; `STAGE-PLAN-007` summarizes ordinary specification omissions. `STAGE-ESM-024` on a view
-  specification that uses `given clock` is such an omission, listed as an error when something else
-  refuses the plan; fix the other diagnostics and keep the clock. Review the original scenarios
+  specification that uses `given clock` is such an omission in an older Stage. A current one gives it
+  only for a clock finer than a millisecond, or with `when append` or `when redelivered`. It is listed as an error when
+  something else refuses the plan; fix the other diagnostics and keep the clock. Review the original scenarios
   against generated executable tests, even in strict mode.
 - **Omitted owners (Cratis):** for eligible unsupported event members a non-strict plan may omit
   the event and dependent owners. Review `STAGE-DEGRADE-001` (root) and `STAGE-DEGRADE-005`

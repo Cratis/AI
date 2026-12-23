@@ -35,7 +35,7 @@ Stage runs state machines, workflows and the ability-invocation ledger on its ow
 ## Known limits
 
 - **Caller identifier in policies.** A policy that compares with `$identity.id` can deny every persona, because the sandbox may evaluate it without the caller's identifier. Prove the policy with `screenplay specs`, report the slice as not tried in the sandbox, and do not loosen the policy to get a result.
-- **Repeated live reads.** Do not poll an observable query with `?waitForFirstResult=true`. Repeated reads can fault the session: every later query answers 501 until a restart, and the restart discards the recorded facts.
+- **Repeated live reads.** Do not poll an observable query with `?waitForFirstResult=true`. In an older Stage, repeated reads can fault the session: every later query answers 501 until a restart, and the restart discards the recorded facts. A newer Stage refuses only the failed request. `cratis run` starts the Stage version its CLI release names, which can be older than the latest Stage release; `docker ps` shows the running image.
 
 ## Reviewer feedback in a sandbox
 
