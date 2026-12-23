@@ -218,7 +218,7 @@ Lines inside a production:
 
 - `for <property>` names the command property that is the event source for this event. State it on every plain `produces`; an omission with an available identifier reports information `PLAY0478`. Different productions of one command may target different event sources.
 - `stream <Name>` and `tag <value>` set the stream and add tags for this append only.
-- `<eventProperty> = <source>` maps a value. Without a handler, map every required property; an unmapped optional property is absent. The Cratis target refuses an event with an optional property (`STAGE-ESM-005`); see the rendering pattern in the stream patterns of `cratis-screenplay-streams-and-consistency`. Nothing is copied by name. A fixed-output handler supplies the whole payload, not just unmapped properties.
+- `<eventProperty> = <source>` maps a value. Without a handler, map every required property; an unmapped optional property is absent. The Cratis target refuses an event with an optional property (`STAGE-ESM-005`); give the value its own event instead; see the stream patterns of the `cratis-screenplay-streams-and-consistency` (profile `cratis/screenplay`) skill. Nothing is copied by name. A fixed-output handler supplies the whole payload, not just unmapped properties.
 - A source can be a dotted path into a composite property or a protected read.
 
 Several unconditional productions are appended in the written order, all or nothing.

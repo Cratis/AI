@@ -112,7 +112,7 @@ module Facilities
 - `toolbar [<name>]` with `item <id> action <Command> [for item|screen]` (children `label`, `icon`, `confirm "…"`, `enabled when <cond>`, `parameter <p> from <binding>`, `choose`), `item <id> dialog <DialogTemplate>`, `item <id> dialog screen <Screen>` (with `parameter`) and `item <id> navigate to <Screen>`.
 - `button <id> title "…" [slice <Slice>] [emphasis primary|secondary|quiet] [icon <i>] [for item|screen] [opens dialog|drawer|in slot <n>]` — invoke a StateChange slice. Children: `runs` (issue directly, no form; cannot be combined with `opens`), `runs close|submit|refresh`, `enabled when`, `confirm`, `authorize`, `before|after <id>`, `choose <input> from query <Query> show <field>` ([command inputs](references/command-inputs.md)).
 - `fits <dialog|drawer|pane|panel|page>[, …]` — preferred surfaces for a slice screen, in order.
-- `component <Package.Component> <name>` — a package component. Children: [component directives and boards](references/components.md). Bindings and extension components: [bindings](references/bindings.md).
+- `component <Package.Component> <name>` — a package component. Children: [directives, boards](references/components.md). Bindings and extension components: [bindings](references/bindings.md).
 - Row status: a `tone <name>` block on the query, shown with a words column, never `row tone`: [row status](references/row-status.md).
 - `show <Screen> by <param> from <element>.selection` — in a template slot, show a detail screen for a table or component selection.
 
