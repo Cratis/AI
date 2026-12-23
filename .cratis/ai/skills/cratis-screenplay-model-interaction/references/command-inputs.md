@@ -10,7 +10,7 @@ For each input, the first source that applies wins:
 4. One item key of the same nominal concept, for a required, non-generated, non-collection identifier. A matching primitive or similar name is not identity.
 5. The command form field, including its own `choose`, or the renderer's input.
 
-Stage does not apply source 3: the command is refused with "<input> is required", although the row carries the field. Write `with <input> from item.<field>` for every required input the form does not ask for.
+Stage does not apply source 3: the command is refused with `<input> is required`, although the row carries the field. Write `with <input> from item.<field>` for every required input the form does not ask for.
 
 A row binding that differs from case-insensitive name matching warns (`PLAY0819`); state the subject and the binding. A toolbar choice wins over the row's nominal-key fill with no warning: the input is chosen, not filled from the selected row. Without a host choice the form's picker still applies if no earlier source supplies the input.
 
