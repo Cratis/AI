@@ -126,7 +126,7 @@ Run `screenplay format <folder>` instead of aligning columns by hand; it only ch
 
 See [concepts and generated values](references/concepts-and-generated-values.md) for value rules, generators and compliance.
 
-- `concept <Name> : <Bool|Date|DateTime|Decimal|Int|String|Time|Uuid>`: a named value; default for every identity and meaningful value.
+- `concept <Name> : <Bool|Date|DateTime|Decimal|Int|String|Time|Uuid>`: the default for every identity and meaningful value.
 - `concept <Name> : Enum` with `<member> = <number>` lines: a closed set.
 - `validate` on a concept: rules wherever the value appears, query parameters included.
 - `validate checksum luhn|mod11|mod97`: a check digit.

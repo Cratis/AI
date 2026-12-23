@@ -3,6 +3,7 @@
 ## Contents
 
 - Concepts
+- Time of day
 - Mapping one concept to another
 - Enum concepts
 - Composite types
