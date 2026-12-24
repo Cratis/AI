@@ -256,7 +256,7 @@ jobs:
 
       - name: Determine release
         id: release
-        uses: cratis/release-action@31a6d28d6aa36d46970cb29f0d0260b360e81a69 # v1.4.2
+        uses: cratis/release-action@38e46958d240fc02304ba33120fbddd3b520b13b # v1.10.3
         with:
           version: ${{ github.event.inputs.version }}
           release-notes: ${{ github.event.inputs.release-notes }}
