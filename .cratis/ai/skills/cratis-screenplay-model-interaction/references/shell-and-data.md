@@ -272,6 +272,7 @@ A free screen is declared outside any slice and states its needs (`data <Shape>[
 
 - Leave a design-only screen unadopted until a slice really supplies its data. Do not add an empty `uses screen` to silence `PLAY1164`: that trades information for the `PLAY1155` warning.
 - Provide every need before the release gate. A model that compiles with `PLAY1155` is not releasable under warnings-as-errors and its screens are not admitted.
+- A need counts as data for an action or guarded interaction subject, but fills inputs only from a top-level `shape`. A need beside a query in the same container is ambiguous (`PLAY0346`): move the query and its table into a section of their own.
 - Fix a provision error at the provision: return the right cardinality, map the differing field with `<field> from <path>`, or correct the query. Never loosen the `shape` to make a wrong query fit.
 
 ## Stage behavior
@@ -284,7 +285,7 @@ A free screen is declared outside any slice and states its needs (`data <Shape>[
 
 | Written | What Stage does | Write instead |
 | --- | --- | --- |
-| A `screen template` whose `fits slot` names a slot the layout's `arrangement` never places | The screen is blank inside the shell, with no warning | Fit a slot the arrangement places, usually `main` |
+| A `screen template` that fits, or a screen that fills, a slot the `arrangement` of its layout or template never places | The content is not shown; in the shell the screen is blank. The compiler warns with `PLAY1274` | Fit a slot the arrangement places, usually `main` |
 | `title`, `description` or `outlet … extends` beside `template` in a screen | The Cratis target refuses to plan (`CLI-RENDER-027`) | Drop the title; put the outlet refinement on the feature |
 | An outlet `filter` that sets an enumeration parameter | A free-text box, not a choice. Partly typed values are refused | Tell the user the values, or offer one screen per value with a fixed filter |
 | A `summary` field that names a child collection | Raw JSON | A read model with one row per entry, in a `table` over a list query. The query declares no order |
