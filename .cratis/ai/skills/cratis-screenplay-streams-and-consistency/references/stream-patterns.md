@@ -236,7 +236,7 @@ Complete compiled example: `streams-example.md`.
 
 An optional property may hide two situations. If the business names the absent case differently (the member declined, the date was never known versus not yet known), model a separately occurring fact as its own event. If it is an ordinary detail that is simply sometimes unknown, keep it optional and have the domain owner justify that in the event's `documentation`.
 
-A `null` in a command or event specification value is refused with `PLAY0350`: in Chronicle an optional fact is a separate event. Optional read-model values may be `null`, so do not add another event for every nullable view field.
+A `null` in a command or event specification value is refused with `PLAY0350`: in Chronicle an optional fact is a separate event. Record it with `produces when <property> != null` (ESM v88). Optional read-model values may be `null`, so do not add another event for every nullable view field.
 
 Stage refuses a command whose produced event has an optional property (`STAGE-ESM-005`). To render an optional text such as a checkout note, give it its own event and make the command input required but possibly empty:
 

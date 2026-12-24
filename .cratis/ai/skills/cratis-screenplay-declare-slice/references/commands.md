@@ -65,7 +65,7 @@ In a command body, `approve by <word>` with `optional`, `identifier`, `generated
 | `reads Account as source by sourceId` | Aliased read. Every read of the same view needs an alias once there are two. The alias starts with a lowercase letter or an underscore; otherwise the line is refused with `PLAY0175`. |
 | `reads ResourceMonth as totals` followed by an indented `by` block of `part = source` lines | Composite key: every key part mapped once from a required scalar command property. |
 
-Refer to the state as `<alias>.<property>` or, for an unaliased read, `<ReadModel>.<property>`, in `require` conditions and in production mappings. A `produces when` condition cannot use it; it tests only command properties, literals, enum members and clock operands. The Cratis target refuses an enum operand there (`STAGE-ESM-006`, with a message about destinations and mappings) but accepts one in `require`. When each member records a different fact, use a command per outcome, such as `CloseDealAsWon` and `CloseDealAsLost`.
+Refer to the state as `<alias>.<property>` or, for an unaliased read, `<ReadModel>.<property>`, in `require` conditions and in production mappings. A `produces when` condition cannot use it; it tests only command properties (also [whether an optional one was supplied](#record-a-fact-only-when-an-optional-input-was-supplied)), literals, enum members and clock operands. The Cratis target refuses an enum operand there (`STAGE-ESM-006`, with a message about destinations and mappings) but accepts one in `require`. When each member records a different fact, use a command per outcome, such as `CloseDealAsWon` and `CloseDealAsLost`.
 
 Declare the application-root `command reads protected` preamble whenever a command decides from a read. With it, the decision is guarded against the view changing between the read and the append, a missing instance rejects with `<ReadModel> does not exist.`, and read paths may feed event mappings. Without it, a read-fed decision is authoring intent only and executable binding refuses it.
 
@@ -154,7 +154,7 @@ validate
 
 - Comparisons: `==`, `!=`, `>`, `>=`, `<`, `<=`, `contains`, `starts with`.
 - Combine with `and`, `or` and parentheses; `and` binds tighter than `or`.
-- Operands: properties, literals, enum members and clock operands. A read path (`<alias>.<property>`) is admitted in two places only:
+- Operands: required properties, literals, enum members and clock operands. An optional property is admitted only in the `null` test of `produces when` [below](#record-a-fact-only-when-an-optional-input-was-supplied). A read path (`<alias>.<property>`) is admitted in two places only:
   - A command `require` under `command reads protected`, on either side of a comparison of numbers, text, enum members or booleans, or of `==`/`!=` between required scalar Uuid values (two concepts must be the same concept; a bare `Uuid` matches any Uuid concept). A `Date` or `DateTime` read path is refused, also against a clock operand; compare dates through command properties.
   - A policy `require` through the policy's own `reads`, on the left only, compared with a constant or an enum member. `$identity.id` and `$identity.userName` (ESM v87) are admitted only on the right of `==` or `!=`, against a required text property that is not an enum.
 
@@ -213,6 +213,26 @@ produces when until > today + 180 days
 produces event PermitExtended
   until Date = until
 ```
+
+### Record a fact only when an optional input was supplied
+
+From ESM v88 (the target must admit v88), `produces when` can compare an optional command property with `null`. Use it instead of making the input required or inventing an empty value:
+
+```play excerpt
+command CheckOutAsset
+  assetId String identifier
+  note    String optional
+  produces when note != null
+    NoteRecorded
+      for assetId
+      note = note
+```
+
+- `note != null` holds when the caller supplied the value, `note == null` when they left it out. `""` and an empty list count as supplied.
+- The left side is a direct optional property of the command, of any type. A required property, a nested path and `require` are refused (`PLAY0268`).
+- Under `note != null`, a direct mapping in that production may fill a required event property. `and` keeps that; `or` and `== null` do not, and the mapping reports `PLAY0273`.
+- The value itself still cannot be compared: `note != null and note == "x"` is refused.
+- Specify both outcomes: one specification that supplies the input, and one that leaves its line out.
 
 Lines inside a production:
 
