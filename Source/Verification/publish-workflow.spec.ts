@@ -210,7 +210,7 @@ test('should queue runs per ref and trigger on no external event', () => {
 
 test('should pin the release action that rejects a version claimed by another commit', () => {
     const action = release.steps.find((step: { id?: string }) => step.id === 'release');
-    assert.equal(action.uses, 'cratis/release-action@31a6d28d6aa36d46970cb29f0d0260b360e81a69');
+    assert.equal(action.uses, 'cratis/release-action@38e46958d240fc02304ba33120fbddd3b520b13b');
     assert.equal(release.outputs.publish, '${{ steps.release.outputs.should-publish }}');
     assert.equal(release.outputs.version, '${{ steps.release.outputs.version }}');
     assert.equal(release.outputs.prerelease, '${{ steps.release.outputs.prerelease }}');
