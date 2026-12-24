@@ -3,11 +3,12 @@
 `Cratis.Screenplay.Conformance` is a source-only test-support package. The round trip lives in the
 renderer repository, in a specification project that is never packed and that references the source
 adapter's published package with `PrivateAssets`. Adapter repositories do not host it. The package
-compiles into the test project (C# 12+, .NET 10+) and adds no runtime assembly. Use the renderer's Screenplay version and add `-preview` only when that version has
-no prerelease suffix: `X.Y.Z` becomes `X.Y.Z-preview`, while an already suffixed version is used as is.
+compiles into the test project (C# 12+, .NET 10+) and adds no runtime assembly. Use the same version
+as the renderer's Screenplay packages. The packaged sources are marked as generated code, so a project
+that treats analyzer warnings as errors needs no extra build configuration for them.
 
 ```xml
-<PackageReference Include="Cratis.Screenplay.Conformance" Version="X.Y.Z-preview" PrivateAssets="all" />
+<PackageReference Include="Cratis.Screenplay.Conformance" Version="X.Y.Z" PrivateAssets="all" />
 ```
 
 The test owns the ledger file, the round trips and the eligible fixture set; the package only

@@ -35,6 +35,7 @@ Identify a diagnostic's subject from its code and `arguments`, never from the me
 | `PLAY0835`, `PLAY0836`, `PLAY0837` | Give the machine exactly one initial state. Trace reachability and missing outgoing transitions; label a state final only if that is the owner's intended end. |
 | `PLAY0838`, `PLAY0842` | A final state cannot transition again. Two unguarded transitions on the same event compete; clarify the choice rather than swapping their order. |
 | `PLAY0844`, `PLAY0845` | A workflow needs a trigger and a path from a trigger to each intended node. A node's name alone does not start it. |
+| `PLAY1275` | A state starts a workflow that has no trigger for that start. Add `trigger when <StateMachine> enters <State>` for the same machine and state, or a `manual` trigger. If neither fits the owner's intent, remove the `start`. |
 | `PLAY0848`, `PLAY0849` | Connect both decision outcomes. A wait without expiry can last forever; model that intentionally or agree a deadline and its consequence. |
 | `PLAY0852` | Correct the IANA zone on the app, command or fixture. Do not replace an invalid business zone with UTC just to pass the test. |
 | `PLAY0859`, `PLAY0860` | A passive model is for command reads, not query or screen consumers. Find the decision that needs it, or use an active read model for a real read surface. |
