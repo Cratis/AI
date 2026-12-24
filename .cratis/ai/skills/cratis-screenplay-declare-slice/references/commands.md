@@ -156,7 +156,7 @@ validate
 - Combine with `and`, `or` and parentheses; `and` binds tighter than `or`.
 - Operands: properties, literals, enum members and clock operands. A read path (`<alias>.<property>`) is admitted in two places only:
   - A command `require` under `command reads protected`, on either side of a comparison of numbers, text, enum members or booleans, or of `==`/`!=` between required scalar Uuid values (two concepts must be the same concept; a bare `Uuid` matches any Uuid concept). A `Date` or `DateTime` read path is refused, also against a clock operand; compare dates through command properties.
-  - A policy `require` through the policy's own `reads`, on the left only, compared with a constant or an enum member. `$identity.id` is admitted only on the right of `==` or `!=`, against a required text property that is not an enum.
+  - A policy `require` through the policy's own `reads`, on the left only, compared with a constant or an enum member. `$identity.id` and `$identity.userName` (ESM v87) are admitted only on the right of `==` or `!=`, against a required text property that is not an enum.
 
   A read path in `produces when` or a reaction `where` does not bind. `$env.<Name>` is also accepted, but a condition that uses it is authoring intent only and is refused at executable binding.
 
