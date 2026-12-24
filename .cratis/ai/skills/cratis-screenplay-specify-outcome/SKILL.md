@@ -187,7 +187,7 @@ Write these inside the `statemachine` or `workflow`. The full process semantics 
 
 ### Values
 
-- `<property> = <value>`: a concrete literal, object or list; expressions are not executable values. `null` is valid only for an optional read-model property (`PLAY0353`); a command or event value never takes `null`, because an optional fact is a separate event (`PLAY0350`). To specify an omitted optional input, leave its line out.
+- `<property> = <value>`: a concrete literal, object or list, never an expression. `null` is only for an optional read-model property (`PLAY0353`); command and event values never take `null` (`PLAY0350`): omit an optional input; an optional fact is a separate event.
 - Structured values: write the property name on its own line, with the object's members indented beneath it. A list element is `item <value>`, or a bare `item` with an indented block. `<property> none` is an empty list, `<property> empty` an object without members, and a member named `item` is written `@item`. Screenplay has no JSON values (`PLAY0833`). Lists compare in order.
 
 ### Running

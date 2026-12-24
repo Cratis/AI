@@ -216,7 +216,7 @@ produces event PermitExtended
 
 ### Record a fact only when an optional input was supplied
 
-From ESM v88 (Screenplay 7.53.0; the target must admit v88), `produces when` can compare an optional command property with `null`. Use it instead of making the input required or inventing an empty value:
+From ESM v88 (the target must admit v88), `produces when` can compare an optional command property with `null`. Use it instead of making the input required or inventing an empty value:
 
 ```play excerpt
 command CheckOutAsset
