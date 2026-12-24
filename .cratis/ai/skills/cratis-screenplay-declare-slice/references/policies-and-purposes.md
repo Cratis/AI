@@ -88,7 +88,7 @@ policy Anyone
 | `PLAY0804` | `anonymous` is combined with another condition in `require`. |
 | `PLAY0805` | `not anonymous`. Write `require authenticated`. |
 | `PLAY0806` | An `authorize` line names an anonymous policy together with another policy. |
-| `PLAY0807` | A command or query has an anonymous gate and another gate on itself, its feature or its module. |
+| `PLAY0807` | A command or query (graph queries included) has an anonymous gate and another gate on itself, its feature or its module. |
 
 A host-wide sign-in requirement can still stop a caller before a public operation is reached; check the host's authentication settings too.
 
