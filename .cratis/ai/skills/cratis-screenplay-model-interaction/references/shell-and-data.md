@@ -285,7 +285,7 @@ A free screen is declared outside any slice and states its needs (`data <Shape>[
 
 | Written | What Stage does | Write instead |
 | --- | --- | --- |
-| A `screen template` that fits, or a screen that fills, a slot the `arrangement` of its layout or template never places | The content is not shown; in the shell the screen is blank. The compiler warns with `PLAY1274` | Fit a slot the arrangement places, usually `main` |
+| A `screen template` that fits, or a screen that fills, a slot the `arrangement` of its layout or template never places | The content is not shown; in the shell the screen is blank. The compiler warns with `PLAY1274`; an older compiler gives no warning | Fit a slot the arrangement places, usually `main` |
 | `title`, `description` or `outlet … extends` beside `template` in a screen | The Cratis target refuses to plan (`CLI-RENDER-027`) | Drop the title; put the outlet refinement on the feature |
 | An outlet `filter` that sets an enumeration parameter | A free-text box, not a choice. Partly typed values are refused | Tell the user the values, or offer one screen per value with a fixed filter |
 | A `summary` field that names a child collection | Raw JSON | A read model with one row per entry, in a `table` over a list query. The query declares no order |
