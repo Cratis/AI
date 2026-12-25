@@ -17,6 +17,7 @@
 - Performer
 - Row status tones
 - Fixed clock filters
+- Days between two dates (preview)
 - Query calendars
 
 Names in the examples are illustrative.
@@ -239,6 +240,20 @@ query ListDue => observable DueRow[]
 - Operators are `==`, `!=`, `<`, `<=`, `>` and `>=`, combined with `and`, `or` and parentheses. A missing or null field never matches except `field == null`.
 - No value offsets (`now - graceDays days`), no arithmetic and no `date of` here. A runtime without support must refuse the form; do not fake it with a browser filter.
 - In a specification, pin `given clock` and `given time zone` and assert the surviving rows in the `result` block.
+
+## Days between two dates (preview)
+
+`compute <field> = days from <date> to <date>` declares the whole calendar days from the first date to the second, as an `Int` worked out when the query is answered.
+
+```play excerpt
+query OverdueLoans => observable OutstandingLoan[]
+  compute daysLate = days from dueDate to today
+```
+
+- It is an authoring preview: the model compiles, but execution and export refuse it with `PLAY0268`. In a model that must run, use a filter (`dueDate < today - 7 days`) or a `tone` instead.
+- Each date is `today` or a scalar `Date` field of the read model, and at least one is a field. `DateTime` fields and offsets are refused (`PLAY1268`). The result is empty when either date is.
+- It works on declarative collection queries and keyed `optional` queries. Show it in a table column or summary field; `filter`, `tone`, another `compute` and `item.` actions cannot read it.
+- Never store the number in a read model: it is wrong the next day.
 
 ## Query calendars
 
