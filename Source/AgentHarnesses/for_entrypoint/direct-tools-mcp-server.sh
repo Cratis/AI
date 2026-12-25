@@ -44,6 +44,8 @@ check() { if eval "$2"; then echo "  PASS: $1"; else echo "  FAIL: $1" >&2; FAIL
 
 claude_block=$(awk '/^run_claude_code\(\)/ { fn=1 } fn && /prepare_mcp_credentials \|\|/ { inside=1 } inside && /^    PIPE=/ { exit } inside { print }' "$ENTRYPOINT")
 copilot_block=$(awk '/^run_copilot\(\)/ { fn=1 } fn && /prepare_mcp_credentials \|\|/ { inside=1 } inside && /^    COPILOT_MCP_ARGS=\(/ { exit } inside { print }' "$ENTRYPOINT")
+pi_block=$(awk '/^run_pi\(\)/ { fn=1 } fn && /^    PI_TOOLS=/ { inside=1 } inside && /^    if \[\[ "\$\{DIRECT_RUN_MODE:-\}" == bundle-diff \]\]; then/ { exit } inside { print }' "$ENTRYPOINT")
+[[ -n "$pi_block" ]] || { echo 'FAIL: Pi MCP configuration block not found' >&2; exit 1; }
 [[ -n "$claude_block" && -n "$copilot_block" ]] || { echo 'FAIL: MCP configuration blocks not found' >&2; exit 1; }
 
 # Synthetic value only; the canary must never leave the private credential file.
@@ -69,6 +71,17 @@ check 'the credential file is private on tmpfs' \
     '[[ "$claude_credentials" == "$WORK/tmpfs/"* && "$("$REAL_STAT" -c %a "$claude_credentials/direct-tools.json" 2>/dev/null || "$REAL_STAT" -f %Lp "$claude_credentials/direct-tools.json")" == 600 ]]'
 check 'no client configuration contains the token' '! grep -rq fixture-direct-tools-canary "$WORK/observations"'
 
+echo '=== Pi gets direct_tools alone, through the credential bridge, with only its tools declared ==='
+eval "$pi_block"
+cp "$HOME/.pi/agent/mcp.json" "$WORK/observations/pi.json"
+check 'Pi has direct_tools as its only server, run through the bridge on the private credential file' \
+    'jq -e --arg bridge "$BRIDGE" --arg file "$MCP_CREDENTIAL_DIR/direct-tools.json" ".mcpServers | keys == [\"direct_tools\"] and .direct_tools.command == \"node\" and .direct_tools.args == [\$bridge, \$file] and .direct_tools.exposure == \"direct\"" "$WORK/observations/pi.json" > /dev/null'
+check 'Pi allow-lists the built-in tools and only the direct_tools server' '[[ "$PI_TOOLS" == "read,bash,edit,write,grep,find,ls,mcp__direct_tools__*" ]]'
+check 'the Pi configuration does not contain the token' '! grep -rq fixture-direct-tools-canary "$WORK/observations"'
+rm -f "$HOME/.pi/agent/mcp.json"
+DIRECT_RUN_MODE=bundle-diff eval "$pi_block"
+check 'Pi in bundle-diff mode gets no MCP server and no MCP tools' '[[ ! -e "$HOME/.pi/agent/mcp.json" && "$PI_TOOLS" == "read,bash,edit,write,grep,find,ls" ]]'
+
 echo '=== Without DIRECT_TOOLS_MCP_URL nothing changes ==='
 unset DIRECT_TOOLS_MCP_URL
 eval "$claude_block"
@@ -76,6 +89,8 @@ check 'Claude Code has no direct_tools server' 'jq -e ".mcpServers | has(\"direc
 check 'no tools credential file is written' '[[ ! -e "$MCP_CREDENTIAL_DIR/direct-tools.json" ]]'
 eval "$copilot_block"
 check 'Copilot has no direct_tools server' 'jq -e ".mcpServers | has(\"direct_tools\") | not" "$COPILOT_MCP_CONFIG" > /dev/null'
+eval "$pi_block"
+check 'Pi has no MCP server and no MCP tools' '[[ ! -e "$HOME/.pi/agent/mcp.json" && "$PI_TOOLS" == "read,bash,edit,write,grep,find,ls" ]]'
 
 echo '=== Startup validation ==='
 check 'an https URL with a callback token is accepted' '( DIRECT_TOOLS_MCP_URL=https://direct.example/mcp validate_direct_tools )'
@@ -90,4 +105,4 @@ if [[ $FAILURES -ne 0 ]]; then
     echo "direct tools MCP server: ${FAILURES} failure(s)" >&2
     exit 1
 fi
-echo 'direct tools MCP server: wired for Claude Code and Copilot without exposing the callback token'
+echo 'direct tools MCP server: wired for Claude Code, Copilot and Pi without exposing the callback token'

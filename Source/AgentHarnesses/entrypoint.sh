@@ -23,10 +23,11 @@
 #                               file on tmpfs - never from the command line, the client
 #                               configuration or the logs. Claude Code gets it in every mode;
 #                               Copilot in every mode except bundle-diff, where it gets no MCP
-#                               servers at all. Pi does not get it: run_pi() allow-lists Pi's
-#                               built-in tools with --tools, which keeps pi-mcp-adapter's `mcp`
-#                               gateway tool out of the session, and exposing that gateway (it can
-#                               also add servers by URL) is a trust-boundary decision of its own.
+#                               servers at all. Pi gets it in every mode except bundle-diff, as the
+#                               only server in ~/.pi/agent/mcp.json, through the reviewed
+#                               pi-mcp-adapter; --tools names just `mcp__direct_tools__*` among the
+#                               MCP tools, so the adapter's `mcp` gateway (it can also add servers
+#                               by URL) stays out of the session.
 #                               Requires DIRECT_CALLBACK_TOKEN; anything but an http(s) URL fails.
 #   DIRECT_STRUCTURED_RESULT_FILE - exported by bundle-diff as /tmp/agent-result.json, outside the tree;
 #                               the agent may write {outcome, gaps, summary, selfChecks} there.
@@ -2159,25 +2160,11 @@ run_claude_code() {
 #      nonzero process exit or a distinct failure event. So success/failure here is read from that
 #      field, not from the Pi process's own exit code or from reaching agent_settled at all.
 #
-# Pi has no MCP mechanism of any kind in 0.84.x (verified: no flag, no settings key, nothing in its
-# own bundled code or documentation) - report_progress does not carry over to this path. A real gap,
-# left as one rather than faked with a bogus tool.
-#
-# pi-mcp-adapter (npm) is the closest thing to a fix - an extension that lets Pi speak MCP through a
-# proxy tool - but it cannot be wired in here. --no-extensions below is not scoped to project-local
-# extensions the way --no-approve is: the installed 0.84.3 CLI's own resource loader
-# (dist/core/resource-loader.js in @earendil-works/pi-coding-agent) resolves `noExtensions` to
-# `extensionPaths = cliEnabledExtensions` - dropping every discovered path (global
-# ~/.pi/agent/extensions/, project .pi/extensions/, *and* packages installed via `pi install`, which
-# resolve through the same settings-driven package manager) and keeping only paths passed explicitly
-# via -e/--extension on the same invocation. A globally `pi install`-ed pi-mcp-adapter would therefore
-# never load under the current invocation - confirmed by reading that source, not guessed - so it is
-# not installed here. The only way to load it anyway would be an explicit `-e npm:pi-mcp-adapter@<pinned>`
-# flag alongside --no-extensions, which is a deliberate exception to the untrusted-repo trust boundary
-# --no-extensions exists for and needs a human call, not an agent's - left as a follow-up rather than
-# guessed into place. --no-extensions itself stays regardless: it is still what keeps a cloned
-# repository's own .pi/extensions and .mcp.json/.pi/mcp.json from running with the CLI's full,
-# unsandboxed permissions.
+# Pi 0.84.x had no MCP mechanism, so report_progress does not carry over to this path (a real gap, left as one
+# rather than faked with a bogus tool). The work's Direct tools (DIRECT_TOOLS_MCP_URL) do reach Pi, through
+# pi-mcp-adapter: the image bakes it in pinned (pi-extensions/package.json) and run_pi() names it explicitly with
+# --extension next to --no-extensions, so only that reviewed package loads and a checkout's own .pi/extensions
+# still never runs with the CLI's full, unsandboxed permissions.
 
 # Azure OpenAI and a self-hosted OpenAI-compatible gateway both need setup beyond
 # DIRECT_PROVIDER/DIRECT_MODEL alone before pi starts - see the DIRECT_PROVIDER/
@@ -2367,10 +2354,22 @@ run_pi() {
     # discovery; these explicit local package roots are the only reviewed extension code Pi loads.
     # shellcheck source=/dev/null
     source /usr/local/share/direct/pi-extension-allow-list.sh
-    # No direct_tools server here (DIRECT_TOOLS_MCP_URL): --tools below allow-lists the built-in tools,
-    # which keeps pi-mcp-adapter's `mcp` gateway out of the session in every mode. Exposing that
-    # gateway - it can also add servers by URL - is its own trust-boundary decision.
-    # Keep reviewed extensions (including authentication); only the MCP adapter is omitted.
+    # The work's Direct tools (DIRECT_TOOLS_MCP_URL) reach the session as one fixed `direct_tools` server in
+    # ~/.pi/agent/mcp.json, through the same credential bridge Claude Code and Copilot use, with its tools declared
+    # directly. --tools below allow-lists the built-in tools and only that server's tools (`mcp__direct_tools__*`; an
+    # entry starting with mcp__ makes --tools filter MCP tools too), which keeps pi-mcp-adapter's `mcp` gateway - it can
+    # also add servers by URL - and every other server out of the session. A checkout's own .mcp.json or .pi/mcp.json
+    # never runs: --no-approve leaves the project untrusted, and the adapter blocks project-scoped servers then.
+    # Keep reviewed extensions (including authentication); only in bundle-diff mode is the MCP adapter omitted.
+    PI_TOOLS=read,bash,edit,write,grep,find,ls
+    if [[ "${DIRECT_RUN_MODE:-}" != bundle-diff && -n "${DIRECT_TOOLS_MCP_URL:-}" ]]; then
+        prepare_mcp_credentials || fail "Could not prepare MCP credentials"
+        mkdir -p "${HOME}/.pi/agent" || fail "Could not configure Direct tools MCP"
+        jq -n --arg credential_dir "$MCP_CREDENTIAL_DIR" \
+            '{mcpServers: {direct_tools: {command: "node", args: ["/usr/local/lib/direct-progress-mcp/credential-mcp-server.mjs", ($credential_dir + "/direct-tools.json")], exposure: "direct", description: "Cratis Direct tools for this work"}}}' \
+            > "${HOME}/.pi/agent/mcp.json" || fail "Could not configure Direct tools MCP"
+        PI_TOOLS+=,'mcp__direct_tools__*'
+    fi
     if [[ "${DIRECT_RUN_MODE:-}" == bundle-diff ]]; then
         local extensions=() index
         for ((index=0; index<${#PI_EXTENSION_ARGS[@]}; index+=2)); do
@@ -2482,7 +2481,7 @@ run_pi() {
         --no-prompt-templates \
         --no-themes \
         --provider "${DIRECT_PROVIDER:-anthropic}" \
-        --tools read,bash,edit,write,grep,find,ls \
+        --tools "$PI_TOOLS" \
         "${PI_PROFILE_ARGS[@]}" \
         "${PI_MODEL_ARGS[@]}" < "$PIPE" > >(
             while IFS= read -r event; do
