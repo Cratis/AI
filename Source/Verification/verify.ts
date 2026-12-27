@@ -239,7 +239,10 @@ function contentProblems(path: string, content: string, migration = false): stri
 async function skillContentProblems(skill: Skill): Promise<string[]> {
     const problems: string[] = [];
     for (const file of skill.files) {
-        problems.push(...contentProblems(relative(skill.root, file), await readFile(file, 'utf8'), skill.name.startsWith(migrationSkillPrefix)));
+        const content = await readFile(file, 'utf8');
+        problems.push(...contentProblems(relative(skill.root, file), content, skill.name.startsWith(migrationSkillPrefix)));
+        // A consumer's whole-tree `git diff --check` rejects a blank line at the end of a file.
+        if (/\n\s*\n$/.test(content)) problems.push(`${relative(skill.root, file)}: file ends with a blank line.`);
     }
     return problems;
 }
