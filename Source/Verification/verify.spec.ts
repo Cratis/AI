@@ -123,6 +123,8 @@ describe('verify corpus', () => {
         ['a profile target without a skill', files => { files['.cratis/ai/profile-catalog.json'] = catalog({ availableTargets: ['demo-skill', 'gone'] }); }, /targets missing skill 'gone'/],
         ['a skill no profile installs', files => { files['.cratis/ai/skills/other-skill/SKILL.md'] = skill('other-skill'); }, /'other-skill' is not reachable from any profile/],
         ['a manifest that omits a catalog profile', files => { files['.cratis/ai/manifest.json'] = JSON.stringify({ profiles: [] }); }, /manifest\.profiles is missing catalog profile/],
+        ['a corpus skill in the prefix reserved for a repository\'s own skills', files => { files['.cratis/ai/skills/project-demo/SKILL.md'] = skill('project-demo'); files['.cratis/ai/profile-catalog.json'] = catalog({ availableTargets: ['demo-skill', 'project-demo'] }); }, /uses the 'project-' prefix, which is reserved/],
+        ['a corpus rule in the name space the CLI reserves for a repository\'s own rules', files => { files['.cratis/ai/rules/project-notes.md'] = '---\naudience: public\n---\n\nNotes.\n'; }, /starts with 'project', which the CLI reserves/],
         ['a skill named differently from its directory', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('other-name'); }, /name must match its directory/],
         ['a description without an invocation condition', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', 'Adds a demo.'); }, /must start with 'Use when' or 'Use before'/],
         ['a broken relative link', files => { files['.cratis/ai/skills/demo-skill/SKILL.md'] = skill('demo-skill', undefined, 'See [next](../gone/SKILL.md).'); }, /links to '\.\.\/gone\/SKILL\.md', which does not exist/],

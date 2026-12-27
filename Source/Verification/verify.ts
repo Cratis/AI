@@ -119,6 +119,8 @@ function agentProblems(profiles: CatalogProfile[], agents: string[]): string[] {
 
 const migrationPrefix = 'cratis/migrate/';
 const migrationSkillPrefix = 'cratis-migrate-';
+/** Reserved for skills a consuming repository adds itself; the write guard leaves `skills/project-*` writable. */
+const projectSkillPrefix = 'project-';
 const migrationId = /^cratis\/migrate\/([a-z][a-z0-9]*(?:-[a-z][a-z0-9]*)*)-(\d+)-to-(\d+)$/;
 
 function migrationIdentityProblems(profile: CatalogProfile): string[] {
@@ -191,6 +193,7 @@ function linkProblems(document: Document): string[] {
 
 function skillIdentityProblems(skill: Skill): string[] {
     const problems: string[] = [];
+    if (skill.name.startsWith(projectSkillPrefix)) problems.push(`${skill.shown} skill name uses the '${projectSkillPrefix}' prefix, which is reserved for a consuming repository's own skills; the install guard leaves such a folder writable.`);
     if (!new RegExp(`^name:\\s*["']?${skill.name}["']?\\s*$`, 'm').test(skill.content)) problems.push(`${skill.shown} name must match its directory.`);
     const description = descriptionOf(skill);
     if (description !== undefined && !/^Use (?:when|before)\s+\S/.test(description)) problems.push(`${skill.shown} description must start with 'Use when' or 'Use before' and an invocation condition.`);
@@ -347,8 +350,10 @@ async function ruleProblems(corpus: Corpus, selections: ProfileSelections): Prom
         const line = rule.content.split(/\r?\n/).findIndex(text => cratisVersion.test(text));
         return line === -1 ? [] : [`${rule.path}:${line + 1}: rule contains a Cratis package version.`];
     });
+    // The CLI treats every installed path that starts with rules/project as the repository's own, and refuses an install that ships one.
+    const reserved = names.filter(name => name.toLowerCase().startsWith('project')).map(name => `${corpusDirectory}/rules/${name} starts with 'project', which the CLI reserves for a repository's own rules and refuses to install.`);
     return [
-        ...missing, ...versions, ...danglingSkillReferences(rules, corpus.skills),
+        ...missing, ...versions, ...reserved, ...danglingSkillReferences(rules, corpus.skills),
         ...ruleAudienceProblems(rules, selections.profiles, new Set(selections.publicProfileIds)),
     ];
 }

@@ -33,4 +33,4 @@ A profile named directly is selected even if its language filter does not match.
 - A stale screen or missing result, with the failing boundary unknown: [diagnose a slice](skills/cratis-platform-diagnose-slice/SKILL.md).
 - A change to a Cratis library or tool: [contribute a change](skills/cratis-platform-contribute-change/SKILL.md).
 
-An installed copy of this directory is managed content. Change it through `cratis ai update`, not by editing the copy.
+An installed copy of this directory is managed content. Change it through `cratis ai update`, not by editing the copy. A repository's own additions live in `rules/project.md`, `rules/project/` and `skills/project-*/`, which the write guard leaves to the repository and no corpus file uses; the `repository-ai-corpus` rule says how to add them.

@@ -517,7 +517,11 @@ first. Non-empty `.ai-work/` directories, even when tracked, are additionally ke
   another spelling such as `NODE_MODULES` can be refused
 - The installed `.cratis/ai/**` corpus, including when its manifest is missing or unreadable.
   Project-owned files inside it stay writable: `.cratis/ai/rules/project.md`,
-  `.cratis/ai/rules/project/**` and `.cratis/ai/quality-gates.project.json`.
+  `.cratis/ai/rules/project/**`, `.cratis/ai/skills/project-*` (a repository's own skills; the corpus
+  verification rejects a corpus skill with that prefix, so an update never ships a colliding path) and
+  `.cratis/ai/quality-gates.project.json`. A path elsewhere in the tree, such as an installed skill, a
+  rule outside `rules/project*`, an agent or a hook, stays protected, also when reached through `..` or
+  a symlink.
   Adapter paths in `.claude/**` and `.pi/**` are protected according to the manifest's
   `Integrations` entries. Both addressed paths and symlink destinations are checked, including
   the Claude settings link to the hook template. Without an installation manifest, authored
@@ -911,9 +915,13 @@ a live store and says a request to diagnose does not authorize a mutation; this 
 - **Allowlist, failing closed.** Every command below `cratis chronicle` is checked against the
   read-only allowlist in `scripts/cratis-store-mutations.json`. A known mutation (replay,
   retry-partition, clear-quarantine, jobs stop/resume, recommendations perform/ignore, users,
-  applications and subscriptions add/remove, plus login, logout, report-error and the interactive
-  workbench) is blocked with what it changes; a command on neither list — including one a newer CLI
-  adds — is blocked as unknown. `-h`/`--help` and `-v`/`--version` are always allowed.
+  applications and subscriptions add/remove, observers fast-forward, constraints reindex, plus logout,
+  report-error and the interactive workbench) is blocked with what it changes; a command on neither
+  list — including one a newer CLI adds — is blocked as unknown. `login` is allowed: it only caches a
+  token on this machine, and every read against a secured server needs it. `-h`/`--help` and
+  `-v`/`--version` are always allowed. Value options may carry their value attached (`-ojson`,
+  `-eStore`, `--output=json`); an option the guard does not know, placed before the command name, is
+  refused with a message that says so, because it cannot tell whether that option takes a value.
 - **Where it looks.** Every `cratis` in command position: at the start, after `;` `&&` `||` `|`
   `&`, inside `$( )`, backticks and `( )`, behind environment assignments
   (`CHRONICLE_CONNECTION_STRING=… cratis …`), keywords (`if`, `then`, `do`, …) and wrappers (`rtk
