@@ -5,4 +5,3 @@
 - **Tenant selection**: use the `:header` resolver in `:tenancy` and keep `x-cratis-tenant-id` as its header. Check membership separately from selection.
 - **Fixtures**: implement `Cratis.Arc.Identity.UsersProvider` and `Cratis.Arc.Identity.TenantsProvider` in the development OTP application. Arc discovers the providers there. Return fixture users and tenants; use Settings to add any fixture missing from the response.
 - **Availability**: configure `:availability` with the application's definition and sources. `GET /.cratis/availability/model` is served whenever availability is configured, under the `:introspection` setting. Lens sends overrides with each request in `x-cratis-availability-overrides`; the host accepts them as sent only on a development host (`:development_host`, default `false`; set `true` in `config/dev.exs` only on an isolated local host; `:auto` is rejected). Elsewhere they apply only inside a rehearsal that declares `overrides:`.
-

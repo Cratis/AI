@@ -88,4 +88,3 @@ if (!await delegation.IsAllowed(request, cancellationToken)) return Refuse();
 ```
 
 `IDelegationAuthority.IsAllowed(DelegationRequest, CancellationToken)` is the application's grant check; Arc ships no grant store. Take the capability, resource and environment from application policy, never from the request. The boundary answers `false` unless the caller is a `DelegatedActor` with a person, actor and grant, the resource and environment equal the caller's, and the one authority allows it. An authority that throws counts as a refusal. Nothing calls the boundary automatically.
-
