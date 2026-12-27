@@ -481,8 +481,11 @@ agent_control_in_root() {
         return 1
     fi
     if [ -f "$policy_root/.cratis/ai.manifest.json" ] || [ -d "$policy_root/.cratis/ai" ]; then
-        # Project-owned files live inside the managed tree but belong to the repository, not the corpus.
-        if control_match "$target_rel" '.cratis/ai/*' && ! names_match "$target_rel" '.cratis/ai/rules/project.md' '.cratis/ai/rules/project/*' '.cratis/ai/quality-gates.project.json'; then return 0; fi
+        # Project-owned files live inside the managed tree but belong to the repository, not the corpus:
+        # rules under rules/project*, skills in a skills/project-* folder and the project gate overrides.
+        # `project-` is reserved for them (the corpus verification rejects a corpus skill with that prefix), so
+        # an install or update never ships a path that collides with one. Everything else stays protected.
+        if control_match "$target_rel" '.cratis/ai/*' && ! names_match "$target_rel" '.cratis/ai/rules/project.md' '.cratis/ai/rules/project/*' '.cratis/ai/skills/project-*' '.cratis/ai/quality-gates.project.json'; then return 0; fi
         if [ -f "$policy_root/.cratis/ai.manifest.json" ] && control_match "$target_rel" '.claude/*' '.pi/*'; then
             # Integration paths, not corpus Files, establish adapter ownership.
             managed="$(jq -r '

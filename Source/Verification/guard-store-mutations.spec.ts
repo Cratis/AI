@@ -64,7 +64,10 @@ test('the store-mutation guard refuses chronicle mutations and allows read-only 
         [ALLOW, 'cratis chronicle observers remove --help'],
         [ALLOW, 'cratis chronicle observers clear-partition-quarantine --help'],
         [BLOCK, 'cratis chronicle report-error'],
-        [BLOCK, 'cratis chronicle login user'],
+        [ALLOW, 'cratis chronicle login user'],
+        [ALLOW, 'cratis chronicle check-release --release release.json -o json'],
+        [BLOCK, 'cratis chronicle observers fast-forward my-obs --yes'],
+        [BLOCK, 'cratis chronicle constraints reindex --event-sequence log --yes'],
         [BLOCK, 'cratis chronicle logout'],
         [BLOCK, 'cratis chronicle jobs stop 1 -y'],
         [BLOCK, 'cratis chronicle recommendations perform r1'],
@@ -77,6 +80,21 @@ test('the store-mutation guard refuses chronicle mutations and allows read-only 
         [BLOCK, 'cratis chronicle workbench'],
         [BLOCK, 'cratis chronicle Observers Replay x'],
     ]);
+});
+
+test('value options may carry their value attached, and an unknown option before the command says so', () => {
+    assertVerdicts([
+        [ALLOW, 'cratis chronicle -ojson observers list'],
+        [ALLOW, 'cratis chronicle -eDirect -nDefault events get 1'],
+        [ALLOW, 'cratis chronicle --output=json --environment=prod observers list'],
+        [ALLOW, 'cratis chronicle --environment prod observers list'],
+        [BLOCK, 'cratis chronicle -ojson observers replay x --yes'],
+        [BLOCK, 'cratis chronicle -eDirect observers replay x --yes'],
+        [BLOCK, 'cratis chronicle --not-an-option observers list'],
+    ]);
+    const stray = runGuard('cratis chronicle --not-an-option observers list');
+    assert.match(stray.stderr, /an option the guard does not know sits before the command/);
+    assert.doesNotMatch(stray.stderr, /not on the read-only allowlist/);
 });
 
 test('the store-mutation guard names new CLI mutations and distinguishes nested closed-stream inspection', () => {
@@ -266,11 +284,10 @@ test('the command lists match the chronicle commands of the CLI they were verifi
         t.skip('the cratis CLI is not installed, so the lists cannot be compared with its catalog');
         return;
     }
-    const installed = `cratis ${version.stdout.trim()}`;
-    if (installed !== lists.verifiedAgainst) {
-        t.skip(`installed ${installed} differs from verifiedAgainst ${lists.verifiedAgainst}; reclassify against it and update verifiedAgainst`);
-        return;
-    }
+    // `cratis --version` prints "<semver> (Screenplay <semver>)"; only the CLI's own version is recorded.
+    const installed = `cratis ${version.stdout.trim().split(/\s+/)[0]}`;
+    // A different version is a failure, not a skip: a skipped comparison is how the lists went stale unnoticed.
+    assert.equal(installed, lists.verifiedAgainst, `the installed CLI differs from verifiedAgainst; reclassify every new or changed chronicle command from its catalog and update verifiedAgainst`);
     const catalog = spawnSync('cratis', ['llm-context'], { encoding: 'utf8', timeout: 60000, maxBuffer: 16 * 1024 * 1024 });
     assert.equal(catalog.status, 0, catalog.stderr);
     interface Node { name: string; effect?: string; requiresConfirmation?: boolean; commands?: Node[]; subGroups?: Node[] }
@@ -291,6 +308,9 @@ test('the command lists match the chronicle commands of the CLI they were verifi
             if (path === 'report-error') {
                 assert.equal(command.effect, 'read-only', 'browser-opening report-error is a deliberate stricter guard exception');
                 assert.ok(lists.mutating.some(entry => entry.command === path));
+            } else if (path === 'login') {
+                assert.equal(command.effect, 'local', 'login only caches a token on this machine, a deliberate looser guard exception');
+                assert.ok(lists.readOnly.some(entry => entry.command === path));
             } else {
                 assert.equal(lists.readOnly.some(entry => entry.command === path), command.effect === 'read-only', `${path} classification must match the catalog effect`);
             }

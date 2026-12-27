@@ -983,10 +983,13 @@ test('project-owned corpus files stay writable while the managed tree stays prot
         mkdirSync(join(consumer.root, '.cratis', 'ai', 'rules', 'project'), { recursive: true });
         writeFileSync(join(consumer.root, '.cratis', 'ai.manifest.json'), '{}');
         const verdict = (name: string) => runGuard({ cwd: consumer.root, tool_input: { file_path: join(consumer.root, name), content: 'x' } }, consumer.root).verdict;
-        for (const name of ['.cratis/ai/rules/project.md', '.cratis/ai/rules/project/commands.md', '.cratis/ai/rules/project/deep/more.md', '.cratis/ai/quality-gates.project.json']) {
+        for (const name of ['.cratis/ai/rules/project.md', '.cratis/ai/rules/project/commands.md', '.cratis/ai/rules/project/deep/more.md', '.cratis/ai/quality-gates.project.json',
+            '.cratis/ai/skills/project-release/SKILL.md', '.cratis/ai/skills/project-release/references/steps.md', '.cratis/ai/skills/project-release']) {
             assert.equal(verdict(name), ALLOW, name);
         }
-        for (const name of ['.cratis/ai/rules/general.md', '.cratis/ai/rules/project-like.md', '.cratis/ai/skills/x/SKILL.md', '.cratis/ai/rules/project/../general.md', '.cratis/ai.json', '.cratis/ai.manifest.json']) {
+        for (const name of ['.cratis/ai/rules/general.md', '.cratis/ai/rules/project-like.md', '.cratis/ai/skills/x/SKILL.md', '.cratis/ai/rules/project/../general.md', '.cratis/ai.json', '.cratis/ai.manifest.json',
+            '.cratis/ai/skills/cratis-chronicle-cli-operations/SKILL.md', '.cratis/ai/skills/project-release/../cratis-chronicle-cli-operations/SKILL.md',
+            '.cratis/ai/skills/projects/SKILL.md', '.cratis/ai/agents/project-reviewer.md', '.cratis/ai/hooks/scripts/cratis-guard-writes.sh']) {
             assert.equal(verdict(name), BLOCK, name);
         }
     } finally { consumer.dispose(); }
