@@ -972,7 +972,8 @@ The verifier needs a committed tree. It runs the [quality gates](#project-specif
 everything changed since the merge base with the default branch, and records a receipt in the Git directory
 for that tree. Any content change invalidates it; an unchanged tree keeps it. It records nothing when a gate
 fails, when the only gates for a file could not run, when changed source has no gate, or when a gate leaves
-changes behind. `--base` can widen what is checked, never narrow it. A `timeoutSeconds` below one hour is raised
+changes behind. A build that only updates the time stamp of generated Arc proxies leaves nothing behind.
+`--base` can widen what is checked, never narrow it. A `timeoutSeconds` below one hour is raised
 to one hour here, because it exists to keep turn ends short.
 
 Source in a compiled or application language needs a gate of its own. JavaScript, shell scripts, markup, styles,
