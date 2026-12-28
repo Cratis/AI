@@ -24,7 +24,9 @@ Normalization does not refresh an expired token, increase account quota, or guar
 ## Signing in with Claude
 
 Instead of pasting a token from `claude setup-token`, an Anthropic provider can be signed in to a
-Claude subscription. The provider may be added with a blank API key for this.
+Claude subscription. Add the provider with `AddClaudeSubscriptionProvider`, which takes a name and
+concurrency limit and records `ClaudeSubscriptionProviderAdded`; it carries no key, and
+`AddAnthropicProvider` requires one.
 
 1. `StartClaudeSubscriptionSignIn(provider)` answers a `ClaudeSubscriptionSignInOffer`: the claude.ai
    address to sign in at and when the offer expires (15 minutes). It records
