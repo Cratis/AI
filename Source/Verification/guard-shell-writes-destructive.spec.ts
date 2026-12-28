@@ -265,6 +265,9 @@ test('destructive operands protect controls without executing any command (direc
     const savedHome = process.env.HOME;
     process.env.CRATIS_HOOKS_ALLOW_PROTECTED_WRITES = '0';
     process.env.HOME = tmpdir();
+    // Rows that open a pull request are about their operands here; the delivery guard has its own specs.
+    const savedDelivery = process.env.CRATIS_HOOKS_ALLOW_UNVERIFIED_PR;
+    process.env.CRATIS_HOOKS_ALLOW_UNVERIFIED_PR = '1';
     const handlers = new Map<string, (event: unknown, ctx: unknown) => unknown>();
     registerCratisHooks({ on: (name: string, handler: (event: unknown, ctx: unknown) => unknown) => handlers.set(name, handler), registerTool: () => {} } as unknown as ExtensionAPI);
     const call = handlers.get('tool_call');
@@ -301,6 +304,7 @@ test('destructive operands protect controls without executing any command (direc
     } finally {
         restoreVariable('HOME', savedHome);
         restoreVariable('CRATIS_HOOKS_ALLOW_PROTECTED_WRITES', saved);
+        restoreVariable('CRATIS_HOOKS_ALLOW_UNVERIFIED_PR', savedDelivery);
         rmSync(root, { recursive: true, force: true });
     }
 });

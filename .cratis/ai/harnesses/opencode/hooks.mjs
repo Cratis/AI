@@ -5,7 +5,7 @@ import { statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { patchTargets, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
+import { opensPullRequest, patchTargets, runDeliveryGuard, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
 const guardOptions = { scriptsDirectory: scripts, executable: 'bash', timeoutMs: 10_000, totalBudgetMs: 20_000 };
@@ -46,12 +46,35 @@ async function sessionDirectory(sessionID, getSession) {
     return requireDirectory(session?.location?.directory);
 }
 
+const mayDeliver = /push|pulls|pull.?request|\bpr\b/i;
+
+/** A subagent runs in a child session. An unavailable lookup leaves the call to the other delivery checks. */
+async function subagent(sessionID, getSession) {
+    try {
+        return (await getSession({ sessionID }))?.parentID ? { agent_id: sessionID } : {};
+    } catch {
+        return {};
+    }
+}
+
+export { opensPullRequest };
+
+/** Check a tool that opens a pull request, such as one from a GitHub MCP server. */
+export async function opencodePullRequestGuard({ sessionID, tool, args, directory, getSession }) {
+    const { denied, context } = await runDeliveryGuard({
+        hook_event_name: 'PreToolUse', tool_name: tool, tool_input: args, session_id: sessionID || 'opencode',
+        cwd: directory ? requireDirectory(directory) : await sessionDirectory(sessionID, getSession), ...await subagent(sessionID, getSession),
+    }, guardOptions);
+    if (denied !== undefined) throw new Error(denied);
+    return context;
+}
+
 export async function opencodeV2ShellGuard({ sessionID, args, getSession }) {
     const workdir = args?.workdir === undefined || args.workdir === '' ? undefined : localPath(args.workdir);
     const directory = workdir && isAbsolute(workdir)
         ? workdir
         : resolve(await sessionDirectory(sessionID, getSession), workdir ?? '.');
-    return opencodeGuard({ sessionID, args: { command: args?.command }, directory: requireDirectory(directory) });
+    return opencodeGuard({ sessionID, args: { command: args?.command }, directory: requireDirectory(directory), getSession });
 }
 
 export async function opencodeWriteGuard({ sessionID, tool, args, directory, getSession }) {
@@ -85,10 +108,11 @@ function normalizeShellPayload(sessionID, args, directory) {
  * Returns guard warnings, or throws the denial: a rejected `tool.execute.before` hook is what stops the tool.
  * Options are for isolated tests; the plugin uses the managed scripts and deadlines.
  */
-export async function opencodeGuard({ sessionID, args, directory }, options = {}) {
+export async function opencodeGuard({ sessionID, args, directory, getSession }, options = {}) {
     let result;
     try {
         const canonical = normalizeShellPayload(sessionID, args, directory);
+        if (canonical && getSession && mayDeliver.test(canonical.tool_input.command)) Object.assign(canonical, await subagent(sessionID, getSession));
         result = canonical
             ? await runShellGuards(canonical, { ...guardOptions, ...options })
             : { denied: 'Malformed OpenCode shell-tool arguments.' };

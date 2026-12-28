@@ -4,7 +4,7 @@
 import { statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { patchTargets, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
+import { opensPullRequest, patchTargets, runDeliveryGuard, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
 
@@ -14,19 +14,29 @@ function deny(reason) {
     } }, reason };
 }
 
+const isPullRequestTool = name => typeof name === 'string' && name.startsWith('mcp__') && opensPullRequest(name);
+
+function hasReadableInput({ tool_name: tool, tool_input: input }) {
+    if (isPullRequestTool(tool)) return typeof input === 'object' && input !== null;
+    return ['Bash', 'apply_patch'].includes(tool) && typeof input?.command === 'string' && input.command.trim() !== '' && !input.command.includes('\0');
+}
+
+function runGuards(payload, options) {
+    if (payload.tool_name === 'Bash') return runShellGuards(payload, options);
+    return payload.tool_name === 'apply_patch' ? guardPatch(payload, options) : runDeliveryGuard(payload, options);
+}
+
 /** Options are for isolated tests; the native entrypoint always uses the managed scripts and deadline. */
 export async function shellGuard(input, { scriptsDirectory = scripts, executable = 'bash', timeoutMs = 10_000 } = {}) {
     try {
         const payload = JSON.parse(input);
-        if (!payload || payload.hook_event_name !== 'PreToolUse' || !['Bash', 'apply_patch'].includes(payload.tool_name) ||
+        // The matcher selects by name; a selected tool that opens no pull request needs no check.
+        if (payload?.hook_event_name === 'PreToolUse' && /^mcp__/.test(payload.tool_name) && !isPullRequestTool(payload.tool_name)) return { code: 0 };
+        if (!payload || payload.hook_event_name !== 'PreToolUse' ||
             typeof payload.session_id !== 'string' || !payload.session_id.trim() ||
             typeof payload.cwd !== 'string' || !isAbsolute(payload.cwd) || !statSync(payload.cwd).isDirectory() ||
-            typeof payload.tool_input?.command !== 'string' || !payload.tool_input.command.trim() ||
-            payload.tool_input.command.includes('\0')) return deny('Malformed Codex shell-hook payload.');
-        const options = { scriptsDirectory, executable, timeoutMs };
-        const { denied, context } = payload.tool_name === 'Bash'
-            ? await runShellGuards(payload, options)
-            : await guardPatch(payload, options);
+            !hasReadableInput(payload)) return deny('Malformed Codex shell-hook payload.');
+        const { denied, context } = await runGuards(payload, { scriptsDirectory, executable, timeoutMs });
         if (denied !== undefined) return deny(denied);
         return { code: 0, output: context.length ? { hookSpecificOutput: {
             hookEventName: 'PreToolUse', additionalContext: [...new Set(context)].join('\n'),

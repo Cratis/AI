@@ -4,7 +4,7 @@
 import { statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { patchTargets, readHookInput, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
+import { opensPullRequest, patchTargets, readHookInput, runDeliveryGuard, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
 const inputLimit = 16 * 1024 * 1024;
@@ -29,10 +29,12 @@ function toolArguments(payload) {
 
 function canonicalPayload(payload, tool_name, tool_input) {
     const { cwd } = payload;
+    // Only hooks that fire inside a subagent carry its identifier.
+    const agent_id = payload.agentId ?? payload.agent_id;
     if (typeof cwd !== 'string' || !isAbsolute(cwd) || !statSync(cwd).isDirectory()) throw new Error('Invalid working directory.');
     return {
         hook_event_name: 'PreToolUse', tool_name, tool_input, cwd,
-        session_id: payload.sessionId ?? payload.session_id ?? 'copilot',
+        session_id: payload.sessionId ?? payload.session_id ?? 'copilot', ...(agent_id && { agent_id }),
     };
 }
 
@@ -59,6 +61,14 @@ async function guardShellTool(payload, options) {
     return canonical ? runShellGuards(canonical, options) : { denied: 'Malformed Copilot shell-hook payload.' };
 }
 
+/** The guards for a tool by its lower-case name, or undefined when no guard reads its arguments. */
+function toolGuard(tool) {
+    if (fileTools.includes(tool)) return guardFileTool;
+    if (tool === 'bash' || tool === 'run_in_terminal') return (payload, _, options) => guardShellTool(payload, options);
+    if (opensPullRequest(tool)) return (payload, _, options) => runDeliveryGuard(canonicalPayload(payload, tool, toolArguments(payload)), options);
+    return undefined;
+}
+
 function normalizeShellPayload(payload) {
     try {
         const { command } = toolArguments(payload);
@@ -77,10 +87,10 @@ export async function copilotGuard(input, { scriptsDirectory = scripts, executab
         const name = payload?.toolName ?? payload?.tool_name;
         if (typeof name !== 'string' || !name.trim()) return deny('Malformed Copilot tool-hook payload.');
         const tool = name.toLowerCase();
-        const isFileTool = fileTools.includes(tool);
-        if (!isFileTool && tool !== 'bash' && tool !== 'run_in_terminal') return checkOtherTool(tool);
+        const guard = toolGuard(tool);
+        if (!guard) return checkOtherTool(tool);
         const options = { scriptsDirectory, executable, timeoutMs, totalBudgetMs };
-        const { denied, context } = await (isFileTool ? guardFileTool(payload, tool, options) : guardShellTool(payload, options));
+        const { denied, context } = await guard(payload, tool, options);
         if (typeof denied === 'string') return deny(denied);
         if (!context) return deny('Copilot guard received an invalid denial reason.');
         return { code: 0, context };

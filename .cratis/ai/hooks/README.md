@@ -12,6 +12,7 @@ Two layers:
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-shell-writes.sh` | zero tokens; one batch Write/Edit classification | exits **2** — a protected reference requires read-only syntax throughout the command; best-effort, not a sandbox |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-store-mutations.sh` | zero; parses only commands that mention `cratis` | exits **2** — the store-changing `cratis chronicle` command does not run |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-secrets.sh` | zero; parses only commands that mention a credential-bearing tool or file | exits **2** — the guard is a **best-effort, defense-in-depth text filter, NOT a sandbox**: it refuses some harmless commands rather than model the whole shell. Real protection requires **OS-level sandboxing or file permissions**. A command is *tainted* when a protected file-name stem appears in any token, including option values, in any letter case, after quotes, backslashes and line continuations are removed. Only search regex text is exempt: `-e`/`--regexp` values, or the first operand when neither `-e` nor `-f` is present. `-f`/`--file` values and all other operands are paths, not exempt patterns. The stems are `.env`, `.pem`, `.p12`, `.pfx`, `id_rsa`, `id_ed25519`, `id_ecdsa`, `id_dsa`, `.netrc`, `.npmrc`, `.pgpass`, `.pypirc`, `.git-credentials`, `.kube/`, `kubeconfig`, `credentials`, `.docker/`, `/environ` and `run/secrets`. The `.env` stem is a whole-stem rule: a letter or digit right after it releases the word (`Org.DS.EnvironmentalReporting`, `Environments.Specs`, `a.environment.txt`), while `.env`, `.env.local`, `.env_local`, `.env-prod`, `app.env` and `.envrc` stay protected, as do named copies such as `app.env.old`, `prod.env.local` and `app.env~` unless the name ends in `.example`, `.sample`, `.template`, `.dist` or `.defaults`, or in a source, documentation, project, build or markup extension (`.csproj`, `.sln`, `.props`, `.targets`, `.css`, `.html`, `.razor`, `.resx`, `.xaml` and similar); `.json`, `.yaml`, `.xml`, `.config`, `.ini`, `.txt` and extensionless names stay protected. Stars, question marks, bracket expressions and grouped pathname patterns count as the characters they can match when the pattern retains at least two literal stem characters. For `credentials` only, an embedded occurrence in a longer directory component or a recognized source, documentation, project, build or markup filename (for example `Specs/for_ApplicationCredentials/a.cs`, `RecordingCredentials.ts`, `credentials.md` or `Credentials.csproj`) is not a stem hit. Source extensions include `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.cs`, `.fs`, `.vb`, `.kt`, `.kts`, `.java`, `.go`, `.ex`, `.exs`, `.py`, `.rb`, `.rs`, `.swift`, `.md` and `.mdx`; the build/markup extensions above also qualify. Only resolved literal path words qualify: variables, command substitution, backticks, unquoted globs and brace expansion never receive the source-filename exemption. Exact `credentials`, non-source `credentials.*` and a `credentials/` component remain protected. Secret-carrier extensions (`.json`, `.yaml`, `.yml`, `.xml`, `.ini`, `.toml`, `.txt`, `.conf`, `.properties`, `.config`) do not qualify; an inner carrier suffix such as `credentials.json.ts` stays protected, as do `secrets.yaml`, `secrets.yml` and their dotted copies. `Credentials.ts.bak` is not source, but remains an allowed literal read and a non-secret path for Git operations. A source destination never releases a secret copy source (`cp credentials.json x.ts`). Other protected patterns, including environment files, private keys and kubeconfigs, retain their classification. Literal path-only `git add`, `git checkout` (including `--ours`/`--theirs`), `git restore`, `git rm`, `git mv`, `git diff`, `git log` and `git show` accept non-secret repository paths regardless of extension or credential vocabulary, including `-- <path>` and `HEAD:<path>`. This exemption applies only to positional operands and uses a strict allowlist, not a Git grammar parser: a plain relative path containing only letters, digits, `.`, `_`, `/` and `-`, or an object operand with exactly one colon in `rev:path`. Tokens beginning with `-` never receive the path exemption; both the original option-looking word and its extracted value are checked for sensitive file patterns. Long attached values (`--option=value`), short attached values (`-Fvalue`, `-ovalue`) and separated values receive the same sensitive-file checks, even when an option-looking token follows `--`; secret values such as `token` or `.env` remain refused. The revision may contain only those same characters with an optional trailing `~N` or `^N` (digits required); the path must satisfy the plain-path rule. Absolute paths, `~`, `..` path components, braces, multiple colons, index-stage syntax, pathspec magic, `--no-index` and unresolved expansions receive no Git exemption and fall through to the conservative checks. Secret-file classification always applies to the allowed path component; unsupported operands retain their original spelling for conservative component and protected-stem checks instead of guessing Git's revision/path boundary. Known source credential directories remain usable only after protected ancestor checks; actual secret-file patterns remain refused even behind these prefixes (`git show :0:id_rsa`, `git diff -- ':(literal).envrc'`, `git show HEAD:.env`, `git diff -- credentials.json`, `git add .env`). Unresolved expansions never receive this Git exemption: `cat Cre$(echo 'dentials.json x').cs`, its backtick variant and `git show HEAD:Cre$(echo dentials.json)` are refused rather than inferred to be source paths. A command is also tainted when an assignment value or any expanded word can contain a stem. A tainted command runs only when it is a single simple command with every word literal: `cat`, `head`, `tail`, `less`, `more`, `wc`, `grep`, `egrep`, `fgrep` or `rg` of paths that are not protected (such as `cat .env.example`); `test` of literal paths; or `cp SOURCE DEST` with no options and a source that is not protected (for example, `cp .env.example example.txt`; the shell-write guard separately refuses `.env` destinations). A single simple `ls` or `stat` may also take glob operands, but not variables, substitutions, wrappers or other shell structure. Tainted searches cannot recurse, search a directory with `rg`, omit `rg` path operands, or use value-taking options other than `-e`/`--regexp`. Every other tainted command is refused, including variables, command substitution, globs for content readers, loops, conditionals, pipes, redirections, here-strings, here-documents, wrappers, `bash -c`, `eval` and transfer tools. Shell-option changes are checked even without a protected stem: modifying `shopt`, `setopt`, `unsetopt` and `emulate` are refused. `extglob` is refused as an option, not merely as text. Shell invocation `-o`/`-O` options, including clustered flags, must name a supported option. Expanded `set` arguments are refused. Only `set` flags `e`, `u`, `x`, `f`, `v`, `E`, `T` and named options `errexit`, `nounset`, `pipefail`, `xtrace`, `verbose`, `noglob`, `errtrace`, `functrace` (including their `+` forms) are supported. The message names the stem: list the directory with `ls`, then name exact non-credential paths, or use `rg -l PATTERN literal-file`. Narrowing to safe literal files is supported remediation, not a workaround; disguising the same secret read behind a variable, glob, wrapper, script or alias remains prohibited. Commands without a stem keep the full analysis. In that analysis a variable can hold any value the command assigns to it anywhere, a positional parameter or an unquoted expansion with glob or space characters is unknown, and an unknown file operand is refused. Residual classes include **shell glob grammar across bash and zsh, option toggles, option arity and quote concatenation**, as well as runtime-generated names, inherited state, filesystem indirection, user-defined commands, external programs and scripts, and searches without a named protected path. These classes are not modeled exhaustively. Use OS-level sandboxing or file permissions, harness isolation and least privilege as the primary boundary. A `jq`, `yq`, `gojq`, `jaq`, `awk`, `gawk`, `mawk`, `nawk` or `busybox awk` command is refused like `env` and `printenv` when any of its words, after quote and backslash removal, holds `env`, `ENV`, `ENVIRON`, `strenv`, `envsubst`, `getenv`, `PROCINFO` or `SYMTAB` as a whole token (so a field named `env` is refused while `environment` and `envelope` are readable); the flag layout is not parsed, and programs read from a file (`jq -f`, `awk -f`) or built from variables are not inspected. Token files and key-extension globs (`*.key`, `*.jks`) are refused only through the listed reader, input, `dd` and transfer commands; see [`general.md`](../rules/general.md) |
+| Hard block | `PreToolUse` on `Bash` and pull-request MCP tools | `scripts/cratis-guard-delivery.sh` | zero; one GitHub lookup only when a pull request or push is pending | exits **2** — a pull request opens once, last, by the main session, from a commit that passed `cratis-verify-delivery.mjs` ([details](#pull-request-delivery)) |
 | Hard block | `PreToolUse` on `Bash` | `scripts/cratis-guard-pr-body.sh` | fetches shared rules only for `gh pr create/edit` | exits **2** for inline bodies, invalid notes or conflicting release labels; warns and allows when offline with no cache |
 | Pattern pass (Claude) | `PostToolUse` on a write | `scripts/cratis-pattern-scan.sh` | zero tokens until a match | adds fixed advisories for recognized patterns in small project source files; never blocks. `CRATIS_HOOKS_SKIP_SCAN=1` turns it off |
 | Cleanup of delivered work | `PostToolUse` on `Bash` (`gh pr merge`, `git pull/merge/worktree`) and `SessionStart` (Pi: `tool_result` and `session_start`) | `scripts/cratis-cleanup-worktrees.sh --hook` | zero when the command is unrelated | never blocks; removes delivered worktrees, keeps and reports local branches, reports what it kept |
@@ -269,9 +270,9 @@ relying on this check.
 ## Codex shell and patch adapter (partial)
 
 [`../harnesses/codex/hooks.json`](../harnesses/codex/hooks.json) registers separate
-`PreToolUse` hooks for `Bash` and `apply_patch`. Review and trust the new patch hook once
-before relying on it. Per the [Codex hook contract](https://developers.openai.com/codex/hooks/),
-Codex normalizes shell and `exec_command` calls to `Bash`. Both hooks read `tool_input.command`
+`PreToolUse` hooks for `Bash`, `apply_patch` and MCP tools that open pull requests. Review and trust
+a new or changed hook once before relying on it. Per the [Codex hook contract](https://developers.openai.com/codex/hooks/),
+Codex normalizes shell and `exec_command` calls to `Bash`. The first two read `tool_input.command`
 and require an absolute, existing `cwd` and a nonempty `session_id`. `write_stdin` input to
 an already-running session does not trigger another check.
 
@@ -283,7 +284,7 @@ to this adapter, and Codex asks the user to review and trust it. When the reposi
 that file, the CLI keeps it and warns that the guards are not active. Authoring setup
 and isolated fixtures are not evidence of end-to-end Codex runtime coverage.
 
-The bridge runs the store-mutation, secrets, PR-body and shell-write guards through
+The bridge runs the store-mutation, secrets, delivery, PR-body and shell-write guards through
 Bash, using the payload's working directory and inherited environment. It never executes
 the pending command. For `apply_patch`, it runs the write guard on each distinct path
 named by an add, update, delete or move header. Relative paths use the payload's working
@@ -340,7 +341,7 @@ they name, including each file in a patch. A call that names no readable path is
 verified in Copilot CLI 1.0.128. The guards prevent mistakes; they are not a security boundary
 that a determined agent cannot pass.
 
-The bridge runs the store-mutation, secrets, PR-body and shell-write guards on shell calls without
+The bridge runs the store-mutation, secrets, delivery, PR-body and shell-write guards on shell calls without
 executing the pending command. Malformed shell or file-tool input and guard errors fail closed:
 the adapter reports a denial with exit **2**. Warnings go to stderr, not to the hook
 response. Node and Git are required for the configured hook; if either is missing,
@@ -362,13 +363,13 @@ patch also counts as a file header, so such an edit can be denied.
 ## Cursor command and file-tool adapter (partial)
 
 `../harnesses/cursor/hooks.json` registers a `beforeShellExecution` command and a `preToolUse`
-command for `Write` and `Delete`, both with `failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
+command for `Write`, `Delete` and MCP tools, both with `failClosed: true`. `cratis ai install` and `cratis ai update` link `.cursor/hooks.json` to it
 when `cursor` is selected. If the repository already owns that file, the CLI keeps it and warns
 that the guards are not active. The contract is the
 [Agents Window hook documentation](https://docs.grok.com/build/agents-window/hooks), where
 `cursor.com/docs/hooks` now leads. Project hooks run in trusted workspaces and in cloud agents.
 
-The adapter runs the store-mutation, secrets, PR-body and shell-write guards on the exact command
+The adapter runs the store-mutation, secrets, delivery, PR-body and shell-write guards on the exact command
 and working directory, without executing the command. The write guard checks the file of each `Write`
 (which also carries string replacements) and `Delete`. The `Delete` arguments are undocumented: a call
 without a text `file_path` or `path` is allowed with a warning. When Cursor sends no usable working
@@ -384,7 +385,7 @@ When the repository also has `.claude/settings.json`, third-party hook loading (
 runs its guards as well, so each command is checked twice with the same verdict.
 
 **Not covered:** Windows (the guards parse POSIX shell text, so the adapter allows the call and
-says so on stderr), MCP tools, other editing tools and Tab completions, Stop gates, the read-only opening turns of cloud agents,
+says so on stderr), MCP tools other than those that open pull requests, other editing tools and Tab completions, Stop gates, the read-only opening turns of cloud agents,
 and the Terminal UI, which reads other hook files. The adapter is tested against the documented
 contract, not inside a running Cursor session.
 
@@ -397,7 +398,7 @@ folder are left alone. A repository-owned file at that path is kept, with a warn
 guards are not active.
 
 The plugin checks the `bash` tool on OpenCode V1 (1.18.29 or later) and `shell` on V2.
-It runs the same four shell guards, with ten seconds per guard and 20 seconds in total.
+It runs the same five shell guards, with ten seconds per guard and 20 seconds in total.
 A denial or guard error stops the command and gives the model a reason. Warnings go to
 OpenCode's log on V1 and standard error on V2.
 
@@ -422,7 +423,7 @@ disables external plugins. Once the plugin loads, a missing or broken guard file
 **Requires a POSIX shell:** the guards parse POSIX shell text. OpenCode also names its tool `bash` when
 `shell` is configured as PowerShell on macOS or Linux; the guards can then misread a command and allow
 it. Keep a POSIX shell configured. A plugin that runs later can change the arguments after the check.
-**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools, the V2 `machine.copy` and
+**Not covered:** Windows, commands the user runs with `!`, MCP and custom tools other than those that open pull requests, the V2 `machine.copy` and
 `machine.move` tools (off by default), and Stop gates.
 
 ## Cleanup of delivered work
@@ -740,6 +741,7 @@ alternate spelling and no preceding directory change:
 - `node .cratis/ai/hooks/scripts/cratis-check-pr.mjs`: `--strict`, and value options
   `--body-file`, `--label`, `--add-label`, `--remove-label`, `--pr`, `--base`, `--repo`.
   Values must be nonempty literal words, not start with `-`, and not be globbed.
+- `node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs`: `--base` and `--directory`, with the same value rules.
 - `bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh`: `--dry-run`, `--quiet`,
   `--no-fetch`, `--reclaim`, `--no-reclaim` only.
 
@@ -948,6 +950,64 @@ A person who has authorized a mutation sets `CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=
 environment the harness was started from. The hook reads its own environment, so an assignment
 inside the command (`CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=1 cratis …`) changes nothing.
 
+### Pull-request delivery
+
+CI confirms finished work; it is not the build loop. `cratis-guard-delivery.sh` enforces that in every
+repository that holds the corpus. It refuses to open a pull request when:
+
+- the exact content of the head commit has no **receipt** from `cratis-verify-delivery.mjs`;
+- it is a draft;
+- a sub-agent asks (it reports its commit to the orchestrator instead);
+- the same command first commits, merges or switches branch, or the remote branch holds other content;
+- the branch already has an open pull request, or this session already opened one in the repository.
+
+Once a pull request is open, a push to its branch needs a receipt too. Pushing a branch that has none
+stays free, so unfinished work can still be backed up or handed over.
+
+```bash
+node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs [--base <ref>] [--directory <repository>]
+```
+
+The verifier needs a committed tree. It runs the [quality gates](#project-specific-gate-configuration) over
+everything changed since the merge base with the default branch, and records a receipt in the Git directory
+for that tree. Any content change invalidates it; an unchanged tree keeps it. It records nothing when a gate
+fails, when the only gates for a file could not run, when changed source has no gate, or when a gate leaves
+changes behind. `--base` can widen what is checked, never narrow it. A `timeoutSeconds` below one hour is raised
+to one hour here, because it exists to keep turn ends short.
+
+Source in a compiled or application language needs a gate of its own. JavaScript, shell scripts, markup, styles,
+SQL and dependency manifests need only that some gate ran, so beside other changes they can pass without a gate
+that reads them. Other files, such as documentation and workflows, need none, and the output says when none ran.
+For a file the shipped gates do not know, add a gate:
+
+```json
+{ "gates": [ { "id": "go-specs", "changed": ["**/*.go"], "command": ["go", "test", "./..."] } ] }
+```
+
+The guard reads `gh pr create`/`new`, `gh api` (REST and GraphQL), `curl` to the GitHub API, `git push`, and
+MCP tools whose name ends in a verb and `pull_request` or `pr`. It also reads them inside `$(…)`, `bash -c`
+and common wrappers such as `env`, `sudo`, `timeout` and `rtk proxy`. Forms that hide the head branch or draft
+state (`--input`, GraphQL, `curl`) are refused even when verified. It does not check MCP tools that write to a
+branch, such as `push_files`, and it only warns when it cannot tell which directory a push runs in. What each
+harness lets it see:
+
+| Harness | Shell | MCP tools | Sub-agents recognized by |
+|---|---|---|---|
+| Claude Code | yes | yes | `agent_id` |
+| Codex | yes | yes | `agent_id`, when Codex sends it; its `PreToolUse` contract does not promise it |
+| Copilot | yes | yes | `agentId` |
+| Cursor | yes | yes | not possible: its tool hooks name no sub-agent |
+| OpenCode | yes | yes | the session's `parentID` |
+| Pi | yes | yes | the tag `@tintinweb/pi-subagents` puts in the system prompt; other delegation extensions are not recognized |
+
+Where a sub-agent is not recognized, every other rule still applies to it. The adapters are tested against the
+documented contracts, not inside running harnesses.
+
+If GitHub cannot be asked for the open pull requests, the guard warns and skips the rules that need the list.
+It is a guardrail, not a sandbox: a script file, an alias or a forged receipt can evade it, and it cannot make
+an agent deliver, only stop it from delivering early. A person who wants an exception opens the pull request
+themselves, or sets `CRATIS_HOOKS_ALLOW_UNVERIFIED_PR=1` in the environment the harness is started from.
+
 ### Pull-request bodies
 
 The Bash guard is a no-op unless **both** target-repository opt-in conditions hold: the target is under
@@ -1034,7 +1094,7 @@ that needs a different location or has changes outside several candidate project
 That file is project-owned and outside the managed manifest. **Do not put project facts into
 `scripts/quality-gates.json`**: it is Cratis-managed, so the next managed update either reports it as
 drift or replaces it, and the repository silently loses its own configuration. An override naming a
-gate that does not exist is reported on stderr rather than ignored, and an unreadable override leaves
+gate that does not exist, without its own `changed` and `command`, is reported on stderr rather than ignored, and an unreadable override leaves
 the managed gates running unchanged.
 
 **Gated** (`Stop`, exit 2): Debug build, specs, Release
@@ -1208,6 +1268,8 @@ Each is an explicit, auditable opt-out — none of them is a default.
 | `CRATIS_HOOKS_GATE_TIMEOUT_SECONDS=<n>` | Pi only: stops a `cratis_quality_gate` run after `n` seconds (default 300, maximum 600) and reports it as timed out |
 | `CRATIS_HOOKS_GATES=<path>` | replaces the gate file (the project override still merges over it) |
 | `CRATIS_HOOKS_ALLOW_STORE_MUTATIONS=1` | allows `cratis chronicle` commands that change a live store; set by the person who authorized the mutation, in the environment the harness was started from |
+| `CRATIS_HOOKS_ALLOW_UNVERIFIED_PR=1` | turns off the delivery guard; set by the person who accepts it, in the environment the harness was started from — an assignment inside the command is ignored |
+| `CRATIS_HOOKS_GATE_BASE=<commit>` | selects gates from everything changed since that commit instead of from the working tree only |
 | `CRATIS_HOOKS_ALLOW_SECRET_READS=1` | allows commands the secrets guard blocks; set by the person who authorized the read, in the environment the harness was started from — an assignment inside the command is ignored |
 | `CRATIS_HOOKS_STORE_MUTATIONS=<path>` | replaces the store-mutation guard's command lists (the `.local.json` beside the script still extends them) |
 

@@ -5,7 +5,8 @@ import { spawn } from 'node:child_process';
 import { statSync } from 'node:fs';
 import { join } from 'node:path';
 
-const guards = ['cratis-guard-store-mutations.sh', 'cratis-guard-secrets.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh'];
+const deliveryGuard = 'cratis-guard-delivery.sh';
+const guards = ['cratis-guard-store-mutations.sh', 'cratis-guard-secrets.sh', deliveryGuard, 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh'];
 const outputLimit = 64 * 1024;
 const budgetExceeded = 'Guard budget exceeded.';
 
@@ -155,6 +156,17 @@ export async function runWriteGuard(payload, paths, options) {
         if (denied !== undefined) return { denied };
     }
     return { context };
+}
+
+/** Whether a tool name, in any harness's spelling of an MCP tool, opens a pull request. A review or an edit does not. */
+export const opensPullRequest = tool => /(?:create|open|make|submit)(?:pullrequest|pr)$/.test(tool.toLowerCase().replace(/[^a-z]/g, ''));
+
+/** Check a tool that opens a pull request without a shell command, such as a GitHub MCP tool. */
+export async function runDeliveryGuard(payload, options) {
+    if (!statSync(join(options.scriptsDirectory, deliveryGuard)).isFile()) return { denied: `Missing managed guard: ${deliveryGuard}.` };
+    const context = [];
+    const denied = await inspectGuard(deliveryGuard, JSON.stringify(payload), payload.cwd, context, options, guardDeadline(options.totalBudgetMs));
+    return denied === undefined ? { context } : { denied };
 }
 
 /** Read one complete UTF-8 hook payload from stdin, within a size limit and a deadline. */

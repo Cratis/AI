@@ -150,8 +150,10 @@ request, basing work on an unmerged candidate or evicting an item.
    and read the delivered issues and any existing PR discussions. A new PR is
    not a prerequisite. If evidence is missing, stop and report it.
 
-6. **Push once and open the pull request once.** Reuse the train PR if it
-   exists. Verify that the local head is still the tested SHA and that both
+6. **Push once and open the pull request once.** Run
+   `node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs` on the assembled
+   candidate; the delivery hook refuses the pull request without its receipt.
+   Reuse the train PR if it exists. Verify that the local head is still the tested SHA and that both
    `origin` and `gh` target the intended repository. On the first push, open
    a ready PR only after the push succeeds. Before creating it, confirm that
    `gh` selects the candidate head and default base; specify them explicitly

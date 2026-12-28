@@ -108,7 +108,8 @@ checks run, unrelated issues, open questions.
 
 - Copy one exact repository gate, or record the applicable no-check tier and reason; no ad hoc builds or waived gates.
 - Authorized effects name every effect beyond a local commit; write `none`
-  rather than leave permission implied.
+  rather than leave permission implied. A lane that delivers to a coordinator
+  never opens a pull request: the coordinator opens one per repository.
 - Every `Done =` item is checkable by a command or a diff, not by opinion.
 - Stop conditions name the escalation classes from the skill: public contract,
   breaking change, security, production data, product direction, spending.

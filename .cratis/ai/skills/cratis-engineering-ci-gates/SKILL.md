@@ -157,9 +157,10 @@ See the named sections in [gate operation](references/gate-operation.md).
 
 ### Quality-gate runner configuration
 
-- **Shipped defaults:** `.cratis/ai/hooks/scripts/quality-gates.json`. This file is managed; never edit it, because the next update reports drift or discards the edit.
-- **Project overrides:** `.cratis/ai/quality-gates.project.json` shallow-merges by gate `id`; specified gate or top-level fields replace inherited values. A new `command` with no `requires` drops inherited `requires.packageScripts`. Unknown IDs are reported and ignored; invalid JSON leaves defaults unchanged.
-- **Explicit tool:** `cratis_quality_gate` runs in the foreground with a deadline and cancellation. After regeneration or another edit, review changes and rerun on stable inputs. Its tracked-file check is Git-visible, not byte-exact: clean filters, EOL normalization, `assume-unchanged` and `skip-worktree` can hide raw changes. Verify raw content separately when needed.
+- **Shipped defaults:** `.cratis/ai/hooks/scripts/quality-gates.json`. Managed; never edit it, because the next update discards or reports the edit.
+- **Project overrides:** `.cratis/ai/quality-gates.project.json` shallow-merges by gate `id`; specified gate or top-level fields replace inherited values. A new `command` with no `requires` drops inherited `requires.packageScripts`. A new ID with `changed` and `command` adds a gate; other unknown IDs are reported and ignored; invalid JSON leaves defaults unchanged.
+- **Explicit tool:** `cratis_quality_gate` runs in the foreground with a deadline and cancellation. After any edit or regeneration, review and rerun. Its tracked-file check is Git-visible, not byte-exact: clean filters, EOL normalization, `assume-unchanged` and `skip-worktree` can hide raw changes.
+- **Delivery run:** `node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs` checks the whole branch and records the receipt a pull request needs.
 - **Direct run:** use the repo-root invocation in Direct invocation under your own whole-run deadline if no hook or tool is available; confirm execution, not just exit 0.
 - **`CLAUDE_PROJECT_DIR`:** set to the target worktree root for direct invocation when the inherited environment might point at another project.
 - **`CRATIS_HOOKS_GATES=<path>`:** replaces the default file with another configuration, for example to add gates for a toolchain the defaults do not cover. Project overrides still merge over it. A missing or invalid file runs no gate and exits 0 with a message; that is not a pass.

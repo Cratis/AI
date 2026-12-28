@@ -10,6 +10,7 @@
  *   Claude PreToolUse  (Bash)        →  Pi `tool_call`      →  cratis-guard-store-mutations.sh  (exit 2 = block)
  *   Claude PreToolUse  (Bash)        →  Pi `tool_call`      →  cratis-guard-secrets.sh  (exit 2 = block)
  *   Claude PreToolUse  (Bash)        →  Pi `tool_call`      →  cratis-guard-shell-writes.sh  (exit 2 = block)
+ *   Claude PreToolUse  (Bash, MCP)   →  Pi `tool_call`      →  cratis-guard-delivery.sh  (exit 2 = block)
  *   Claude PreToolUse  (Bash)        →  Pi `tool_call`      →  cratis-guard-pr-body.sh  (exit 2 = block)
  *   Claude PostToolUse (Bash)        →  Pi `tool_result`    →  cratis-cleanup-worktrees.sh --hook  (removes delivered worktrees/branches)
  *   Claude SessionStart              →  Pi `session_start`  →  cratis-cleanup-worktrees.sh --hook  (sweeps orphans left by any earlier session)
@@ -213,6 +214,7 @@ export default function (pi: ExtensionAPI) {
 	const sessionRoot = process.cwd();
 	const writeGuardEnv = (script: string): NodeJS.ProcessEnv | undefined =>
 		script === guardWrites || script === guardShellWrites ? { ...process.env, CLAUDE_PROJECT_DIR: sessionRoot } : undefined;
+	const guardDelivery = path.join(scriptsDir, "cratis-guard-delivery.sh");
 	const guardPrBody = path.join(scriptsDir, "cratis-guard-pr-body.sh");
 	const qualityGate = path.join(scriptsDir, "cratis-quality-gate.sh");
 	const cleanupWorktrees = path.join(scriptsDir, "cratis-cleanup-worktrees.sh");
@@ -234,6 +236,21 @@ export default function (pi: ExtensionAPI) {
 		}
 	});
 
+	/**
+	 * Runs a pull-request guard whose warnings the model should see even when it allows the call. The payload names
+	 * the session, and marks a pi-subagents worker by the `<active_agent>` tag that extension puts in its system prompt.
+	 */
+	async function guardPullRequest(script: string, toolName: string, toolInput: unknown, ctx: ExtensionContext): Promise<{ block: true; reason: string } | undefined> {
+		if (!isInstalled(script)) return undefined;
+		const worker = /<active_agent name=/.test(ctx.getSystemPrompt?.() ?? "");
+		const payload = { cwd: ctx.cwd, session_id: ctx.sessionManager?.getSessionId?.(), ...(worker && { agent_id: "pi-subagent" }), tool_name: toolName, tool_input: toolInput };
+		const run = await runScript(script, JSON.stringify(payload), ctx.cwd, ctx.signal);
+		const message = run.stderr.trim();
+		if (run.failed || run.code !== 0) return { block: true, reason: message || `${path.basename(script, ".sh")} could not check this command.` };
+		if (message) pi.sendMessage({ customType: "cratis-pull-request-warning", content: message, display: true });
+		return undefined;
+	}
+
 	// ── PreToolUse → guard writes and store-mutating cratis commands (blocking) ──
 	pi.on("tool_call", async (event, ctx) => {
 		if (event.toolName === "bash") {
@@ -242,13 +259,10 @@ export default function (pi: ExtensionAPI) {
 			const payload = { cwd: ctx.cwd, tool_name: "Bash", tool_input: { command } };
 			const blocked = await runCommandGuards([[guardStoreMutations, "cratis-guard-store-mutations"], [guardSecrets, "cratis-guard-secrets"], [guardShellWrites, "cratis-guard-shell-writes"]], payload, ctx, writeGuardEnv);
 			if (blocked) return blocked;
-			if (isInstalled(guardPrBody)) {
-				const run = await runScript(guardPrBody, JSON.stringify(payload), ctx.cwd, ctx.signal);
-				if (run.failed || run.code !== 0) return { block: true, reason: run.stderr.trim() || "cratis-guard-pr-body could not check this command." };
-				if (run.stderr.trim()) pi.sendMessage({ customType: "cratis-pr-body-warning", content: run.stderr.trim(), display: true });
-			}
-			return;
+			return await guardPullRequest(guardDelivery, "Bash", { command }, ctx) ?? await guardPullRequest(guardPrBody, "Bash", { command }, ctx);
 		}
+		// A cheap name filter for MCP and extension tools; the guard decides which of them really open a pull request.
+		if (/pull.?request$|pr$/i.test(event.toolName)) return guardPullRequest(guardDelivery, event.toolName, (event as any).input, ctx);
 		if (event.toolName !== "write" && event.toolName !== "edit") return;
 		const { filePath, content, newString } = writeTarget(event.toolName, (event as any).input);
 		if (!filePath) return;

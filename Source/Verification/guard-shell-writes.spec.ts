@@ -366,24 +366,28 @@ test('a protected path written behind a variable, tilde or substitution prefix i
     } finally { repo.dispose(); }
 });
 
-test('only the exact managed check-pr and cleanup-worktrees invocations are admitted for execution', async () => {
+test('only the exact managed check-pr, verify-delivery and cleanup-worktrees invocations are admitted for execution', async () => {
     const repo = scratchRepository();
     try {
         mkdirSync(join(repo.root, '.cratis'));
         writeFileSync(join(repo.root, '.cratis/ai.manifest.json'), '{}');
         const checker = '.cratis/ai/hooks/scripts/cratis-check-pr.mjs';
+        const verifier = '.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs';
         const cleaner = '.cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh';
         await checkCases([
             ...[`node ${checker} --body-file .ai-work/pr-body.md --label patch`,
                 `node ${checker} --body-file .ai-work/pr-body.md --pr 123 --strict`,
                 `node ${checker} --body-file b.md --label patch --add-label x --remove-label y --base main --repo owner/name`,
                 `node "${checker}" --body-file b.md`, `node ${checker} --strict`, `node ${checker}`,
+                `node ${verifier}`, `node ${verifier} --base origin/main --directory ../Other`,
                 `bash ${cleaner}`, `bash ${cleaner} --dry-run --quiet --no-fetch`, `bash ${cleaner} --dry-run`, `bash ${cleaner} --no-reclaim`, `bash ${cleaner} --reclaim --dry-run`,
                 `git status --short && node ${checker} --body-file b.md --label patch`,
                 `node ${checker} --body-file b.md --label patch | tail -n 5`,
                 `rg -n foo ${checker}`, `sed -n 1,5p ${checker}`, `head -n 5 ${cleaner}`, `cat ${checker}`,
             ].map(command => [ALLOW, command] as [string, string]),
-            ...[`node ${checker} --hook`, `node ${checker} --unknown`, `node ${checker} --body-file`, `node ${checker} --body-file --label x`,
+            ...[`node ${verifier} --unknown`, `node ${verifier} --base`, `node ${verifier} --base $B`, `node ./${verifier}`, `node ${verifier} > .mcp.json`,
+                `cd /tmp/other && node ${verifier}`, `echo x > ${verifier}`,
+                `node ${checker} --hook`, `node ${checker} --unknown`, `node ${checker} --body-file`, `node ${checker} --body-file --label x`,
                 `node ${checker} --body-file ''`, `node ${checker} --body-file=b.md`, `node ${checker} -F b.md`, `node ${checker} b.md`,
                 `node ${checker} --body-file b.md > .claude/settings.json`, `node ${checker} --body-file b.md >> .env`,
                 `node ${checker} --body-file *.md`, `node ${checker} --body-file b.md --label *`, `node ${checker} --body-file $F`,

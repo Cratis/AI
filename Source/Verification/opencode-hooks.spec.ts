@@ -11,7 +11,7 @@ import test, { type TestContext } from 'node:test';
 const root = resolve(import.meta.dirname, '../..');
 const harness = join(root, '.cratis/ai/harnesses/opencode');
 const store = 'cratis-guard-store-mutations.sh';
-const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh'];
+const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-delivery.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh'];
 const replay = 'cratis chronicle observers replay my-observer --yes';
 const sessionID = 'opencode-test';
 const sessionDirectory = join(root, 'Source');
