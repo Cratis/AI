@@ -69,12 +69,12 @@ inspect_model_sources() {
 # Changed models in porcelain shape (two status columns, a space, the path). With a gate base, committed changes
 # since that commit count too; otherwise only the working tree does.
 changed_models() {
-    if [ -z "${CRATIS_HOOKS_GATE_BASE:-}" ]; then
+    if [ -z "${CRATIS_GATE_DELIVERY_BASE:-}" ]; then
         git status --porcelain=v1 -z --no-renames --untracked-files=all -- '*.play'
         return
     fi
     {
-        git diff --name-only --no-renames -z "$CRATIS_HOOKS_GATE_BASE" -- '*.play' &&
+        git diff --name-only --no-renames -z "$CRATIS_GATE_DELIVERY_BASE" -- '*.play' &&
             git ls-files -z --others --exclude-standard -- '*.play'
     } | while IFS= read -r -d '' path; do printf ' M %s\0' "$path"; done
 }

@@ -112,6 +112,11 @@ fi
 # ── What changed in the working tree ─────────────────────────────────────────
 git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || exit 0
 gate_base="${CRATIS_HOOKS_GATE_BASE:-HEAD}"
+gate_report="${CRATIS_HOOKS_GATE_REPORT:-}"
+# These configure this run only. A gate that runs this script itself, as the specs of a repository
+# with its own hooks do, must not inherit them; the managed model gate gets the base by its own name.
+unset CRATIS_HOOKS_GATE_BASE CRATIS_HOOKS_GATE_REPORT CRATIS_GATE_DELIVERY_BASE
+[ "$gate_base" = HEAD ] || export CRATIS_GATE_DELIVERY_BASE="$gate_base"
 delivery_timeout=3600
 if [ "$gate_base" != HEAD ] && ! git -C "$root" rev-parse --verify --quiet "$gate_base^{commit}" >/dev/null; then
     printf 'cratis-quality-gate: UNVERIFIED — CRATIS_HOOKS_GATE_BASE does not name a commit.\n' >&2
@@ -329,10 +334,10 @@ gate_changed_paths() {
 
 # Record what happened to each path a gate selected, so a caller can tell checked files from skipped ones.
 report_gate() {
-    [ -n "${CRATIS_HOOKS_GATE_REPORT:-}" ] || return 0
+    [ -n "$gate_report" ] || return 0
     printf '%s\n' "$3" | CRATIS_GATE_STATUS="$1" CRATIS_GATE_ID="$2" awk '
         NF { print ENVIRON["CRATIS_GATE_STATUS"] "\t" ENVIRON["CRATIS_GATE_ID"] "\t" $0 }
-    ' >>"$CRATIS_HOOKS_GATE_REPORT"
+    ' >>"$gate_report"
 }
 
 # Does the package.json at $1 define the script named $2? A missing file or a file that is not

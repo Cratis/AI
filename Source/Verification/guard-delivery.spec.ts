@@ -283,3 +283,11 @@ test('a build that only restamps generated proxies leaves the work verified; any
     write('untracked.txt', 'left behind');
     refused(verify(), /uncommitted changes/);
 });
+
+test('a gate does not inherit what configured the verification that started it', t => {
+    const { verify, commit } = deliveryRepository(t);
+    commit('.cratis/ai/quality-gates.project.json', JSON.stringify({ gates: [
+        { id: 'go-specs', changed: ['**/*.go'], command: ['bash', '-c', '! env | grep -q "^CRATIS_HOOKS_GATE_"'] },
+    ] }));
+    allowed(verify());
+});
