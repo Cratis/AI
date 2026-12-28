@@ -7,7 +7,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRYPOINT="${HERE}/../entrypoint.sh"
 # shellcheck source=lib/scratch.sh
 source "${HERE}/lib/scratch.sh"
+# shellcheck source=lib/callback-broker.sh
+source "${HERE}/lib/callback-broker.sh"
 scratch_create credential-delivery
+lift_callback_broker "${HERE}/.."
 WORK="$SCRATCH_ROOT"
 mkdir -p "$WORK/home" "$WORK/bin" "$WORK/observations"
 export HOME="$WORK/home"
@@ -31,6 +34,7 @@ export FIXTURE_ARGV_LOG="$WORK/observations/argv.log"
 for function in load_secrets credential_scratch_dir agent_credential_environment exec_agent_with_credentials prepare_mcp_credentials; do
     eval "$(awk -v fn="$function" '$0 ~ "^" fn "\\(\\)" { inside=1 } inside { print } inside && /^[})]$/ { exit }' "$ENTRYPOINT")"
 done
+eval "$(awk '/^require_first_process\(\)/ { inside=1 } inside { print } inside && /^}$/ { exit }' "$ENTRYPOINT")"
 log() { :; }
 fail() { echo "FAIL: $1" >&2; exit 1; }
 
@@ -43,11 +47,27 @@ for name in $NAMES; do
 done
 touch "$WORK/tmpfs/secrets.ready"
 load_secrets
+[[ ! -e "$DIRECT_SECRETS_FILE" && ! -e "$WORK/tmpfs/secrets.ready" ]] || fail 'the credentials file outlived loading it'
+echo '  PASS: the credentials file is gone once loaded'
 [[ "$DIRECT_CALLBACK_TOKEN" == fixture-DIRECT_CALLBACK_TOKEN ]] || fail 'parent lost its callback value'
 read -r -a credential_names <<< "$NAMES"
 assert_parent_scope() {
     bash -c 'for name in "$@"; do [[ -z "${!name+x}" ]] || exit 1; done' -- "${credential_names[@]}" || fail 'unrelated child inherited a credential'
 }
+(
+    export DIRECT_SECRETS_FILE="$WORK/kept/credentials"
+    mkdir "$WORK/kept"
+    echo 'EXA_API_KEY=fixture-EXA_API_KEY' > "$DIRECT_SECRETS_FILE"
+    touch "$WORK/kept/secrets.ready"
+    rm() { return 1; }
+    load_secrets
+    touch "$WORK/started"
+) || true
+[[ ! -e "$WORK/started" ]] || fail 'the run went on with a credentials file it could not remove'
+( require_first_process; touch "$WORK/started" ) || true
+[[ ! -e "$WORK/started" ]] || fail 'the run went on without being the first process'
+grep -A1 '^require_first_process$' "$ENTRYPOINT" | grep -q '^load_secrets$' || fail 'credentials are loaded before the first process is confirmed'
+echo '  PASS: a credentials file that stays, or an entrypoint that is not the first process, stops the run'
 assert_parent_scope
 echo '  PASS: loaded values remain in the parent, not unrelated children'
 
@@ -140,7 +160,7 @@ const assert = require('node:assert/strict');
 const [directory, observations] = process.argv.slice(2);
 assert.equal(fs.statSync(directory).mode & 0o777, 0o700);
 for (const file of fs.readdirSync(directory)) assert.equal(fs.statSync(`${directory}/${file}`).mode & 0o777, 0o600);
-assert.equal(fs.readFileSync(`${directory}/progress-token`, 'utf8'), 'fixture-DIRECT_CALLBACK_TOKEN');
+for (const file of fs.readdirSync(directory)) assert.ok(!fs.readFileSync(`${directory}/${file}`, 'utf8').includes('fixture-DIRECT_CALLBACK_TOKEN'), `Callback token in ${file}`);
 assert.equal(JSON.parse(fs.readFileSync(`${directory}/exa.json`)).headers['x-api-key'], 'fixture-EXA_API_KEY');
 assert.equal(JSON.parse(fs.readFileSync(`${directory}/context.json`)).headers.Authorization, 'Bearer fixture-DIRECT_CONTEXT_MCP_TOKEN');
 assert.equal(JSON.parse(fs.readFileSync(`${directory}/context7.json`)).env.CONTEXT7_API_KEY, 'fixture-CONTEXT7_API_KEY');

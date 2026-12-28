@@ -301,11 +301,85 @@ Anything else the agent needs from the outside world goes through tools Direct e
   (`DIRECT_REPOSITORY_CHECKOUTS`) jobs refuse the variable, even when it is empty.
 - **`DIRECT_TOOLS_MCP_URL`**: optional `http`/`https` MCP endpoint for the Direct tools
   scoped to this unit of work. The harness adds it as MCP server `direct_tools` for
-  Claude Code in every mode, and for Copilot in every mode except bundle-diff. The
+  Claude Code in every mode, and for Copilot and Pi in every mode except bundle-diff. The
   credential bridge sends `DIRECT_CALLBACK_TOKEN` as `Authorization: Bearer`. The token
   stays in a private credential file and never appears in the client configuration or on
-  a command line. Pi does not get the server, because its tool allow-list excludes the MCP
-  adapter's gateway tool. Any other scheme, or a missing callback token, fails the run.
+  a command line. Any other scheme, or a missing callback token, fails the run.
+
+## Credential delivery
+
+Credentials reach the worker as a file at `/run/agent-secrets/secrets.env`, never as
+environment variables on the container specification. The entrypoint loads the file and
+deletes it before it starts the agent, because the agent runs as the same user and could
+otherwise read it. Both runtimes therefore deliver onto memory the worker can write to:
+
+- **Docker** copies the file onto a tmpfs after the container starts.
+- **Kubernetes** mounts the `Secret` only in the init container `deliver-worker-secrets`,
+  which copies its files to an in-memory `emptyDir` of at most 16 MiB. The worker mounts
+  that volume and never the `Secret`. The init container uses the worker image and
+  declares the worker's own resources, so it reserves nothing more and a namespace quota
+  that requires resources still admits it. If it fails, the worker does not start.
+
+The prompt and configuration files stay in the directory for the session. An entrypoint
+that cannot delete the credentials file logs a warning and continues. The files that
+third-party tools authenticate with, such as the Exa and Context7 keys, also stay.
+
+The callback token never reaches a file. It reports the run's outcome and fetches the token
+that pushes the branch, so the agent must not hold it. A broker process inside the container
+keeps it and listens on the loopback interface. The agent's `direct_tools` and
+`report_progress` servers call the broker without a credential, and it forwards exactly two
+addresses: `DIRECT_TOOLS_MCP_URL` and `DIRECT_PROGRESS_URL`. Anything else is answered 404.
+
+When the session ends, the entrypoint stops the broker and every process the session left
+running, and only then fetches the push token. It pushes from an empty repository of its own
+that borrows the checkout's objects, so no hook, credential helper, URL rewrite or other
+configuration in the checkout or the agent's home runs while the token is in use. A repository
+that relies on a client-side `pre-push` hook, including Git LFS uploads, does not get it here.
+
+The agent and the entrypoint run as the same user. On a node whose `kernel.yama.ptrace_scope` is
+`0`, a process may read another one's memory, which this does not prevent. Set it to `1` or
+higher on nodes that run workers. The protection also needs the entrypoint to be the container's
+first process, and the credentials to arrive as the file described here. The entrypoint refuses to
+start when it is not the first process, or when it cannot delete that file after loading it, for
+example because the `Secret` itself is mounted read-only. Do not add an init process
+or a shared process namespace, and do not set `DIRECT_CALLBACK_TOKEN` on the container.
+
+## Verification after the final push
+
+When a session finishes, the harness pushes what it committed and then runs the
+repository's own delivery verifier, `.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs`.
+The `completed` callback follows, with one entry for each repository it pushed:
+
+```json
+{
+  "verification": [
+    { "repository": "https://github.com/owner/name.git", "commit": "<full commit hash>", "status": "verified" }
+  ]
+}
+```
+
+| Status | Meaning |
+| --- | --- |
+| `verified` | The quality gates passed for exactly that commit. |
+| `failed` | A gate failed, the checkout had uncommitted changes, or the verifier broke or was removed by the run. |
+| `timed-out` | `CRATIS_VERIFY_DEADLINE_SECONDS` passed first. |
+| `unavailable` | The repository has no delivery verifier. |
+
+The push comes first because a build that exceeds the container's memory or disk limit ends
+the container, and with it anything not pushed. Wait for the callback before opening a pull
+request, and open one only for a `verified` entry whose commit is still the branch's tip.
+A branch that an earlier run pushed is verified again when this run adds nothing to it, so a
+retry reports on it too. An absent field means nothing was verified: no commits on the branch, a run without a branch, or a host-prepared,
+bundle-diff or restricted (`DIRECT_REPOSITORY_CHECKOUTS`) job.
+
+Set `CRATIS_VERIFY_DEADLINE_SECONDS` to an integer from 1 through 14400 to bound each
+repository; unset or empty defaults to 3600. An invalid value fails the run at startup with
+`[verify-config]`. Leave room for it in `WorkerDeadline`. A failed session, and a container
+that is stopped or evicted, pushes without verifying.
+
+The gates' environment carries none of the worker's credentials. They are the repository's own code, which
+the agent can change, so treat the result as evidence of a local build and not as a
+security control: required CI and review still decide the merge.
 
 ## Running-worker protection
 

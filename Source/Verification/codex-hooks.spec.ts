@@ -15,6 +15,7 @@ const { shellGuard } = await import(pathToFileURL(bridge).href);
 const store = 'cratis-guard-store-mutations.sh';
 const secrets = 'cratis-guard-secrets.sh';
 const pullRequest = 'cratis-guard-pr-body.sh';
+const delivery = 'cratis-guard-delivery.sh';
 function payload(command = 'git status') {
     return { cwd: root, session_id: 'codex-test', hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command } };
 }
@@ -23,6 +24,7 @@ function fixture(first = 'exit 0', second = 'exit 0') {
     writeFileSync(join(directory, store), first, { mode: 0o644 });
     writeFileSync(join(directory, secrets), 'exit 0', { mode: 0o644 });
     writeFileSync(join(directory, 'cratis-guard-shell-writes.sh'), 'exit 0', { mode: 0o644 });
+    writeFileSync(join(directory, delivery), 'exit 0', { mode: 0o644 });
     writeFileSync(join(directory, pullRequest), second, { mode: 0o644 });
     return { directory, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
 }
@@ -37,11 +39,11 @@ function denied(result: { code: number; output: { hookSpecificOutput: { permissi
     assert.equal(result.output.hookSpecificOutput.permissionDecision, 'deny');
 }
 
-test('native Codex schema keeps the Bash hook and registers a separate patch hook', () => {
+test('native Codex schema keeps the Bash hook and registers separate patch and pull-request hooks', () => {
     const template = JSON.parse(readFileSync(join(root, '.cratis/ai/harnesses/codex/hooks.json'), 'utf8'));
     assert.deepEqual(Object.keys(template.hooks), ['PreToolUse']);
     const command = 'node "$(git rev-parse --show-toplevel)/.cratis/ai/harnesses/codex/hooks.mjs"';
-    assert.deepEqual(template.hooks.PreToolUse, ['^Bash$', '^apply_patch$'].map(matcher => ({
+    assert.deepEqual(template.hooks.PreToolUse, ['^Bash$', '^apply_patch$', '^mcp__.*([Pp]ull_?[Rr]equest|_pr|PR)$'].map(matcher => ({
         matcher, hooks: [{ type: 'command', command, timeout: 30 }],
     })));
     const nested = join(root, 'Source/Verification');

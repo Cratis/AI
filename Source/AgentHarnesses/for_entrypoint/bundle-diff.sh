@@ -11,6 +11,7 @@ scratch_create bundle-diff
 ROOT="$SCRATCH_ROOT"
 mkdir -p "$ROOT/bin" "$ROOT/tmp" "$ROOT/shm"
 cp -R "$HERE/../contracts" "$ROOT/contracts"
+cp "$HERE/../callback-broker.mjs" "$ROOT/callback-broker.mjs"
 CORRELATION=$(jq -c '.correlation + {nested: {feature: 7}}' "$ROOT/contracts/agent-worker-result.sample.json")
 mkfifo "$ROOT/hold"
 git init -qb main "$ROOT/seed"
@@ -24,11 +25,14 @@ git -c maintenance.auto=false -c gc.auto=0 -C "$ROOT/seed" commit -qm baseline
 BASE=$(git -C "$ROOT/seed" rev-parse HEAD)
 git -C "$ROOT/seed" bundle create "$ROOT/baseline.bundle" --all
 jq -cn --arg base "$BASE" '{baseCommit: $base}' > "$ROOT/request.json"
-# Only container-specific paths are changed; no shipped behavior is stripped out.
-sed -e "s#/tmp/#$ROOT/tmp/#g" -e "s#/workspace#$ROOT/workspace#g" \
+# Only container-specific paths are changed, and the check for being the first process, which a fixture never is.
+sed -e '/^require_first_process$/d' -e "s#/tmp/#$ROOT/tmp/#g" -e "s#/workspace#$ROOT/workspace#g" \
     -e "s#/usr/bin/time#$ROOT/bin/time#g" -e "s#/dev/shm#$ROOT/shm#g" \
     -e "s#/usr/local/share/direct/pi-extension-allow-list.sh#$HERE/../pi-extensions/allow-list.sh#g" \
+    -e "s#/usr/local/lib/direct-progress-mcp/callback-broker.mjs#$ROOT/callback-broker.mjs#g" \
+    -e 's#^stop_leftover_processes() {$#&\n    echo stop >> "$BUNDLE_FIXTURE_ROOT/order.log"#' \
     "$HERE/../entrypoint.sh" > "$ROOT/entrypoint.sh"
+grep -q 'echo stop' "$ROOT/entrypoint.sh"
 printf '#!/bin/sh\nexit 0\n' > "$ROOT/bin/rtk"
 # Storage selection is covered by credential-files-on-tmpfs.sh.
 cat > "$ROOT/bin/stat" <<'STUB'
@@ -62,6 +66,7 @@ REAL_JQ=$(command -v jq)
 # Plant faults after generation/JSON decoding to exercise the fail-closed encoding guards.
 cat > "$ROOT/bin/git" <<'STUB'
 #!/usr/bin/env bash
+echo git >> "$BUNDLE_FIXTURE_ROOT/order.log"
 if [[ "$FIXTURE_CASE" == invalid-diff && " $* " == *' --binary '* ]]; then
     "$FIXTURE_GIT" "$@" || exit $?
     printf '\377'
@@ -110,6 +115,7 @@ case "$url" in
             */result|*/progress) [[ -n "$timeout" && -n "$retry_time" && $((timeout + retry_time)) -lt 60 ]] ;;
         esac
         if [[ "$url" == */result ]]; then
+            echo post >> "$root/order.log"
             printf '%s' "$body" > "$root/check-result.json"
             printf '%s' "${DIRECT_CORRELATION:-}" > "$root/check-correlation.json"
             node "$root/contracts/check-result.mjs" --correlation "$root/check-correlation.json" "$root/check-result.json"
@@ -416,4 +422,8 @@ for label in cancelled index-lock stalled-result delivered-then-termination; do
     cmp "$ROOT/agent-index" "$ROOT/workspace/.git/index"
 done
 exec 9>&-
+# Git runs filters the agent may have configured, so whatever they started ends before the callback
+# token is used to post the result: nothing but the cleanup stands between the last git and the post.
+awk '$0 == "post" { posts++; if (previous != "stop") exposed++ } { previous = $0 } END { exit !(posts > 0 && !exposed) }' "$ROOT/order.log" ||
+    { echo 'A result was posted while processes started by git could still run' >&2; exit 1; }
 printf 'Passed %s bundle-diff cases\n' "$CASES"

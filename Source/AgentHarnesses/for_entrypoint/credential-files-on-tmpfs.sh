@@ -6,7 +6,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRYPOINT="${HERE}/../entrypoint.sh"
 # shellcheck source=lib/scratch.sh
 source "${HERE}/lib/scratch.sh"
+# shellcheck source=lib/callback-broker.sh
+source "${HERE}/lib/callback-broker.sh"
 scratch_create credential-files
+lift_callback_broker "${HERE}/.."
 WORK="$SCRATCH_ROOT"
 mkdir -p "$WORK/home" "$WORK/bin" "$WORK/secrets" "$WORK/shm" "$WORK/not-tmpfs"
 export HOME="$WORK/home"

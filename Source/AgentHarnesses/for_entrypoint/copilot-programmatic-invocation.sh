@@ -26,7 +26,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRYPOINT="${HERE}/../entrypoint.sh"
 # shellcheck source=lib/scratch.sh
 source "${HERE}/lib/scratch.sh"
+# shellcheck source=lib/callback-broker.sh
+source "${HERE}/lib/callback-broker.sh"
 scratch_create copilot-run
+lift_callback_broker "${HERE}/.."
 WORK="$SCRATCH_ROOT"
 mkdir -p "$WORK/bin" "$WORK/home"
 export HOME="$WORK/home"
@@ -74,6 +77,7 @@ log() { printf '[agent-harness] %s\n' "$*"; }
 # Storage selection is covered by credential-files-on-tmpfs.sh.
 credential_scratch_dir() { printf '%s\n' "$WORK"; }
 report() { printf '%s\n' "report $*" >> "$ORDER_FILE"; printf '%s\n' "$*" > "$REPORT_FILE"; }
+verify_workspaces() { printf 'verify\n' >> "$ORDER_FILE"; }
 push_workspaces() { printf 'push\n' >> "$ORDER_FILE"; [[ "${PUSH_FAIL:-0}" != 1 ]]; }
 claude_cpu_seconds_from_time_file() { printf '0'; }
 claude_memory_bytes_from_time_file() { printf '0'; }
@@ -137,13 +141,13 @@ check_contains "passes the requested model" "claude-sonnet-4.6" "$ARGS"
 MCP_CONFIG="$(grep -o '@/tmp/[^ ]*' <<<"$ARGS" | tr -d '@')"
 check "names the progress MCP server" "direct_progress" "$(jq -r '.mcpServers | keys[0]' "$MCP_CONFIG")"
 check "runs it as a local stdio server" "local" "$(jq -r '.mcpServers.direct_progress.type' "$MCP_CONFIG")"
-check "hands it the progress URL" "https://direct.example/progress" "$(jq -r '.mcpServers.direct_progress.env.DIRECT_PROGRESS_URL' "$MCP_CONFIG")"
-check "hands the callback token only to the MCP process" "token-123" "$(cat "$(jq -r '.mcpServers.direct_progress.env.DIRECT_CALLBACK_TOKEN_FILE' "$MCP_CONFIG")")"
+check_contains "hands it the callback broker's address" "http://127.0.0.1:" "$(jq -r '.mcpServers.direct_progress.env.DIRECT_PROGRESS_URL' "$MCP_CONFIG")"
+check "hands it no way to the callback token" "DIRECT_PROGRESS_URL" "$(jq -r '.mcpServers.direct_progress.env | keys | join(" ")' "$MCP_CONFIG")"
 check "does not copy the callback token into configuration" "0" "$(grep -c 'token-123' "$MCP_CONFIG")"
 
 check "reports the last assistant text" "completed" "$(cut -d' ' -f1 < "$REPORT_FILE")"
 check_contains "reports the final answer rather than the first line" "the final answer" "$(cat "$REPORT_FILE")"
-check "pushes before it reports" "push" "$(head -1 "$ORDER_FILE")"
+check "pushes, then verifies, before it reports" "push verify" "$(head -2 "$ORDER_FILE" | xargs)"
 check "exits successfully" "0" "$(cat "$WORK/session-exit")"
 
 echo

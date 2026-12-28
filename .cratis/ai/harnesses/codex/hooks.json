@@ -1,5 +1,5 @@
 {
-  "description": "Cratis shell-command and patch write guards; no lifecycle hooks.",
+  "description": "Cratis shell-command, patch write and pull-request guards; no lifecycle hooks.",
   "hooks": {
     "PreToolUse": [
       {
@@ -14,6 +14,16 @@
       },
       {
         "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.cratis/ai/harnesses/codex/hooks.mjs\"",
+            "timeout": 30
+          }
+        ]
+      },
+      {
+        "matcher": "^mcp__.*([Pp]ull_?[Rr]equest|_pr|PR)$",
         "hooks": [
           {
             "type": "command",

@@ -13,7 +13,7 @@ import test, { type TestContext } from 'node:test';
 const root = resolve(import.meta.dirname, '../..');
 const bridge = join(root, '.cratis/ai/harnesses/cursor/hooks.mjs');
 const store = 'cratis-guard-store-mutations.sh';
-const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh', 'cratis-guard-writes.sh'];
+const guards = [store, 'cratis-guard-secrets.sh', 'cratis-guard-delivery.sh', 'cratis-guard-pr-body.sh', 'cratis-guard-shell-writes.sh', 'cratis-guard-writes.sh'];
 const replay = 'cratis chronicle observers replay my-observer --yes';
 
 function payload(command = 'git status') {
@@ -51,7 +51,7 @@ test('native Cursor configuration fails closed and runs from the project root', 
     const { command } = template.hooks.beforeShellExecution[0];
     assert.deepEqual(template, { version: 1, hooks: {
         beforeShellExecution: [{ command, timeout: 30, failClosed: true }],
-        preToolUse: [{ command, matcher: '^(Write|Delete)$', timeout: 30, failClosed: true }],
+        preToolUse: [{ command, matcher: '^(Write|Delete|MCP:.*)$', timeout: 30, failClosed: true }],
     } });
     const result = spawnSync('bash', ['-c', command], { cwd: root, encoding: 'utf8', timeout: 25000, input: JSON.stringify(payload()) });
     assert.equal(result.status, 0, result.stderr);

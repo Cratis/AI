@@ -3,11 +3,14 @@
 # Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 # Read-only MSBuild evaluation followed by built runners. Children inherit the gate's process group.
-exec node --input-type=module - "$@" <<'NODE'
+CRATIS_SPECS_SCRIPTS_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" exec node --input-type=module - "$@" <<'NODE'
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
+
+const { affectedProjects, comparisonBase, named, solutionProjects, usesContainers } = await import(pathToFileURL(join(process.env.CRATIS_SPECS_SCRIPTS_DIR, 'cratis-affected-projects.mjs')).href);
 
 function refuse(message) {
     console.error(`cratis-run-specs: ${message}`);
@@ -47,10 +50,19 @@ else {
     const solutions = values.solution ? [values.solution] : readdirSync('.').filter(name => /\.slnx?$/.test(name));
     if (solutions.length !== 1) refuse('Expected one solution in the working directory; select --solution or --project explicitly in a gate override.');
     const solution = resolve(solutions[0]);
-    // Ignore localized headings; accept only actual project entries, relative to the selected solution.
-    projects = dotnet(['sln', solution, 'list']).split(/\r?\n/).map(line => line.trim())
-        .filter(line => /\.(?:cs|fs|vb)proj$/i.test(line)).map(line => resolve(dirname(solution), line.replaceAll('\\', '/')));
+    try { projects = solutionProjects(solution); } catch (error) { refuse(`Metadata evaluation failed: ${error.message}`); }
     if (!projects.length) refuse(`No project entries could be established for ${solution}; no specifications verified.`);
+    // Naming a solution or a project asks for all of it; the gate names neither and gets what the change can affect.
+    if (!values.solution) {
+        const all = projects;
+        try {
+            projects = affectedProjects(solution, all, { base: comparisonBase(), configuration: values.configuration });
+            // Specs can read files of projects they do not reference, so whoever relies on the result sees what was left out.
+            const rest = all.filter(project => !projects.includes(project));
+            if (rest.length) console.log(`cratis-run-specs: NOT AFFECTED ${named(rest, process.cwd())}`);
+        }
+        catch (error) { console.log(`cratis-run-specs: running every project of the solution: ${error.message}.`); }
+    }
 }
 
 function classify(metadata, project) {
@@ -71,6 +83,8 @@ function classify(metadata, project) {
             || properties.UseMicrosoftTestingPlatformRunner?.toLowerCase() !== 'true')) return 'xunit-mtp-off';
         if (platform || xunit || native || tunit) return 'mtp';
     }
+    // A library that says it holds no tests, such as one that extends a test framework.
+    else if (properties.IsTestProject?.toLowerCase() === 'false') return 'non-test';
     // Test.Sdk can generate an Exe entrypoint for legacy VSTest projects too.
     if (properties.IsTestProject?.toLowerCase() === 'true' && !platform && !xunit && !native && !tunit && legacy && packages.has('microsoft.net.test.sdk')) return 'vstest';
     refuse(`${project}: unsupported/unknown test runner; configure a repository-owned backend-specs override instead of falling back to dotnet test.`);
@@ -88,6 +102,7 @@ function reportPath() {
     return join(reportRoot, `${executed}.trx`);
 }
 
+/** Checks the counts a suite reports; false when it holds no specs at all. */
 function verifyCounts(runner, output, report, project) {
     let total;
     let passed;
@@ -104,19 +119,29 @@ function verifyCounts(runner, output, report, project) {
         failed = count(/\bfailed:\s*(\d+)/i);
         skipped = count(/\bskipped:\s*(\d+)/i) ?? 0;
     }
-    if (total === 0) refuse(`${project}: zero tests executed; no specifications verified.`);
+    if (total === 0) return false;
     if (total === undefined || passed === undefined || failed === undefined) refuse(`${project}: UNVERIFIED — runner count evidence unavailable. Configure a repository-owned invocation with verified reports.`);
     if (failed !== 0 || passed + skipped !== total || passed === 0) refuse(`${project}: not all specifications passed (total=${total}, passed=${passed}, failed=${failed}).`);
     console.log(`cratis-run-specs: verified total=${total}, passed=${passed}, failed=${failed}`);
+    return true;
 }
 
 let executed = 0;
+let leftToCi = 0;
+const empty = [];
+// How Microsoft.Testing.Platform ends a run that found no tests.
+const noTestsRan = 8;
 for (const project of projects) {
     if (!existsSync(project)) refuse(`Solution project does not exist: ${project}`);
     const initial = evaluate(project);
     const frameworks = (initial.Properties.TargetFrameworks || initial.Properties.TargetFramework || '').split(';').filter(Boolean);
     const runner = classify(initial, project);
     if (runner === 'non-test') { console.log(`cratis-run-specs: SKIP non-test ${project}`); continue; }
+    if (!values.project && usesContainers(project)) {
+        console.log(`cratis-run-specs: LEFT TO CI ${project}: its specs start containers.`);
+        leftToCi++;
+        continue;
+    }
     if (!frameworks.length) refuse(`${project}: target framework unavailable; evaluate the restored project or supply an override.`);
     if (values.framework && !frameworks.includes(values.framework)) refuse(`${project}: requested framework ${values.framework} not in ${frameworks.join(', ')}.`);
     for (const framework of values.framework ? [values.framework] : frameworks) {
@@ -138,10 +163,17 @@ for (const project of projects) {
         process.stdout.write(result.stdout ?? '');
         process.stderr.write(result.stderr ?? '');
         if (result.error) refuse(`${project}: ${result.error.message}`);
-        if (result.status !== 0) process.exit(result.status ?? 1);
-        verifyCounts(selectedRunner, (result.stdout ?? '') + (result.stderr ?? ''), report, project);
-        executed++;
+        const output = (result.stdout ?? '') + (result.stderr ?? '');
+        if (result.status !== 0 && !(selectedRunner === 'mtp' && result.status === noTestsRan)) process.exit(result.status ?? 1);
+        if (verifyCounts(selectedRunner, output, report, project)) executed++;
+        // By its name it exists to hold specs, so finding none means that they are no longer found.
+        else if (/\.(?:Specs|Tests)\.\w+$/i.test(basename(project))) refuse(`${project}: zero tests executed; no specifications verified.`);
+        else empty.push(project);
     }
 }
-console.log(executed ? `cratis-run-specs: verified ${executed} project/framework suite(s).` : 'cratis-run-specs: NO-OP — no test projects; no specifications verified.');
+// A project without specs is ordinary beside others that have them; a run that found none anywhere verified nothing.
+if (empty.length && !executed && !leftToCi) refuse(`${empty.join(', ')}: zero tests executed; no specifications verified.`);
+for (const project of empty) console.log(`cratis-run-specs: NO-OP — ${project} holds no specs.`);
+if (leftToCi && !executed) console.log('cratis-run-specs: NO-OP — every affected suite needs containers; no specifications verified here.');
+else console.log(executed ? `cratis-run-specs: verified ${executed} project/framework suite(s).` : 'cratis-run-specs: NO-OP — no test projects; no specifications verified.');
 NODE

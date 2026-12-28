@@ -9,10 +9,10 @@ trap 'rm -rf "$root"' EXIT
 export GIT_CONFIG_GLOBAL="$root/gitconfig" HOME="$root/home" TMPDIR="$root"
 mkdir "$HOME"
 entrypoint="$here/../entrypoint.sh"
-for function in validate_workspace_mode validate_host_prepared_workspace prepare_host_workspace prepare_host_workspace_prompt push_workspaces; do
+for function in validate_workspace_mode validate_host_prepared_workspace prepare_host_workspace prepare_host_workspace_prompt stop_leftover_processes push_commit push_workspaces; do
     awk -v name="$function" '$0 == name "() {" { take=1 } take { print } take && /^}$/ { exit }' "$entrypoint" >> "$root/functions"
 done
-[[ $(grep -c '^}$' "$root/functions") -eq 5 ]] || { echo 'Missing host-workspace functions'; exit 1; }
+[[ $(grep -c '^}$' "$root/functions") -eq 7 ]] || { echo 'Missing host-workspace functions'; exit 1; }
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 log() { :; }
 clone_into_workspace() { exit 99; }

@@ -38,7 +38,7 @@ classify_push_failure() { echo unknown; }
 
 for function in configure_git_noninteractive git_deadline_seconds configure_git_deadline git_safe_url \
     git_timeout_detail run_git_bounded clone_failure_detail git_failure_detail start_work_branch \
-    clone_into_workspace fetch_requested_branches validate_fetch_branches remember_workspace push_workspaces; do
+    clone_into_workspace fetch_requested_branches validate_fetch_branches remember_workspace stop_leftover_processes push_commit push_workspaces; do
     definition=$(awk -v name="$function" '$0 == name "() {" { take=1 } take { print } take && /^}$/ { exit }' "$ENTRYPOINT")
     [[ -n "$definition" ]] || fail "Missing ${function} in entrypoint.sh"
     eval "$definition"

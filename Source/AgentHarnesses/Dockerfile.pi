@@ -28,7 +28,7 @@ RUN npm install -g @earendil-works/pi-coding-agent@${PI_CLI_VERSION}
 # The credential bridge the other harnesses reach the work's Direct tools through (DIRECT_TOOLS_MCP_URL): a stdio
 # MCP server that holds the per-run callback token in a private file, so the token never enters the agent's shell, an
 # argument or the client configuration. entrypoint.sh's run_pi() registers it with pi-mcp-adapter (below) as `direct_tools`.
-COPY credential-mcp-server.mjs package.json package-lock.json /usr/local/lib/direct-progress-mcp/
+COPY callback-broker.mjs credential-mcp-server.mjs package.json package-lock.json /usr/local/lib/direct-progress-mcp/
 RUN cd /usr/local/lib/direct-progress-mcp && npm ci --omit=dev
 
 USER agent

@@ -20,7 +20,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRYPOINT="${HERE}/../entrypoint.sh"
 # shellcheck source=lib/scratch.sh
 source "${HERE}/lib/scratch.sh"
+# shellcheck source=lib/callback-broker.sh
+source "${HERE}/lib/callback-broker.sh"
 scratch_create quota-detection
+lift_callback_broker "${HERE}/.."
 WORK="$SCRATCH_ROOT"
 # Storage selection is covered by credential-files-on-tmpfs.sh.
 credential_scratch_dir() { printf '%s\n' "$WORK"; }
@@ -104,6 +107,7 @@ fi
 REPORT_FILE="$WORK/report"
 log() { :; }
 report() { printf '%s\n' "$*" > "$REPORT_FILE"; }
+verify_workspaces() { true; }
 push_workspaces() { true; }
 claude_cpu_seconds_from_time_file() { printf '0'; }
 claude_memory_bytes_from_time_file() { printf '0'; }

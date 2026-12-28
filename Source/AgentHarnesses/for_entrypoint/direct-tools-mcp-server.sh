@@ -4,8 +4,8 @@
 # fixture-serial: exercises the generated MCP configurations' fixed /tmp paths
 #
 # DIRECT_TOOLS_MCP_URL becomes the `direct_tools` MCP server in the Claude Code and Copilot
-# configurations, outside bundle-diff mode too, through the credential bridge: the per-run callback
-# token sits in a private file and never in the client configuration, an argument or a log.
+# configurations, outside bundle-diff mode too, through the credential bridge and the callback broker:
+# the per-run callback token stays with the broker, never in a file, an argument or a log.
 # Assertions are single-quoted strings evaluated by check(); the extracted entrypoint code reads the
 # variables set here.
 # shellcheck disable=SC2016,SC2034
@@ -14,7 +14,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRYPOINT="${HERE}/../entrypoint.sh"
 # shellcheck source=lib/scratch.sh
 source "${HERE}/lib/scratch.sh"
+# shellcheck source=lib/callback-broker.sh
+source "${HERE}/lib/callback-broker.sh"
 scratch_create direct-tools-mcp
+lift_callback_broker "${HERE}/.."
 WORK="$SCRATCH_ROOT"
 mkdir -p "$WORK/home" "$WORK/bin" "$WORK/tmpfs" "$WORK/observations"
 export HOME="$WORK/home"
@@ -65,8 +68,11 @@ check 'Claude Code runs the bridge on the private credential file' \
 check 'Copilot runs the bridge as a local server exposing every tool' \
     'jq -e --arg bridge "$BRIDGE" --arg file "$MCP_CREDENTIAL_DIR/direct-tools.json" ".mcpServers.direct_tools == {type: \"local\", command: \"node\", args: [\$bridge, \$file], tools: [\"*\"]}" "$WORK/observations/copilot.json" > /dev/null'
 check 'Copilot keeps its progress server' 'jq -e ".mcpServers.direct_progress.command == \"node\"" "$WORK/observations/copilot.json" > /dev/null'
-check 'the credential file carries the URL and the bearer token' \
-    'jq -e --arg url "$DIRECT_TOOLS_MCP_URL" ". == {url: \$url, headers: {Authorization: \"Bearer fixture-direct-tools-canary\"}}" "$claude_credentials/direct-tools.json" > /dev/null'
+check 'the bridge is given the broker on the loopback interface and no credential' \
+    'jq -e "(.url | test(\"^http://127[.]0[.]0[.]1:[0-9]+/direct-tools\$\")) and .headers == {}" "$claude_credentials/direct-tools.json" > /dev/null'
+check 'no file the agent can read holds the token' '! grep -rq fixture-direct-tools-canary "$WORK/tmpfs" "$HOME"'
+check 'the broker gets the token on neither its command line nor its environment' \
+    '[[ ! -r "/proc/$CALLBACK_BROKER_PID/cmdline" ]] || ! cat "/proc/$CALLBACK_BROKER_PID/cmdline" "/proc/$CALLBACK_BROKER_PID/environ" | grep -qa fixture-direct-tools-canary'
 check 'the credential file is private on tmpfs' \
     '[[ "$claude_credentials" == "$WORK/tmpfs/"* && "$("$REAL_STAT" -c %a "$claude_credentials/direct-tools.json" 2>/dev/null || "$REAL_STAT" -f %Lp "$claude_credentials/direct-tools.json")" == 600 ]]'
 check 'no client configuration contains the token' '! grep -rq fixture-direct-tools-canary "$WORK/observations"'

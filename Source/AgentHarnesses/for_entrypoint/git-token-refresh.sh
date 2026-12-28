@@ -8,10 +8,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(mktemp -d)"
 trap 'rm -rf "$root"' EXIT
 entrypoint="$here/../entrypoint.sh"
-awk '/^refresh_git_token\(\)/ { take=1 } take { print } take && /^}$/ { if (++closed == 2) exit }' "$entrypoint" > "$root/functions"
+awk '/^stop_leftover_processes\(\)/ { take=1 } take { print } take && /^}$/ { if (++closed == 4) exit }' "$entrypoint" > "$root/functions"
 awk '/^on_termination\(\)/ { take=1 } take { print } take && /^}$/ { exit }' "$entrypoint" >> "$root/functions"
 awk '/^on_exit\(\)/ { take=1 } take { print } take && /^}$/ { exit }' "$entrypoint" >> "$root/functions"
-[[ $(grep -c '^}\s*$' "$root/functions") -eq 4 ]] || { echo 'Could not lift entrypoint functions'; exit 2; }
+[[ $(grep -c '^}\s*$' "$root/functions") -eq 6 ]] || { echo 'Could not lift entrypoint functions'; exit 2; }
 mkdir "$root/bin"
 cat > "$root/bin/curl" <<'STUB'
 #!/usr/bin/env bash
@@ -28,20 +28,23 @@ cat > "$root/bin/git" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
     *'rev-parse HEAD'*) echo new-head ;;
+    *'--show-object-format'*) echo sha1 ;;
+    *'--git-path '*) echo "$ROOT_DIRECTORY/${*: -1}" ;;
+    'init '*) mkdir -p "${*: -1}" ;;
     *'push '*)
         printf 'push:%s\n' "${GITHUB_TOKEN:-}" >> "$CALLS"
         [[ "$MODE" != push-fails && "${GITHUB_TOKEN:-}" == fresh-token ]]
         ;;
-    *'config --global credential.helper'*) exit 0 ;;
     *) exit 2 ;;
 esac
 STUB
 chmod +x "$root/bin/"*
-export PATH="$root/bin:$PATH" CALLS="$root/calls"
+export PATH="$root/bin:$PATH" CALLS="$root/calls" ROOT_DIRECTORY="$root"
 export DIRECT_BRANCH=direct/spec DIRECT_PUSH_TOKEN_URL=https://direct.example/api/work/42/push-token
 export DIRECT_CALLBACK_TOKEN=callback-secret GITHUB_TOKEN=expired-token
 log() { :; }
 stop_pipe_holder() { :; }
+stop_callback_broker() { :; }
 # shellcheck source=/dev/null
 . "$root/functions"
 failures=0
@@ -86,7 +89,7 @@ for signal in TERM INT; do
     MODE=success; export MODE
     : > "$CALLS"
     WORKSPACES=("$root/repo|old-head|https://github.example/repo.git")
-    export AGENT_PID='' HEADROOM_PID=''
+    export AGENT_PID='' VERIFY_PID='' HEADROOM_PID=''
     ( on_termination "$signal" "$([[ "$signal" == TERM ]] && echo 15 || echo 2)" ) >/dev/null 2>&1
     status=$?
     check "$signal exits with signal status" status_is "$status" "$((128 + ($([[ "$signal" == TERM ]] && echo 15 || echo 2))))"

@@ -74,7 +74,8 @@ fail_case() {
 run_worker() {
     local label="$1"; shift
     SCRIPT="$ROOT/entrypoint-${label}.sh"
-    sed "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$SCRIPT"
+    # A fixture is never the first process, so only that check is taken out.
+    sed -e '/^require_first_process$/d' -e "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$SCRIPT"
     rm -rf "$ROOT/workspace" "$ROOT/home"
     rm -f /tmp/claude-in /tmp/claude-exit /tmp/claude-stream.jsonl
     mkdir -p "$ROOT/home"

@@ -218,6 +218,9 @@ public class DockerWorkerRuntime(IOptions<WorkerRuntimeOptions> options, ILogger
         ValidateLimits(job.Limits);
         var configuration = new HostConfig
         {
+            // The worker's entrypoint has to be the first process, whatever the daemon's default is.
+            Init = false,
+
             // Docker Desktop provides this alias; Linux engines need it explicitly.
             ExtraHosts = ["host.docker.internal:host-gateway"],
             Memory = job.Limits?.MemoryBytes ?? 0,

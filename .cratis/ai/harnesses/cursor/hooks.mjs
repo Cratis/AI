@@ -4,7 +4,7 @@
 import { statSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readHookInput, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
+import { opensPullRequest, readHookInput, runDeliveryGuard, runShellGuards, runWriteGuard } from '../../hooks/scripts/cratis-shell-guards.mjs';
 
 const scripts = resolve(dirname(fileURLToPath(import.meta.url)), '../../hooks/scripts');
 const inputLimit = 16 * 1024 * 1024;
@@ -38,9 +38,13 @@ async function guardShell(payload, options) {
     return runShellGuards(canonicalPayload(payload, 'Bash', { command }), options);
 }
 
+// MCP arguments arrive as an object or as JSON text, depending on the hook event.
+const mcpArguments = input => typeof input === 'string' ? JSON.parse(input) : input;
+
 async function guardFileTool(payload, options) {
     const { tool_name: tool, tool_input: input } = payload;
     if (typeof tool !== 'string' || !tool.trim()) return { denied: 'Malformed Cursor file-tool payload.' };
+    if (tool.startsWith('MCP:') && opensPullRequest(tool)) return runDeliveryGuard(canonicalPayload(payload, tool, mcpArguments(input)), options);
     if (tool !== 'Write' && tool !== 'Delete') return { context: [] };
     const values = [input?.file_path, input?.path].filter(value => value !== undefined);
     const paths = values.filter(value => typeof value === 'string');

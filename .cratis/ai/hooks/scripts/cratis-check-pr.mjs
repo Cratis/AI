@@ -10,6 +10,7 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Script } from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import { commands, executableWords } from './cratis-shell-commands.mjs';
 
 const intents = ['major', 'minor', 'patch', 'no-release'];
 const commandTimeout = 15_000;
@@ -331,82 +332,6 @@ function check(argv, repositoryCallers, lookupOptions) {
         if (!hookMode) process.stderr.write(result.stderr || '');
     }
     return values.strict && warned ? 1 : 0;
-}
-
-// A deliberately bounded shell-text guard, not a shell interpreter. Quotes and escaped spaces are
-// preserved; separators are recognized only outside quotes. Variables, aliases and script files
-// are outside this guard's scope. Dynamic values of guarded options fail closed.
-function commands(text) {
-    const result = [];
-    let words = [], writes = [], word = '', started = false, quote = '', redirect;
-    const heredocs = [];
-    const endWord = () => {
-        if (started) {
-            if (redirect?.heredoc) heredocs.push({ delimiter: word, tabs: redirect.tabs });
-            else if (redirect?.write && !(redirect.duplicate && /^(?:\d+|-)$/.test(word))) writes.push(word);
-            else if (!redirect) words.push(word);
-            redirect = undefined;
-        }
-        word = ''; started = false;
-    };
-    const endCommand = () => {
-        endWord();
-        if (words.length || writes.length) result.push({ words, writes });
-        words = []; writes = [];
-    };
-    for (let index = 0; index < text.length; index++) {
-        const char = text[index];
-        if (char === '\\' && quote !== "'") {
-            const next = text[++index];
-            if (next && next !== '\n') { word += next; started = true; }
-        } else if (quote) {
-            if (char === quote) quote = ''; else word += char;
-        } else if (char === '#' && !started) {
-            // Quotes inside comments have no shell meaning.
-            while (index + 1 < text.length && text[index + 1] !== '\n') index++;
-        } else if (char === '"' || char === "'") { quote = char; started = true;
-        } else if (char === '<' || char === '>') {
-            // A numeric word touching a redirect is a file descriptor, not an argument.
-            if (started && /^\d+$/.test(word)) { word = ''; started = false; }
-            endWord();
-            const operator = /^(?:<<<|<<-|<<|>>|<>|>&|<&|>\||[<>])/.exec(text.slice(index))[0];
-            redirect = { heredoc: operator === '<<' || operator === '<<-', tabs: operator === '<<-', duplicate: operator === '>&', write: operator.startsWith('>') || operator === '<>' };
-            index += operator.length - 1;
-        } else if (/[;&|\n]/.test(char)) {
-            endCommand();
-            if (char === '\n') {
-                // Here-document payloads are data; do not tokenize their quotes or gh examples.
-                for (const { delimiter, tabs } of heredocs.splice(0)) {
-                    let found = false;
-                    while (index + 1 < text.length) {
-                        const start = index + 1;
-                        const end = text.indexOf('\n', start);
-                        const line = text.slice(start, end < 0 ? text.length : end);
-                        index = end < 0 ? text.length - 1 : end;
-                        if ((tabs ? line.replace(/^\t+/, '') : line) === delimiter) { found = true; break; }
-                    }
-                    if (!found) throw new Error('Unclosed heredoc in pull-request command; write the body file first in a separate command.');
-                }
-            }
-        } else if (/\s/.test(char)) endWord();
-        else { word += char; started = true; }
-    }
-    if (quote) throw new Error('Unclosed quote in pull-request command; use a simple gh command with --body-file.');
-    endCommand();
-    return result;
-}
-
-function executableWords(words) {
-    const result = [...words];
-    let environmentRepository = process.env.GH_REPO;
-    while (result.length) {
-        if (/^[A-Za-z_][A-Za-z_0-9]*=/.test(result[0])) {
-            if (result[0].startsWith('GH_REPO=')) environmentRepository = result[0].slice('GH_REPO='.length);
-            result.shift();
-        } else if (['rtk', 'env', 'command', '--'].includes(result[0])) result.shift();
-        else break;
-    }
-    return { words: result, environmentRepository };
 }
 
 function isPrMutation(words, index) {

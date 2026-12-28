@@ -15,6 +15,7 @@ const bridge = join(root, '.cratis/ai/harnesses/copilot/hooks.mjs');
 const store = 'cratis-guard-store-mutations.sh';
 const secrets = 'cratis-guard-secrets.sh';
 const pullRequest = 'cratis-guard-pr-body.sh';
+const delivery = 'cratis-guard-delivery.sh';
 const shellWrites = 'cratis-guard-shell-writes.sh';
 const writes = 'cratis-guard-writes.sh';
 const replay = 'cratis chronicle observers replay my-observer --yes';
@@ -25,7 +26,7 @@ function payload(command = 'git status') {
 
 function fixture(scripts: Record<string, string> = {}) {
     const directory = mkdtempSync(join(tmpdir(), 'copilot-hooks-'));
-    for (const guard of [store, secrets, pullRequest, shellWrites, writes]) {
+    for (const guard of [store, secrets, delivery, pullRequest, shellWrites, writes]) {
         writeFileSync(join(directory, guard), scripts[guard] ?? 'exit 0', { mode: 0o644 });
     }
     return { directory, cleanup: () => rmSync(directory, { recursive: true, force: true }) };

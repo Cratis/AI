@@ -12,6 +12,8 @@
 #   CRATIS_HOOKS_SKIP_GATE=1     skip the gate entirely
 #   CRATIS_HOOKS_GATE_DRYRUN=1   print the dispatch plan (which gates would run, and why) and exit 0
 #   CRATIS_HOOKS_GATES=<path>    use a different gate configuration file
+#   CRATIS_HOOKS_GATE_BASE=<sha> select gates from everything changed since this commit, committed work included
+#   CRATIS_HOOKS_GATE_REPORT=<path>  append one "RUN|NOOP<TAB>gate<TAB>changed path" line per selected path
 set -euo pipefail
 
 # SCRIPTDIR, not a path relative to the caller: shellcheck resolves a plain relative `source=`
@@ -63,7 +65,8 @@ jq -e . "$config" >/dev/null 2>&1 || {
 # outside the managed tree on purpose: a repository that instead edits the managed
 # quality-gates.json mixes project facts into Cratis-owned content, so the next managed update
 # either reports drift or silently discards the repository's own configuration. The override
-# states only what differs, keyed by gate id, and nothing here needs a script fork.
+# states only what differs, keyed by gate id, and nothing here needs a script fork. An entry with a new id
+# that states both "changed" and "command" is a gate of the repository's own and runs after the managed ones.
 #
 # The merge is shallow (a patch field replaces the base field), with one exception: a patch that
 # replaces `command` but does not state `requires` also drops the base gate's
@@ -76,18 +79,20 @@ if [ -f "$overrides" ]; then
         if jq -s '
             .[0] as $base | .[1] as $over
             | ($over.gates // []) as $gates
-            | def patched($gate; $patch):
+            | def is_gate: (.id | type == "string") and (.changed | type == "array") and (.command | type == "array");
+            def patched($gate; $patch):
                 ($gate + ($patch | del(.id))) as $m
                 | if ($patch | has("command")) and (($patch | has("requires")) | not) and ($m.requires != null)
                   then $m | .requires |= del(.packageScripts)
                   else $m end;
             $base
             + ($over | del(.gates))
-            + { gates: [ $base.gates[] as $gate
+            + { gates: ([ $base.gates[] as $gate
                 | ($gates | map(select(.id == $gate.id)) | first) as $patch
-                | if $patch == null then $gate else patched($gate; $patch) end ] }
+                | if $patch == null then $gate else patched($gate; $patch) end ]
+                + [ $gates[] | select(.id as $id | [$base.gates[].id] | index($id) | not) | select(is_gate) ]) }
         ' "$config" "$overrides" >"$merged" 2>/dev/null; then
-            unknown="$(jq -r --slurpfile base "$config" '[.gates // [] | .[].id] - [$base[0].gates[].id] | .[]' "$overrides" 2>/dev/null || true)"
+            unknown="$(jq -r --slurpfile base "$config" '[.gates // [] | .[] | select(((.changed | type == "array") and (.command | type == "array")) | not) | .id] - [$base[0].gates[].id] | .[]' "$overrides" 2>/dev/null || true)"
             [ -n "$unknown" ] && printf 'cratis-quality-gate: %s overrides unknown gate(s): %s\n' \
                 "${overrides#"$root"/}" "$(printf '%s' "$unknown" | tr '\n' ' ')" >&2
             config="$merged"
@@ -106,14 +111,31 @@ fi
 
 # ── What changed in the working tree ─────────────────────────────────────────
 git -C "$root" rev-parse --git-dir >/dev/null 2>&1 || exit 0
+gate_base="${CRATIS_HOOKS_GATE_BASE:-HEAD}"
+gate_report="${CRATIS_HOOKS_GATE_REPORT:-}"
+# These configure this run only. A gate that runs this script itself, as the specs of a repository
+# with its own hooks do, must not inherit them; the managed model gate gets the base by its own name.
+unset CRATIS_HOOKS_GATE_BASE CRATIS_HOOKS_GATE_REPORT CRATIS_GATE_DELIVERY_BASE
+[ "$gate_base" = HEAD ] || export CRATIS_GATE_DELIVERY_BASE="$gate_base"
+delivery_timeout=3600
+if [ "$gate_base" != HEAD ] && ! git -C "$root" rev-parse --verify --quiet "$gate_base^{commit}" >/dev/null; then
+    printf 'cratis-quality-gate: UNVERIFIED — CRATIS_HOOKS_GATE_BASE does not name a commit.\n' >&2
+    exit 2
+fi
 # -z keeps non-ASCII and quote characters literal; git otherwise C-quotes such names.
 changed="$(
     {
-        git -C "$root" diff --name-only -z HEAD 2>/dev/null || true
+        git -C "$root" diff --name-only -z "$gate_base" -- 2>/dev/null || true
         git -C "$root" ls-files -z --others --exclude-standard 2>/dev/null || true
     } | tr '\0' '\n' | LC_ALL=C sort -u
 )"
 [ -n "$changed" ] || exit 0
+# A file deleted together with its project has no project left to discover. Only a branch-wide run can meet one
+# routinely, so an ordinary turn end keeps reporting it as ambiguous.
+deleted=""
+if [ "$gate_base" != HEAD ]; then
+    deleted="$(git -C "$root" diff --name-only --diff-filter=D -z "$gate_base" -- | tr '\0' '\n')"
+fi
 
 # ── Project discovery ────────────────────────────────────────────────────────
 # A gate names *what kind of project* it builds, never a product's file. The repository's
@@ -250,10 +272,12 @@ EOF
 discover_workdirs() {
     [ -n "$candidate_dirs" ] || return 1
     [ "$candidate_dirs" != "." ] || { printf '.\n'; return 0; }
-    printf '%s\n' "$1" | CRATIS_PROJECT_DIRS="$candidate_dirs" awk '
+    printf '%s\n' "$1" | CRATIS_PROJECT_DIRS="$candidate_dirs" CRATIS_DELETED="$deleted" awk '
         BEGIN {
             n = split(ENVIRON["CRATIS_PROJECT_DIRS"], dirs, "\n")
             for (i = 1; i <= n; i++) if (!known[dirs[i]]++) ordered[++count] = dirs[i]
+            n = split(ENVIRON["CRATIS_DELETED"], paths, "\n")
+            for (i = 1; i <= n; i++) deleted[paths[i]] = 1
         }
         NF {
             parent = $0; found = 0
@@ -261,7 +285,8 @@ discover_workdirs() {
                 if (known[parent]) { selected[parent] = 1; found = 1; break }
             }
             if (!found) {
-                if (count == 1) selected[ordered[1]] = 1
+                # Every surviving project may have depended on what was removed.
+                if (count == 1 || ($0 in deleted)) for (i = 1; i <= count; i++) selected[ordered[i]] = 1
                 else {
                     printf "cratis-quality-gate: UNVERIFIED — no containing project for %s among multiple candidates. Configure workingDirectory.\n", $0 > "/dev/stderr"
                     failed = 1
@@ -305,6 +330,14 @@ gate_changed_paths() {
             if (matches) print
         }
     '
+}
+
+# Record what happened to each path a gate selected, so a caller can tell checked files from skipped ones.
+report_gate() {
+    [ -n "$gate_report" ] || return 0
+    printf '%s\n' "$3" | CRATIS_GATE_STATUS="$1" CRATIS_GATE_ID="$2" awk '
+        NF { print ENVIRON["CRATIS_GATE_STATUS"] "\t" ENVIRON["CRATIS_GATE_ID"] "\t" $0 }
+    ' >>"$gate_report"
 }
 
 # Does the package.json at $1 define the script named $2? A missing file or a file that is not
@@ -424,6 +457,7 @@ while [ "$idx" -lt "$gate_count" ]; do
             if [ -z "$workdirs" ]; then
                 printf 'cratis-quality-gate: NO-OP %-24s — no repository path matches %s. Configure it in %s.\n' \
                     "$id" "$(printf '%s' "$wd_globs" | tr '\n' ' ')" "${config#"$root"/}" >&2
+                report_gate NOPROJECT "$id" "$gate_changes"
                 idx=$((idx + 1))
                 continue
             fi
@@ -448,6 +482,11 @@ EOF
     ' "$config" >/dev/null; then
         printf 'cratis-quality-gate: UNVERIFIED %s — timeoutSeconds must be an integer from 1 to 86400.\n' "$id" >&2
         exit 2
+    fi
+
+    # Configured deadlines keep a turn end short. Verifying a whole branch for delivery may take the time its specs need.
+    if [ "$gate_base" != HEAD ] && [ -n "$gate_timeout" ] && [ "$gate_timeout" -lt "$delivery_timeout" ]; then
+        gate_timeout="$delivery_timeout"
     fi
 
     project_index=0
@@ -499,6 +538,13 @@ EOF
         } >"$log" 2>&1 || rc=$?
         ran=$((ran + 1))
 
+        # A suite that did not run here must be visible to whoever relies on the result.
+        unchecked="$(grep -E '^cratis-(run-specs: (LEFT TO CI|NOT AFFECTED|NO-OP)|build-affected: (leaving to CI|the change affects only)) ' "$log" || true)"
+        if [ -n "$unchecked" ]; then
+            printf '%s\n' "$unchecked" >&2
+            report_gate PARTIAL "$id" "$(printf '%s\n' "$unchecked" | sed -E 's/^cratis-(run-specs|build-affected): //')"
+        fi
+
         if [ "$rc" -ne 0 ]; then
             {
                 if [ -n "$gate_timeout" ] && [ -f "$log.timeout" ]; then
@@ -527,6 +573,11 @@ EOF
         printf 'cratis-quality-gate: UNVERIFIED %-24s — %s affected project(s) did not meet requirements; the gate is incomplete.\n' "$id" "$gate_noops" >&2
         [ "$fail_fast" = "true" ] && exit 2
         failed=1
+    fi
+    if [ "$gate_ran" -gt 0 ]; then
+        report_gate RUN "$id" "$gate_changes"
+    else
+        report_gate NOOP "$id" "$gate_changes"
     fi
     idx=$((idx + 1))
 done

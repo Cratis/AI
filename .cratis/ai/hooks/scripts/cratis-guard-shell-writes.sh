@@ -665,7 +665,7 @@ function gh_allowed(    i, w, subcommand, read) {
     }
     return 1
 }
-# The two managed corpus scripts are admitted for execution only by exact literal spelling: the path is
+# The managed corpus scripts below are admitted for execution only by exact literal spelling: the path is
 # compared as a whole word (no ./, .., variable, glob or quoting variant can equal it), every other word must
 # be one of the script's own documented options, and nothing is admitted after a directory change, which
 # would select a different checkout's copy. Redirects stay classified by the caller.
@@ -681,6 +681,15 @@ function managed_script(    i) {
             else if (!reference_allowed(W[i])) return 0
         }
         return "check-pr"
+    }
+    if (W[1] == "node" && W[2] == ".cratis/ai/hooks/scripts/cratis-verify-delivery.mjs") {
+        for (i = 3; i <= argc; i++) {
+            if (W[i] !~ /^--(base|directory)$/) return 0
+            if (++i > argc || W[i] == "" || W[i] ~ /^-/ || globbed[i]) return 0
+            if (ENVIRON["GSW_MODE"] == "targets") operand_references(W[i])
+            else if (!reference_allowed(W[i])) return 0
+        }
+        return "verify-delivery"
     }
     if (W[1] == "bash" && W[2] == ".cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh") {
         for (i = 3; i <= argc; i++) if (W[i] !~ /^--(dry-run|quiet|no-fetch|reclaim|no-reclaim)$/) return 0

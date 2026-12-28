@@ -19,7 +19,7 @@ public class and_a_scratch_volume_is_configured : Specification
         var job = new WorkerJob(AgentSessionId.New(), Image, new Dictionary<string, string>(), new Dictionary<string, string>());
         _pod = KubernetesWorkerRuntime.BuildJobSpecification(job, scratch: new WorkerScratch("upcloud-scratch", "30Gi")).Spec.Template.Spec;
         _volume = _pod.Volumes.Single(volume => volume.Name == WorkerScratch.VolumeName);
-        _init = _pod.InitContainers.Single();
+        _init = _pod.InitContainers.Single(container => container.Name == WorkerScratch.InitContainerName);
     }
 
     [Fact] void should_provision_the_volume_from_the_storage_class() => _volume.Ephemeral.VolumeClaimTemplate.Spec.StorageClassName.ShouldEqual("upcloud-scratch");

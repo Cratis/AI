@@ -66,6 +66,19 @@ inspect_model_sources() {
     return 1
 }
 
+# Changed models in porcelain shape (two status columns, a space, the path). With a gate base, committed changes
+# since that commit count too; otherwise only the working tree does.
+changed_models() {
+    if [ -z "${CRATIS_GATE_DELIVERY_BASE:-}" ]; then
+        git status --porcelain=v1 -z --no-renames --untracked-files=all -- '*.play'
+        return
+    fi
+    {
+        git diff --name-only --no-renames -z "$CRATIS_GATE_DELIVERY_BASE" -- '*.play' &&
+            git ls-files -z --others --exclude-standard -- '*.play'
+    } | while IFS= read -r -d '' path; do printf ' M %s\0' "$path"; done
+}
+
 configured_root="$(configured_model_root)" || exit 2
 target_admission="$(uses_target_admission)" || exit 2
 # Several JSON documents print several lines; anything but one boolean is unverified.
@@ -100,7 +113,7 @@ while IFS= read -r -d '' entry; do
     else
         single_changes[i]=''
     fi
-done < <(git status --porcelain=v1 -z --no-renames --untracked-files=all -- '*.play' && printf '\0')
+done < <(changed_models && printf '\0')
 if [ "$complete" -ne 1 ] || [ "${#roots[@]}" -eq 0 ]; then
     printf 'cratis-validate-play: UNVERIFIED — could not identify affected Screenplay models.\n' >&2
     exit 2
