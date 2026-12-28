@@ -112,6 +112,11 @@ seed none
 start "echo more >> readme.md; $COMMIT -am work"; finish
 check 'a repository without a verifier is reported unavailable' 'reports unavailable'
 
+seed corpus
+start "echo more >> readme.md; $COMMIT -am work; echo left > forgotten.md"; finish
+start "true"; finish
+check 'a retry with nothing to add verifies the branch the earlier run pushed' 'reports verified && ! grep -q "Pushed $BRANCH" "$ROOT/worker.log"'
+
 seed none
 start "true"; finish
 check 'a run that committed nothing reports no verification' \

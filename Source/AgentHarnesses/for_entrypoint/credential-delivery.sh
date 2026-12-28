@@ -7,7 +7,10 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 ENTRYPOINT="${HERE}/../entrypoint.sh"
 # shellcheck source=lib/scratch.sh
 source "${HERE}/lib/scratch.sh"
+# shellcheck source=lib/callback-broker.sh
+source "${HERE}/lib/callback-broker.sh"
 scratch_create credential-delivery
+lift_callback_broker "${HERE}/.."
 WORK="$SCRATCH_ROOT"
 mkdir -p "$WORK/home" "$WORK/bin" "$WORK/observations"
 export HOME="$WORK/home"
@@ -140,7 +143,7 @@ const assert = require('node:assert/strict');
 const [directory, observations] = process.argv.slice(2);
 assert.equal(fs.statSync(directory).mode & 0o777, 0o700);
 for (const file of fs.readdirSync(directory)) assert.equal(fs.statSync(`${directory}/${file}`).mode & 0o777, 0o600);
-assert.equal(fs.readFileSync(`${directory}/progress-token`, 'utf8'), 'fixture-DIRECT_CALLBACK_TOKEN');
+for (const file of fs.readdirSync(directory)) assert.ok(!fs.readFileSync(`${directory}/${file}`, 'utf8').includes('fixture-DIRECT_CALLBACK_TOKEN'), `Callback token in ${file}`);
 assert.equal(JSON.parse(fs.readFileSync(`${directory}/exa.json`)).headers['x-api-key'], 'fixture-EXA_API_KEY');
 assert.equal(JSON.parse(fs.readFileSync(`${directory}/context.json`)).headers.Authorization, 'Bearer fixture-DIRECT_CONTEXT_MCP_TOKEN');
 assert.equal(JSON.parse(fs.readFileSync(`${directory}/context7.json`)).env.CONTEXT7_API_KEY, 'fixture-CONTEXT7_API_KEY');

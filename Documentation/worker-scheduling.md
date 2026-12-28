@@ -321,12 +321,30 @@ otherwise read it. Both runtimes therefore deliver onto memory the worker can wr
   that requires resources still admits it. If it fails, the worker does not start.
 
 The prompt and configuration files stay in the directory for the session. An entrypoint
-that cannot delete the credentials file logs a warning and continues. The files the
-agent's own tools authenticate with, such as the `direct_tools` callback token, also stay.
+that cannot delete the credentials file logs a warning and continues. The files that
+third-party tools authenticate with, such as the Exa and Context7 keys, also stay.
+
+The callback token never reaches a file. It reports the run's outcome and fetches the token
+that pushes the branch, so the agent must not hold it. A broker process inside the container
+keeps it and listens on the loopback interface. The agent's `direct_tools` and
+`report_progress` servers call the broker without a credential, and it forwards exactly two
+addresses: `DIRECT_TOOLS_MCP_URL` and `DIRECT_PROGRESS_URL`. Anything else is answered 404.
+
+When the session ends, the entrypoint stops the broker and every process the session left
+running, and only then fetches the push token. It pushes from an empty repository of its own
+that borrows the checkout's objects, so no hook, credential helper, URL rewrite or other
+configuration in the checkout or the agent's home runs while the token is in use. A repository
+that relies on a client-side `pre-push` hook, including Git LFS uploads, does not get it here.
+
+The agent and the entrypoint run as the same user. On a node whose `kernel.yama.ptrace_scope` is
+`0`, a process may read another one's memory, which this does not prevent. Set it to `1` or
+higher on nodes that run workers. The protection also needs the entrypoint to be the container's
+first process, and the credentials to arrive as the file described here. Do not add an init process
+or a shared process namespace, and do not set `DIRECT_CALLBACK_TOKEN` on the container.
 
 ## Verification after the final push
 
-When a session finishes and has committed something, the harness pushes it and then runs the
+When a session finishes, the harness pushes what it committed and then runs the
 repository's own delivery verifier, `.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs`.
 The `completed` callback follows, with one entry for each repository it pushed:
 
@@ -348,7 +366,8 @@ The `completed` callback follows, with one entry for each repository it pushed:
 The push comes first because a build that exceeds the container's memory or disk limit ends
 the container, and with it anything not pushed. Wait for the callback before opening a pull
 request, and open one only for a `verified` entry whose commit is still the branch's tip.
-An absent field means nothing was verified: no new commits, a run without a branch, or a host-prepared,
+A branch that an earlier run pushed is verified again when this run adds nothing to it, so a
+retry reports on it too. An absent field means nothing was verified: no commits on the branch, a run without a branch, or a host-prepared,
 bundle-diff or restricted (`DIRECT_REPOSITORY_CHECKOUTS`) job.
 
 Set `CRATIS_VERIFY_DEADLINE_SECONDS` to an integer from 1 through 14400 to bound each

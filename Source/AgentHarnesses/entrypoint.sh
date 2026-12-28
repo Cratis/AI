@@ -18,9 +18,9 @@
 #                               pull request, a comment, a branch the harness did not prepare - is
 #                               asked of the Direct through these tools (Direct DR-039). Added to
 #                               the agent's MCP configuration as the server `direct_tools` through
-#                               credential-mcp-server.mjs, authenticated with the per-run
-#                               DIRECT_CALLBACK_TOKEN as `Authorization: Bearer`, read from a 0600
-#                               file on tmpfs - never from the command line, the client
+#                               callback-broker.mjs, which alone holds the per-run
+#                               DIRECT_CALLBACK_TOKEN and adds it as `Authorization: Bearer`. The
+#                               token never reaches a file, the command line, the client
 #                               configuration or the logs. Claude Code gets it in every mode;
 #                               Copilot in every mode except bundle-diff, where it gets no MCP
 #                               servers at all. Pi gets it in every mode except bundle-diff, as the
@@ -357,6 +357,10 @@ set -uo pipefail
 
 log() { printf '[agent-harness] %s\n' "$*"; }
 
+# A core dump of a process that holds a credential would land where the agent can read it. The hard
+# limit goes too, so nothing started from here can raise it again.
+ulimit -c 0
+
 # Load credentials only after the trusted runtime commits readiness. Docker streams files into
 # tmpfs, verifies them, then publishes a marker on a separate root-owned mount.
 load_secrets() {
@@ -482,13 +486,53 @@ exec_agent_with_credentials() {
     exec "$@"
 }
 
+# Starts the process that holds the callback token for the agent's own tools; see callback-broker.mjs
+# for why they never get it. Sets the addresses those tools use, which carry no credential.
+CALLBACK_BROKER_PID=""
+AGENT_PROGRESS_URL=""
+AGENT_TOOLS_URL=""
+start_callback_broker() {
+    local port_file configuration port="" waited=0
+    # Without a token there is nothing to hold, and the tools may as well talk to the Direct themselves.
+    AGENT_PROGRESS_URL="${DIRECT_PROGRESS_URL:-}"
+    AGENT_TOOLS_URL="${DIRECT_TOOLS_MCP_URL:-}"
+    [[ -n "${DIRECT_CALLBACK_TOKEN:-}" && -n "${DIRECT_PROGRESS_URL:-}${DIRECT_TOOLS_MCP_URL:-}" ]] || return 0
+    configuration=$(printf '%s' "$DIRECT_CALLBACK_TOKEN" | jq -Rsc \
+        --arg progress "${DIRECT_PROGRESS_URL:-}" --arg tools "${DIRECT_TOOLS_MCP_URL:-}" \
+        '{token: ., routes: ({"/progress": $progress, "/direct-tools": $tools} | with_entries(select(.value != "")))}') || return 1
+    port_file=$(mktemp) || return 1
+    # The last command of a background pipeline is what $! names: the broker itself.
+    [[ $$ -eq 1 ]] || log "Not the container's first process - processes the agent leaves behind will not be ended before a credential is used"
+    printf '%s' "$configuration" | node --disable-sigusr1 /usr/local/lib/direct-progress-mcp/callback-broker.mjs > "$port_file" 3<&- &
+    CALLBACK_BROKER_PID=$!
+    while ! read -r port < "$port_file"; do
+        if [[ $waited -ge 100 ]] || ! kill -0 "$CALLBACK_BROKER_PID" 2>/dev/null; then
+            log "The callback broker did not start"
+            stop_callback_broker
+            rm -f "$port_file"
+            return 1
+        fi
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    rm -f "$port_file"
+    AGENT_PROGRESS_URL="${AGENT_PROGRESS_URL:+http://127.0.0.1:${port}/progress}"
+    AGENT_TOOLS_URL="${AGENT_TOOLS_URL:+http://127.0.0.1:${port}/direct-tools}"
+}
+
+stop_callback_broker() {
+    [[ -n "$CALLBACK_BROKER_PID" ]] || return 0
+    kill "$CALLBACK_BROKER_PID" 2>/dev/null || true
+    CALLBACK_BROKER_PID=""
+}
+
 prepare_mcp_credentials() {
     local scratch previous_umask
+    start_callback_broker || return 1
     scratch=$(credential_scratch_dir) || return 1
     previous_umask=$(umask)
     umask 077
     MCP_CREDENTIAL_DIR=$(mktemp -d "$scratch/.agent-mcp.XXXXXX") || { umask "$previous_umask"; return 1; }
-    printf '%s' "${DIRECT_CALLBACK_TOKEN:-}" > "$MCP_CREDENTIAL_DIR/progress-token"
     printf '%s' "${EXA_API_KEY:-}" | jq -Rs \
         '{url:"https://mcp.exa.ai/mcp",headers:(if . == "" then {} else {"x-api-key":.} end)}' \
         > "$MCP_CREDENTIAL_DIR/exa.json"
@@ -497,11 +541,9 @@ prepare_mcp_credentials() {
         > "$MCP_CREDENTIAL_DIR/context7.json"
     printf '%s' "${DIRECT_CONTEXT_MCP_TOKEN:-}" | jq -Rs --arg url "${DIRECT_CONTEXT_MCP_URL:-}" \
         '{url:$url,headers:{Authorization:("Bearer " + .)}}' > "$MCP_CREDENTIAL_DIR/context.json"
-    # The work-scoped Direct tools take the same per-run callback token the progress server uses.
-    # It reaches jq on stdin, never as an argument another process could read from /proc.
+    # The work-scoped Direct tools go through the broker, so this names a loopback address and no token.
     if [[ -n "${DIRECT_TOOLS_MCP_URL:-}" ]]; then
-        printf '%s' "${DIRECT_CALLBACK_TOKEN:-}" | jq -Rs --arg url "$DIRECT_TOOLS_MCP_URL" \
-            '{url:$url,headers:{Authorization:("Bearer " + .)}}' > "$MCP_CREDENTIAL_DIR/direct-tools.json"
+        jq -n --arg url "$AGENT_TOOLS_URL" '{url: $url, headers: {}}' > "$MCP_CREDENTIAL_DIR/direct-tools.json"
     fi
     umask "$previous_umask"
 }
@@ -549,6 +591,8 @@ report() {
     local model="${11:-}"
     local vendor_code="${12:-}"
     if [[ -n "${DIRECT_CALLBACK_URL:-}" ]]; then
+        # Every other report follows the session, and its token travels as an argument.
+        [[ "$status" == started ]] || stop_leftover_processes
         local auth_args=()
         if [[ -n "${DIRECT_CALLBACK_TOKEN:-}" ]]; then
             auth_args=(-H "Authorization: Bearer ${DIRECT_CALLBACK_TOKEN}")
@@ -607,7 +651,7 @@ post_callback_with_backoff() {
     local started="$SECONDS" delay=1 code status
     while true; do
         status=0
-        code=$(printf '%s' "$payload" | curl -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 60 \
+        code=$(printf '%s' "$payload" | curl -q -sS -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 60 \
             -X POST "$url" -H 'Content-Type: application/json' "$@" --data-binary @- 2>/dev/null) || status=$?
         # A curl that reached the server prints the answer; one that could not has no answer to read.
         [[ "$status" -eq 0 && ( -z "$code" || "$code" == 2* ) ]] && return 0
@@ -1035,6 +1079,14 @@ remember_workspace() {
     WORKSPACES+=("${dest}|$(git -C "$dest" rev-parse HEAD 2>/dev/null || echo '')|${url}")
 }
 
+# Ends whatever the agent left running. A process it started in the background outlives its session,
+# runs as this same user, and could read a credential out of the environment or arguments of the
+# commands that use one below. Only as PID 1, where every other process belongs to this container.
+stop_leftover_processes() {
+    [[ $$ -eq 1 ]] || return 0
+    kill -KILL -1 2>/dev/null || true
+}
+
 # Obtain a new installation token for the push. Never fall back to the dispatch-time token: a
 # long-running session may have outlived it. Curl's body is kept out of logs even on HTTP errors.
 refresh_git_token() {
@@ -1043,12 +1095,13 @@ refresh_git_token() {
         log "Cannot refresh GitHub token: push-token URL or callback credential is missing/invalid"
         return 1
     fi
-    if ! response=$(curl -fsS --retry 6 --retry-max-time 90 --retry-connrefused --retry-all-errors \
+    # Without the agent's home: a ~/.curlrc or ~/.jq it left there would handle this answer.
+    if ! response=$(HOME=/nonexistent curl -q -fsS --retry 6 --retry-max-time 90 --retry-connrefused --retry-all-errors \
         -X POST -H "Authorization: Bearer ${DIRECT_CALLBACK_TOKEN}" "$url"); then
         log "Could not refresh GitHub token before push"
         return 1
     fi
-    token=$(jq -er '.token | select(type == "string" and length > 0)' <<<"$response") || {
+    token=$(HOME=/nonexistent jq -er '.token | select(type == "string" and length > 0)' <<<"$response") || {
         log "Direct returned an invalid GitHub token"
         return 1
     }
@@ -1057,9 +1110,35 @@ refresh_git_token() {
         return 1
     fi
     GITHUB_TOKEN="$token"
-    # Keep the secret out of git config; git's credential helper expands it at invocation time.
-    # shellcheck disable=SC2016
-    git config --global credential.helper '!f() { echo "username=x-access-token"; echo "password=${GITHUB_TOKEN}"; }; f'
+}
+
+# Pushes one commit from an empty repository of the harness's own that borrows the checkout's objects.
+#
+# The checkout and the global git configuration are the agent's to write, and a push from there runs
+# them with the token at hand: a pre-push hook, a credential helper, a url.insteadOf that sends it to
+# another host. Nothing but the commit is taken from the checkout.
+push_commit() {
+    local dest="$1" url="$2" head="$3" clean objects shallow status=0
+    clean=$(mktemp -d "${TMPDIR:-/tmp}/push.XXXXXX") || return 1
+    objects=$(git -C "$dest" rev-parse --path-format=absolute --git-path objects) &&
+        shallow=$(git -C "$dest" rev-parse --path-format=absolute --git-path shallow) &&
+        GIT_CONFIG_GLOBAL=/dev/null git init -q --bare --template= \
+            --object-format="$(git -C "$dest" rev-parse --show-object-format)" "$clean" &&
+        mkdir -p "$clean/objects/info" &&
+        printf '%s\n' "$objects" > "$clean/objects/info/alternates" || status=$?
+    if [[ "$status" -eq 0 && -f "$shallow" ]]; then
+        cp "$shallow" "$clean/shallow" || status=$?
+    fi
+    if [[ "$status" -eq 0 ]]; then
+        # The single quotes keep the token out of the arguments; the helper expands it when git asks.
+        # shellcheck disable=SC2016
+        HOME=/nonexistent GIT_CONFIG_GLOBAL=/dev/null GITHUB_TOKEN="${GITHUB_TOKEN:-}" git -C "$clean" \
+            -c core.hooksPath=/dev/null -c credential.helper= \
+            -c credential.helper='!f() { echo "username=x-access-token"; echo "password=${GITHUB_TOKEN}"; }; f' \
+            push "$url" "${head}:refs/heads/${DIRECT_BRANCH}" || status=$?
+    fi
+    rm -rf "$clean"
+    return "$status"
 }
 
 # Pushes whatever the agent committed, while the checkout still exists.
@@ -1083,6 +1162,7 @@ push_workspaces() {
     [[ -z "${DIRECT_BRANCH:-}" ]] && return 0
     [[ ${#WORKSPACES[@]} -eq 0 ]] && return 0
     local index entry dest started_at url head push_stderr failed=0
+    stop_leftover_processes
     for index in "${!WORKSPACES[@]}"; do
         entry="${WORKSPACES[$index]}"
         [[ -z "$entry" ]] && continue
@@ -1114,7 +1194,7 @@ push_workspaces() {
             failed=1
             continue
         fi
-        if GITHUB_TOKEN="${GITHUB_TOKEN:-}" git -C "$dest" push "$url" "HEAD:refs/heads/${DIRECT_BRANCH}" 2>"$push_stderr"; then
+        if push_commit "$dest" "$url" "$head" 2>"$push_stderr"; then
             cat "$push_stderr" >&2
             log "Pushed ${DIRECT_BRANCH} from ${dest}"
             PUSHED_WORKSPACES+=("${dest}|${started_at}|${head}|${url}")
@@ -1128,6 +1208,23 @@ push_workspaces() {
         rm -f "$push_stderr"
     done
     return "$failed"
+}
+
+# Adds the checkouts whose work branch an earlier run already pushed and this one left as it was. A
+# retry that finds nothing more to commit still asks for that branch to be delivered, and without an
+# entry nobody could tell that its gates never passed.
+remember_published_branches() {
+    [[ -n "${DIRECT_BRANCH:-}" ]] || return 0
+    local entry dest head url published
+    for entry in ${WORKSPACES[@]+"${WORKSPACES[@]}"}; do
+        IFS='|' read -r dest head url <<<"$entry"
+        [[ " ${PUSHED_WORKSPACES[*]-}" != *" ${dest}|"* ]] || continue
+        published=$(git -C "$dest" rev-parse --verify --quiet "refs/remotes/origin/${DIRECT_BRANCH}^{commit}") || continue
+        [[ -n "$head" && "$published" == "$head" ]] || continue
+        # A branch the default branch already contains holds nothing to deliver.
+        ! git -C "$dest" merge-base --is-ancestor "$head" refs/remotes/origin/HEAD 2>/dev/null || continue
+        PUSHED_WORKSPACES+=("${dest}|${head}|${head}|${url}")
+    done
 }
 
 # Runs the repository's own delivery verification over what a finished session pushed, and records one
@@ -1149,6 +1246,8 @@ verify_workspaces() {
     VERIFICATION="[]"
     local script=.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs
     local entry dest started_at head url status outcome updated verify_started
+    stop_callback_broker
+    remember_published_branches
     for entry in ${PUSHED_WORKSPACES[@]+"${PUSHED_WORKSPACES[@]}"}; do
         IFS='|' read -r dest started_at head url <<<"$entry"
         if [[ -f "$dest/$script" ]]; then
@@ -1225,6 +1324,7 @@ on_termination() {
         kill "$HEADROOM_PID" 2>/dev/null || true
     fi
     stop_pipe_holder
+    stop_callback_broker
     push_workspaces || log "Could not preserve all committed work before termination"
 
     # The conventional exit status for a shell killed by a signal, so whatever reads this container's
@@ -1237,6 +1337,7 @@ on_termination() {
 # A failed push on any exit path must never turn a successful process exit green.
 on_exit() {
     local status="$1"
+    stop_callback_broker
     if ! push_workspaces; then
         log "Could not preserve all committed work on exit"
         [[ "$status" -ne 0 ]] || status=1
@@ -1616,9 +1717,9 @@ EVIDENCE_SEQUENCE=0
 # Background requests make wait interruptible by TERM. The active curl is stopped before a
 # Cancelled delivery, and neither a single request nor the retry window can exhaust pod grace.
 bundle_post() {
-    local kind="$1" url="$2" body="$3" status=0 auth_args=() curl_flags=(-fsS) timeout=10 retries=6 retry_time=25
+    local kind="$1" url="$2" body="$3" status=0 auth_args=() curl_flags=(-q -fsS) timeout=10 retries=6 retry_time=25
     [[ "$kind" != phase && "$kind" != evidence ]] || { timeout=3; retries=1; retry_time=5; }
-    [[ "$kind" != evidence ]] || curl_flags=(-fs -o /dev/null)
+    [[ "$kind" != evidence ]] || curl_flags=(-q -fs -o /dev/null)
     [[ -z "${DIRECT_CALLBACK_TOKEN:-}" ]] || auth_args=(-H "Authorization: Bearer ${DIRECT_CALLBACK_TOKEN}")
     curl "${curl_flags[@]}" --connect-timeout 2 --max-time "$timeout" --retry "$retries" --retry-max-time "$retry_time" \
         --retry-connrefused --retry-all-errors -X POST "$url" -H 'Content-Type: application/json' \
@@ -1662,6 +1763,9 @@ normalize_correlation() {
 
 emit_session_evidence() {
     [[ -n "${DIRECT_EVIDENCE_URL:-}" ]] || return 0
+    # The proxy's counters are read before the rest of the container is cleared.
+    stop_headroom
+    stop_leftover_processes
     local harness="$1" stream="$2" exit_code="$3" cpu="$4" memory="$5"
     local dir correlation contracts
     if ! dir=$(mktemp -d 2>/dev/null); then
@@ -1795,6 +1899,7 @@ NODE
 # Capture the tree, not just HEAD: stage edits, deletions and new files before diffing the baseline.
 # JSON and the exact diff bytes stay in files, never in argv (MAX_ARG_STRLEN applies to results too).
 deliver_bundle_result() {
+    stop_leftover_processes
     local requested="$1" summary="$2" input="${3:-0}" output="${4:-0}" cost="${5:-0}" \
         duration="${6:-0}" cpu="${7:-0}" memory="${8:-0}"
     local diff="$BUNDLE_OUTPUT/changes.diff" names="$BUNDLE_OUTPUT/names" hash outcome provider snapshot head objects
@@ -1895,6 +2000,8 @@ deliver_bundle_result() {
         BUNDLE_DELIVERY_ERROR="Could not deliver the result: decoded diff checksum does not match"
         return 1
     fi
+    # Again: git ran over the agent's tree above, with whatever filters its configuration names.
+    stop_leftover_processes
     bundle_post result "$DIRECT_RESULT_URL" "$BUNDLE_OUTPUT/result.json"
 }
 
@@ -2014,8 +2121,8 @@ run_claude_code() {
 
     # Wires the report_progress MCP tool into the session (Source/AgentHarnesses/progress-mcp-server.mjs) so
     # the agent can post a live plan/checklist and status updates back to the Direct as it works,
-    # not just at the end. The callback credential is read by the progress server from a private
-    # file; this configuration carries only its path - written even when
+    # not just at the end. The callback credential stays with the callback broker; this
+    # configuration carries only its loopback address - written even when
     # the Direct did not set DIRECT_PROGRESS_URL (a bare Docker/local run, say): the tool then
     # reports every call as a soft failure to the agent instead of the Direct, exactly like a
     # failed report over the real network does, rather than needing this script to special-case it
@@ -2037,7 +2144,7 @@ run_claude_code() {
     prepare_mcp_credentials || fail "Could not prepare MCP credentials"
     MCP_CONFIG=/tmp/mcp-config.json
     jq -cn \
-        --arg progress_url "${DIRECT_PROGRESS_URL:-}" \
+        --arg progress_url "$AGENT_PROGRESS_URL" \
         --arg credential_dir "$MCP_CREDENTIAL_DIR" \
         --arg memory_path "${DIRECT_MEMORY_PATH:-/tmp/mcp-memory.jsonl}" \
         '{
@@ -2046,8 +2153,7 @@ run_claude_code() {
                     command: "node",
                     args: ["/usr/local/lib/direct-progress-mcp/progress-mcp-server.mjs"],
                     env: {
-                        DIRECT_PROGRESS_URL: $progress_url,
-                        DIRECT_CALLBACK_TOKEN_FILE: ($credential_dir + "/progress-token")
+                        DIRECT_PROGRESS_URL: $progress_url
                     }
                 },
                 direct_approval: {
@@ -2088,7 +2194,7 @@ run_claude_code() {
     fi
 
     # The Direct's work-scoped tools, in every mode - the agent's only route to anything beyond
-    # local git. The configuration names the private credential file, never the token.
+    # local git. The configuration names the broker's address, never the token.
     if [[ -n "${DIRECT_TOOLS_MCP_URL:-}" ]]; then
         jq --arg credential_dir "$MCP_CREDENTIAL_DIR" \
             '.mcpServers.direct_tools = {command: "node", args: ["/usr/local/lib/direct-progress-mcp/credential-mcp-server.mjs", ($credential_dir + "/direct-tools.json")]}' \
@@ -2753,7 +2859,7 @@ run_copilot() {
     prepare_mcp_credentials || fail "Could not prepare MCP credentials"
     COPILOT_MCP_CONFIG=/tmp/copilot-mcp-config.json
     jq -cn \
-        --arg progress_url "${DIRECT_PROGRESS_URL:-}" \
+        --arg progress_url "$AGENT_PROGRESS_URL" \
         --arg credential_dir "$MCP_CREDENTIAL_DIR" \
         '{
             mcpServers: {
@@ -2762,8 +2868,7 @@ run_copilot() {
                     command: "node",
                     args: ["/usr/local/lib/direct-progress-mcp/progress-mcp-server.mjs"],
                     env: {
-                        DIRECT_PROGRESS_URL: $progress_url,
-                        DIRECT_CALLBACK_TOKEN_FILE: ($credential_dir + "/progress-token")
+                        DIRECT_PROGRESS_URL: $progress_url
                     },
                     tools: ["*"]
                 }
