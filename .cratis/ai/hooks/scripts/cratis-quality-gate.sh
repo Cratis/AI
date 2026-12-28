@@ -538,6 +538,13 @@ EOF
         } >"$log" 2>&1 || rc=$?
         ran=$((ran + 1))
 
+        # A suite that did not run here must be visible to whoever relies on the result.
+        unchecked="$(grep -E '^cratis-run-specs: (LEFT TO CI|NO-OP) ' "$log" || true)"
+        if [ -n "$unchecked" ]; then
+            printf '%s\n' "$unchecked" >&2
+            report_gate PARTIAL "$id" "$(printf '%s\n' "$unchecked" | sed 's/^cratis-run-specs: //')"
+        fi
+
         if [ "$rc" -ne 0 ]; then
             {
                 if [ -n "$gate_timeout" ] && [ -f "$log.timeout" ]; then

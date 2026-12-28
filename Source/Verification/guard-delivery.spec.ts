@@ -291,3 +291,14 @@ test('a gate does not inherit what configured the verification that started it',
     ] }));
     allowed(verify());
 });
+
+test('verification names the specs a gate left to CI, in its verdict and in the receipt', t => {
+    const { verify, commit, git, root } = deliveryRepository(t);
+    commit('.cratis/ai/quality-gates.project.json', JSON.stringify({ gates: [{ id: 'go-specs', changed: ['**/*.go'], command: ['cat', 'gate'] }] }));
+    commit('gate', 'cratis-run-specs: LEFT TO CI Containers.Specs.csproj: its specs start containers.\n');
+    const result = verify();
+    allowed(result);
+    assert.match(result.stdout, /passed go-specs\.\nNot checked here:\n {2}LEFT TO CI Containers\.Specs\.csproj/);
+    const receipt = spawnSync('grep', ['-rl', 'LEFT TO CI Containers.Specs.csproj', join(root, git('rev-parse', '--git-common-dir'))], { encoding: 'utf8' });
+    assert.notEqual(receipt.stdout, '');
+});

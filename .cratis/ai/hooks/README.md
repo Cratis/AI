@@ -1157,7 +1157,7 @@ gates it needs in `.cratis/ai/quality-gates.project.json`.
 repository and silently no-op in every other, which is the worst of both: it looks configured and
 checks nothing. So the .NET and frontend gates state *what kind of project* they build and let the
 gate script find it — `workingDirectoryFrom: ["*.slnx", "*.sln", "**/*.slnx", "**/*.sln"]` runs
-`dotnet build` in the directories holding the affected solutions. The frontend gates discover
+the build of the [affected projects](#project-specific-gate-configuration) in the directories holding the solutions. The frontend gates discover
 `package.json` the same way. For each changed path surviving the gate's `changed`/`excludeChanged`
 filters, discovery preserves an eligible root project and otherwise selects its deepest containing
 project within the first glob holding eligible candidates, running once per affected directory.
@@ -1190,7 +1190,7 @@ A missing defaults file reports both real configuration paths and runs no gates.
 
 **Per-gate deadlines.** `timeoutSeconds` is an optional integer from 1 to 86400, applied separately
 to each command/directory. Unset means no per-gate deadline; Pi's whole-tool deadline still applies
-and may expire first. The shipped `backend-specs` gate allows 120 seconds so a long solution-wide
+and may expire first. The shipped `backend-specs` gate allows 120 seconds so a long
 spec run stops with a named diagnostic rather than consuming the entire tool budget. On timeout,
 the script stops the command's process group (TERM, then KILL after one second), exits **2**, and
 reports **NOT VERIFIED**, the gate, its directory, log tail, and `timeoutHint` (advice, never executed).
@@ -1214,10 +1214,29 @@ not VSTest logger switches. Override `command` rather than raising a timeout wit
 { "gates": [{ "id": "backend-specs", "command": ["./<project-dir>/bin/Debug/<TFM>/<AssemblyName>"], "timeoutSeconds": 120, "timeoutHint": "Run each affected project's built spec executable separately; dotnet test <project> --configuration Debug --no-build only for VSTest." }] }
 ```
 
-This is not automatic affected-project selection: imported/conditional MSBuild references and
-linked or shared sources require evaluation to establish coverage safely. The default retains
-all solution projects, executing each test project independently rather than silently missing
-dependents. Non-test projects are explicitly skipped; a solution with none reports no verified
+**Affected projects.** The backend gates build and run specs for the projects that hold a changed file,
+or include one from outside their folder, and for everything that references those. The references come
+from the graph NuGet restores by, evaluated for the gate's configuration, and from the project files.
+`cratis-build-affected.mjs` builds them through a temporary solution filter. The whole solution is used
+when the selection cannot be decided, and the output says why:
+
+- the solution, a `.ruleset`, or a `.props` or `.targets` file that a project has to import changed;
+- a file outside every project changed, unless it is of a kind no .NET build reads, such as a workflow;
+- a shared build file links a changed file or references an affected project;
+- `Directory.Build.rsp` holds arguments for the build, or the project graph cannot be read.
+
+`Directory.Build.props` and the other files found by folder affect the projects below them. An analyzer
+reference or a link that MSBuild computes in a target or an SDK is not seen; CI covers it.
+
+**Container-based specs are left to CI**, because not every machine or worker can start containers. A
+project counts as one when its own project file references `Testcontainers` or
+`Cratis.Chronicle.XUnit.Integration`; a reference from a shared props file does not count. State it with
+`<CratisContainerSpecs>true</CratisContainerSpecs>` or `false` in the project when that is wrong. Each such
+project is built, reported as `LEFT TO CI`, and named in the delivery verdict and its receipt. Run one yourself with
+`bash .cratis/ai/hooks/scripts/cratis-run-specs.sh --no-build --project <project>`; with `--solution`, every
+project is selected and only the container-based ones are left out.
+
+Non-test projects are explicitly skipped; a selection with none reports no verified
 specifications. A timeout is never a pass. Reports are local under `.ai-work/spec-runs/`.
 
 **`CratisProxiesSkip` is the proxy generator's off switch.** The generator's target runs only

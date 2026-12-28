@@ -82,7 +82,7 @@
   "gates": [
     {
       "id": "backend-build-debug",
-      "description": "dotnet build (Debug) \u2014 compiles #if DEBUG spec code and regenerates the TypeScript proxies",
+      "description": "dotnet build (Debug) of the affected projects \u2014 compiles #if DEBUG spec code and regenerates the TypeScript proxies",
       "changed": [
         "**/*.cs",
         "**/*.csproj",
@@ -112,15 +112,14 @@
         "**/*.sln"
       ],
       "command": [
-        "dotnet",
-        "build",
-        "--configuration",
-        "Debug"
+        "bash",
+        "-c",
+        "exec node \"$CRATIS_HOOKS_SCRIPTS_DIR/cratis-build-affected.mjs\" --configuration Debug"
       ]
     },
     {
       "id": "backend-specs",
-      "description": "Built C# spec executables (Debug, no rebuild); VSTest-only fallback \u2014 zero failures",
+      "description": "Built C# spec executables of the affected projects (Debug, no rebuild; container-based suites are left to CI); VSTest-only fallback \u2014 zero failures",
       "timeoutSeconds": 120,
       "timeoutHint": "./<affected-project-dir>/bin/Debug/<TFM>/<AssemblyName> (or dotnet <TargetPath.dll> without apphost); only VSTest: dotnet test <project> --configuration Debug --no-build. Repeat for affected dependents.",
       "changed": [
@@ -157,7 +156,7 @@
     },
     {
       "id": "backend-build-release",
-      "description": "dotnet build (Release) \u2014 build-only check, proxy generation skipped",
+      "description": "dotnet build (Release) of the affected projects \u2014 build-only check, proxy generation skipped",
       "changed": [
         "**/*.cs",
         "**/*.csproj",
@@ -187,12 +186,9 @@
         "**/*.sln"
       ],
       "command": [
-        "dotnet",
-        "build",
-        "--configuration",
-        "Release",
-        "-p:CratisProxiesSkip=true",
-        "-p:CratisProxiesOutputPath="
+        "bash",
+        "-c",
+        "exec node \"$CRATIS_HOOKS_SCRIPTS_DIR/cratis-build-affected.mjs\" --configuration Release -p:CratisProxiesSkip=true -p:CratisProxiesOutputPath="
       ]
     },
     {

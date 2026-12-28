@@ -157,13 +157,13 @@ See the named sections in [gate operation](references/gate-operation.md).
 
 ### Quality-gate runner configuration
 
-- **Shipped defaults:** `.cratis/ai/hooks/scripts/quality-gates.json`. Managed; never edit it, because the next update discards or reports the edit.
-- **Project overrides:** `.cratis/ai/quality-gates.project.json` shallow-merges by gate `id`; specified gate or top-level fields replace inherited values. A new `command` with no `requires` drops inherited `requires.packageScripts`. A new ID with `changed` and `command` adds a gate; other unknown IDs are reported and ignored; invalid JSON leaves defaults unchanged.
+- **Shipped defaults:** `.cratis/ai/hooks/scripts/quality-gates.json`. Managed; never edit it: updates discard or report edits.
+- **Project overrides:** `.cratis/ai/quality-gates.project.json` shallow-merges by gate `id`; specified gate or top-level fields replace inherited values. A new `command` with no `requires` drops inherited `requires.packageScripts`. A new ID with `changed` and `command` adds a gate; other unknown IDs are ignored with a message; invalid JSON keeps defaults.
 - **Explicit tool:** `cratis_quality_gate` runs in the foreground with a deadline and cancellation. After any edit or regeneration, review and rerun. Its tracked-file check is Git-visible, not byte-exact: clean filters, EOL normalization, `assume-unchanged` and `skip-worktree` can hide raw changes.
-- **Delivery run:** `node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs` checks the whole branch and records the receipt a pull request needs.
-- **Direct run:** use the repo-root invocation in Direct invocation under your own whole-run deadline if no hook or tool is available; confirm execution, not just exit 0.
+- **Delivery run:** `node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs` checks the whole branch and records the pull request's receipt.
+- **Direct run:** without a hook or tool, use the repo-root invocation in Direct invocation under your own deadline; confirm execution, not just exit 0.
 - **`CLAUDE_PROJECT_DIR`:** set to the target worktree root for direct invocation when the inherited environment might point at another project.
-- **`CRATIS_HOOKS_GATES=<path>`:** replaces the default file with another configuration, for example to add gates for a toolchain the defaults do not cover. Project overrides still merge over it. A missing or invalid file runs no gate and exits 0 with a message; that is not a pass.
+- **`CRATIS_HOOKS_GATES=<path>`:** replaces the default file with another configuration. Project overrides still merge over it. A missing or invalid file runs no gate and exits 0 with a message; that is not a pass.
 - **`failFast`:** stop at the first failed gate (default). Set it to `false` to run every selected gate and report all failures; the run still exits 2.
 - **`maxOutputLines`:** how many trailing log lines a failure prints (default 60).
 - **Dry run:** `CRATIS_HOOKS_GATE_DRYRUN=1` prints the dispatch plan (`RUN`, `SKIP`, `NO-OP`) without running commands. Use it with Direct run to confirm an override; rejected discovery, partial readiness or an invalid selected timeout can exit 2. No checks run; the explicit tool reports not verified without executing a plan when this is set.
@@ -190,9 +190,9 @@ Gate fields:
 
 Shipped gates, in order. The backend gates trigger on `.cs`, project and solution files (the builds also on `.props` and `.targets`), need `dotnet`, and run in the directory of the discovered `.slnx` or `.sln`, root first. The frontend gates trigger on `.ts` and `.tsx` files, need `yarn`, and run in the discovered `package.json` directory, root first. Apart from `.play` files, which select `screenplay-validate`, no other change, such as a `package.json`, stylesheet or workflow edit, selects a shipped gate.
 
-- `backend-build-debug`: Debug build; regenerates Arc proxies where the project sets a proxy output path.
-- `backend-specs`: runs built Debug specs for each target framework of the selected solution (120-second deadline). Built executables run directly; only supported legacy VSTest projects use `dotnet test`. Needs Node.js. A selected suite with no passing specs or unverifiable counts fails, as does an unsupported runner or custom entry point; a solution with no test projects is a no-op. Use a repository-owned `command` for unsupported runners.
-- `backend-build-release`: Release build with `CratisProxiesSkip=true` and `CratisProxiesOutputPath` cleared; build only, not Release spec execution.
+- `backend-build-debug`: Debug build of affected projects (all when undecidable); regenerates Arc proxies where the project sets a proxy output path.
+- `backend-specs`: runs affected projects' built Debug specs per target framework (120-second deadline). Container-based suites report `LEFT TO CI`; `CratisContainerSpecs` overrides. Built executables run directly; only supported legacy VSTest projects use `dotnet test`. Needs Node.js. A selected suite with no passing specs or unverifiable counts fails, as does an unsupported runner or custom entry point; a solution with no test projects is a no-op. Use a repository-owned `command` for unsupported runners.
+- `backend-build-release`: affected Release build with `CratisProxiesSkip=true` and `CratisProxiesOutputPath` cleared; build only, not Release spec execution.
 - `frontend-lint`: `yarn lint:ci`, when that script exists.
 - `frontend-compile`: `yarn g:compile`, when that script exists.
 - `frontend-compile-specs`: `yarn g:compile:specs`, when that script exists.

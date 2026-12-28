@@ -125,13 +125,16 @@ function verify({ base: requested, directory }) {
     const tree = treeOf(root, 'HEAD');
     if (tree === treeOf(root, base)) throw new Refusal('The branch changes nothing, so there is nothing to deliver.');
     if (hasReceipt(root, tree)) return `${commit.slice(0, 12)} is already verified; its content has not changed since.`;
-    const gates = coverage(root, base, runGates(root, base, tree));
+    const results = runGates(root, base, tree);
+    const gates = coverage(root, base, results);
+    // What a gate left out belongs in the receipt: a list of gates alone reads as if everything ran.
+    const unchecked = [...new Set(results.filter(result => result.status === 'PARTIAL').map(result => result.path))];
     if (requiredGit(['rev-parse', 'HEAD'], root) !== commit || uncommitted(root)) {
         throw new Refusal('The repository changed while the gates ran, for example regenerated files. Commit the changes and verify again.');
     }
-    writeReceipt(root, { tree, commit, base, gates, verifiedAt: new Date().toISOString() });
+    writeReceipt(root, { tree, commit, base, gates, unchecked, verifiedAt: new Date().toISOString() });
     return gates.length
-        ? `${commit.slice(0, 12)} passed ${gates.join(', ')}.`
+        ? `${commit.slice(0, 12)} passed ${gates.join(', ')}.${unchecked.length ? `\nNot checked here:\n  ${unchecked.join('\n  ')}` : ''}`
         : `${commit.slice(0, 12)} changes nothing that a quality gate checks; no build or specs ran.`;
 }
 
