@@ -25,7 +25,7 @@ internal static class ProviderCredentialEvents
         typeof(OpenAIProviderAdded), typeof(OpenAIProviderReconfigured), typeof(OpenAIModelConfigured),
         typeof(OpenAICodexProviderAdded), typeof(OpenAICodexProviderDisconnected), typeof(OpenAISubscriptionCredentialRefreshed), typeof(ClaudeSubscriptionCredentialRefreshed), typeof(ClaudeSubscriptionSignedIn),
         typeof(CopilotProviderAdded), typeof(CopilotProviderConnected), typeof(CopilotProviderDisconnected),
-        typeof(AnthropicProviderAdded), typeof(AnthropicProviderReconfigured), typeof(AnthropicModelConfigured),
+        typeof(AnthropicProviderAdded), typeof(ClaudeSubscriptionProviderAdded), typeof(AnthropicProviderReconfigured), typeof(AnthropicModelConfigured),
         typeof(AzureOpenAIProviderAdded), typeof(AzureOpenAIProviderReconfigured), typeof(AzureOpenAIModelConfigured),
         typeof(OpenAICompatibleProviderAdded), typeof(OpenAICompatibleProviderReconfigured), typeof(OpenAICompatibleModelConfigured),
         typeof(ZAIProviderAdded), typeof(ZAIProviderReconfigured), typeof(AIProviderRemoved), typeof(AIModelRemoved)

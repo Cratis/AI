@@ -52,6 +52,7 @@ namespace Cratis.AI.Providers.Listing;
 [ReadModel]
 [Authorize(Policy = AIManagementPolicy.Name)]
 [FromEvent<CratisAIAdding.AnthropicProviderAdded>]
+[FromEvent<CratisAIAdding.ClaudeSubscriptionProviderAdded>]
 [FromEvent<OpenAIProviderAdded>]
 [FromEvent<CratisAIAdding.AzureOpenAIProviderAdded>]
 [FromEvent<CratisAIAdding.OpenAICompatibleProviderAdded>]
@@ -77,6 +78,7 @@ public record AIProvider(
     [SetFrom<CratisAIRenaming.AIProviderRenamed>(nameof(CratisAIRenaming.AIProviderRenamed.Name))]
     AIProviderName Name,
     [SetValue<CratisAIAdding.AnthropicProviderAdded>(AIProviderType.Anthropic)]
+    [SetValue<CratisAIAdding.ClaudeSubscriptionProviderAdded>(AIProviderType.Anthropic)]
     [SetValue<OpenAIProviderAdded>(AIProviderType.OpenAI)]
     [SetValue<CratisAIAdding.AzureOpenAIProviderAdded>(AIProviderType.AzureOpenAI)]
     [SetValue<CratisAIAdding.OpenAICompatibleProviderAdded>(AIProviderType.OpenAICompatible)]

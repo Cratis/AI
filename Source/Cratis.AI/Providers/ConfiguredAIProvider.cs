@@ -52,6 +52,7 @@ namespace Cratis.AI.Providers;
 [Authorize(Policy = AIManagementPolicy.Name)]
 [Passive]
 [FromEvent<AnthropicProviderAdded>]
+[FromEvent<ClaudeSubscriptionProviderAdded>]
 [FromEvent<OpenAIProviderAdded>]
 [FromEvent<AzureOpenAIProviderAdded>]
 [FromEvent<OpenAICompatibleProviderAdded>]
@@ -74,6 +75,7 @@ namespace Cratis.AI.Providers;
 public record ConfiguredAIProvider(
     AIProviderId Id,
     [SetValue<AnthropicProviderAdded>(AIProviderType.Anthropic)]
+    [SetValue<ClaudeSubscriptionProviderAdded>(AIProviderType.Anthropic)]
     [SetValue<OpenAIProviderAdded>(AIProviderType.OpenAI)]
     [SetValue<AzureOpenAIProviderAdded>(AIProviderType.AzureOpenAI)]
     [SetValue<OpenAICompatibleProviderAdded>(AIProviderType.OpenAICompatible)]
@@ -86,6 +88,7 @@ public record ConfiguredAIProvider(
     [SetValue<OpenAICompatibleModelConfigured>(AIProviderType.OpenAICompatible)]
     AIProviderType Type,
     [SetFrom<AnthropicProviderAdded>(nameof(AnthropicProviderAdded.ApiKey))]
+    [SetValue<ClaudeSubscriptionProviderAdded>("")]
     [SetFrom<OpenAIProviderAdded>(nameof(OpenAIProviderAdded.ApiKey))]
     [SetFrom<AzureOpenAIProviderAdded>(nameof(AzureOpenAIProviderAdded.ApiKey))]
     [SetFrom<OpenAICompatibleProviderAdded>(nameof(OpenAICompatibleProviderAdded.ApiKey))]
@@ -134,6 +137,7 @@ public record ConfiguredAIProvider(
     /// Gets how much work the provider may be given at once.
     /// </summary>
     [SetFrom<AnthropicProviderAdded>(nameof(AnthropicProviderAdded.MaxConcurrentJobs))]
+    [SetFrom<ClaudeSubscriptionProviderAdded>(nameof(ClaudeSubscriptionProviderAdded.MaxConcurrentJobs))]
     [SetFrom<CopilotProviderAdded>(nameof(CopilotProviderAdded.MaxConcurrentJobs))]
     [SetFrom<OpenAIProviderAdded>(nameof(OpenAIProviderAdded.MaxConcurrentJobs))]
     [SetFrom<AzureOpenAIProviderAdded>(nameof(AzureOpenAIProviderAdded.MaxConcurrentJobs))]
