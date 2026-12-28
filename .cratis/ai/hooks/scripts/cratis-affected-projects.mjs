@@ -14,6 +14,7 @@ const projectFile = /\.(?:cs|fs|vb)proj$/i;
 const foundByFolder = /(?:^|\/)(?:Directory\.(?:Build|Packages|Solution)\.(?:props|targets)|[^/]*\.globalconfig|global\.json|nuget\.config|\.editorconfig)$/i;
 const buildFile = /\.(?:props|targets|slnx?|slnf|ruleset|rsp)$/i;
 const importable = /\.(?:props|targets)$/i;
+const importedByFolder = /(?:^|\/)Directory\.(?:Build|Packages)\.(?:props|targets)$/i;
 const ignored = /(?:^|\/)(?:node_modules|bin|obj)\/|^(?:\.cratis|\.pi|\.claude|\.ai-work)\//;
 // Outside every project, these are not part of a .NET build. Any other file there might be.
 const harmless = /\.(?:md|mdx|tsx?|jsx?|mjs|cjs|s?css|html|png|jpe?g|gif|svg|ico|ya?ml|sh|ps1|play)$|(?:^|\/)(?:package\.json|yarn\.lock|package-lock\.json|tsconfig[^/]*\.json|LICENSE|CODEOWNERS|\.git(?:ignore|attributes))$/i;
@@ -117,12 +118,17 @@ export function affectedProjects(solution, projects, { base, configuration }) {
     const known = [...graph.keys()];
     const linked = known.map(project => ({ project, items: linkingItems.flatMap(item => inclusions(project, item)) }));
     const imported = importableFiles(root);
-    const linkedByImport = imported.flatMap(file => linkingItems.flatMap(item => inclusions(file, item)));
+    // A Directory.Build file adds what it includes to the projects below it; who imports any other one is not known.
+    const reach = file => importedByFolder.test(file) ? known.filter(project => inside(project, dirname(file))) : undefined;
+    const importedItems = imported.map(file => ({ projects: reach(file), items: linkingItems.flatMap(item => inclusions(file, item)) }));
     const affected = new Set();
     for (const name of files) {
         const path = join(root, name);
         if (buildFile.test(name) && !foundByFolder.test(name)) throw new Undecided(`${name} can affect every project`);
-        if (linkedByImport.some(item => item.matches(path))) throw new Undecided(`a shared build file includes ${name}`);
+        for (const { projects: below } of importedItems.filter(({ items }) => items.some(item => item.matches(path)))) {
+            if (!below) throw new Undecided(`a shared build file includes ${name}`);
+            for (const project of below) affected.add(project);
+        }
         const linking = linked.filter(({ items }) => items.some(item => item.matches(path)));
         for (const { project } of linking) affected.add(project);
         if (foundByFolder.test(name)) {
@@ -138,14 +144,41 @@ export function affectedProjects(solution, projects, { base, configuration }) {
         if (!owning.length && !linking.length && !harmless.test(name)) throw new Undecided(`${name} belongs to no project`);
     }
     if (!affected.size) throw new Undecided('no changed file belongs to a project');
+    const importedReferences = imported.map(file => ({ projects: reach(file), items: inclusions(file, 'ProjectReference') }));
+    for (const { projects: below = [], items } of importedReferences) {
+        for (const used of known.filter(project => items.some(item => item.matches(project)))) for (const project of below) graph.get(project).add(used);
+    }
     for (let size = 0; size !== affected.size;) {
         size = affected.size;
         for (const [project, used] of graph) if ([...used].some(path => affected.has(path))) affected.add(project);
     }
-    const referencedByImport = imported.flatMap(file => inclusions(file, 'ProjectReference'));
+    const referencedByImport = importedReferences.filter(({ projects: below }) => !below).flatMap(({ items }) => items);
     const shared = [...affected].find(project => referencedByImport.some(item => item.matches(project)));
     if (shared) throw new Undecided(`a shared build file references ${shared}`);
     return projects.filter(project => affected.has(project));
+}
+
+const containerPackages = /<PackageReference\b[^>]*\bInclude="(?:[\w.]+\.)?Testcontainers(?:\.[\w.]+)?"/i;
+const integrationHarness = /<PackageReference\b[^>]*\bInclude="Cratis\.Chronicle\.XUnit\.Integration(?:\.[\w.]+)?"|<ProjectReference\b[^>]*\bInclude="[^"]*\bXUnit\.Integration(?:\.v\d+)?\.csproj"/i;
+
+/**
+ * Whether what a project holds starts containers, which only CI is sure to be able to run. CratisContainerSpecs in the
+ * project or in the nearest Directory.Build.props decides it. Otherwise its references do. A Testcontainers package counts
+ * only in the project's own file: a shared one can add it to projects that never start a container.
+ */
+export function usesContainers(project) {
+    const shared = [];
+    for (let folder = dirname(project); ; folder = dirname(folder)) {
+        const file = join(folder, 'Directory.Build.props');
+        if (existsSync(file)) shared.push(readFileSync(file, 'utf8'));
+        if (existsSync(join(folder, '.git')) || folder === dirname(folder)) break;
+    }
+    const own = readFileSync(project, 'utf8');
+    for (const text of [own, ...shared]) {
+        const stated = /<CratisContainerSpecs>\s*(true|false)\s*</i.exec(text)?.[1].toLowerCase();
+        if (stated) return stated === 'true';
+    }
+    return containerPackages.test(own) || [own, ...shared].some(text => integrationHarness.test(text));
 }
 
 /** The commit a gate compares with: the start of the branch when it is verified for delivery, otherwise the last commit. */

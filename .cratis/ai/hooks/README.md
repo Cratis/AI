@@ -1222,17 +1222,18 @@ when the selection cannot be decided, and the output says why:
 
 - the solution, a `.ruleset`, or a `.props` or `.targets` file that a project has to import changed;
 - a file outside every project changed, unless it is of a kind no .NET build reads, such as a workflow;
-- a shared build file links a changed file or references an affected project;
+- a shared build file other than a `Directory.Build` one links a changed file or references an affected project;
 - `Directory.Build.rsp` holds arguments for the build, or the project graph cannot be read.
 
-`Directory.Build.props` and the other files found by folder affect the projects below them. An analyzer
+`Directory.Build.props` and the other files found by folder affect the projects below them, and what they
+link or reference counts for those. An analyzer
 reference or a link that MSBuild computes in a target or an SDK is not seen; CI covers it.
 
 **Container-based specs are left to CI**, because not every machine or worker can start containers. A
-project counts as one when its own project file references `Testcontainers` or
-`Cratis.Chronicle.XUnit.Integration`; a reference from a shared props file does not count. State it with
-`<CratisContainerSpecs>true</CratisContainerSpecs>` or `false` in the project when that is wrong. Each such
-project is built, reported as `LEFT TO CI`, and named in the delivery verdict and its receipt. Run one yourself with
+project counts as one when its own file references a `Testcontainers` package, or when its own file or a
+`Directory.Build.props` above it references `Cratis.Chronicle.XUnit.Integration`. State it with
+`<CratisContainerSpecs>true</CratisContainerSpecs>` or `false` in either file when that is wrong. Such a
+project is neither built nor run here, because its build can need containers too, and it is named in the delivery verdict and its receipt. Run one yourself with
 `bash .cratis/ai/hooks/scripts/cratis-run-specs.sh --no-build --project <project>`; with `--solution`, every
 project is selected and only the container-based ones are left out.
 

@@ -24,7 +24,7 @@ const files = {
 };
 const projects = Object.keys(files).filter(file => file.endsWith('.csproj'));
 
-type Options = { committed?: Record<string, string>; graph?: boolean; unlisted?: Record<string, string[]>; buildArguments?: string[]; delivery?: boolean; containerSpecs?: Record<string, string>; arguments_?: string[] };
+type Options = { committed?: Record<string, string>; graph?: boolean; unlisted?: Record<string, string[]>; buildArguments?: string[]; delivery?: boolean; arguments_?: string[] };
 
 function run(script: 'build' | 'specs', changed: Record<string, string>, options: Options = {}) {
     const root = realpathSync(mkdtempSync(join(tmpdir(), 'affected-projects-')));
@@ -58,7 +58,7 @@ if (args[0] === 'sln') console.log(${JSON.stringify(projects.join('\n'))});
 else if (output) { record({ graph: args.find(arg => arg.startsWith('-p:Configuration=')) }); if (${options.graph === false}) process.exit(1); fs.writeFileSync(output.split('=')[1], ${JSON.stringify(JSON.stringify(graph))}); }
 else if (args[0] === 'msbuild') {
     const name = path.basename(args[1], '.csproj'); const test = name.endsWith('.Specs');
-    console.log(JSON.stringify({ Properties: { IsTestProject: String(test), OutputType: test ? 'Exe' : 'Library', TargetFramework: 'net10.0', TargetPath: __filename + '.' + name + '.dll', CratisContainerSpecs: ${JSON.stringify(options.containerSpecs ?? {})}[name] ?? '' }, Items: { PackageReference: test ? [{ Identity: 'xunit.v3.mtp-off' }] : [] } }));
+    console.log(JSON.stringify({ Properties: { IsTestProject: String(test), OutputType: test ? 'Exe' : 'Library', TargetFramework: 'net10.0', TargetPath: __filename + '.' + name + '.dll' }, Items: { PackageReference: test ? [{ Identity: 'xunit.v3.mtp-off' }] : [] } }));
 }
 else if (args[0] === 'build') { const filter = args[1].endsWith('.slnf') ? JSON.parse(fs.readFileSync(args[1], 'utf8')).solution : undefined;
     record({ build: filter?.projects ?? 'everything', solution: filter && path.resolve(path.dirname(args[1]), filter.path), arguments: args.slice(filter ? 2 : 1) }); }
@@ -79,7 +79,8 @@ else { record({ suite: path.basename(args[0]).replace(/^dotnet\\.|\\.dll$/g, '')
     } finally { rmSync(root, { recursive: true, force: true }); }
 }
 
-const dependentsOfFeature = ['Source/Feature/Feature.csproj', 'Source/Feature.Specs/Feature.Specs.csproj', 'Source/Containers.Specs/Containers.Specs.csproj'];
+const shipped = projects.filter(project => !project.includes('Containers'));
+const dependentsOfFeature = ['Source/Feature/Feature.csproj', 'Source/Feature.Specs/Feature.Specs.csproj'];
 
 test('a build covers the changed project and everything that references it, with the arguments it was given', () => {
     const { build, root } = run('build', { 'Source/Core/Thing.cs': 'class Changed;' });
@@ -111,6 +112,13 @@ test('a file or project named through a property is recognized', () => {
     assert.ok(referenced.built.includes('Source/Other/Other.csproj'), String(referenced.built));
 });
 
+test('what a Directory.Build file links or references counts for the projects below it', () => {
+    const other = (props: string) => run('build', { 'Source/Feature/New.cs': 'class New;' }, { committed: { 'Source/Other/Directory.Build.props': `<Project>${props}</Project>` } }).built;
+    const expected = [...dependentsOfFeature, 'Source/Other/Other.csproj'];
+    assert.deepEqual(other('<ProjectReference Include="$(MSBuildThisFileDirectory)../Feature/Feature.csproj" />'), expected);
+    assert.deepEqual(other('<Compile Include="$(MSBuildThisFileDirectory)../Feature/New.cs" />'), expected);
+});
+
 test('Markdown inside a project counts, and outside every project it does not', () => {
     assert.deepEqual(run('build', { 'Source/Other/Prompt.md': 'x', 'README.md': 'x' }).built, ['Source/Other/Other.csproj']);
 });
@@ -125,8 +133,8 @@ for (const [reason, changed, options] of [
     ['a build file another project may import', { 'Source/Core/Core.targets': '<Project />' }, {}],
     ['a file no project holds that may be part of a build', { ...core, 'stylecop.json': '{}' }, {}],
     ['a submodule or other path without a known kind', { ...core, 'Submodules/Fundamentals': 'x' }, {}],
-    ['a file a shared build file links', core, { committed: { 'Source/Directory.Build.props': '<Project><Compile Include="$(MSBuildThisFileDirectory)Core/Thing.cs" /></Project>' } }],
-    ['a project a shared build file references', core, { committed: { 'Directory.Build.props': '<Project><ProjectReference Include="$(MSBuildThisFileDirectory)Source/Core/Core.csproj" /></Project>' } }],
+    ['a file a shared build file links', core, { committed: { 'Source/Shared.props': '<Project><Compile Include="$(MSBuildThisFileDirectory)Core/Thing.cs" /></Project>' } }],
+    ['a project a shared build file references', core, { committed: { 'Shared.props': '<Project><ProjectReference Include="$(MSBuildThisFileDirectory)Source/Core/Core.csproj" /></Project>' } }],
     ['a response file with arguments for the build', core, { committed: { 'Directory.Build.rsp': '-warnaserror' } }],
     ['a build file at the root', { 'Directory.Packages.props': '<Project />' }, {}],
     ['analyzer settings at the root', { ...core, '.globalconfig': 'is_global = true' }, {}],
@@ -136,8 +144,8 @@ for (const [reason, changed, options] of [
 ] as [string, Record<string, string>, Options][]) {
     test(`everything is built for ${reason}`, () => {
         const { built, text } = run('build', changed, options);
-        assert.equal(built, 'everything', text);
-        assert.match(text, /building the whole solution/);
+        assert.deepEqual(built === 'everything' ? shipped : built, shipped, text);
+        assert.match(text, /cratis-build-affected: building /);
     });
 }
 
@@ -153,9 +161,29 @@ test('specs of projects the change cannot reach do not run', () => {
     assert.doesNotMatch(text, /LEFT TO CI/);
 });
 
-test('a project states whether its specs start containers', () => {
-    const { suites } = run('specs', { 'Source/Core/Thing.cs': 'class Changed;' }, { containerSpecs: { 'Feature.Specs': 'true', 'Containers.Specs': 'false' } });
-    assert.deepEqual(suites, ['Containers.Specs']);
+const feature = 'Source/Feature.Specs/Feature.Specs.csproj';
+const containers = 'Source/Containers.Specs/Containers.Specs.csproj';
+const referencing = (content: string) => `<Project>${specs}${content}<ProjectReference Include="../Feature/Feature.csproj" /></Project>`;
+for (const [how, committed, expected] of [
+    ['a project states it', { [feature]: referencing('<CratisContainerSpecs>true</CratisContainerSpecs>'), [containers]: referencing('<PackageReference Include="Testcontainers" /><CratisContainerSpecs>false</CratisContainerSpecs>') }, ['Containers.Specs']],
+    ['a shared build file states it', { 'Source/Feature.Specs/Directory.Build.props': '<Project><CratisContainerSpecs>true</CratisContainerSpecs></Project>' }, []],
+    ['a package is named after another product', { [feature]: referencing('<PackageReference Include="AzureKeyVaultEmulator.TestContainers" />') }, []],
+    ['a shared build file brings the integration harness', { 'Source/Feature.Specs/Directory.Build.props': '<Project><ProjectReference Include="$(MSBuildThisFileDirectory)../XUnit.Integration.v3/XUnit.Integration.v3.csproj" /></Project>' }, []],
+    ['a shared build file brings only the package', { 'Source/Directory.Build.props': '<Project><PackageReference Include="Testcontainers" /></Project>' }, ['Feature.Specs']],
+] as [string, Record<string, string>, string[]][]) {
+    test(`specs that start containers are recognized when ${how}`, () =>
+        assert.deepEqual(run('specs', { 'Source/Core/Thing.cs': 'class Changed;' }, { committed }).suites, expected));
+}
+
+test('a change only in specs that start containers builds nothing, and says so', () => {
+    const { built, text } = run('build', { 'Source/Containers.Specs/New.cs': 'class New;' });
+    assert.equal(built, undefined);
+    assert.match(text, /leaving to CI .*Containers\.Specs[^]*affects only projects left to CI/);
+});
+
+test('a shipped library that uses containers is built', () => {
+    const { built } = run('build', { 'Source/Other/New.cs': 'class New;' }, { committed: { 'Source/Other/Other.csproj': '<Project><PackageReference Include="Testcontainers" /></Project>' } });
+    assert.deepEqual(built, ['Source/Other/Other.csproj']);
 });
 
 test('naming a project runs its specs, containers included', () =>

@@ -539,10 +539,10 @@ EOF
         ran=$((ran + 1))
 
         # A suite that did not run here must be visible to whoever relies on the result.
-        unchecked="$(grep -E '^cratis-run-specs: (LEFT TO CI|NO-OP) ' "$log" || true)"
+        unchecked="$(grep -E '^cratis-(run-specs: (LEFT TO CI|NO-OP)|build-affected: (leaving to CI|the change affects only)) ' "$log" || true)"
         if [ -n "$unchecked" ]; then
             printf '%s\n' "$unchecked" >&2
-            report_gate PARTIAL "$id" "$(printf '%s\n' "$unchecked" | sed 's/^cratis-run-specs: //')"
+            report_gate PARTIAL "$id" "$(printf '%s\n' "$unchecked" | sed -E 's/^cratis-(run-specs|build-affected): //')"
         fi
 
         if [ "$rc" -ne 0 ]; then
