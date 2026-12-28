@@ -104,6 +104,7 @@ fi
 REPORT_FILE="$WORK/report"
 log() { :; }
 report() { printf '%s\n' "$*" > "$REPORT_FILE"; }
+verify_workspaces() { true; }
 push_workspaces() { true; }
 claude_cpu_seconds_from_time_file() { printf '0'; }
 claude_memory_bytes_from_time_file() { printf '0'; }

@@ -86,7 +86,7 @@ for signal in TERM INT; do
     MODE=success; export MODE
     : > "$CALLS"
     WORKSPACES=("$root/repo|old-head|https://github.example/repo.git")
-    export AGENT_PID='' HEADROOM_PID=''
+    export AGENT_PID='' VERIFY_PID='' HEADROOM_PID=''
     ( on_termination "$signal" "$([[ "$signal" == TERM ]] && echo 15 || echo 2)" ) >/dev/null 2>&1
     status=$?
     check "$signal exits with signal status" status_is "$status" "$((128 + ($([[ "$signal" == TERM ]] && echo 15 || echo 2))))"

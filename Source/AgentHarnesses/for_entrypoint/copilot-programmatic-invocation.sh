@@ -74,6 +74,7 @@ log() { printf '[agent-harness] %s\n' "$*"; }
 # Storage selection is covered by credential-files-on-tmpfs.sh.
 credential_scratch_dir() { printf '%s\n' "$WORK"; }
 report() { printf '%s\n' "report $*" >> "$ORDER_FILE"; printf '%s\n' "$*" > "$REPORT_FILE"; }
+verify_workspaces() { printf 'verify\n' >> "$ORDER_FILE"; }
 push_workspaces() { printf 'push\n' >> "$ORDER_FILE"; [[ "${PUSH_FAIL:-0}" != 1 ]]; }
 claude_cpu_seconds_from_time_file() { printf '0'; }
 claude_memory_bytes_from_time_file() { printf '0'; }
@@ -143,7 +144,7 @@ check "does not copy the callback token into configuration" "0" "$(grep -c 'toke
 
 check "reports the last assistant text" "completed" "$(cut -d' ' -f1 < "$REPORT_FILE")"
 check_contains "reports the final answer rather than the first line" "the final answer" "$(cat "$REPORT_FILE")"
-check "pushes before it reports" "push" "$(head -1 "$ORDER_FILE")"
+check "pushes, then verifies, before it reports" "push verify" "$(head -2 "$ORDER_FILE" | xargs)"
 check "exits successfully" "0" "$(cat "$WORK/session-exit")"
 
 echo

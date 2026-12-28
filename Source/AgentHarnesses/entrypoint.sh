@@ -70,7 +70,9 @@
 #   CRATIS_GIT_DEADLINE_SECONDS - clone/fetch/ls-remote deadline, integer 1-3600, default 600.
 #                               Git prompts/askpass are disabled, SSH uses BatchMode; failed details
 #                               use [git-timeout], [git-auth] or [git-config] prefixes.
-#   DIRECT_BRANCH           - the branch the work is committed on and pushed to. When it already
+#   CRATIS_VERIFY_DEADLINE_SECONDS - how long one repository's delivery verification may take after
+#                               the final push, integer 1-14400, default 3600. See verify_workspaces.
+#   DIRECT_BRANCH          - the branch the work is committed on and pushed to. When it already
 #                               exists on the remote (an earlier attempt, an open pull request) the
 #                               checkout starts from it, so the harness's push - never forced -
 #                               fast-forwards it; that is how the Direct updates an existing pull
@@ -415,12 +417,15 @@ load_secrets() {
         fi
     elif ! . "$file"; then
         log "Could not read ${file} - running without credentials"
+        rm -f "$file" "$ready" 2>/dev/null
         return
     fi
     set +a
 
-    # Best-effort removal after loading; a read-only volume retains the mounted file.
+    # The agent runs as this same user, so what is left here is what it can read. Both runtimes
+    # deliver onto a writable tmpfs; only a runtime that mounts the Secret itself keeps the file.
     rm -f "$file" "$ready" 2>/dev/null
+    [[ ! -e "$file" ]] || log "WARNING: could not remove the credentials file after loading it - the agent can read it"
     log "Credentials loaded"
 }
 
@@ -570,6 +575,7 @@ report() {
             --arg model "$model" \
             --arg vendorCode "$vendor_code" \
             --arg pushCategory "${PUSH_FAILURE_CATEGORY:-}" \
+            --argjson verification "${VERIFICATION:-[]}" \
             '{status: $status, detail: $detail, inputTokens: $inputTokens, outputTokens: $outputTokens, costUsd: $costUsd, durationMs: $durationMs, cpuSeconds: $cpuSeconds, memoryBytes: $memoryBytes}
              + (if $reason == "" then {} else
                    {reason: $reason}
@@ -579,7 +585,8 @@ report() {
                 end)
              + (if $status != "failed" or $pushCategory == "" then {} else
                    {pushFailure: {category: (if (["rejected-permission", "rejected-non-fast-forward", "rejected-hook", "auth-failed", "network", "unknown"] | index($pushCategory)) == null then "unknown" else $pushCategory end)}}
-                end)') || payload=''
+                end)
+             + (if $status != "completed" or $verification == [] then {} else {verification: $verification} end)') || payload=''
         post_callback_with_backoff "${DIRECT_CALLBACK_URL}" "$payload" "${auth_args[@]}" \
             || log "Failed to report status '${status}' to ${DIRECT_CALLBACK_URL} after retries"
     fi
@@ -636,6 +643,12 @@ fetch_build_log() {
     fi
 
     mkdir -p /workspace/.logs
+    # The harness's own file: left visible it could be committed, and delivery verification would
+    # refuse a checkout with something uncommitted in it.
+    if [[ -d /workspace/.git && -w /workspace/.git ]]; then
+        mkdir -p /workspace/.git/info
+        printf '%s\n' '/.logs/' >> /workspace/.git/info/exclude
+    fi
     if curl -fsS --retry 6 --retry-max-time 90 --retry-connrefused --retry-all-errors \
         "${DIRECT_BUILD_LOG_URL}" "${auth_args[@]}" -o /workspace/.logs/build.log; then
         log "Captured build log written to .logs/build.log"
@@ -793,6 +806,15 @@ git_deadline_seconds() {
     printf '%s\n' "$value"
 }
 
+# Refused at startup like the git deadline, not after a session whose work it would then put at risk.
+verify_deadline_seconds() {
+    local value="${CRATIS_VERIFY_DEADLINE_SECONDS:-3600}"
+    if [[ ! "$value" =~ ^[0-9]{1,5}$ ]] || (( 10#$value < 1 || 10#$value > 14400 )); then
+        fail "[verify-config] CRATIS_VERIFY_DEADLINE_SECONDS must be an integer 1-14400, got '$value'"
+    fi
+    printf '%s\n' "$value"
+}
+
 configure_git_deadline() {
     GIT_DEADLINE_SECONDS=$(git_deadline_seconds) || exit 1
     GIT_TIMEOUT_BIN=$(command -v timeout || command -v gtimeout) || fail "[git-config] no 'timeout' available to bound git"
@@ -837,6 +859,7 @@ if [[ "${CRATIS_WORKSPACE_MODE:-}" == host-prepared ]]; then
     [[ "${CRATIS_WORKSPACE_PATH:-}" == /workspace ]] || fail '[workspace] CRATIS_WORKSPACE_PATH must be /workspace'
 elif [[ "${DIRECT_RUN_MODE:-}" != bundle-diff ]]; then
     configure_git_deadline
+    VERIFY_DEADLINE_SECONDS=$(verify_deadline_seconds) || exit 1
 fi
 
 # Bundle mode never accepts a repository credential or a remote checkout input, even an empty one.
@@ -989,6 +1012,8 @@ stop_headroom() {
 # no upstream to compare against on a branch that has never been pushed, and an empty branch pushed
 # anyway would litter the remote with one dead ref per run that did nothing.
 WORKSPACES=()
+# What this run pushed, as "<dest>|<sha it started from>|<sha pushed>|<url>", for verify_workspaces.
+PUSHED_WORKSPACES=()
 # First push failure wins, including across retries and callback-free exit/termination traps.
 # report() sends only the validated category on failed callbacks: pushFailure: {category}.
 # There is no worker identity in the harness; DIRECT_WORK_ID identifies scheduled work, not a worker.
@@ -998,6 +1023,10 @@ PUSH_FAILURE_CATEGORY=""
 # below. Only the termination trap reads it, to stop the agent making further commits while the
 # push it is about to do is in flight.
 AGENT_PID=""
+# The running delivery verification, while there is one, for the same trap and the same reason.
+VERIFY_PID=""
+# What verify_workspaces found, as the JSON array report() adds to a completed callback.
+VERIFICATION="[]"
 BUNDLE_CURL_PID=""
 BUNDLE_RESULT_DELIVERED=0
 
@@ -1088,6 +1117,7 @@ push_workspaces() {
         if GITHUB_TOKEN="${GITHUB_TOKEN:-}" git -C "$dest" push "$url" "HEAD:refs/heads/${DIRECT_BRANCH}" 2>"$push_stderr"; then
             cat "$push_stderr" >&2
             log "Pushed ${DIRECT_BRANCH} from ${dest}"
+            PUSHED_WORKSPACES+=("${dest}|${started_at}|${head}|${url}")
             WORKSPACES[index]="${dest}|${head}|${url}"
         else
             cat "$push_stderr" >&2
@@ -1098,6 +1128,62 @@ push_workspaces() {
         rm -f "$push_stderr"
     done
     return "$failed"
+}
+
+# Runs the repository's own delivery verification over what a finished session pushed, and records one
+# entry per repository for the completed callback that follows:
+#
+#   verified    - the gates passed for exactly the reported commit
+#   failed      - a gate failed, the work is not all committed, or the verifier itself broke
+#   timed-out   - CRATIS_VERIFY_DEADLINE_SECONDS passed first
+#   unavailable - the repository has no delivery verifier
+#
+# It informs and never decides: the dispatching product chooses whether a pull request is opened. It
+# runs after the push because the builds it starts can take the whole container down with them - a
+# memory or disk limit leaves no trap time to push in - and before the callback because that is what
+# the product acts on.
+#
+# The gates are the repository's code, including what the agent just wrote, so their environment
+# carries no credential; the result is evidence of a local build, not a security boundary.
+verify_workspaces() {
+    VERIFICATION="[]"
+    local script=.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs
+    local entry dest started_at head url status outcome updated verify_started
+    for entry in ${PUSHED_WORKSPACES[@]+"${PUSHED_WORKSPACES[@]}"}; do
+        IFS='|' read -r dest started_at head url <<<"$entry"
+        if [[ -f "$dest/$script" ]]; then
+            log "Verifying ${dest}"
+            status=0
+            verify_started=$SECONDS
+            # In the background and waited for, so a TERM is acted on at once instead of when the
+            # gates finish. The container's steering stdin is not theirs to read.
+            env -u KUBECONFIG "$GIT_TIMEOUT_BIN" --kill-after=10 "$VERIFY_DEADLINE_SECONDS" \
+                node "$dest/$script" --directory "$dest" < /dev/null 3<&- 2>&1 &
+            VERIFY_PID=$!
+            wait "$VERIFY_PID" || status=$?
+            VERIFY_PID=""
+            # 137 is also what the kernel's OOM killer leaves behind; it is a timeout only when the
+            # time was in fact used up (SECONDS counts whole seconds, hence the one subtracted).
+            if [[ "$status" -eq 0 && "$(git -C "$dest" rev-parse HEAD 2>/dev/null)" == "$head" ]]; then
+                outcome=verified
+            elif [[ "$status" -eq 124 ]] ||
+                { [[ "$status" -eq 137 ]] && (( SECONDS - verify_started >= 10#$VERIFY_DEADLINE_SECONDS - 1 )); }; then
+                outcome=timed-out
+            else
+                outcome=failed
+            fi
+        elif git -C "$dest" cat-file -e "${started_at}:${script}" 2>/dev/null; then
+            log "The delivery verifier was removed from ${dest} during this run"
+            outcome=failed
+        else
+            outcome=unavailable
+        fi
+        log "Delivery verification of ${dest} at ${head}: ${outcome}"
+        updated=$(jq -cn --argjson entries "$VERIFICATION" --arg repository "$(git_safe_url "$url")" \
+            --arg commit "$head" --arg status "$outcome" \
+            '$entries + [{repository: $repository, commit: $commit, status: $status}]') && VERIFICATION="$updated"
+    done
+    return 0
 }
 
 # What a stopped or evicted worker runs before it goes away.
@@ -1131,6 +1217,9 @@ on_termination() {
     log "Received SIG${signal} - pushing what has been committed before this container goes away"
     if [[ -n "$AGENT_PID" ]]; then
         kill "$AGENT_PID" 2>/dev/null || true
+    fi
+    if [[ -n "$VERIFY_PID" ]]; then
+        kill "$VERIFY_PID" 2>/dev/null || true
     fi
     if [[ -n "$HEADROOM_PID" ]]; then
         kill "$HEADROOM_PID" 2>/dev/null || true
@@ -2136,6 +2225,7 @@ run_claude_code() {
     if [[ "${DIRECT_RUN_MODE:-}" == bundle-diff ]]; then
         complete_worker "${RESULT:-Work completed}" "$INPUT_TOKENS" "$OUTPUT_TOKENS" "$COST" "$DURATION" "$CPU_SECONDS" "$MEMORY_BYTES"
     else
+        verify_workspaces
         report completed "${RESULT:-Work completed}" "$INPUT_TOKENS" "$OUTPUT_TOKENS" "$COST" "$DURATION" "$CPU_SECONDS" "$MEMORY_BYTES"
     fi
     log "Done"
@@ -2605,6 +2695,7 @@ run_pi() {
     if [[ "${DIRECT_RUN_MODE:-}" == bundle-diff ]]; then
         complete_worker "${RESULT:-Work completed}" "$INPUT_TOKENS" "$OUTPUT_TOKENS" "$COST" "$DURATION" "$PI_CPU_SECONDS" "$PI_PEAK_MEMORY_BYTES"
     else
+        verify_workspaces
         report completed "${RESULT:-Work completed}" "$INPUT_TOKENS" "$OUTPUT_TOKENS" "$COST" "$DURATION" "$PI_CPU_SECONDS" "$PI_PEAK_MEMORY_BYTES"
     fi
     log "Done"
@@ -2793,6 +2884,7 @@ run_copilot() {
     if [[ "${DIRECT_RUN_MODE:-}" == bundle-diff ]]; then
         complete_worker "${RESULT:-Work completed}" "$INPUT_TOKENS" "$OUTPUT_TOKENS" "$COST" "$DURATION" "$CPU_SECONDS" "$MEMORY_BYTES"
     else
+        verify_workspaces
         report completed "${RESULT:-Work completed}" "$INPUT_TOKENS" "$OUTPUT_TOKENS" "$COST" "$DURATION" "$CPU_SECONDS" "$MEMORY_BYTES"
     fi
     log "Done"
