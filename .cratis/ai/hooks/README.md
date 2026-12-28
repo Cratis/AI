@@ -1227,7 +1227,12 @@ when the selection cannot be decided, and the output says why:
 
 `Directory.Build.props` and the other files found by folder affect the projects below them, and what they
 link or reference counts for those. An analyzer
-reference or a link that MSBuild computes in a target or an SDK is not seen; CI covers it.
+reference or a link that MSBuild computes in a target or an SDK is not seen; CI covers it. Neither is a spec
+that reads another project's files: set `<CratisAlwaysAffected>true</CratisAlwaysAffected>` in its project.
+Projects that were not affected are named in the delivery verdict and its receipt.
+
+A repository that overrides `backend-specs` to run more than the affected projects must override
+`backend-build-debug` to build them too.
 
 **Container-based specs are left to CI**, because not every machine or worker can start containers. A
 project counts as one when its own file references a `Testcontainers` package, or when its own file or a

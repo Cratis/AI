@@ -186,5 +186,11 @@ test('a shipped library that uses containers is built', () => {
     assert.deepEqual(built, ['Source/Other/Other.csproj']);
 });
 
+test('a project that states it is always affected runs for an unrelated change, and the others are named', () => {
+    const { suites, text } = run('specs', { 'Source/Other/New.cs': 'class New;' }, { committed: { [feature]: referencing('<CratisAlwaysAffected>true</CratisAlwaysAffected>') } });
+    assert.deepEqual(suites, ['Feature.Specs']);
+    assert.match(text, /NOT AFFECTED Source\/Core\/Core\.csproj, Source\/Feature\/Feature\.csproj, .*Containers\.Specs/);
+});
+
 test('naming a project runs its specs, containers included', () =>
     assert.deepEqual(run('specs', {}, { arguments_: ['--project', 'Source/Containers.Specs/Containers.Specs.csproj'] }).suites, ['Containers.Specs']));

@@ -6,11 +6,11 @@
 CRATIS_SPECS_SCRIPTS_DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" exec node --input-type=module - "$@" <<'NODE'
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
-const { affectedProjects, comparisonBase, solutionProjects, usesContainers } = await import(pathToFileURL(join(process.env.CRATIS_SPECS_SCRIPTS_DIR, 'cratis-affected-projects.mjs')).href);
+const { affectedProjects, comparisonBase, named, solutionProjects, usesContainers } = await import(pathToFileURL(join(process.env.CRATIS_SPECS_SCRIPTS_DIR, 'cratis-affected-projects.mjs')).href);
 
 function refuse(message) {
     console.error(`cratis-run-specs: ${message}`);
@@ -54,7 +54,13 @@ else {
     if (!projects.length) refuse(`No project entries could be established for ${solution}; no specifications verified.`);
     // Naming a solution or a project asks for all of it; the gate names neither and gets what the change can affect.
     if (!values.solution) {
-        try { projects = affectedProjects(solution, projects, { base: comparisonBase(), configuration: values.configuration }); }
+        const all = projects;
+        try {
+            projects = affectedProjects(solution, all, { base: comparisonBase(), configuration: values.configuration });
+            // Specs can read files of projects they do not reference, so whoever relies on the result sees what was left out.
+            const rest = all.filter(project => !projects.includes(project));
+            if (rest.length) console.log(`cratis-run-specs: NOT AFFECTED ${named(rest, process.cwd())}`);
+        }
         catch (error) { console.log(`cratis-run-specs: running every project of the solution: ${error.message}.`); }
     }
 }
@@ -77,6 +83,8 @@ function classify(metadata, project) {
             || properties.UseMicrosoftTestingPlatformRunner?.toLowerCase() !== 'true')) return 'xunit-mtp-off';
         if (platform || xunit || native || tunit) return 'mtp';
     }
+    // A library that says it holds no tests, such as one that extends a test framework.
+    else if (properties.IsTestProject?.toLowerCase() === 'false') return 'non-test';
     // Test.Sdk can generate an Exe entrypoint for legacy VSTest projects too.
     if (properties.IsTestProject?.toLowerCase() === 'true' && !platform && !xunit && !native && !tunit && legacy && packages.has('microsoft.net.test.sdk')) return 'vstest';
     refuse(`${project}: unsupported/unknown test runner; configure a repository-owned backend-specs override instead of falling back to dotnet test.`);
@@ -158,11 +166,13 @@ for (const project of projects) {
         const output = (result.stdout ?? '') + (result.stderr ?? '');
         if (result.status !== 0 && !(selectedRunner === 'mtp' && result.status === noTestsRan)) process.exit(result.status ?? 1);
         if (verifyCounts(selectedRunner, output, report, project)) executed++;
+        // By its name it exists to hold specs, so finding none means that they are no longer found.
+        else if (/\.(?:Specs|Tests)\.\w+$/i.test(basename(project))) refuse(`${project}: zero tests executed; no specifications verified.`);
         else empty.push(project);
     }
 }
 // A project without specs is ordinary beside others that have them; a run that found none anywhere verified nothing.
-if (empty.length && !executed) refuse(`${empty.join(', ')}: zero tests executed; no specifications verified.`);
+if (empty.length && !executed && !leftToCi) refuse(`${empty.join(', ')}: zero tests executed; no specifications verified.`);
 for (const project of empty) console.log(`cratis-run-specs: NO-OP — ${project} holds no specs.`);
 if (leftToCi && !executed) console.log('cratis-run-specs: NO-OP — every affected suite needs containers; no specifications verified here.');
 else console.log(executed ? `cratis-run-specs: verified ${executed} project/framework suite(s).` : 'cratis-run-specs: NO-OP — no test projects; no specifications verified.');

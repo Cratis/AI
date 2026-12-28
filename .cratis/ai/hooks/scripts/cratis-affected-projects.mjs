@@ -144,6 +144,7 @@ export function affectedProjects(solution, projects, { base, configuration }) {
         if (!owning.length && !linking.length && !harmless.test(name)) throw new Undecided(`${name} belongs to no project`);
     }
     if (!affected.size) throw new Undecided('no changed file belongs to a project');
+    for (const project of known) if (statement(project, 'CratisAlwaysAffected')) affected.add(project);
     const importedReferences = imported.map(file => ({ projects: reach(file), items: inclusions(file, 'ProjectReference') }));
     for (const { projects: below = [], items } of importedReferences) {
         for (const used of known.filter(project => items.some(item => item.matches(project)))) for (const project of below) graph.get(project).add(used);
@@ -158,6 +159,22 @@ export function affectedProjects(solution, projects, { base, configuration }) {
     return projects.filter(project => affected.has(project));
 }
 
+/** What a property says in the project or in the nearest Directory.Build.props that states it; undefined when none does. */
+function statement(project, property) {
+    const text = [readFileSync(project, 'utf8'), ...sharedAbove(project)].find(content => new RegExp(`<${property}>`, 'i').test(content));
+    return text && new RegExp(`<${property}>\\s*true\\s*<`, 'i').test(text);
+}
+
+/** The text of every Directory.Build.props above a project in its repository, nearest first. */
+function sharedAbove(project) {
+    const shared = [];
+    for (let folder = dirname(project); ; folder = dirname(folder)) {
+        const file = join(folder, 'Directory.Build.props');
+        if (existsSync(file)) shared.push(readFileSync(file, 'utf8'));
+        if (existsSync(join(folder, '.git')) || folder === dirname(folder)) return shared;
+    }
+}
+
 const containerPackages = /<PackageReference\b[^>]*\bInclude="(?:[\w.]+\.)?Testcontainers(?:\.[\w.]+)?"/i;
 const integrationHarness = /<PackageReference\b[^>]*\bInclude="Cratis\.Chronicle\.XUnit\.Integration(?:\.[\w.]+)?"|<ProjectReference\b[^>]*\bInclude="[^"]*\bXUnit\.Integration(?:\.v\d+)?\.csproj"/i;
 
@@ -167,18 +184,10 @@ const integrationHarness = /<PackageReference\b[^>]*\bInclude="Cratis\.Chronicle
  * only in the project's own file: a shared one can add it to projects that never start a container.
  */
 export function usesContainers(project) {
-    const shared = [];
-    for (let folder = dirname(project); ; folder = dirname(folder)) {
-        const file = join(folder, 'Directory.Build.props');
-        if (existsSync(file)) shared.push(readFileSync(file, 'utf8'));
-        if (existsSync(join(folder, '.git')) || folder === dirname(folder)) break;
-    }
+    const stated = statement(project, 'CratisContainerSpecs');
+    if (stated !== undefined) return stated;
     const own = readFileSync(project, 'utf8');
-    for (const text of [own, ...shared]) {
-        const stated = /<CratisContainerSpecs>\s*(true|false)\s*</i.exec(text)?.[1].toLowerCase();
-        if (stated) return stated === 'true';
-    }
-    return containerPackages.test(own) || [own, ...shared].some(text => integrationHarness.test(text));
+    return containerPackages.test(own) || [own, ...sharedAbove(project)].some(text => integrationHarness.test(text));
 }
 
 /** The commit a gate compares with: the start of the branch when it is verified for delivery, otherwise the last commit. */
