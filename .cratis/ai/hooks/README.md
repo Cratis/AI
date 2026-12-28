@@ -1236,8 +1236,8 @@ project is built, reported as `LEFT TO CI`, and named in the delivery verdict an
 `bash .cratis/ai/hooks/scripts/cratis-run-specs.sh --no-build --project <project>`; with `--solution`, every
 project is selected and only the container-based ones are left out.
 
-Non-test projects are explicitly skipped; a selection with none reports no verified
-specifications. A timeout is never a pass. Reports are local under `.ai-work/spec-runs/`.
+Non-test projects are explicitly skipped, and a test project that holds no specs is named; a selection
+with no test project reports no verified specifications, and one whose suites are all empty fails. A timeout is never a pass. Reports are local under `.ai-work/spec-runs/`.
 
 **`CratisProxiesSkip` is the proxy generator's off switch.** The generator's target runs only
 when `CratisProxiesOutputPath` is non-empty and `CratisProxiesSkip` is not `true`, so

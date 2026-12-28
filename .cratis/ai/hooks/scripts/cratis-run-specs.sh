@@ -105,6 +105,7 @@ function reportPath() {
     return join(reportRoot, `${executed}.trx`);
 }
 
+/** Checks the counts a suite reports; false when it holds no specs at all. */
 function verifyCounts(runner, output, report, project) {
     let total;
     let passed;
@@ -121,14 +122,18 @@ function verifyCounts(runner, output, report, project) {
         failed = count(/\bfailed:\s*(\d+)/i);
         skipped = count(/\bskipped:\s*(\d+)/i) ?? 0;
     }
-    if (total === 0) refuse(`${project}: zero tests executed; no specifications verified.`);
+    if (total === 0) return false;
     if (total === undefined || passed === undefined || failed === undefined) refuse(`${project}: UNVERIFIED — runner count evidence unavailable. Configure a repository-owned invocation with verified reports.`);
     if (failed !== 0 || passed + skipped !== total || passed === 0) refuse(`${project}: not all specifications passed (total=${total}, passed=${passed}, failed=${failed}).`);
     console.log(`cratis-run-specs: verified total=${total}, passed=${passed}, failed=${failed}`);
+    return true;
 }
 
 let executed = 0;
 let leftToCi = 0;
+const empty = [];
+// How Microsoft.Testing.Platform ends a run that found no tests.
+const noTestsRan = 8;
 for (const project of projects) {
     if (!existsSync(project)) refuse(`Solution project does not exist: ${project}`);
     const initial = evaluate(project);
@@ -161,11 +166,15 @@ for (const project of projects) {
         process.stdout.write(result.stdout ?? '');
         process.stderr.write(result.stderr ?? '');
         if (result.error) refuse(`${project}: ${result.error.message}`);
-        if (result.status !== 0) process.exit(result.status ?? 1);
-        verifyCounts(selectedRunner, (result.stdout ?? '') + (result.stderr ?? ''), report, project);
-        executed++;
+        const output = (result.stdout ?? '') + (result.stderr ?? '');
+        if (result.status !== 0 && !(selectedRunner === 'mtp' && result.status === noTestsRan)) process.exit(result.status ?? 1);
+        if (verifyCounts(selectedRunner, output, report, project)) executed++;
+        else empty.push(project);
     }
 }
+// A project without specs is ordinary beside others that have them; a run that found none anywhere verified nothing.
+if (empty.length && !executed) refuse(`${empty.join(', ')}: zero tests executed; no specifications verified.`);
+for (const project of empty) console.log(`cratis-run-specs: NO-OP — ${project} holds no specs.`);
 if (leftToCi && !executed) console.log('cratis-run-specs: NO-OP — every affected suite needs containers; no specifications verified here.');
 else console.log(executed ? `cratis-run-specs: verified ${executed} project/framework suite(s).` : 'cratis-run-specs: NO-OP — no test projects; no specifications verified.');
 NODE

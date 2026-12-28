@@ -114,6 +114,18 @@ test('a mixed solution executes supported projects independently in solution ord
     assert.match(result.text, /SKIP.*Product/);
 });
 
+test('a project without specs does not fail the others, and is named', () => {
+    const result = fixture({
+        'Contracts.csproj': { report: 0 },
+        'Platform.csproj': { packages: ['TUnit'], output: 'total: 0\nfailed: 0\nsucceeded: 0', exit: 8 },
+        'Specs.csproj': {},
+    });
+    passed(result);
+    assert.match(result.text, /NO-OP — .*Contracts\.csproj holds no specs/);
+    assert.match(result.text, /NO-OP — .*Platform\.csproj holds no specs/);
+    assert.match(result.text, /verified 1 project/);
+});
+
 test('legacy VSTest projects can have an SDK-generated executable entrypoint', () => {
     const result = fixture({ 'Legacy.csproj': { packages: ['xunit', 'Microsoft.NET.Test.Sdk'] } });
     passed(result);
