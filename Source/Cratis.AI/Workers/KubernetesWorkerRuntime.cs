@@ -35,7 +35,6 @@ public class KubernetesWorkerRuntime(
     IKubernetesClientFactory? clientFactory = null,
     IProviderMemberAccess? memberAccess = null) : IWorkerRuntime
 {
-    const string SecretVolumeName = "agent-secrets";
     const string WorkerContainerName = "worker";
 
     /// <summary>
@@ -407,34 +406,25 @@ public class KubernetesWorkerRuntime(
         };
     }
 
-    static (List<V1Volume> Volumes, List<V1VolumeMount> Mounts, List<V1Container>? InitContainers) BuildWorkerVolumes(WorkerJob job, SpecificationInputs inputs)
+    static (List<V1Volume> Volumes, List<V1VolumeMount> Mounts, List<V1Container> InitContainers) BuildWorkerVolumes(WorkerJob job, SpecificationInputs inputs)
     {
-        var volumes = new List<V1Volume>
-        {
-            new()
-            {
-                Name = SecretVolumeName,
-
-                // Root owns mounted files; the pod's FsGroup gives the worker read access (0440).
-                Secret = new V1SecretVolumeSource { SecretName = inputs.SecretName, DefaultMode = 288 }
-            }
-        };
-        var mounts = new List<V1VolumeMount>
-        {
-            new() { Name = SecretVolumeName, MountPath = WorkerSecrets.Directory, ReadOnlyProperty = true }
-        };
+        List<V1Volume> volumes = [.. KubernetesWorkerSecretDelivery.ToVolumes(inputs.SecretName)];
+        List<V1VolumeMount> mounts = [KubernetesWorkerSecretDelivery.ToWorkerMount()];
         if (inputs.Cache.Volume is not null)
         {
             volumes.Add(inputs.Cache.Volume);
             mounts.AddRange(inputs.Cache.Mounts);
         }
-        List<V1Container>? initContainers = inputs.Cache.Verification is { } verification ? [verification] : null;
+        List<V1Container> initContainers = inputs.Cache.Verification is { } verification ? [verification] : [];
         if (inputs.Workspace.IsSet)
         {
             volumes.Add(inputs.Workspace.ToVolume());
             mounts.Add(inputs.Workspace.ToWorkspaceMount());
-            (initContainers ??= []).Add(inputs.Workspace.ToInitContainer(job.Image));
+            initContainers.Add(inputs.Workspace.ToInitContainer(job.Image));
         }
+
+        // Last, so credentials reach memory only once every other preparation has succeeded.
+        initContainers.Add(KubernetesWorkerSecretDelivery.ToInitContainer(job.Image, inputs.Resources));
         return (volumes, mounts, initContainers);
     }
 

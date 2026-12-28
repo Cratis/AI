@@ -18,7 +18,7 @@ public class with_scoped_cache_verification : Specification
             Cache = new(Key, [new("https://example.invalid/owner/allowed.git", "example.invalid/owner/allowed.git"), new("https://example.invalid/group/nested/second.git", "example.invalid/group/nested/second.git")])
         };
         var pod = KubernetesWorkerRuntime.BuildJobSpecification(job, "/repos", "test-claim", "CUSTOM_CACHE").Spec.Template.Spec;
-        _verification = pod.InitContainers.Single();
+        _verification = pod.InitContainers[0];
     }
 
     [Fact] void should_verify_before_starting_the_worker() => _verification.Name.ShouldEqual("verify-worker-cache");

@@ -29,10 +29,10 @@ public class and_no_repository_cache_is_configured : Specification
     }
 
     [Fact]
-    void should_only_have_the_secrets_volume() => _omitted.Spec.Template.Spec.Volumes.Count.ShouldEqual(1);
+    void should_only_have_the_volumes_that_deliver_secrets() => _omitted.Spec.Template.Spec.Volumes.Count.ShouldEqual(2);
 
     [Fact]
-    void should_only_mount_the_secrets_volume() => _omitted.Spec.Template.Spec.Containers[0].VolumeMounts.Count.ShouldEqual(1);
+    void should_only_mount_the_delivered_secrets() => _omitted.Spec.Template.Spec.Containers[0].VolumeMounts.Count.ShouldEqual(1);
 
     [Fact]
     void should_not_set_any_repository_cache_environment_variable() =>

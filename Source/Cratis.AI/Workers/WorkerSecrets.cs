@@ -11,12 +11,18 @@ namespace Cratis.AI.Workers;
 /// <c>Work.Workers.WorkerSecrets</c> (plan Section 5.6).
 /// </summary>
 /// <remarks>
+/// <para>
 /// Anything on the container specification is readable by whoever can read the specification:
 /// <c>kubectl get job -o yaml</c> in the worker namespace, or <c>docker inspect</c> on the host.
 /// It also outlives the container, because the specification does. Both runtimes therefore deliver
-/// secrets out of band - Kubernetes through a mounted <c>Secret</c>, Docker through a tmpfs file
-/// copied in after the container starts - and both land on exactly this contract, so the entrypoint
-/// has one code path rather than one per runtime.
+/// secrets out of band - Kubernetes through a <c>Secret</c> an init container copies to an in-memory
+/// volume, Docker through a tmpfs file copied in after the container starts - and both land on
+/// exactly this contract, so the entrypoint has one code path rather than one per runtime.
+/// </para>
+/// <para>
+/// Both volumes are writable by the worker on purpose: the entrypoint deletes the file once it has
+/// loaded it, because the agent it starts next runs as the same user and could otherwise read it.
+/// </para>
 /// </remarks>
 public static class WorkerSecrets
 {
@@ -75,7 +81,7 @@ public static class WorkerSecrets
 
     /// <summary>
     /// The Docker-only entrypoint switch requiring secure, complete delivery before agent startup.
-    /// Kubernetes retains its existing mounted-Secret behavior.
+    /// Kubernetes delivers from an init container, which has to succeed before the worker starts.
     /// </summary>
     public const string RequiredVariableName = "CRATIS_WORKER_REQUIRE_SECRETS";
 
