@@ -1,5 +1,14 @@
 # Fold events into a Go read model
 
+## Contents
+
+- Choosing the input and storage mode
+- Receiver activation and replay lifecycle
+- Batch delivery
+- Inspection and recovery
+- Not supported in this SDK
+- Store reducer state in an external service
+
 Use `github.com/cratis/chronicle.go` (import alias `chronicle`) and its `events`, `reducers`, `observation` and `readmodels` subpackages. The names below are illustrative. This model retains a probe's peak reading, even if later readings are lower:
 
 ```go
@@ -95,3 +104,7 @@ Use `ops := store.Observers()`, `id := observation.ID("probe-peak")` and the red
 - Automatic self-reducing model discovery or a reducer middleware chain: explicitly register typed functions or a separate scoped receiver.
 - Reducer page event, byte and delay settings: leave page formation to Chronicle; tune partition concurrency instead.
 - Reducer sessions: use snapshots or a bounded collection fold for historical analysis, or the protected decision mechanism for writes.
+
+## Store reducer state in an external service
+
+The sink is declared on the reducer's read model type, so it works for a reducer as for a projection: `readmodels.WithExternalServiceSink(service, upsert, read)`. While a replay runs, the fold starts from empty state instead of reading the service; `readmodels.DisallowReplay()` makes the reducer non-replayable. Declaration, service registration and refusals: `cratis-chronicle-project-view` (this SDK's reference, "Store the read model in an external service").

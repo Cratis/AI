@@ -114,13 +114,13 @@ Run `screenplay format <folder>` instead of aligning columns by hand; it only ch
 - `import "<pattern>"`: loads `.play` files relative to the importer (`*`, `**`, `?`, `..`); inside a `module`/`feature` it places them there.
 - `import <Qualified.Name> [from "<origin>"]`: names another application's contract, loads no file.
 - `module <Name>` / `feature <Name>` (features nest): address segments; take `description`, `documentation`, `purpose`, `provide`, `available`, `authorize`, `depends on`.
-- `slice <StateChange|StateView|Automation|Translate> <Name>`: one behavior unit.
+- `slice <StateChange|StateView|Automation|Translate> <Name>`: a behavior unit.
 - `depends on <Module[.Feature]>`: metadata. `shows event|readmodel <Path>`: draws another slice's declaration here; never redeclare it.
 - `seed ["<name>"]` with `for "<event source id>"` groups: starting facts outside the executable model. `example <Name> : <Command|Event>`: a named value for specifications and screens.
-- Root only: `concept`, `type`, `policy`, `audience`, `availability`, `rehearsal`, `purpose`, `persona`, `sink`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
+- Root only: `concept`, `type`, `policy`, `audience`, `availability`, `rehearsal`, `purpose`, `persona`, `sink`, `service`, `eventsource`, `system`, `secret`, `trigger`, `statemachine`, `workflow`, `seed`.
 - Text: `description "<text>"` or a fenced block, `documentation` with a `markdown` fence; text enforces nothing.
 - `file <repository-relative path>` or a tagged fence: attach code; `file` on a pure declaration only navigates. `implementation` with `hint "<text>"` records intent.
-- `@<name>`: escapes a keyword as a property name.
+- `@<name>`: escapes a keyword as a name.
 
 ### Concepts, types and generated values
 
@@ -134,7 +134,7 @@ See [concepts and generated values](references/concepts-and-generated-values.md)
 - `<Type>[]` collection, then `optional` for an absent value: `tags String[] optional`.
 - `generate <strategy>`: how a `generated` value is made; a `Uuid` concept needs no line. `uuid`, `uuidv7`, `ulid`, `typeid "<prefix>"`, `nanoid [<size>]`, `bytes <count> base64url|hex|base32`, `pattern "<pattern>"`, `random <min>..<max>` (an `Int`, never an identifier), `rule <Name>` with one body.
 - Modifiers on the `generate` line: `prefix "<text>"`, `case lower|upper`, `alphabet "<chars>"`, `checksum luhn|mod11|mod97`.
-- `generate sequence`: refused; never imitate it in a handler. A readable number: `pattern` plus a `unique` constraint (never gap-free).
+- `generate sequence`: refused; never imitate it in a handler. A readable number: `pattern` plus `unique` (never gap-free).
 - `pii` (or `personal`), `secret`, `pii special <category>`, `pii criminal`, `pii|secret reason "<text>"`, `secret scope subject|namespace|global`: compliance markers on every concept holding personal data or a credential.
 
 ### Commands
@@ -176,20 +176,19 @@ See [events and constraints](references/events-and-constraints.md) for names, ev
 - `unique event <Event>`: at most one per event source.
 - `no overlap <start> for|until … on <Event> [per <property>]` with `buffer before|after`: bookings that must not collide (see events and constraints).
 - `released by <Event>`, `message "<text>"`, `ignore casing`: release, rejection text, case-insensitive values.
-- `constraint` with `file <path>`: uniqueness already in code; prefer declarative forms.
 
 ### Read models and projections
 
-Read [projections](references/projections.md) for mapping rules (`every`/`all`, templates, dictionaries, arithmetic), [read identity](references/read-identity.md) for wrong lookups, or [projection replay](references/projection-replay.md) for replay errors.
+Read [projections](references/projections.md) for mapping rules, [read identity](references/read-identity.md) for wrong lookups, or [projection replay](references/projection-replay.md) for replay errors.
 
 - `readmodel <Name>` with properties; `key` marks identity, several `key`s a composite key.
 - `passive`: replayed for command decisions only; never stored or queried.
 - `projection <Name> => <ReadModel>`: the default view builder.
 - `from <Event>[, <Event>]` with mapping lines: creates or updates the selected instance.
-- `update only` on a root `from <Event> key <property>` (ESM v82) never creates a row ([projections, with Stage's limits](references/projections.md)).
+- `update only` on a root `from <Event> key <property>` never creates a row ([projections, with Stage's limits](references/projections.md)).
 - `key <expr>` on a `from`, or a `key` block of `<part> = <expr>`: select by payload value or composite key. `key literal "<text>"`: one summary instance for every event.
 - `every` [`exclude children`]: mappings for every subscribed event.
-- `all` [`include unmatched joins`]: every event type, one instance per event source (rare; projection level).
+- `all` [`include unmatched joins`]: every event type, one instance per event source (rare).
 - `join <label> on <property>` with `with <Event>` blocks: keeps another entity's values current.
 - `children <property> identified by <expr>` with `parent <expr>`, `insert first|last`, `sort by <path> [ascending|descending]`: a collection.
 - `nested <property>` with `clear with <Event>`: an optional sub-object.
@@ -210,6 +209,7 @@ Read [reducers, graphs and sinks](references/reducers-graphs-sinks.md) when a pr
 - `projection <Name> => graph <Graph>`: node handlers by `key`, edge handlers by `source`/`target`; `detach` on node removal or edges dangle.
 - `query … graph <Graph>`: `match`, `optional match`, equality `where`, mapped `return` and one-hop `collect`.
 - `sink <Name> for readmodels|graphs`: declare storage; select it with `sink <Name>` on a read model or graph.
+- `service <Name> http|grpc` and a sink `external` block: store a read model in another system ([external sinks](references/external-service-sinks.md)).
 
 ### Queries
 

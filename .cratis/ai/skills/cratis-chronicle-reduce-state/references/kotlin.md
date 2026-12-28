@@ -8,6 +8,7 @@
 - Operations
 - Definition errors
 - Not supported in this SDK
+- Store reducer state in an external service
 
 Use the `io.cratis:chronicle` client with a connected event store. Put the event, model and separate reducer in the application's discovered packages. Names are illustrative.
 
@@ -99,3 +100,7 @@ Registration rejects a mis-shaped reducer; fix the class instead of catching.
 - No per-reducer event-count, byte-size or delay setting for pages: tune partition concurrency instead.
 - No reducer replay begin/end callbacks, delivery middleware pipeline or per-delivery activation: use batch origin for diagnostics and give the single reducer instance its dependencies when it is created.
 - No reducer-service replay command or wait-for-checkpoint helper: request rebuild through operational tooling and inspect progress and failures with the observer services.
+
+## Store reducer state in an external service
+
+The sink is declared on the reducer's read model type, so it works for a reducer as for a projection: `@ExternalServiceSink(service, upsert, read, remove, replay)`. While a replay runs, the fold starts from empty state instead of reading the service; `ExternalServiceReplay.Disallowed` makes the reducer non-replayable. Declaration, service registration and refusals: `cratis-chronicle-project-view` (this SDK's reference, "Store the read model in an external service").

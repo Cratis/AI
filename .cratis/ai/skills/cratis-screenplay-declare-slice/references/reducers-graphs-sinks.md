@@ -104,7 +104,7 @@ sink Network for graphs
 - The deployment maps each sink name to actual storage; the model only names it.
 - A sink is realization metadata, not part of the executable semantic model. Adding, moving or removing a `sink` line leaves the ESM bytes and revision unchanged, and binding reports it as information PLAY0270. A compilation exposes the choices beside the ESM as `Sinks`, `ReadModelSinks` and `GraphSinks`; a renderer or cache keyed on the ESM revision must include those in its hashed input, or a sink move will not re-render.
 
-Use a named sink when a view belongs in a separate store, for example a reporting database.
+Use a named sink when a view belongs in a separate store, for example a reporting database. To store a read model in another HTTP or gRPC system, declare a `service` and give the sink an `external` block; see [external service sinks](external-service-sinks.md).
 
 ### Stores and event models
 

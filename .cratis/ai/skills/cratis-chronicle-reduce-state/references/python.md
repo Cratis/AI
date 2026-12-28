@@ -28,3 +28,7 @@ class BookLoansReducer:
 - Pinned generation delivery: `@reducer(BookLoans, generation_delivery=EventGenerationDelivery.PINNED)` (`cratis-chronicle-evolve-event`).
 - Read the result with `await store.read_models.get_instance_by_key(BookLoans, str(book_id))`; it is eventually consistent with the log.
 - Done when appending the events changes the instance for that key and a method that raises leaves other event sources flowing.
+
+## Store reducer state in an external service
+
+The sink is declared on the reducer's read model type, so it works for a reducer as for a projection: `@external_service_sink(service, upsert=..., read=...)`. While a replay runs, the fold starts from empty state instead of reading the service; `ExternalServiceReplay.DISALLOWED` makes the reducer non-replayable. Declaration, service registration and refusals: `cratis-chronicle-project-view` (this SDK's reference, "Store the read model in an external service").

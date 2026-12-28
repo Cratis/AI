@@ -47,3 +47,19 @@ public class PublishShippingNotice : IProjectionFor<ShippingNotice>
 ```
 
 Read the notices from the outbox. For a different destination put `[Cratis.Chronicle.Sinks.PublishTo("notifications")]` on `ShippingNotice`, or select `PublishTo` in explicit event type registration. The event log is not a publication destination. Outbox targets must be public; compliance-bearing target schemas and competing publishers for the same event type and sequence are rejected. Replay can publish again; deleting projected state does not retract an event.
+
+## Store the read model in an external service
+
+Choose this when another HTTP or gRPC system owns the data and Chronicle must keep it current, for example a customer API. The service is the storage: nothing is materialized in Chronicle, and the read model has the shape the service expects. Register the service with write operations first (`cratis-chronicle-publish-contract`, where installed), then name it on the type:
+
+```csharp
+[ExternalServiceSink("CustomersApi", "PutCustomer", Remove = "DeleteCustomer", Read = "GetCustomer", Replay = ExternalServiceReplay.Allowed)]
+public record Customer(string Name, string Email);
+```
+
+- The first argument is the registered service and the second its upsert operation. `Read` is required in practice: registration is refused without a read operation, because the previous state always comes from the service. Without `Remove`, a removal is refused and the partition fails with the reason.
+- The kernel reads the state back, compares it with the computed state and writes only on a difference, so a change that returns through a capture of the same service ends there. Every call carries an idempotency key and the correlation id.
+- `Replay` is `Allowed` by default and re-sends writes with the same keys. `ExternalServiceReplay.None` makes the observer non-replayable.
+- Registration is refused for an unknown service, a service that does not allow writes, an operation with another role and a read model marked `[PII]`. `[ExternalServiceSink]` with `[Passive]` or `[Sink]` is analyzer error `CHR0085`.
+- Listing or observing the instances of such a read model is not supported, nor are bulk writes.
+- Done when appending a mapped event makes the service receive one upsert and the same event replayed sends no change that the read-back already matches.

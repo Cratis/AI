@@ -17,6 +17,7 @@
 - Operate
 - Specifications
 - Analyzer diagnostics
+- Store reducer state in an external service
 - Not supported in this SDK
 
 Names are illustrative; use the application's own domain language.
@@ -252,6 +253,10 @@ The rest of the scenario API is taught by `cratis-specifications-exercise-backen
 | CHR0065 | A fold method on a self-reducing model will not be discovered because of its name or because it is an instance method. |
 
 Fix the code; do not suppress these.
+
+## Store reducer state in an external service
+
+A reducer model, self-reducing or separate, can live in an external HTTP or gRPC service instead of Chronicle: put `[ExternalServiceSink("<service>", "<upsert operation>", Remove = "<operation>", Read = "<operation>")]` on the model type. The kernel reads the previous state from the service through the read operation, applies the reducer and writes the result only when it differs. While a replay runs, the fold starts from empty state instead of reading the service. `ExternalServiceReplay.None` on the attribute makes the reducer non-replayable. Registering the service and the rules for the sink: `cratis-chronicle-project-view` (storage reference).
 
 ## Not supported in this SDK
 

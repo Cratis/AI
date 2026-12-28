@@ -22,6 +22,13 @@ Identify a diagnostic's subject from its code and `arguments`, never from the me
 | `PLAY1265` | Warning: navigation passes parameters, but none is named after the destination screen's key. Rename the parameter to the key the destination reads its data by; the row's field may keep its own name. |
 | `PLAY1266` | Warning: the selected table row has no field with the name that keys the shown screen. Add the field to the row type, or key the shown screen by a field the row has. |
 | `PLAY1267` | Warning: a `data` or `populate` lookup names neither a `by` or `filter` parameter of the query nor the read model's `key` property. Correct the name; do not add a query parameter merely to silence it. |
+| `PLAY1277`, `PLAY1278`, `PLAY1279` | A `service`, its operation or the sink's `external` block is malformed or repeated. Fix the declaration; a gRPC operation of every role names `key <field>`, and the sink names `upsert`, `read` and `replay`. |
+| `PLAY1280`, `PLAY1281`, `PLAY1282` | The sink names a service or operation that is not declared, or an operation for a role it does not play. Correct the name or role; do not rename the operation to match. |
+| `PLAY1283` | The service does not say `allow writes`. Writing to another system is the owner's decision; ask before adding it. |
+| `PLAY1284`, `PLAY1285` | An external sink is on a graph, or the read model holds a `pii` or `secret` concept. These are refused by design: store the model in Chronicle, or remove the protected field. Never weaken the concept. |
+| `PLAY1286` | The projection removes instances but the sink has no `remove` operation. Ask the owner whether removals must reach the service, then add `remove` or stop removing. |
+| `PLAY1287` | Information: a capture polls a service a sink also writes. Confirm the loop is intended; the kernel compares state before writing and parks a repeating partition. |
+| `PLAY1288` | A declared service is used by no sink or capture. Remove it or finish the sink that should name it. |
 | `PLAY1232` | A graph query has the same name as an ordinary query in its slice. Both are agent operations in one name space; rename one. |
 | `PLAY0982` | Retired; never reported. From ESM v79 performed and graph queries have operation identities and may be in the `agents` block. Do not remove them from an allowlist on its account. |
 | `PLAY1167` | More than 20 operations are exposed to agents. Ask the owner which focused set agents need. |

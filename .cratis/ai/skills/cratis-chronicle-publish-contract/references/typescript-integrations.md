@@ -64,6 +64,8 @@ await store.externalServices.register('CustomersDb', builder => builder
 
 `register` rejects with the kernel's validation messages when the definition is refused. Choose one endpoint kind per service.
 
+**Write operations (storage for a read model).** Call `allowWrites()` and declare operations on the builder: `httpUpsert('PutCustomer', 'PUT', '/customers/{key}')`, `httpRemove(name, 'DELETE', route, op => op.withHeader('X-Reason', 'sync').withoutBody())`, `httpRead(...)` (the route is relative and holds `{key}`), or `grpcUpsert(name, 'pkg.Service/Method', keyField, bodyField)`, `grpcRemove`, `grpcRead` (unary methods only). Building fails for an operation of the wrong shape or a route without `{key}`. Writes are off until the service allows them; HTTP and GRPC operations have separate shapes and a service takes only its own (a database service takes none). Every write carries an idempotency key and the correlation id. A read model uses the operations through its external service sink (`cratis-chronicle-project-view`, this SDK's reference), and the kernel refuses a sink naming an unknown operation or a service without writes.
+
 ## Not supported in this SDK
 
 - Listing or removing external services, pinned generation delivery and managed-identity targets: manage these in the Workbench or with a client that exposes them; do not overwrite such a definition from Node.

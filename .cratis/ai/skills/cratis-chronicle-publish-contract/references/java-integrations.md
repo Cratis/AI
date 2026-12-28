@@ -66,6 +66,8 @@ ExternalServicesServiceJavaBridge.register(store.unwrap().getExternalServices(),
 
 Only the last endpoint kind given is kept; HTTP headers and authorization do not apply to a database. Registration does not test connectivity. The client can register only; it cannot list or remove external services.
 
+**Write operations (storage for a read model).** Call `allowWrites()` and declare operations on the builder: `httpUpsert(name, "PUT", "/customers/{key}", op -> { op.withHeader("X-Source", "chronicle"); return Unit.INSTANCE; })`, `httpRemove`, `httpRead` (the route is relative and holds `{key}`; `op.withoutBody()` sends no body), or `grpcUpsert(name, "pkg.Service/Method", "id", "customer")`, `grpcRemove`, `grpcRead` (unary methods only). An operation of the wrong shape is refused when the service is built. Writes are off until the service allows them; HTTP and GRPC operations have separate shapes and a service takes only its own (a database service takes none). Every write carries an idempotency key and the correlation id. A read model uses the operations through its external service sink (`cratis-chronicle-project-view`, this SDK's reference), and the kernel refuses a sink naming an unknown operation or a service without writes.
+
 ## Declare a capture (edge case)
 
 A capture is a kernel-run job that turns changes in external data into events. Implement `ICapture`; discovery saves it on connect and starts it, after reactors and reducers are registered:

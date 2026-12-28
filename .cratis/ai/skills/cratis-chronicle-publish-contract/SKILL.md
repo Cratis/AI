@@ -67,6 +67,7 @@ Use webhooks, external services and api captures only when the other side is not
 
 - Endpoint types: HTTP (base URL, headers, and no, basic, bearer or OAuth client-credentials authorization) and database (Microsoft SQL Server or PostgreSQL: host, optional port, database, user, password, options).
 - Credentials and header values are write-only and registration is a full replacement, as for webhooks.
+- A service can also be the storage of a read model or reducer: it allows writes and declares named `upsert`, `remove` and `read` operations, and a sink names them (see the language reference and `cratis-chronicle-project-view`).
 - The kernel checks these destinations against its external-service policy, which is separate from the webhook policy: approving a webhook host does not approve a capture source or its token endpoint.
 
 ### Capture

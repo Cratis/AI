@@ -7,6 +7,7 @@
 - Batch instead of per-event handlers
 - Operations and boundaries
 - Definition errors
+- Store reducer state in an external service
 
 Use `io.cratis:chronicle`. The example names are illustrative. Put the public types below in separate files in the application's discovery package. `EventType` and `EventContext` are in `io.cratis.chronicle.events`, `ReadModel` and `Passive` in `io.cratis.chronicle.readModels`, and the handler annotations and batch types in `io.cratis.chronicle.observation`.
 
@@ -108,3 +109,7 @@ Registration rejects a mis-shaped reducer; fix the class instead of catching.
 - Source-store selector — subscribe the local store to the foreign outbox and observe the local inbox sequence instead. No definition-version marker; keep events compatible and plan an explicit rebuild for changed semantics.
 - Reducer page-count, byte-size and fill-delay settings — bound partition concurrency instead. Replay begin/end callbacks are not dispatched to reducers; keep folds independent of lifecycle signals.
 - Reducer-specific replay or catch-up wait — use `cratis-chronicle-inspect-observer` to inspect running state, last handled position and failures or request a rebuild. Neither fast-forward nor waiting for registration rebuilds a model.
+
+## Store reducer state in an external service
+
+The sink is declared on the reducer's read model type, so it works for a reducer as for a projection: `@ExternalServiceSink(service, upsert, read, remove, replay)`. While a replay runs, the fold starts from empty state instead of reading the service; `ExternalServiceReplay.Disallowed` makes the reducer non-replayable. Declaration, service registration and refusals: `cratis-chronicle-project-view` (this SDK's reference, "Store the read model in an external service").

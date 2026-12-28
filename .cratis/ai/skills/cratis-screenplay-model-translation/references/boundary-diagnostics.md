@@ -30,3 +30,7 @@ The compiler checks public/private usage across the whole assembled model. The e
 | `PLAY0273` | Binding refuses the model, for example a capture outside a `Translate` slice, or a capture that reads or appends an undeclared event or sets a property the event does not declare. | Follow the message. |
 
 Only `PLAY0614` and `PLAY0701` have automatic repairs. The other boundary codes change which events a slice consumes, produces or publishes, so they are contract decisions for the author.
+
+## Capture polling a service that a sink writes
+
+`PLAY1287` (information) reports a capture `api <Service>` that polls an external service a sink also writes, so a stored change can return as an event. No fix is required: the kernel compares computed with read-back state before each write and parks the partition when the same service and key repeat in the causation chain. See `cratis-screenplay-declare-slice` for declaring the service and sink.

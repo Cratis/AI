@@ -1,5 +1,11 @@
 # Project an Elixir read model
 
+## Contents
+
+- Variants
+- Not supported in this SDK
+- Store the read model in an external service
+
 Names are illustrative. With `:cratis_chronicle` in the Mix application, supervise `{Cratis.Chronicle.Client, connection_string: System.fetch_env!("CHRONICLE_URL"), event_store: "Dispatch", otp_app: :dispatch}` against a running kernel. Discovery picks up the app's event types and models; for explicit registration use `event_types: [RouteOpened, StopVisited, RouteClosed]` and `read_models: [Route]` instead of discovery.
 
 ```elixir
@@ -97,3 +103,7 @@ Use `projections: [BacklogProjection, PullRequestProjection]` for explicitly reg
 - The serialized state a reducer returns must fit within a client guard, 4 MiB by default: a reducer whose state is larger reports the reduction as failed. Configure the guard with `config :cratis_chronicle, max_payload_bytes: ...`; raise it only when the kernel accepts larger messages. A projection is materialized in the kernel and its state does not pass through this guard. A child collection that can grow without bound does not belong in one document: give each child its own read model instance.
 - No graph collection-expansion macro or typed traversal execution: feed individual relationship events and query through the graph-owning service.
 - No public fold event-count result, external batch release helper, materialized-window reactor mode or projection replay command: use the returned position for diagnostics, SDK reads for protected values, observe a page for window updates, and to replay run `cratis chronicle observers replay <observer-id>` (the observer id is the projection id; see `cratis-chronicle-cli-operations` where installed).
+
+## Store the read model in an external service
+
+Pass `external_service_sink: [service: "CustomersApi", upsert: "PutCustomer", read: "GetCustomer", remove: "DeleteCustomer", replay: :allowed]` to `use Cratis.Chronicle.ReadModels.ReadModel`; its projection or reducer then writes there whatever the default sink is. `replay: :disallowed` makes the observer non-replayable. A blank `:service`, `:upsert` or `:read`, an unknown option, another replay value or `passive: true` raises `ArgumentError` at compile time; `default_sink_type_id: :external_service` raises too. Register the service first with `Cratis.Chronicle.ExternalServices.register(name, fn b -> b |> DefinitionBuilder.http(url) |> DefinitionBuilder.allow_writes() |> DefinitionBuilder.http_upsert("PutCustomer", :put, "/customers/{key}") |> DefinitionBuilder.http_remove("DeleteCustomer", :delete, "/customers/{key}", body: :empty) |> DefinitionBuilder.http_read(...) end)`; gRPC uses `grpc_upsert/5`, `grpc_remove/4`, `grpc_read/4`. Building raises `ArgumentError` for an operation of the wrong shape or a route without `{key}`. `remove` is optional (without it a removal fails the partition); `read` is required. The kernel refuses an unknown service or operation, a service that does not allow writes, an operation of another role and a read model with personal data. Not available: listing or observing instances (the kernel holds none), bulk writes and ETag concurrency.
