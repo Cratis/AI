@@ -48,3 +48,4 @@ For joins, counters, keys, children and variants see [Document mappings](go-mapp
 - No direct scalar-child/whole-event append or fluent multiplication expression: map identified child fields explicitly, supply a computed amount in the event, or use a reducer for a custom fold. For ad-hoc multiplication use PDL in a query.
 - No graph read API: the client declares, validates and registers graph projections, and the kernel stores the graph. Graph views are declared but not executed. Read the graph with the graph database's own tooling.
 - No graph collection expansion builder: declare separate element events. Ordinary keyed Go reads expose optional last-handled position, not a projected-event count; use snapshots for contributing history.
+- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.

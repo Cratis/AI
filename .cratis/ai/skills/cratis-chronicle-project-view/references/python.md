@@ -30,3 +30,4 @@ class BookProjection:
 - Done when appending the mapped events changes the instance the key returns.
 
 Gaps: watching read-model changes, snapshots and occurrences are not available. In an Arc application, observable queries over Chronicle read models are not available either; observe a MongoDB collection Chronicle projects into (`cratis-arc-diagnose-live-query` where installed). Prefer a projection over a reducer when the mapping is declarative (`cratis-chronicle-reduce-state` (where installed) for the exceptions).
+Gaps: no external-service sink; a read model stored in an external HTTP or gRPC service is registered by the .NET client or a Screenplay model.

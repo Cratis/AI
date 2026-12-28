@@ -210,6 +210,7 @@ Read [reducers, graphs and sinks](references/reducers-graphs-sinks.md) when a pr
 - `projection <Name> => graph <Graph>`: node handlers by `key`, edge handlers by `source`/`target`; `detach` on node removal or edges dangle.
 - `query … graph <Graph>`: `match`, `optional match`, equality `where`, mapped `return` and one-hop `collect`.
 - `sink <Name> for readmodels|graphs`: declare storage; select it with `sink <Name>` on a read model or graph.
+- `service <Name> http|grpc` with `operation` lines, and a sink with an `external` block: store a read model in an external system; read [external service sinks](references/external-service-sinks.md).
 
 ### Queries
 

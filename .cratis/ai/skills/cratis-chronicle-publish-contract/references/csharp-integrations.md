@@ -81,6 +81,33 @@ await eventStore.ExternalServices.Register("CarrierApi", service => service
 | `PostgreSql(host, database, username, password, port)`, `MsSql(...)` | Database endpoint; omit `port` for the provider default |
 | `WithOption(key, value)` | Extra provider setting for a database endpoint |
 
+To let a read model or reducer store its state in the service, allow writes and declare its operations. HTTP routes are relative and hold `{key}`; a gRPC method is `package.Service/Method` with the request field that takes the key and, for the upsert, the field that takes the read model (empty: the read model is the request message).
+
+```csharp
+await eventStore.ExternalServices.Register("CustomersApi", service => service
+    .Http("https://api.example.com")
+    .WithBearerToken(token)
+    .AllowWrites()
+    .HttpUpsert("PutCustomer", HttpMethod.Put, "/customers/{key}")
+    .HttpRemove("DeleteCustomer", HttpMethod.Delete, "/customers/{key}", operation => operation.WithoutBody())
+    .HttpRead("GetCustomer", HttpMethod.Get, "/customers/{key}"));
+
+await eventStore.ExternalServices.Register("CustomersGrpc", service => service
+    .Grpc("https://customers.example.com")
+    .AllowWrites()
+    .GrpcUpsert("Put", "customers.Customers/Put", keyField: "id", bodyField: "customer")
+    .GrpcRemove("Delete", "customers.Customers/Delete", keyField: "id")
+    .GrpcRead("Get", "customers.Customers/Get", keyField: "id"));
+```
+
+| Builder call | Use |
+| --- | --- |
+| `AllowWrites()` | Permit writes to this service; off by default, so a service is read only until set |
+| `HttpUpsert`, `HttpRemove`, `HttpRead` | Named operation: verb and route; `operation.WithHeader(name, value)` and `operation.WithoutBody()` refine it |
+| `GrpcUpsert`, `GrpcRemove`, `GrpcRead` | Named unary operation: method and key field |
+
+Registration refuses an HTTP operation on a gRPC service and the reverse, a route without `{key}` and a malformed gRPC method. A read model chooses the operations with `[ExternalServiceSink]` (`cratis-chronicle-project-view`). The kernel's external-service policy applies to writes as to captures, and every write carries `Idempotency-Key` and `X-Correlation-Id` (gRPC metadata `idempotency-key` and `x-correlation-id`).
+
 Only the last endpoint kind called is kept. Registration does not test connectivity, and a kernel refusal throws. Load every secret at runtime.
 
 ## Not supported in this SDK

@@ -112,3 +112,4 @@ Page limits apply to per-event delivery too. Event and byte bounds are positive 
 - Passive reducer model declaration and count-bounded reconstruction by key: reducer model registration remains active even when the observer is inactive. Use active keyed reads; for historical decisions fold an explicit history rather than treating a stored value as an as-of result.
 - Explicit reducer version/hash and automatic semantic-change detection: plan a replay when changing transitions.
 - Dedicated reducer middleware or wait-until-caught-up method: use artifact activation and bounded status polling respectively.
+- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.

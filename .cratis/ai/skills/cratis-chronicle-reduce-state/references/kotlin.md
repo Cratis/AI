@@ -99,3 +99,4 @@ Registration rejects a mis-shaped reducer; fix the class instead of catching.
 - No per-reducer event-count, byte-size or delay setting for pages: tune partition concurrency instead.
 - No reducer replay begin/end callbacks, delivery middleware pipeline or per-delivery activation: use batch origin for diagnostics and give the single reducer instance its dependencies when it is created.
 - No reducer-service replay command or wait-for-checkpoint helper: request rebuild through operational tooling and inspect progress and failures with the observer services.
+- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.

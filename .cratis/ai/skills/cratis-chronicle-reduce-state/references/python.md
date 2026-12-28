@@ -28,3 +28,5 @@ class BookLoansReducer:
 - Pinned generation delivery: `@reducer(BookLoans, generation_delivery=EventGenerationDelivery.PINNED)` (`cratis-chronicle-evolve-event`).
 - Read the result with `await store.read_models.get_instance_by_key(BookLoans, str(book_id))`; it is eventually consistent with the log.
 - Done when appending the events changes the instance for that key and a method that raises leaves other event sources flowing.
+
+Gaps: no external-service sink; use Chronicle storage here.

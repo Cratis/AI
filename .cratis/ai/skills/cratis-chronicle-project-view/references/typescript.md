@@ -243,6 +243,7 @@ To inspect without registering, `await store.projections.query('projection Order
 - Sinks: the client option `defaultSinkTypeId` (MongoDB) and `defaultGraphSinkTypeId` (Neo4j) choose the default sink types; a named sink per read model cannot be declared here.
 
 Specify a projection with `ReadModelScenario`; `cratis-specifications-exercise-backend` teaches it.
+- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.
 
 ## Variants
 

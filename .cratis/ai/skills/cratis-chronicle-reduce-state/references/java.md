@@ -108,3 +108,4 @@ Registration rejects a mis-shaped reducer; fix the class instead of catching.
 - Source-store selector — subscribe the local store to the foreign outbox and observe the local inbox sequence instead. No definition-version marker; keep events compatible and plan an explicit rebuild for changed semantics.
 - Reducer page-count, byte-size and fill-delay settings — bound partition concurrency instead. Replay begin/end callbacks are not dispatched to reducers; keep folds independent of lifecycle signals.
 - Reducer-specific replay or catch-up wait — use `cratis-chronicle-inspect-observer` to inspect running state, last handled position and failures or request a rebuild. Neither fast-forward nor waiting for registration rebuilds a model.
+- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.

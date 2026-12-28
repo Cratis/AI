@@ -95,3 +95,4 @@ Use `ops := store.Observers()`, `id := observation.ID("probe-peak")` and the red
 - Automatic self-reducing model discovery or a reducer middleware chain: explicitly register typed functions or a separate scoped receiver.
 - Reducer page event, byte and delay settings: leave page formation to Chronicle; tune partition concurrency instead.
 - Reducer sessions: use snapshots or a bounded collection fold for historical analysis, or the protected decision mechanism for writes.
+- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.
