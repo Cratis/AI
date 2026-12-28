@@ -17,6 +17,7 @@
 - Operate
 - Specifications
 - Analyzer diagnostics
+- Store reducer state in an external service
 - Not supported in this SDK
 
 Names are illustrative; use the application's own domain language.
@@ -253,12 +254,12 @@ The rest of the scenario API is taught by `cratis-specifications-exercise-backen
 
 Fix the code; do not suppress these.
 
+## Store reducer state in an external service
+
+A reducer model, self-reducing or separate, can live in an external HTTP or gRPC service instead of Chronicle: put `[ExternalServiceSink("<service>", "<upsert operation>", Remove = "<operation>", Read = "<operation>")]` on the model type. The kernel reads the previous state from the service through the read operation, applies the reducer and writes the result only when it differs. While a replay runs, the fold starts from empty state instead of reading the service. `ExternalServiceReplay.None` on the attribute makes the reducer non-replayable. Registering the service and the rules for the sink: `cratis-chronicle-project-view` (storage reference).
+
 ## Not supported in this SDK
 
 - No single-partition retry on `IReducers` or `IFailedPartitions`: inspect failed partitions, correct the cause, then request a targeted retry through Workbench or the CLI.
 - No reducer join, custom grouping key or stream-ID admission filter: use a projection for joins/re-keying; for a domain-specific no-op, return current state.
 - No explicit reducer version or per-reducer generation-delivery switch: rely on the definition fingerprint and configure generation delivery on the client.
-
-## Store reducer state in an external service
-
-A reducer model, self-reducing or separate, can live in an external HTTP or gRPC service instead of Chronicle: put `[ExternalServiceSink("<service>", "<upsert operation>", Remove = "<operation>", Read = "<operation>")]` on the model type. The kernel reads the previous state from the service through the read operation, applies the reducer and writes the result only when it differs. While a replay runs, the fold starts from empty state instead of reading the service. `ExternalServiceReplay.None` on the attribute makes the reducer non-replayable. Registering the service and the rules for the sink: `cratis-chronicle-project-view` (storage reference).

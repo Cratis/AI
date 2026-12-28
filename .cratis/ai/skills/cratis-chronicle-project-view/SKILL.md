@@ -75,7 +75,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 | Indexes | Declare a field, nested path or ordered composite index, ascending or descending, for sink queries. Not uniqueness; that is an append constraint. |
 | Event target | Publish derived state as an event rather than a document. Select a publication sequence other than the event log; the outbox requires a public target. Removal cannot retract a publication. |
 | Per-stream model | Fold one declared stream of an event source on demand; supply both the source and one concrete stream id on lookup; the default stream id does not narrow, so the fold spans every stream id of that stream for the source. Nothing is stored: list screens need their own active (materialized) read model. |
-| Sink | Route one read model to a named sink configured on the kernel. Moving sinks rebuilds through replay. An external service can be the storage instead (C# reference). |
+| Sink | Route one read model to a named kernel sink or an external service (C#); moving rebuilds by replay. |
 
 ### Event sources
 

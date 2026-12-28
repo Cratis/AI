@@ -1,5 +1,11 @@
 # C#: webhooks and external services
 
+## Contents
+
+- Deliver events to an HTTP receiver (webhook)
+- Register an external service the kernel may call
+- Not supported in this SDK
+
 These definitions tell the **kernel** to call out; nothing runs in your process. They are **store-wide**: every namespace of the store shares them. Register them from a ready `IEventStore`, after its event types are registered. Names are illustrative.
 
 ## Deliver events to an HTTP receiver (webhook)

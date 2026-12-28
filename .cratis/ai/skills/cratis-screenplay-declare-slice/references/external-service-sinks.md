@@ -2,7 +2,7 @@
 
 Read this when a read model, projected or reduced, must live in another HTTP or gRPC system instead of in Chronicle. Names are illustrative.
 
-The external service is the storage: nothing is materialized in Chronicle, and the read model has the shape the service expects. The kernel reads the previous state back from the service, compares it with the computed state and writes only on a difference. This is not a forwarder; use a translation (`cratis-screenplay-model-translation`) to publish a fact as an event.
+The external service is the storage: nothing is materialized in Chronicle, and the read model has the shape the service expects. The kernel reads the previous state back from the service, compares it with the computed state and writes only on a difference. This is not a forwarder; use a translation (`cratis-screenplay-model-translation`, where installed) to publish a fact as an event.
 
 ## Declare the service and the sink
 

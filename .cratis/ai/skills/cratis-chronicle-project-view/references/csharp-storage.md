@@ -50,7 +50,7 @@ Read the notices from the outbox. For a different destination put `[Cratis.Chron
 
 ## Store the read model in an external service
 
-Choose this when another HTTP or gRPC system owns the data and Chronicle must keep it current, for example a customer API. The service is the storage: nothing is materialized in Chronicle, and the read model has the shape the service expects. Register the service with write operations first (`cratis-chronicle-publish-contract`), then name it on the type:
+Choose this when another HTTP or gRPC system owns the data and Chronicle must keep it current, for example a customer API. The service is the storage: nothing is materialized in Chronicle, and the read model has the shape the service expects. Register the service with write operations first (`cratis-chronicle-publish-contract`, where installed), then name it on the type:
 
 ```csharp
 [ExternalServiceSink("CustomersApi", "PutCustomer", Remove = "DeleteCustomer", Read = "GetCustomer", Replay = ExternalServiceReplay.Allowed)]
