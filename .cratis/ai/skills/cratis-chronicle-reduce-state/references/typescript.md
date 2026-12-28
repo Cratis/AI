@@ -7,6 +7,7 @@
 - Fold a batch instead
 - Lifecycle and operations
 - Not supported in this SDK
+- Store reducer state in an external service
 
 ## Register a separate reducer
 
@@ -112,4 +113,7 @@ Page limits apply to per-event delivery too. Event and byte bounds are positive 
 - Passive reducer model declaration and count-bounded reconstruction by key: reducer model registration remains active even when the observer is inactive. Use active keyed reads; for historical decisions fold an explicit history rather than treating a stored value as an as-of result.
 - Explicit reducer version/hash and automatic semantic-change detection: plan a replay when changing transitions.
 - Dedicated reducer middleware or wait-until-caught-up method: use artifact activation and bounded status polling respectively.
-- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.
+
+## Store reducer state in an external service
+
+The sink is declared on the reducer's read model type, so it works for a reducer as for a projection: `@externalServiceSink('<service>', { upsert, read, remove?, replay? })`. While a replay runs, the fold starts from empty state instead of reading the service; `replay: 'disallowed'` makes the reducer non-replayable. Declaration, service registration and refusals: `cratis-chronicle-project-view` (this SDK's reference, "Store the read model in an external service").

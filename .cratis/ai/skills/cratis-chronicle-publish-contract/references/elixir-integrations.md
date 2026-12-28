@@ -70,6 +70,8 @@ alias Cratis.Chronicle.ExternalServices.DefinitionBuilder
 
 There is no client function to list or remove external services; use the Workbench.
 
+**Write operations (storage for a read model).** Pipe `DefinitionBuilder.allow_writes/1` and operations into the builder: `http_upsert(builder, "PutCustomer", :put, "/customers/{key}", headers: %{...})`, `http_remove(..., body: :empty)`, `http_read(...)` (a relative route holding `{key}`), or `grpc_upsert/5` (optional last argument is the body field), `grpc_remove/4`, `grpc_read/4` (unary `package.Service/Method`, then the key field). Building raises `ArgumentError` for a mismatched shape, a route without `{key}` or a blank name. Writes are off until the service allows them; HTTP and GRPC operations have separate shapes and a service takes only its own (a database service takes none). Every write carries an idempotency key and the correlation id. A read model uses the operations through its external service sink (`cratis-chronicle-project-view`, this SDK's reference), and the kernel refuses a sink naming an unknown operation or a service without writes.
+
 ## Turn external data into events (capture)
 
 A capture appends events to this store from an external source. Declare one module per capture; the client saves it at start (through `otp_app:` or `captures: [...]`) and on every reconnect, skipping a capture whose declaration is unchanged. Register the external service and the appended event types before the capture: validation looks both up by name.

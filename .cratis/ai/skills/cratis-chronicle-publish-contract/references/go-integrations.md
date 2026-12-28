@@ -49,6 +49,8 @@ Import `github.com/cratis/chronicle.go/externalservices`.
 
 Only the last endpoint kind given is kept; HTTP authorization does not apply to a database. Registration does not test connectivity. The SDK can register only; it cannot list or remove external services. `externalservices.Define(name, options...)` plus `RegisterDefinition` separates preparation from sending.
 
+**Write operations (storage for a read model).** Add `externalservices.AllowWrites()` and operations to `Register`: `HTTPUpsert(name, http.MethodPut, "/customers/{key}")`, `HTTPRemove(...)`, `HTTPRead(...)` (the route is relative and holds `{key}`; `WithoutBody()` sends no body; `WithOperationHeader(k, v)` adds a header), or `GRPCUpsert(name, "pkg.Service/Method", keyField, externalservices.WithBodyField(f))`, `GRPCRemove`, `GRPCRead` (unary methods only; the key field is required on every one). Writes are off until the service allows them; HTTP and GRPC operations have separate shapes and a service takes only its own (a database service takes none). Every write carries an idempotency key and the correlation id. A read model uses the operations through its external service sink (`cratis-chronicle-project-view`, this SDK's reference), and the kernel refuses a sink naming an unknown operation or a service without writes.
+
 ## Declare a capture (edge case)
 
 A capture describes how changes in external data become events. From Go you can author, validate and save a declaration. **Saving does not start it**, and the SDK has no capture worker; activation is a kernel-side operation.

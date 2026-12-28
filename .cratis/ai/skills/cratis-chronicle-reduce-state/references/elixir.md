@@ -85,4 +85,7 @@ With `alias Cratis.Chronicle.{Observers, FailedPartitions}`, use `Observers.get_
 - Reducer sequence selection or foreign-store inbox routing: register against the owning store's event log or use an SDK with reducer routing. A query's `event_sequence_id:` does not retarget the reducer.
 - Reducer labels and server-side tag, source-type or stream-type filters: registration sends empty tags and filters. Subscribe to distinct event types where possible; a context guard may preserve state but does not narrow delivery.
 - Reducer definition-version option, replay command or dedicated checkpoint wait helper: use observer operations (see `cratis-chronicle-inspect-observer`) for a rebuild and poll status with a timeout. Fast-forward is not replay.
-- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.
+
+## Store reducer state in an external service
+
+The sink is declared on the reducer's read model type, so it works for a reducer as for a projection: `external_service_sink:` on the read model. While a replay runs, the fold starts from empty state instead of reading the service; `replay: :disallowed` makes the reducer non-replayable. Declaration, service registration and refusals: `cratis-chronicle-project-view` (this SDK's reference, "Store the read model in an external service").

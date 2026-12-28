@@ -12,6 +12,7 @@
 - Not supported in this SDK
 - Variants
 - Graph projections
+- Store the read model in an external service
 
 Unless noted, imports come from `@cratis/chronicle`. Names in the examples (`Order`, `OrderPlaced`, `LineAdded`) are illustrative; use the application's own domain language.
 
@@ -243,7 +244,6 @@ To inspect without registering, `await store.projections.query('projection Order
 - Sinks: the client option `defaultSinkTypeId` (MongoDB) and `defaultGraphSinkTypeId` (Neo4j) choose the default sink types; a named sink per read model cannot be declared here.
 
 Specify a projection with `ReadModelScenario`; `cratis-specifications-exercise-backend` teaches it.
-- No external-service sink: the client cannot declare it. A read model or reducer stored in an external HTTP or gRPC service is registered by a .NET client or a Screenplay model; use Chronicle storage here.
 
 ## Variants
 
@@ -328,3 +328,7 @@ class PersonMemberships {
 Supply `{ name: '...' }` to `viewOf` for an explicit view name. `follows` also takes an edge name; pass `{ cardinality: GraphViewCardinality.One }` for a nullable single relation, or `direction: GraphEdgeDirection.Incoming` / `Outgoing` to resolve ambiguous orientation. Edge fields belong on the relation target.
 
 Include the graph artifacts in client discovery before connecting. Check `eventStore.graphs.failures` and `eventStore.graphs.registrations`; these verify the definition, not graph state. Neo4j is the default. For a disposable kernel, set `defaultGraphSinkTypeId: WellKnownSinks.InMemoryGraph` in `ChronicleOptions`. The Node SDK does not run graph-view reads and has no `GraphScenario`; use Neo4j and its driver to prove creation, removal and replay.
+
+## Store the read model in an external service
+
+Decorate the read model class of a projection or reducer: `@externalServiceSink('CustomersApi', { upsert: 'PutCustomer', read: 'GetCustomer', remove: 'DeleteCustomer', replay: 'allowed' })` from `@cratis/chronicle`. `replay: 'disallowed'` makes the observer non-replayable (default `'allowed'`, which re-sends writes with the same idempotency keys). Register the service first: `eventStore.externalServices.register(name, b => b.http(url).allowWrites().httpUpsert('PutCustomer', 'PUT', '/customers/{key}').httpRemove(...).httpRead('GetCustomer', 'GET', '/customers/{key}'))`; gRPC uses `grpcUpsert(name, 'pkg.Service/Method', keyField, bodyField)`, `grpcRemove`, `grpcRead`; `withoutBody()` on an operation sends no body. Registration is refused client-side with `@publishTo` or on a passive read model. `remove` is optional (without it a removal fails the partition); `read` is required. Register the service with `allowWrites` and its operations first. The kernel refuses an unknown service or operation, a service that does not allow writes, an operation of another role and a read model with personal data. Not available: listing or observing instances (the kernel holds none), bulk writes and ETag concurrency.
