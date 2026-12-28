@@ -80,7 +80,8 @@ start_worker() {
     local label="$1" agent="$2" strip="${3:-}"
     SCRIPT="$ROOT/entrypoint-${label}.sh"
 
-    sed "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$SCRIPT"
+    # A fixture is never the first process, so only that check is taken out.
+    sed -e '/^require_first_process$/d' -e "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$SCRIPT"
     if [[ -n "$strip" ]]; then
         sed -i'' -e "/${strip}/d" "$SCRIPT"
     fi

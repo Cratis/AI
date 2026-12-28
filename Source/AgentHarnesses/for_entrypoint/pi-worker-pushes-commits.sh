@@ -110,7 +110,8 @@ start_worker() {
     local label="$1" agent="$2"
     SCRIPT="$ROOT/entrypoint-${label}.sh"
 
-    sed -e "s#/workspace#${ROOT}/workspace#g" -e "s#/dev/shm#${ROOT}/shm#g" "$ENTRYPOINT" > "$SCRIPT"
+    # A fixture is never the first process, so only that check is taken out.
+    sed -e '/^require_first_process$/d' -e "s#/workspace#${ROOT}/workspace#g" -e "s#/dev/shm#${ROOT}/shm#g" "$ENTRYPOINT" > "$SCRIPT"
     rm -rf "$ROOT/workspace" "$ROOT/home" "$ROOT/committed" "$ROOT/stop"
     rm -f /tmp/pi-in /tmp/pi-done /tmp/pi-rejected /tmp/pi-consumer-done /tmp/pi-stream.jsonl
     mkdir -p "$ROOT/home"

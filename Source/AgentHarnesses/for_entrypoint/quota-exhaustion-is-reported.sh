@@ -82,7 +82,8 @@ chmod +x "$ROOT"/bin/*
 run_worker() {
     local label="$1" harness="$2" agent="$3"
     local script="$ROOT/entrypoint-${label}.sh"
-    sed "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$script"
+    # A fixture is never the first process, so only that check is taken out.
+    sed -e '/^require_first_process$/d' -e "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$script"
     rm -rf "${ROOT:?}/workspace" "${ROOT:?}/home" "${ROOT:?}/callbacks.jsonl"
     rm -f /tmp/claude-in /tmp/claude-exit /tmp/claude-stream.jsonl
     rm -f /tmp/pi-in /tmp/pi-done /tmp/pi-rejected /tmp/pi-consumer-done /tmp/pi-stream.jsonl

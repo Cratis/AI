@@ -339,7 +339,9 @@ that relies on a client-side `pre-push` hook, including Git LFS uploads, does no
 The agent and the entrypoint run as the same user. On a node whose `kernel.yama.ptrace_scope` is
 `0`, a process may read another one's memory, which this does not prevent. Set it to `1` or
 higher on nodes that run workers. The protection also needs the entrypoint to be the container's
-first process, and the credentials to arrive as the file described here. Do not add an init process
+first process, and the credentials to arrive as the file described here. The entrypoint refuses to
+start when it is not the first process, or when it cannot delete that file after loading it, for
+example because the `Secret` itself is mounted read-only. Do not add an init process
 or a shared process namespace, and do not set `DIRECT_CALLBACK_TOKEN` on the container.
 
 ## Verification after the final push

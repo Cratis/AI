@@ -427,9 +427,12 @@ load_secrets() {
     set +a
 
     # The agent runs as this same user, so what is left here is what it can read. Both runtimes
-    # deliver onto a writable tmpfs; only a runtime that mounts the Secret itself keeps the file.
+    # deliver onto a writable tmpfs; one that mounts the Secret itself read-only is refused.
     rm -f "$file" "$ready" 2>/dev/null
-    [[ ! -e "$file" ]] || log "WARNING: could not remove the credentials file after loading it - the agent can read it"
+    if [[ -e "$file" ]]; then
+        log "Could not remove the credentials file after loading it, so the agent could read it - refusing to start"
+        exit 1
+    fi
     log "Credentials loaded"
 }
 
@@ -445,6 +448,15 @@ credential_scratch_dir() {
     return 1
 }
 
+# Ending what the agent left running, before a credential is used, takes the first process of the
+# container: any other one cannot tell which processes are the agent's.
+require_first_process() {
+    [[ $$ -eq 1 ]] && return 0
+    log "The entrypoint is not the container's first process (an init process or a shared process namespace?) - refusing to start"
+    exit 1
+}
+
+require_first_process
 load_secrets
 # Also cover legacy environment-based dispatch. Scope credentials at each launch.
 export -n DIRECT_CALLBACK_TOKEN DIRECT_CONTEXT_MCP_TOKEN EXA_API_KEY CONTEXT7_API_KEY \
@@ -502,7 +514,6 @@ start_callback_broker() {
         '{token: ., routes: ({"/progress": $progress, "/direct-tools": $tools} | with_entries(select(.value != "")))}') || return 1
     port_file=$(mktemp) || return 1
     # The last command of a background pipeline is what $! names: the broker itself.
-    [[ $$ -eq 1 ]] || log "Not the container's first process - processes the agent leaves behind will not be ended before a credential is used"
     printf '%s' "$configuration" | node --disable-sigusr1 /usr/local/lib/direct-progress-mcp/callback-broker.mjs > "$port_file" 3<&- &
     CALLBACK_BROKER_PID=$!
     while ! read -r port < "$port_file"; do

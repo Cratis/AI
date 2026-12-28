@@ -6,6 +6,9 @@ import assert from 'node:assert/strict';
 import { createServer, request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 
@@ -18,9 +21,9 @@ async function upstream(t, handler) {
     return `http://127.0.0.1:${server.address().port}`;
 }
 
-async function broker(t, routes) {
+async function broker(t, routes, script = fileURLToPath(new URL('./callback-broker.mjs', import.meta.url))) {
     // Started as entrypoint.sh starts it: that flag is part of what keeps the token inside.
-    const child = spawn(process.execPath, ['--disable-sigusr1', fileURLToPath(new URL('./callback-broker.mjs', import.meta.url))], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, ['--disable-sigusr1', script], { stdio: ['pipe', 'pipe', 'pipe'] });
     t.after(() => child.kill());
     child.stdin.end(JSON.stringify({ token, routes }));
     const [port] = await once(child.stdout, 'data');
@@ -121,3 +124,11 @@ async function raw(address, path, { method = 'GET', headers = {}, body } = {}) {
         request({ hostname, port, path, method, headers, agent: false }, response => { response.resume(); resolve({ status: response.statusCode }); }).on('error', reject).end(body);
     });
 }
+
+test('the broker starts through a symbolic link', { timeout: 10_000 }, async t => {
+    const folder = mkdtempSync(join(tmpdir(), 'broker-link-'));
+    t.after(() => rmSync(folder, { recursive: true, force: true }));
+    symlinkSync(import.meta.dirname, join(folder, 'link'));
+    const address = await broker(t, { '/progress': 'http://127.0.0.1:1/progress' }, join(folder, 'link', 'callback-broker.mjs'));
+    assert.equal((await fetch(`${address}/other`)).status, 404);
+});

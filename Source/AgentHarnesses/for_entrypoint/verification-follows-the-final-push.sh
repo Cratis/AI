@@ -66,7 +66,8 @@ STUB
 chmod +x "$ROOT/bin/rtk" "$ROOT/bin/curl" "$ROOT/bin/claude"
 
 COMMIT='git -c maintenance.auto=false -c gc.auto=0 -c user.email=a@b.c -c user.name=agent commit -q'
-sed "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$ROOT/entrypoint.sh"
+# A fixture is never the first process, so only that check is taken out.
+sed -e '/^require_first_process$/d' -e "s#/workspace#${ROOT}/workspace#g" "$ENTRYPOINT" > "$ROOT/entrypoint.sh"
 
 # start <agent work> [agent exit] [NAME=value...] - runs a worker in the background as $WORKER.
 start() {

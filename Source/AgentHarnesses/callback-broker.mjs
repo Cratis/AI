@@ -14,10 +14,12 @@
 // Reads `{"token": "...", "routes": {"/name": "https://..."}}` from stdin, so nothing secret is in its
 // arguments, environment or a file, and prints the port it listens on.
 
+import { realpathSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { pipeline } from 'node:stream';
 import { text } from 'node:stream/consumers';
+import { pathToFileURL } from 'node:url';
 
 // What the tools' own MCP transport and progress call send; nothing else of a request is passed on.
 const requestHeaders = ['accept', 'content-type', 'content-length', 'mcp-session-id', 'mcp-protocol-version', 'last-event-id'];
@@ -68,7 +70,8 @@ export function createBroker({ token, routes }) {
     });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// import.meta.url has symbolic links resolved and argv[1] does not, so compare the real paths.
+if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
     const server = createBroker(JSON.parse(await text(process.stdin)));
     // A tool call and an open event stream may both outlast the defaults meant for public servers.
     server.requestTimeout = 0;
