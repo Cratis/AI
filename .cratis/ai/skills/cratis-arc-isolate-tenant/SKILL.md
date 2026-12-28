@@ -15,7 +15,7 @@ Read `references/<language>.md` for the project's SDK (`.csproj` → csharp, Nod
 
 1. Authenticate the caller, then pick the selector by **who chooses the active tenant**. If the caller switches among their memberships per request, use the header selector (`x-cratis-tenant-id`). If the identity provider assigns one active tenant, use its verified claim (normally `tenant_id`), kept separate from any list of grants. Treat either result as a request, never as a grant.
 2. Before tenant-dependent work, require a named selection and positive membership evidence from the verified principal or an authoritative membership policy. Test missing, default and nonmember selections: none may invoke the handler or access business data.
-3. Resolve tenant-bound services **after** admission. Use the established operation context, not a second read of the header or claim. Verify both the write target and the read target; configuring a resolver alone does not partition a database.
+3. Resolve tenant-bound services **after** admission. Use the established operation context, not a second read of the header or claim: in C# take `ITenantIdAccessor` as a parameter, and never `IHttpContextAccessor`, `HttpContext` or a header in a command, read model, reactor, reducer or projection (analyzer `ARC0037`). Keep the one place that reads the header internal to the tenancy resolvers. Verify both the write target and the read target; configuring a resolver alone does not partition a database.
 4. Names are illustrative: write dispatch ticket 42 with a different destination in each of two tenants, then read 42 as a member of each. Each read must return only that tenant's destination. Stop if either the denial test or the isolation test fails.
 
 ## Behind Cratis AuthProxy
