@@ -1,6 +1,6 @@
 ---
 name: cratis-choreography-run-workflow
-description: "Use when a service that has deliberately chosen Orleans (mainly Cratis's own services, libraries and tools) needs a durable workflow that branches, waits for a person, an event or a deadline, or fans out over items, and must survive restarts: write, host and test a Choreography workflow. Not the default for applications: they build on Arc, Chronicle and Components and model a multi-step process, including waits and deadlines, with facts, reactors and a work-list read model (`cratis-chronicle-react-to-fact`). Not for resumable background steps (`cratis-orleans-jobs`)."
+description: "Use when a service that has deliberately chosen Orleans (Cratis's own services, libraries and tools, or an application that hosts Orleans) needs a durable workflow that branches, waits for a person, an event or a deadline, or fans out over items, and must survive restarts: write, host and test a Choreography workflow. Not the default for applications without Orleans: they build on Arc, Chronicle and Components and model a multi-step process, including waits and deadlines, with facts, reactors and a work-list read model (`cratis-chronicle-react-to-fact`). Not for resumable background steps (`cratis-orleans-jobs`)."
 ---
 
 # Run a durable workflow
@@ -16,7 +16,7 @@ description: "Use when a service that has deliberately chosen Orleans (mainly Cr
 - Verify
 - Reference index
 
-Choreography is the Orleans toolkit for Cratis's own services, libraries and tools, and this skill is installed by the engineering profiles. An application builds on Arc, Chronicle and Components and models a multi-step process, including waits and deadlines, with facts, reactors and a work-list read model (`cratis-chronicle-react-to-fact`); use that unless the team has deliberately chosen Orleans.
+Choreography is the Orleans toolkit for Cratis's own services, libraries and tools, and for an application that hosts Orleans; this skill is installed by the engineering profiles and by `cratis/choreography`. An application without Orleans builds on Arc, Chronicle and Components and models a multi-step process, including waits and deadlines, with facts, reactors and a work-list read model (`cratis-chronicle-react-to-fact`); use that unless the team has deliberately chosen Orleans.
 
 Choreography is C#-only. Read `references/csharp.md` for the code.
 
@@ -42,7 +42,7 @@ Each node carries a policy: how many attempts it gets, how long one attempt may 
 
 ## Is a workflow the right shape
 
-Use a workflow when the code is one of Cratis's own Orleans-based services and its process branches, waits for a person, an event or a deadline, or fans out over items. The table is for that engineering work only; an application always takes the facts, reactors and work-list path, whatever the shape of its process.
+Use a workflow when the code is a service that hosts Orleans and its process branches, waits for a person, an event or a deadline, or fans out over items. An application without Orleans takes the facts, reactors and work-list path, whatever the shape of its process.
 
 | The process is | Use |
 | --- | --- |

@@ -44,7 +44,7 @@ Work is **at least once**. Resume can repeat work since the last durable checkpo
 
 Fan-out alone does not call for a workflow: use a job when every item is a planned step that must finish. Nor does a Chronicle event: a reactor handles a straightforward reaction. Give an internal workflow a durable journal, such as Chronicle. Do not model a wait as a blocked step.
 
-These blocks are for Cratis engineering services already on Orleans. Applications model a multi-step process, waits and deadlines included, as facts, reactors and a work-list read model.
+For services that host Orleans; without Orleans, use facts, reactors and a work-list read model. Close calls, undo, presence, patches: `cratis-choreography-choose-building-block`.
 
 ## How a job runs
 

@@ -7,6 +7,7 @@ The product releases the v2 platform skills were checked against. Profile-scoped
 | Product | Release | Packages |
 | --- | --- | --- |
 | Arc | 24.9.0 | `Cratis`, `Cratis.Arc.*`, `@cratis/arc`, `@cratis/arc.react` |
+| Choreography | 2.26.0 | `Cratis.Choreography`, `.Storage`, `.Storage.MongoDB`, `.Storage.Sql`, `@cratis/choreography`: checked for the patching, operations and presence skills of the `cratis/choreography` profile |
 | Chronicle | 19.184.3 | `Cratis.Chronicle`, `.AspNetCore`, `.Testing`, the `cratis/chronicle` image |
 | Components | 4.86.1 | `@cratis/components` |
 | Fundamentals | 7.34.5 | `Cratis.Fundamentals`, `@cratis/fundamentals` |
