@@ -1440,6 +1440,31 @@
       ]
     },
     {
+      "id": "cratis/choreography",
+      "composes": [
+        "cratis/language/csharp"
+      ],
+      "availableTargets": [
+        "cratis-choreography-apply-patch",
+        "cratis-choreography-choose-building-block",
+        "cratis-choreography-run-workflow",
+        "cratis-choreography-share-presence",
+        "cratis-choreography-undo-operations",
+        "cratis-code-review",
+        "cratis-commits-and-pull-requests",
+        "cratis-orleans-jobs",
+        "cratis-performance-review",
+        "cratis-rtk",
+        "cratis-security-review",
+        "orleans"
+      ],
+      "languages": [
+        "csharp",
+        "react",
+        "typescript"
+      ]
+    },
+    {
       "id": "cratis/cli",
       "composes": [],
       "availableTargets": [
@@ -2631,7 +2656,11 @@
         "cratis-arc-page-query",
         "cratis-arc-validate-command",
         "cratis-arc-write-localized-text",
+        "cratis-choreography-apply-patch",
+        "cratis-choreography-choose-building-block",
         "cratis-choreography-run-workflow",
+        "cratis-choreography-share-presence",
+        "cratis-choreography-undo-operations",
         "cratis-chronicle-connect-application",
         "cratis-chronicle-constrain-append",
         "cratis-chronicle-evolve-event",

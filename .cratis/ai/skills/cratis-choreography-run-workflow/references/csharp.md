@@ -15,7 +15,7 @@
 - Scopes and tenants
 - Test a workflow
 
-Choreography is for Cratis's own Orleans-based services; an application does not use it. Names such as `OrderWorkflows`, `ReserveStock`, `Ship`, `IStockService` and `ITenantCatalog` are illustrative.
+Choreography is for services that host Orleans: Cratis's own, and applications that have chosen Orleans. Names such as `OrderWorkflows`, `ReserveStock`, `Ship`, `IStockService` and `ITenantCatalog` are illustrative.
 
 ## Packages
 

@@ -37,6 +37,7 @@
     "cratis/arc/react",
     "cratis/arc/server-typescript",
     "cratis/arc/typescript",
+    "cratis/choreography",
     "cratis/chronicle",
     "cratis/chronicle/client-dotnet",
     "cratis/chronicle/client-elixir",
