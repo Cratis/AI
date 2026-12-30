@@ -968,6 +968,17 @@ stays free, so unfinished work can still be backed up or handed over.
 node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs [--base <ref>] [--directory <repository>]
 ```
 
+Run it as a command of its own. The shell write guard admits it only with no `cd`, `&&`, pipe or variable before it, and only
+with `--base` and `--directory` options. When the work is in another checkout or git worktree, do not change directory: run it
+from the directory the shell started in and name the work with `--directory`:
+
+```bash
+node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs --directory /path/to/the/worktree
+```
+
+The refusal that sends you here prints these steps. Any content change invalidates the receipt, so a build that regenerates a
+tracked file leaves the tree changed: commit it and verify again.
+
 The verifier needs a committed tree. It runs the [quality gates](#project-specific-gate-configuration) over
 everything changed since the merge base with the default branch, and records a receipt in the Git directory
 for that tree. Any content change invalidates it; an unchanged tree keeps it. It records nothing when a gate
