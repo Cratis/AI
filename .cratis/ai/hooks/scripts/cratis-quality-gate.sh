@@ -564,7 +564,7 @@ EOF
                 printf 'make a gate pass, and never suppress warnings. Full log: %s\n' "$log"
                 # A failure of the environment says what to do about it, so it is not mistaken for a fault in the change.
                 if grep -qE "Couldn't find the node_modules state file|Cannot find module|Cannot find package|node_modules.*(not found|missing)" "$log" 2>/dev/null; then
-                    printf '\nThe dependencies are not installed in this checkout or git worktree (cwd: %s). Install them with the repository'"'"'s own command (for example `yarn install`, `npm ci` or `dotnet restore`) in that directory, then run the verification again.\n' "$wd"
+                    printf '\nThe dependencies are not installed in this checkout or git worktree (cwd: %s). Install them with the repository own command (for example yarn install, npm ci or dotnet restore) in that directory, then run the verification again.\n' "$wd"
                 fi
                 if grep -qE 'error AD0001: Analyzer .* threw an exception' "$log" 2>/dev/null; then
                     printf '\nAn analyzer crashed (AD0001); that is a fault of the tooling, not of this change. Run the verification once more, and if it crashes again report the analyzer and its message instead of working around it.\n'
