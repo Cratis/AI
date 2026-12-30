@@ -523,6 +523,16 @@ const overrideFile = '.cratis/ai/quality-gates.project.json';
 const docsPackage = '.github/scripts/docs-verification/package.json';
 const workbenchPackage = 'Source/Workbench/package.json';
 
+test('a project gate without changed globs is reported as ignored, with what a new gate needs', () => {
+    const output = plan(
+        { [overrideFile]: JSON.stringify({ gates: [{ id: 'upstream-gaps', command: ['node', 'check.mjs'] }] }) },
+        { 'Source/a.cs': 'class A {}\n' },
+    );
+    assert.match(output, /overrides unknown gate\(s\) and they were ignored: upstream-gaps\./);
+    assert.match(output, /"changed" array of file globs and a "command" array/);
+    assert.doesNotMatch(output, /upstream-gaps \(/);
+});
+
 test('a README change in one package cannot redirect frontend gates triggered by another', () => {
     const output = plan(
         { [docsPackage]: frontendPackage, [workbenchPackage]: frontendPackage },

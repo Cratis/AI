@@ -93,7 +93,7 @@ if [ -f "$overrides" ]; then
                 + [ $gates[] | select(.id as $id | [$base.gates[].id] | index($id) | not) | select(is_gate) ]) }
         ' "$config" "$overrides" >"$merged" 2>/dev/null; then
             unknown="$(jq -r --slurpfile base "$config" '[.gates // [] | .[] | select(((.changed | type == "array") and (.command | type == "array")) | not) | .id] - [$base[0].gates[].id] | .[]' "$overrides" 2>/dev/null || true)"
-            [ -n "$unknown" ] && printf 'cratis-quality-gate: %s overrides unknown gate(s): %s\n' \
+            [ -n "$unknown" ] && printf 'cratis-quality-gate: %s overrides unknown gate(s) and they were ignored: %s. A project gate with the id of a shipped gate patches it; any other gate runs only with an "id", a "changed" array of file globs and a "command" array.\n' \
                 "${overrides#"$root"/}" "$(printf '%s' "$unknown" | tr '\n' ' ')" >&2
             config="$merged"
         else
