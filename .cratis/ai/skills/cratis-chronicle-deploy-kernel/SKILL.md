@@ -40,7 +40,7 @@ curl -kf https://localhost:35000/health/ready
 
 ## Operational capabilities
 
-Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â€¦` environment variables, which override the file. Use the file for structure and the environment for secrets.
+Settings come from `/app/chronicle.json` and `Cratis__Chronicle__â€¦` environment variables, which override it. Use the file for structure and the environment for secrets.
 
 | Capability | What it gives; when to use it | Reference |
 | --- | --- | --- |
@@ -54,8 +54,8 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Behind a proxy | TLS off with cleartext HTTP/2 behind a terminating proxy; which proxies to trust | [Network and TLS](references/network-and-tls.md) |
 | Health probes | `/health/live`, `/health/ready`, dedicated probe listener | [Network and TLS](references/network-and-tls.md) |
 | Message size limits | Largest gRPC message accepted and sent | [Network and TLS](references/network-and-tls.md) |
-| Encryption certificate | Protects signing keys, webhook and external service credentials and, by default, stored secrets; shared by all nodes, rotated with a previous list | [Network and TLS](references/network-and-tls.md) |
-| Secret store | Write-only values clients store and the kernel presents to external services; in the database by default, or in the vault the compliance keys use | [Secrets](references/secrets.md) |
+| Encryption certificate | Protects keys, credentials, secrets; shared by all nodes, rotated | [Network and TLS](references/network-and-tls.md) |
+| Secret store | Write-only secrets | [Secrets](references/secrets.md) |
 | Authentication | Built-in authority with users and client applications (default), external authority, or off for an embedded kernel | [Authentication](references/authentication.md) |
 | Administrators | First-administrator setup, administrator-only operations, recovery, sign-in throttling | [Authentication](references/authentication.md) |
 | Workbench sign-in through a proxy | `authentication.http.mode` `TrustedProxy` accepts the user an authenticating reverse proxy forwards | [Authentication](references/authentication.md) |
@@ -75,7 +75,7 @@ Settings come from the file `/app/chronicle.json` and from `Cratis__Chronicle__â
 | Shutdown | Drain time on stop | [Configuration](references/configuration.md) |
 | Containers and Kubernetes | Memory and CPU sizing, StatefulSet shape with probes and disruption budget, crash dumps | [Container and Kubernetes](references/container-and-kubernetes.md) |
 | Alerts | Incidents for observer failure conditions | [Configuration](references/configuration.md) |
-| Webhooks and external services | Where the kernel may call out, delivery retry, quarantine probes, managed identity (webhooks and external services approve theirs separately) | [Webhooks](references/webhooks.md) |
+| Webhooks and external services | Where the kernel may call out, retry, probes, managed identity | [Webhooks](references/webhooks.md) |
 | Upgrade, backup, restore | Single-node, rolling or stop-all upgrades, crossing major versions, restore order, System event store | [Upgrade](references/upgrade-and-recovery.md) |
 | Troubleshooting | Symptom to setting | [Troubleshooting](references/troubleshooting.md) |
 
@@ -161,8 +161,6 @@ Common settings, by JSON object; tuning keys (`scheduledAppends.*`, `histograms.
 - `webhooks.managedIdentity`: `allowedScopes`, `allowedClientIds`, `allowSystemAssigned`.
 - `webhooks.retry`: same options as `observers`, applied to webhook delivery.
 - `externalServices`: `validation`, `allowInsecureHttp`, `allowedHosts`, `eventStoreAllowedHosts`.
-- `externalServices.managedIdentity`: `allowedScopes`, `allowedClientIds`, `allowSystemAssigned`.
-- `captures`: `maximumResponseBytes`, `maximumSnapshotBytes`, `maximumPages`.
 - `clustering.roles`: `eventSequences`, `observers`.
 - `clustering.singleWriterLease`: `enabled`, `ttl`, `acquireTimeout`, `standby`, `standbyStartupTimeout`.
 - `clustering`: `type`, `siloPort`, `gatewayPort`, `gatewayEnabled`, `tlsEnabled`, `distributedGrainDirectoryEnabled`, `clusterId`, `serviceId`, `advertisedIP`, `defunctSiloCleanupPeriod`, `defunctSiloExpiration`, `probeTimeout`, `numMissedProbesLimit`, `numVotesForDeathDeclaration`, `tableRefreshTimeout`, `iAmAliveTablePublishTimeout`, `numProbedSilos`, `responseTimeout`.

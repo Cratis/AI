@@ -173,9 +173,7 @@ Inline `produces event` declarations cannot carry `public` or an origin; declare
 | `api <Name>` | Names the API. |
 | `route <path>` | Names the API route. |
 | `poll <interval>` | Describes the polling cadence. |
-| `response <path>` | HTTP API only: dot-separated path to the list, or to a single instance, in each response (`data.items`). |
-| `paging url <path>` / `paging token <path> as <parameter>` / `paging link` | HTTP API only: how the next page is found (a URL in the body, a token sent as a query parameter, or the `rel="next"` `Link` header). |
-| `pages <n>` | HTTP API only: the most pages one poll follows; it can only lower the kernel's limit. |
+| `response`, `paging`, `pages` | HTTP only; [paging](references/api-paging.md). |
 | `source webhook` | Describes pushed records. |
 | `path <path>` | Names the webhook route. |
 | `source message` | Describes records from a message topic. |
@@ -184,7 +182,7 @@ Inline `produces event` declarations cannot carry `public` or an origin; declare
 | `key <property>` | Required (`PLAY0268` without it). The source property that identifies one instance across observations; it also selects the local event source. |
 | `key <property> is event source` | `source events` only, single property: asserts every incoming event's own source equals the key; a mismatching fixture `for` fails the run, and a fixture without `for` uses the key. |
 
-Webhook, message and the other `api` settings are free-form metadata the compiler does not validate; check what the integration accepts. `response`, `paging` and `pages` are validated and apply to an HTTP service only; read [API wrapped lists and paging](references/api-paging.md) when a service wraps its list or returns it in pages.
+Other settings are unvalidated metadata.
 
 ### Map
 
