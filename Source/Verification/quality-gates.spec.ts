@@ -533,6 +533,33 @@ test('a project gate without changed globs is reported as ignored, with what a n
     assert.doesNotMatch(output, /upstream-gaps \(/);
 });
 
+for (const [name, failure, advice] of [
+    ['dependencies that are not installed', "Usage Error: Couldn't find the node_modules state file", /dependencies are not installed in this checkout or git worktree[\s\S]*run the verification again/],
+    ['an analyzer that crashed', 'CSC : error AD0001: Analyzer X threw an exception of type Y', /An analyzer crashed \(AD0001\); that is a fault of the tooling/],
+] as const) {
+    test(`a failed gate says what to do about ${name}`, () => {
+        const output = plan(
+            { [overrideFile]: JSON.stringify({ gates: [{ id: 'scratch', changed: ['**/*.txt'], command: ['bash', '-c', `echo ${JSON.stringify(failure)} >&2; exit 1`] }] }) },
+            { 'a.txt': 'x\n' },
+            {},
+            { dryrun: false, expectedStatus: 2 },
+        );
+        assert.match(output, /QUALITY GATE FAILED: scratch/);
+        assert.match(output, advice);
+    });
+}
+
+test('a failed gate with an ordinary failure adds no environment advice', () => {
+    const output = plan(
+        { [overrideFile]: JSON.stringify({ gates: [{ id: 'scratch', changed: ['**/*.txt'], command: ['bash', '-c', 'echo assertion failed >&2; exit 1'] }] }) },
+        { 'a.txt': 'x\n' },
+        {},
+        { dryrun: false, expectedStatus: 2 },
+    );
+    assert.match(output, /QUALITY GATE FAILED: scratch/);
+    assert.doesNotMatch(output, /not installed in this checkout|An analyzer crashed/);
+});
+
 test('a README change in one package cannot redirect frontend gates triggered by another', () => {
     const output = plan(
         { [docsPackage]: frontendPackage, [workbenchPackage]: frontendPackage },
