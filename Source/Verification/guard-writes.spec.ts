@@ -995,6 +995,23 @@ test('project-owned corpus files stay writable while the managed tree stays prot
     } finally { consumer.dispose(); }
 });
 
+test('a refused corpus skill or rule names the folders the repository owns', () => {
+    const consumer = scratchRepository('https://github.com/Consumer/App.git');
+    try {
+        mkdirSync(join(consumer.root, '.cratis', 'ai', 'skills'), { recursive: true });
+        writeFileSync(join(consumer.root, '.cratis', 'ai.manifest.json'), '{}');
+        const refusal = (name: string) => runGuard({ cwd: consumer.root, tool_input: { file_path: join(consumer.root, name), content: 'x' } }, consumer.root);
+        for (const name of ['.cratis/ai/skills/app-deploy/SKILL.md', '.cratis/ai/rules/deploying.md']) {
+            const result = refusal(name);
+            assert.equal(result.verdict, BLOCK, name);
+            assert.match(result.stderr, /\.cratis\/ai\/skills\/project-<area>-<task>\//, name);
+        }
+        const hook = refusal('.cratis/ai/hooks/scripts/cratis-guard-writes.sh');
+        assert.equal(hook.verdict, BLOCK);
+        assert.doesNotMatch(hook.stderr, /project-<area>-<task>/);
+    } finally { consumer.dispose(); }
+});
+
 async function assertShellParity(root: string, command: string, expected: string, toolCall: ReturnType<typeof piToolCall>): Promise<void> {
     const payload = { cwd: root, tool_name: 'Bash', tool_input: { command } };
     const result = await runGuardAsync(payload, root, {}, shellGuard);
