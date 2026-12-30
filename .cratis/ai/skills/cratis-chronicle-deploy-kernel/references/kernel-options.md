@@ -39,6 +39,8 @@
 - webhooks.managedIdentity
 - webhooks.retry
 - externalServices
+- externalServices.managedIdentity
+- captures
 - clustering.roles
 - clustering.singleWriterLease
 - clustering
@@ -441,6 +443,18 @@ The retry, parking and quarantine policy for webhooks. It has the same settings 
 - `allowInsecureHttp` — Whether HTTP is allowed in Development.
 - `allowedHosts` — The globally allowed hosts, with exact hosts or wildcard subdomains such as *.example.com.
 - `eventStoreAllowedHosts` — Host allow-lists keyed by event-store name.
+
+## externalServices.managedIdentity
+
+- `allowedScopes` — The scopes an external service may request a token for, matched exactly ignoring case; empty means managed identity is off.
+- `allowedClientIds` — The allowed non-empty user-assigned client ids, matched exactly.
+- `allowSystemAssigned` — Whether an empty client id may use the system-assigned identity or the workload identity environment default.
+
+## captures
+
+- `maximumResponseBytes` — The largest HTTP response body a polling capture reads, per page.
+- `maximumSnapshotBytes` — The largest combined size of the items of one polling snapshot, across all pages.
+- `maximumPages` — The most pages an HTTP capture with `paging` follows in one poll (default 100); a capture's `pages` can only lower it, and reaching it with pages left fails the poll.
 
 ## clustering.roles
 

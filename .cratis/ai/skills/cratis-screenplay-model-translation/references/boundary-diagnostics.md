@@ -26,6 +26,9 @@ The compiler checks public/private usage across the whole assembled model. The e
 | `PLAY0268` | A public or foreign import has no executable shape. | Replace the import with `event <Name> from "<origin>"` and declare the typed fields. |
 | `PLAY0268` | A capture has no `key`, or a guard expression, tag or mapping is outside the executable set. | Add the key; use the admitted guard grammar, literal tags and mapping sources. |
 | `PLAY1148` | A tag assertion is misplaced, has an invalid value or combines `no tags` with another tag assertion. | Under each `then` event, list literal tags in order or use one `no tags`. |
+| `PLAY1296`, `PLAY1297`, `PLAY1298` | The `response`, `paging` or `pages` setting of a `source api` capture is malformed or stated twice; a `paging token` needs `as <parameter>`; `pages` is a whole number of one or more. | Fix the setting; see [API wrapped lists and paging](api-paging.md). |
+| `PLAY1299` | `response`, `paging` or `pages` on a source that is not an HTTP API: another source kind, or an `api` naming a gRPC service. | Remove it, or point the capture at an HTTP service. |
+| `PLAY1300` (warning) | `pages` without `paging` has no next page to limit. | State `paging` or remove `pages`. |
 | `PLAY0270` (information) | A capture has a non-event `source`. | None needed: the source is integration metadata, never contacted by specifications. |
 | `PLAY0273` | Binding refuses the model, for example a capture outside a `Translate` slice, or a capture that reads or appends an undeclared event or sets a property the event does not declare. | Follow the message. |
 

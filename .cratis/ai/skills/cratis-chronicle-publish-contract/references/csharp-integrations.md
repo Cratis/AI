@@ -94,25 +94,31 @@ await eventStore.ExternalServices.Register("CustomersApi", service => service
     .Http("https://api.example.com")
     .WithBearerToken(token)
     .AllowWrites()
-    .HttpUpsert("PutCustomer", HttpMethod.Put, "/customers/{key}")
-    .HttpRemove("DeleteCustomer", HttpMethod.Delete, "/customers/{key}", operation => operation.WithoutBody())
-    .HttpRead("GetCustomer", HttpMethod.Get, "/customers/{key}"));
+    .HttpPutUpsert("PutCustomer", "/customers/{key}")
+    .HttpDeleteRemove("DeleteCustomer", "/customers/{key}", operation => operation.WithoutBody())
+    .HttpGetRead("GetCustomer", "/customers/{key}"));
 
 await eventStore.ExternalServices.Register("CustomersGrpc", service => service
     .Grpc("https://customers.example.com")
     .AllowWrites()
-    .GrpcUpsert("Put", "customers.Customers/Put", keyField: "id", bodyField: "customer")
-    .GrpcRemove("Delete", "customers.Customers/Delete", keyField: "id")
+    .GrpcUpsert("Put", "customers.Customers/Put", keyField: "id", ExternalServiceIdempotency.Idempotent, bodyField: "customer")
+    .GrpcRemove("Delete", "customers.Customers/Delete", keyField: "id", ExternalServiceIdempotency.Idempotent)
     .GrpcRead("Get", "customers.Customers/Get", keyField: "id"));
 ```
 
 | Builder call | Use |
 | --- | --- |
 | `AllowWrites()` | Permit writes to this service; off by default, so a service is read only until set |
-| `HttpUpsert`, `HttpRemove`, `HttpRead` | Named operation: verb and route; `operation.WithHeader(name, value)` and `operation.WithoutBody()` refine it |
-| `GrpcUpsert`, `GrpcRemove`, `GrpcRead` | Named unary operation: method and key field |
+| `HttpPutUpsert`, `HttpPostUpsert`, `HttpPatchUpsert`; `HttpDeleteRemove`, `HttpPostRemove`; `HttpGetRead`, `HttpPostRead` | Named HTTP operation per verb and role; the callback refines it (`WithHeader`, `WithoutBody`, and `Idempotent()` or `NotIdempotent()` to override what the verb implies). `HttpUpsert`, `HttpRemove` and `HttpRead` take an `HttpMethod` and follow the same rule |
+| `GrpcUpsert`, `GrpcRemove`, `GrpcRead` | Named unary operation: method, key field and, for a write, the required `ExternalServiceIdempotency`. The overloads without it still compile and count as not idempotent (analyzer `CHR0086`) |
+| `WithSecretHeader(header, secretName)`, `WithSecretValue(property, secretName)` | HTTP operation header or body property whose value is a stored secret; the name can hold `{key}` |
+| `WithManagedIdentity(scope, clientId)` | Authorize with the kernel's own managed or workload identity; no secret is stored, and the operator must approve the identity, scope and host in the kernel's options first (`cratis-chronicle-deploy-kernel`); `clientId` is optional and selects a user-assigned identity |
 
-Registration refuses an HTTP operation on a gRPC service and the reverse, a route without `{key}` and a malformed gRPC method. A read model chooses the operations with `[ExternalServiceSink]` (`cratis-chronicle-project-view`). The kernel's external-service policy applies to writes as to captures, and every write carries `Idempotency-Key` and `X-Correlation-Id` (gRPC metadata `idempotency-key` and `x-correlation-id`).
+**Idempotent operation, idempotency key, replay policy.** An *idempotent operation* is the author's statement, per `Upsert` and `Remove` (a read states nothing), that repeating the write leaves the same result. An HTTP operation that states nothing follows RFC 9110: PUT, DELETE, GET, HEAD and OPTIONS are idempotent, POST and PATCH are not; a gRPC operation has no verb, so state it. The *idempotency key* is the stable `Idempotency-Key` header or `idempotency-key` metadata every write carries; stating an operation idempotent says the service honors it or the write is naturally repeatable, and sends nothing different. The *replay policy* is the sink's `Replay` (`cratis-chronicle-project-view`): it only narrows what the operations allow, and `Allowed` over a non-idempotent write is refused at read model registration, naming the operation. A `POST` that creates a new resource each time is not idempotent whatever it is declared as.
+
+**Credentials and secrets.** The credentials of a service (basic password, bearer token, OAuth client secret, a database password and the value of a sensitive header such as `Authorization` or `X-Api-Key`) are stored encrypted with the kernel's encryption certificate; registering one on a production kernel without a certificate fails with `EncryptionCertificateNotConfigured`. No query, Workbench view or CLI returns them. A value an operation sends per request belongs in the write-only secret store, not in `WithValue` or a header literal: `await eventStore.Secrets.Set("orders-api-key", apiKey)` (scope `SecretStoreScope.EventStore` by default, `Namespace` or `Global`; the narrowest wins; `List()` returns names and scopes, never a value) and name it with `WithSecretHeader`. Store the secret first: registering a service that names an unstored secret is refused, naming it. A request value cannot be read from the kernel's environment (an `{env:NAME}` value is refused at registration); the kernel's environment is not a place for application secrets.
+
+Registration refuses an HTTP operation on a gRPC service and the reverse, a route without `{key}`, a malformed gRPC method, a fixed value and a secret for the same header or property, and a secret on a gRPC operation or an operation without a body. A read model chooses the operations with `[ExternalServiceSink]` (`cratis-chronicle-project-view`). The kernel's external-service policy applies to writes as to captures, and every write carries `Idempotency-Key` and `X-Correlation-Id` (gRPC metadata `idempotency-key` and `x-correlation-id`).
 
 Only the last endpoint kind called is kept. Registration does not test connectivity, and a kernel refusal throws. Load every secret at runtime.
 

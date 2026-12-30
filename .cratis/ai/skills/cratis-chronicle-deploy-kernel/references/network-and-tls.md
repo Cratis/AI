@@ -202,7 +202,7 @@ the two wins. Prefer smaller batches over larger limits.
 ## Encryption certificate
 
 `encryptionCertificate.certificatePath` and `certificatePassword` name the PFX
-the kernel uses to protect its token signing keys and stored secrets. A
+the kernel uses to protect its token signing keys, webhook credentials, external service credentials and, in the default secret store, the secrets clients store. A
 development image works without one; a production image requires it while the
 kernel issues its own tokens. A configured path that does not exist stops
 startup. Every node needs
@@ -215,7 +215,7 @@ Overwriting the file at `certificatePath` with a new key pair is not a
 rotation: nothing is left that can decrypt what the old key protected. A PFX
 shared with TLS turns every TLS renewal into a rotation, so keep the old file
 and list it under `previous`, or use a separate encryption certificate. Finish
-any rolling upgrade before rotating: a webhook credential written by an
+any rolling upgrade before rotating: a webhook or external service credential written by an
 upgraded node carries a key id that older nodes cannot read. To rotate:
 
 1. Issue the new file without overwriting the old one; back up both files and
@@ -229,9 +229,9 @@ upgraded node carries a key id that older nodes cannot read. To rotate:
    `GET /diagnostics/encryption-certificates` (authenticated) on every node:
    `previousCertificatesInUse` must be `false` and
    `canRetirePreviousCertificates` `true`. The report covers only Data
-   Protection keys. A webhook credential moves to the active certificate only
-   when the credential itself is changed, so rewrite every webhook credential
-   written before the rotation. Do not rely on logs instead: Chronicle warns
+   Protection keys. A webhook or external service credential moves to the active certificate only
+   when the credential itself is changed, so register again, with the same credential, every service and webhook
+   written before the rotation; a stored secret moves the next time it is set. Do not rely on logs instead: Chronicle warns
    once per previous certificate per process, naming only its key id, and
    only when it reads such a value, so no warning proves nothing. Also allow
    for tokens issued under the old certificate.
@@ -240,3 +240,10 @@ upgraded node carries a key id that older nodes cannot read. To rotate:
 
 Expiry alone is no reason to remove a previous certificate: it can still
 decrypt.
+
+Without a certificate in a production image, registering an external service that carries a credential, or setting a
+secret in the default store, fails with `EncryptionCertificateNotConfigured`; nothing is stored in clear text. A
+service with no credential registers. An existing clear-text credential is still read and is encrypted once at
+startup, a patch that warns and changes nothing when no certificate is configured. A value too long for the
+certificate to encrypt directly, such as a JWT bearer token, is stored in an envelope under the same key id, so
+rotation works the same way.
