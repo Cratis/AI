@@ -182,7 +182,7 @@ the values.
 | `onboarding` | `onboarding.email.server.password` | **yes** |
 
 The mail keys appear whenever the model declares `onboarding`, even when it has no `emails` block.
-Named secrets and extension settings add other keys (`secrets.<Name>`, `systems.<System>.<setting>`).
+Named secrets, extension settings and external service operations add other keys (`secrets.<Name>`, `systems.<System>.<setting>`, `storedSecrets.<name>`). A `storedSecrets.<name>` key is secret and names a value that the application registers with Chronicle's write-only secret store; a managed identity on a service (`cratis-screenplay-declare-slice`) is not about sign-in and adds no key.
 
 List the keys rather than working them out by hand: `screenplay environment ./model` prints one
 key per line and marks secrets. With a Cratis CLI environment selected, `cratis config --requires
