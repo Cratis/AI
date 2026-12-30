@@ -54,7 +54,8 @@ If inspection points to a write, identify the exact target and effect, preserve 
 - **Read Model Types** — inspect, create or update a definition when managing a read model contract.
 - **Projections** — edit a declaration or graph, preview against events, inspect historical results and save; save with an inferred read model when a corresponding definition is needed. The screen is namespace-routed.
 - **Webhooks** — inspect, add or remove delivery endpoints when configuring outward observation. **Test** in the add dialog, like adding itself, makes the server contact the endpoint and request any configured token; use it only against an endpoint you may call.
-- **External Services** — inspect, add or remove service definitions used for integration.
+- **External Services** — inspect, add or remove service definitions used for integration. Operation details show each write operation's role, method, route and an Idempotency column (`Idempotent`, `Not idempotent` or `by verb: ...`); credentials and header values are never shown.
+- **Secrets** (under the event store) — list names, scopes and when each was last set, add or replace one with a password field, or remove one. A value is never shown.
 - **Captures** — validate and save declarations, start or stop capture, inspect captured events, or delete an obsolete capture.
 - **Namespaces** — select or create a namespace for a separate data scope within the store.
 - **Seed Data** — inspect global seed entries separately from namespace-specific data.

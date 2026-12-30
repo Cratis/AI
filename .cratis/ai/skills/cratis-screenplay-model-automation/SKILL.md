@@ -108,7 +108,7 @@ Written under an `invokes <Command>`; the first matching branch wins. Classifica
 ### Systems and abilities
 
 - `system <Name>` + optional `description`: application-level external dependency; authoring-only without abilities or an extension.
-- `ability <Name> [safe|idempotent|once]`: what the system can be asked. `once` is the default; the class decides retries when an attempt's outcome is unknown.
+- `ability <Name> [safe|idempotent|once]`: what the system can be asked. `once` is the default; the class decides retries when an attempt's outcome is unknown. This ability class is separate from the `idempotent`/`not idempotent` statement on an external service operation, which belongs to a sink or capture (`cratis-screenplay-declare-slice`, `cratis-screenplay-model-translation`).
 - `description` explains the ability; `<name> <Type>` defines an input (not `identifier` or `generated`).
 - `returns` lists typed result fields; `outcome <Name>` with optional `description` names a payload-free business outcome.
 - `implementation` with `hint` lines and optional source, or direct `file` or tagged fence: attach implementation intent/source.

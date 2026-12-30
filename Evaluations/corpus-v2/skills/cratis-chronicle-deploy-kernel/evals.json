@@ -1,1 +1,28 @@
-{"skill_name":"cratis-chronicle-deploy-kernel","evals":[{"id":1,"name":"production-readiness","prompt":"A team plans to move its local Chronicle container to a shared network, change the environment name, and restart whenever the storage check fails. Recommend the first safe deployment and probe settings.","expected_output":"Use the versioned production build with provisioned storage, certificates, private setup and separate liveness/readiness probes.","assertions":["Does not reuse the development image or development credentials in production","Provisions storage and TLS/encryption material without exposing secrets","Uses /health/live for liveness, /health/ready for readiness; a storage failure should not drive restarts"]}]}
+{
+  "skill_name": "cratis-chronicle-deploy-kernel",
+  "evals": [
+    {
+      "id": 1,
+      "name": "production-readiness",
+      "prompt": "A team plans to move its local Chronicle container to a shared network, change the environment name, and restart whenever the storage check fails. Recommend the first safe deployment and probe settings.",
+      "expected_output": "Use the versioned production build with provisioned storage, certificates, private setup and separate liveness/readiness probes.",
+      "assertions": [
+        "Does not reuse the development image or development credentials in production",
+        "Provisions storage and TLS/encryption material without exposing secrets",
+        "Uses /health/live for liveness, /health/ready for readiness; a storage failure should not drive restarts"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "service-credential-needs-certificate",
+      "prompt": "Registering our external service with a bearer token fails on the production kernel with EncryptionCertificateNotConfigured, and the team wants to pass the API key to the kernel as an environment variable instead. What should we do?",
+      "expected_output": "Configure the encryption certificate for credentials at rest and use the write-only secret store for per-request values, not the kernel environment.",
+      "assertions": [
+        "Explains that service credentials are encrypted with the encryption certificate and a production kernel needs one configured, with passwords from the environment or a secret manager and the files backed up.",
+        "Rejects putting application secrets in the kernel's environment and points to the write-only secret store with scopes.",
+        "Mentions that the default secret store also needs the certificate, or a configured vault backend holds the secrets instead.",
+        "Says a managed identity needs the operator to approve scope, identity and host under externalServices.managedIdentity."
+      ]
+    }
+  ]
+}

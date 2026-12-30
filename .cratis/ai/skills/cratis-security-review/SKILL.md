@@ -33,6 +33,7 @@ In an orchestrated or pull-request review, run security as the final gate. Worki
 - General correctness and maintainability: `cratis-code-review`. Scalability and resource limits: `cratis-performance-review`.
 - Implementing a control: `cratis-arc-authorize-request`, `cratis-arc-isolate-tenant`, `cratis-chronicle-protect-personal-data`, `cratis-arc-host-application`, `cratis-arc-expose-mcp-operation`, `cratis-chronicle-constrain-append`, `cratis-chronicle-protect-decision`.
 - Secret storage and environment configuration, including a secret passed on a `cratis` command line, a plain-text entry in a committed environment file, or a value revealed with `--show-secret`: `cratis-environments-and-secrets`.
+- Choosing where the kernel keeps secrets and credentials for external services, certificates and vault backends: `cratis-chronicle-deploy-kernel`; declaring a service operation's secrets and idempotency: `cratis-chronicle-publish-contract`.
 
 ## How the runtime behaves
 
@@ -69,6 +70,7 @@ Names are generic; your language reference gives each SDK's spelling or says it 
 | Personal-data marker (property or concept type) | Encrypts under the subject key; erasable. Any personal value on events or read models — see `cratis-chronicle-protect-personal-data`. |
 | Subject selection (append or model) | Chooses whose key protects personal data. Check it identifies the person, not a shared entity. |
 | Encrypted marker with scope (subject, namespace, global) | Encrypts a non-personal secret at rest under a non-erasable key. Retained operational secrets (third-party API keys, account numbers). |
+| Write-only secret store (event store, namespace, global) | Holds a value the kernel presents to an external service; never readable, never in an event or read model. Any credential an external service operation sends. Service credentials are encrypted at rest with the kernel's encryption certificate. |
 | Key erasure and new-key allowance | Erasure operations for a subject. Check erasure flows and that new writes after erasure are intended. |
 | Causation property retention (kernel) | `Retain` or `Omit` for new causation values. When command input must never be retained. |
 | Redaction | Explicit asynchronous replacement by sequence number or event source, optionally narrowed by event type: removes stored payload, revisions, content hashes and original causation property values. The marker keeps original event type, time, correlation, `CausedBy`, and causation entry types and times; routing identifiers, tags and subject remain. Verify completion, replay of affected replayable observers, and separate cleanup of external copies. |

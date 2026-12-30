@@ -173,6 +173,7 @@ Inline `produces event` declarations cannot carry `public` or an origin; declare
 | `api <Name>` | Names the API. |
 | `route <path>` | Names the API route. |
 | `poll <interval>` | Describes the polling cadence. |
+| `response`, `paging`, `pages` | HTTP only; [paging](references/api-paging.md). |
 | `source webhook` | Describes pushed records. |
 | `path <path>` | Names the webhook route. |
 | `source message` | Describes records from a message topic. |
@@ -181,7 +182,7 @@ Inline `produces event` declarations cannot carry `public` or an origin; declare
 | `key <property>` | Required (`PLAY0268` without it). The source property that identifies one instance across observations; it also selects the local event source. |
 | `key <property> is event source` | `source events` only, single property: asserts every incoming event's own source equals the key; a mismatching fixture `for` fails the run, and a fixture without `for` uses the key. |
 
-Non-event source kinds and settings are free-form metadata the compiler does not validate; check what the integration accepts.
+Other settings are unvalidated metadata.
 
 ### Map
 
