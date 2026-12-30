@@ -242,8 +242,11 @@ function localRef(root, branch) {
 
 function requireVerified(root, ref, action) {
     if (hasReceipt(root, treeOf(root, ref))) return;
-    throw new Refusal(`${action} needs a verified commit, and this one has not passed the local gates. Finish and commit all work, run `
-        + `\`${verifyCommand(root)}\` from the repository root, and fix what it reports. CI confirms finished work; it is not the build loop.`);
+    throw new Refusal(`${action} needs a verified commit, and this one has not passed the local gates. Do this, in order: (1) finish and commit all work; `
+        + `(2) run \`${verifyCommand(root)}\` as a command of its own, with no \`cd\`, \`&&\`, pipe or variable before it, from the directory the shell started in; `
+        + `when the work is in another checkout or worktree, add \`--directory '${root}'\` instead of changing directory, because the write guard refuses the script after a \`cd\`; `
+        + `(3) fix what it reports, commit, and run it again until it prints "passed"; (4) then retry this command on its own. `
+        + `Any content change invalidates the receipt, and a build that regenerates a tracked file has to be committed and verified again. CI confirms finished work; it is not the build loop.`);
 }
 
 function refuseChainedChange(delivery, action) {
