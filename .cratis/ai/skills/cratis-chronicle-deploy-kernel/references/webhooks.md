@@ -92,6 +92,13 @@ a stored secret. Nothing is allowed until listed under
 List the narrowest scopes; a webhook definition can otherwise obtain tokens for
 anything the kernel's identity can reach.
 
+An external service can use the same kernel identity (a managed identity on the service, and the operations of a
+sink or the polls of a capture then send its token). Its approval is separate: list scopes and identities under
+`externalServices.managedIdentity` (`allowedScopes`, `allowedClientIds`, `allowSystemAssigned`, all off or empty by
+default), and the service host must match `externalServices.allowedHosts` even when `validation` is `Warn`. A
+webhook approval does not apply. Registration is refused for an identity, scope or host that is not approved, and
+every request checks again before a token is requested.
+
 ## Verify delivery after registering a webhook
 
 Registration is not a test of the receiver. Validate the receiver URL and any
