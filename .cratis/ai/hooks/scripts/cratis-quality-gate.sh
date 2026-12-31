@@ -404,7 +404,8 @@ prepare_receipts() {
     [ "$receipts_on" = 1 ] && [ "${#cmd[@]}" -gt 0 ] || return 0
     gate_request="$(jq -nc --arg root "$root" --arg gate "$id" --arg base "$narrow_commit" \
         --argjson flags "$(jq -c --argjson i "$idx" '.gates[$i] | {affected: (.scope == "affected"), scoped: (.inputScope == "directory"), local: (.local == true)}' "$config")" \
-        '{root: $root, gate: $gate, command: $ARGS.positional, base: $base} + $flags' --args "${cmd[@]}")" || { gate_request=""; return 0; }
+        --argjson command "$(printf '%s\0' "${cmd[@]}" | jq -Rs 'split("\u0000")[:-1]')" \
+        '{root: $root, gate: $gate, command: $command, base: $base} + $flags')" || { gate_request=""; return 0; }
     answer="$(gate_input_paths "$idx" | node "$here/cratis-receipts.mjs" keys \
         "$(jq -c --argjson directories "$(printf '%s\n' "$directories" | jq -R . | jq -sc .)" '. + {directories: $directories}' <<<"$gate_request")" 2>/dev/null)" || return 0
     while IFS=$'\t' read -r dir key valid unchecked; do

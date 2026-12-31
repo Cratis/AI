@@ -121,6 +121,15 @@ test('the guard lets a branch deliver whose gates all hold a receipt, without a 
     assert.deepEqual([count('go-specs'), count('ts-lint')], [1, 1]);
 });
 
+test('a gate whose command carries options of its own is keyed and reused like any other', t => {
+    const { verify, commit, count, configure, runs } = twoGates(t);
+    configure([{ id: 'go-specs', changed: ['**/*.go', '**/*.ts'], command: ['node', '--no-warnings', '-e', `require('node:fs').appendFileSync('${runs}', 'go-specs\\n')`, '--', '--all'] }]);
+    allowed(verify());
+    commit('notes.md', 'x');
+    allowed(verify());
+    assert.equal(count('go-specs'), 1);
+});
+
 test('gates run cheapest first and a failure stops the run before the expensive ones', t => {
     const { verify, count, configure, runs } = twoGates(t);
     configure([
