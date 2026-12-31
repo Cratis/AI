@@ -354,6 +354,29 @@ test('an application source change still triggers the frontend gates next to a m
     assert.ok(ran(output, 'frontend-specs'));
 });
 
+test('a TypeScript, shell or script change selects no .NET gate, and a .NET change selects no frontend gate', () => {
+    const dotnet = ['backend-build-debug', 'backend-specs', 'backend-build-release'];
+    const frontend = ['frontend-lint', 'frontend-compile', 'frontend-compile-specs', 'frontend-specs'];
+    const files = {
+        'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', 'g:compile': 'x', 'g:compile:specs': 'x', test: 'x' } }),
+        'Source/App.slnx': '<Solution />', 'Source/App/App.csproj': '<Project />',
+    };
+    const scripts = plan(files, { 'Source/App/a.ts': 'export {};\n', '.cratis/ai/hooks/x.sh': '#!/bin/sh\n', 'tools/run.mjs': 'export {};\n' });
+    for (const gate of dotnet) assert.ok(!ran(scripts, gate), `${gate} was selected by a script change:\n${scripts}`);
+    assert.ok(ran(scripts, 'frontend-lint'));
+    const code = plan(files, { 'Source/App/Orders.cs': 'class Orders {}\n' });
+    for (const gate of frontend) assert.ok(!ran(code, gate), `${gate} was selected by a C# change:\n${code}`);
+});
+
+test('gates are planned cheapest first', () => {
+    const output = plan(
+        { 'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', 'g:compile': 'x', 'g:compile:specs': 'x', test: 'x' } }) },
+        { 'a.ts': 'export {};\n' },
+    );
+    const at = (id: string) => output.search(new RegExp(`RUN\\s+${id}(?![\\w-])`));
+    assert.ok(at('frontend-lint') >= 0 && at('frontend-lint') < at('frontend-compile') && at('frontend-compile') < at('frontend-specs'), output);
+});
+
 for (const tracked of [true, false]) {
     test(`a ${tracked ? 'modified' : 'new'} source file with a non-ASCII name selects the frontend gates`, () => {
         const path = 'Source/Bøker/visning.ts';
@@ -795,7 +818,8 @@ test('large monorepo plans stay comfortably within the Pi planning deadline', co
             { onPlan: milliseconds => { elapsed = milliseconds; } },
         );
         context.diagnostic(`450 changes × ${rootWorkspace ? 17 : 16} candidates × 7 gates (${rootWorkspace ? 'root' : 'nested'}): ${elapsed.toFixed(1)}ms`);
-        assert.ok(elapsed < 5_000, `planning took ${elapsed}ms, approaching Pi's 30s deadline`);
+        // A plan also keys every gate over its inputs for its receipt, and runs beside the rest of the suite, so a third of the deadline is the bound.
+        assert.ok(elapsed < 10_000, `planning took ${elapsed}ms, approaching Pi's 30s deadline`);
         assert.match(output, new RegExp(`dry run complete — 7 gate\\(s\\) would run across ${rootWorkspace ? 1 : 16} project directory\\(s\\) \\(${rootWorkspace ? 7 : 112} run\\(s\\)\\)`));
     }
 });
