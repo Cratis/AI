@@ -696,6 +696,13 @@ case "$classification" in
         if [ -n "$protected_config_root" ]; then block \
             "The repository's .cratis/ai.json is malformed${protected_bad_entry:+ at protectedPaths entry $protected_bad_entry} (protectedPaths must be an array of relative globs of letters, digits, . _ - and /, as a file 'tools/guard.sh', a folder 'locked/', or a folder with a whole final segment 'hooks/*'; a * inside a name is not accepted), so every path in this repository is treated as protected until a person fixes it." \
             "Instead: report the problem; a person must repair .cratis/ai.json. An explicitly authorized protected write requires CRATIS_HOOKS_ALLOW_PROTECTED_WRITES=1 in the harness environment. Do not retry through a shell write."; fi
+        # A repository's own skill or rule that sits outside the folders it owns is refused like the installed corpus; say where it
+        # belongs, because moving it there is what makes it editable.
+        case "/$file" in
+            */.cratis/ai/skills/* | */.cratis/ai/rules/*) block \
+                "This target belongs to an installed managed corpus/adapter tree. Agent Write/Edit calls may not alter managed instructions." \
+                "Instead: if this is the repository's own skill or rule, not one a Cratis AI profile installed, move it where the repository owns it and edit it there: a skill in .cratis/ai/skills/project-<area>-<task>/ (the folder and the frontmatter name match), a rule in .cratis/ai/rules/project.md or .cratis/ai/rules/project/<topic>.md (see the repository-ai-corpus rule). For an installed one, change it upstream in Cratis/AI and run 'cratis ai update', or report the intended change. Do not retry through a shell write." ;;
+        esac
         block \
         "This target controls the agent's permissions or extensions, or belongs to an installed managed corpus/adapter tree. Agent Write/Edit calls may not alter their own controls or managed instructions." \
         "Instead: report the intended change. Use 'cratis ai update' for managed files, or let a person change settings. An explicitly authorized protected write requires CRATIS_HOOKS_ALLOW_PROTECTED_WRITES=1 in the harness environment. Do not retry through a shell write." ;;

@@ -1295,3 +1295,22 @@ test('a parent reference after a symlinked directory is judged where the kernel 
         layout.dispose();
     }
 });
+
+test('a refused managed script says how it may be run', () => {
+    const repo = scratchRepository();
+    try {
+        mkdirSync(join(repo.root, '.cratis'));
+        writeFileSync(join(repo.root, '.cratis/ai.manifest.json'), '{}');
+        const refused = (command: string) => {
+            const result = runGuard(payload(command, repo.root), repo.root);
+            assert.equal(result.verdict, BLOCK, command);
+            return result.stderr;
+        };
+        const verify = '.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs';
+        const check = '.cratis/ai/hooks/scripts/cratis-check-pr.mjs';
+        assert.match(refused(`cd /tmp && node ${verify}`), /--directory '<path>' instead of changing directory/);
+        assert.match(refused(`X=1 node ${verify}`), /no cd and no variable prefix, and only the options --base <ref> and --directory <path>/);
+        assert.match(refused(`node ${check} --help`), /It has no --help/);
+        assert.doesNotMatch(refused('echo x > .cratis/ai/skills/s/SKILL.md'), /To verify|To check a pull request/);
+    } finally { repo.dispose(); }
+});
