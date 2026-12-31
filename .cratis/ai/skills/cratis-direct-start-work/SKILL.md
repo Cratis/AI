@@ -20,7 +20,7 @@ Selecting `cratis/direct` opts the repository into this workflow; seeing the ski
 | **Issue** | The work is one clear, shippable change. Most work is an issue: file it directly and add no story. | This session files it, standalone or linked to a story it found. | The issue, shortly after Direct records it. |
 | **Task on an issue** | It is a step inside an issue that already exists. | Direct records the tasks returned with a plan; a person approves them. | Nothing: a task stays inside Direct. |
 
-Unsure between an issue and a task for a step inside existing work? Choose the task, because it stays in Direct and costs nothing to undo. Being asked for a run of separate issues does not change the level: when the outcome meets the story conditions, record the story first with a verifiable **Done when**, say its issues go under it and readiness is theirs, and file no issue not linked to it. File a loose run only if the person refuses the story after seeing it, saying then that nothing will trace those issues to the outcome. Read [levels of work](references/levels.md) when the level is unclear or a search came back empty.
+Unsure between an issue and a task for a step inside existing work? Choose the task, because it stays in Direct and costs nothing to undo. Being asked for a run of separate issues does not change the level: when the outcome meets the story conditions, record the story first with a verifiable **Done when**, say its issues go under it and readiness is theirs, and file no issue not linked to it. A story reaches no provider and costs nothing to drop, so a refusal given before it exists is not a refusal of it: record it, show it, and file a loose run only if the person still wants one, saying then that nothing will trace those issues to the outcome. Read [levels of work](references/levels.md) when the level is unclear or a search came back empty.
 
 ## Default path
 
@@ -30,7 +30,7 @@ Steps 1 and 2 hold at every level; steps 3 to 5 record and follow a story.
 2. **Search first.** Search for work that already covers the outcome before creating anything, and extend what you find instead of starting a parallel story or issue. [Levels of work](references/levels.md) holds the search tools and what each cannot find. Done: you have the handle of a match, or searched and found none.
 3. **Record the story.** Use `direct_story_create` with `title`, `repositories`, `harness`, `session`, `idempotencyKey` and a `description` stating the problem, the slices and a **Done when** someone can verify. Omit customer names and secrets; revise with `direct_story_update`. Done: `direct_story_get` with the returned `handle` as `story` shows the description.
 4. **Hand off readiness and start.** Marking a story ready is the person's, however urgent the request: run `direct_story_ready_preview`, report it, give them its link, and never claim to have made the mark, which MCP refuses and nothing works around. This session may file and link a further issue onto a story with `direct_story_file_issue`; Direct's planning agent fills a ready story's issues, and a journey starts only after their mark. Done: the person has the story and knows marking ready is theirs.
-5. **Follow progress.** `direct_story_get` reads a story, `direct_issue_list` with `story` its issues, `direct_journey_get` an issue's journey, and `direct_my_work` what waits on the person. No status is a dispatch. Done: you can name what waits and who must act. Implement only work Direct hands out, then with `cratis-engineering-work-in-direct`.
+5. **Follow progress.** Read the story, its issues, an issue's journey and what waits on the person with the tools [levels of work](references/levels.md) names. No status is a dispatch. Done: you can name what waits and who must act. Implement only work Direct hands out, then with `cratis-engineering-work-in-direct`.
 
 ## One issue without a story
 
@@ -46,4 +46,4 @@ Use `direct_decision_propose` for a product decision and `direct_question_ask` f
 
 ## Done when
 
-The work is recorded at the level the table names, a story carries a verifiable **Done when** and leaves readiness and start to the person, nothing claims a capability Direct does not offer, and no implementation started outside work Direct handed out.
+The work sits at the level the table names, a story carries a verifiable **Done when** and leaves readiness and start to the person, nothing claims a capability Direct lacks, and no implementation started outside work Direct handed out.

@@ -34,6 +34,10 @@ No `direct_` tool creates, lists or reads a task. A session therefore describes 
 - `direct_issue_list` lists the issues of exactly one `story`, `delivery` or `journey`, and listing a story's issues also needs `story:read`. There is no repository-wide issue search, so a standalone issue's duplicate check happens inside `direct_issue_file`.
 - When a search returns a match, read it with `direct_story_get` and extend it: file the new slice onto that story with `direct_story_file_issue` (`story`, `title`, `harness`, `session`, `idempotencyKey`, optional `body` and optional `repository` belonging to the story) rather than starting a parallel story or issue.
 
+## Follow progress
+
+`direct_story_get` reads a story, `direct_issue_list` with `story` its issues, `direct_journey_get` with `repository` and `issue` an issue's journey, and `direct_my_work` what waits on the person. None of them is a dispatch to implement.
+
 ## What stays with a person
 
 Marking a story ready, giving a verdict, approving what planning files, and the start that follows a ready mark all stay with a person. `direct_story_ready_preview` reports whether a story can be marked ready and where the person marks it; it never marks it ready. `direct_story_start_journey` is refused for a story that is not ready, is parked, or still has issues to file. When a tool refuses one of these, report it and wait; do not work around it.
