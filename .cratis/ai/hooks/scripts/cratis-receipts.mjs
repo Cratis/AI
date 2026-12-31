@@ -162,16 +162,17 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         } else {
             const candidates = readFileSync(0, 'utf8').split('\n').filter(Boolean);
             const listed = repositoryFiles(request.root);
-            const answer = {};
+            const lines = [];
             const shared = hasher(request.root, receiptsDirectory(request.root));
             for (const directory of request.directories ?? [request.directory]) {
                 const asked = { ...request, directory };
                 const { key } = inputKey(asked, candidates, listed, shared);
                 const receipt = findReceipt(asked, key);
-                answer[directory] = { key, valid: Boolean(receipt), unchecked: receipt?.unchecked ?? [] };
+                // One line per directory for the shell: directory, key, valid|missing and what the passing run left to CI, joined by \x1f.
+                lines.push([directory, key, receipt ? 'valid' : 'missing', (receipt?.unchecked ?? []).join('\x1f')].join('\t'));
             }
             shared.save();
-            console.log(JSON.stringify(answer));
+            console.log(lines.join('\n'));
         }
     } catch (error) {
         console.error(`cratis-receipts: ${error.message}`);

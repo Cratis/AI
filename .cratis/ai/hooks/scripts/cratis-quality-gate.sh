@@ -387,19 +387,35 @@ gate_input_paths() {
 }
 
 # Keys the gate $1 (index) over every directory in $2 (one per line) with one call to cratis-receipts.mjs, for the command in cmd.
-# gate_request holds what it was asked and gate_keys the answer per directory: the key, whether a receipt covers it and what it left to CI.
+# gate_request holds what it was asked; the answer per directory is kept in four parallel arrays (Bash 3.2 has no maps):
+# the directory, its key, whether a receipt covers it and what that run left to CI, one line per \x1f.
 gate_request=""
-gate_keys=""
+gate_key_dirs=()
+gate_key_keys=()
+gate_key_valid=()
+gate_key_unchecked=()
 prepare_receipts() {
-    local idx="$1" directories="$2"
+    local idx="$1" directories="$2" answer dir key valid unchecked
     gate_request=""
-    gate_keys=""
+    gate_key_dirs=()
+    gate_key_keys=()
+    gate_key_valid=()
+    gate_key_unchecked=()
     [ "$receipts_on" = 1 ] && [ "${#cmd[@]}" -gt 0 ] || return 0
     gate_request="$(jq -nc --arg root "$root" --arg gate "$id" --arg base "$narrow_commit" \
         --argjson flags "$(jq -c --argjson i "$idx" '.gates[$i] | {affected: (.scope == "affected"), scoped: (.inputScope == "directory"), local: (.local == true)}' "$config")" \
         '{root: $root, gate: $gate, command: $ARGS.positional, base: $base} + $flags' --args "${cmd[@]}")" || { gate_request=""; return 0; }
-    gate_keys="$(gate_input_paths "$idx" | node "$here/cratis-receipts.mjs" keys \
-        "$(jq -c --argjson directories "$(printf '%s\n' "$directories" | jq -R . | jq -sc .)" '. + {directories: $directories}' <<<"$gate_request")" 2>/dev/null)" || gate_keys=""
+    answer="$(gate_input_paths "$idx" | node "$here/cratis-receipts.mjs" keys \
+        "$(jq -c --argjson directories "$(printf '%s\n' "$directories" | jq -R . | jq -sc .)" '. + {directories: $directories}' <<<"$gate_request")" 2>/dev/null)" || return 0
+    while IFS=$'\t' read -r dir key valid unchecked; do
+        [ -n "$key" ] || continue
+        gate_key_dirs+=("$dir")
+        gate_key_keys+=("$key")
+        gate_key_valid+=("$valid")
+        gate_key_unchecked+=("$unchecked")
+    done <<EOF
+$answer
+EOF
 }
 
 # Sets receipt_key, receipt_valid and receipt_unchecked (what the passing run left to CI) for the directory $1 of the prepared gate.
@@ -410,13 +426,16 @@ gate_receipt() {
     receipt_key=""
     receipt_valid=0
     receipt_unchecked=""
-    [ -n "$gate_keys" ] || return 0
-    receipt_key="$(jq -r --arg d "$1" '.[$d].key // empty' <<<"$gate_keys")"
-    [ -n "$receipt_key" ] || return 0
-    if [ "$(jq -r --arg d "$1" '.[$d].valid' <<<"$gate_keys")" = true ]; then
-        receipt_valid=1
-        receipt_unchecked="$(jq -r --arg d "$1" '.[$d].unchecked // [] | .[]' <<<"$gate_keys")"
-    fi
+    local i
+    for ((i=0; i<${#gate_key_dirs[@]}; i++)); do
+        [ "${gate_key_dirs[$i]}" = "$1" ] || continue
+        receipt_key="${gate_key_keys[$i]}"
+        if [ "${gate_key_valid[$i]}" = valid ]; then
+            receipt_valid=1
+            receipt_unchecked="${gate_key_unchecked[$i]//$'\x1f'/$'\n'}"
+        fi
+        return 0
+    done
 }
 
 # Records that the gate just passed in the directory $1 on the inputs it was keyed by before it ran; $2 is what it left to CI.
