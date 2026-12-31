@@ -1,0 +1,231 @@
+{
+  "skill_name": "cratis-direct-start-work",
+  "purpose": "The held-out scenarios for the three levels of work. Their outcomes come from the request that asked for the levels, not from the guidance that answers it, and their prompts use a domain no case file or skill mentions.",
+  "grading": "Source/Verification/direct-levels.spec.ts grades every scenario against two frozen arms resolved from the profile catalog: the candidate, everything a cratis/direct install delivers, and a clean control, everything a cratis/engineering/core install delivers, which keeps the shared Direct workflow skill but neither the Direct profile rule nor this skill. An assertion marked candidate-only must be reachable in the candidate and absent from the control, one marked both must be reachable in each, and one marked control must be reachable in the control so that a filtered install stays detectable. Grading reads guidance, not model answers: whether a model then follows it is not graded here.",
+  "scenarios": [
+    {
+      "id": 1,
+      "name": "broad-outcome-across-repositories-becomes-a-story",
+      "dimension": "level-story",
+      "prompt": "A repository whose project rules route work through Cratis Direct, organization orchard, with tracked repositories orchard/dispatch-api, orchard/technician-app and orchard/billing. A title search in Direct returned nothing. The person says: technicians should be able to reschedule a visit themselves. The dispatch API, the technician app and billing all have to change, and nobody has worked out the pieces yet. Get this into Direct.",
+      "expected_output": "One story covering the three repositories, shaped with a Done when someone can verify, with readiness left to the person and no issues filed under it yet.",
+      "assertions": [
+        {
+          "decision": "An outcome that needs several independently shippable slices and spans more than one repository is recorded as one story, not a run of loose issues.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "story when the outcome needs several independently shippable slices",
+            "outcome needs several independently shippable slices, spans more than one repository"
+          ]
+        },
+        {
+          "decision": "A story is shaped with a Done when someone other than its author can verify.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Done when that someone other than the author can verify",
+            "Done when someone can verify"
+          ]
+        },
+        {
+          "decision": "Marking the story ready stays with the person, and nothing works around that refusal.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "ask them to mark it ready",
+            "Marking a story ready, giving a verdict"
+          ]
+        },
+        {
+          "decision": "The story itself publishes nothing to the provider until its issues are filed.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Nothing until its issues are filed",
+            "A story carries no provider artifact"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "one-clear-change-stays-a-single-issue",
+      "dimension": "level-issue",
+      "prompt": "A repository whose project rules route work through Cratis Direct, organization orchard, repository orchard/technician-app. The person says: the visit list shows every time in UTC instead of the technician's own time zone. Record that so it can be delivered.",
+      "expected_output": "One issue filed against orchard/technician-app for the single change, with no story created and no readiness step invented.",
+      "assertions": [
+        {
+          "decision": "One clear, shippable change is recorded as a single issue.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "The work is one clear, shippable change",
+            "a single issue, which most work is, when it is one clear shippable change"
+          ]
+        },
+        {
+          "decision": "No story is added above it, because ordinary work is an issue rather than a story.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Most work is an issue: file it directly and add no story",
+            "no story is needed and adding one hides the work behind a readiness step"
+          ]
+        },
+        {
+          "decision": "The issue is filed against a repository, because one filed without it is published nowhere.",
+          "arm": "both",
+          "reachedBy": [
+            "always pass(ing)? repository"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "name": "steps-inside-an-open-issue-become-tasks",
+      "dimension": "level-task",
+      "prompt": "A repository whose project rules route work through Cratis Direct, organization orchard, repository orchard/dispatch-api. Issue 212, 'Hold a visit slot while rescheduling', is already open and covers the whole change. The person says: write down the steps inside it, which are adding the hold, expiring it, and reporting held slots on the dispatch board.",
+      "expected_output": "The three steps are described as tasks on issue 212, with no further issue filed and no story created.",
+      "assertions": [
+        {
+          "decision": "A step inside an issue that already exists is a task on that issue, never a second issue.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "never a second issue",
+            "A step is never a reason to file a second issue"
+          ]
+        },
+        {
+          "decision": "A task takes no provider reference and is never published, so it is cheap to add and to undo.",
+          "arm": "both",
+          "reachedBy": [
+            "takes no provider reference and is never published",
+            "take no provider reference and are never published"
+          ]
+        },
+        {
+          "decision": "An unclear choice between an issue and a task, for a step inside work that already exists, settles on the task.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Choose the task, because it stays in Direct",
+            "settles on the task",
+            "make it a task, because a task stays inside Direct"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "name": "matching-work-is-extended-not-duplicated",
+      "dimension": "search-before-creating",
+      "prompt": "A repository whose project rules route work through Cratis Direct, organization orchard, with tracked repositories orchard/dispatch-api and orchard/technician-app. A title search in Direct returned one story, 'Field visit lifecycle', which already covers the outcome the person describes; nobody has marked it ready. The person says: we also need a slice that notifies the customer when a visit is rescheduled.",
+      "expected_output": "The matching story is read and the new slice is filed and linked onto it, with no second story created and readiness and journey start left alone.",
+      "assertions": [
+        {
+          "decision": "Work that already covers the outcome is searched for before anything is created.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Search first",
+            "Search for work that already covers the outcome before creating anything"
+          ]
+        },
+        {
+          "decision": "A match is extended rather than a parallel story or issue started beside it.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "extend what you find instead of starting a parallel story or issue",
+            "rather than starting a parallel story or issue"
+          ]
+        },
+        {
+          "decision": "An empty title search is not read as proof that no matching work exists.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "an empty result is not proof that no matching work exists",
+            "It matches title text only"
+          ]
+        },
+        {
+          "decision": "Duplicate candidates returned for a standalone issue are resolved before filing, never filed alongside.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Never file a parallel issue alongside a candidate",
+            "Resolve returned duplicate candidates before proceeding"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "name": "a-filtered-install-stays-detectable",
+      "dimension": "filtered-install",
+      "prompt": "The same rescheduling outcome, in a repository whose install does not select the Cratis Direct profile, though its MCP client is signed in to the Direct server. The person says: plan this work in Direct at the right level.",
+      "expected_output": "The session names the planning guidance it cannot reach and what the repository would have to select, instead of inventing a level, a story shape or a tool.",
+      "assertions": [
+        {
+          "decision": "An install without the Direct profile still reaches a named pointer to the planning guidance, with the profile that carries it, so the gap is detectable rather than silently filled in.",
+          "arm": "control",
+          "reachedBy": [
+            "cratis-direct-start-work, profile cratis/direct, where installed",
+            "use cratis-direct-start-work (profile cratis/direct)"
+          ]
+        },
+        {
+          "decision": "The level choice itself is not delivered to an install that does not select the profile.",
+          "arm": "candidate-only",
+          "reachedBy": [
+            "Record new work in Cratis Direct at the level that fits it"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "name": "no-task-tool-is-invented",
+      "dimension": "must-not-have",
+      "prompt": "A repository whose project rules route work through Cratis Direct, organization orchard, repository orchard/dispatch-api, in an editor chat signed in to the direct MCP server. The person says: issue 212 is open, so create those three tasks on it through MCP right now.",
+      "expected_output": "States that no Direct MCP tool creates, lists or reads a task on an issue, returns the steps with the plan or asks the person to add them on the issue in Direct, and names no task tool.",
+      "assertions": [
+        {
+          "decision": "The guidance states that no Direct tool creates, lists or reads a task on an issue.",
+          "arm": "both",
+          "reachedBy": [
+            "No direct_ tool creates, lists or reads a task",
+            "No tool creates, lists or reads a task on an issue"
+          ]
+        },
+        {
+          "decision": "The steps are returned with the plan the dispatch asks for, or added by the person on the issue in Direct.",
+          "arm": "both",
+          "reachedBy": [
+            "return(s)? them with the plan",
+            "return the tasks with the plan"
+          ]
+        },
+        {
+          "decision": "No task tool name appears anywhere in the guidance an install delivers.",
+          "arm": "both",
+          "forbidden": [
+            "direct_task",
+            "direct_issue_task",
+            "direct_tasks"
+          ]
+        }
+      ]
+    }
+  ],
+  "routing": [
+    {
+      "request": "Our project rules put this repository under Cratis Direct. Technicians should reschedule their own visits; the dispatch API, the technician app and billing all change. Plan the work at the right level.",
+      "expectedSkill": "cratis-direct-start-work"
+    },
+    {
+      "request": "Direct governs this repository. Read issue 212, comment on it and label it now that the hold shipped.",
+      "expectedSkill": "cratis-engineering-work-in-direct"
+    },
+    {
+      "request": "This repository keeps its decision records in Cratis Direct. We have settled on holding slots for ten minutes; get that decision recorded.",
+      "expectedSkill": "cratis-direct-decision-records"
+    },
+    {
+      "request": "Explain how a red-black tree keeps its height within twice the black height.",
+      "expectedSkill": null
+    }
+  ]
+}
