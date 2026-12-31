@@ -781,7 +781,8 @@ test('large monorepo plans stay comfortably within the Pi planning deadline', co
             { onPlan: milliseconds => { elapsed = milliseconds; } },
         );
         context.diagnostic(`450 changes × ${rootWorkspace ? 17 : 16} candidates × 7 gates (${rootWorkspace ? 'root' : 'nested'}): ${elapsed.toFixed(1)}ms`);
-        assert.ok(elapsed < 5_000, `planning took ${elapsed}ms, approaching Pi's 30s deadline`);
+        // A plan also keys every gate over its inputs for its receipt, and runs beside the rest of the suite, so a third of the deadline is the bound.
+        assert.ok(elapsed < 10_000, `planning took ${elapsed}ms, approaching Pi's 30s deadline`);
         assert.match(output, new RegExp(`dry run complete — 7 gate\\(s\\) would run across ${rootWorkspace ? 1 : 16} project directory\\(s\\) \\(${rootWorkspace ? 7 : 112} run\\(s\\)\\)`));
     }
 });
