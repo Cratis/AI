@@ -11,7 +11,7 @@ audience: public
 
 Apply these instructions only when the repository selects `cratis/direct`.
 
-- Record new work in Cratis Direct at the level that fits it, with `cratis-direct-start-work`, so it is planned and delivered through its journey and not started ad hoc: a story when the outcome needs several independently shippable slices, spans more than one repository or still needs shaping; a single issue, which most work is, when it is one clear shippable change; a task on an existing issue for a step inside that issue.
+- Record new work in Cratis Direct at the level that fits it, with `cratis-direct-start-work`, so it is planned and delivered through its journey and not started ad hoc: a story when the outcome needs several independently shippable slices, spans more than one repository or still needs shaping; a single issue, which most work is, when it is one clear shippable change; a task on an existing issue for a step inside that issue. Being asked for a run of separate issues does not change which level fits.
 - Search for work that already covers the outcome before creating anything and extend what you find rather than starting a parallel story or issue, and when a step inside existing work could be either an issue or a task, make it a task, because a task stays inside Direct.
 - Implement only work Cratis Direct hands out; follow `cratis-engineering-work-in-direct` so delivery stays within the session's authority.
 - Leave marking stories ready and giving verdicts to a person, who decides what is ready or binding.

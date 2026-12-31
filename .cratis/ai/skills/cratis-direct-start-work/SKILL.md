@@ -1,6 +1,6 @@
 ---
 name: cratis-direct-start-work
-description: Use when planning new work in Cratis Direct and choosing its level - a story for an outcome needing several independently shippable slices or more than one repository, a single issue for one clear shippable change, or a task for a step inside an issue that already exists - and when recording it so Cratis Direct plans and delivers it. Not for operating on an existing governed issue (use cratis-engineering-work-in-direct).
+description: Use when planning new work in Cratis Direct and choosing its level - a story for an outcome needing several independently shippable slices or more than one repository, a single issue for one clear shippable change, or a task for a step inside an issue that already exists - when recording it so Cratis Direct plans and delivers it, and when a request asks to mark a story ready, start its delivery, or do something to a story that no Direct tool offers. Not for operating on an existing governed issue (use cratis-engineering-work-in-direct).
 license: LICENSE
 compatibility: Requires an MCP client signed in to the Cratis Direct server.
 ---
@@ -10,7 +10,7 @@ compatibility: Requires an MCP client signed in to the Cratis Direct server.
 
 # Plan new work in Cratis Direct
 
-Selecting `cratis/direct` opts the repository into this workflow; seeing the skill or having a connection does not. Ask the person when the intended outcome, organization or repository is unclear, rather than guessing or implementing while you wait.
+Selecting `cratis/direct` opts the repository into this workflow; seeing the skill or having a connection does not. Ask the person when the outcome, organization or repository is unclear, rather than guessing or implementing while you wait. Direct holds only what its tools carry: when a request needs something no tool offers, say so and offer what they do carry, never implying the capability.
 
 ## Choose the level
 
@@ -20,30 +20,30 @@ Selecting `cratis/direct` opts the repository into this workflow; seeing the ski
 | **Issue** | The work is one clear, shippable change. Most work is an issue: file it directly and add no story. | This session files it, standalone or linked to a story it found. | The issue, shortly after Direct records it. |
 | **Task on an issue** | It is a step inside an issue that already exists. | Direct records the tasks returned with a plan; a person approves them. | Nothing: a task stays inside Direct. |
 
-Unsure between an issue and a task for a step inside existing work? Choose the task, because it stays in Direct and costs nothing to undo. Read [levels of work](references/levels.md) when the level is unclear or a search came back empty.
+Unsure between an issue and a task for a step inside existing work? Choose the task, because it stays in Direct and costs nothing to undo. Being asked for a run of separate issues does not change the level: when the outcome meets the story conditions, shape one story with a verifiable **Done when** and hand readiness over, rather than filing a run nobody can trace to an outcome. Read [levels of work](references/levels.md) when the level is unclear or a search came back empty.
 
 ## Default path
 
 Steps 1 and 2 hold at every level; steps 3 to 5 record and follow a story.
 
-1. **Connect.** Connect the `direct` MCP server with the person, following the connection step in [Work in a repository that Cratis Direct governs](../cratis-engineering-work-in-direct/SKILL.md). A missing story tool or `insufficient_scope` means signing in again and approving `direct:mcp:story.read` and `direct:mcp:story.write`, plus `direct:mcp:decisions.propose` to propose a decision. Done: the intended organization is confirmed and a story search returns.
+1. **Connect.** Connect the `direct` MCP server with the person, following the connection step in [Work in a repository that Cratis Direct governs](../cratis-engineering-work-in-direct/SKILL.md). A missing story tool or `insufficient_scope` means signing in again and approving `story.read` and `story.write`. Done: the organization is confirmed and a story search returns.
 2. **Search first.** Search for work that already covers the outcome before creating anything, and extend what you find instead of starting a parallel story or issue. [Levels of work](references/levels.md) holds the search tools and what each cannot find. Done: you have the handle of a match, or searched and found none.
-3. **Record the story.** Use `direct_story_create` with `title`, `repositories`, `harness`, `session`, `idempotencyKey` and a `description` stating the problem, the independently shippable slices and a **Done when** someone can verify. Omit customer names and secrets. Revise with `direct_story_update`. Done: `direct_story_get` with the returned `handle` as `story` shows the description, even if search has not caught up.
-4. **Hand off readiness and start.** `direct_story_ready_preview` reports whether the story can be marked ready and gives the person's link; ask them to mark it ready once they judge it shaped, because MCP refuses that person-only action and nothing works around it. This session may file and link a further issue onto a story with `direct_story_file_issue`; Direct's planning agent fills a ready story's issues. Then start the journey with `direct_story_start_journey` or ask the person to; it follows from their ready mark and is refused until every issue is filed. Done: the person has the story and knows marking ready is theirs.
-5. **Follow progress.** `direct_story_get` reads the story, `direct_issue_list` with `story` its issues, `direct_journey_get` with `repository` and `issue` an issue's journey, and `direct_my_work` what is waiting on the person. No status is a dispatch. Done: you can name what is waiting and who must act. Implement locally only when Cratis Direct hands you the work; then use `cratis-engineering-work-in-direct`.
+3. **Record the story.** Use `direct_story_create` with `title`, `repositories`, `harness`, `session`, `idempotencyKey` and a `description` stating the problem, the slices and a **Done when** someone can verify. Omit customer names and secrets. Revise with `direct_story_update`. Done: `direct_story_get` with the returned `handle` as `story` shows the description.
+4. **Hand off readiness and start.** Marking a story ready is the person's, however urgent the request: run `direct_story_ready_preview`, report it and give them its link, and never claim to have made the mark. MCP refuses that action and nothing works around it. This session may file and link a further issue onto a story with `direct_story_file_issue`; Direct's planning agent fills a ready story's issues. A journey starts only after their mark. Done: the person has the story and knows marking ready is theirs.
+5. **Follow progress.** `direct_story_get` reads a story, `direct_issue_list` with `story` its issues, `direct_journey_get` an issue's journey, and `direct_my_work` what waits on the person. No status is a dispatch. Done: you can name what waits and who must act. Implement only work Direct hands out, then with `cratis-engineering-work-in-direct`.
 
 ## One issue without a story
 
-For one clear, shippable change, file an issue with `direct_issue_file`, always passing `repository`. Resolve returned duplicate candidates before proceeding, calling again with a new idempotency key and a deliberate choice. If the person asked to start governed work, use `direct_journey_start` on that issue and report any hold or approval handoff. Filing, or asking for a start, is not permission to implement locally.
+For one clear, shippable change, file an issue with `direct_issue_file`, always passing `repository`. Resolve returned duplicate candidates first, calling again with a new idempotency key and a deliberate choice. If the person asked to start governed work, use `direct_journey_start` and report any hold or approval handoff. Filing, or asking for a start, is not permission to implement locally.
 
 ## Steps inside an issue
 
-A step inside an issue that already exists is a task on that issue, never a second issue. A task takes no provider reference and is never published. No `direct_` tool creates, lists or reads a task, so return the tasks with the plan the dispatch asks for, or ask the person to add them on the issue in Direct. Keep credentials and personal data out of task text, as for any Direct record.
+A step inside an issue that already exists is a task on that issue, never a second issue. A task takes no provider reference and is never published. No `direct_` tool creates, lists or reads a task, so return the tasks with the plan the dispatch asks for, or ask the person to add them in Direct. Keep credentials and personal data out of task text, as for any Direct record.
 
 ## When the work needs a decision or an answer
 
-Use `direct_decision_propose` for a product decision that surfaces and `direct_question_ask` for a question a person must answer. A proposal binds nothing until a person accepts it, and a `returned` result means sections are missing. Return the handle and say what is waiting.
+Use `direct_decision_propose` for a product decision and `direct_question_ask` for a question a person must answer. A proposal binds nothing until a person accepts it; `returned` means sections are missing. Return the handle and say what is waiting.
 
 ## Done when
 
-The work is recorded at the level the table names, a story carries a verifiable **Done when** and leaves readiness and start to the person, and no local implementation started outside work Cratis Direct handed out.
+The work is recorded at the level the table names, a story carries a verifiable **Done when** and leaves readiness and start to the person, nothing claims a capability Direct does not offer, and no implementation started outside work Direct handed out.
