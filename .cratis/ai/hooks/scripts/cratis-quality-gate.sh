@@ -95,7 +95,7 @@ if [ -f "$overrides" ]; then
                 + [ $gates[] | select(.id as $id | [$base.gates[].id] | index($id) | not) | select(is_gate) ]) }
         ' "$config" "$overrides" >"$merged" 2>/dev/null; then
             unknown="$(jq -r --slurpfile base "$config" '[.gates // [] | .[] | select(((.changed | type == "array") and (.command | type == "array")) | not) | .id] - [$base[0].gates[].id] | .[]' "$overrides" 2>/dev/null || true)"
-            [ -n "$unknown" ] && printf 'cratis-quality-gate: %s overrides unknown gate(s): %s\n' \
+            [ -n "$unknown" ] && printf 'cratis-quality-gate: %s overrides unknown gate(s) and they were ignored: %s. A project gate with the id of a shipped gate patches it; any other gate runs only with an "id", a "changed" array of file globs and a "command" array.\n' \
                 "${overrides#"$root"/}" "$(printf '%s' "$unknown" | tr '\n' ' ')" >&2
             config="$merged"
         else
@@ -694,6 +694,13 @@ EOF
                 printf 'Fix a failure this change caused and re-run the gate. Report a failure that was already\n'
                 printf 'failing before it as unrelated; never widen scope to fix it. Never change code merely to\n'
                 printf 'make a gate pass, and never suppress warnings. Full log: %s\n' "$log"
+                # A failure of the environment says what to do about it, so it is not mistaken for a fault in the change.
+                if grep -qE "Couldn't find the node_modules state file|Cannot find module|Cannot find package|node_modules.*(not found|missing)" "$log" 2>/dev/null; then
+                    printf '\nThe dependencies are not installed in this checkout or git worktree (cwd: %s). Install them with the repository own command (for example yarn install, npm ci or dotnet restore) in that directory, then run the verification again.\n' "$wd"
+                fi
+                if grep -qE 'error AD0001: Analyzer .* threw an exception' "$log" 2>/dev/null; then
+                    printf '\nAn analyzer crashed (AD0001); that is a fault of the tooling, not of this change. Run the verification once more, and if it crashes again report the analyzer and its message instead of working around it.\n'
+                fi
             } >&2
             [ "$fail_fast" = "true" ] && exit 2
             failed=1

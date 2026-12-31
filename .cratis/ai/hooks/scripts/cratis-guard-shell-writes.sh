@@ -17,6 +17,15 @@ parser_failed() {
     printf '%s\n' 'BLOCKED by cratis-guard-shell-writes: parser failed; cannot check this tool call.' >&2
     exit 2
 }
+# The refusal of a managed corpus script says how it may be run, because the reference alone gives no hint: these scripts are admitted
+# only by their exact spelling, with their own options, in a command of their own.
+managed_script_hint() {
+    case "${1#./}" in
+        *cratis-verify-delivery.mjs*) printf ' %s' "To verify, run exactly 'node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs' with no cd and no variable prefix, and only the options --base <ref> and --directory <path>. For another checkout or git worktree add --directory '<path>' instead of changing directory." ;;
+        *cratis-check-pr.mjs*) printf ' %s' "To check a pull request, run exactly 'node .cratis/ai/hooks/scripts/cratis-check-pr.mjs' with no cd and no variable prefix, and only --strict and --body-file, --label, --add-label, --remove-label, --pr, --base or --repo (each followed by a value). It has no --help." ;;
+        *cratis-cleanup-worktrees.sh*) printf ' %s' "To clean up worktrees, run exactly 'bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh' with only --dry-run, --quiet, --no-fetch, --reclaim or --no-reclaim, and no cd." ;;
+    esac
+}
 archive_guidance() {
     printf '%s\n' 'Extract outside the agent shell (or ask the user), then copy the specific files needed.' >&2
 }
@@ -2284,7 +2293,7 @@ if [ -n "$destructive_text" ]; then
         destructive_reference="${destructive_references%%$'\n'*}"
         destructive_reference="${destructive_reference#"$cwd"/}"
         destructive_reference="${destructive_reference#./}"
-        printf "BLOCKED by cratis-guard-shell-writes: protected reference '%s' (cratis-guard-writes). Use the edit/write tools, or report the intended change; for a read, name literal paths or use the Read/Grep tools.\n" "$destructive_reference" >&2
+        printf "BLOCKED by cratis-guard-shell-writes: protected reference '%s' (cratis-guard-writes). Use the edit/write tools, or report the intended change; for a read, name literal paths or use the Read/Grep tools.%s\n" "$destructive_reference" "$(managed_script_hint "$destructive_reference")" >&2
         exit 2
     fi
 fi
@@ -2358,5 +2367,5 @@ references="$("$BASH" "$classifier" --references <<<"$classifier_input" 2>"$clas
 }
 [ -n "$references" ] || exit 0
 if GSW_COMMAND="$command_text" GSW_MODE=readonly GSW_CWD="$cwd" GSW_GLOB_SAFE="$glob_shell_safe" GSW_PROTECTED="$references" LC_ALL=C awk "$program" </dev/null; then exit 0; fi
-printf "BLOCKED by cratis-guard-shell-writes: protected reference '%s' (cratis-guard-writes). Use the edit/write tools, or report the intended change; for a read, name literal paths or use the Read/Grep tools.\n" "${references%%$'\n'*}" >&2
+printf "BLOCKED by cratis-guard-shell-writes: protected reference '%s' (cratis-guard-writes). Use the edit/write tools, or report the intended change; for a read, name literal paths or use the Read/Grep tools.%s\n" "${references%%$'\n'*}" "$(managed_script_hint "${references%%$'\n'*}")" >&2
 exit 2
