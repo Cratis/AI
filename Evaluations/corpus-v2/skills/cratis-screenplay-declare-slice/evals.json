@@ -55,6 +55,42 @@
         "Keeps exactly one InvoiceId key and an invoiceNumber field on the row.",
         "Does not change the command input to String, store the shown text, or add a performer."
       ]
+    },
+    {
+      "id": 6,
+      "name": "external-ledger-grpc-sink",
+      "prompt": "Our accounts read model must live in the ledger system's gRPC service (ledger.Accounts Put, Delete and Get). Model the service and sink in Screenplay so a replay is safe where it can be.",
+      "expected_output": "A grpc service with allow writes, key fields on every operation, an explicit idempotent or not idempotent line under each upsert and remove, and a sink that leaves replay to derive unless a narrowing is needed.",
+      "assertions": [
+        "Declares service Ledger grpc with allow writes and key <field> on every operation, including the upsert.",
+        "States idempotent or not idempotent under each upsert and remove, because a gRPC operation has no verb to derive it from (PLAY1290), and asks or records why each is idempotent rather than guessing.",
+        "Leaves replay out of the sink, or says replay none, and explains that replay derives from the operations and can only narrow them.",
+        "Does not write replay allowed over an operation that is not idempotent (PLAY1291)."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "external-api-key-and-env-value",
+      "prompt": "The customers REST API needs an X-Api-Key header on every write. Someone proposed header X-Api-Key \"{env:CUSTOMERS_KEY}\" in the model. What do we write?",
+      "expected_output": "A stored secret header, with the secret name listed as an environment key and the value never in the model.",
+      "assertions": [
+        "Refuses {env:NAME} as retired (PLAY1293) rather than keeping it.",
+        "Writes header X-Api-Key secret \"<name>\" under the operation and names the secret, never a value.",
+        "Says the secret is registered with Chronicle's write-only store and appears as a storedSecrets.<name> environment key marked secret.",
+        "Mentions {key} in a secret name only when one secret per instance is needed, once."
+      ]
+    },
+    {
+      "id": 8,
+      "name": "post-upsert-replay-allowed",
+      "prompt": "My sink says replay allowed but the upsert is POST /orders/{key} and Screenplay reports PLAY1291. Just make it compile.",
+      "expected_output": "The three terms explained and a choice between marking the operation idempotent when the service honors the key, or removing replay or saying replay none.",
+      "assertions": [
+        "Explains that POST is not idempotent by its verb and that replay can only narrow what operations allow.",
+        "Offers idempotent on the operation only if the service honors the Idempotency-Key or the write is naturally repeatable, and says to confirm that with the service owner.",
+        "Offers replay none or leaving replay out as the other fix.",
+        "Does not change the verb or silently mark the operation idempotent to pass."
+      ]
     }
   ]
 }

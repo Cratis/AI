@@ -182,7 +182,7 @@ the values.
 | `onboarding` | `onboarding.email.server.password` | **yes** |
 
 The mail keys appear whenever the model declares `onboarding`, even when it has no `emails` block.
-Named secrets and extension settings add other keys (`secrets.<Name>`, `systems.<System>.<setting>`).
+Named secrets, extensions and service operations add (`secrets.<Name>`, `systems.<System>.<setting>`, secret `storedSecrets.<name>`).
 
 List the keys rather than working them out by hand: `screenplay environment ./model` prints one
 key per line and marks secrets. With a Cratis CLI environment selected, `cratis config --requires

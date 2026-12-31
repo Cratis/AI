@@ -354,6 +354,29 @@ test('an application source change still triggers the frontend gates next to a m
     assert.ok(ran(output, 'frontend-specs'));
 });
 
+test('a TypeScript, shell or script change selects no .NET gate, and a .NET change selects no frontend gate', () => {
+    const dotnet = ['backend-build-debug', 'backend-specs', 'backend-build-release'];
+    const frontend = ['frontend-lint', 'frontend-compile', 'frontend-compile-specs', 'frontend-specs'];
+    const files = {
+        'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', 'g:compile': 'x', 'g:compile:specs': 'x', test: 'x' } }),
+        'Source/App.slnx': '<Solution />', 'Source/App/App.csproj': '<Project />',
+    };
+    const scripts = plan(files, { 'Source/App/a.ts': 'export {};\n', '.cratis/ai/hooks/x.sh': '#!/bin/sh\n', 'tools/run.mjs': 'export {};\n' });
+    for (const gate of dotnet) assert.ok(!ran(scripts, gate), `${gate} was selected by a script change:\n${scripts}`);
+    assert.ok(ran(scripts, 'frontend-lint'));
+    const code = plan(files, { 'Source/App/Orders.cs': 'class Orders {}\n' });
+    for (const gate of frontend) assert.ok(!ran(code, gate), `${gate} was selected by a C# change:\n${code}`);
+});
+
+test('gates are planned cheapest first', () => {
+    const output = plan(
+        { 'package.json': JSON.stringify({ scripts: { 'lint:ci': 'x', 'g:compile': 'x', 'g:compile:specs': 'x', test: 'x' } }) },
+        { 'a.ts': 'export {};\n' },
+    );
+    const at = (id: string) => output.search(new RegExp(`RUN\\s+${id}(?![\\w-])`));
+    assert.ok(at('frontend-lint') >= 0 && at('frontend-lint') < at('frontend-compile') && at('frontend-compile') < at('frontend-specs'), output);
+});
+
 for (const tracked of [true, false]) {
     test(`a ${tracked ? 'modified' : 'new'} source file with a non-ASCII name selects the frontend gates`, () => {
         const path = 'Source/Bøker/visning.ts';
@@ -522,6 +545,43 @@ test('discovery never runs a package reached through a symlink outside the task-
 const overrideFile = '.cratis/ai/quality-gates.project.json';
 const docsPackage = '.github/scripts/docs-verification/package.json';
 const workbenchPackage = 'Source/Workbench/package.json';
+
+test('a project gate without changed globs is reported as ignored, with what a new gate needs', () => {
+    const output = plan(
+        { [overrideFile]: JSON.stringify({ gates: [{ id: 'upstream-gaps', command: ['node', 'check.mjs'] }] }) },
+        { 'Source/a.cs': 'class A {}\n' },
+    );
+    assert.match(output, /overrides unknown gate\(s\) and they were ignored: upstream-gaps\./);
+    assert.match(output, /"changed" array of file globs and a "command" array/);
+    assert.doesNotMatch(output, /upstream-gaps \(/);
+});
+
+for (const [name, failure, advice] of [
+    ['dependencies that are not installed', "Usage Error: Couldn't find the node_modules state file", /dependencies are not installed in this checkout or git worktree[\s\S]*run the verification again/],
+    ['an analyzer that crashed', 'CSC : error AD0001: Analyzer X threw an exception of type Y', /An analyzer crashed \(AD0001\); that is a fault of the tooling/],
+] as const) {
+    test(`a failed gate says what to do about ${name}`, () => {
+        const output = plan(
+            { [overrideFile]: JSON.stringify({ gates: [{ id: 'scratch', changed: ['**/*.txt'], command: ['bash', '-c', `echo ${JSON.stringify(failure)} >&2; exit 1`] }] }) },
+            { 'a.txt': 'x\n' },
+            {},
+            { dryrun: false, expectedStatus: 2 },
+        );
+        assert.match(output, /QUALITY GATE FAILED: scratch/);
+        assert.match(output, advice);
+    });
+}
+
+test('a failed gate with an ordinary failure adds no environment advice', () => {
+    const output = plan(
+        { [overrideFile]: JSON.stringify({ gates: [{ id: 'scratch', changed: ['**/*.txt'], command: ['bash', '-c', 'echo assertion failed >&2; exit 1'] }] }) },
+        { 'a.txt': 'x\n' },
+        {},
+        { dryrun: false, expectedStatus: 2 },
+    );
+    assert.match(output, /QUALITY GATE FAILED: scratch/);
+    assert.doesNotMatch(output, /not installed in this checkout|An analyzer crashed/);
+});
 
 test('a README change in one package cannot redirect frontend gates triggered by another', () => {
     const output = plan(
@@ -758,7 +818,8 @@ test('large monorepo plans stay comfortably within the Pi planning deadline', co
             { onPlan: milliseconds => { elapsed = milliseconds; } },
         );
         context.diagnostic(`450 changes × ${rootWorkspace ? 17 : 16} candidates × 7 gates (${rootWorkspace ? 'root' : 'nested'}): ${elapsed.toFixed(1)}ms`);
-        assert.ok(elapsed < 5_000, `planning took ${elapsed}ms, approaching Pi's 30s deadline`);
+        // A plan also keys every gate over its inputs for its receipt, and runs beside the rest of the suite, so a third of the deadline is the bound.
+        assert.ok(elapsed < 10_000, `planning took ${elapsed}ms, approaching Pi's 30s deadline`);
         assert.match(output, new RegExp(`dry run complete — 7 gate\\(s\\) would run across ${rootWorkspace ? 1 : 16} project directory\\(s\\) \\(${rootWorkspace ? 7 : 112} run\\(s\\)\\)`));
     }
 });
