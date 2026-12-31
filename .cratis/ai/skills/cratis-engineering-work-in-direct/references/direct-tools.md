@@ -97,7 +97,7 @@ After `direct_work_claim` succeeds, the adapter sends one `direct_work_heartbeat
 
 ## Stories and decision records
 
-For starting new work as a story, use `cratis-direct-start-work` (profile `cratis/direct`). Story changes and decision proposals use `harness` and `session` for provenance, not authority; never send credentials in them.
+For planning new work and choosing its level, a story, a single issue or a task on an existing issue, use `cratis-direct-start-work` (profile `cratis/direct`). Story changes and decision proposals use `harness` and `session` for provenance, not authority; never send credentials in them.
 
 | Tool | Access | Use it to |
 |---|---|---|
@@ -109,6 +109,8 @@ For starting new work as a story, use `cratis-direct-start-work` (profile `crati
 | `direct_story_ready_preview` | `story:read` | Show whether `story` can be marked ready now (`canMark`, `blockedReason`) and the URL where the person marks it. It never marks the story ready. |
 | `direct_story_start_journey` | `story:write` | Start a ready, filed story's journey with `story`, `harness`, `session`, `idempotencyKey`. It follows from the person's ready mark; a story not ready, parked or not fully filed is refused, and one already started returns its delivery. |
 | `direct_decision_propose` | `decisions:propose` | Propose with `title`, `kind`, `reversibility`, `context`, `choice`, `optionsConsidered`, `defaultIfUnanswered`, `timelineAndScope`, `harness`, `session`, `idempotencyKey` and `repositories` (the owning `owner/name` first). Fill in `verification` and `consequences` as well; `product` narrows the scope and `replaces` names an accepted record to supersede. A proposal binds nothing until a person accepts it. |
+
+No tool creates, lists or reads a task on an issue: tasks live only inside Direct, take no provider reference and are never published, so a session returns them with the plan its dispatch asks for or asks the person to add them on the issue in Direct.
 
 The decision read tools need `decisions:read`: `direct_decisions_in_force`, `direct_decisions_index`, `direct_decision_get`, `direct_decision_history`, `direct_decisions_export` and `direct_decisions_history_export`. Read the accepted decisions in force before proposing a successor. If the read tools are unavailable, read the decision records the repository keeps or ask the person.
 
