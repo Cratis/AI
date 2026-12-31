@@ -11,6 +11,7 @@ import { basename, resolve } from 'node:path';
 import {
     defaultBranch, git, hasReceipt, receiptDirectoryName, recordSessionBranch, repositoryRoot, sessionBranches, treeOf, usesCorpus, verifyCommand,
 } from './cratis-delivery.mjs';
+import { describeMissing, verification } from './cratis-delivery-plan.mjs';
 import { commands } from './cratis-shell-commands.mjs';
 import { opensPullRequest } from './cratis-shell-guards.mjs';
 
@@ -240,13 +241,24 @@ function localRef(root, branch) {
     return [`refs/heads/${branch}`, `refs/remotes/origin/${branch}`].find(ref => treeOf(root, ref));
 }
 
+/** The verdict on a commit, cached for the one call: it may be asked twice, and a plan is not free. */
+const verdicts = new Map();
+function verdict(root, ref) {
+    const key = `${root}\0${ref}`;
+    if (!verdicts.has(key)) verdicts.set(key, verification(root, ref, tree => hasReceipt(root, tree)));
+    return verdicts.get(key);
+}
+
 function requireVerified(root, ref, action) {
-    if (hasReceipt(root, treeOf(root, ref))) return;
-    throw new Refusal(`${action} needs a verified commit, and this one has not passed the local gates. Do this, in order: (1) finish and commit all work; `
+    const { ok, missing, reason } = verdict(root, ref);
+    if (ok) return;
+    const detail = missing.length ? `${describeMissing(root, missing)} ` : reason && !['checkout', 'uncommitted', 'nothing', 'unplanned'].includes(reason) ? `${reason} ` : '';
+    throw new Refusal(`${action} needs a verified commit, and this one has not passed the local gates. ${detail}Do this, in order: (1) finish and commit all work; `
         + `(2) run \`${verifyCommand(root)}\` as a command of its own, with no \`cd\`, \`&&\`, pipe or variable before it, from the directory the shell started in; `
         + `when the work is in another checkout or worktree, add \`--directory '${root}'\` instead of changing directory, because the write guard refuses the script after a \`cd\`; `
         + `(3) fix what it reports, commit, and run it again until it prints "passed"; (4) then retry this command on its own. `
-        + `Any content change invalidates the receipt, and a build that regenerates a tracked file has to be committed and verified again. CI confirms finished work; it is not the build loop.`);
+        + `It runs only the gates whose inputs changed since they last passed, so a rerun after a small change is short; a build that regenerates a tracked file has to be committed and verified again. `
+        + 'CI confirms finished work; it is not the build loop.');
 }
 
 function refuseChainedChange(delivery, action) {
@@ -310,7 +322,7 @@ function guardPush(delivery) {
     }
     const root = repositoryRoot(delivery.cwd);
     if (!root || !usesCorpus(root)) return;
-    const unverified = pushedBranches(root, delivery.args).filter(({ source }) => delivery.treeChanged || !hasReceipt(root, treeOf(root, source)));
+    const unverified = pushedBranches(root, delivery.args).filter(({ source }) => delivery.treeChanged || !verdict(root, source).ok);
     const repository = unverified.length ? originRepository(root) : undefined;
     // Without a repository on GitHub there is no pull request, and a branch without one may be pushed freely.
     if (!repository || defaultBranch(root) === '') return;

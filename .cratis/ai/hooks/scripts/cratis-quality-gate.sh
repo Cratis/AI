@@ -13,7 +13,9 @@
 #   CRATIS_HOOKS_GATE_DRYRUN=1   print the dispatch plan (which gates would run, and why) and exit 0
 #   CRATIS_HOOKS_GATES=<path>    use a different gate configuration file
 #   CRATIS_HOOKS_GATE_BASE=<sha> select gates from everything changed since this commit, committed work included
-#   CRATIS_HOOKS_GATE_REPORT=<path>  append one "RUN|NOOP<TAB>gate<TAB>changed path" line per selected path
+#   CRATIS_HOOKS_GATE_REPORT=<path>  append one "RUN|NOOP<TAB>gate<TAB>changed path" line per selected path; a dry run
+#                                also appends "PLAN<TAB>gate<TAB>directory<TAB>valid|missing<TAB>key<TAB>command" per gate and directory
+#   CRATIS_HOOKS_RECEIPTS=0      neither record nor reuse gate receipts (cratis-receipts.mjs): every selected gate runs
 set -euo pipefail
 
 # SCRIPTDIR, not a path relative to the caller: shellcheck resolves a plain relative `source=`
@@ -116,7 +118,23 @@ gate_report="${CRATIS_HOOKS_GATE_REPORT:-}"
 # These configure this run only. A gate that runs this script itself, as the specs of a repository
 # with its own hooks do, must not inherit them; the managed model gate gets the base by its own name.
 unset CRATIS_HOOKS_GATE_BASE CRATIS_HOOKS_GATE_REPORT CRATIS_GATE_DELIVERY_BASE
-[ "$gate_base" = HEAD ] || export CRATIS_GATE_DELIVERY_BASE="$gate_base"
+# A gate that narrows what it checks to what a change can reach compares with this commit. A turn-end run narrows by the
+# whole branch, not only by what is uncommitted, so the receipt it records also covers what delivery will ask for.
+narrow_base="$gate_base"
+if [ "$gate_base" = HEAD ]; then
+    default_ref=""
+    for candidate in "$(git -C "$root" symbolic-ref --quiet refs/remotes/origin/HEAD 2>/dev/null || true)" refs/remotes/origin/main refs/remotes/origin/master; do
+        [ -n "$candidate" ] && git -C "$root" rev-parse --verify --quiet "$candidate^{commit}" >/dev/null 2>&1 && { default_ref="$candidate"; break; }
+    done
+    [ -z "$default_ref" ] || narrow_base="$(git -C "$root" merge-base "$default_ref" HEAD 2>/dev/null || printf HEAD)"
+fi
+[ "$narrow_base" = HEAD ] || export CRATIS_GATE_DELIVERY_BASE="$narrow_base"
+narrow_commit="$(git -C "$root" rev-parse --verify --quiet "$narrow_base^{commit}" 2>/dev/null || true)"
+# Receipts need Node and a Git directory to keep them in; without either every gate runs, as it always did.
+receipts_on=0
+if [ "${CRATIS_HOOKS_RECEIPTS:-1}" != "0" ] && [ -f "$here/cratis-receipts.mjs" ] && hook_have node && [ -n "$narrow_commit" ]; then
+    receipts_on=1
+fi
 delivery_timeout=3600
 if [ "$gate_base" != HEAD ] && ! git -C "$root" rev-parse --verify --quiet "$gate_base^{commit}" >/dev/null; then
     printf 'cratis-quality-gate: UNVERIFIED — CRATIS_HOOKS_GATE_BASE does not name a commit.\n' >&2
@@ -340,6 +358,74 @@ report_gate() {
     ' >>"$gate_report"
 }
 
+# Every path a gate reads, for its receipt: what its "changed" globs match anywhere in the repository (not only what changed)
+# and what it names in "inputs", which counts even where "excludeChanged" would not.
+gate_input_paths() {
+    local idx="$1" inc exc inp
+    inc="$(jq -r --argjson i "$idx" '.gates[$i].changed // [] | .[]' "$config")"
+    exc="$(jq -r --argjson i "$idx" '.gates[$i].excludeChanged // [] | .[]' "$config")"
+    inp="$(jq -r --argjson i "$idx" '.gates[$i].inputs // [] | .[]' "$config")"
+    repository_paths >/dev/null
+    printf '%s\n' "$repo_paths" | CRATIS_INCLUDES="$inc" CRATIS_EXCLUDES="$exc" CRATIS_INPUTS="$inp" awk "$hook_glob_awk_lib"'
+        BEGIN {
+            ni = split(ENVIRON["CRATIS_INCLUDES"], includes, "\n")
+            ne = split(ENVIRON["CRATIS_EXCLUDES"], excludes, "\n")
+            np = split(ENVIRON["CRATIS_INPUTS"], inputs, "\n")
+            for (i = 1; i <= ni; i++) if (includes[i] != "") inc[++ic] = g2re(includes[i])
+            for (i = 1; i <= ne; i++) if (excludes[i] != "") exc[++ec] = g2re(excludes[i])
+            for (i = 1; i <= np; i++) if (inputs[i] != "") inp[++pc] = g2re(inputs[i])
+        }
+        NF {
+            for (i = 1; i <= pc; i++) if ($0 ~ inp[i]) { print; next }
+            matches = 0
+            for (i = 1; i <= ic; i++) if ($0 ~ inc[i]) { matches = 1; break }
+            if (!matches) next
+            for (i = 1; i <= ec; i++) if ($0 ~ exc[i]) { matches = 0; break }
+            if (matches) print
+        }
+    '
+}
+
+# Keys the gate $1 (index) over every directory in $2 (one per line) with one call to cratis-receipts.mjs, for the command in cmd.
+# gate_request holds what it was asked and gate_keys the answer per directory: the key, whether a receipt covers it and what it left to CI.
+gate_request=""
+gate_keys=""
+prepare_receipts() {
+    local idx="$1" directories="$2"
+    gate_request=""
+    gate_keys=""
+    [ "$receipts_on" = 1 ] && [ "${#cmd[@]}" -gt 0 ] || return 0
+    gate_request="$(jq -nc --arg root "$root" --arg gate "$id" --arg base "$narrow_commit" \
+        --argjson flags "$(jq -c --argjson i "$idx" '.gates[$i] | {affected: (.scope == "affected"), scoped: (.inputScope == "directory"), local: (.local == true)}' "$config")" \
+        '{root: $root, gate: $gate, command: $ARGS.positional, base: $base} + $flags' --args "${cmd[@]}")" || { gate_request=""; return 0; }
+    gate_keys="$(gate_input_paths "$idx" | node "$here/cratis-receipts.mjs" keys \
+        "$(jq -c --argjson directories "$(printf '%s\n' "$directories" | jq -R . | jq -sc .)" '. + {directories: $directories}' <<<"$gate_request")" 2>/dev/null)" || gate_keys=""
+}
+
+# Sets receipt_key, receipt_valid and receipt_unchecked (what the passing run left to CI) for the directory $1 of the prepared gate.
+receipt_key=""
+receipt_valid=0
+receipt_unchecked=""
+gate_receipt() {
+    receipt_key=""
+    receipt_valid=0
+    receipt_unchecked=""
+    [ -n "$gate_keys" ] || return 0
+    receipt_key="$(jq -r --arg d "$1" '.[$d].key // empty' <<<"$gate_keys")"
+    [ -n "$receipt_key" ] || return 0
+    if [ "$(jq -r --arg d "$1" '.[$d].valid' <<<"$gate_keys")" = true ]; then
+        receipt_valid=1
+        receipt_unchecked="$(jq -r --arg d "$1" '.[$d].unchecked // [] | .[]' <<<"$gate_keys")"
+    fi
+}
+
+# Records that the gate just passed in the directory $1 on the inputs it was keyed by before it ran; $2 is what it left to CI.
+record_receipt() {
+    [ -n "$receipt_key" ] || return 0
+    node "$here/cratis-receipts.mjs" record "$(jq -c --arg d "$1" --arg key "$receipt_key" --arg unchecked "$2" \
+        '. + {directory: $d, key: $key, unchecked: ($unchecked | split("\n") | map(select(. != "")))}' <<<"$gate_request")" </dev/null >/dev/null 2>&1 || true
+}
+
 # Does the package.json at $1 define the script named $2? A missing file or a file that is not
 # valid JSON defines nothing.
 package_defines_script() {
@@ -426,11 +512,17 @@ run_timed_gate() (
     exit "$rc"
 )
 
-idx=0
 ran=0
 planned_gates=0
 planned_directories=()
-while [ "$idx" -lt "$gate_count" ]; do
+# Cheap gates first, so a failure costs as little as it can; gates of one cost keep their configured order.
+gate_order=()
+while IFS= read -r position; do
+    gate_order+=("$position")
+done <<EOF
+$(jq -r '[.gates | to_entries[] | {i: .key, c: (.value.cost // 50)}] | sort_by(.c, .i) | .[].i' "$config")
+EOF
+for idx in "${gate_order[@]}"; do
     id="$(jq -r --argjson i "$idx" '.gates[$i].id' "$config")"
     desc="$(jq -r --argjson i "$idx" '.gates[$i].description // ""' "$config")"
     wd="$(jq -r --argjson i "$idx" '.gates[$i].workingDirectory // ""' "$config")"
@@ -438,7 +530,6 @@ while [ "$idx" -lt "$gate_count" ]; do
     gate_changes="$(gate_changed_paths "$idx")"
     if [ -z "$gate_changes" ]; then
         [ "$dryrun" = "1" ] && printf 'cratis-quality-gate: SKIP  %-24s (no matching change)\n' "$id" >&2
-        idx=$((idx + 1))
         continue
     fi
 
@@ -458,7 +549,6 @@ while [ "$idx" -lt "$gate_count" ]; do
                 printf 'cratis-quality-gate: NO-OP %-24s — no repository path matches %s. Configure it in %s.\n' \
                     "$id" "$(printf '%s' "$wd_globs" | tr '\n' ' ')" "${config#"$root"/}" >&2
                 report_gate NOPROJECT "$id" "$gate_changes"
-                idx=$((idx + 1))
                 continue
             fi
         fi
@@ -475,6 +565,7 @@ while [ "$idx" -lt "$gate_count" ]; do
 $(jq -r --argjson i "$idx" '.gates[$i].command // [] | .[]' "$config")
 EOF
 
+    prepare_receipts "$idx" "$workdirs"
     gate_timeout="$(jq -r --argjson i "$idx" '(.gates[$i].timeoutSeconds) as $t | if $t == null then "" elif ($t | type) == "number" then ($t | floor | tostring) else ($t | tostring) end' "$config")"
     timeout_hint="$(jq -r --argjson i "$idx" '.gates[$i].timeoutHint // empty' "$config")"
     if ! jq -e --argjson i "$idx" '
@@ -509,8 +600,18 @@ EOF
             continue
         fi
 
+        gate_receipt "$wd"
         gate_ran=$((gate_ran + 1))
         if [ "$dryrun" = "1" ]; then
+            if [ -n "$receipt_key" ]; then
+                state=missing
+                [ "$receipt_valid" = 1 ] && state=valid
+                if [ -n "$gate_report" ]; then
+                    printf 'PLAN\t%s\t%s\t%s\t%s\t%s\n' "$id" "$wd" "$state" "$receipt_key" "${cmd[*]}" >>"$gate_report"
+                    [ "$receipt_valid" != 1 ] || [ -z "$receipt_unchecked" ] || report_gate PARTIAL "$id" "$(printf '%s\n' "$receipt_unchecked" | sed -E 's/^cratis-(run-specs|build-affected): //')"
+                fi
+                [ "$receipt_valid" != 1 ] || printf 'cratis-quality-gate: VALID %-24s a receipt covers these inputs (cwd: %s)\n' "$id" "$wd" >&2
+            fi
             [ "$gate_ran" -ne 1 ] || planned_gates=$((planned_gates + 1))
             directory_seen=0
             if [ "${#planned_directories[@]}" -gt 0 ]; then
@@ -525,6 +626,15 @@ EOF
             continue
         fi
 
+        if [ "$receipt_valid" = 1 ]; then
+            printf 'cratis-quality-gate: REUSED %-24s passed on identical inputs (cwd: %s); not run again.\n' "$id" "$wd" >&2
+            ran=$((ran + 1))
+            if [ -n "$receipt_unchecked" ]; then
+                printf '%s\n' "$receipt_unchecked" >&2
+                report_gate PARTIAL "$id" "$(printf '%s\n' "$receipt_unchecked" | sed -E 's/^cratis-(run-specs|build-affected): //')"
+            fi
+            continue
+        fi
         log="$log_dir/$id.log"
         [ "$project_index" -eq 1 ] || log="$log_dir/$id-$project_index.log"
         rc=0
@@ -565,6 +675,8 @@ EOF
             } >&2
             [ "$fail_fast" = "true" ] && exit 2
             failed=1
+        else
+            record_receipt "$wd" "$unchecked"
         fi
     done <<EOF
 $workdirs
@@ -579,7 +691,6 @@ EOF
     else
         report_gate NOOP "$id" "$gate_changes"
     fi
-    idx=$((idx + 1))
 done
 
 [ "${failed:-0}" -eq 0 ] || exit 2

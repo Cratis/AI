@@ -4,6 +4,7 @@
 
 - Phase execution
 - Direct invocation
+- Gate receipts
 - Local first, and resource-aware
 - Exact-run verification
 - Diagnose once, fix together
@@ -73,6 +74,16 @@ directory in `.cratis/ai/quality-gates.project.json`:
 ```json
 { "gates": [ { "id": "frontend-lint", "workingDirectory": "Source/App" } ] }
 ```
+
+## Gate receipts
+
+A gate that passes records a receipt in the Git directory, in a turn-end run, through `cratis_quality_gate` and in the delivery run. It is keyed by the gate's id, command and directory and by the content of every file its `changed` and `inputs` globs match, plus the manifests and configuration that steer a build. The same gate over identical inputs is not run again, so:
+
+- A change to a file no gate reads, a new commit or a changed message invalidates nothing; a change to one input invalidates only the gates that read it; a merge of the default branch invalidates exactly the gates whose inputs it changed.
+- A gate that reads a file outside its `changed` globs lists it in `inputs`; otherwise its receipt outlives a change to that file.
+- Gates run cheapest first (`cost`). `scope: "affected"` marks a gate that narrows itself to what a change can reach; its receipt names the commit it narrowed by. `local: true` marks a gate whose build output a later gate reads, so its receipt holds only in the checkout that built it.
+- `cratis-verify-delivery.mjs` first prints which gates have a receipt and which it will run; the delivery guard asks the same question without running anything and names each gate that has none.
+- Only the gate tooling writes receipts. `CRATIS_HOOKS_RECEIPTS=0`, set where the harness starts, runs every selected gate.
 
 ## Local first, and resource-aware
 
