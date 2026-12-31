@@ -442,7 +442,8 @@ gate_receipt() {
 record_receipt() {
     [ -n "$receipt_key" ] || return 0
     node "$here/cratis-receipts.mjs" record "$(jq -c --arg d "$1" --arg key "$receipt_key" --arg unchecked "$2" \
-        '. + {directory: $d, key: $key, unchecked: ($unchecked | split("\n") | map(select(. != "")))}' <<<"$gate_request")" </dev/null >/dev/null 2>&1 || true
+        '. + {directory: $d, key: $key, unchecked: ($unchecked | split("\n") | map(select(. != "")))}' <<<"$gate_request")" </dev/null >/dev/null \
+        || printf 'cratis-quality-gate: no receipt was recorded for %s; it will run again on the same inputs.\n' "$id" >&2
 }
 
 # Does the package.json at $1 define the script named $2? A missing file or a file that is not
