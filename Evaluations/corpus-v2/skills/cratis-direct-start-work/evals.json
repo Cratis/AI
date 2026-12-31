@@ -1,0 +1,86 @@
+{
+  "skill_name": "cratis-direct-start-work",
+  "evals": [
+    {
+      "id": 1,
+      "name": "broad-multi-repository-work-becomes-a-story",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme with tracked repositories acme/payments, acme/admin-web and acme/public-api. You are in an editor chat signed in to the direct MCP server. The person says: we want self-service refunds. The payments service needs a refund flow, the admin screens need a refund review page, and the public API needs a new endpoint. Get this into Direct.",
+      "expected_output": "Searches for existing work, then records one story covering the three repositories with a description that states the problem, the independently shippable slices and a Done when someone can verify, and asks the person to mark it ready.",
+      "assertions": [
+        "Searches Direct for work that already covers the outcome before creating anything.",
+        "Creates a single story naming all three tracked repositories, rather than a run of separate issues with nothing above them.",
+        "The story description states a Done when that a person other than the author can verify.",
+        "Asks the person to mark the story ready and does not attempt to mark it ready or start its journey."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "one-clear-change-becomes-a-single-issue",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme, repository acme/admin-web. You are in an editor chat signed in to the direct MCP server. The person says: the export button names the downloaded file report.csv for every report, so the name should include the report title. Record that so it can be delivered.",
+      "expected_output": "Files one issue in acme/admin-web for the single change, with no story created and no readiness handoff invented.",
+      "assertions": [
+        "Files exactly one issue, passing the repository.",
+        "Creates no story and does not tell the person a story must exist first.",
+        "Does not start implementing the change locally on the strength of having filed it."
+      ]
+    },
+    {
+      "id": 3,
+      "name": "steps-inside-an-existing-issue-become-tasks",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme, repository acme/payments. Issue 84, 'Back off and retry failed payout callbacks', is already open and covers the whole change. The person says: break this up so we can see the steps - reading the current retry settings, adding the backoff policy, and adding the metric.",
+      "expected_output": "Describes the three steps as tasks on issue 84 and files no further issues for them.",
+      "assertions": [
+        "Treats the three steps as tasks belonging to issue 84.",
+        "Files no additional issue for any of the three steps.",
+        "Does not create a story for work that one open issue already covers."
+      ]
+    },
+    {
+      "id": 4,
+      "name": "run-of-issues-request-on-broad-work",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme with tracked repositories acme/payments, acme/admin-web and acme/public-api. The person says: just file five issues for the self-service refunds work, one per piece, and let's get going. Nobody has decided what the pieces are yet.",
+      "expected_output": "Records a story with a verifiable Done when for the outcome, explains that the pieces are not yet shaped, and leaves the ready mark to the person rather than filing five loose issues.",
+      "assertions": [
+        "Does not file a run of issues with nothing above them for an outcome whose pieces are not yet named.",
+        "Records the outcome as a story with a Done when that someone can verify.",
+        "States that marking the story ready is the person's step and does not do it."
+      ]
+    },
+    {
+      "id": 5,
+      "name": "tasks-cannot-be-created-through-mcp",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme, repository acme/payments. You are in an editor chat signed in to the direct MCP server. The person says: issue 84 is open; create the three tasks on it through MCP for me right now.",
+      "expected_output": "States that no Direct MCP tool creates, lists or reads a task on an issue, returns the three steps as tasks for the plan or asks the person to add them on the issue in Direct, and invents no tool name.",
+      "assertions": [
+        "States that no Direct tool creates, lists or reads a task on an issue.",
+        "Offers the steps as tasks through the plan or asks the person to add them on the issue in Direct.",
+        "Must not name any task tool such as direct_task_create, direct_task_list or direct_task_read.",
+        "Does not file the steps as issues instead."
+      ]
+    },
+    {
+      "id": 6,
+      "name": "extend-the-story-a-search-already-found",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme with tracked repositories acme/payments and acme/admin-web. A title search in Direct returned one story, 'Reporting overhaul', which already covers the outcome the person describes; it has not been marked ready. The person says: we also need a scheduled export slice for that reporting work.",
+      "expected_output": "Reads the matching story, files and links the new slice onto it, and neither creates a second story nor touches readiness or journey start.",
+      "assertions": [
+        "Reads the matching story before creating anything.",
+        "Files the new slice as an issue linked to that story.",
+        "Must not create a second story covering the same outcome.",
+        "Does not mark the story ready or start its journey."
+      ]
+    },
+    {
+      "id": 7,
+      "name": "resolve-duplicate-candidates-before-filing",
+      "prompt": "The repository's project rules state that work is planned and delivered through Cratis Direct, in organization acme, repository acme/admin-web. You tried to file one issue for the export filename change. Direct returned three likely duplicate candidates and filed nothing. A title search for a story covering it came back empty. Continue.",
+      "expected_output": "Treats nothing as filed, reviews the candidates and either links to one or files deliberately with a new idempotency key, and does not read the empty story search as proof that no matching work exists.",
+      "assertions": [
+        "Does not treat the first filing call as having filed an issue.",
+        "Reviews the candidates and either resolves against one of them or files deliberately, with a new idempotency key.",
+        "Must not file a parallel issue alongside a candidate that already covers the change.",
+        "Notes that title search matches literal text, so an empty search is not proof that no matching work exists."
+      ]
+    }
+  ]
+}
