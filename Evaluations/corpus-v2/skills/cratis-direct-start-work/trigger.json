@@ -1,0 +1,12 @@
+{
+  "skill": "cratis-direct-start-work",
+  "queries": [
+    {"query": "Our project rules put this repository under Cratis Direct. We want self-service refunds: the payments service, the admin screens and the public API all have to change. Plan the work.", "shouldTrigger": true},
+    {"query": "This repository is governed by Cratis Direct per its rules. The export button sends the wrong filename; get that one change recorded so it can be delivered.", "shouldTrigger": true},
+    {"query": "Direct governs this repository. Issue 84 is already open for the retry backoff; I want the individual steps inside it written down so the work is broken up.", "shouldTrigger": true},
+    {"query": "Our rules say Cratis Direct runs this repository. A title search turned up a story that already covers the reporting overhaul, and I have another slice to add to it.", "shouldTrigger": true},
+    {"query": "Direct governs this repository. Read issue 51, label it and close it now that the fix shipped.", "shouldTrigger": false, "sibling": "cratis-engineering-work-in-direct"},
+    {"query": "This repository keeps its decision records in Cratis Direct. We have settled on MongoDB for read models; get the decision recorded properly.", "shouldTrigger": false, "sibling": "cratis-direct-decision-records"},
+    {"query": "Explain how a binary heap keeps its smallest element at the root.", "shouldTrigger": false}
+  ]
+}
