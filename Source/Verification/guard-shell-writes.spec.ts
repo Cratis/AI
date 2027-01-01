@@ -1308,8 +1308,8 @@ test('a refused managed script says how it may be run', () => {
         };
         const verify = '.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs';
         const check = '.cratis/ai/hooks/scripts/cratis-check-pr.mjs';
-        assert.match(refused(`cd /tmp && node ${verify}`), /--directory '<path>' instead of changing directory/);
-        assert.match(refused(`X=1 node ${verify}`), /no cd and no variable prefix, and only the options --base <ref> and --directory <path>/);
+        assert.match(refused(`cd /tmp && node ${verify}`), /--directory '<path>' for another checkout or git worktree/);
+        assert.match(refused(`X=1 node ${verify}`), /run it on its own, with only --base <ref> and --directory <path>, and nothing else chained/);
         assert.match(refused(`node ${check} --help`), /It has no --help/);
         assert.doesNotMatch(refused('echo x > .cratis/ai/skills/s/SKILL.md'), /To verify|To check a pull request/);
     } finally { repo.dispose(); }

@@ -736,7 +736,7 @@ lexer are unchanged; the guard remains best-effort, not a sandbox.
 #### Named scripts
 
 Only these exact interpreter/path pairs qualify, with no `./`, variable, glob or
-alternate spelling and no preceding directory change:
+alternate spelling and no preceding directory change (the verifier has its own wider admission, below):
 
 - `node .cratis/ai/hooks/scripts/cratis-check-pr.mjs`: `--strict`, and value options
   `--body-file`, `--label`, `--add-label`, `--remove-label`, `--pr`, `--base`, `--repo`.
@@ -969,9 +969,13 @@ stays free, so unfinished work can still be backed up or handed over.
 node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs [--base <ref>] [--directory <repository>]
 ```
 
-Run it as a command of its own. The shell write guard admits it only with no `cd`, `&&`, pipe or variable before it, and only
-with `--base` and `--directory` options. When the work is in another checkout or git worktree, do not change directory: run it
-from the directory the shell started in and name the work with `--directory`:
+The verifier may be spelled any way a session needs: behind the `export RTK_…=…;` line an RTK hook writes, with an `rtk`
+(`rtk proxy`, `rtk bypass`), `timeout` or `nice` wrapper, after `cd <checkout> &&`, with a relative, `./` or absolute path, and with
+`2>&1 | tail -n 40` or `| head` after it. The shell write guard admits these through `cratis-guard-shell-writes-verify.mjs` when the
+script is the verifier of a checkout of the repository the session is in (its work tree or one of its `git worktree`s), and
+when nothing else is in the command: no other `;`/`&&` part, no expansion, no redirect other than `2>&1`, no other option
+than `--base` and `--directory`. Anything else falls back to the named-script rules above, so a refusal never becomes
+stricter. To verify another checkout or worktree, give `--directory` or `cd` into it:
 
 ```bash
 node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs --directory /path/to/the/worktree

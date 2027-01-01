@@ -21,7 +21,7 @@ parser_failed() {
 # only by their exact spelling, with their own options, in a command of their own.
 managed_script_hint() {
     case "${1#./}" in
-        *cratis-verify-delivery.mjs*) printf ' %s' "To verify, run exactly 'node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs' with no cd and no variable prefix, and only the options --base <ref> and --directory <path>. For another checkout or git worktree add --directory '<path>' instead of changing directory." ;;
+        *cratis-verify-delivery.mjs*) printf ' %s' "To verify, run 'node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs', adding --directory '<path>' for another checkout or git worktree. An rtk wrapper, the export RTK_ line, timeout, cd <checkout> &&, an absolute path and a pipe to tail are accepted. It was refused because something else is in the command: run it on its own, with only --base <ref> and --directory <path>, and nothing else chained." ;;
         *cratis-check-pr.mjs*) printf ' %s' "To check a pull request, run exactly 'node .cratis/ai/hooks/scripts/cratis-check-pr.mjs' with no cd and no variable prefix, and only --strict and --body-file, --label, --add-label, --remove-label, --pr, --base or --repo (each followed by a value). It has no --help." ;;
         *cratis-cleanup-worktrees.sh*) printf ' %s' "To clean up worktrees, run exactly 'bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh' with only --dry-run, --quiet, --no-fetch, --reclaim or --no-reclaim, and no cd." ;;
     esac
@@ -44,6 +44,13 @@ cwd="" command_text="" parser_status=""
 [ -n "$command_text" ] || exit 0
 cwd="${cwd:-$PWD}"
 [ "${#command_text}" -le 131072 ] || parser_failed
+
+# Running the delivery verifier is admitted however it is wrapped (an RTK prefix, rtk, timeout, cd into a checkout, an absolute
+# path, a pipe to tail): that it runs matters, not how it is spelled. The helper only ever admits; anything else is checked below.
+if [[ "$command_text" == *cratis-verify-delivery.mjs* ]] && command -v node >/dev/null 2>&1 &&
+    node "$script_directory/cratis-guard-shell-writes-verify.mjs" "$cwd" "$command_text"; then
+    exit 0
+fi
 
 # Only standalone corpus installer/repair invocations may bypass reference classification.
 # The helper accepts a deliberately smaller language than the shell, never shell evaluation.
