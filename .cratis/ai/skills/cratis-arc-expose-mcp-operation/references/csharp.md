@@ -104,6 +104,7 @@ public record Delivery(string Address, string Status)
 - `[Description]` (`System.ComponentModel`) on a command property or a query parameter becomes that argument's `description` in the input schema. On a positional record parameter target the property (`[property: Description(...)]`), because the command schema reads properties.
 - Arguments use the names Arc's JSON options produce (`address`, `status`); the input schema in the `tools/list` response shows them, and anything undeclared is refused.
 - A query argument is a scalar, or an array for a collection parameter. A query that supports paging also takes `page` and `page_size`.
+- A hand-written tool or handler (not `[ExposeOverMcp]`) answers a refusal as an error result with a stable code, and audits the attempt once where the result is built. It does not throw a refusal for an outer `catch` to turn into that result (`exceptions-are-not-control-flow`); a fault still propagates to the protocol's own error.
 - A command with `[RequiresApproval]` cannot be exposed. Streaming query results (`ISubject<T>`, `IAsyncEnumerable<T>`) are refused as tools.
 
 Observable result: `tools/list` returns both tools to a caller holding both scopes. `tools/call` returns a JSON object, as text and as `structuredContent`, with `outcome` (`isSuccess`, `isAuthorized`, `reason`, `isRetryable`, `isValid`, `validationResults`) and `response` for a command, or `data` and `paging` for a query.
