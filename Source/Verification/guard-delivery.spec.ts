@@ -41,7 +41,7 @@ test('an unverified commit cannot become a pull request, however the command is 
 test('the refusal says exactly how to verify, including from another checkout or worktree', t => {
     const { root, shell } = deliveryRepository(t);
     const result = shell(create);
-    refused(result, /as a command of its own, with no `cd`/);
+    refused(result, /so how it is spelled does not matter, only that it runs/);
     refused(result, new RegExp(`--directory '${root.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}'`));
     refused(result, /commit it and run it again until it prints "passed"|run it again until it prints "passed"/);
 });
