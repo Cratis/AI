@@ -32,6 +32,16 @@ Build-Kits repository in this corpus. Material from it is treated like agentic-e
 - The confirmation covers this corpus. Redistributing the upstream files unchanged, or using them
   outside Cratis, needs its own permission.
 
+## Amendment: installed copies (Cratis/AI#1465, Cratis/cli#760)
+
+The credits above are kept per skill in the corpus source. An installed copy of the corpus may
+instead carry them in one aggregated `.cratis/ai/THIRD-PARTY-NOTICES.md` outside the skill folders,
+so agents do not load them as skill content. Each entry names the skill and reproduces, verbatim,
+its `LICENSE` text and its `references/provenance.md` credit: the source, the consent and the
+upstream skill. Third-party MIT notices are carried the same way, with the copyright and permission
+notice reproduced verbatim. An installer that cannot write that file keeps copying the per-skill
+files.
+
 ## Consequences
 
 Later syncs with Eventmodelers Build-Kits can adapt its skills closely instead of rewording every
