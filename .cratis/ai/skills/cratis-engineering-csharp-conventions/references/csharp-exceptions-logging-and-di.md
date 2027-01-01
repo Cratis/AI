@@ -58,7 +58,7 @@ Ask what the caller does. If a caller normally records an impediment, retries,
 changes its response or branches on a catch, the outcome belongs in the
 signature. Use `Option<T>` for ordinary absence, `Result<TResult, TError>` for a
 value or a named reason, and keep exceptions for invariant or unrecoverable
-faults. All live in `Cratis.Monads`.
+faults. All live in `Cratis.Monads`. Do not write a result or outcome type of your own: `Result<TResult, TError>` with one shared error record (a stable `Code` a caller matches on, and a `Message`) covers it, and a second type splits every consumer across two mechanisms. Where a boundary needs a single shape (an MCP tool result, an HTTP envelope), convert the `Result` once there and audit once there. When a library reports an expected outcome only by failing (an `HttpClient` that did not get an answer), catch exactly that failure at the edge and return the outcome; let every other exception propagate.
 
 Before: `Task<Shipment> Ship(OrderId orderId)` throws when the order cannot ship,
 and every caller wraps it in `try`/`catch`.

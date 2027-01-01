@@ -4,6 +4,7 @@
 - [`csharp-route-options.md`](csharp-route-options.md) — read when setting the route or HTTP method, binding query options, or running a query in process.
 - [`csharp-observable.md`](csharp-observable.md) — read when the query is observable: provider sources, change delivery and subscriptions.
 - [`csharp-live-guards.md`](csharp-live-guards.md) — read when a live query needs emission guards, row narrowing or clock-driven re-evaluation.
+- [`csharp-argument-rules.md`](csharp-argument-rules.md) — read when a query must refuse an argument (a format, a range, a window, a month that must be complete), share that rule with an MCP tool or a job, or answer an absent subject.
 - [`csharp-filters.md`](csharp-filters.md) — read when adding query filters, renderers, read-model interceptors or serving a Chronicle-backed read model.
 
 

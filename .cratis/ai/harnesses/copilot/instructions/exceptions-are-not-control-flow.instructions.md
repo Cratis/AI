@@ -24,6 +24,8 @@ audience: engineering
 - Catch to release a resource (`finally`, `using`, `defer`), to add context and rethrow, or at the one boundary that reports faults. Never catch to choose between branches.
 - Ask before acting: `TryParse`, `TryGetValue`, a null or bounds check, `Any`, a pattern match, `FirstOrDefault`; never call and catch the failure.
 - When a framework contract returns only a boolean or nothing, decide before the call and return the outcome at that edge; do not smuggle it through an exception.
+- When a library reports an expected outcome only by failing (a client that got no answer, a parser with no `Try` form), catch exactly that failure at the edge, return the outcome, and let every other exception propagate.
+- Rules on the arguments of a command or query are validators (`CommandValidator`, `QueryValidator`), not exceptions thrown by the handler. A subject that is absent or not visible is an empty answer or an access decision, not a `NotFound` exception mapped to a status. Share the rule as a plain function so every entry point (HTTP, MCP, a job) asks the same question.
 - A specification proves the outcome that was returned. For a fault that must reach the caller, assert that it arrives unchanged; never assert that something throws in place of a refusal.
 
 Enforced by `CRARCH0027` and `CRARCH0028` where the C# analyzers run, and by review elsewhere (`cratis-code-review`). C# outcome types: `cratis-engineering-csharp-conventions`.

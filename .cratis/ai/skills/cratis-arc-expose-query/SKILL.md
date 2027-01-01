@@ -46,7 +46,8 @@ Choose live delivery only when the view must follow changes. Return the provider
 
 - **Availability:** gate an operation on feature availability; an unavailable dependency need not mean that the caller lacks permission.
 - **Authorization:** require the appropriate policy or explicitly allow anonymous access. Admission and row visibility are separate decisions; use provider-side narrowing for row restrictions.
-- **Validation:** apply typed argument rules before reading storage; distinguish conversion failures from business validation. Use a scoped validator when rules need request services.
+- **Validation:** apply typed argument rules before reading storage; distinguish conversion failures from business validation. Use a scoped validator when rules need request services. A rule on the arguments (a format, a range, a window that must end after it starts, a month that must be complete) is a validator over the argument set, never an exception thrown by the query for Arc to map to a status.
+- **Absence and refusal:** a subject that is not there, or that the caller may not see, is a successful empty answer or an access decision in an authorization filter. Do not throw a `NotFound` or `Invalid...` exception from a query so that `IExceptionResponseMapper` turns it into a status: that is an expected outcome thrown to be caught (`exceptions-are-not-control-flow`).
 - **Filters:** apply cross-cutting admission checks through the pipeline; keep access checks ahead of validation that could disclose protected information.
 - **Renderer:** convert a provider-owned result to items and a count; filter before counting, sort before paging, and never cut an already paged result twice.
 - **Interceptor:** transform each returned read model after rendering, including on live delivery; use the configured compliance integration rather than returning raw protected storage documents.

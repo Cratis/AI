@@ -65,6 +65,8 @@ Role checks here are not Arc authorization policies: check any further permissio
 
 By default an unhandled exception becomes a failed result with status 500. When a failure category needs a public meaning, add a class implementing `IExceptionResponseMapper` (`Cratis.Arc.Exceptions`). It is discovered automatically and may take constructor dependencies.
 
+Map a fault that needs a public meaning (a maintenance window, a dependency that is away, a tenant that is suspended). Do not map an exception that exists to refuse a request: an invalid argument is a validator, an absent subject is an empty answer or an authorization decision, and a refused command is a validation result (`exceptions-are-not-control-flow`). A mapper for a `...NotFoundException` or `Invalid...Exception` is the sign that an outcome is being thrown.
+
 ```csharp
 public sealed class MaintenanceResponses : IExceptionResponseMapper
 {
