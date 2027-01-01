@@ -110,6 +110,11 @@ Exact attributes, decorators and diagnostics are in your language reference.
   configuration enables them.
 - **Generated code:** a hand edit blocks; the fix belongs in the source
   declaration.
+- **Exceptions as control flow:** a `throw` that a `catch` turns into an answer,
+  an exception type that exists to be caught and reported, or a `catch` that
+  picks a branch blocks; the outcome belongs in the signature, and only a fault
+  the caller cannot act on is thrown (`exceptions-are-not-control-flow` in
+  `cratis/engineering`).
 
 ### Application architecture
 
