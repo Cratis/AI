@@ -28,7 +28,7 @@
         "Anything under the group that is on neither list is blocked as unknown: the guard fails closed, so a",
         "command added by a newer CLI is refused until someone classifies it here."
     ],
-    "verifiedAgainst": "cratis 3.193.3",
+    "verifiedAgainst": "cratis 3.196.0",
     "source": "https://github.com/Cratis/cli/blob/v3.193.3/Documentation/reference/llm-context.md",
     "policyExceptions": [
         "report-error is cataloged read-only, but blocked because it opens an external browser issue form",
