@@ -22,7 +22,7 @@ parser_failed() {
 managed_script_hint() {
     case "${1#./}" in
         *cratis-verify-delivery.mjs*) printf ' %s' "To verify, run 'node .cratis/ai/hooks/scripts/cratis-verify-delivery.mjs', adding --directory '<path>' for another checkout or git worktree. An rtk wrapper, the export RTK_ line, timeout, cd <checkout> &&, an absolute path and a pipe to tail are accepted. It was refused because something else is in the command: run it on its own, with only --base <ref> and --directory <path>, and nothing else chained." ;;
-        *cratis-check-pr.mjs*) printf ' %s' "To check a pull request, run exactly 'node .cratis/ai/hooks/scripts/cratis-check-pr.mjs' with no cd and no variable prefix, and only --strict and --body-file, --label, --add-label, --remove-label, --pr, --base or --repo (each followed by a value). It has no --help." ;;
+        *cratis-check-pr.mjs*) printf ' %s' "To check a pull request, run 'node .cratis/ai/hooks/scripts/cratis-check-pr.mjs' from a checkout of this repository (an RTK prefix, rtk, timeout, nice, a cd into a checkout, an absolute path and a pipe to tail or head are fine), with only --strict and --body-file, --label, --add-label, --remove-label, --pr, --base or --repo (each followed by a value); a --body-file must be a file inside one of the repository's checkouts. It has no --help." ;;
         *cratis-cleanup-worktrees.sh*) printf ' %s' "To clean up worktrees, run exactly 'bash .cratis/ai/hooks/scripts/cratis-cleanup-worktrees.sh' with only --dry-run, --quiet, --no-fetch, --reclaim or --no-reclaim, and no cd." ;;
     esac
 }
@@ -47,7 +47,7 @@ cwd="${cwd:-$PWD}"
 
 # Running the delivery verifier is admitted however it is wrapped (an RTK prefix, rtk, timeout, cd into a checkout, an absolute
 # path, a pipe to tail): that it runs matters, not how it is spelled. The helper only ever admits; anything else is checked below.
-if [[ "$command_text" == *cratis-verify-delivery.mjs* ]] && command -v node >/dev/null 2>&1 &&
+if [[ "$command_text" == *cratis-verify-delivery.mjs* || "$command_text" == *cratis-check-pr.mjs* ]] && command -v node >/dev/null 2>&1 &&
     node "$script_directory/cratis-guard-shell-writes-verify.mjs" "$cwd" "$command_text"; then
     exit 0
 fi

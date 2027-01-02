@@ -1,17 +1,22 @@
 // Copyright (c) Cratis. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
-// Running the delivery verifier is the one thing every delivery depends on, so how it is spelled must not decide whether it runs.
-// This admits the verifier however a session wraps it: behind the `export RTK_…=…;` line an RTK hook adds, an `rtk` wrapper,
+// Running the delivery verifier and the pull-request checker is what every delivery depends on, so how they are spelled must not decide
+// whether they run. This admits either however a session wraps it: behind the `export RTK_…=…;` line an RTK hook adds, an `rtk` wrapper,
 // a `timeout` or `nice`, a `cd <checkout> &&`, a relative, `./` or absolute path, and an output pipe to `tail` or `head`.
-// It runs nothing and writes nothing. The one thing it insists on is that the script is the verifier of a checkout that belongs to
+// It runs nothing and writes nothing. The one thing it insists on is that the script is that script of a checkout that belongs to
 // the repository the session works in (its own work tree or one of its `git worktree`s), so a copy placed anywhere else is not run.
 // Exit 0 admits, 1 is not a verifier invocation (ordinary reference checks apply), so nothing here can refuse a command.
 import { execFileSync } from 'node:child_process';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
 
-const script = '.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs';
+const directoryOf = '.cratis/ai/hooks/scripts/';
+/** The admitted scripts and the options each takes: a value option is followed by one word, a flag stands alone. */
+const scripts = {
+    'cratis-verify-delivery.mjs': { values: ['base', 'directory'], flags: [], files: ['directory'] },
+    'cratis-check-pr.mjs': { values: ['body-file', 'label', 'add-label', 'remove-label', 'pr', 'base', 'repo'], flags: ['strict'], files: ['body-file'] },
+};
 const characters = String.raw`[A-Za-z0-9_./:=@%+,-]`;
 const literal = `${characters}+`;
 const quoted = String.raw`(?:${literal}|'[A-Za-z0-9_./:=@%+, -]*')`;
@@ -20,7 +25,8 @@ const quoted = String.raw`(?:${literal}|'[A-Za-z0-9_./:=@%+, -]*')`;
 const settings = new RegExp(String.raw`^(?:export +)?RTK_[A-Z0-9_]+=${quoted}$`);
 const directory = new RegExp(String.raw`^cd +(${quoted})$`);
 const wrappers = [/^rtk(?: +(?:proxy|bypass))?(?= )/, /^timeout +[0-9]+(?:s|m|h)?(?= )/, /^nice(?: +-n +[0-9]+)?(?= )/];
-const invocation = new RegExp(String.raw`^node +(${characters}*${script.replaceAll('.', String.raw`\.`)})((?: +--(?:base|directory) +${quoted})*)$`);
+const names = Object.keys(scripts).map(name => name.replaceAll('.', String.raw`\.`)).join('|');
+const invocation = new RegExp(String.raw`^node +(${characters}*${directoryOf.replaceAll('.', String.raw`\.`)}(?:${names}))((?: +--[a-z-]+(?: +${quoted})?)*)$`);
 const tail = /^(?: +2>&1)?(?: *\| *(?:tail|head)(?: +-n)? +-?[0-9]+)?$/;
 
 function unquote(word) {
@@ -41,9 +47,30 @@ function worktrees(cwd) {
 /** Whether the script is the verifier of a checkout of the repository the session is in. */
 function ownScript(path, cwd) {
     const file = physical(path);
-    if (!file || !file.endsWith(`/${script}`) || !statSync(file).isFile()) return false;
-    const checkout = file.slice(0, -script.length - 1);
-    return worktrees(cwd).includes(checkout);
+    const name = file && Object.keys(scripts).find(candidate => file.endsWith(`/${directoryOf}${candidate}`));
+    if (!name || !statSync(file).isFile()) return undefined;
+    const checkout = file.slice(0, -(directoryOf.length + name.length) - 1);
+    return worktrees(cwd).includes(checkout) ? { name, checkout } : undefined;
+}
+
+/** Only the options the script documents, each with a value where it takes one, and no file that is not in one of the repository's checkouts. */
+function optionsAllowed(name, text, where, cwd) {
+    const allowed = scripts[name];
+    const words = text.trim() === '' ? [] : text.trim().split(/ +/);
+    const roots = worktrees(cwd);
+    for (let index = 0; index < words.length; index++) {
+        const option = /^--([a-z-]+)$/.exec(words[index])?.[1];
+        if (option === undefined) return false;
+        if (allowed.flags.includes(option)) continue;
+        if (!allowed.values.includes(option)) return false;
+        const value = words[++index];
+        if (value === undefined || value.startsWith('-')) return false;
+        if (allowed.files.includes(option)) {
+            const file = physical(resolve(where, unquote(value)));
+            if (!file || !roots.some(root => file === root || file.startsWith(`${root}/`)) || /\/\.git(?:\/|$)|(?:^|\/)(?:\.env|[^/]*(?:secret|credential|\.pem|\.key|id_rsa))[^/]*$/i.test(file)) return false;
+        }
+    }
+    return true;
 }
 
 function admitted(command, cwd) {
@@ -74,8 +101,9 @@ function admitted(command, cwd) {
     const call = invocation.exec(head.trim());
     if (!call || !tail.test(rest)) return false;
     const path = unquote(call[1]);
-    return ownScript(isAbsolute(path) ? path : resolve(where, path), where);
+    const own = ownScript(isAbsolute(path) ? path : resolve(where, path), where);
+    return own !== undefined && optionsAllowed(own.name, call[2], where, cwd);
 }
 
 const [cwd, command] = process.argv.slice(2);
-process.exit(cwd && command && command.includes(script) && admitted(command, cwd) ? 0 : 1);
+process.exit(cwd && command && Object.keys(scripts).some(name => command.includes(name)) && admitted(command, cwd) ? 0 : 1);

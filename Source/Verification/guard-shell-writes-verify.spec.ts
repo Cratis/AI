@@ -12,6 +12,7 @@ import test from 'node:test';
 const scripts = resolve(import.meta.dirname, '../../.cratis/ai/hooks/scripts');
 const guard = join(scripts, 'cratis-guard-shell-writes.sh');
 const verify = '.cratis/ai/hooks/scripts/cratis-verify-delivery.mjs';
+const check = '.cratis/ai/hooks/scripts/cratis-check-pr.mjs';
 const BLOCK = 'block';
 const ALLOW = 'allow';
 
@@ -19,6 +20,9 @@ function checkout(root: string) {
     mkdirSync(join(root, '.cratis/ai/hooks/scripts'), { recursive: true });
     writeFileSync(join(root, '.cratis/ai.manifest.json'), '{}');
     writeFileSync(join(root, verify), '// a verifier\n');
+    writeFileSync(join(root, check), '// a checker\n');
+    mkdirSync(join(root, '.ai-work'), { recursive: true });
+    writeFileSync(join(root, '.ai-work/body.md'), '## Fixed\n');
     copyFileSync(join(scripts, 'cratis-guard-shell-writes-verify.mjs'), join(root, '.cratis/ai/hooks/scripts/cratis-guard-shell-writes-verify.mjs'));
 }
 
@@ -108,5 +112,44 @@ test('the verifier of another repository, and anything chained to it, is not adm
         ];
         const wrong = cases.filter(command => verdict(command, repo.main) !== BLOCK);
         assert.deepEqual(wrong, [], 'admitted');
+    } finally { repo.dispose(); }
+});
+
+test('the pull-request checker is admitted however it is wrapped, with its own options and a body file of the repository', () => {
+    const repo = repositories();
+    try {
+        const rtk = "export RTK_DB_PATH='/var/folders/x/T/pi-rtk-optimizer/history.db'; ";
+        const cases = [
+            `node ${check}`,
+            `node ${check} --body-file .ai-work/body.md --label patch`,
+            `node ${check} --strict --pr 12 --repo Cratis/AI`,
+            `${rtk}node ${check} --body-file .ai-work/body.md`,
+            `${rtk}cd ${repo.linked} && rtk proxy node ${check} --body-file .ai-work/body.md 2>&1 | tail -5`,
+            `node ${check} --body-file ${repo.linked}/.ai-work/body.md --add-label minor --remove-label patch`,
+            `node ${repo.linked}/${check} --base origin/main`,
+        ];
+        const wrong = cases.filter(command => verdict(command, repo.main) !== ALLOW);
+        assert.deepEqual(wrong, [], 'refused');
+    } finally { repo.dispose(); }
+});
+
+test('the checker is not admitted by the helper with another option, a body file outside the repository or a secret, or from another repository', () => {
+    const repo = repositories();
+    try {
+        const helper = (command: string) => spawnSync('node', [join(scripts, 'cratis-guard-shell-writes-verify.mjs'), repo.main, command], { encoding: 'utf8' }).status;
+        const cases = [
+            `node ${check} --unknown x`,
+            `node ${check} --body-file`,
+            `node ${check} --body-file /etc/passwd`,
+            `node ${check} --body-file ${repo.other}/.ai-work/body.md`,
+            `node ${check} --body-file .git/config`,
+            `node ${check} --body-file .env`,
+            `node ${check} --label $L`,
+            `node ${check} --strict 2>&1 | tee x`,
+            `cd ${repo.other} && node ${check}`,
+            `node ${check} > .mcp.json`,
+        ];
+        assert.deepEqual(cases.filter(command => helper(command) !== 1), [], 'admitted');
+        assert.equal(helper(`node ${check} --body-file .ai-work/body.md`), 0);
     } finally { repo.dispose(); }
 });
